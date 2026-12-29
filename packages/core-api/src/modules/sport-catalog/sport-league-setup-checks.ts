@@ -5,7 +5,7 @@
  * switched on and by the open findings of its home after; this service only gathers the facts, in a
  * fixed number of reads either way.
  */
-import type { ProviderSyncFindingRepository, SportLeaguePageReader, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingRepository, SportLeaguePageReader } from '@poolmaster/shared/db';
 import {
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   hasSwitchOnProvider,
@@ -20,9 +20,10 @@ import {
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { IngestionConfigService } from '../platform/ingestion-config-service';
+import type { SportLeagueSyncReads } from './sport-league-sync-reader';
 
 export interface SportLeagueSetupChecksServiceDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   /** Its Seasons with their provider ids and slots, as the Structure tab reads them: read only before switch-on. */
   seasons: Pick<SportLeaguePageReader, 'readSeasons'>;
   /** Its open findings needing action of the checks' homes: read only once it is switched on. */

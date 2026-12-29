@@ -16,6 +16,7 @@ import type {
   PlatformRatingProfileRepository,
   PlatformLockProfileRepository,
   PlatformScoringProfileRepository,
+  SlotPlayReader,
   SportEventRepository,
   SportLeagueRepository,
   SportLeagueSeasonRepository,
@@ -23,6 +24,7 @@ import type {
   SportLeagueUses,
   SportRepository,
   PlatformTierProfileRepository,
+  ProviderDefinitionMappingRepository,
   ProviderRemapRepository,
   ProviderSettingsRepository,
   ContestRepository,
@@ -69,6 +71,7 @@ import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { LockTimeService } from '../events/lock-time-service';
 import { toProviderSwitchNotReadyDetails, toStrandedClutchCards } from '../../mappers/sport-catalog.mapper';
 import { requireSport } from './sport-row';
+import type { SportLeagueSyncReads } from './sport-league-sync-reader';
 import { isRemapTarget } from '../ingestion/remap/remap-target';
 import { adminOverrideFactsWrittenBy, syncSwitchOutcomeOf } from '../admin-overrides/fact-policies';
 import type { AdminOverridePlaces } from '../admin-overrides/admin-override-places';
@@ -134,14 +137,20 @@ export interface SportLeagueServiceDeps {
   years: ChampionshipYearFrozenRead;
   sports: SportRepository;
   sportLeagues: SportLeagueRepository;
+  /** Which provider each of a league's syncs reads (#3994). */
+  sportLeagueSyncs: Pick<SportLeagueSyncReads, 'findSyncProviders' | 'findSyncProvidersOf'>;
   sportEvents: SportEventRepository;
   participants: SportLeagueParticipantRepository;
-  /** Which contest types each sport league's active templates offer (#2020). */
-  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
+  /** Which contest types each sport league's active templates offer (#2020), and whether one picks players (#3288). */
+  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes' | 'offersPlayerPicks'>;
+  /** Whether the league's mapping to a provider league names a position, so its roster can sync from there (#3288). */
+  definitionMappings: Pick<ProviderDefinitionMappingRepository, 'namesPosition'>;
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282). */
   allowsTestData: boolean;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
-  seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findTestSlotFacts'>;
+  /** The event on a test slot, which goes with it. */
+  slotPlays: Pick<SlotPlayReader, 'findEventIdOnSlot'>;
   /** Which providers can sync a sport league's events (domain-model-concepts §1 *The sync owns events*). */
   providers: SportDataProviderLookup;
   /** The profiles a sport league names one of each (#1844). */
@@ -333,22 +342,23 @@ export class SportLeagueService {
    * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async deleteTestSlot(sportLeagueId: string, seasonSlotId: string): Promise<void> {
-    const found = await this.deps.seasons.findSlot(seasonSlotId);
+    const found = await this.deps.seasons.findTestSlotFacts(seasonSlotId);
     if (found === null || found.sportLeagueId !== sportLeagueId) {
       throw new SportCatalogError(`Season slot ${seasonSlotId} is not one of sport league ${sportLeagueId}'s.`, 'SEASON_SLOT_NOT_FOUND', 404);
     }
-    if (!found.slot.isTestData) {
+    if (!found.isTestData) {
       throw new SportCatalogError('Only a test slot can be removed; the sync keeps every other.', 'SEASON_SLOT_NOT_TEST', 422);
     }
     await requireYearOpen(this.deps.years, { seasonSlotId });
-    if (found.sportEventId !== null) {
-      const contests = (await this.deps.sportEvents.countContests([found.sportEventId])).get(found.sportEventId) ?? 0;
+    const sportEventId = await this.deps.slotPlays.findEventIdOnSlot(seasonSlotId);
+    if (sportEventId !== null) {
+      const contests = (await this.deps.sportEvents.countContests([sportEventId])).get(sportEventId) ?? 0;
       if (contests > 0) {
         throw new SportCatalogError(`The test slot's event has ${contests} contest(s); remove them first.`, 'EVENT_HAS_CONTESTS', 409);
       }
     }
-    await this.deps.sportEvents.deleteTestSlot(seasonSlotId, found.sportEventId);
-    this.deps.logger?.info({ sportLeagueId, seasonSlotId, sportEventId: found.sportEventId }, 'Removed test slot');
+    await this.deps.sportEvents.deleteTestSlot(seasonSlotId, sportEventId);
+    this.deps.logger?.info({ sportLeagueId, seasonSlotId, sportEventId }, 'Removed test slot');
   }
 
   /**
@@ -530,7 +540,11 @@ export class SportLeagueService {
       syncKinds = asked === null || asked.includes(ProviderSyncKind.EVENTS) ? kindOrder : asked;
     } else {
       candidate = await this.assertEventSyncFits(sportLeague, providerLeagueId);
-      const offered = syncKindsOffered(await this.deps.sportLeagues.findSyncKindOffer(sportLeague.id, providerLeagueId));
+      const [namesPositions, offersPlayerPicks] = await Promise.all([
+        this.deps.definitionMappings.namesPosition(sportLeague.id, providerLeagueId),
+        this.deps.templates.offersPlayerPicks(sportLeague.id),
+      ]);
+      const offered = syncKindsOffered({ namesPositions, offersPlayerPicks });
       const notOffered = (asked ?? []).filter((kind) => !offered.includes(kind));
       if (notOffered.length > 0) {
         throw new SportCatalogError(`Provider league ${providerLeagueId} does not offer ${notOffered.join(', ')} for ${sportLeague.name}.`, 'SYNC_KIND_NOT_OFFERED', 422);
@@ -682,7 +696,7 @@ export class SportLeagueService {
    * 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league.
    */
   async listSyncableProviderLeagues(sportLeagueId: string): Promise<SyncableProviderLeague[]> {
-    const sportLeague = await this.deps.sportLeagues.findSyncProvidersOf(sportLeagueId);
+    const sportLeague = await this.deps.sportLeagueSyncs.findSyncProvidersOf(sportLeagueId);
     if (sportLeague === null) {
       throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
@@ -836,7 +850,7 @@ export class SportLeagueService {
   /** The league's settings with the provider each of its syncs reads, for a change of either; 404 SPORT_LEAGUE_NOT_FOUND. */
   private async requireLeagueWithSyncs(sportLeagueId: string): Promise<LeagueWithSyncs> {
     const settings = await this.deps.sportLeagues.findSettings(sportLeagueId);
-    const syncs = settings === null ? null : await this.deps.sportLeagues.findSyncProvidersOf(sportLeagueId);
+    const syncs = settings === null ? null : await this.deps.sportLeagueSyncs.findSyncProvidersOf(sportLeagueId);
     if (settings === null || syncs === null) throw sportLeagueNotFound(sportLeagueId);
     return { ...settings, syncProviders: syncs.syncProviders };
   }
@@ -845,7 +859,7 @@ export class SportLeagueService {
     const ids = sportLeagues.map((sportLeague) => sportLeague.id);
     const [sportRows, synced, participantCounts, eventCounts, offered] = await Promise.all([
       this.deps.sports.findAll(),
-      this.deps.sportLeagues.findSyncProviders(ids),
+      this.deps.sportLeagueSyncs.findSyncProviders(ids),
       this.deps.participants.countBySportLeagues(ids),
       this.deps.sportEvents.countBySportLeagues(ids),
       this.deps.templates.findOfferedContestTypes(ids),

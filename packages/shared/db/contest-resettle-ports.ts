@@ -11,10 +11,7 @@ import type { SeasonSlotOfSeason } from './ports';
 export interface ResettleCandidate {
   contestId: string;
   contestName: string;
-  contestType: ContestType;
   leagueId: string;
-  leagueName: string;
-  championshipYear: number;
   /** When a Re-settle last settled it again; null for one never re-settled. */
   resettledAt: Date | null;
 }
@@ -30,17 +27,21 @@ export interface ContestResettleRepository {
    * The contests covering the slot that a Re-settle would reach, optionally only those of one type
    * in one status: a slot still in play reaches only its COMPLETED squares contests, which settled
    * with their Game (#2019). Read by the Re-settle's jobs, which first ask whether the slot's
-   * championship year still takes a change (`ChampionshipYearRepository.isFrozen`, #4017).
+   * championship year still takes a change (`ChampionshipYearRepository.isFrozen`, #4017). The slot is named with its
+   * Season, which the caller read it with; what a contest's league is called is the leagues'
+   * (`LeagueRepository.findNames`).
+   * Called by: `SlotResettleService`'s slot job and close job.
    * Don't use for: how many there are (`countCandidates`).
    * Cases:
    * - every-started: no filter, every contest on the slot past DRAFT
    * - one-type-status: only the contests of the named type in the named status
    */
-  findCandidates(seasonSlotId: string, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]>;
+  findCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]>;
   /**
    * How many contests `findCandidates` lists for the slot and filter, and the leagues they are in:
    * what a root admin is told before a Re-settle (#3300). The slot is named with its Season, which
-   * the caller read it with. Counts only, two reads however many cover it.
+   * the caller read it with. Counts only, one read however many cover it.
+   * Called by: `SlotResettleService`'s preview, request and automatic Re-settle.
    * Don't use for: whether the slot's championship year still takes a Re-settle
    * (`ChampionshipYearRepository.isFrozen`).
    * Cases:

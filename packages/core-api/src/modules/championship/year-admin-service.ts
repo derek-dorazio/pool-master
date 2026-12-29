@@ -34,7 +34,7 @@ export interface ChampionshipYearAdminServiceDeps {
   settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
   contestYears: Pick<ContestYearReader, 'findUnfinishedOfYears'>;
   /** The names of the waiting contests' leagues. */
-  leagues: Pick<LeagueRepository, 'findByIds'>;
+  leagues: Pick<LeagueRepository, 'findNames'>;
   now: Clock;
 }
 
@@ -53,7 +53,7 @@ export class ChampionshipYearAdminService {
       this.deps.settleSeasons.readSettleSeasons(rows.map((row) => row.year)),
       this.deps.contestYears.findUnfinishedOfYears(unsettledYears, this.now()),
     ]);
-    const leagueNames = new Map((await this.deps.leagues.findByIds([...new Set(unfinished.map((contest) => contest.leagueId))])).map((league) => [league.id, league.name]));
+    const leagueNames = new Map((await this.deps.leagues.findNames([...new Set(unfinished.map((contest) => contest.leagueId))])).map((league) => [league.id, league.name]));
     return rows.map((row) => ({
       ...row,
       settlesAt: championshipYearSettlesAt(seasonsByYear.get(row.year) ?? []),

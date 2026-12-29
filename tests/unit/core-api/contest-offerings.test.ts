@@ -461,11 +461,13 @@ describe('ContestOfferingsReader', () => {
       },
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => seasonSlots),
-        findSlotsByIds: jest.fn(async (ids: readonly string[]) => seasonSlots.filter((row) => ids.includes(row.slot.id))),
         findDefaultListedSlotsStartingBetween: jest.fn(async (after: Date, by: Date) => seasonSlots.filter((row) => row.slot.startsAt !== null && row.slot.startsAt > after && row.slot.startsAt <= by
           && templates.some((each) => each.active && each.isDefault && each.slots.some((slot) => slot.id === row.slot.slotDefinitionId)))),
         findDefaultListedSlotsOfSportLeaguesStartingBetween: jest.fn(async (sportLeagueIds: readonly string[], after: Date, by: Date) => (sportLeagueIds.includes(LEAGUE) ? seasonSlots : []).filter((row) => row.slot.startsAt !== null && row.slot.startsAt > after && row.slot.startsAt <= by
           && templates.some((each) => each.active && each.isDefault && each.slots.some((slot) => slot.id === row.slot.slotDefinitionId)))),
+      },
+      slots: {
+        findDefinitionIdsOfSlots: jest.fn(async (ids: readonly string[]) => [...new Set(seasonSlots.filter((row) => ids.includes(row.slot.id)).map((row) => row.slot.slotDefinitionId))]),
         // Every week slot in the fake is listed by an active setup: each competition's lowest-numbered one is its first.
         findFirstSetUpWeekSlotIds: jest.fn(async (competitionIds: readonly string[]) => competitionIds.flatMap((competitionId) => {
           const weeks = seasonSlots.filter((row) => row.slot.slotKind === SlotKind.WEEK && row.seasonCompetitionId === competitionId)
@@ -846,9 +848,9 @@ describe('ContestOfferingsReader', () => {
       const weekRead = await weeks.notices.readStartingBy({ now: NOW, startsBy });
       const finalRead = await finals.notices.readStartingBy({ now: NOW, startsBy });
 
-      expect(weeks.deps.seasons.findFirstSetUpWeekSlotIds).toHaveBeenCalledWith(['season-regular']);
+      expect(weeks.deps.slots.findFirstSetUpWeekSlotIds).toHaveBeenCalledWith(['season-regular']);
       expect([...weekRead.firstWeekSlotIds]).toEqual(['slot-week-1']);
-      expect(finals.deps.seasons.findFirstSetUpWeekSlotIds).not.toHaveBeenCalled();
+      expect(finals.deps.slots.findFirstSetUpWeekSlotIds).not.toHaveBeenCalled();
       expect(finalRead.firstWeekSlotIds).toEqual(new Set());
     });
   });

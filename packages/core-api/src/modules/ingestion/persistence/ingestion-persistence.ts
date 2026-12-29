@@ -8,7 +8,7 @@
 import { participantNamesChangedOf } from '../../participants/participant-names-changed';
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, SportLeagueRepository, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   AdminOverrideLockScope,
@@ -44,6 +44,7 @@ import { FIELD_ROW_FACTS } from '../../events/field-row-facts';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { ParticipantOverrides, participantFactsToWrite, type FedParticipantFacts } from '../../participants/participant-fact-overrides';
+import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
@@ -52,7 +53,7 @@ export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
   participants: Pick<SportLeagueParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
   participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findFedMappings'>;
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
-  sportLeagues: Pick<SportLeagueRepository, 'findOurKeysProviderIds'>;
+  sportLeagueSyncs: Pick<SportLeagueSyncReads, 'findOurKeysProviderIds'>;
   sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'> & EventResultsDeps['sportEvents'];
   /** The event's row, taken before a field sync's first write (#3113). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
@@ -242,7 +243,7 @@ export class IngestionPersistence {
       await this.ports.participants.addFedParticipants({
         sportLeague: league,
         participants: withIds.map(({ participant, participantId, providerRowId }) => ({ participantId, providerRowId, externalId: participant.externalId, values: participantValues(participant) })),
-        ourKeysProviderIds: await this.ports.sportLeagues.findOurKeysProviderIds(league.id),
+        ourKeysProviderIds: await this.ports.sportLeagueSyncs.findOurKeysProviderIds(league.id),
         seenAt,
       }, followUps.flatMap((followUp) => followUp.jobs));
       for (const followUp of followUps) followUp.queued();

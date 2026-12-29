@@ -74,6 +74,7 @@ import { LeagueStatus,
   SquadMembershipStatus,
   SquadStatus,
   TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import type { ContestSettlementDeps } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildCoveredSlot, buildLeague, buildUser } from '../factories';
@@ -137,6 +138,9 @@ export class UniqueConstraintViolation extends Error {
 }
 
 const T0 = new Date('2026-04-01T12:00:00Z');
+
+/** The standings as the settlement service holds them, which it writes. */
+type SettlementStandings = Pick<ContestSettlementDeps, 'standings' | 'slotStandings'>;
 
 export class InMemoryContestWorld {
   readonly contests = new Map<string, Contest>();
@@ -1232,9 +1236,10 @@ export class InMemoryContestWorld {
 
   /**
    * Everything ContestService needs, wired to this world. The world keeps no games, so a test of
-   * game picks passes `predictions` and `gameReaders()` from an `InMemoryGamePicks` over it.
+   * game picks passes `predictions` and `gameReaders()` from an `InMemoryGamePicks` over it. The
+   * standings are the world's own whole ports, so the settlement service is built from this too.
    */
-  contestServiceDeps(overrides: Partial<ContestServiceDeps> = {}): ContestServiceDeps {
+  contestServiceDeps(overrides: Partial<ContestServiceDeps & SettlementStandings> = {}): ContestServiceDeps & SettlementStandings {
     return {
       now: () => new Date(),
       contests: this.contestRepo(),

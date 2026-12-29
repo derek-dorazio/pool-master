@@ -1270,7 +1270,7 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportLeagueSeasonRepository.findSyncSlots', () => {
+    describe('SyncSlotsReader.findSyncSlots', () => {
       it('answers the Season\'s slots the sync keeps by id, each with its event, dates and status, not a test slot nor another Season\'s', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -1280,7 +1280,7 @@ describeRepositoryContract<PlayWorld>(
         const nextSeason = await w.season(league.id, 2032);
         await w.event(league, { startsAt: at(380), seasonId: nextSeason });
         const [eventSlot] = (await w.events.findSlots([event])).get(event) ?? [];
-        const slots = await w.seasonSlots.findSyncSlots(league.seasonId, randomUUID());
+        const slots = await w.syncSlots.findSyncSlots(league.seasonId, randomUUID());
         expect(slots.map((slot) => ({ id: slot.seasonSlotId, event: slot.sportEventId, startsAt: slot.startsAt, status: slot.status }))).toEqual([
           { id: eventSlot.id, event, startsAt: at(7), status: SeasonSlotStatus.IN_PROGRESS },
           { id: free, event: null, startsAt: at(14), status: SeasonSlotStatus.SCHEDULED },
@@ -1288,7 +1288,7 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportLeagueSeasonRepository.findTestSyncSlots', () => {
+    describe('SyncSlotsReader.findTestSyncSlots', () => {
       it('answers the Season\'s test slots by id, each placed by its own id alone and an event of its own, for a provider naming our keys, and none for a provider naming its own (#3290)', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -1298,28 +1298,28 @@ describeRepositoryContract<PlayWorld>(
         const ours = await w.providerMapping(league, { namesOurKeys: true });
         const theirs = await w.providerMapping(league, { namesOurKeys: false });
 
-        const slots = await w.seasonSlots.findTestSyncSlots(league.seasonId, ours);
+        const slots = await w.syncSlots.findTestSyncSlots(league.seasonId, ours);
 
         expect(slots.map((slot) => ({ id: slot.seasonSlotId, place: slot.providerPlace, grouping: slot.eventGrouping, window: slot.window, week: slot.calendarWeek, linked: slot.linkedCode, event: slot.sportEventId }))).toEqual([first, second].sort((left, right) => byText(left, right)).map((id) => (
           { id, place: vendorPlace(id), grouping: EventGrouping.EVENT_PER_SLOT, window: null, week: null, linked: null, event: null }
         )));
-        expect(await w.seasonSlots.findTestSyncSlots(league.seasonId, theirs)).toEqual([]);
+        expect(await w.syncSlots.findTestSyncSlots(league.seasonId, theirs)).toEqual([]);
       });
     });
 
-    describe('SportLeagueSeasonRepository.findSlotsByIds', () => {
-      it('answers the slots named, each with its Season and event, leaving out an unknown id', async () => {
+    describe('SyncSlotsReader.findTimedStartSlots and findWeekPollSlots', () => {
+      it('answers the Season\'s scheduled slots with a start for a timed start, not a test slot nor one under way, and no slot for a poll where none is a week (#2165, #2781)', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const event = await w.event(league, { startsAt: at(7) });
-        const free = await w.slot(league, at(14));
-        await w.slot(league, at(21));
-        const [eventSlot] = (await w.events.findSlots([event])).get(event) ?? [];
-        const found = await w.seasonSlots.findSlotsByIds([free, eventSlot.id, randomUUID()]);
-        expect(found.map((each) => ({ id: each.slot.id, season: each.sportLeagueSeasonId, league: each.sportLeagueId, event: each.sportEventId })).sort((left, right) => byText(left.id, right.id))).toEqual([
-          { id: free, season: league.seasonId, league: league.id, event: null },
-          { id: eventSlot.id, season: league.seasonId, league: league.id, event },
-        ].sort((left, right) => byText(left.id, right.id)));
+        await w.event(league, { startsAt: at(7), slotStatus: SeasonSlotStatus.IN_PROGRESS });
+        await w.slot(league, at(14));
+        await w.slot(league, at(21), { testSlot: true });
+        const ours = await w.providerMapping(league, { namesOurKeys: true });
+
+        const timed = await w.syncSlots.findTimedStartSlots(league.seasonId, ours);
+
+        expect(timed.map(({ startsAt, status, linkedCode, providerPlace }) => ({ startsAt, status, linkedCode, providerPlace }))).toEqual([{ startsAt: at(14), status: SeasonSlotStatus.SCHEDULED, linkedCode: null, providerPlace: null }]);
+        expect(await w.syncSlots.findWeekPollSlots(league.seasonId, ours)).toEqual([]);
       });
     });
 

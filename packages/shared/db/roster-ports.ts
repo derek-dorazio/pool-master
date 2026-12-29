@@ -43,7 +43,7 @@ export interface RosterWrite {
   /** The Provider row the new players' mappings are keyed to: the one whose roster it is. */
   providerId: string;
   /**
-   * The Provider rows naming our own ids that the league reads (`SportLeagueRepository.findOurKeysProviderIds`):
+   * The Provider rows naming our own ids that the league reads (`SportLeagueSyncReader.findOurKeysProviderIds`):
    * each new player is mapped by their own id at every one but `providerId`. Empty when there is no new player.
    */
   ourKeysProviderIds: readonly string[];

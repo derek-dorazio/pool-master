@@ -33,7 +33,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, EventSyncedLeague, LiveEventView, SportLeagueRepository, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, EventSyncedLeague, LiveEventView, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   fieldWindowEventIds,
@@ -63,6 +63,7 @@ import { checkProviderFindingsJob } from './findings/provider-findings-job';
 import { syncedLeagueMappings, type SyncedLeagueMapping } from './synced-leagues';
 import type { EventSyncKind } from './core/sync-orchestrator';
 import type { ProviderRegistry } from './core/provider-registry';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /**
  * How the tick paces the scores of one provider that sends webhook notifications (#1499). Each
@@ -84,7 +85,7 @@ const LOCK_KEY = 'sync-tick';
 const HOUR_MS = 60 * 60_000;
 
 export interface SyncTickOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findEventSynced'>;
   dueWork: SyncDueWorkReader;
   jobHistory: Pick<BackgroundJobRepository, 'findLatestRunAt'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;

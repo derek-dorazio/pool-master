@@ -4,6 +4,7 @@
  * offers. Each world's sport leagues are its own golf leagues, so a read by league or Season
  * answers only the case's rows. A suite file runs `afterSportEventsWorlds` after its cases.
  */
+import type { SyncSlotsReads } from '../../../packages/core-api/src/modules/events/sync-slots-reader';
 import { randomUUID } from 'node:crypto';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import type {
@@ -96,7 +97,8 @@ export interface SportEventsWorld {
   matches: SportEventRoundMatchRepository;
   games: SportEventRoundMatchGameRepository;
   fieldGames: FieldGameRepository;
-  seasonSlots: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots' | 'recordSyncedSlots' | 'findSlotsByIds'>;
+  seasonSlots: Pick<SportLeagueSeasonRepository, 'recordSyncedSlots'>;
+  syncSlots: SyncSlotsReads;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
@@ -161,6 +163,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     games: asWriteRouteCalls(integrationAdapters(app).sportEventRoundMatchGames),
     fieldGames: asWriteRouteCalls(integrationAdapters(app).fieldGames),
     seasonSlots: asWriteRouteCalls(integrationAdapters(app).sportLeagueSeasons),
+    syncSlots: integrationAdapters(app).syncSlots,
     tiers: asWriteRouteCalls(integrationAdapters(app).sportEventSlotTiers),
     valuations: asWriteRouteCalls(integrationAdapters(app).sportEventSlotParticipantValuations),
     tierProfiles: asWriteRouteCalls(integrationAdapters(app).platformTierProfiles),
@@ -243,6 +246,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     games: store.gameRepo(),
     fieldGames: store.fieldGameRepo(),
     seasonSlots: store.seasonRepo(),
+    syncSlots: store.syncSlots(),
     tiers: store.tierRepo(),
     valuations: store.valuationRepo(),
     tierProfiles: store.platformTierProfileRepo(),

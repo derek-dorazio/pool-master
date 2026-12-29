@@ -25,7 +25,7 @@ export interface PaymentHistoryServiceDeps {
   payments: LeaguePaymentRepository;
   contests: Pick<ContestRepository, 'findRowsByIds'>;
   users: Pick<UserRepository, 'findByIds'>;
-  leagues: Pick<LeagueRepository, 'findByIds'>;
+  leagues: Pick<LeagueRepository, 'findNames'>;
   logger: FastifyBaseLogger;
 }
 
@@ -69,7 +69,7 @@ export class PaymentHistoryService {
   async listForPayer(userId: string): Promise<PayerPaymentRecord[]> {
     const payments = await this.deps.payments.listForPayer(userId, PAID_BY_PAYER);
     this.deps.logger.debug({ action: 'paymentHistory.payer', data: { userId, count: payments.length } }, 'Listed a user\'s payments');
-    const leagues = await this.deps.leagues.findByIds(namedIds(payments.map((payment) => payment.leagueId)));
+    const leagues = await this.deps.leagues.findNames(namedIds(payments.map((payment) => payment.leagueId)));
     const leaguesById = new Map(leagues.map((league) => [league.id, league]));
     return payments.flatMap(({ leagueId, ...line }) => {
       // A league deleted since took its payment lines with it.

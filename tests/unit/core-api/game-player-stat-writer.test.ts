@@ -1,5 +1,5 @@
-import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer, StoredGamePlayerStatRow } from '../../../packages/shared/db';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise, type StandingAdminOverride } from '../../../packages/shared/domain';
+import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StoredGamePlayerStatRow } from '../../../packages/shared/db';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise, type StandingAdminOverride } from '../../../packages/shared/domain';
 import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { syncChangedRows, type SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -35,9 +35,11 @@ const TEAM_FEED_IDS = new Map([['12', CHIEFS], ['4', BILLS], ['3', RAVENS], ['20
 /** The team the feed names on each player's line unless a test says otherwise. */
 const LINE_TEAM: Readonly<Record<string, string | null>> = { 33: '12', 17: '4', 8: '3', 99: null, 2: null, 404: null };
 
-function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS, away = BILLS, coveredBySettledPlayerPickContest = false): StatGame {
+/** The one Season slot a settled contest picking players covers. */
+const SETTLED_SLOT = 'slot-settled';
+
+function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS, away = BILLS, seasonSlotId = 'slot-week-12'): StatGame {
   return {
-    coveredBySettledPlayerPickContest,
     completedAt: null,
     finalBoxScoreRead: false,
     sportEventRoundMatchGameId: id,
@@ -46,7 +48,7 @@ function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS
     sportLeagueId: 'league-nfl',
     sportLeagueSeasonId: SEASON,
     providerGameId,
-    seasonSlotId: 'slot-week-12',
+    seasonSlotId,
     sides: [
       { sportEventRoundMatchSideId: `side-1-${id}`, participantId: home },
       { sportEventRoundMatchSideId: `side-2-${id}`, participantId: away },
@@ -68,7 +70,7 @@ class InMemoryStats implements GamePlayerStatRepository {
   /** The stat rows an override names, which a rewrite keeps in place, as their key refuses the delete (#3284). */
   readonly heldIds = new Set<string>();
   readonly calls: string[] = [];
-  constructor(private readonly players: ReadonlyMap<string, StatPlayer>) {}
+  constructor(private readonly players: ReadonlyMap<string, string>) {}
 
   findStatGames(): Promise<StatGame[]> {
     throw new Error('The writer is handed its Games');
@@ -82,23 +84,13 @@ class InMemoryStats implements GamePlayerStatRepository {
     throw new Error('The writer never asks when a final box score was scored');
   }
 
-  findLeagueParticipantIds(): Promise<Set<string>> {
-    throw new Error('The test box score service checks the league, not the writer');
-  }
-
-  findStatPlayers(input: { playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>> {
-    this.calls.push('findStatPlayers');
-    return Promise.resolve(new Map(input.playerExternalIds.flatMap((id) => {
-      const player = this.players.get(id);
-      return player === undefined ? [] : [[id, player] as const];
-    })));
-  }
-
-  findStatTeams(input: { teamExternalIds: readonly string[] }): Promise<Map<string, string>> {
-    this.calls.push('findStatTeams');
-    return Promise.resolve(new Map(input.teamExternalIds.flatMap((id) => {
-      const team = TEAM_FEED_IDS.get(id);
-      return team === undefined ? [] : [[id, team] as const];
+  /** Which participants a feed's ids name, as the mappings' owner answers them, counted with the port's own calls. */
+  findOfKindInLeague(asked: { participantType: ParticipantType; externalIds: readonly string[] }): Promise<ReadonlyMap<string, string>> {
+    this.calls.push(`findOfKindInLeague:${asked.participantType}`);
+    const known = asked.participantType === ParticipantType.TEAM ? TEAM_FEED_IDS : this.players;
+    return Promise.resolve(new Map(asked.externalIds.flatMap((id) => {
+      const participantId = known.get(id);
+      return participantId === undefined ? [] : [[id, participantId] as const];
     })));
   }
 
@@ -157,14 +149,16 @@ function statKey(row: GamePlayerStatRow): string {
 }
 
 function harness() {
-  const players = new Map<string, StatPlayer>([
-    ['33', { participantId: 'mahomes' }],
-    ['17', { participantId: 'allen' }],
-    ['8', { participantId: 'lamar' }],
-    ['99', { participantId: 'rookie' }],
-    ['2', { participantId: 'mcilroy' }],
+  const players = new Map([
+    ['33', 'mahomes'],
+    ['17', 'allen'],
+    ['8', 'lamar'],
+    ['99', 'rookie'],
+    ['2', 'mcilroy'],
   ]);
   const stats = new InMemoryStats(players);
+  /** The slots of the Games each write changed, asked of the contests' owner. */
+  const settledAsked: string[][] = [];
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
   const moved: Array<{ kind: string; sportLeagueId: string; subjects: ReadonlyArray<{ sportEventId: string; providerValue: string; participantId: string | null }> }> = [];
   const unmapped: UnmappedFeedParticipant[] = [];
@@ -178,6 +172,13 @@ function harness() {
   const closedOverrideIds: string[] = [];
   const writer = new GamePlayerStatWriter({
     stats,
+    mappings: stats,
+    playerPickContests: {
+      findSettledSlotIds: (seasonSlotIds) => {
+        settledAsked.push([...seasonSlotIds]);
+        return Promise.resolve(new Set(seasonSlotIds.filter((id) => id === SETTLED_SLOT)));
+      },
+    },
     scores: {
       scoreGames: (input) => {
         scored.push({ ...input, inUnit: stats.inUnit });
@@ -209,7 +210,7 @@ function harness() {
     overrides: { standingOverridesToWrite: () => { stats.calls.push('standingOverridesToWrite'); return Promise.resolve(standing); } },
   });
   const write = (games: StatGame[], lines: ProviderPlayerGameStats[], readStartedAt = READ_STARTED_AT) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, games, lines, readStartedAt });
-  return { stats, players, raised, unmapped, moved, closed, write, scored, units, writer, standing, flags, closedOverrideIds };
+  return { stats, players, settledAsked, raised, unmapped, moved, closed, write, scored, units, writer, standing, flags, closedOverrideIds };
 }
 
 describe('GamePlayerStatWriter', () => {
@@ -234,7 +235,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.rows.map((row) => `${row.sportEventRoundMatchGameId}:${row.participantId}:${row.stat}=${String(row.value)}`)).toEqual([
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:game-1,game-2']);
+    expect(stats.calls).toEqual(['findOfKindInLeague:INDIVIDUAL', 'findOfKindInLeague:TEAM', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:game-1,game-2']);
   });
 
   it('scores the players of the Games whose rows changed, once for all of them, in the unit of work that writes the rows', async () => {
@@ -263,7 +264,7 @@ describe('GamePlayerStatWriter', () => {
     stats.calls.length = 0;
 
     await write(week, box);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:']);
+    expect(stats.calls).toEqual(['findOfKindInLeague:INDIVIDUAL', 'findOfKindInLeague:TEAM', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:']);
 
     const corrected = await write(week, [box[0], box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
     expect(written(corrected)).toBe(1);
@@ -385,14 +386,17 @@ describe('GamePlayerStatWriter', () => {
   });
 
   it('still writes a changed box score of a Game a settled player-pick contest covers, raising one STATS_CHANGED_AFTER_SETTLEMENT warning for that Game, naming its Season slot', async () => {
-    const { stats, raised, write } = harness();
-    const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, true), week[1]];
+    const { stats, raised, write, settledAsked } = harness();
+    const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, SETTLED_SLOT), week[1]];
     await write(settled, box);
     raised.length = 0;
+    settledAsked.length = 0;
 
     const counts = await write(settled, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.PASSING_YARDS, value: 291 }]), box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
 
     expect(counts).toMatchObject({ gamesChangedAfterSettlement: 1 });
+    // One call for both changed Games.
+    expect(settledAsked).toEqual([[SETTLED_SLOT, 'slot-week-12']]);
     expect(written(counts)).toBe(2);
     expect(stats.rows.find((row) => row.participantId === 'mahomes' && row.stat === SportStat.PASSING_TOUCHDOWNS)?.value).toBe(4);
     expect(raised).toEqual([{
@@ -400,7 +404,7 @@ describe('GamePlayerStatWriter', () => {
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: 'league-nfl',
       sportEventId: 'event-week-12',
-      seasonSlotId: 'slot-week-12',
+      seasonSlotId: SETTLED_SLOT,
       providerValue: '7001',
       providerValueName: null,
     }]);
@@ -408,7 +412,7 @@ describe('GamePlayerStatWriter', () => {
 
   it('raises nothing for a Game a settled player-pick contest covers when the feed sends its box score unchanged', async () => {
     const { raised, write } = harness();
-    const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, true)];
+    const settled = [headToHeadGame('game-1', '7001', CHIEFS, BILLS, SETTLED_SLOT)];
     await write(settled, [box[0]]);
     raised.length = 0;
 
@@ -501,7 +505,7 @@ describe('GamePlayerStatWriter', () => {
 
     expect(counts).toMatchObject({ gamesRead: 0 });
     expect(written(counts)).toBe(0);
-    expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:']);
+    expect(stats.calls).toEqual(['findOfKindInLeague:INDIVIDUAL', 'findOfKindInLeague:TEAM', 'standingOverridesToWrite', 'findGameStats', 'replaceGameStats:']);
   });
 
   describe('a stat a root admin entered (#3284)', () => {

@@ -35,6 +35,8 @@ import type {
   ContestSquaresRepository,
   GamePlayerScoreRepository,
   GamePlayerStatRepository,
+  ProviderSettingsRepository,
+  SportLeagueRepository,
   LeagueMembershipRepository,
   LeagueRepository,
   SportLeagueParticipantRepository,
@@ -65,6 +67,8 @@ export interface ContestPorts {
   readonly contests: ContestRepository;
   readonly gamePlayerScores: GamePlayerScoreRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
+  readonly providerSettings: ProviderSettingsRepository;
+  readonly sportLeagues: SportLeagueRepository;
   readonly leagueMemberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   readonly leagues: Pick<LeagueRepository, 'findById'>;
   readonly participants: SportLeagueParticipantRepository;
@@ -79,7 +83,7 @@ export interface ContestPorts {
   readonly sportEvents: SportEventRepository;
   readonly squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   readonly squads: Pick<SquadRepository, 'findById' | 'countActiveByLeague'>;
-  readonly squares: ContestSquaresRepository;
+  readonly squares: Pick<ContestSquaresRepository, 'findDraw' | 'findSquares' | 'replaceWinners'>;
   readonly users: Pick<UserRepository, 'findByIds'>;
 }
 
@@ -177,7 +181,7 @@ export function createContestEntryStandingService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squares'>,
+  ports: Pick<ContestPorts, 'eventBracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squares' | 'providerSettings' | 'sportLeagues'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
@@ -202,7 +206,7 @@ export function createContestSettlementService(
     years: ports.championshipYears,
     championship: options.championship,
     domainEvents: options.domainEvents,
-    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings }),
     logger,
   });
 }

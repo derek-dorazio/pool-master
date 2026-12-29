@@ -8,7 +8,6 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { dayOnlyGamesDueInLeagues, dayOnlyGamesDueOnEvents } from '../../../packages/core-api/src/adapters/prisma-game-in-play';
 import { expectDefined } from '../../support/expect-defined';
@@ -791,7 +790,7 @@ describe('one sync tick', () => {
     const jobs = integrationOwners().jobQueue.backgroundJobs;
     return runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       jobHistory: jobs,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
@@ -1059,7 +1058,7 @@ describe('the Games that may be overdue (#2013)', () => {
     const jobs = integrationOwners().jobQueue.backgroundJobs;
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       jobHistory: jobs,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
@@ -1070,7 +1069,7 @@ describe('the Games that may be overdue (#2013)', () => {
       now: () => now,
     }));
     const check = new ProviderFindingsCheck({
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: new PrismaSyncDueWorkReader(getAppPrisma()),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },

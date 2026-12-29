@@ -7,8 +7,7 @@
 import { expect } from '@jest/globals';
 import { calendarWeek, matchProviderSlots, ProviderSeasonType, seasonPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSlotProviderMatchType } from '@prisma/client';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
@@ -39,15 +38,15 @@ describe('the sync\'s slot read of calendar weeks', () => {
 
   it('dates no week before the competition\'s first game is read, then dates each week by the global rule in the league\'s time zone, in the same statements', async () => {
     const prisma = getPrisma();
-    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const { syncSlots } = integrationAdapters();
     const nba = await regularSeasonOf(NBA_SPORT_LEAGUE_ID);
     regularId = nba.regularId;
 
-    const before = await recordStatements(() => repository.findSyncSlots(nba.seasonId, nba.mappingId));
+    const before = await recordStatements(() => syncSlots.findSyncSlots(nba.seasonId, nba.mappingId));
     // Tuesday 2026-10-20, 7:30 PM Eastern: the NBA's opening night.
     const opener = new Date('2026-10-20T23:30:00Z');
     await prisma.sportLeagueSeasonCompetition.update({ where: { id: nba.regularId }, data: { firstGameAt: opener } });
-    const after = await recordStatements(() => repository.findSyncSlots(nba.seasonId, nba.mappingId));
+    const after = await recordStatements(() => syncSlots.findSyncSlots(nba.seasonId, nba.mappingId));
 
     const weeks = (slots: typeof before.result) => slots.filter((slot) => slot.seasonCompetitionId === nba.regularId);
     expect(weeks(before.result).length).toBe(26);
@@ -64,7 +63,7 @@ describe('the sync\'s slot read of calendar weeks', () => {
     const nba = await regularSeasonOf(NBA_SPORT_LEAGUE_ID);
     regularId = nba.regularId;
     await prisma.sportLeagueSeasonCompetition.update({ where: { id: nba.regularId }, data: { firstGameAt: new Date('2026-10-20T23:30:00Z') } });
-    const slots = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSyncSlots(nba.seasonId, nba.mappingId);
+    const slots = await integrationAdapters().syncSlots.findSyncSlots(nba.seasonId, nba.mappingId);
     // Sunday 2026-11-01, 11 PM Eastern (after the clocks fell back): still Week 2, though Monday in UTC.
     const lateSunday = new Date('2026-11-02T04:00:00Z');
 

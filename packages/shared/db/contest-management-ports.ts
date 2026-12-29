@@ -211,6 +211,19 @@ export interface ContestConfigTemplateRepository {
    * active template has no entry. One read, however many leagues.
    */
   findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
+  /**
+   * Which of these slot definitions of the sport league an active template lists: the slots worth an event of their own,
+   * since a contest can cover them (#2005). One read. Called by: `SyncSlotsReader`.
+   * Don't use for: the templates that list them (`findActiveCoveringSlotDefinitions`).
+   */
+  findListedSlotDefinitionIds(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Whether the sport league offers a contest picking players: an active template of one, so its box
+   * scores are worth syncing (`syncKindsOffered`, #3288). One read.
+   * Called by: `SportLeagueService.selectSyncProviders`.
+   * Don't use for: which contest types it offers (`findOfferedContestTypes`).
+   */
+  offersPlayerPicks(sportLeagueId: string): Promise<boolean>;
   /*
    * The template reads below are one per question a caller asks (#2984); each lists in the same
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league

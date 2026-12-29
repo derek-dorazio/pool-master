@@ -385,6 +385,30 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await expect(slotPlays.findEventIdOnSlot(randomUUID())).resolves.toBeNull();
   });
 
+  it('PrismaSlotPlayReader.findEventIdsOnSlots names the event on each slot asked for, leaving out a free slot and one not asked for', async () => {
+    const [first, second, other] = [await week(1), await week(1), await week(1)];
+    const { slotPlays } = integrationAdapters();
+
+    const found = await slotPlays.findEventIdsOnSlots([first.seasonSlotId, second.seasonSlotId, randomUUID()]);
+
+    expect(found).toEqual(new Map([[first.seasonSlotId, first.event.id], [second.seasonSlotId, second.event.id]]));
+    expect(found.has(other.seasonSlotId)).toBe(false);
+    await expect(slotPlays.findEventIdsOnSlots([])).resolves.toEqual(new Map());
+  });
+
+  it('PrismaSlotPlayReader.findSlotsDatedByGames gives the event on each slot asked for, dated where one of its Games has a kickoff and not where none has, leaving out a free slot', async () => {
+    const [played, undated] = [await week(1), await week(1)];
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: undated.event.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+    await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: undated.event.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+    const { slotPlays } = integrationAdapters();
+
+    await expect(slotPlays.findSlotsDatedByGames([played.seasonSlotId, undated.seasonSlotId, randomUUID()])).resolves.toEqual(new Map([
+      [played.seasonSlotId, { sportEventId: played.event.id, datedByGames: true }],
+      [undated.seasonSlotId, { sportEventId: undated.event.id, datedByGames: false }],
+    ]));
+    await expect(slotPlays.findSlotsDatedByGames([])).resolves.toEqual(new Map());
+  });
+
   it('PrismaSlotStatusRepository.findEventSlots answers every slot of one event as it stands, leaving out another event\'s, and none for an unknown event', async () => {
     const [mine, other] = [await week(1), await week(1)];
     const secondSlotId = await linkTestSlot(getPrisma(), mine.event);

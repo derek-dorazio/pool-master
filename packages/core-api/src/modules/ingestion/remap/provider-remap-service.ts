@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, SportLeagueParticipantRepository, SportLeagueRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
+import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideLockScope, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
@@ -15,11 +15,12 @@ import { isRemapTarget } from './remap-target';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 import { ServerBusyError } from '../../../core/unit-of-work';
 import type { FailedJobPart, JobPart, JobParts } from '../../background-jobs/background-job-runner';
+import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 
 export interface ProviderRemapServiceDeps {
   /** The switch, not the re-map, reads the newest re-map's status. */
   remap: Omit<ProviderRemapRepository, 'findLatestRemap'>;
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagueOfProviderNotSeenSince'>;
   /** Maps the league to the provider league a re-map targets when it is not yet, refused as the switch is (#3288). */

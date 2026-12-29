@@ -12,11 +12,11 @@ import { fakeLogger } from '../../support/fake-logger';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import {
+  integrationOwners,
   cleanupTestData,
   createTestUser,
   drainBackgroundJobs,
   getApp,
-  getAppPrisma,
   getPrisma,
   integrationAdapters,
   integrationBackgroundJobs,
@@ -31,8 +31,6 @@ import { championshipYearCloser } from '../closed-league-years';
 import { expectSameStatementCount } from '../query-scaling';
 import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { buildSquaresService } from '../../../packages/core-api/src/composition/services';
-import { PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
-import { rowLocksOver } from '../../support/lock-code';
 import { contestTemplateId, entrySlotsCreate, writeFixtureConfiguration } from '../../support/contest-rows';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
@@ -219,7 +217,7 @@ async function squaresBoardOfEntries(entries: number) {
     const squad = await prisma.squad.create({ data: { leagueId, name: `Squares Squad ${String(index + 1)} ${fixture.contestId.slice(0, 8)}`, createdBy: fixture.userId } });
     entryIds.push((await prisma.contestEntry.create({ data: { contestId: fixture.contestId, squadId: squad.id, entryNumber: 1, name: `Squares Entry ${String(index)}`, slots } })).id);
   }
-  const squares = new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const squares = integrationOwners().contests.squares;
   for (const [index, contestEntryId] of entryIds.slice(0, entries).entries()) {
     await squares.claim({ contestId: fixture.contestId, contestEntryId, rowIndex: Math.floor(index / 10), columnIndex: index % 10, claimedByUserId: fixture.userId, maxSquaresPerEntry: 10 });
   }

@@ -10,10 +10,10 @@ import type {
   EventMatchStructures,
   ContestYearLimits,
   LeagueRepository,
-  SportLeagueSeasonRepository,
   ClosedYearReader,
 } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
+import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
@@ -330,7 +330,7 @@ export interface ContestManagementServiceDeps {
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
+  seasons: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Create contest's event list per sport league (#3960), the same for every office league: kept for the public reads' lifetime. */
   eventLists: ReadCache<ContestEventList>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
@@ -474,7 +474,7 @@ export class ContestManagementService {
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
-  private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
+  private readonly seasons: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly closedYears: Pick<ClosedYearReader, 'findYearNumbers'>;

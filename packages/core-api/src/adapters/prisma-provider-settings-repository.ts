@@ -3,15 +3,16 @@
  * and the Providers page's edits.
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
-import type { PlayoffSeedSource, ProviderLeaguePlayerData, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
-import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
+import type { PacedProviderLeague, PlayoffSeedSource, ProviderLeaguePlayerData, ProviderOfLeague, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository, BoxScoreWaitSettings } from '@poolmaster/shared/db';
+import type { MappedProviderLeague, ProviderCode, ProviderLeagueWithProvider, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import { providerConnectionOf } from './prisma-sync-provider';
+import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
+import { PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, providerConnectionOf, SELECTED_MAPPING_SELECT, toMappedProviderLeague, toProviderLeagueWithProvider } from './prisma-sync-provider';
 import type { RowLocks } from './row-locks';
 
 /** A provider league's expected gaps between loads (`ProviderLeagueSettings.loadExpectations`), by sync kind. */
-export const LOAD_EXPECTATIONS_SELECT = {
+const LOAD_EXPECTATIONS_SELECT = {
   syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
 } satisfies Prisma.ProviderLeagueSelect & Prisma.ProviderLeagueInclude;
 
@@ -23,6 +24,19 @@ const LEAGUE_INCLUDE = {
 const PROVIDER_INCLUDE = {
   leagues: { include: LEAGUE_INCLUDE, orderBy: { code: 'asc' } },
 } satisfies Prisma.ProviderInclude;
+
+/** A provider league as a sport league's mapping to it is read. */
+const MAPPED_LEAGUE_SELECT = SELECTED_MAPPING_SELECT.providerLeague.select;
+
+/** `MAPPED_LEAGUE_SELECT` with what the provider league paces (#3384). */
+const PACED_LEAGUE_SELECT = {
+  ...MAPPED_LEAGUE_SELECT,
+  isEnabled: true,
+  webhookEventSet: true,
+  quietAfterMinutes: true,
+  typicalGameMinutes: true,
+  ...LOAD_EXPECTATIONS_SELECT,
+} satisfies Prisma.ProviderLeagueSelect;
 
 const LEAGUE_WITH_PROVIDER_INCLUDE = { ...LEAGUE_INCLUDE, provider: true } satisfies Prisma.ProviderLeagueInclude;
 
@@ -82,6 +96,46 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
       select: { id: true, listsPlayers: true, provider: { select: { hasPlayerStats: true } } },
     });
     return new Map(rows.map((row) => [row.id, { listsPlayers: row.listsPlayers, hasPlayerStats: row.provider.hasPlayerStats }]));
+  }
+
+  async findMappedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, MappedProviderLeague>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const rows = await memoizedReadMany(this.prisma, ReadMemoKey.mappedProviderLeague, [...new Set(providerLeagueIds)], (missing) => this.prisma.providerLeague.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...missing] } },
+      select: MAPPED_LEAGUE_SELECT,
+    }));
+    return new Map(rows.map((row) => [row.id, toMappedProviderLeague(row)]));
+  }
+
+  async findPacedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, PacedProviderLeague>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.providerLeague.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(providerLeagueIds)] } }, select: PACED_LEAGUE_SELECT });
+    return new Map(rows.map((row) => {
+      const { isEnabled, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, syncExpectations, provider: { syncStart, hasPlayerStats } } = row;
+      return [row.id, { mapped: toMappedProviderLeague(row), pace: { isEnabled, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, loadExpectations: syncExpectations, provider: { syncStart, hasPlayerStats } } }];
+    }));
+  }
+
+  async findLeaguesToCall(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderLeagueWithProvider>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.providerLeague.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(providerLeagueIds)] } }, select: PROVIDER_LEAGUE_WITH_PROVIDER_SELECT });
+    return new Map(rows.map((row) => [row.id, toProviderLeagueWithProvider(row)]));
+  }
+
+  async findProvidersOfLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderOfLeague>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.providerLeague.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...new Set(providerLeagueIds)] } },
+      select: { id: true, provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } },
+    });
+    return new Map(rows.map((row) => [row.id, row.provider]));
+  }
+
+  async findLeagueRef(providerCode: ProviderCode, providerLeagueCode: string): Promise<{ id: string; providerId: string } | null> {
+    // A provider's leagues are unique by code, and a provider by its own: at most one row.
+    return this.prisma.providerLeague.findFirst({ where: { code: providerLeagueCode, provider: { code: providerCode } }, select: { id: true, providerId: true } });
   }
 
   async findPlayoffSeedSource(providerLeagueId: string): Promise<PlayoffSeedSource | null> {
@@ -224,5 +278,16 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
       select: { id: true, statCorrectionHours: true },
     });
     return new Map(leagues.map((league) => [league.id, league.statCorrectionHours] as const));
+  }
+
+  async findBoxScoreWaits(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, BoxScoreWaitSettings>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const leagues = await this.prisma.providerLeague.findMany({
+      where: { id: { in: [...new Set(providerLeagueIds)] } },
+      select: { id: true, finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true, syncStart: true } } },
+    });
+    return new Map(leagues.map(({ id, finalBoxScoreWaitMinutes, provider }) => [id, {
+      providerId: provider.id, providerCode: provider.code, waitMinutes: finalBoxScoreWaitMinutes, syncStart: provider.syncStart,
+    }] as const));
   }
 }

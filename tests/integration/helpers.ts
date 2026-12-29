@@ -93,7 +93,7 @@ import { createContestNotices } from '../../packages/core-api/src/modules/notifi
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
-import { createEventGamesReader, createEventLifecycleService } from '../../packages/core-api/src/modules/events/wiring';
+import { createEventGamesReader, createEventLifecycleService, createSlotTiebreakerReader } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import type { EventLifecycleService } from '../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -245,13 +245,19 @@ export function integrationIdentityMappings(findings: ProviderSyncFindingService
   const ports = integrationAdapters();
   return new ProviderIdentityMappingService({
     mappings: ports.providerDefinitionMappings,
-    sportLeagues: ports.sportLeagues,
+    sportLeagues: ports.sportLeagueSyncs,
     seasons: ports.sportLeagueSeasons,
     sportEvents: ports.sportEvents,
     games: ports.sportEventRoundMatchGames,
     participants: ports.participantProviderMappings,
     findings,
   });
+}
+
+/** The stored Seasons' schedules read from the providers, over the client. */
+export function integrationSeasonSchedule(prisma: AppDatabase, registry?: ConstructorParameters<typeof ProviderSeasonScheduleReader>[1]): ProviderSeasonScheduleReader {
+  const { sportLeagues, sportLeagueSyncs } = integrationAdapters(prisma);
+  return new ProviderSeasonScheduleReader({ syncs: sportLeagueSyncs, sportLeagues }, registry);
 }
 
 /**
@@ -461,7 +467,7 @@ export function integrationEventsModuleServices(
   return {
     sportEventServices,
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks, findings: integrationSyncFindings(prisma), logger: fakeLogger() }),
-    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) }),
+    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: integrationSeasonSchedule(prisma, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents, derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
     lockTimes: integrationAdminLockTimes(prisma, wiring.domainEvents),
     unplacedGames: buildUnplacedGamesRead(adapters, { registry: wiring.providerRegistry, providerGames: sportEventServices.providerGames }),
@@ -632,7 +638,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -707,7 +713,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, integrationSeasonSchedule(prisma), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents }), new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), integrationAdminLockTimes(prisma, domainEvents)));
 }
 
 /** The event games reader as the app builds it (#3964): what the feed's placement reads an event's stored games through. */

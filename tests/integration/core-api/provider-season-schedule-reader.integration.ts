@@ -37,7 +37,10 @@ const provider = fakeSportDataProvider({
   getRoster: jest.fn().mockResolvedValue(roster),
   getBoxScores: jest.fn().mockResolvedValue(boxScores),
 });
-const reader = () => new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registryWith(provider));
+const reader = () => {
+  const { sportLeagues, sportLeagueSyncs } = integrationAdapters(getAppPrisma());
+  return new ProviderSeasonScheduleReader({ syncs: sportLeagueSyncs, sportLeagues }, registryWith(provider));
+};
 
 /** A basketball league of its own synced from BALLDONTLIE's NBA. */
 async function syncedLeague() {
@@ -94,12 +97,12 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 describe('SportLeagueRepository', () => {
   const sportLeagues = () => integrationAdapters(getAppPrisma()).sportLeagues;
 
-  describe('findFeedSource', () => {
+  describe('SportLeagueSyncReader.findFeedSource', () => {
     it('reads the league\'s name, sport, participant type and selected provider mapping, and null for a league that does not exist', async () => {
       const sportLeagueId = await syncedLeague();
       const { name } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { name: true } });
 
-      const source = await sportLeagues().findFeedSource(sportLeagueId);
+      const source = await integrationAdapters(getAppPrisma()).sportLeagueSyncs.findFeedSource(sportLeagueId);
 
       expect(source).toEqual({
         name,
@@ -107,7 +110,7 @@ describe('SportLeagueRepository', () => {
         participantType: ParticipantType.TEAM,
         syncProviders: expect.arrayContaining([{ syncKind: ProviderSyncKind.EVENTS, mapping: expect.objectContaining({ providerLeagueCode: 'nba', providerCode: SYNCED_PROVIDER_CODE }) as unknown }]) as unknown,
       });
-      await expect(sportLeagues().findFeedSource(randomUUID())).resolves.toBeNull();
+      await expect(integrationAdapters(getAppPrisma()).sportLeagueSyncs.findFeedSource(randomUUID())).resolves.toBeNull();
     });
   });
 

@@ -7,15 +7,15 @@ import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { linkUndatedSyncedSlot, testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
-import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
+import { type ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonCompetitionStatuses, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders, integrationOwners } from '../helpers';
+import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonCompetitionStatuses, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders, integrationOwners, integrationSeasonSchedule } from '../helpers';
 import { inParts } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -51,7 +51,6 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
-import { rowLocksOver } from '../../support/lock-code';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 
@@ -140,7 +139,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
   return new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
@@ -344,7 +343,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
       const { id: mappingId } = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: week.league.id }, select: { id: true } });
 
-      const syncSlot = expectDefined((await seasons.findSyncSlots(week.seasonId, mappingId)).find((slot) => slot.seasonSlotId === week.slotId));
+      const syncSlot = expectDefined((await integrationAdapters().syncSlots.findSyncSlots(week.seasonId, mappingId)).find((slot) => slot.seasonSlotId === week.slotId));
       const jobSlot = expectDefined((await seasons.findEventSlotKickoffs([week.sportEventId])).find((slot) => slot.seasonSlotId === week.slotId));
 
       expect(syncSlot.datedByGames).toBe(dated);
@@ -978,7 +977,7 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
     const adapters = integrationAdapters(prisma);
     const now = () => at;
     const weekPolls = new WeekPollSync({
-      seasons: adapters.sportLeagueSeasons,
+      slots: adapters.syncSlots,
       pollSizes: adapters.leaguePollSizes,
       polls: adapters.weekPolls,
       schedule: { listWeekPolls: async (_league, _provider, _season, places) => places.map((place) => (ranks === null ? { place, published: false as const } : { place, published: true as const, ranks: ranks.map((externalId, index) => ({ externalId, rank: index + 1 })) })) },
@@ -1599,7 +1598,7 @@ describe('The events sync places a game with no code only on the slot a root adm
       { key: 'quarterfinal', window: windowOf('2027-12-30T10:00:00Z', '2028-01-02T12:00:00Z', 'CONFIRMED'), competitionCode: 'CFP' },
     ]);
 
-    const slots = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSyncSlots(seasonId, sportLeagueProviderMappingId);
+    const slots = await integrationAdapters().syncSlots.findSyncSlots(seasonId, sportLeagueProviderMappingId);
 
     const slotFor = (key: string) => expectDefined(slots.find((slot) => slot.seasonSlotId === slotIds.get(key)));
     expect(slotFor('bowls')).toMatchObject({ placedByWindow: false, restOfPhase: true, window: null });
@@ -2229,7 +2228,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
         now: () => new Date(),
         apiKey: 'test-api-key',
       }));
-      await new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry).listSeasonEvents(sportLeagueId, '2027');
+      await integrationSeasonSchedule(getAppPrisma(), registry).listSeasonEvents(sportLeagueId, '2027');
     } finally {
       global.fetch = originalFetch;
     }
@@ -2301,7 +2300,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     try {
       const registry = new ProviderRegistry();
       registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
-      const sync = buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry));
+      const sync = buildSync(integrationSeasonSchedule(getAppPrisma(), registry));
 
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError', message: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') as unknown });
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
@@ -2328,7 +2327,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
     const restoreLeague = await switchOffMappedProviderLeague(league.id);
     try {
-      await expect(runSync(buildSync(new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+      await expect(runSync(buildSync(integrationSeasonSchedule(getAppPrisma(), registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
     } finally {
       await restoreLeague();
     }
