@@ -59,7 +59,6 @@ function setup() {
   // The release job releases a draft; a root admin reads it (#3414).
   const service = calledVia(new SportEventService({ years: OPEN_CHAMPIONSHIP_YEARS, ...eventOwnFacts(sportEvents), slotDates: slotDatesOver(store.seasonRepo()), domainEvents: testDomainEvents(), derivations: recordingDerivations(), ...UNCONTENDED_SCOPE_LOCKS, unitOfWork: passThroughUnitOfWork,
     sportEvents,
-    sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },
     sportLeagues: store.sportLeagueRepo(),
     seasons: store.seasonRepo(),

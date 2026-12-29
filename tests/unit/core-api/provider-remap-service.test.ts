@@ -3,7 +3,7 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapKickoffOverride, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeague, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
+import { AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeagueSyncKindProvider, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
@@ -79,7 +79,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       writePlayerMappings: (_to, rows) => { playersWritten.push(...rows); return Promise.resolve(); },
       findKickoffOverridesAt: (_to, seasonIds) => Promise.resolve(kickoffOverrides.filter((override) => seasonIds.includes(override.sportLeagueSeasonId))),
     },
-    sportLeagues: { findById: () => Promise.resolve({ id: 'nfl', syncProviders: syncProviders ?? syncedBy(selected === null ? null : mappings.get(selected) ?? { id: selected }) } as SportLeague) },
+    sportLeagues: { findSyncProvidersOf: () => Promise.resolve({ id: 'nfl', syncProviders: syncProviders ?? syncedBy(selected === null ? null : mappings.get(selected) ?? { id: selected }) } as SportLeagueSyncProviders) },
     schedule: {
       listSeasonGamesAt: (_league, _mapping, providerSeasonId) => {
         feedReads.push(providerSeasonId);

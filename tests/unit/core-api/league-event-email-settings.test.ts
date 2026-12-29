@@ -9,6 +9,7 @@ import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
+import { sportLeagueReadsOf } from '../../support/sport-league-reads';
 
 describe('LeagueEventEmailSettingsService', () => {
   const pgaTour = buildSportLeague({ id: '00000000-0000-4000-8000-000000000001', name: 'PGA Tour' });
@@ -28,7 +29,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const settings = new LeagueEventEmailSettingsService({
       leagues: world.leagues,
       favorites,
-      sportLeagues: { findExistingIds: async (ids) => [pgaTour, nascar].map(({ id }) => id).filter((id) => ids.includes(id)) },
+      sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
     });
     return { world, saved, settings };
   }

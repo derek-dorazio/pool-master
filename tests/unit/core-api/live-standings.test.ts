@@ -52,7 +52,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { roundSlot } from '../../support/round-slots';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
-import { buildCoveredSlot, buildSportLeague, buildSportEventParticipantView } from '../../factories';
+import { buildCoveredSlot, buildSportEventParticipantView } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
@@ -332,7 +332,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         },
       },
       eventGames: gameReadersOver(inMemoryMatchReads(async () => [...matches.entries()].flatMap(([sportEventId, games]) => games.map((game) => ({ ...game, sportEventId }))))).eventGames,
-      sportLeagues: { findById: async () => (sportLeagueFound ? buildSportLeague({ name: 'PGA Tour' }) : null) },
+      sportLeagues: { findNames: async (ids) => new Map(sportLeagueFound ? ids.map((id) => [id, 'PGA Tour']) : []) },
       positions: {
         findByContest: async (contestId) => new Map(
           [

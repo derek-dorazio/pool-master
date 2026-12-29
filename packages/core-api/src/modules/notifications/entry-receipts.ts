@@ -74,7 +74,7 @@ export interface EntryReceiptDeps {
   /** The event a squares receipt is headed with. */
   sportEvents: Pick<SportEventRepository, 'findNoticeEvents'>;
   /** A submitted week's sport league, named on its receipt. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -136,9 +136,9 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   }
 
   private async sendGamePicksReceipt(view: GamePicksView, { contest, entry, sportEvent, squadMemberships }: SubmittedWeek): Promise<void> {
-    const [setting, sportLeague] = await Promise.all([
+    const [setting, sportLeagueNames] = await Promise.all([
       this.loadSetting(contest, squadMemberships),
-      this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
+      this.deps.sportLeagues.findNames([sportEvent.sportLeagueId]),
     ]);
     if (!setting || view.submittedAt === null) {
       this.deps.logger?.warn({
@@ -153,7 +153,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
     await this.deps.email.sendMany(TEMPLATE_KEY, this.ownerEmails(setting, {
       contest,
       entry,
-      event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? ''),
+      event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeagueNames.get(sportEvent.sportLeagueId) ?? ''),
       about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: entry.id, sportEventId: sportEvent.id, submittedAt },
       data: { submittedAt, ...(tiebreaker !== null && { tiebreaker }), receipt },
     }));

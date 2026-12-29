@@ -4259,6 +4259,18 @@
       "key": "findFinishes",
       "now": 0,
       "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findOpenSquadTrophyRuns",
+      "now": 0,
+      "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isChampionshipYearFrozen",
+      "now": 0,
+      "reason": "retired by #3998"
     }
   ]
 }

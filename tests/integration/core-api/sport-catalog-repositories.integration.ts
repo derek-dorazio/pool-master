@@ -292,17 +292,17 @@ describe('Sport and SportLeague repositories', () => {
     expect(ours(await sportLeagues.findAll({ sportId: sport.id }))).toEqual(['LIV Golf', 'PGA Tour']);
   });
 
-  it('reads the sport leagues with the ids asked for in one read, none for an unknown id or no ids (#1166)', async () => {
+  it('findSyncProviders reads the sport leagues with the ids asked for in one read, none for an unknown id or no ids (#1166)', async () => {
     const sport = await golfSport();
     const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const pga = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
     const liv = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'LIV Golf', championshipYear: 2026 });
     await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'Korn Ferry Tour', championshipYear: 2026 });
 
-    const rows = await sportLeagues.findByIds([pga.id, liv.id, randomUUID()]);
+    const rows = await sportLeagues.findSyncProviders([pga.id, liv.id, randomUUID()]);
 
     expect(rows.map((row) => row.name).sort()).toEqual(['LIV Golf', 'PGA Tour']);
-    await expect(sportLeagues.findByIds([])).resolves.toEqual([]);
+    await expect(sportLeagues.findSyncProviders([])).resolves.toEqual([]);
   });
 
   it('answers which of the asked ids are sport leagues, by id alone, leaving out an unknown id, and none for no ids (#3982)', async () => {
@@ -315,6 +315,17 @@ describe('Sport and SportLeague repositories', () => {
 
     expect([...found].sort()).toEqual([pga.id, liv.id].sort());
     await expect(sportLeagues.findExistingIds([])).resolves.toEqual([]);
+  });
+
+  it('names the sport leagues with the ids asked for by id, no other league, none for an unknown id or no ids', async () => {
+    const sport = await golfSport();
+    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const pga = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
+    const liv = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'LIV Golf', championshipYear: 2026 });
+    await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'Korn Ferry Tour', championshipYear: 2026 });
+
+    await expect(sportLeagues.findNames([pga.id, liv.id, randomUUID()])).resolves.toEqual(new Map([[pga.id, 'PGA Tour'], [liv.id, 'LIV Golf']]));
+    await expect(sportLeagues.findNames([])).resolves.toEqual(new Map());
   });
 
   it('reads the active event-synced sport leagues, leaving out an unsynced league and an inactive synced one', async () => {
@@ -384,9 +395,13 @@ describe('Sport and SportLeague repositories', () => {
     const neighbourRows = () => prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId: neighbour.id }, select: { syncKind: true, sportLeagueProviderMappingId: true }, orderBy: { syncKind: 'asc' } });
     const neighbourBefore = await neighbourRows();
 
-    const synced = await sportLeagues.setSyncProviders(league.id, { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: pgaTour.id });
-    const again = await sportLeagues.setSyncProviders(league.id, { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: pgaTour.id });
-    const scoresOff = await sportLeagues.setSyncProviders(league.id, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: null });
+    const written = async (...write: Parameters<typeof sportLeagues.setSyncProviders>) => {
+      await sportLeagues.setSyncProviders(...write);
+      return expectDefined(await sportLeagues.findSyncProvidersOf(league.id), 'the league just written');
+    };
+    const synced = await written(league.id, { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: pgaTour.id });
+    const again = await written(league.id, { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: pgaTour.id });
+    const scoresOff = await written(league.id, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: null });
 
     expect(eventsMappingOf(synced)).toMatchObject({
       providerLeagueId: pgaTour.id, providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR', providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE',
@@ -418,7 +433,8 @@ describe('Sport and SportLeague repositories', () => {
     const tag = randomUUID().slice(0, 8);
     const mapped = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Owner ${tag}`, championshipYear: 2026 });
     const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Other ${tag}`, championshipYear: 2026 });
-    const mapping = eventsMappingOf(await sportLeagues.setSyncProviders(mapped.id, { syncKinds: Object.values(ProviderSyncKind), providerLeagueId: pgaTour.id }));
+    await sportLeagues.setSyncProviders(mapped.id, { syncKinds: Object.values(ProviderSyncKind), providerLeagueId: pgaTour.id });
+    const mapping = eventsMappingOf(expectDefined(await sportLeagues.findSyncProvidersOf(mapped.id), 'the league just written'));
 
     await expect(selectSyncProvider(prisma, other.id, mapping?.id ?? null)).rejects.toThrow();
   });

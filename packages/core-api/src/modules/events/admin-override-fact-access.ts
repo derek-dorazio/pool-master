@@ -93,7 +93,7 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   /** A player's box score stat is written through the box score writer, as a root admin's entry is (#3284). */
   boxScoreStats: Pick<BoxScoreStatEntry, 'writeStat' | 'boxScoreProviderOf'>;
   /** Which provider a participant's league reads for each sync that writes its facts: whose value the feed's next write is (#3285). */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   /** A tier and a price are written through the tier set's owner, and calculated again by it (#3287). */
   tiering: Pick<SportEventTierService, 'writeValuationByHand' | 'recalculateValuation'>;
   /** An event's own name, venue and location are written through their one writer (#3285, #3710). */
@@ -599,7 +599,7 @@ function participantAccess<Value>(deps: AdminOverrideFactAccessDeps, valueOf: (p
       returns: {
         by: AdminOverrideFeedReturn.NEXT_FEED_WRITE,
         selectedProviderOf: async (override) => {
-          const league = await deps.sportLeagues.findById(override.where.sportLeagueId);
+          const league = await deps.sportLeagues.findSyncProvidersOf(override.where.sportLeagueId);
           const kinds = ADMIN_OVERRIDE_FACT_POLICIES[override.fact].syncKinds;
           return league === null ? null : kinds.map((kind) => syncProviderOf(league, kind)?.providerCode).find((code) => code !== undefined) ?? null;
         },

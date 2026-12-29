@@ -353,6 +353,8 @@ export type {
   EventSyncedLeague,
   ProviderLeaguePace,
   SportLeagueEdit,
+  SportLeagueReleaseSettings,
+  SportLeagueEventDefaults,
   PlatformLockProfileRepository,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
