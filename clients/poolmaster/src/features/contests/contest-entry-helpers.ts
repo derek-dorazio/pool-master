@@ -64,20 +64,17 @@ export function rosterProgressItems({
   return [picked, { label: displayString('page.contests.helperNext'), value: nextGroup ? nextGroup.groupName : displayString('page.contests.helperLineupFull'), testId: 'contest-entry-next-tier' }];
 }
 
-/** A random draw's progress strip (#1769): when the draw ran, and how many it deals each entry. */
+/** A random draw's progress strip before it runs (#1769): that it has not, and how many it deals each entry. */
 export function drawProgressItems({
-  drawnAt,
   noun,
   rosterSize,
 }: {
-  /** When the draw ran, as the page words it; null before it runs. */
-  drawnAt: string | null;
   /** What the event's sport calls a participant: "golfer", "horse". */
   noun: SportNoun;
   rosterSize: number;
 }): StatStripItem[] {
   return [
-    { label: displayString('page.contests.helperDraw'), value: drawnAt ?? displayString('page.contests.helperNotYetRun'), testId: 'contest-entry-draw-status' },
+    { label: displayString('page.contests.helperDraw'), value: displayString('page.contests.helperNotYetRun'), testId: 'contest-entry-draw-status' },
     { label: `${noun.many.charAt(0).toUpperCase()}${noun.many.slice(1)}`, value: String(rosterSize), testId: 'contest-entry-draw-count' },
   ];
 }

@@ -152,7 +152,7 @@ describe('An entry\'s page once its picks have closed', () => {
       contest: liveLineup({ contestType: 'BUDGET_PICK' }),
       standing: standingWith(rosterPicks({
         spend: { spent: 48500, salaryCap: null },
-        picks: [standingPick({ golf: { rounds, unplayedRoundNumbers: [3] } })],
+        picks: [standingPick({ golf: { rounds, currentRoundNumber: 2, unplayedRoundNumbers: [3] } })],
       })),
     });
 
@@ -278,6 +278,27 @@ describe('An entry\'s page before its picks are revealed', () => {
     expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
   });
 
+  it.each([['set', '2099-01-10T18:00:00.000Z'], ['not set yet', null]])('shows the viewer their drawn entry\'s dealt golfers, with nothing to rename or submit, once the draw has run, its lock %s', async (_lock, closesAt) => {
+    const drawn = closedLineup({ contestType: 'RANDOM_DRAW', drawnAt: '2099-01-08T15:00:00.000Z' });
+    renderEntry({
+      contest: { ...drawn, coveredSlots: drawn.coveredSlots.map((slot) => ({ ...slot, closesAt })) },
+      entry: entryDetail({
+        id: 'entry-1',
+        lineupValue: null,
+        participants: [
+          { pickId: 'pick-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Scottie Scheffler', tierNumber: null, price: null },
+          { pickId: 'pick-2', sportEventId: 'event-1', participantId: 'participant-2', participantName: 'Jordan Spieth', tierNumber: null, price: null },
+        ] as ContestEntryDetailDto['participants'],
+      }),
+    });
+
+    expect(await screen.findByTestId('contest-entry-pick-entry-1-participant-1')).toHaveTextContent(/^Scottie Scheffler$/);
+    expect(screen.getByTestId('contest-entry-pick-entry-1-participant-2')).toHaveTextContent(/^Jordan Spieth$/);
+    expect(screen.queryByTestId('entry-result-not-open')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
+    expect(mocks.getSelectionState).not.toHaveBeenCalled();
+  });
+
   it('tells the viewer their own closed bracket shows once picks are revealed', async () => {
     renderEntry({ contest: closedLineup({ contestType: 'BRACKET', contestFormat: 'PREDICTION' }), entry: entryDetail({ id: 'entry-1' }) });
 
@@ -396,6 +417,18 @@ describe('A weekly entry\'s page', () => {
     const week = await screen.findByTestId('entry-standing-survivor');
     expect(week).toHaveTextContent(/^Hidden until kickoff$/);
     expect(within(week).queryByTestId('entry-standing-survivor-result')).not.toBeInTheDocument();
+  });
+
+  it.each(['OPEN', 'ACTIVE'] as const)('says the viewer\'s own week with no game times yet opens once they are set, reading no standing, in a contest that is %s', async (status) => {
+    const contest = pickEmContestFixture({ ...weeks, status });
+    renderEntry({
+      contest: { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, closesAt: slot.contestSeasonSlotId === 'contest-slot-week-2' ? null : '2026-01-10T18:00:00.000Z' })) },
+      entry: weeklyEntry({ slots: [{ contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT', canEdit: false }] }),
+    });
+
+    expect(await screen.findByTestId('entry-result-not-open')).toHaveTextContent('Opens once the game time is set');
+    expect(screen.queryByTestId('entry-result-hidden')).not.toBeInTheDocument();
+    expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
   });
 
   it('turns a two-event lineup to the event already played, leaving out one still to start', async () => {

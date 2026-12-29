@@ -38,9 +38,13 @@ export function EntryResultPage({ contest, entry, slot, switcher }: {
   switcher: ReactNode;
 }) {
   const isMine = contest.myEntryIds?.includes(entry.id) ?? false;
-  const standingSlot = slot !== null && isReadFromStanding(contest, slot, isMine) ? slot : null;
+  // The picks the entry's own read holds in the slot's event: a lineup's, dealt or picked.
+  const savedPicks = entry.participants.filter((pick) => pick.sportEventId === slot?.sportEventId);
+  // The API gives a slot no lock until its game times are set (`closesAt` null): with nothing picked, it has yet to open.
+  const isYetToOpen = isMine && slot?.closesAt === null && savedPicks.length === 0;
+  const standingSlot = slot !== null && !isYetToOpen && isReadFromStanding(contest, slot, isMine) ? slot : null;
   // Until the reveal the viewer's own lineup is the picks their entry read holds.
-  const showsSavedLineup = slot !== null && standingSlot === null && isMine && contest.contestFormat === ContestFormat.ROSTER;
+  const showsSavedLineup = slot !== null && !isYetToOpen && standingSlot === null && isMine && contest.contestFormat === ContestFormat.ROSTER;
   const leagueCode = useContestLeagueCode();
   return (
     <ContestPageFrame
@@ -54,7 +58,8 @@ export function EntryResultPage({ contest, entry, slot, switcher }: {
       titleAside={isMine ? <MineMarker /> : undefined}
     >
       {switcher}
-      {standingSlot === null && !showsSavedLineup ? (
+      {isYetToOpen ? <Notice data-testid="entry-result-not-open">{displayString('word.opensOnceGameTimeSet')}</Notice> : null}
+      {standingSlot === null && !showsSavedLineup && !isYetToOpen ? (
         <Notice data-testid="entry-result-hidden">
           {isMine ? errorCodeMessage('CONTEST_LEADERBOARD_PICKS_HIDDEN') : displayString('page.contests.rosterPicksHidden')}
         </Notice>
@@ -65,7 +70,7 @@ export function EntryResultPage({ contest, entry, slot, switcher }: {
             entryId={entry.id}
             lineupValue={entry.lineupValue}
             noun={contestRosterParticipantNoun(contest)}
-            picks={entry.participants.filter((pick) => pick.sportEventId === slot.sportEventId)}
+            picks={savedPicks}
           />
         </SectionCard>
       ) : null}

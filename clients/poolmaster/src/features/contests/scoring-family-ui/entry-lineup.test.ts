@@ -17,7 +17,7 @@ describe('An entry\'s lineup read alone', () => {
   });
 
   it('says what a round nobody played counts as, only where a pick has one', () => {
-    const missedCut = standingPick({ standingStatus: 'ELIMINATED', golf: { unplayedRoundNumbers: [2], rounds: [{ roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, scoreText: '78' }] } });
+    const missedCut = standingPick({ standingStatus: 'ELIMINATED', golf: { unplayedRoundNumbers: [2], currentRoundNumber: 1, rounds: [{ roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, scoreText: '78' }] } });
 
     expect(view(rosterPicks({ picks: [missedCut] })).footnote?.text).toContain('count as +8 against par');
   });

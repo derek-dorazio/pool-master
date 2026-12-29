@@ -202,7 +202,7 @@ describe('a lineup', () => {
         lineupValue: 'TIER', spend: null, roundNumbers: [1, 3], upsetBonus: false,
         picks: [{
           participantName: 'Name of scottie', totalText: '-9', tierNumber: 3, price: null, eventDisplayPosition: 'T4', standingStatus: 'ACTIVE',
-          golf: { unplayedRoundNumbers: [3], rounds: [{ roundNumber: 1, scoreText: '67' }] },
+          golf: { unplayedRoundNumbers: [3], rounds: [{ roundNumber: 1, scoreText: '67' }], currentRoundNumber: 1 },
         }],
       },
     });

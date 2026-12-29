@@ -4323,7 +4323,6 @@ export const enUS = {
       // A roster (tiered, budget, random draw) entry.
       rosterLoading: 'Loading contest entry...',
       rosterLoadFailed: "We couldn't load this contest entry.",
-      rosterDrawnAt: 'Drawn {{when}}',
       rosterWaitingForDraw: 'Waiting for the draw',
       rosterPickFullLineup: 'Pick a full lineup to submit.',
       rosterChooseTiebreaker: 'Choose your tiebreaker to submit.',
@@ -4513,8 +4512,6 @@ export const enUS = {
       previewRibbon: 'Preview · this is what members pick from. Nothing is saved.',
       drawWaiting: 'Waiting for the draw',
       drawNothingToPick: 'There is nothing to pick in this contest. Once entries are in, the commissioner runs the draw, which deals this entry {{picks}} at random and enters it.',
-      drawDealtOn: 'Dealt by the commissioner’s draw on {{when}}. The draw is final.',
-      drawDealt: 'Dealt {{participants}}',
       // A survivor board's cells and lines.
       survLives_one: '{{count}} life',
       survLives_other: '{{count}} lives',
@@ -4645,7 +4642,6 @@ export const enUS = {
       squaresKickoffTba: 'Kickoff to be announced',
       lbFirstGame: 'First game {{when}}',
       lbScoringStarts: 'Scoring starts {{when}}',
-      rosterDealt: 'Dealt {{participants}}',
       rosterBuild: 'Build your lineup',
       rosterSaved: 'Saved lineup detail',
       // A squares grid's boxes.
