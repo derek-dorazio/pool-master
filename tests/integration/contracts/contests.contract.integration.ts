@@ -322,8 +322,8 @@ describeRepositoryContract<ContestsWorld>(
         const source = await w.contests.findStatusSourceById(contestId);
         const contest = await w.contests.findWithDrawById(contestId);
 
-        expect(source && Object.keys(source).sort()).toEqual(['id', 'status', 'contestType', 'updatedAt', 'drawnAt', 'squaresGame', 'sportEventIds', 'coveredSlots'].sort());
-        expect(source).toMatchObject({ id: contestId, status: contest?.status, contestType: contest?.contestType, sportEventIds: contest?.sportEventIds });
+        expect(source && Object.keys(source).sort()).toEqual(['contestType', 'drawnAt', 'squaresGame', 'sportEventIds', 'coveredSlots'].sort());
+        expect(source).toMatchObject({ contestType: contest?.contestType, sportEventIds: contest?.sportEventIds });
         expect(source?.coveredSlots).toEqual(contest?.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })));
         expect(await w.contests.findStatusSourceById(randomUUID())).toBeNull();
       });

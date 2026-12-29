@@ -524,14 +524,15 @@ describe('ContestService', () => {
     /** The service over one contest, keeping its status facts 30 seconds, with a clock the test moves. */
     function watched(contest: Contest, memberships = createMockMembershipRepo()) {
       const findStatusSourceById = jest.fn().mockImplementation(async () => statusSourceOf(contest));
+      const findWithSportById = jest.fn().mockResolvedValue(contest);
       const clock = { now: beforeLock(600) };
       const service = buildService({
-        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest), findStatusSourceById }),
+        contests: createMockContestRepo({ findWithSportById, findStatusSourceById }),
         memberships,
         contestStatusCache: new ReadCache(30_000),
         now: () => clock.now,
       });
-      return { service, clock, findStatusSourceById };
+      return { service, clock, findStatusSourceById, findWithSportById };
     }
     const open = buildContest({ id: 'c-1', status: ContestStatus.OPEN, sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCK)] });
 
@@ -557,6 +558,19 @@ describe('ContestService', () => {
       await service.getContestStatus('c-1', member);
 
       expect(findStatusSourceById).toHaveBeenCalledTimes(2);
+    });
+
+    it('answers a contest that went live within the kept half minute as live, with its new last change and no further check', async () => {
+      const { service, clock, findWithSportById } = watched(open);
+      const updatedAt = beforeLock(0);
+
+      const before = await service.getContestStatus('c-1', member);
+      clock.now = beforeLock(-1);
+      findWithSportById.mockResolvedValue({ ...open, status: ContestStatus.ACTIVE, updatedAt });
+      const after = await service.getContestStatus('c-1', member);
+
+      expect(before).toMatchObject({ status: ContestStatus.OPEN, checkAgainAt: beforeLock(570) });
+      expect(after).toMatchObject({ status: ContestStatus.ACTIVE, updatedAt, checkAgainAt: null });
     });
 
     it('answers a member a draft as missing even after its commissioner\'s check was kept', async () => {

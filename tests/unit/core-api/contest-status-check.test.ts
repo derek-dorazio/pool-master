@@ -50,10 +50,7 @@ describe('contestCheckAgainAt: when a page should check a contest again', () => 
 describe('contestStatusFactsOf: what the check says of a contest', () => {
   const slot = (seasonSlotId: string, sportEventId: string, locksAt: Date, startsAt: Date, status = SeasonSlotStatus.SCHEDULED) => ({ seasonSlotId, sportEventId, locksAt, startsAt, status });
   const source: ContestStatusSource = {
-    id: 'contest-1',
-    status: ContestStatus.OPEN,
     contestType: ContestType.PICK_EM,
-    updatedAt: new Date('2026-04-01T00:00:00.000Z'),
     drawnAt: undefined,
     squaresGame: undefined,
     sportEventIds: ['week-1', 'week-2'],
@@ -61,7 +58,7 @@ describe('contestStatusFactsOf: what the check says of a contest', () => {
   };
 
   it('answers the lock and start of the first event it covers, and no draw as null', () => {
-    expect(contestStatusFactsOf(source, [])).toEqual({ contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: LOCK, startsAt: START, drawnAt: null, updatedAt: source.updatedAt });
+    expect(contestStatusFactsOf(source, [])).toEqual({ locksAt: LOCK, startsAt: START, drawnAt: null });
   });
 
   it('answers when it was drawn, and neither lock nor start for a contest covering no event', () => {

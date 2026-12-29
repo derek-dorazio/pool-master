@@ -135,6 +135,24 @@ describe('useLiveContestQuery', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPENDENT_KEY });
   });
 
+  it('reads the contest again once when a check said it went live before a slower contest read arrived still open', async () => {
+    const live = { ...CONTEST, status: ContestStatus.ACTIVE };
+    let arrive: (answer: { data: { contest: typeof CONTEST } }) => void = () => undefined;
+    getContestMock.mockReset()
+      .mockImplementationOnce(() => new Promise((resolve) => { arrive = resolve; }))
+      .mockResolvedValue({ data: { contest: live } });
+    getContestStatusMock.mockResolvedValue(statusOf(live, null));
+    const { result } = renderLiveContest();
+    await waitFor(() => expect(getContestStatusMock).toHaveBeenCalledTimes(1));
+    await pause(SOON_MS);
+
+    act(() => arrive({ data: { contest: CONTEST } }));
+
+    await waitFor(() => expect(result.current.data?.status).toBe(ContestStatus.ACTIVE));
+    await pause(SOON_MS);
+    expect(getContestMock).toHaveBeenCalledTimes(2);
+  });
+
   it('reads the contest again once when its live board answers that it is final', async () => {
     const live = { ...CONTEST, status: ContestStatus.ACTIVE };
     const final = { ...CONTEST, status: ContestStatus.COMPLETED };

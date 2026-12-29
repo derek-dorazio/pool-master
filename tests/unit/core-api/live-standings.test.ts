@@ -300,6 +300,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           return {
             contestId: contest.id,
             contestStatus: contest.status,
+            events: [],
             sportEventId: sportEventId ?? '',
             sport: 'GOLF',
             ...sportPlay(Sport.GOLF),

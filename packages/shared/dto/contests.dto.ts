@@ -300,9 +300,18 @@ export const ContestCountingRuleDtoSchema = z.object({
 }).describe('How an entry\'s picks combine into its total.');
 export type ContestCountingRuleDto = z.infer<typeof ContestCountingRuleDtoSchema>;
 
+const ContestLeaderboardEventDtoSchema = z.object({
+  sportEventId: z.string().describe('The event: what the board is asked for to show its picks, and what an entry\'s `events` name.'),
+  ...EVENT_NAME_FIELDS,
+  startDate: z.iso.datetime().describe('The event\'s scheduled start.'),
+  status: z.enum(SportEventStatus).describe('The event\'s own status: COMPLETED once it has a winner, CANCELLED when it scores nothing.'),
+  isRevealed: z.boolean().describe('Whether its picks are shown to the whole league, so the board can be asked for it: from its lock on a live contest, at once after a draw, and on a final contest.'),
+}).describe('One event of a contest as its leaderboard lists it: what names it, how far it has got, and whether the board can show it.');
+
 export const ContestLeaderboardResponseSchema = z.object({
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
   contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
+  events: z.array(ContestLeaderboardEventDtoSchema).min(1).describe('Every event the contest covers, in play order (#4095). A page showing the board names, switches between and marks its events from here, not from the contest, which it does not read again while the contest is live.'),
   sportEventId: z.string().describe('The event whose field and picks are shown: the one asked for, else the contest\'s latest event whose picks are revealed.'),
   sport: z.enum(Sport).describe(
     'Sport of the event the contest runs on. A client reads the sport\'s words ("golfer", "round") by it.',
@@ -449,6 +458,7 @@ registerSchema('ScoredContestEntryPickGolfDto', ScoredContestEntryPickGolfDtoSch
 registerSchema('ScoredContestEntryPickDto', ScoredContestEntryPickDtoSchema);
 registerSchema('ContestEntryStandingDto', ContestEntryStandingDtoSchema);
 registerSchema('ContestCountingRuleDto', ContestCountingRuleDtoSchema);
+registerSchema('ContestLeaderboardEventDto', ContestLeaderboardEventDtoSchema);
 registerSchema('ContestLeaderboardResponse', ContestLeaderboardResponseSchema);
 registerSchema('ContestResponse', ContestResponseSchema);
 registerSchema('ContestStatusDto', ContestStatusDtoSchema);

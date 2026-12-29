@@ -189,6 +189,7 @@ describe('toContestLeaderboardResponse', () => {
     const response = toContestLeaderboardResponse({
       contestId: 'contest-1',
       contestStatus: ContestStatus.ACTIVE,
+      events: [{ id: 'event-1', name: 'The Masters', weekName: null, startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
       sportEventId: 'event-1',
       sport: Sport.GOLF,
       ...sportPlay(Sport.GOLF),
@@ -215,6 +216,7 @@ describe('toContestLeaderboardResponse', () => {
     const response = toContestLeaderboardResponse({
       contestId: 'contest-1',
       contestStatus: ContestStatus.ACTIVE,
+      events: [],
       sportEventId: 'event-1',
       sport: Sport.HORSE_RACING,
       ...sportPlay(Sport.HORSE_RACING),
@@ -276,6 +278,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
   ) => toContestLeaderboardResponse({
     contestId: 'contest-1',
     contestStatus: ContestStatus.ACTIVE,
+    events: [],
     sportEventId: 'event-1',
     sport,
     ...sportPlay(sport),

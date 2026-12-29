@@ -85,6 +85,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    events: [],
     sportEventId: 'event-1',
     sport: Sport.BASKETBALL,
     participantType: 'TEAM',

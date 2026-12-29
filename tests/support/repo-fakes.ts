@@ -685,12 +685,12 @@ export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | n
   return { ...covered, leagueStatus, drawnAt, squaresGame };
 }
 
-/** The contest as `findStatusSourceById` reads it: its status, draw and last change, and its covered slots' times. */
+/** The contest as `findStatusSourceById` reads it: its type, draw and squares Game, and its covered slots' times. */
 export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSource | null {
   if (contest === null) return null;
-  const { id, status, contestType, updatedAt, sportEventIds, drawnAt, squaresGame } = contest;
+  const { contestType, sportEventIds, drawnAt, squaresGame } = contest;
   const coveredSlots = contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }));
-  return { id, status, contestType, updatedAt, sportEventIds, drawnAt, squaresGame, coveredSlots };
+  return { contestType, sportEventIds, drawnAt, squaresGame, coveredSlots };
 }
 
 export function fakeContestEntryRepo(

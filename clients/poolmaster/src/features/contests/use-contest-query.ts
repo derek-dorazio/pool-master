@@ -37,9 +37,10 @@ function nextCheckIn(check: ContestStatusDto | undefined): number | false {
 const CHECKED_FIELDS = ['status', 'updatedAt', 'locksAt', 'startsAt', 'drawnAt'] as const satisfies ReadonlyArray<keyof ContestStatusDto & keyof ContestDto>;
 
 /**
- * Reads the contest again when `isChanged` says a newer answer (`receivedAt`, when this client
- * got it) no longer matches it. An answer older than the contest read says nothing about it, so
- * each answer reads it again once at most.
+ * Reads the contest again when `isChanged` says an answer (`receivedAt`, when this client got it)
+ * does not match it. Each answer is compared once, whichever arrived first: a contest read sent
+ * before go-live can arrive after the check that says it is live, which asks for no more checks.
+ * So an answer costs one more contest read at most.
  */
 function useContestReadAgain(contestId: string, receivedAt: number, isChanged: (contest: ContestDto) => boolean) {
   const queryClient = useQueryClient();
@@ -50,7 +51,7 @@ function useContestReadAgain(contestId: string, receivedAt: number, isChanged: (
     const held = queryClient.getQueryState(queryKey);
     if (held?.data === undefined) return;
     handled.current = receivedAt;
-    if (receivedAt >= held.dataUpdatedAt && isChanged(held.data.contest)) {
+    if (isChanged(held.data.contest)) {
       void queryClient.invalidateQueries({ queryKey: readsOf(getContestQueryKey, { path: { contestId } }) });
     }
   });

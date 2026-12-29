@@ -390,6 +390,7 @@ export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardRes
   return {
     contestId: 'contest-1',
     contestStatus: ContestStatus.ACTIVE,
+    events: [{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T11:40:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
     sportEventId: 'event-1',
     sport: Sport.GOLF,
     ...sportPlay(Sport.GOLF),

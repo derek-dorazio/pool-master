@@ -150,9 +150,13 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
   picksOutsideField: Array<{ pickId: string; participantId: string; participantName: string; pickedAt: Date; isAlive: boolean }>;
 }
 
+export type ContestLeaderboardEventRow = Pick<ContestSportEventRow, 'id' | 'name' | 'weekName' | 'startDate' | 'status'> & { isRevealed: boolean };
+
 export interface ContestLeaderboardModel {
   contestId: string;
   contestStatus: ContestStatus;
+  /** Every event the contest covers, in play order, with whether its picks are revealed (#4095). */
+  events: ContestLeaderboardEventRow[];
   /** The event whose field and picks are shown. */
   sportEventId: string;
   sport: Sport;
@@ -547,6 +551,7 @@ export function toContestLeaderboardResponse(
   return {
     contestId: leaderboard.contestId,
     contestStatus: leaderboard.contestStatus,
+    events: leaderboard.events.map(({ id, name, weekName, startDate, status, isRevealed }) => ({ sportEventId: id, name, weekName, startDate: startDate.toISOString(), status, isRevealed })),
     sportEventId: leaderboard.sportEventId,
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,

@@ -180,16 +180,13 @@ const CONTEST_WITH_SPORT_SELECT = {
 } as const satisfies Prisma.ContestSelect;
 
 /**
- * What the contest status check reads (#4095, `ContestStatusSource`): the contest's own columns,
+ * What the contest status check reads (#4095, `ContestStatusSource`): the contest's type,
  * its draw, its squares Game's id, and each covered slot's status and times with what puts the
  * slots in play order. Read in no order: `inPlayOrder` orders them, and ordering in SQL would join
  * their events.
  */
 const CONTEST_STATUS_SOURCE_SELECT = {
-  id: true,
-  status: true,
   contestType: true,
-  updatedAt: true,
   draw: CONTEST_WITH_DRAW_SELECT.draw,
   squaresDraw: CONTEST_WITH_DRAW_SELECT.squaresDraw,
   squaresGame: CONTEST_WITH_DRAW_SELECT.squaresGame,
@@ -1046,10 +1043,7 @@ function drawAndGameOf(row: Prisma.ContestGetPayload<{ select: Pick<typeof CONTE
 function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_STATUS_SOURCE_SELECT }>): ContestStatusSource {
   const seasonSlots = inPlayOrder(row.seasonSlots);
   return {
-    id: row.id,
-    status: row.status,
     contestType: row.contestType,
-    updatedAt: row.updatedAt,
     ...drawAndGameOf(row),
     sportEventIds: eventIdsInPlayOrder(seasonSlots),
     coveredSlots: seasonSlots.map(({ seasonSlot }) => ({

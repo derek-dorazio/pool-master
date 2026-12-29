@@ -376,11 +376,12 @@ export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus'
 export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
 
 /**
- * What the contest status check reads of a contest (#4095): its status, draw and last change, and
- * what its lock and first start are worked out from, its covered slots' times and its squares Game.
+ * What the contest status check works out and keeps a contest's times from (#4095): its draw, its
+ * covered slots' times and its squares Game. Its status and last change are its own row's
+ * (`ContestRow`), read for each request.
  * Don't use for: showing a contest or one of its slots (`ContestWithSport`), or any other rule.
  */
-export type ContestStatusSource = Pick<Contest, 'id' | 'status' | 'contestType' | 'updatedAt' | 'sportEventIds' | 'drawnAt' | 'squaresGame'> & {
+export type ContestStatusSource = Pick<Contest, 'contestType' | 'sportEventIds' | 'drawnAt' | 'squaresGame'> & {
   coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt'>[];
 };
 

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
-import { Sport } from '@poolmaster/contract';
+import { Sport, SportEventStatus } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import {
@@ -159,11 +159,7 @@ function AddressProbe() {
   return <div data-testid="address">{`${location.search}|${useNavigationType()}`}</div>;
 }
 
-function renderLeaderboard(search = '') {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-
+function renderLeaderboard(search = '', queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -304,6 +300,11 @@ function contestStatusResponse(status: ContestStatusFixture, againInMs: number |
   };
 }
 
+/** A contest's event as the board lists it. */
+function boardEvent({ sportEventId, name, weekName, startDate, status }: { sportEventId: string; name: string; weekName: null; startDate: string; status: SportEventStatus }, isRevealed = true) {
+  return { sportEventId, name, weekName, startDate, status, isRevealed };
+}
+
 /** The leaderboard read, with the entry's total and the contest's status as parameters so two reads can differ. */
 function leaderboardResponse(entryTotalScore = -5, contestStatus?: ContestStatusFixture) {
   return {
@@ -311,6 +312,7 @@ function leaderboardResponse(entryTotalScore = -5, contestStatus?: ContestStatus
       ...(contestStatus ? { contestStatus } : {}),
       contestId: 'contest-1',
       sportEventId: 'event-1',
+      events: contestResponse(contestStatus ?? 'ACTIVE').data.contest.sportEvents.map((event) => boardEvent(event)),
       sport: 'GOLF',
       ...sportPlay(Sport.GOLF),
       scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
@@ -1061,6 +1063,7 @@ describe('ContestLeaderboardPage', () => {
       leaderboard: {
         contestId: 'contest-1',
         sportEventId: 'event-1',
+        events: leaderboardResponse().data.events,
         sport: 'GOLF',
         ...sportPlay(Sport.GOLF),
         scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
@@ -1090,6 +1093,7 @@ describe('ContestLeaderboardPage', () => {
       leaderboard: {
         contestId: 'contest-1',
         sportEventId: 'event-1',
+        events: leaderboardResponse().data.events,
         sport: 'GOLF',
         ...sportPlay(Sport.GOLF),
         scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
@@ -1577,23 +1581,24 @@ describe('ContestLeaderboardPage — a contest of two events', () => {
 
   function primeTwoEventMocks({ pgaPosition = 3 }: { pgaPosition?: number } = {}) {
     const base = leaderboardResponse(-3).data;
-    primeMocks({
-      leaderboard: {
-        ...base,
-        sportEventId: 'event-2',
-        entries: [{
-          ...base.entries[0],
-          events: [
-            { sportEventId: 'event-1', totalScore: -5, position: 1, displayPosition: 'T1' },
-            { sportEventId: 'event-2', totalScore: 2, position: pgaPosition, displayPosition: String(pgaPosition) },
-          ],
-        }],
-      },
-    });
+    const leaderboard = {
+      ...base,
+      sportEventId: 'event-2',
+      events: [boardEvent(MASTERS), boardEvent(PGA)],
+      entries: [{
+        ...base.entries[0],
+        events: [
+          { sportEventId: 'event-1', totalScore: -5, position: 1, displayPosition: 'T1' },
+          { sportEventId: 'event-2', totalScore: 2, position: pgaPosition, displayPosition: String(pgaPosition) },
+        ],
+      }],
+    };
+    primeMocks({ leaderboard });
     const contest = contestResponse('ACTIVE');
     getContestMock.mockResolvedValue({
       data: { contest: { ...contest.data.contest, sportEvents: [MASTERS, PGA], ...coverageOfEvents({ sportEvents: [MASTERS, PGA] }, new Date('2026-04-01T00:00:00.000Z')) } },
     });
+    return leaderboard;
   }
 
   it('shows each entry\'s place and score in every event it played, by event name, under its contest total', async () => {
@@ -1638,5 +1643,37 @@ describe('ContestLeaderboardPage — a contest of two events', () => {
     await waitFor(() => expect(getContestLeaderboardMock).toHaveBeenCalledWith(expect.objectContaining({
       query: { sportEventId: 'event-1' },
     })));
+  });
+
+  it('shows a live page\'s next event as it is revealed, won or cancelled from the board\'s own poll, reading the contest once', async () => {
+    const later = primeTwoEventMocks({ pgaPosition: 1 });
+    const boardWith = (sportEventId: string, pga: ReturnType<typeof boardEvent>) => ({ data: { ...later, sportEventId, events: [boardEvent(MASTERS), pga] } });
+    // The page loads the contest while the PGA is still to come: hidden, and as the contest read never says otherwise.
+    const { data: { contest } } = contestResponse('ACTIVE');
+    const loaded = { sportEvents: [MASTERS, { ...PGA, status: SportEventStatus.SCHEDULED }] };
+    const coverage = coverageOfEvents(loaded, new Date('2026-04-01T00:00:00.000Z'));
+    getContestMock.mockResolvedValue({ data: { contest: { ...contest, ...loaded, ...coverage, coveredSlots: coverage.coveredSlots.map((slot) => ({ ...slot, isRevealed: slot.sportEventId === MASTERS.sportEventId })) } } });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+    const nextPoll = async (board: ReturnType<typeof boardWith>) => {
+      getContestLeaderboardMock.mockResolvedValue(board);
+      await act(() => queryClient.refetchQueries({ predicate: ({ queryKey }) => JSON.stringify(queryKey).includes('getContestLeaderboard') }));
+    };
+    getContestLeaderboardMock.mockResolvedValue(boardWith('event-1', boardEvent({ ...PGA, status: SportEventStatus.SCHEDULED }, false)));
+
+    renderLeaderboard('', queryClient);
+
+    expect(await screen.findByTestId('contest-leaderboard-event-winner-event-1-entry-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-leaderboard-event-switcher')).not.toBeInTheDocument();
+
+    await nextPoll(boardWith('event-2', boardEvent({ ...PGA, status: SportEventStatus.COMPLETED })));
+    const switcher = await screen.findByTestId('contest-leaderboard-event-switcher');
+    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual([expect.stringContaining('The Masters'), expect.stringContaining('PGA Championship')]);
+    expect(switcher).toHaveValue('event-2');
+    expect(screen.getByTestId('contest-leaderboard-event-winner-event-2-entry-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-schedule-notice')).not.toBeInTheDocument();
+
+    await nextPoll(boardWith('event-2', boardEvent({ ...PGA, status: SportEventStatus.CANCELLED })));
+    expect(await screen.findByTestId('contest-schedule-notice')).toHaveTextContent('PGA Championship');
+    expect(getContestMock).toHaveBeenCalledTimes(1);
   });
 });

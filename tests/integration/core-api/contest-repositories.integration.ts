@@ -303,10 +303,7 @@ describe('ContestRepository', () => {
       expect(statementCounts(statements)).toEqual([['SELECT contests', 1]]);
       expect(statements.map(({ sql }) => sql).join()).not.toMatch(/"sport_events"|"contest_entries"|"contest_entry_/);
       expect(result).toEqual({
-        id: contest.id,
-        status: ContestStatus.OPEN,
         contestType: ContestType.TIERED,
-        updatedAt: stored.updatedAt,
         drawnAt: undefined,
         squaresGame: undefined,
         sportEventIds: [event.id, later.event.id],

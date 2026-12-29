@@ -123,7 +123,7 @@ import {
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
-import { contestCheckAgainAt, contestStatusFactsOf, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
+import { contestStatusCheckOf, contestStatusFactsOf, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
 import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, settledWeekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames } from './pick-em-standings';
 import { narrowedEntries } from './leaderboard-narrowing';
@@ -395,8 +395,9 @@ export class ContestService {
   /**
    * Whether a contest has changed since an open page read it, and when to ask again (#4095): the
    * contest page's status check. A DRAFT answers as missing, as `getContest` has it, judged on the
-   * contest's row before anything kept is used. The facts are kept for every viewer; the times
-   * worked out from now are not.
+   * contest's row before anything kept is used. Its status and last change are that row's, so a
+   * contest that has gone live is answered as live at once. Its times are kept for every viewer;
+   * those worked out from now are not.
    * Don't use for: loading the page (`getContest`).
    * Returns: the contest's status, lock, first start, draw and last change; no event, slot or entry.
    */
@@ -408,11 +409,10 @@ export class ContestService {
     }
     const facts = await this.deps.contestStatusCache.get(contestId, this.now(), () => this.readStatusFacts(contestId));
     if (facts === null) return null;
-    const answeredAt = this.now();
-    return { ...facts, answeredAt, checkAgainAt: contestCheckAgainAt(facts, answeredAt) };
+    return contestStatusCheckOf(contest, facts, this.now());
   }
 
-  /** What the status check answers of a contest: one read, and one more for a squares contest's Game. */
+  /** What the status check keeps of a contest: one read, and one more for a squares contest's Game. */
   private async readStatusFacts(contestId: string): Promise<ContestStatusFacts | null> {
     const source = await this.deps.contests.findStatusSourceById(contestId);
     if (source === null) return null;
@@ -1205,6 +1205,9 @@ export class ContestService {
     const leaderboard: ContestLeaderboardModel = {
       contestId,
       contestStatus: contest.status,
+      // Right for as long as the board is kept: a status move gives its event a new results
+      // version, and the board is not sent from the next reveal on (`validUntil`).
+      events: reveals.map(({ event, reveal }) => ({ id: event.id, name: event.name, weekName: event.weekName, startDate: event.startDate, status: event.status, isRevealed: reveal.revealed })),
       sportEventId: shownEvent.id,
       sport: shownEvent.sport,
       participantType: shownEvent.participantType,

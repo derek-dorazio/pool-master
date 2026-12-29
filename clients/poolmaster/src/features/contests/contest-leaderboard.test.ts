@@ -108,6 +108,7 @@ function responseFixture(
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    events: [],
     sportEventId: 'event-1',
     sport: 'GOLF',
     participantType: 'INDIVIDUAL',

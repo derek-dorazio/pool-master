@@ -82,6 +82,7 @@ function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeade
   return {
     contestId: 'contest-1',
     contestStatus: 'ACTIVE',
+    events: [],
     sportEventId: 'event-1',
     sport: Sport.HORSE_RACING,
     participantType: 'INDIVIDUAL',

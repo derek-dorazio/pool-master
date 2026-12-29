@@ -7,7 +7,7 @@
  * the lifecycle sweep only as its backstop, so a check every half minute sees the change within
  * about one check of the lock.
  */
-import { ContestStatus, type ContestStatusSource, type NamedScheduledGame } from '@poolmaster/shared/domain';
+import { ContestStatus, type ContestRow, type ContestStatusSource, type NamedScheduledGame } from '@poolmaster/shared/domain';
 import { readCacheTtlMs, type ReadCache } from '../../core/read-cache';
 import { contestCutoff, cutoffFirstStart, cutoffLock } from './entry-window';
 
@@ -16,18 +16,21 @@ const WATCH_BEFORE_LOCK_MS = 30 * 60 * 1000;
 /** How often it is checked while it is watched (Derek 2026-12-28). */
 const WATCH_EVERY_MS = 30 * 1000;
 
-/** What the check reads of a contest, the same for every viewer: all of it is kept, and no time worked out from now is. */
+/** What the check keeps of a contest, the same for every viewer: no time worked out from now is kept. */
 export interface ContestStatusFacts {
-  contestId: string;
-  status: ContestStatus;
   locksAt: Date | null;
   startsAt: Date | null;
   drawnAt: Date | null;
-  updatedAt: Date;
 }
 
-/** The facts with when they were answered and when to ask again, both worked out for one request. */
+/**
+ * The facts with the contest's status and last change as its row has them now, when they were
+ * answered and when to ask again, all read or worked out for one request.
+ */
 export interface ContestStatusCheck extends ContestStatusFacts {
+  contestId: string;
+  status: ContestStatus;
+  updatedAt: Date;
   answeredAt: Date;
   checkAgainAt: Date | null;
 }
@@ -51,13 +54,16 @@ export function contestStatusFactsOf(source: ContestStatusSource, squaresGames: 
   // A made contest covers a slot of its first event, so that event's own start is never an answer.
   const firstEvent = firstEventId === undefined ? undefined : { id: firstEventId, startDate: null };
   return {
-    contestId: source.id,
-    status: source.status,
     locksAt: firstEvent === undefined ? null : cutoffLock(cutoff, firstEvent, matches),
     startsAt: firstEvent === undefined ? null : cutoffFirstStart(cutoff, source.coveredSlots, firstEvent, matches),
     drawnAt: source.drawnAt ?? null,
-    updatedAt: source.updatedAt,
   };
+}
+
+/** The check's answer at `now`: the contest's row as read for this request, with the kept facts. */
+export function contestStatusCheckOf(contest: Pick<ContestRow, 'id' | 'status' | 'updatedAt'>, facts: ContestStatusFacts, now: Date): ContestStatusCheck {
+  const { id: contestId, status, updatedAt } = contest;
+  return { contestId, status, updatedAt, ...facts, answeredAt: now, checkAgainAt: contestCheckAgainAt({ status, locksAt: facts.locksAt }, now) };
 }
 
 /**
@@ -66,7 +72,7 @@ export function contestStatusFactsOf(source: ContestStatusSource, squaresGames: 
  * live (its leaderboard is read on its own clock) or final, it has no lock yet, or it is still in
  * Set up past its lock, which takes no draft live.
  */
-export function contestCheckAgainAt({ status, locksAt }: Pick<ContestStatusFacts, 'status' | 'locksAt'>, now: Date): Date | null {
+export function contestCheckAgainAt({ status, locksAt }: Pick<ContestStatusCheck, 'status' | 'locksAt'>, now: Date): Date | null {
   if (locksAt === null || status === ContestStatus.ACTIVE || status === ContestStatus.COMPLETED) return null;
   if (status === ContestStatus.DRAFT && locksAt.getTime() <= now.getTime()) return null;
   const watchedFrom = locksAt.getTime() - WATCH_BEFORE_LOCK_MS;

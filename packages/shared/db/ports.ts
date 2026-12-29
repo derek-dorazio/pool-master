@@ -1199,13 +1199,12 @@ export interface ContestRepository {
    */
   findWithSportById(id: string): Promise<ContestWithSport | null>;
   /**
-   * What the contest status check answers from (#4095): the contest's status, draw and last change,
-   * and its covered slots' statuses and times in play order, which its lock is worked out from;
-   * null when there is none. One statement, joined. An open contest page asks it, about once a half
-   * minute near the lock.
-   * Don't use for: loading a contest (`findWithSportById`), its status alone (`findRowById`), or
+   * What the contest status check works out a contest's times from (#4095): its draw, and its covered
+   * slots' statuses and times in play order, which its lock is worked out from; null when there is
+   * none. One statement, joined. An open contest page asks it, about once a half minute near the lock.
+   * Don't use for: loading a contest (`findWithSportById`), its status or last change (`findRowById`), or
    * whether it takes entries or picks (`findWithDrawById`).
-   * Returns: no event, no slot's name and no entry.
+   * Returns: the contest's type, draw, squares Game and its covered slots' statuses and times; no event, no slot's name and no entry.
    */
   findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
