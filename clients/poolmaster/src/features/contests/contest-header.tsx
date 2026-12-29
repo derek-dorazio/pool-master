@@ -7,7 +7,6 @@ import {
   buildContestBreadcrumb,
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
-import { describeCountsToward } from '@/features/championships/championship-year';
 import { useLeagueContextById } from '@/features/leagues/use-league-context';
 import { Notice, PageHeader } from '@/features/shared/ui';
 import { ContestStatusBadge } from './contest-status-badge';
@@ -102,12 +101,7 @@ export function ContestPageFrame({
         breadcrumbLabel={displayString('page.contests.headerBreadcrumbs')}
         breadcrumbs={trail}
         description={notes}
-        meta={(
-          <>
-            {summary}
-            <span data-testid={`${headerTestId}-championship-year`}>{describeCountsToward(contest.championshipYear)}</span>
-          </>
-        )}
+        meta={summary}
         status={status === undefined ? <ContestStatusBadge status={contest.status} /> : status}
         testId={headerTestId}
         title={title ?? contest.name}
