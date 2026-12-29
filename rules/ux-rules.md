@@ -437,8 +437,9 @@ administration area (root admin included), reusing the same shared components.
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
    reaches it without scrolling sideways; a destructive one confirms with `ConfirmDialog` and
    ends with a toast. A row with no quick actions shows no "⋯". A manage list's
-   views (Active / History, Pending / Expired), each with its count, sit with its
-   search in one header inside the grid's card (`DataGrid`'s `views`), a filter of
+   views (Active / History, Pending / Expired) sit with its
+   search in one header inside the grid's card (`DataGrid`'s `views`), with no counts of
+   their own, since the grid prints how many rows the chosen view holds; a filter of
    one view (History's season) beside it (`views.end`); the page's
    main action stays in its `PageHeader`, and the views are never a second row of
    `PageTabs` under the area's own. A `DataGrid` sorts and filters from its column headers,
@@ -983,7 +984,8 @@ extra text answers:
    never sent ahead for every row (`architecture-rules.md` §2 *A list answers summaries; an id
    answers the detail*).
 8. **A count shows where its list shows.** "14 entries" is printed above the entries, by the grid
-   or the list's heading, and not on a card, row or menu that leads there
+   itself ("5 of 14 entries" while a filter or its search narrows it) or, for a list not on a
+   grid, by the list's heading, and not on a card, row or menu that leads there
    (`architecture-rules.md` §5 *Every data call says what it is for*, **A list's count belongs to
    the page that lists it**). A place in a contest or championship still running follows it: a page
    that does not list the entries says "3rd", never "3rd of 12".

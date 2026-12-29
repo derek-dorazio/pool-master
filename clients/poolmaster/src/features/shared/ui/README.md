@@ -337,9 +337,9 @@ The tab root `PageTabs` `variant="state"` sits in, and a segmented choice of one
 - **Story:** [tabs.stories.tsx](./tabs.stories.tsx)
 
 ### `ViewFilter`
-Which rows a list shows (Active / History, Pending / Expired), with small counts.
+Which rows a list shows (Active / History, Pending / Expired). The grid prints how many rows the view holds.
 - **Use when:** it narrows one list. It is a radio group with one Tab stop.
-- **Props that matter:** `options` (`label`, `value`, `count`). It sits in a `DataGrid`'s header
+- **Props that matter:** `options` (`label`, `value`). It sits in a `DataGrid`'s header
   through `views`; never a second row of `PageTabs` above a grid.
 - **Story:** [view-filter.stories.tsx](./view-filter.stories.tsx)
 
@@ -443,8 +443,10 @@ A grid of icons to choose one from, such as a league's icon on its `FormPage`.
 
 ### `DataGrid`
 A table that needs search, sorting or filters. It never pages: every row shows, and
-filters and search narrow them.
-- **Props that matter:** `search` (one box over every text column) or the header's `searchTerm`;
+filters and search narrow them. Above it the grid prints its row count, "12 entries", or
+"5 of 12 entries" while a filter or the search narrows it; no page prints one of its own beside it.
+- **Props that matter:** `rowNoun` (required: what one row is, a `page.shared.gridRow…` display
+  string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box over every text column) or the header's `searchTerm`;
   `views` (a `ViewFilter` in the card's header, `end` for a filter of the chosen view, `status`
   standing in while the chosen view loads or fails); `showColumnFilters` (on by
   default: each filterable header shows a funnel). A list that can grow to hundreds of rows uses

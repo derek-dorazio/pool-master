@@ -38,6 +38,7 @@ export function EventMatchesCard({ event }: { event: SportEventDto }) {
                 columns={columns}
                 data={loaded}
                 emptyMessage="No matches yet."
+                rowNoun="page.shared.gridRowMatch"
                 filterTestIdPrefix="root-admin-event-matches-filter"
                 getRowId={(match) => match.id}
                 openRowDialog={(match) => setOpenMatchId(match.id)}

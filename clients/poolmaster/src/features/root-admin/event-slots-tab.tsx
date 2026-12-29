@@ -57,6 +57,7 @@ export function EventSlotsTab() {
         columns={slotColumns}
         data={event.slots}
         emptyMessage="This event covers no Season slot yet."
+        rowNoun="page.shared.gridRowSlot"
         filterTestIdPrefix="root-admin-event-slots-filter"
         getRowId={(slot) => slot.id}
         openRowDialog={(slot) => setOpenSlotId(slot.id)}

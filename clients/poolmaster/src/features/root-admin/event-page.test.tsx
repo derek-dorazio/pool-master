@@ -508,7 +508,7 @@ describe('Event page Contests tab', () => {
     expect(row).toHaveTextContent('Open');
     expect(row).toHaveTextContent('None');
     expect(screen.getByTestId('root-admin-event-contest-00000000-0000-4000-8000-0000000000c2')).toHaveTextContent('Set up');
-    expect(screen.getByTestId('root-admin-event-contests-count')).toHaveTextContent('2 contests');
+    expect(screen.getByTestId('root-admin-event-contests-table-row-count')).toHaveTextContent(/^2 contests$/);
 
     await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
     const dialog = await screen.findByTestId('root-admin-event-contest-dialog');

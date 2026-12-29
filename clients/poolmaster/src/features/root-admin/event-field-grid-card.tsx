@@ -1,4 +1,3 @@
-import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { SportEventDto, SportEventOverviewDto, SportEventTierDto } from '@/lib/api';
 import { DataGrid, SectionCard } from '@/features/shared/ui';
@@ -39,19 +38,19 @@ export function EventFieldGridCard({
     [shown.abbreviation, shown.country, shown.seed, shown.lastInFeed],
   );
   const openRow = openRowId === null ? undefined : rows.find((row) => row.id === openRowId);
-  const activeCount = field.filter((entry) => (entry.status === SportEventParticipantStatus.ACTIVE)).length;
 
   return (
     <SectionCard
       headingLevel={3}
       testId="root-admin-event-field"
-      title={`Field (${String(activeCount)})`}
+      title="Field"
       trailing={actions}
     >
       <DataGrid
         columns={columns}
         data={rows}
         emptyMessage="No participants in the field yet."
+        rowNoun="page.shared.gridRowParticipant"
         getRowId={(row) => row.id}
         openRowDialog={(row) => setOpenRowId(row.id)}
         rowTestId={(row) => `root-admin-event-field-row-${row.id}`}

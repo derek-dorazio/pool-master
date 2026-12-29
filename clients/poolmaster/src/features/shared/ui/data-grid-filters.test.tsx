@@ -49,6 +49,7 @@ function renderGrid(statusInitial?: readonly string[]) {
       columns={buildColumns(statusInitial)}
       data={RUNS}
       emptyMessage="No runs match."
+      rowNoun="page.shared.gridRowUser"
       getRowId={(run) => run.id}
       rowTestId={(run) => `row-${run.id}`}
     />,
@@ -150,6 +151,7 @@ describe("DataGrid blank cells", () => {
           columns={columns}
           data={BLANKS}
           emptyMessage="No rows."
+          rowNoun="page.shared.gridRowUser"
           getRowId={(row) => row.id}
           rowTestId={(row) => `row-${row.id}`}
         />,
@@ -230,7 +232,7 @@ describe("DataGrid filter popup", () => {
   });
 
   it("offers no funnel when the grid turns column filters off", () => {
-    render(<DataGrid columns={buildColumns()} data={RUNS} emptyMessage="None" showColumnFilters={false} />);
+    render(<DataGrid columns={buildColumns()} data={RUNS} emptyMessage="None" rowNoun="page.shared.gridRowUser" showColumnFilters={false} />);
 
     expect(screen.queryByTestId("data-grid-filter-name")).not.toBeInTheDocument();
     expect(screen.getByTestId("data-grid-sort-name")).toBeInTheDocument();
@@ -252,7 +254,7 @@ describe("DataGrid enum filter", () => {
   it("lists the values found in the rows A to Z when the column declares none", async () => {
     const user = userEvent.setup();
     const found = [columnHelper.accessor("name", { header: "Name", meta: { type: { kind: "enum" } } })];
-    render(<DataGrid columns={found} data={[...RUNS].reverse()} emptyMessage="None" />);
+    render(<DataGrid columns={found} data={[...RUNS].reverse()} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
 
     await user.click(screen.getByTestId("data-grid-filter-name"));
 
@@ -309,11 +311,12 @@ describe("DataGrid enum filter", () => {
     const { user } = renderGrid(["DRAFT", "SCHEDULED"]);
 
     expect(screen.getByTestId("data-grid-filter-summary")).toHaveTextContent("Filtered: Status (2 of 4)");
-    expect(screen.getByTestId("data-grid-filter-summary-count")).toHaveTextContent("2 of 4");
+    expect(screen.getByTestId("data-grid-row-count")).toHaveTextContent(/^2 of 4 users$/);
 
     await user.click(screen.getByTestId("data-grid-filter-summary-clear-all"));
     expect(shownRows()).toEqual(["a", "b", "c", "d"]);
     expect(screen.queryByTestId("data-grid-filter-summary")).not.toBeInTheDocument();
+    expect(screen.getByTestId("data-grid-row-count")).toHaveTextContent(/^4 users$/);
   });
 
   it("shows a row holding several values while any ticked value is in it, or only when every one is with Match all", async () => {
@@ -348,7 +351,7 @@ describe("DataGrid enum filter", () => {
     const sports = ["Baseball", "Basketball", "Cricket", "Cycling", "Football", "Golf", "Hockey", "Racing", "Soccer", "Tennis"];
     const rows = sports.map((sport, index) => ({ id: String(index), name: sport, status: "DRAFT", issues: [] }));
     const columns = [columnHelper.accessor("name", { header: "Sport", meta: { type: { kind: "enum" } } })];
-    render(<DataGrid columns={columns} data={rows} emptyMessage="None" rowTestId={(row) => `row-${row.id}`} />);
+    render(<DataGrid columns={columns} data={rows} emptyMessage="None" rowNoun="page.shared.gridRowUser" rowTestId={(row) => `row-${row.id}`} />);
 
     await user.click(screen.getByTestId("data-grid-filter-name"));
     await user.click(screen.getByTestId("data-grid-filter-name-all"));

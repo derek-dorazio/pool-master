@@ -20,7 +20,7 @@ import { InfoPopover } from "./info-popover";
 import { Tile } from "./tile";
 import { ViewFilter, type ViewFilterOption } from "./view-filter";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
-import { DataGridFilterSummary } from "./data-grid-filter-summary";
+import { DataGridFilterSummary, type DataGridRowNoun } from "./data-grid-filter-summary";
 import { DataGridSortButton } from "./data-grid-sort-button";
 import {
   columnTypeClassName,
@@ -122,6 +122,8 @@ export type DataGridProps<TData> = {
   columns: DataGridColumns<TData>;
   data: TData[];
   emptyMessage: string;
+  /** What one row is ("entry"), for the row count the grid prints above itself: "12 entries". */
+  rowNoun: DataGridRowNoun;
   filterTestIdPrefix?: string;
   getRowId?: (row: TData, index: number) => string;
   rowTestId?: (row: TData, index: number) => string;
@@ -321,6 +323,7 @@ function DataGridBody<TData>({
   columns,
   data,
   emptyMessage,
+  rowNoun,
   filterTestIdPrefix = "data-grid-filter",
   getRowId,
   getRowLink,
@@ -515,13 +518,15 @@ function DataGridBody<TData>({
           {toolbarEnd}
         </div>
       ) : null}
-      {showColumnFilters ? (
+      {views?.status ? null : (
         <DataGridFilterSummary
+          countTestId={tableTestId ? `${tableTestId}-row-count` : "data-grid-row-count"}
           labelOf={(columnId) => filterLabel(table.getColumn(columnId)?.columnDef.header, columnId)}
+          rowNoun={rowNoun}
           table={table}
           testId={`${filterTestIdPrefix}-summary`}
         />
-      ) : null}
+      )}
       <Tile className="overflow-hidden" padding="none">
         {views ? (
           // The views read from the left and the search sits at the right; on a phone the search

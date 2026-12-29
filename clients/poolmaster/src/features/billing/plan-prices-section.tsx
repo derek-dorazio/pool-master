@@ -44,6 +44,7 @@ export function PlanPricesSection() {
                 columns={columns}
                 data={rows}
                 emptyMessage={displayString('page.billing.planPricesNoPlans')}
+                rowNoun="page.shared.gridRowPrice"
                 filterTestIdPrefix="root-admin-plan-prices-filter"
                 getRowId={(row) => row.plan}
                 openRowDialog={(row) => setOpenPlan(row.plan)}

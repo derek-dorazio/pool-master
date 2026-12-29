@@ -238,7 +238,8 @@ describe('ManageContestsPage', () => {
 
     expect(await screen.findByTestId('manage-contests-row-contest-open')).toBeInTheDocument();
     expect(screen.queryByTestId('manage-contests-row-contest-final')).not.toBeInTheDocument();
-    expect(screen.getByTestId('manage-contests-filter-active')).toHaveTextContent('Active 1');
+    expect(screen.getByTestId('manage-contests-filter-active')).toHaveTextContent(/^Active$/);
+    expect(screen.getByTestId('manage-contests-table-row-count')).toHaveTextContent(/^1 contest$/);
     expect(listCurrentContestsMock.mock.calls.map(([options]) => z.object({ query: z.unknown().optional() }).parse(options).query)).toEqual([undefined]);
     expect(listYearFinishedContestsMock).not.toHaveBeenCalled();
 
@@ -318,7 +319,8 @@ describe('ManageContestsPage', () => {
     await userEvent.click(await screen.findByTestId('manage-contests-filter-history'));
 
     expect(await screen.findByTestId('manage-contests-history-error')).toHaveTextContent('We couldn\'t load the contests finished in 2099.');
-    expect(screen.getByRole('radio', { name: 'Active 1' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Active' })).not.toBeChecked();
+    expect(screen.queryByTestId('manage-contests-table-row-count')).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'History' })).toBeChecked();
     expect(screen.getByTestId('manage-contests-search')).toBeInTheDocument();
     expect(screen.queryByTestId('manage-contests-table')).not.toBeInTheDocument();

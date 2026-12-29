@@ -240,6 +240,7 @@ export function ManageContestsPage() {
           emptyMessage={rows.length
             ? displayString('page.contests.contestsNoMatch')
             : filter === 'active' ? displayString('page.contests.contestsNoneActive') : displayString('page.contests.contestsNoneFinished')}
+          rowNoun="page.shared.gridRowContest"
           getRowId={(row) => row.contest.id}
           getRowLink={(row) => {
             const contestId = contestIdOf(row);
@@ -262,8 +263,7 @@ export function ManageContestsPage() {
             label: displayString('page.contests.contestsToShow'),
             onChange: (value) => setFilter(value === 'history' ? 'history' : 'active'),
             options: [
-              // poolmaster-allow-list-lookup: counts the league's current contests, listed right below it
-              { count: activeContests.length, label: displayString('page.contests.contestsActive'), testId: 'manage-contests-filter-active', value: 'active' },
+              { label: displayString('page.contests.contestsActive'), testId: 'manage-contests-filter-active', value: 'active' },
               { label: displayString('page.contests.contestsHistory'), testId: 'manage-contests-filter-history', value: 'history' },
             ],
             // The finished contests load a year at a time, in the card under the views.
