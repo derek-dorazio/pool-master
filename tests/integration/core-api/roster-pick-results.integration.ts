@@ -216,7 +216,7 @@ describe('a whole-Season contest\'s settle saves each Season team\'s result in e
 });
 
 describe('a settled event\'s roster board answers from what its settle saved (#4052)', () => {
-  it.each([['event-field', false], ['Season-team', true]] as const)('shows each %s pick\'s saved score and whether it counted, and the same after its golfers\' scores are corrected with no Re-settle', async (_pool, wholeSeason) => {
+  it.each([['event-field', false], ['Season-team', true]] as const)('shows an entry\'s saved total for %s picks, and the same after its golfers\' scores are corrected with no Re-settle', async (_pool, wholeSeason) => {
     const roster = await rosterContest({ wholeSeason });
     // Started an hour ago, so its picks are revealed.
     await moveEventStart(getPrisma(), roster.first.event.id, new Date(Date.now() - 60 * 60 * 1000));
@@ -226,17 +226,13 @@ describe('a settled event\'s roster board answers from what its settle saved (#4
     const read = async () => {
       const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
       const { board } = await service.getLeaderboard(roster.contest.id, roster.viewerId, roster.first.event.id);
-      const entry = expectDefined(board.entries[0]);
-      const golferOf = (fieldRowId: string) => roster.first.field.findIndex((row) => row.id === fieldRowId);
-      const picks = [...entry.picks].sort((left, right) => golferOf(left.sportEventParticipantId) - golferOf(right.sportEventParticipantId));
-      return { total: entry.totalScoreText, picks: picks.map((pick) => [pick.isDropped, pick.golf?.scoreToParText]) };
+      return board.entries.map((entry) => entry.totalText);
     };
-    const settled = await read();
-    expect(settled).toEqual({ total: '-7', picks: [[false, '-5'], [false, '-2'], [true, '+1'], [false, null]] });
+    expect(await read()).toEqual(['-7']);
 
     await roster.score(roster.first.field, [4, 3, -9, -8]);
 
-    expect(await read()).toEqual(settled);
+    expect(await read()).toEqual(['-7']);
   });
 });
 

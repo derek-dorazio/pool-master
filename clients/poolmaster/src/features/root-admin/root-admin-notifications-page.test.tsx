@@ -6,6 +6,7 @@ import type { SettingsGroup, SystemEmailDto, UserDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthContext } from '@/features/auth/auth-context';
 import { dismissAllToasts, Toaster } from '@/features/shared/ui';
+import { zEmailConfig } from '@poolmaster/contract/sdk/schemas';
 import { RootAdminNotificationsPage } from './root-admin-notifications-page';
 import { z } from 'zod';
 
@@ -433,6 +434,23 @@ describe('Notifications page: Email settings', () => {
     expect(request.body.value.sendRatePerSecond).toBe(5);
   });
 
+  it.each([
+    ['send-rate', zEmailConfig.shape.sendRatePerSecond],
+    ['manual-reminder-wait', zEmailConfig.shape.manualEntryReminderWaitHours],
+    ['standings-buffer', zEmailConfig.shape.standingsBufferMinutes],
+    ['reschedule-gap', zEmailConfig.shape.rescheduleNoticeGapHours],
+    ['digest-hour', zEmailConfig.shape.weeklyDigestHour],
+  ])('takes the range of %s from the API\'s own schema, in the field and in its help', async (field, schema) => {
+    renderPage();
+    await openEmailSettingsEdit();
+
+    const input = screen.getByTestId(`root-admin-email-settings-${field}`);
+    const [min, max] = [String(schema.minValue), String(schema.maxValue)];
+    expect(input).toHaveAttribute('min', min);
+    expect(input).toHaveAttribute('max', max);
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(`from ${min} to ${max}`));
+  });
+
   it('refuses to save a send rate below one email a second', async () => {
     renderPage();
     await openEmailSettingsEdit();
@@ -560,7 +578,7 @@ describe('Notifications page: Email settings', () => {
     fireEvent.change(screen.getByTestId('root-admin-email-settings-reminder-hours'), { target: { value: '48, soon' } });
     fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
 
-    expect(await screen.findByText('List 1 to 5 whole numbers of hours from 1 to 168, separated by commas.')).toBeInTheDocument();
+    expect(await screen.findByText('List up to 5 whole numbers of hours from 1 to 168, separated by commas.')).toBeInTheDocument();
     expect(updateSettingsGroupMock).not.toHaveBeenCalled();
   });
 

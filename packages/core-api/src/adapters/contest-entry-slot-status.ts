@@ -7,7 +7,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import { CONTEST_ENTRY_INITIAL_STATUS, ContestEntryStatus, type ContestEntryStatusMove } from '@poolmaster/shared/domain';
+import { CONTEST_ENTRY_INITIAL_STATUS, ContestEntryStatus, type ContestEntryStatusMove, type EnteredBy } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -19,11 +19,21 @@ type EntrySlotTable = Pick<RepositoryClient, 'contestEntrySlot'> | Pick<ClientFo
 
 /**
  * An entry that has entered its contest: one of its slots is submitted. A draft is not an entry
- * until it submits (#481). The one filter every entered count and the yet-to-enter list read.
+ * until it submits (#481). Where a contest type enters another way, ask `ENTERED_ENTRY_WHERE`.
  */
 export const SUBMITTED_ENTRY_WHERE = {
   slots: { some: { status: ContestEntryStatus.SUBMITTED } },
 } as const satisfies Prisma.ContestEntryWhereInput;
+
+/**
+ * An entry that has entered an open contest, by what enters one of its type (`enteredBy`): the
+ * filter of the entry list's entered count and of the yet-to-enter list.
+ */
+export const ENTERED_ENTRY_WHERE = {
+  SUBMITTING: SUBMITTED_ENTRY_WHERE,
+  HOLDING_A_BOX: { squares: { some: {} } },
+  JOINING: {},
+} as const satisfies Readonly<Record<EnteredBy, Prisma.ContestEntryWhereInput>>;
 
 /** One entry's row for one slot, with what creating it needs. */
 export interface EntrySlotKey {

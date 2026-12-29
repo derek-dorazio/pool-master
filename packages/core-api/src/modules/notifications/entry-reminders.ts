@@ -73,6 +73,8 @@ import {
   hasSportEventStarted,
   contestSetChoice,
   currentCoveredSlot,
+  enteredBy,
+  EnteredBy,
   entryOnlySlotOf,
   EmailSubjectKind,
   soleItem,
@@ -493,15 +495,16 @@ export class EntryReminders {
     }
     const ownersOf = (entry: EntryToRemind): string[] => ownersBySquad.get(entry.squadId) ?? [];
 
-    switch (due.contest.contestType) {
-      case ContestType.RANDOM_DRAW: {
+    // Who has entered is the rule the entered count and "Yet to enter" go by (#4151).
+    switch (enteredBy(due.contest.contestType)) {
+      case EnteredBy.JOINING: {
         if (!due.entriesOpen) return [];
         const joined = new Set(entries.flatMap(ownersOf));
         return (await activeLeagueMembers(this.deps.users, league.id))
           .filter((user) => !joined.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NOT_JOINED }, onlyDraft: null }));
       }
-      case ContestType.SQUARES: {
+      case EnteredBy.HOLDING_A_BOX: {
         if (!due.entriesOpen) return [];
         const boxes = await this.deps.squares.findSquares(due.contest.id);
         // A full grid has nothing left to claim.
@@ -512,12 +515,7 @@ export class EntryReminders {
           .filter((user) => !holding.has(user.id))
           .map((user) => ({ user, standing: { kind: EntryReminderKind.NO_BOX }, onlyDraft: null }));
       }
-      case ContestType.TIERED:
-      case ContestType.BUDGET_PICK:
-      case ContestType.PICK_EM:
-      case ContestType.BRACKET:
-      case ContestType.SURVIVOR:
-      case ContestType.CLUTCH_CARD:
+      case EnteredBy.SUBMITTING:
         return this.pickingTold(deps, due, league, entries, ownersOf);
     }
   }

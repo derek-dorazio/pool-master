@@ -14,8 +14,8 @@ import {
   type SportEventRoundMatchResults,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
-import { participantScoreDetailFor } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
-import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
+import { scoreDetailOf } from '../../support/score-detail';
+import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import { byeEntries, isOutWithNoFieldRow, knockoutSeeds, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
@@ -25,7 +25,7 @@ import { bracketRoundSlots, roundSlot, weekRoundSlot } from '../../support/round
 // Knockout round points (#699): what each team scores from the bracket's results under a
 // contest's points per win, round multiplier and upset bonus per seed, and when a team is left unscored.
 
-const family = getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD);
+const family = scoringFamilyForEvent({ scoringFamily: ScoringFamily.HEAD_TO_HEAD });
 const TOURNAMENT: FieldScoringEvent = { sport: Sport.BASKETBALL, ...sportPlay(Sport.BASKETBALL), rounds: [{ roundNumber: 1, calledOff: false }, { roundNumber: 2, calledOff: false }], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [], matches: [] };
 /** One point for a first-round win, multiplied by `roundMultiplier` each round after, with `upsetBonusPerSeed` per seed of difference. */
 function knockout(roundMultiplier = 2, upsetBonusPerSeed = 0): ContestScoringSettings {
@@ -259,7 +259,7 @@ describe('knockout round points — only the rounds the contest covers count', (
     const records = Object.fromEntries(scoreField(field, knockout(), coveringRounds(field, [2, 3]))
       .map((row) => [row.name, row.detail]));
     const gamesOf = (name: string) => {
-      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
+      const detail = scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
       return detail.games.map((game) => ({ round: game.roundNumber, opponent: nameOf(game.opponentId), outcome: game.outcome }));
     };
 
@@ -277,7 +277,7 @@ describe('knockout round points — only the rounds the contest covers count', (
     const field = bracketField(PLAY_IN_FIELD, [...PLAY_IN_BRACKET].reverse());
     const iowa = expectDefined(scoreField(field, knockout(), coveringRounds(field, [2, 3])).find((row) => row.name === 'Iowa'));
 
-    expect(participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, iowa.detail).games.map((game) => game.roundNumber)).toEqual([1, 2]);
+    expect(scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, iowa.detail).games.map((game) => game.roundNumber)).toEqual([1, 2]);
   });
 
   it('names a team\'s next game, its round and opponent, only while the team is alive', () => {
@@ -291,7 +291,7 @@ describe('knockout round points — only the rounds the contest covers count', (
     const records = Object.fromEntries(scoreField(field, knockout(), coveringRounds(field, [2, 3]))
       .map((row) => [row.name, row.detail]));
     const nextOf = (name: string) => {
-      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
+      const detail = scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, expectDefined(records[name]));
       return detail.nextGame === null ? null : { round: detail.nextGame.roundNumber, opponent: nameOf(detail.nextGame.opponentId), inProgress: detail.nextGame.inProgress };
     };
 
@@ -604,7 +604,7 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   function knockoutRecordsOf(field: BracketField) {
     const nameOf = (id: string | null) => field.rows.find((row) => row.entry.id === id)?.participant.name ?? null;
     const records = Object.fromEntries(scoreField(field, knockout(), everyRound(field))
-      .map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail)]));
+      .map((row) => [row.name, scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, row.detail)]));
     return { nameOf, records };
   }
 
@@ -662,7 +662,7 @@ describe('knockout round points — a tournament with a group stage (#2241)', ()
   });
 
   it('counts a group matchday win among a team\'s wins only where the contest scores it', () => {
-    const winsOf = (scoring: ContestScoringSettings) => Object.fromEntries(scoreField(groupStageField(), scoring, everyRound(groupStageField())).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).wins]));
+    const winsOf = (scoring: ContestScoringSettings) => Object.fromEntries(scoreField(groupStageField(), scoring, everyRound(groupStageField())).map((row) => [row.name, scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, row.detail).wins]));
 
     expect(winsOf(withGroupWins(1))).toMatchObject({ Argentina: 2, Brazil: 1, Chile: 2, Erie: 0 });
     expect(winsOf(knockout())).toMatchObject({ Argentina: 2, Brazil: 0, Chile: 1, Erie: 0 });
@@ -702,7 +702,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
       { matchNumber: 3, round: 2, home: 'Argentina', away: null },
     ]), (row) => ({ ...row, holdsSeat: seated === null ? null : seated && row.participant.name !== 'Erie' }));
   }
-  const aliveOf = (field: BracketField) => Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => [row.name, participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail).isAlive]));
+  const aliveOf = (field: BracketField) => Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => [row.name, scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, row.detail).isAlive]));
 
   it('puts out a team holding no seat once the first knockout round is fully drawn, and keeps every seated team in until it loses', () => {
     expect(aliveOf(knockoutField(true))).toEqual({ Argentina: true, Brazil: true, Chile: true, Denmark: false, Erie: false });
@@ -721,7 +721,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
   // A fed draw states a round's places only once the feed sends its games (#3837): a team that enters a later round is in until it loses.
   it('keeps a later round\'s entrant on a fed draw in while no match names it, and puts it out in the round of the game it loses', () => {
     const outOf = (field: BracketField) => Object.fromEntries(scoreField(field, knockout(), everyRound(field)).map((row) => {
-      const detail = participantScoreDetailFor(ScoringFamily.HEAD_TO_HEAD, row.detail);
+      const detail = scoreDetailOf(ScoringFamily.HEAD_TO_HEAD, row.detail);
       return [row.name, [detail.isAlive, detail.outInRoundNumber]];
     }));
     const openingRound: MatchInput[] = [

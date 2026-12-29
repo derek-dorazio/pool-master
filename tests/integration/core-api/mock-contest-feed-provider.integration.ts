@@ -9,7 +9,8 @@ import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { fieldWindowEventIds, ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { ContestLeaderboardResponseSchema, type ContestLeaderboardResponse } from '@poolmaster/shared/dto';
+import { lineupLeaderboardSchema } from '../../support/registered-schema';
+import { openedLineup } from '../opened-lineup';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -477,13 +478,12 @@ async function readGolfLeaderboard(contestId: string, headers: Record<string, st
     headers,
   });
   expect(response.statusCode).toBe(200);
-  return ContestLeaderboardResponseSchema.parse(response.json());
+  return lineupLeaderboardSchema.parse(response.json());
 }
 
-/** A picked golfer's event total against par, read from the field the picks point into. */
-function fieldScore(leaderboard: ContestLeaderboardResponse, sportEventParticipantId: string) {
-  return leaderboard.participants.find((participant) => participant.id === sportEventParticipantId)
-    ?.standing?.golf?.eventScoreToPar ?? null;
+/** A picked golfer's event total against par, read from the entry's opened row. */
+function pickScore(opened: Awaited<ReturnType<typeof openedLineup>>, sportEventParticipantId: string) {
+  return scoreOfText(opened.picks.picks.find((pick) => pick.sportEventParticipantId === sportEventParticipantId)?.totalText);
 }
 
 beforeAll(async () => {
@@ -950,8 +950,8 @@ describe('mock contest feed provider event-first verification', () => {
     const beforeLive = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
     // Nobody has a score, so the live board stands level and every entry reads the level score (#2632).
     expect(beforeLive.standsLevel).toBe(true);
-    expect(beforeLive.entries.every((entry) => entry.totalScoreText === 'E')).toBe(true);
-    expect(beforeLive.entries.every((entry) => entry.picks.every((pick) => pick.golf?.scoreToParText === null))).toBe(true);
+    expect(beforeLive.entries.every((entry) => entry.totalText === 'E')).toBe(true);
+    for (const entry of beforeLive.entries) expect((await openedLineup(directContest.id, entry.id, event.id, rootAdmin.headers)).picks.picks.map((pick) => pick.totalText)).toEqual([null, null, null]);
 
     // Live scores are accepted only while the event is in progress, and the provider never
     // moves its status (#435): the admin starts it.
@@ -966,13 +966,13 @@ describe('mock contest feed provider event-first verification', () => {
     await waitForProviderSyncRuns(r2Complete.syncRuns.map((run) => run.id));
 
     const leaderboardAfterR2 = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
-    const leaderAfterR2 = leaderboardAfterR2.entries.find((entry) => entry.entryId === directEntries.leader.id);
-    expect(scoreOfText(leaderAfterR2?.totalScoreText)).not.toBeNull();
-    expect(leaderAfterR2?.picks.filter((pick) => pick.golf?.scoreToParText !== null)).toHaveLength(3);
+    const leaderAfterR2 = await openedLineup(directContest.id, directEntries.leader.id, event.id, rootAdmin.headers);
+    expect(scoreOfText(leaderAfterR2.totalText)).not.toBeNull();
+    expect(leaderAfterR2.picks.picks.filter((pick) => pick.totalText !== null)).toHaveLength(3);
     expect(leaderboardAfterR2.countingRule.count).toBe(2);
-    expect(leaderAfterR2?.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
-    expect(leaderAfterR2?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
-    const golfer01AfterR2 = fieldScore(leaderboardAfterR2, golfer01SportEventParticipantId);
+    expect(leaderAfterR2.picks.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
+    expect(leaderAfterR2.picks.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
+    const golfer01AfterR2 = pickScore(leaderAfterR2, golfer01SportEventParticipantId);
     expect(golfer01AfterR2).not.toBeNull();
     await expect(prisma.contestEntryStanding.count({
       where: { contestId: { in: [directContest.id] } },
@@ -988,12 +988,12 @@ describe('mock contest feed provider event-first verification', () => {
     const corrected = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email));
     await waitForProviderSyncRuns(corrected.syncRuns.map((run) => run.id));
 
-    const leaderboardAfterCorrection = await readGolfLeaderboard(directContest.id, rootAdmin.headers);
-    const leaderAfterCorrection = leaderboardAfterCorrection.entries.find((entry) => entry.entryId === directEntries.leader.id);
-    const golfer01AfterCorrection = fieldScore(leaderboardAfterCorrection, golfer01SportEventParticipantId);
+    await readGolfLeaderboard(directContest.id, rootAdmin.headers);
+    const leaderAfterCorrection = await openedLineup(directContest.id, directEntries.leader.id, event.id, rootAdmin.headers);
+    const golfer01AfterCorrection = pickScore(leaderAfterCorrection, golfer01SportEventParticipantId);
     expect(golfer01AfterCorrection).toBe((golfer01AfterR2 ?? 0) - 2);
-    expect(leaderAfterCorrection?.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
-    expect(leaderAfterCorrection?.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
+    expect(leaderAfterCorrection.picks.picks.filter((pick) => !pick.isDropped)).toHaveLength(2);
+    expect(leaderAfterCorrection.picks.picks.filter((pick) => pick.isDropped)).toHaveLength(1);
 
     provider.pinEventState(eventExternalId, 'golf-completed');
     const finalLive = await viaAdmin(rootAdmin.user.id)(async () => providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.SCORES], rootAdmin.user.id, rootAdmin.user.email));

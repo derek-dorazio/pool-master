@@ -494,6 +494,15 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('create-contest-submit')).toHaveTextContent('Create contest');
   });
 
+  it('tells the commissioner which championship year a contest on the event counts toward', async () => {
+    primeCommonMocks();
+
+    renderCreateContestPage();
+
+    await screen.findByRole('heading', { name: 'Masters Tournament' });
+    expect(screen.getByText(/Counts toward the \d{4} championship$/)).toBeInTheDocument();
+  });
+
   it('leads back to the Contests list and the event list from its breadcrumb', async () => {
     primeCommonMocks();
 

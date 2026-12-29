@@ -23,6 +23,7 @@ import {
   LineupValue,
   PickOutcome,
   ScoringDefinition,
+  ScoringFamily,
   SeasonSlotStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
@@ -63,10 +64,10 @@ import { weeklyTeamPicks } from '../scoring-families/head-to-head/game-picks';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
 import { gamePickTeamOf, settledWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, weekGameKickoff } from '../selections/week-games';
-import { scoreText, toLeaderboardPick, type LeaderboardPickDto } from '../../mappers/contests.mapper';
+import { scoreText } from '../../mappers/contests.mapper';
+import { toLineupPickScore } from '../../mappers/lineup-leaderboard.mapper';
 import type { PickEmBoardGameRow } from '../../mappers/pick-em-leaderboard.mapper';
 import {
-  pickedParticipantOfField,
   pickedParticipantOfRow,
   shownRoundNumbers,
   toContestEntryStandingDetail,
@@ -80,6 +81,7 @@ import {
   type OpponentOf,
   type PickedParticipant,
 } from '../../mappers/contest-entry-standing.mapper';
+import type { LineupPickScore, LiveLineups } from './board-detail';
 import { boardCheckTimesOf } from './contest-status-check';
 import { bracketSheetOf, type ShownBracketPick } from './bracket-sheet';
 import { loadBracketGames, type BracketGames, type BracketStandingsReadDeps } from './bracket-standings';
@@ -102,7 +104,7 @@ import { lineupValueShown, shownPickValue } from './entry-lineup';
 import { PickWindow, areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import { rowIdentityOf, type LeaderboardRow } from './leaderboard-narrowing';
-import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type StoredBoardOf } from './service';
+import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type KeptBoard, type StoredBoardOf } from './service';
 import { countedForContest, toSettledStanding } from './settled-contest-checks';
 import type { GamePicks } from '../contest-entry-picks/game-picks';
 
@@ -204,8 +206,8 @@ export class ContestEntryStandingService {
     // The entry's own saved result says the event has settled; without one, whether any entry has.
     const settled = completed || slotStanding !== null || (await this.deps.slotStandings.findSlotsSettled([{ contestId: contest.id, contestSeasonSlotId: eventSlotId }])).has(eventSlotId);
     if (!settled) {
-      const board = await this.rosterBoardShowing(contest.id, sportEventId, eventSlotId);
-      return { row: rosterRowOf(board, entry), shown: await this.liveRosterSlot(contest, entry, board), settled };
+      const kept = await this.rosterBoardShowing(contest.id, sportEventId, eventSlotId);
+      return { row: rosterRowOf(kept.board, entry), shown: await this.liveRosterSlot(contest, entry, sportEventId, kept.detail), settled };
     }
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const scoring = resolveContestScoringDefinition(configuration);
@@ -220,29 +222,26 @@ export class ContestEntryStandingService {
   }
 
   /** The kept board that shows the event: the one a leaderboard read naming no event gets where it does, so no second is worked out, else the event's own. */
-  private async rosterBoardShowing(contestId: string, sportEventId: string, eventSlotId: string): Promise<StoredBoardOf<typeof LeaderboardKind.ROSTER>> {
-    const { board } = await this.deps.boards.keptBoardOf(contestId, LeaderboardKind.ROSTER, DEFAULT_BOARD);
-    return board.sportEventId === sportEventId ? board : (await this.deps.boards.keptBoardOf(contestId, LeaderboardKind.ROSTER, eventSlotId)).board;
+  private async rosterBoardShowing(contestId: string, sportEventId: string, eventSlotId: string): Promise<KeptBoard<typeof LeaderboardKind.ROSTER>> {
+    const kept = await this.deps.boards.keptBoardOf(contestId, LeaderboardKind.ROSTER, DEFAULT_BOARD);
+    return kept.board.sportEventId === sportEventId ? kept : this.deps.boards.keptBoardOf(contestId, LeaderboardKind.ROSTER, eventSlotId);
   }
 
-  /** The entry's picks in an event in play, off the kept board: its field's rows name them and say how each did. */
-  private async liveRosterSlot(contest: ContestWithDraw, entry: ContestEntryWithSquad, board: StoredBoardOf<typeof LeaderboardKind.ROSTER>): Promise<EntrySlotDetail> {
-    const boardRow = boardRowOf(contest.id, board, entry);
-    const field = new Map(board.participants.map((participant) => [participant.id, participant]));
-    const participantOf = (rowId: string) => pickedParticipantOfField(itemById(field, rowId, 'board field row'));
+  /** The entry's picks in an event in play, off what the kept board holds beside its rows: the event's field names them and says how each did. */
+  private async liveRosterSlot(contest: ContestWithDraw, entry: ContestEntryWithSquad, sportEventId: string, { field, lineupsByEntry, upsetBonus, unplayedRoundToParText }: LiveLineups): Promise<EntrySlotDetail> {
+    const { slotResult, picks, picksOutsideField } = itemById(lineupsByEntry, entry.id, 'lineup beside its board');
     const opponentOf: OpponentOf = (rowId) => {
       const opponent = rowId === null ? undefined : field.get(rowId);
-      return opponent === undefined ? null : { name: opponent.participant.name, shortName: opponent.participant.shortName ?? null };
+      return opponent === undefined ? null : { name: opponent.name, shortName: opponent.shortName };
     };
-    const slotResult = boardRow.events.find((event) => event.sportEventId === board.sportEventId);
     return {
-      slotResult: slotResult === undefined ? null : { displayPosition: slotResult.displayPosition, totalText: slotResult.totalScoreText },
+      slotResult,
       picks: {
         kind: LeaderboardKind.ROSTER,
-        ...await this.lineupPicks(contest, board.sportEventId, boardRow.picks, participantOf, opponentOf),
-        upsetBonus: board.upsetBonus,
-        unplayedRoundToParText: board.unplayedRoundToParText,
-        picksOutsideField: boardRow.picksOutsideField.map(({ pickId, participantId, participantName, isAlive }) => ({ pickId, participantId, participantName, isAlive })),
+        ...await this.lineupPicks(contest, sportEventId, picks, (rowId) => itemById(field, rowId, 'board field row'), opponentOf),
+        upsetBonus,
+        unplayedRoundToParText,
+        picksOutsideField,
       },
     };
   }
@@ -280,7 +279,7 @@ export class ContestEntryStandingService {
     const standingRows = slotStanding === null
       ? submitted.map((input) => buildContestEntryStanding(input, new Map(scores.map((score) => [score.sportEventParticipantId, score])), countingRule, direction))
       : settledContestEntryStandings({ submitted, standings: [toSettledStanding(slotStanding)], settledPicks, scores, direction });
-    const shownPicks = standingRows.flatMap((standing) => standing.picks).map((pick) => toLeaderboardPick(pick, { scoringDefinitionId: scoring.id, scoringFamily: event.scoringFamily }));
+    const shownPicks = standingRows.flatMap((standing) => standing.picks).map((pick) => toLineupPickScore(pick, scoring.id));
 
     const participantOfRow = new Map(rows.map((row) => [row.entry.id, pickedParticipantOfRow(row)]));
     const opponentOf = await this.opponentNames(shownPicks, teams);
@@ -307,8 +306,8 @@ export class ContestEntryStandingService {
   }
 
   /** Each opponent's name, for the teams the picks played or play next alone: their short names are read by id. */
-  private async opponentNames(picks: readonly LeaderboardPickDto[], teams: readonly { id: string; participantId: string; name: string }[]): Promise<OpponentOf> {
-    const opponentIds = new Set(picks.flatMap(({ knockout }) => (knockout === null ? [] : [...knockout.games.map((game) => game.opponentId), knockout.nextGame?.opponentId ?? null])));
+  private async opponentNames(picks: readonly LineupPickScore[], teams: readonly { id: string; participantId: string; name: string }[]): Promise<OpponentOf> {
+    const opponentIds = new Set(picks.flatMap(({ detail }) => ('scoringFamily' in detail && detail.scoringFamily === ScoringFamily.HEAD_TO_HEAD ? [...detail.games.map((game) => game.opponentId), detail.nextGame?.opponentId ?? null] : [])));
     const opponents = teams.filter((team) => opponentIds.has(team.id));
     const participants = opponents.length === 0 ? [] : await this.deps.participants.findByIds([...new Set(opponents.map((team) => team.participantId))]);
     const shortNameOf = new Map(participants.map((participant) => [participant.id, participant.shortName ?? null]));
@@ -320,7 +319,7 @@ export class ContestEntryStandingService {
   private async lineupPicks(
     contest: ContestWithDraw,
     sportEventId: string,
-    picks: readonly LeaderboardPickDto[],
+    picks: readonly LineupPickScore[],
     participantOf: (rowId: string) => PickedParticipant,
     opponentOf: OpponentOf,
   ): Promise<LineupTotals & { picks: ReturnType<typeof toEntryStandingPick>[] }> {
@@ -550,8 +549,8 @@ function placeOf({ position, tied, displayPosition }: Pick<EntryStandingRow, 'po
 }
 
 function rosterRowOf(board: StoredBoardOf<typeof LeaderboardKind.ROSTER>, entry: ContestEntryWithSquad): EntryStandingRow {
-  const row = boardRowOf(board.contestId, board, entry);
-  return { ...placeOf(row), totalText: row.totalScoreText, standing: { kind: LeaderboardKind.ROSTER } };
+  const { position, tied, displayPosition, totalText, standing } = boardRowOf(board.contestId, board, entry);
+  return { position, tied, displayPosition, totalText, standing };
 }
 
 /** A saved total of points as shown; null while there is none. */

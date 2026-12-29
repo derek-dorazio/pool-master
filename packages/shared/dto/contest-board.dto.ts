@@ -2,12 +2,12 @@
  * What a contest's leaderboard answers (#4097): the facts every board states of itself, and its
  * rows, one `ContestEntryStandingSummaryDto` an entry. A row carries no picks and nothing of the
  * viewer's, so one answer serves every reader; `getContestEntryStanding` opens one row. The
- * bracket's board is here; the lineup's, the pick'em's and the survivor's move here with their rows.
+ * lineup's and the bracket's boards are here; the pick'em's and the survivor's move here with their rows.
  */
 import { z } from 'zod';
 import { ContestStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
-import { ContestLeaderboardEventDtoSchema } from './contests.dto';
+import { ContestCountingRuleDtoSchema, ContestLeaderboardEventDtoSchema } from './contests.dto';
 import { ContestEntryStandingSummaryDtoSchema } from './contest-entry-standing.dto';
 
 /** What every leaderboard says of itself beside its rows. */
@@ -20,6 +20,18 @@ const BOARD_FIELDS = {
   checkAgainAt: z.iso.datetime().nullable().describe('When to read the board again: 30 seconds on while the contest is live, null otherwise, so a final board is not read again on a timer. A 304 changes neither time: the same wait starts over.'),
 };
 
+const ContestLeaderboardResponseSchema = z.object({
+  ...BOARD_FIELDS,
+  sportEventId: z.string().describe('The event `currentRound` is about, and whose picks an entry\'s row opens on: the one asked for, else the contest\'s latest event whose picks are revealed.'),
+  countingRule: ContestCountingRuleDtoSchema,
+  currentRound: z.object({
+    roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
+    isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),
+  }).nullable().describe('The round the shown event\'s field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds.'),
+  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one revealed event, best total first. A board that stands level shows each at the level score ("E" to par, "0" points).'),
+}).describe('The leaderboard of a contest that picks a lineup (tiered, budget, random draw, Clutch Card). While the contest is live its totals are worked out from its events\' standings; a finished event counts as its settlement saved it, and a COMPLETED contest\'s totals are the ones saved at its own.');
+export type ContestLeaderboardResponse = z.infer<typeof ContestLeaderboardResponseSchema>;
+
 const BracketLeaderboardResponseSchema = z.object({
   ...BOARD_FIELDS,
   eventCancelled: z.boolean().describe('The event was cancelled: it counts for nothing, so every entry stands unscored.'),
@@ -28,4 +40,5 @@ const BracketLeaderboardResponseSchema = z.object({
 }).describe('A bracket contest\'s leaderboard.');
 export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
 
+registerSchema('ContestLeaderboardResponse', ContestLeaderboardResponseSchema);
 registerSchema('BracketLeaderboardResponse', BracketLeaderboardResponseSchema);

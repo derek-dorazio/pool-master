@@ -2,13 +2,11 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import { Chip, DetailsPeek, PeekCard, Text, cn } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
-import type { LeaderboardPickRow } from './contest-leaderboard';
-import type { LeaderboardDetailColumn } from './scoring-family-ui/types';
+import type { LeaderboardDetailColumn, LeaderboardPickRow } from './scoring-family-ui/types';
 
 /**
  * A lineup's picks in columns: the participant's place, name and score, then the columns its event
- * is scored by. The leaderboard lists every entry's picks under one row of heads; an entry opened
- * alone (`EntryStandingBody`) lists its own.
+ * is scored by, as an opened entry lists them (`EntryStandingBody`).
  */
 
 /** An unscored cell. A participant with nothing posted is not a zero. */
@@ -72,32 +70,24 @@ export function LineupColumnHeads({ columns, participant }: { columns: readonly 
       <span className={cn(PINNED_NAME, 'bg-surface-inverse')}>{upperFirst(participant)}</span>
       <span className="text-right">{displayString('page.contests.boardTot')}</span>
       {columns.map((column) => (
-        <span className="flex flex-col items-end gap-1 text-right" data-testid={column.testId} key={column.key}>
-          {column.label}
-          {column.isLive ? (
-            <Chip className="px-1.5 py-0" data-testid={`${column.testId ?? column.key}-live`} tone="live">{displayString('page.contests.boardLive')}</Chip>
-          ) : null}
-        </span>
+        <span className="text-right" data-testid={column.testId} key={column.key}>{column.label}</span>
       ))}
     </Text>
   );
 }
 
 /**
- * One participant under an entry. Where the family has a stat line (a team's latest result), the
- * entry's Stats switch adds it under the name (#1747), and a cell with a peek opens it in a
- * popover.
+ * One participant under an entry. A family's stat line (a team's latest result) is under the name
+ * (#1747), and a cell with a peek opens it in a popover.
  */
 export function LineupPickRow({
   columns,
   entryId,
   pick,
-  showStats,
 }: {
   columns: readonly LeaderboardDetailColumn[];
   entryId: string;
   pick: LeaderboardPickRow;
-  showStats: boolean;
 }) {
   // #1740 — a pick outside the best N: listed, struck through and in italics, out of the total.
   const droppedLook = { setApart: pick.isDropped, size: 'inherit', tone: pick.isDropped ? 'muted' : 'default' } as const;
@@ -110,7 +100,7 @@ export function LineupPickRow({
         {/* The worst M - N picks: visibly present, visibly excluded from the total. */}
         <Text {...droppedLook} className={cn(PINNED_NAME, PINNED_CELL_SURFACE, 'min-w-0', droppedClass)} data-dropped={pick.isDropped || undefined} data-testid={`${testId}-name`}>
           <span className="block truncate">{pick.participantName}</span>
-          {showStats && pick.statLine ? (
+          {pick.statLine ? (
             // Inside the name's cell, a dropped pick's line is struck through and italic with it.
             <Text as="span" className="block" data-testid={`${testId}-stats`} size="xs" tone="muted" variant="meta">
               {pick.statLine}

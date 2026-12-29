@@ -17,7 +17,7 @@
 import type { EventDerivations } from '../events/event-derivations';
 import type { FastifyBaseLogger } from 'fastify';
 import type { DomainEvents } from '../domain-events';
-import type { BoardLayout, CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchStructure, ProviderCode } from '@poolmaster/shared/domain';
+import type { CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettings, SportEvent, SportEventRoundMatchStructure, ProviderCode } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore, ParticipantScoreDetail } from '../contests/contest-leaderboard-calculator';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
@@ -148,12 +148,6 @@ export type LiveScoreWriter = {
 }[LiveScoreCategory];
 
 export interface ScoringFamilyModule {
-  /**
-   * How a contest leaderboard lays out an event of this family (#2020): its field ranked by
-   * score, or each picked team's games. The leaderboard DTO carries it, so no client branches on
-   * the family.
-   */
-  boardLayout: BoardLayout;
 
   /**
    * Whether `scoreField` scores from the event's head-to-head matches (`FieldScoringEvent.matches`).

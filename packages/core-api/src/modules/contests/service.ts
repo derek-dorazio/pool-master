@@ -69,7 +69,8 @@ import {
   contestRoundCoverage,
   isActiveAccount,
   isMatchDecided,
-  membersPick,
+  enteredBy,
+  EnteredBy,
   isPredictionContestType,
   isSportEventStatusFinished,
   contestSetChoice,
@@ -109,17 +110,17 @@ import {
   eventNameOf,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
-import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntryRefusal, type MyContestEntrySummaryDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntryRefusal, type MyContestEntrySummaryDto, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
   toContestEntryDetail,
   type ContestEntryListView,
-  toContestLeaderboardResponse,
   type ContestEntryEventResultRow,
   type ContestEntryStandingRow,
   type ContestLeaderboardEntryRow,
   type ContestLeaderboardModel,
   type ContestLeaderboardEventRow,
 } from '../../mappers/contests.mapper';
+import { toLineupBoard, toLiveLineups, type LineupBoard } from '../../mappers/lineup-leaderboard.mapper';
 import { toBracketBoard, type BracketBoard, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
 import { toPickEmLeaderboardResponse, type PickEmBoardGameRow, type PickEmLeaderboardEntryPickRow, type PickEmLeaderboardEntryRow, type PickEmLeaderboardMissedPickRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
@@ -327,7 +328,7 @@ export interface ComputedLeaderboard {
 
 /** A computed board, tagged with the leaderboard it is (#1435): a contest has one kind of board. */
 interface StoredBoards {
-  [LeaderboardKind.ROSTER]: ContestLeaderboardResponse;
+  [LeaderboardKind.ROSTER]: LineupBoard;
   [LeaderboardKind.BRACKET]: BracketBoard;
   [LeaderboardKind.PICK_EM]: PickEmLeaderboardResponse;
   [LeaderboardKind.SURVIVOR]: SurvivorLeaderboardResponse;
@@ -869,21 +870,19 @@ export class ContestService {
   }
 
   /**
-   * The entries the contest's page lists to a viewer's squad, and whether each has entered. Where
-   * the members pick, another squad's entry is listed once it has been submitted for one of the
-   * contest's slots: a draft shows only to its own squad (#1739). Where they do not (a random
-   * draw), joining is entering, so every entry is listed (#4108). A squares entry is submitted only
-   * at the draw, so holding a box is entering there, as the entry reminder goes by. The one place
-   * that choice is made.
+   * The entries the contest's page lists to a viewer's squad, and whether each has entered, by
+   * what enters a contest of its type (`enteredBy`): another squad's entry is listed once it has
+   * entered, so a draft shows only to its own squad (#1739).
    */
   private async findListedEntries(contest: ContestRow, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
-    if (contest.contestType === ContestType.SQUARES) {
-      return this.deps.entriesWithSquads.findSummariesOnGrid(contest.id, viewerSquadId);
+    switch (enteredBy(contest.contestType)) {
+      case EnteredBy.SUBMITTING:
+        return this.deps.entriesWithSquads.findSummariesListedTo(contest.id, viewerSquadId);
+      case EnteredBy.HOLDING_A_BOX:
+        return this.deps.entriesWithSquads.findSummariesOnGrid(contest.id, viewerSquadId);
+      case EnteredBy.JOINING:
+        return (await this.deps.entriesWithSquads.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
     }
-    if (membersPick(contest.contestType)) {
-      return this.deps.entriesWithSquads.findSummariesListedTo(contest.id, viewerSquadId);
-    }
-    return (await this.deps.entriesWithSquads.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
   }
 
   /**
@@ -1060,21 +1059,22 @@ export class ContestService {
   }
 
   /**
-   * The contest leaderboard (#713): every entry's contest total and its result in each revealed
-   * event, with its picks in one shown event — `sportEventId`, else the latest revealed one. A
-   * completed event answers from the standings frozen when it settled; a COMPLETED contest's
-   * totals are the ones frozen at its settlement. Every viewer polls it, so it is answered from the
-   * contest's snapshot (#1435), computed once after the writes that change it; the reader is
-   * checked each time.
+   * The leaderboard of a contest that picks a lineup (#713): every entry's place and total in the
+   * contest, and the round its shown event is on: `sportEventId`, else the latest event whose picks
+   * are revealed. A settled event counts as its settlement saved it, and a COMPLETED contest's
+   * totals are the ones saved at its own. Every viewer polls it, so it is answered from the kept
+   * board (#1435, #3114); the reader is checked each time.
+   * Don't use for: an entry's picks and how each scored (`ContestEntryStandingService`).
    */
   async getLeaderboard(
     contestId: string,
     requesterUserId: string,
     requestedSportEventId?: string,
     narrowing: { mine?: boolean; search?: string } = {},
-  ): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
+  ): Promise<LeaderboardRead<LineupBoard> & { times: BoardCheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
-    return this.narrowedRead(head, requesterUserId, await this.rosterBoardOf(head, requestedSportEventId), narrowing);
+    const read = await this.narrowedRead(head, requesterUserId, await this.rosterBoardOf(head, requestedSportEventId), narrowing);
+    return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
   }
 
   /**
@@ -1094,7 +1094,7 @@ export class ContestService {
   }
 
   /** The roster board of the shown event: `sportEventId`, else the default board of the latest revealed one. */
-  private async rosterBoardOf(head: ContestRow, requestedSportEventId: string | undefined): Promise<LeaderboardRead<ContestLeaderboardResponse>> {
+  private async rosterBoardOf(head: ContestRow, requestedSportEventId: string | undefined): Promise<LeaderboardRead<LineupBoard>> {
     if (requestedSportEventId === undefined) return this.cachedLeaderboardOf(head, LeaderboardKind.ROSTER, DEFAULT_BOARD);
     // An event's board is kept on its first covered slot (#2016), until slots are shown by id (#2016 part C).
     const shownSlot = firstCoveredSlotOfEvent(await this.coverageOfHead(head), requestedSportEventId);
@@ -1144,7 +1144,7 @@ export class ContestService {
         // A slot no longer covered has no board.
         if (shownEvent === null) throw eventNotInContest();
         const { leaderboard, validUntil } = await this.boardOf(contest, shownEvent);
-        return { board: { kind, board: toContestLeaderboardResponse(leaderboard), detail: null }, validUntil };
+        return { board: { kind, board: toLineupBoard(leaderboard), detail: toLiveLineups(leaderboard) }, validUntil };
       }
       case LeaderboardKind.BRACKET: {
         // Every pick of a bracket is revealed at once, when it starts; only results change it after.

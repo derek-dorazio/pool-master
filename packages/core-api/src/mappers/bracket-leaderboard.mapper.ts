@@ -1,7 +1,7 @@
 /**
  * A bracket contest's leaderboard → DTO (#721). `ContestService` works out a
  * `BracketLeaderboardModel`; `toBracketBoard` shapes it once, for the cache to keep, and each
- * answer adds its own times (`toBracketLeaderboardReadResponse`).
+ * answer adds its own times (`toBoardReadResponse`).
  */
 
 import { LeaderboardKind, markSharedPlaces, type ContestStatus } from '@poolmaster/shared/domain';
@@ -56,10 +56,4 @@ export function toBracketBoard(model: BracketLeaderboardModel): BracketBoard {
       standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints, champion: champion ? { ...champion } : null },
     })),
   };
-}
-
-/** A leaderboard read (#3114) as the API answers it: the kept board, with when this answer was made and when to ask again. */
-export function toBracketLeaderboardReadResponse(read: { board: BracketBoard; times: BoardCheckTimes }): BracketLeaderboardResponse {
-  const { answeredAt, checkAgainAt } = read.times;
-  return { ...read.board, answeredAt: answeredAt.toISOString(), checkAgainAt: checkAgainAt?.toISOString() ?? null };
 }

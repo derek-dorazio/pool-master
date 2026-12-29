@@ -6,7 +6,7 @@
  * result service beside this file), or a provider's final for a match linked to its game (#1496),
  * written through that same service: it takes GAME live scores.
  */
-import { BoardLayout, ScoringDefinition, ScoringFamily, itemAt, type ContestScoringSettings, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
+import { ScoringDefinition, ScoringFamily, itemAt, type ContestScoringSettings, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { createGameScoreWriterDeps } from '../../events/wiring';
 import { countGameResultsDiffering, writeGameScores } from './game-score-writer';
@@ -21,7 +21,6 @@ function ownSettingsOf(scoring: ContestScoringSettings): KnockoutRoundPointsSett
 }
 
 export const headToHeadScoringFamily: ScoringFamilyModule = {
-  boardLayout: BoardLayout.MATCHUPS,
   scoresFromMatches: true,
   scoreField(field, event, scoring, coverage) {
     // Head to head scores only its own definition. A contest ranked by another family's definition
