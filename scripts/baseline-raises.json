@@ -4100,6 +4100,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findYears",
+      "now": 0,
+      "reason": "retired by #4114"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findFinishedByLeague",
       "now": 0,
       "reason": "retired by #4066"
