@@ -9,7 +9,7 @@
  * which answers for open years only.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ChampionshipProfileRepository, ChampionshipRepository, LeagueRepository, PointsProfileRepository, SquadRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, ContestFinishRepository, FinalContestReader, LeagueRepository, PointsProfileRepository, SquadRepository } from '@poolmaster/shared/db';
 import {
   type ChampionshipProfile,
   type Contest,
@@ -22,6 +22,7 @@ import {
   type Squad,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
+import type { CupContests } from '../cups/cup-contests';
 import { ChampionshipLeagueNotFoundError, type ChampionshipYearSummaryView, type ChampionshipYearView, squadChampionshipYearOf, type SquadChampionshipYearView } from './championship-views';
 import type { ClosedChampionshipReader, ClosedSquadYears, ClosedYearSummaries } from './closed-championship-reader';
 import { openYearLeaders, type OpenChampionshipReader, type OpenYears, playedYearsOf } from './open-championship-reader';
@@ -33,8 +34,11 @@ export interface ChampionshipServiceDeps {
   closed: ClosedChampionshipReader;
   /** The years still running, from their settled finishes. */
   open: OpenChampionshipReader;
-  /** Settlement's write of a contest's finishes, and what the settings page counts of a year. */
-  finishes: Pick<ChampionshipRepository, 'replaceContestFinishes' | 'findFinalContestsOfYear' | 'findCupContestIds'>;
+  /** Settlement's write of a contest's finishes. */
+  finishes: Pick<ContestFinishRepository, 'replaceContestFinishes'>;
+  /** A year's final contests, and which of them count in cups: what the settings page counts. */
+  finalContests: Pick<FinalContestReader, 'findOfYear'>;
+  cupContests: Pick<CupContests, 'findIdsCountedInCups'>;
   /** The league's profiles and championship name come from its row, read once per request (#1176). */
   leagues: Pick<LeagueRepository, 'findById'>;
   squads: Pick<SquadRepository, 'findAllOfLeague'>;
@@ -176,8 +180,8 @@ export class ChampionshipService {
     const [pointsProfiles, championshipProfiles, finalContests, cupContestIds] = await Promise.all([
       this.deps.pointsProfiles.findForLeague(leagueId),
       this.deps.championshipProfiles.findAll(),
-      this.deps.finishes.findFinalContestsOfYear(leagueId, year),
-      this.deps.finishes.findCupContestIds(leagueId, [year]),
+      this.deps.finalContests.findOfYear(leagueId, year),
+      this.deps.cupContests.findIdsCountedInCups(leagueId, [year]),
     ]);
     // A squares contest writes no finishes, so it never counts (#2022).
     const countable = finalContests.filter((contest) => contest.contestType !== ContestType.SQUARES);

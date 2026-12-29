@@ -4,10 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ChampionshipCounting, PointsProfileKind } from '@poolmaster/shared/domain';
-import {
-  PrismaLeagueChampionshipYearRepository,
-  PrismaLeagueRepository,
-} from '../../../packages/core-api/src/adapters';
+import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { rowLocksOver } from '../../support/lock-code';
 import { ALL_CONTESTS_PROFILE, CLOSED_ON_DEFAULTS, CUP_CONTESTS_PROFILE, emptyYearRecord, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
@@ -83,7 +80,7 @@ describe('points profiles (#2035)', () => {
     const unused = await repo.findOrCreateForLeague(league.id, placesOf([5]));
     const frozen = await repo.findOrCreateForLeague(league.id, placesOf([9, 4]));
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: frozen.id } });
-    await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), emptyYearRecord({ ...CLOSED_ON_DEFAULTS, platformPointsProfileId: frozen.id }), []);
+    await integrationOwners().championship.leagueChampionshipYears.close({ leagueId: league.id, championshipYear: 2025 }, new Date('2026-01-01T00:00:00.000Z'), emptyYearRecord({ ...CLOSED_ON_DEFAULTS, platformPointsProfileId: frozen.id }), []);
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: STANDARD_PROFILE.id } });
 
     await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe('DELETED');
@@ -93,7 +90,7 @@ describe('points profiles (#2035)', () => {
   });
 
   it('freezes a closed year on the profiles the league is on when it closes', async () => {
-    const years = new PrismaLeagueChampionshipYearRepository(getAppPrisma());
+    const years = integrationOwners().championship.leagueChampionshipYears;
     const league = await seedLeague();
     await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: TOP_TEN_PROFILE.id, platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id } });
 

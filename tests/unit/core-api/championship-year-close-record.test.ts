@@ -2,9 +2,9 @@
  * The closed year's record (#3971): what the year close copies of each final contest, so History
  * never reads a contest, an entry, a Season or an event of a year that is over.
  */
-import type { YearCloseContest, YearCloseSquad } from '@poolmaster/shared/db';
+import type { YearCloseContest } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestType, pointsOf, SquadStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
-import { yearCloseRecordOf } from '../../../packages/core-api/src/modules/championship/year-close-record';
+import { yearCloseRecordOf, type YearCloseInput } from '../../../packages/core-api/src/modules/championship/year-close-record';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { expectDefined } from '../../support/expect-defined';
 
@@ -36,13 +36,13 @@ function contest(overrides: Partial<YearCloseContest> = {}): YearCloseContest {
 }
 
 const record = (contests: YearCloseContest[], championship = ALL_CONTESTS_PROFILE, cupContestIds: ReadonlySet<string> = new Set()) =>
-  yearCloseRecordOf({ profiles: { points: STANDARD_PROFILE, championship }, cupContestIds, squads: [], contests });
+  yearCloseRecordOf({ profiles: { points: STANDARD_PROFILE, championship }, cupName: 'Office Cup', cupContestIds, squads: [], contests });
 const only = (row: YearCloseContest, championship = ALL_CONTESTS_PROFILE, cupContestIds: ReadonlySet<string> = new Set()) =>
   expectDefined(record([row], championship, cupContestIds).contests.at(0));
 
 describe('yearCloseRecordOf (#3971)', () => {
-  it('names the profiles it was scored on, which the close freezes', () => {
-    expect(record([], CUP_CONTESTS_PROFILE)).toMatchObject({ platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id });
+  it('names the profiles it was scored on and what the league calls its championship, which the close freezes', () => {
+    expect(record([], CUP_CONTESTS_PROFILE)).toMatchObject({ platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id, cupName: 'Office Cup' });
   });
 
   it('gives each placed squad its place and its points under the year\'s points profile, tied squads sharing the places they cover', () => {
@@ -98,7 +98,7 @@ describe('yearCloseRecordOf (#3971)', () => {
   });
 
   it('ranks every active squad on the finishes the year counts, in the order their contests settled: place counts and games played with each, level squads sharing a place in name order, an active squad that never placed last on 0', () => {
-    const squads: YearCloseSquad[] = [
+    const squads: YearCloseInput['squads'] = [
       { id: 'cy', name: 'Cy', status: SquadStatus.ACTIVE },
       { id: 'bo', name: 'Bo', status: SquadStatus.ACTIVE },
       { id: 'ann', name: 'Ann', status: SquadStatus.ACTIVE },
@@ -107,7 +107,7 @@ describe('yearCloseRecordOf (#3971)', () => {
     const first = { place: 1, tiedCount: 1, rankedEntryCount: 3 };
     const shared = { place: 2, tiedCount: 2, rankedEntryCount: 3 };
 
-    expect(yearCloseRecordOf({ profiles: { points: STANDARD_PROFILE, championship: ALL_CONTESTS_PROFILE }, cupContestIds: new Set(), squads, contests: [contest()] }).standings).toEqual([
+    expect(yearCloseRecordOf({ profiles: { points: STANDARD_PROFILE, championship: ALL_CONTESTS_PROFILE }, cupName: 'Office Cup', cupContestIds: new Set(), squads, contests: [contest()] }).standings).toEqual([
       { squadId: 'ann', position: 1, displayPosition: '1', points: pointsOf(STANDARD_PROFILE, first), placeCounts: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0], played: 1 },
       { squadId: 'bo', position: 2, displayPosition: 'T2', points: pointsOf(STANDARD_PROFILE, shared), placeCounts: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0], played: 1 },
       { squadId: 'cy', position: 2, displayPosition: 'T2', points: pointsOf(STANDARD_PROFILE, shared), placeCounts: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0], played: 1 },
@@ -116,12 +116,12 @@ describe('yearCloseRecordOf (#3971)', () => {
   });
 
   it('ranks an inactive squad only when it placed in a counted contest, and counts no finish of a contest the year\'s profile leaves out', () => {
-    const squads: YearCloseSquad[] = [
+    const squads: YearCloseInput['squads'] = [
       { id: 'ann', name: 'Ann', status: SquadStatus.INACTIVE },
       { id: 'gone', name: 'Gone', status: SquadStatus.INACTIVE },
       { id: 'bo', name: 'Bo', status: SquadStatus.ACTIVE },
     ];
-    const input = { cupContestIds: new Set<string>(), squads, contests: [contest()] };
+    const input = { cupName: 'Office Cup', cupContestIds: new Set<string>(), squads, contests: [contest()] };
 
     expect(yearCloseRecordOf({ ...input, profiles: { points: STANDARD_PROFILE, championship: ALL_CONTESTS_PROFILE } }).standings.map((row) => row.squadId)).toEqual(['ann', 'bo']);
     // On Cup contests with no cup counting the contest, nobody placed: only the active squad is ranked, on 0.
