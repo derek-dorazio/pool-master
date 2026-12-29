@@ -5,9 +5,8 @@
  * reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
-import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import { createLeagueHandlers } from '../../../packages/core-api/src/modules/leagues/handler';
 import { LeagueNotFoundError, LeagueOperationError, LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
@@ -233,7 +232,6 @@ const writes = {
   inactivateLeague: { method: 'inactivateLeague', request: () => stubRequest({ params: { id: 'league-1' }, authUser: admin }) },
   activateLeague: { method: 'activateLeague', request: () => stubRequest({ params: { id: 'league-1' }, authUser: admin }) },
   updateLeagueDetails: { method: 'updateLeagueDetails', request: () => stubRequest({ params: { id: 'league-1' }, body: { description: 'New' }, authUser: me }) },
-  updateLeagueCupSettings: { method: 'updateCupSettings', request: () => stubRequest({ params: { id: 'league-1' }, body: { cupPointsScale: 'STANDARD' }, authUser: me }) },
   deleteLeague: { method: 'deleteInactiveLeague', request: () => stubRequest({ params: { id: 'league-1' }, body: { leagueCode: 'OFFICE' }, authUser: admin }) },
 } as const;
 type Write = keyof typeof writes;
@@ -252,18 +250,15 @@ describe('league write handlers', () => {
 
   it('passes the league, the details and the confirming code on to the service', async () => {
     const details = { name: 'Renamed', iconKey: LeagueIconKey.GOLF_FLAG };
-    const cupSettings = { cupName: 'Office Cup', platformPointsProfileId: 'points-standard', customPoints: null, platformChampionshipProfileId: 'champ-all', hallOfLameVisible: true };
     const fake = leagueService();
     const handlers = handlersOver(fake);
 
     await callHandler(handlers.updateLeagueDetails, stubRequest({ params: { id: 'league-1' }, body: details }));
-    await callHandler(handlers.updateLeagueCupSettings, stubRequest({ params: { id: 'league-1' }, body: cupSettings }));
     for (const handler of ['inactivateLeague', 'activateLeague', 'deleteLeague'] as const) {
       await callHandler(handlers[handler], stubRequest({ params: { id: 'league-1' }, body: { leagueCode: 'OFFICE' } }));
     }
 
     expect(fake.updateLeagueDetails).toHaveBeenCalledWith('league-1', details);
-    expect(fake.updateCupSettings).toHaveBeenCalledWith('league-1', cupSettings, expect.any(Set));
     expect(fake.deleteInactiveLeague).toHaveBeenCalledWith('league-1', 'OFFICE');
   });
 
@@ -286,14 +281,6 @@ describe('league write handlers', () => {
     const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(boom) }));
 
     await expect(callHandler(handlers[handler], request())).rejects.toBe(boom);
-  });
-
-  it('refuses cup settings the league\'s plan does not include with 403 PLAN_FEATURE_NOT_INCLUDED', async () => {
-    const handlers = handlersOver(leagueService({ updateCupSettings: () => Promise.reject(new PlanFeatureNotIncludedError(PlanFeature.CUP_STANDINGS)) }));
-
-    const reply = await callHandler(handlers.updateLeagueCupSettings, writes.updateLeagueCupSettings.request());
-
-    expect(reply).toMatchObject({ statusCode: 403, body: { error: { code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CUP_STANDINGS } } } });
   });
 });
 

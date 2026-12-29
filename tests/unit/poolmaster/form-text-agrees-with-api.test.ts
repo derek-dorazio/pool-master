@@ -24,7 +24,7 @@ const SCHEMAS = [
   ['LoginRequest', generated.zLoginRequest],
   ['PasswordResetRequest', generated.zPasswordResetRequest],
   ['UpdateLeagueDetailsRequest', generated.zUpdateLeagueDetailsRequest],
-  ['UpdateLeagueCupSettingsRequest', generated.zUpdateLeagueCupSettingsRequest],
+  ['UpdateLeagueChampionshipSettingsRequest', generated.zUpdateLeagueChampionshipSettingsRequest],
   ['UserPreferencesUpdateRequest', generated.zUserPreferencesUpdateRequest],
   ['UserProfileUpdateRequest', generated.zUserProfileUpdateRequest],
   ['UpdateContestEntryRequest', generated.zUpdateContestEntryRequest],

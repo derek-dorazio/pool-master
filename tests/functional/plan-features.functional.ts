@@ -11,12 +11,12 @@ import {
   listRecords,
   listYearContests,
   listYearFinishedContests,
-  updateLeagueCupSettings,
+  updateLeagueChampionshipSettings,
   updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
-import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
-import { SquadYearResponseSchema } from '@poolmaster/shared/dto';
+import { CUP_CONTESTS_PROFILE } from '../support/points-profiles';
+import { SquadYearResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -63,12 +63,14 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     const moveTo = async (plan: LeaguePlan) => {
       expect((await updateLeaguePlan({ throwOnError: false, client, path, body: { plan } })).response?.status).toBe(200);
     };
-    const cupSettings = (hallOfLameVisible: boolean) => updateLeagueCupSettings({
-      throwOnError: false,
-      client,
-      path,
-      body: { cupName: 'Gate Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible },
-    });
+    // Everything the Championship settings page saves, as the league holds it, with what one save changes.
+    const saveSettings = async (changes: Partial<UpdateLeagueChampionshipSettingsRequest>) => {
+      const held = await getFunctionalPrisma().league.findUniqueOrThrow({
+        where: { id: league.id },
+        select: { championshipSwitch: true, cupsSwitch: true, cupName: true, platformPointsProfileId: true, platformChampionshipProfileId: true, hallOfLameVisible: true },
+      });
+      return outcome(await updateLeagueChampionshipSettings({ throwOnError: false, client, path, body: { ...held, customPoints: null, ...changes } }));
+    };
     const views = async (as = client) => ({
       championship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR } })),
       lastYearsChampionship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR - 1 } })),
@@ -103,7 +105,14 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       finishedContests: { status: 200 },
       contestResults: { status: 200 },
     });
-    expect(outcome(await cupSettings(true))).toEqual(locked(PlanFeature.CUP_SETTINGS));
+    // The settings save as they stand, so the page always opens; changing one the plan lacks is refused.
+    expect(await saveSettings({})).toEqual({ status: 200 });
+    expect(await saveSettings({ championshipSwitch: 'OFF' })).toEqual(locked(PlanFeature.CHAMPIONSHIP));
+    expect(await saveSettings({ cupsSwitch: 'OFF' })).toEqual(locked(PlanFeature.CUP_STANDINGS));
+    expect(await saveSettings({ cupName: 'Forged Cup' })).toEqual(locked(PlanFeature.CUP_SETTINGS));
+    expect(await saveSettings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 9 }] })).toEqual(locked(PlanFeature.CUP_SETTINGS));
+    expect(await saveSettings({ platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id })).toEqual(locked(PlanFeature.CUP_SETTINGS));
+    expect(await saveSettings({ hallOfLameVisible: false })).toEqual(locked(PlanFeature.RECORD_BOOK));
     // The squad page keeps its contests; its championship and cup rows are hidden, not refused.
     const freeSquadYear = await getSquadYear({ client, path: { id: league.id, squadId }, query: { year: YEAR } });
     expect(SquadYearResponseSchema.parse(expectDefined(freeSquadYear.data)).squadYear).toMatchObject({ championship: null, cups: [] });
@@ -132,13 +141,13 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       contestResults: { status: 200 },
     });
     // Championship settings save, but the Hall of Lame switch belongs to the record book.
-    expect(outcome(await cupSettings(true))).toEqual({ status: 200 });
-    expect(outcome(await cupSettings(false))).toEqual(locked(PlanFeature.RECORD_BOOK));
+    expect(await saveSettings({ cupName: 'Gate Cup' })).toEqual({ status: 200 });
+    expect(await saveSettings({ hallOfLameVisible: false })).toEqual(locked(PlanFeature.RECORD_BOOK));
 
     // --- Premium: everything again, the all-years summary and record book included -------------
     await moveTo(LeaguePlan.PREMIUM);
     const premium = await views();
     expect(Object.values(premium).filter((view) => view.status === 403)).toEqual([]);
-    expect(outcome(await cupSettings(false))).toEqual({ status: 200 });
+    expect(await saveSettings({ hallOfLameVisible: false })).toEqual({ status: 200 });
   });
 });

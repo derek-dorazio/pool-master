@@ -93,6 +93,15 @@ export function resolvePlanEntitlements(plan: LeaguePlan, config: PlanConfig): P
   return { plan, caps, features, switchedOff: new Set(), commissionerSelectable: !COMING_SOON_PLANS.has(plan) };
 }
 
+/**
+ * Every feature the league's plan has, those its commissioners switched off (#2667) included: what
+ * they may set, and turn on again.
+ * Don't use for: what the league may use now. Use `features`.
+ */
+export function featuresInPlan(entitlements: Pick<PlanEntitlements, 'features' | 'switchedOff'>): ReadonlySet<PlanFeature> {
+  return new Set([...entitlements.features, ...entitlements.switchedOff]);
+}
+
 /** A plan's entitlements less the features of each of the league's switches that is OFF (#2667). */
 function applyLeagueSwitches(entitlements: PlanEntitlements, league: Pick<League, 'championshipSwitch' | 'cupsSwitch'>): PlanEntitlements {
   const off = [

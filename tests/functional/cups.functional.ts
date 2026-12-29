@@ -1,6 +1,6 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listSquadCountedContests, listSquadEnteredContests, listYearContests, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
+import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listSquadCountedContests, listSquadEnteredContests, listYearContests, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueChampionshipSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
@@ -280,10 +280,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(optOut.response?.status).toBe(404);
 
     // --- Points profile: custom points, 10 for 1st, 5 for 2nd; each squad has one of each ------
-    const custom = await updateLeagueCupSettings({
+    const custom = await updateLeagueChampionshipSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: '  Harriers Shield  ', platformPointsProfileId: null, customPoints: placesOf([10, 5]), platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: '  Harriers Shield  ', platformPointsProfileId: null, customPoints: placesOf([10, 5]), platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
     });
     const customLeague = LeagueResponseSchema.parse(expectDefined(custom.data)).league;
     expect(customLeague).toMatchObject({ cupName: 'Harriers Shield', platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
@@ -374,10 +374,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(review.text).toContain(`${String(SEASON)} ${MAJORS} Season Cup: 1st of 2, 25 points · Champion`);
 
     // A crowned cup keeps the profile it was crowned on.
-    await updateLeagueCupSettings({
+    await updateLeagueChampionshipSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
     });
     const kept = await seasonCup(member.client, league.id, cupId);
     expect(Object.fromEntries(kept.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', [row.points, row.pointsAfter, row.trophy]])))
@@ -416,10 +416,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // The API says which records are the Hall of Lame's, so the page lists them apart.
     expect(records.filter((record) => record.isHallOfLame).map((record) => record.type)).toEqual([RecordType.MOST_RUNNER_UPS, RecordType.LONGEST_DROUGHT]);
     // Hiding the Hall of Lame takes its rows out for every member, and leaves the record book.
-    await updateLeagueCupSettings({
+    await updateLeagueChampionshipSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: false },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: false },
     });
     expect((await readRecords()).map((record) => record.type)).toEqual([
       RecordType.MOST_CHAMPIONSHIPS,
@@ -507,6 +507,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
     const body = (points: { platformPointsProfileId: string } | { customPoints: number[] }) => ({
+      championshipSwitch: 'ON' as const,
+      cupsSwitch: 'ON' as const,
       cupName: 'Rules Cup',
       platformPointsProfileId: 'platformPointsProfileId' in points ? points.platformPointsProfileId : null,
       customPoints: 'customPoints' in points ? placesOf(points.customPoints) : null,
@@ -514,7 +516,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       hallOfLameVisible: true,
     });
     const update = (client: typeof member.client, leagueId: string, points: Parameters<typeof body>[0]) =>
-      updateLeagueCupSettings({ throwOnError: false, client, path: { id: leagueId }, body: body(points) });
+      updateLeagueChampionshipSettings({ throwOnError: false, client, path: { id: leagueId }, body: body(points) });
 
     expect((await update(member.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id })).response?.status).toBe(403);
     const empty = await update(commissioner.client, league.id, { customPoints: [] });
