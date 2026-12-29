@@ -40,7 +40,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
     year: {
       yearOf: async (request: FastifyRequest) => {
         const { cupId } = request.params as { cupId: string };
-        return (await cups.findById(cupId))?.status === CupStatus.CROWNED ? await crownedCups.findYearOf(cupId) ?? undefined : undefined;
+        return (await cups.findById(cupId))?.status === CupStatus.CROWNED ? crownedCups.findYearOf(cupId) : null;
       },
       closedYears: opts.closedYears,
     },

@@ -986,7 +986,6 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
   return new Set(context.entries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id));
 }
 
-/** Each entry's number of picks among `picks`, for a room that read every entry's picks. */
 /** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */
 function roomFieldOf(context: Pick<SelectionContext, 'sportEvent' | 'selectionParticipants'>): RoomFieldRow[] {
   return context.selectionParticipants.map(({ sportEventParticipantId, participantId, participantName }) => ({
@@ -994,6 +993,7 @@ function roomFieldOf(context: Pick<SelectionContext, 'sportEvent' | 'selectionPa
   }));
 }
 
+/** Each entry's number of picks among `picks`, for a room that read every entry's picks. */
 function countPicks(picks: readonly ContestEntryPickWithParticipant[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const pick of picks) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
