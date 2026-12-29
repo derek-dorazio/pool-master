@@ -9,22 +9,41 @@ import { displayString } from '@poolmaster/contract/display-strings';
  */
 
 import { MatchSideOutcome, ParticipantStandingStatus, type Sport, sportVocabulary, SportEventParticipantStatus } from '@poolmaster/contract';
-import type { ScoredContestEntryPickDto, SportEventParticipantDto } from '@/lib/api';
-import type { LeaderboardContext, LeaderboardDetailCell, LeaderboardDetailColumn, ScoringFamilyUi } from './types';
-
-/** One of a picked team's completed games, as its knockout block sends it (#3140). */
-type KnockoutTeamGame = NonNullable<ScoredContestEntryPickDto['knockout']>['games'][number];
+import type { LeaderboardContext, LeaderboardDetailCell, LeaderboardDetailColumn, LeaderboardPickDetail, ScoringFamilyUi } from './types';
 
 /** The words for how a game went, by the outcome the API sends. */
 const RESULT_VERB = {
   [MatchSideOutcome.WON]: 'page.contests.h2hBeat',
   [MatchSideOutcome.LOST]: 'page.contests.h2hLostTo',
   [MatchSideOutcome.TIED]: 'page.contests.h2hDrewWith',
-} as const satisfies Record<KnockoutTeamGame['outcome'], string>;
+} as const;
+
+/** A picked team as its row reads it: who it is in, how it stands, and its games with each opponent by name. */
+export interface KnockoutTeam {
+  name: string;
+  /** Its points as the API shows them; null while the bracket has no result. */
+  total: string | null;
+  fieldStatus: SportEventParticipantStatus;
+  standingStatus: ParticipantStandingStatus | null;
+  /** Null before the team has any knockout result. */
+  knockout: {
+    wins: number;
+    upsetBonusPoints: number;
+    isAlive: boolean;
+    outInRoundNumber: number | null;
+    games: ReadonlyArray<{ roundNumber: number; opponent: string; outcome: keyof typeof RESULT_VERB }>;
+    nextGame: { roundNumber: number; opponent: string; startsAt: string | null; inProgress: boolean } | null;
+  } | null;
+}
 
 /** "beat Gonzaga", "lost to Arizona", "drew with Ghana": how a game went, never its score. */
-function describeResult(game: KnockoutTeamGame, nameOf: (id: string | null) => string): string {
-  return displayString(RESULT_VERB[game.outcome], { opponent: nameOf(game.opponentId) });
+function describeResult({ opponent, outcome }: { opponent: string; outcome: keyof typeof RESULT_VERB }): string {
+  return displayString(RESULT_VERB[outcome], { opponent });
+}
+
+/** An opponent as a team's games name it: by its short name where it has one, so a result fits a phone row, or that it is still to be decided. */
+export function opponentLabel(opponent: { name: string; shortName: string | null } | null | undefined): string {
+  return opponent ? opponent.shortName ?? opponent.name : displayString('page.contests.h2hTbd');
 }
 
 /**
@@ -32,19 +51,17 @@ function describeResult(game: KnockoutTeamGame, nameOf: (id: string | null) => s
  * knocked out (the round the API says it lost in, where the board names rounds), the sport's word
  * for a withdrawn team, or null (a dash) before the team has any knockout result.
  */
-export function formatKnockoutStatus(
-  pick: ScoredContestEntryPickDto,
-  participant: SportEventParticipantDto,
+function knockoutStatus(
+  { fieldStatus, knockout, standingStatus }: Pick<KnockoutTeam, 'fieldStatus' | 'standingStatus'> & { knockout: Pick<NonNullable<KnockoutTeam['knockout']>, 'isAlive' | 'outInRoundNumber'> | null },
   sport: Sport,
   context?: LeaderboardContext,
 ): Pick<LeaderboardDetailCell, 'text' | 'chip'> {
-  if (participant.status !== SportEventParticipantStatus.ACTIVE) {
+  if (fieldStatus !== SportEventParticipantStatus.ACTIVE) {
     return { text: sportVocabulary(sport).withdrawn, chip: 'neutral' };
   }
-  if (participant.standing?.status === ParticipantStandingStatus.COMPLETE) {
+  if (standingStatus === ParticipantStandingStatus.COMPLETE) {
     return { text: displayString('page.contests.h2hChampion'), chip: 'success' };
   }
-  const knockout = pick.knockout;
   if (!knockout) {
     return { text: null };
   }
@@ -55,67 +72,92 @@ export function formatKnockoutStatus(
   return { text: outIn !== null && context ? displayString('page.contests.h2hOutRound', { round: context.roundName(outIn) }) : displayString('page.contests.h2hOut'), chip: 'neutral' };
 }
 
+export function knockoutColumns(showsBonus: boolean): LeaderboardDetailColumn[] {
+  return [
+    { key: 'wins', label: displayString('page.contests.h2hWins'), testId: 'contest-leaderboard-wins-header', width: 'minmax(48px,0.3fr)' },
+    ...(showsBonus
+      ? [{ key: 'upset-bonus', label: displayString('page.contests.h2hUpset'), testId: 'contest-leaderboard-upset-bonus-header', width: 'minmax(56px,0.3fr)' }]
+      : []),
+    { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(128px,0.6fr)' },
+  ];
+}
+
+/** The team's games a peek on its wins lists, in play order, then its next one. */
+function gameFacts(knockout: NonNullable<KnockoutTeam['knockout']>, context: LeaderboardContext): Array<{ label: string; value: string }> {
+  const { games, nextGame } = knockout;
+  const played = games.map((game) => ({ label: context.roundName(game.roundNumber), value: describeResult(game) }));
+  if (!nextGame) {
+    return played;
+  }
+  const when = nextGame.inProgress
+    ? displayString('page.contests.h2hPlayingNow')
+    : nextGame.startsAt === null ? displayString('page.contests.h2hTimeToBeSet') : context.formatStart(nextGame.startsAt);
+  return [...played, { label: context.roundName(nextGame.roundNumber), value: displayString('page.contests.h2hNext', { opponent: nextGame.opponent, when }) }];
+}
+
+/** The team's game of the furthest round it has a result in: a team plays each round once. */
+function latestGameOf(knockout: NonNullable<KnockoutTeam['knockout']>) {
+  const furthestRound = Math.max(...knockout.games.map((game) => game.roundNumber));
+  return knockout.games.find((game) => game.roundNumber === furthestRound);
+}
+
+/** One team's row after its name: its points, its wins with their games behind them, its upset bonus, its status, and its latest game as the stat line. */
+export function knockoutPickDetail(
+  entryId: string,
+  pickId: string,
+  team: KnockoutTeam,
+  { context, showsBonus, sport }: { context?: LeaderboardContext; showsBonus: boolean; sport: Sport },
+): LeaderboardPickDetail {
+  const { knockout, total } = team;
+  // Until the bracket has a result no team has points, nor wins to show.
+  const scored = total === null ? null : knockout;
+  const facts = knockout && context ? gameFacts(knockout, context) : [];
+  const latest = knockout ? latestGameOf(knockout) : undefined;
+  return {
+    total,
+    detailCells: [
+      {
+        key: 'wins',
+        testId: `contest-leaderboard-pick-wins-${entryId}-${pickId}`,
+        text: scored ? String(scored.wins) : null,
+        peek: facts.length === 0 ? undefined : { title: team.name, facts },
+      },
+      ...(showsBonus
+        ? [{
+          key: 'upset-bonus',
+          testId: `contest-leaderboard-pick-upset-bonus-${entryId}-${pickId}`,
+          text: scored && scored.upsetBonusPoints > 0 ? `+${String(scored.upsetBonusPoints)}` : null,
+        }]
+        : []),
+      { key: 'status', testId: `contest-leaderboard-pick-status-${entryId}-${pickId}`, ...knockoutStatus(team, sport, context) },
+    ],
+    statLine: latest && context ? `${context.roundName(latest.roundNumber)}: ${describeResult(latest)}` : undefined,
+  };
+}
+
 export const headToHeadUi: ScoringFamilyUi = {
   // The tiebreaker (one total-points prediction) arrives with bracket pools.
   leaderboard(response, sport, context) {
     const showsBonus = response.upsetBonus;
-    // Opponents go by their short name where the field has one, so a result fits a phone row.
-    const names = new Map(response.participants.map((row) => [row.id, row.participant.shortName ?? row.participant.name]));
-    const nameOf = (id: string | null) => (id === null ? displayString('page.contests.h2hTbd') : names.get(id) ?? displayString('page.contests.h2hTbd'));
-    const detailColumns: LeaderboardDetailColumn[] = [
-      { key: 'wins', label: displayString('page.contests.h2hWins'), testId: 'contest-leaderboard-wins-header', width: 'minmax(48px,0.3fr)' },
-      ...(showsBonus
-        ? [{ key: 'upset-bonus', label: displayString('page.contests.h2hUpset'), testId: 'contest-leaderboard-upset-bonus-header', width: 'minmax(56px,0.3fr)' }]
-        : []),
-      { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(128px,0.6fr)' },
-    ];
+    const field = new Map(response.participants.map((row) => [row.id, { name: row.participant.name, shortName: row.participant.shortName ?? null }]));
+    const nameOf = (id: string | null) => opponentLabel(id === null ? null : field.get(id));
     return {
-      detailColumns,
+      detailColumns: knockoutColumns(showsBonus),
       footnote: null,
       pickDetail(entryId, pick, participant) {
-        const knockout = pick.knockout;
-        const points = knockout?.points ?? null;
-        // The team's results and its next game are the API's (#3140), in play order.
-        const played = knockout?.games ?? [];
-        const latest = played.at(-1);
-        const next = knockout?.nextGame ?? null;
-        const facts = context ? [
-          ...played.map((game) => ({ label: context.roundName(game.roundNumber), value: describeResult(game, nameOf) })),
-          ...(next ? [{
-            label: context.roundName(next.roundNumber),
-            value: displayString('page.contests.h2hNext', {
-              opponent: nameOf(next.opponentId),
-              when: next.inProgress
-                ? displayString('page.contests.h2hPlayingNow')
-                : next.startsAt === null ? displayString('page.contests.h2hTimeToBeSet') : context.formatStart(next.startsAt),
-            }),
-          }] : []),
-        ] : [];
-        const winsText = knockout && points !== null ? String(knockout.wins) : null;
-        return {
+        const { knockout } = pick;
+        return knockoutPickDetail(entryId, pick.pickId, {
+          name: participant.participant.name,
           total: knockout?.pointsText ?? null,
-          detailCells: [
-            {
-              key: 'wins',
-              testId: `contest-leaderboard-pick-wins-${entryId}-${pick.pickId}`,
-              text: winsText,
-              peek: facts.length === 0 ? undefined : { title: participant.participant.name, facts },
-            },
-            ...(showsBonus
-              ? [{
-                key: 'upset-bonus',
-                testId: `contest-leaderboard-pick-upset-bonus-${entryId}-${pick.pickId}`,
-                text: knockout && points !== null && knockout.upsetBonusPoints > 0 ? `+${String(knockout.upsetBonusPoints)}` : null,
-              }]
-              : []),
-            {
-              key: 'status',
-              testId: `contest-leaderboard-pick-status-${entryId}-${pick.pickId}`,
-              ...formatKnockoutStatus(pick, participant, sport, context),
-            },
-          ],
-          statLine: latest && context ? `${context.roundName(latest.roundNumber)}: ${describeResult(latest, nameOf)}` : undefined,
-        };
+          fieldStatus: participant.status,
+          standingStatus: participant.standing?.status ?? null,
+          // The team's results and its next game are the API's (#3140), in play order.
+          knockout: knockout && {
+            ...knockout,
+            games: knockout.games.map((game) => ({ ...game, opponent: nameOf(game.opponentId) })),
+            nextGame: knockout.nextGame && { ...knockout.nextGame, opponent: nameOf(knockout.nextGame.opponentId) },
+          },
+        }, { context, showsBonus, sport });
       },
     };
   },

@@ -257,6 +257,12 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
         skipDuplicates: true,
         select: WRITTEN,
       }));
+    case EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND:
+      return ids(await db.emailSubjectContestEntryReminderSend.createManyAndReturn({
+        data: rows.map((row) => ({ ...keyOf(row, kind), contestEntryReminderSendId: subjectOf(EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, row.about).contestEntryReminderSendId })),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
     case EmailSubjectKind.CONTEST_SLOT:
       return ids(await db.emailSubjectContestSlot.createManyAndReturn({
         data: rows.map((row) => {
@@ -489,6 +495,15 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
         }) },
         select: { ...FOUND, contestId: true, sportEventId: true, hoursBefore: true },
       })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, hoursBefore: row.hoursBefore } }));
+    case EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND:
+      return (await db.emailSubjectContestEntryReminderSend.findMany({
+        where: { OR: keys.map((key) => ({
+          templateKey: key.templateKey,
+          recipientKey: key.recipientKey,
+          contestEntryReminderSendId: subjectOf(EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, key.about).contestEntryReminderSendId,
+        })) },
+        select: { ...FOUND, contestEntryReminderSendId: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestEntryReminderSendId: row.contestEntryReminderSendId } }));
     case EmailSubjectKind.CONTEST_SLOT:
       return (await db.emailSubjectContestSlot.findMany({
         where: { OR: keys.map((key) => {
@@ -742,6 +757,12 @@ export async function findSubjectsTold(
         distinct: ['contestId', 'sportEventId', 'hoursBefore'],
         select: { contestId: true, sportEventId: true, hoursBefore: true },
       })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, hoursBefore: row.hoursBefore }));
+    case EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND:
+      return (await db.emailSubjectContestEntryReminderSend.findMany({
+        where: { templateKey, contestEntryReminderSendId: { in: abouts.map((about) => matchOf(EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, about).contestEntryReminderSendId) } },
+        distinct: ['contestEntryReminderSendId'],
+        select: { contestEntryReminderSendId: true },
+      })).map((row) => ({ kind, contestEntryReminderSendId: row.contestEntryReminderSendId }));
     case EmailSubjectKind.CONTEST_SLOT:
       return (await db.emailSubjectContestSlot.findMany({
         where: { templateKey, OR: abouts.map((about) => {

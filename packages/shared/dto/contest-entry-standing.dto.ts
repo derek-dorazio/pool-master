@@ -1,6 +1,6 @@
 /**
  * One entry's place on its contest's leaderboard (#4096), whatever the contest type: the row every
- * board lists (`ContestEntryStandingSummaryDto`, which the boards move onto in #4097) and the row
+ * board lists (`ContestEntryStandingSummaryDto`, which the boards move onto in #4097, the bracket's first) and the row
  * opened (`ContestEntryStandingDetailDto`). What only some contest types have is one member, a union
  * by `LeaderboardKind`: `standing` on the row, `picks` on the detail.
  *
@@ -46,7 +46,7 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
   }).describe('A contest that picks a lineup (tiered, budget, random draw, Clutch Card): nothing beside the total.'),
 ]).describe('What only the contest\'s type of leaderboard shows of an entry, by `kind`.');
 
-const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
+export const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
   id: z.string().describe('The entry\'s id.'),
   name: z.string().describe('The entry\'s name, as its team gave it.'),
   squad: namedRef('The team that made the entry.'),
@@ -68,6 +68,7 @@ const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStanding
   leavesOut: 'picks, results or places in one covered slot',
   detail: 'ContestEntryStandingDetailDto',
 });
+export type ContestEntryStandingSummaryDto = z.infer<typeof ContestEntryStandingSummaryDtoSchema>;
 
 // --- A lineup's picks in the shown slot ---
 
@@ -96,8 +97,9 @@ const ContestEntryStandingPickDtoSchema = z.object({
   fieldStatus: z.enum(SportEventParticipantStatus).describe('Whether the participant is still in the event\'s field.'),
   standingStatus: z.enum(ParticipantStandingStatus).nullable().describe('How the participant stands in the event; ELIMINATED covers a missed cut. Null before it has a standing.'),
   golf: z.object({
-    unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the leaderboard\'s unplayedRoundToParText because the golfer did not play them.'),
+    unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the lineup\'s `unplayedRoundToParText` because the golfer did not play them.'),
     rounds: z.array(RosterPickRoundDtoSchema).describe('The golfer\'s own rounds, in round order.'),
+    currentRoundNumber: z.number().int().nullable().describe('The highest round the golfer has a score in, the same fact as a field row\'s `standing.currentRound`; null before the first.'),
   }).nullable().describe('Present for an event scored by strokes; null otherwise.'),
   race: z.object({
     finishPosition: z.number().int().nullable().describe('Where the runner finished; null when it did not finish, or before a result.'),
@@ -139,6 +141,9 @@ const RosterPicksDtoSchema = z.object({
     spent: z.number().describe('What the lineup cost, in dollars.'),
     salaryCap: z.number().nullable().describe('The cap it was judged by; null where the event has none.'),
   }).nullable().describe('In a budget contest, the lineup\'s cost against the cap; null in any other.'),
+  roundNumbers: z.array(z.number().int().min(1)).describe('The rounds to show a column for, in round order: every round one of the picks has a score in or is scored for without playing. Empty for an event not scored by strokes.'),
+  unplayedRoundToParText: z.string().nullable().describe('What each round in a pick\'s `golf.unplayedRoundNumbers` adds to its score, as golf\'s to-par scoring shows it ("+8"); null for a contest not scored by strokes.'),
+  upsetBonus: z.boolean().describe('Whether the contest scores an upset bonus, so each pick\'s bonus has its own column before any is earned. False for every contest but a knockout one with the bonus on.'),
   picks: z.array(ContestEntryStandingPickDtoSchema).describe('The entry\'s picks in the shown slot\'s event, counting picks first, best first. Empty when it did not submit that event. Bounded by the contest\'s roster size.'),
   picksOutsideField: z.array(z.object({
     pickId: z.string().describe('The pick\'s identifier, the same in every event of the contest.'),
@@ -228,6 +233,8 @@ const registerContestEntryStandingDetail = () => detailSchema('ContestEntryStand
     totalText: z.string().nullable().describe('The entry\'s total in the shown slot alone, shown as `totalText` is; null until something there is scored.'),
   }).nullable().describe('In a contest ranked slot by slot (a lineup contest\'s events, a pick\'em contest\'s weeks), the entry\'s place and total in the shown slot; null in a bracket and a survivor contest, and where the entry has no result there. The row\'s own place and total are the contest\'s.'),
   picks: PicksByTypeDtoSchema,
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read the entry again: 30 seconds on while the contest is live and the shown slot has not settled. Null otherwise: a settled slot\'s results are saved, so nothing is read again on a timer.'),
 }, {
   adds: 'the entry\'s place, total and scored picks in one covered slot, with the names they show',
   returnedBy: ['getContestEntryStanding'],

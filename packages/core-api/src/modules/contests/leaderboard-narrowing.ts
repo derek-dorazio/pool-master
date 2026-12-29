@@ -4,6 +4,7 @@
  * a read after the board is found or computed: each entry keeps the place it has on the whole
  * board, and the entries stay in board order.
  */
+import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
 
 /** What a leaderboard read is narrowed by: the viewer's team for My entries, and a search. */
 export interface LeaderboardNarrowing {
@@ -13,11 +14,21 @@ export interface LeaderboardNarrowing {
   search?: string;
 }
 
-/** The fields an entry is narrowed by. */
-interface NarrowedEntry {
-  squadId: string;
+/** Who a board's row stands for: the entry and its team. */
+interface RowIdentity {
+  entryId: string;
   entryName: string;
+  squadId: string;
   squadName: string;
+}
+
+/** A board's row: a summary row (#4097), or a row of a board not moved onto one yet. */
+export type LeaderboardRow = RowIdentity | Pick<ContestEntryStandingSummaryDto, 'id' | 'name' | 'squad'>;
+
+/** Who a row stands for, whichever shape its board's rows have. */
+export function rowIdentityOf(row: LeaderboardRow): RowIdentity {
+  if ('entryId' in row) return row;
+  return { entryId: row.id, entryName: row.name, squadId: row.squad.id, squadName: row.squad.name };
 }
 
 /**
@@ -25,10 +36,12 @@ interface NarrowedEntry {
  * when none of them is the viewer's, so a filter left on never shows an empty board; the search
  * then keeps the entries whose entry or team name holds its text, ignoring case and outer spaces.
  */
-export function narrowedEntries<Entry extends NarrowedEntry>(entries: readonly Entry[], narrowing: LeaderboardNarrowing): Entry[] {
-  const mine = narrowing.mineOf === undefined ? [] : entries.filter((entry) => entry.squadId === narrowing.mineOf);
+export function narrowedEntries<Entry extends LeaderboardRow>(entries: readonly Entry[], narrowing: LeaderboardNarrowing): Entry[] {
+  const mine = narrowing.mineOf === undefined ? [] : entries.filter((entry) => rowIdentityOf(entry).squadId === narrowing.mineOf);
   const shown = mine.length > 0 ? mine : [...entries];
   const needle = (narrowing.search ?? '').trim().toLowerCase();
   if (needle === '') return shown;
-  return shown.filter((entry) => entry.entryName.toLowerCase().includes(needle) || entry.squadName.toLowerCase().includes(needle));
+  return shown.map((entry) => ({ entry, identity: rowIdentityOf(entry) }))
+    .filter(({ identity }) => identity.entryName.toLowerCase().includes(needle) || identity.squadName.toLowerCase().includes(needle))
+    .map(({ entry }) => entry);
 }

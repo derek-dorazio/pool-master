@@ -14,7 +14,7 @@ import { contestCutoff, cutoffFirstStart, cutoffLock } from './entry-window';
 
 /** How long before its lock a contest is watched (Derek 2026-12-28): until then nothing moves its status on its own. */
 const WATCH_BEFORE_LOCK_MS = 30 * 60 * 1000;
-/** How often it is checked while it is watched (Derek 2026-12-28). */
+/** How often it is checked while it is watched, and a live leaderboard read (Derek 2026-12-28). */
 const WATCH_EVERY_MS = 30 * 1000;
 
 /** What the check keeps of a contest, the same for every viewer: no time worked out from now is kept. */
@@ -34,6 +34,14 @@ export interface ContestStatusCheck extends ContestStatusFacts {
   updatedAt: Date;
   answeredAt: Date;
   checkAgainAt: Date | null;
+}
+
+/** When a leaderboard was answered and when to read it again, worked out for one request and never kept with the board (#4097). */
+export type BoardCheckTimes = Pick<ContestStatusCheck, 'answeredAt' | 'checkAgainAt'>;
+
+/** A leaderboard is read again every half minute while its contest is live, and not on a timer otherwise: a final one no longer changes. */
+export function boardCheckTimesOf(contestStatus: ContestStatus, now: Date): BoardCheckTimes {
+  return { answeredAt: now, checkAgainAt: contestStatus === ContestStatus.ACTIVE ? new Date(now.getTime() + WATCH_EVERY_MS) : null };
 }
 
 export type ContestStatusCache = ReadCache<ContestStatusFacts | null>;

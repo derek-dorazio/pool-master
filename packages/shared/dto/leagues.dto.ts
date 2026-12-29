@@ -322,8 +322,6 @@ export const LeagueContextResponseSchema = z.object({
     .describe("Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own."),
   squadName: z.string().nullable()
     .describe("The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it."),
-  activeTeamCount: z.number().int()
-    .describe('How many of the league\'s teams are active: the most entries an open contest can expect, one per team.'),
 }).describe("A league together with the viewer's own membership edges in it. Fetched once per league; nothing else repeats this context.");
 export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
 

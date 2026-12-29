@@ -99,7 +99,7 @@ function primeCommonMocks({
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
     buildLeague({ status: leagueActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE }),
     // Two active teams; a third, inactive one is not counted (#1165).
-    { membership: buildLeagueMembership({ role: leagueRole }), activeTeamCount: 2, managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
+    { membership: buildLeagueMembership({ role: leagueRole }), managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
   listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
 }
@@ -150,9 +150,8 @@ describe('ManageContestsPage', () => {
     const open = within(screen.getByTestId('manage-contests-row-contest-2'));
     expect(open.getByText('Open')).toBeInTheDocument();
     expect(await open.findAllByText(/^Entries close/)).toHaveLength(2);
-    // The league context counts the active teams, so no team list is read.
-    expect(await open.findByText('of 2 members')).toBeInTheDocument();
-    expect(listLeagueSquadsMock).not.toHaveBeenCalled();
+    // How many of the league's members have entered is on the contest's own page.
+    expect(open.queryByText(/of \d+ members/)).not.toBeInTheDocument();
     expect(open.getByRole('link', { name: /Heritage Tiers/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-2');
     expect(open.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
     expect(screen.queryByText(/TIERED|STROKE_PLAY/)).not.toBeInTheDocument();

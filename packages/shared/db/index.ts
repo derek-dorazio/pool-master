@@ -80,8 +80,8 @@ export type {
   VoidedGamePick,
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRoundMatchPredictionSidedWrite,
-  ContestEntryTotals,
   ContestEntrySummaryRow,
+  ListedContestEntryRow,
   ContestEntryWithSquad,
   EntryName,
   EntryNameWithSquad,
@@ -402,6 +402,7 @@ export type {
   EmailSuppressionRepository,
   SentEmailContent,
 } from './email-ports';
+export type { ContestEntryReminderSendRepository, ContestEntryReminderSendRow, ContestEntryReminderSendWrite } from './contest-entry-reminder-ports';
 export type { UnitOfWork } from './unit-of-work-ports';
 export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {

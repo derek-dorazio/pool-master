@@ -368,6 +368,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -390,6 +391,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-12-13T18:00:00.000Z'),
       hoursBefore: 80,
       openedSlotName: 'Week 15',
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -410,6 +412,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'Europe/London', locale: 'en-GB', hour12: false });
@@ -427,6 +430,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 24,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -479,6 +483,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-10-22T00:15:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-2',
     }, UTC);
@@ -507,18 +512,18 @@ describe('pool-master-98i system email templates', () => {
 
     it('links each of the reader\'s entries it names, in the standings and in their own news, to that entry opened on the contest page', () => {
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', standings, UTC);
-      const green = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1?entry=entry-green';
-      const long = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1?entry=entry-long';
+      const green = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-green';
+      const long = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-long';
 
       expect(message.html).toContain(`<a href="${green}"`);
       expect(message.html.split(`<a href="${long}"`)).toHaveLength(3);
-      expect(message.html).not.toContain('?entry=entry-amen');
+      expect(message.html).not.toContain('/entries/entry-amen');
       expect(message.text).toContain(`T2. Green Jackets, yours, -9, no change <${green}>`);
       expect(message.text).toContain(`Missed the cut from Long Shots: Danny Willett, Mike Weir. <${long}>`);
     });
 
     it('links a bracket entry\'s champion news and a survivor entry\'s elimination to that entry on the contest page', () => {
-      const url = (id: string) => `https://app.example.test/league/OFFICE24/contests/contest-1?entry=${id}`;
+      const url = (id: string) => `https://app.example.test/league/OFFICE24/contests/contest-1/entries/${id}`;
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
         cut: [],
@@ -668,8 +673,8 @@ describe('pool-master-98i system email templates', () => {
         entryCount: 3,
         cut: [],
         out: [
-          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', weekName: 'Week 5' },
-          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null, weekName: 'Week 5' },
+          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1/entries/bears-believer', team: 'Chicago Bears', weekName: 'Week 5' },
+          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1/entries/sleepy', team: null, weekName: 'Week 5' },
         ],
       }, UTC);
 
@@ -692,8 +697,8 @@ describe('pool-master-98i system email templates', () => {
         entryCount: 1,
         cut: [],
         champions: [
-          { entryName: 'Blue Devils', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=blue-devils', team: 'Duke', alive: true, maxPossiblePoints: 280 },
-          { entryName: 'Long Shot', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=long-shot', team: 'Saint Peter\'s', alive: false, maxPossiblePoints: 90 },
+          { entryName: 'Blue Devils', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1/entries/blue-devils', team: 'Duke', alive: true, maxPossiblePoints: 280 },
+          { entryName: 'Long Shot', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1/entries/long-shot', team: 'Saint Peter\'s', alive: false, maxPossiblePoints: 90 },
         ],
       }, { timeZone: 'America/New_York' });
 
@@ -707,7 +712,7 @@ describe('pool-master-98i system email templates', () => {
     });
 
     it('names the week or playoff round each survivor entry went out in when one email covers several', () => {
-      const entryUrl = 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer';
+      const entryUrl = 'https://app.example.test/league/OFFICE24/contests/contest-1/entries/bears-believer';
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
         moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, weekNames: ['Week 18', 'Wild Card Round', 'Divisional Round'], stillIn: 4 },
@@ -735,6 +740,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       contestUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1',
     };
 
@@ -754,6 +760,19 @@ describe('pool-master-98i system email templates', () => {
       }, UTC);
 
       expect(message.text).toContain('You have 2 draft entries for The Masters. They won\'t count until you submit them.');
+    });
+
+    it('says the league\'s commissioner sent a reminder they sent by hand, in its text and its HTML, and an automatic one says nothing of it', () => {
+      const line = 'commissioner sent you this reminder.';
+      const data = { ...base, standing: { kind: EntryReminderKind.NOT_ENTERED } } as const;
+
+      const manual = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', { ...data, sentByCommissioner: true }, UTC);
+      expect(manual.text).toContain(line);
+      expect(manual.html).toContain(line);
+
+      const automatic = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', data, UTC);
+      expect(automatic.text).not.toContain(line);
+      expect(automatic.html).not.toContain(line);
     });
 
     it('asks a member not in a random draw to join it, since the draw deals the picks', () => {
@@ -1236,7 +1255,7 @@ describe('the member contest emails\' header, contest card and places', () => {
   it('links the entry named in the reader\'s place callout to that entry opened on the contest page, in HTML and text', () => {
     const message = renderSystemEmailTemplate('CONTEST_STANDINGS', standings, UTC);
     const final = renderSystemEmailTemplate('CONTEST_RESULTS', results, UTC);
-    const greenUrl = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1?entry=entry-green';
+    const greenUrl = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-green';
 
     expect(message.text).toContain(`Your place: T2, Green Jackets, -9. Same place as the last update. <${greenUrl}>`);
     const callout = message.html.slice(message.html.indexOf(`<a href="${greenUrl}"`));
@@ -1288,10 +1307,10 @@ describe('the member contest emails\' header, contest card and places', () => {
 
   it('links the reader\'s entries in the final results, the congratulations and their place callout included, to each entry opened on the contest page', () => {
     const message = renderSystemEmailTemplate('CONTEST_RESULTS', results, UTC);
-    const green = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1?entry=entry-green';
+    const green = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-green';
 
     expect(message.html.split(`<a href="${green}"`)).toHaveLength(4);
-    expect(message.html).toContain('?entry=entry-long');
+    expect(message.html).toContain('/entries/entry-long');
     expect(message.text).toContain(`Congratulations, Morgan Member won Masters Pick 6 with Green Jackets! <${green}>`);
   });
 

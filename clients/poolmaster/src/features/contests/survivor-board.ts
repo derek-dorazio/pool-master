@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { HomeAway, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
 import type { SurvivorLeaderboardResponse } from '@/lib/api';
 
@@ -10,6 +10,8 @@ import type { SurvivorLeaderboardResponse } from '@/lib/api';
 export type SurvivorRow = SurvivorLeaderboardResponse['entries'][number];
 export type SurvivorWeek = SurvivorLeaderboardResponse['weeks'][number];
 export type SurvivorPick = SurvivorRow['weeks'][number];
+/** What the lines of one week's pick read, on the board or on an entry opened alone. */
+export type SurvivorWeekPick = Pick<SurvivorPick, 'outcome' | 'team' | 'teamShortName' | 'game'>;
 
 /** What a week is called on the board: its event's name, or a playoff round's name (#785). */
 export type SurvivorWeekName = (week: SurvivorWeek) => string;
@@ -91,7 +93,7 @@ function survivorGameJoiner(homeAway: HomeAway): string {
 }
 
 /** A pick's game as an opened entry lists it: "KC v BUF" at home, "KC at BUF" away, "KC vs BUF" at a neutral site. */
-export function survivorGameLine(pick: SurvivorPick): string {
+export function survivorGameLine(pick: SurvivorWeekPick): string {
   const team = teamLabel(pick);
   if (team === null) {
     return isLost(pick.outcome) ? displayString('page.contests.survNoPick') : displayString('page.contests.survHidden');
@@ -104,8 +106,9 @@ export function survivorGameLine(pick: SurvivorPick): string {
   return `${team} ${joiner} ${opponent}`;
 }
 
-/** What a lost week left the entry: its lives left, or out. */
-function afterLoss(livesLeft: number | null): string {
+/** What a lost week left the entry: its lives left, or out; a life lost, where the caller has no count of lives. */
+function afterLoss(outcome: SurvivorPick['outcome'], livesLeft: number | null): string {
+  if (livesLeft === null && outcome === SurvivorWeekOutcome.LIFE_LOST) return enumLabel('SurvivorWeekOutcome', outcome);
   return livesLeft !== null && livesLeft > 0 ? displayString('page.contests.survLivesLeft', { lives: displayString('page.contests.survLives', { count: livesLeft }) }) : displayString('page.contests.survOut');
 }
 
@@ -113,10 +116,10 @@ function afterLoss(livesLeft: number | null): string {
  * The muted line under a week's game: "✓ Won 27–20", "✗ Lost 20–24 · 1 life left", the kickoff
  * of a game still to come, or "Playing now". `livesLeft` is what a lost week left the entry.
  */
-export function survivorResultLine(pick: SurvivorPick, livesLeft: number | null, formatKickoff: (startsAt: string) => string): string {
+export function survivorResultLine(pick: SurvivorWeekPick, livesLeft: number | null, formatKickoff: (startsAt: string) => string): string {
   const { game } = pick;
   if (teamLabel(pick) === null) {
-    return isLost(pick.outcome) ? displayString('page.contests.survNoPickAfter', { after: afterLoss(livesLeft) }) : displayString('page.contests.survHidden');
+    return isLost(pick.outcome) ? displayString('page.contests.survNoPickAfter', { after: afterLoss(pick.outcome, livesLeft) }) : displayString('page.contests.survHidden');
   }
   if (!game) {
     return '';
@@ -135,7 +138,7 @@ export function survivorResultLine(pick: SurvivorPick, livesLeft: number | null,
     return displayString('page.contests.survWon', { score });
   }
   const tied = game.teamScore !== null && game.teamScore === game.opponentScore;
-  return tied ? displayString('page.contests.survTied', { score, after: afterLoss(livesLeft) }) : displayString('page.contests.survLost', { score, after: afterLoss(livesLeft) });
+  return tied ? displayString('page.contests.survTied', { score, after: afterLoss(pick.outcome, livesLeft) }) : displayString('page.contests.survLost', { score, after: afterLoss(pick.outcome, livesLeft) });
 }
 
 /** One week of an opened entry: the week, its pick, and for a lost week the lives it left. */

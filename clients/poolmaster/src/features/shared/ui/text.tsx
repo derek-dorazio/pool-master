@@ -70,6 +70,11 @@ const textVariants = cva("", {
       semibold: "font-semibold",
       bold: "font-bold",
     },
+    /** In italics, apart from the values around it, such as a pick left out of a total. */
+    setApart: {
+      true: "italic",
+      false: "",
+    },
     truncate: {
       true: "truncate",
       false: "",
@@ -139,6 +144,7 @@ export function Text({
   asChild = false,
   className,
   hoverTone,
+  setApart,
   size,
   tone,
   truncate,
@@ -153,6 +159,7 @@ export function Text({
         textVariants({
           className,
           hoverTone,
+          setApart,
           size: size ?? DEFAULT_SIZES[variant],
           tone: tone ?? DEFAULT_TONES[variant],
           truncate,

@@ -10,6 +10,7 @@ function valueOf(config: Partial<EmailConfig>, id: string): string | undefined {
     allowedRecipients: [],
     sendRatePerSecond: 10,
     entryReminderHours: [24],
+    manualEntryReminderWaitHours: 24,
     standingsBufferMinutes: 30,
     rescheduleNoticeGapHours: 24,
     weeklyDigestHour: 3,

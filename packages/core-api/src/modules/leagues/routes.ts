@@ -4,7 +4,7 @@
 
 import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
-import type { LeagueRepository, SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
+import type { LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
@@ -47,8 +47,6 @@ export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedMod
   leagueSetupGuideService: LeagueSetupGuideService;
   /** The league a route's path names: its access scope and the inactive-league refusal read it. */
   leagues: Pick<LeagueRepository, 'findById'>;
-  /** The squad reads the league handlers answer with. */
-  squads: Pick<SquadRepository, 'countActiveByLeague'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>;
   users: Pick<UserRepository, 'findById'>;
 }
@@ -62,7 +60,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
   const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
 
   const league = createLeagueHandlers(
-    leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
+    leagueService, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
   );
   const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, systemClock);
   const updateLeagueChampionshipSettings = createLeagueChampionshipSettingsHandler(opts.leagueChampionshipSettingsService, opts.planEntitlements, systemClock);
@@ -95,7 +93,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Create a new league',
       description:
-        'Creates a new private league for the authenticated commissioner using the submitted unique `leagueCode`, then returns the new league together with the creator\'s own membership edges in it.\n\nThe same `LeagueContextResponse` as `getLeague` and `getLeagueByCode`, because creating a league also creates the creator\'s COMMISSIONER membership: the client navigates straight into the league and seeds its context cache from this response rather than issuing a second read (access rule A8). Creating a league also gives the creator their default squad, so `squadMembership`, `squadName` and `activeTeamCount` describe it.',
+        'Creates a new private league for the authenticated commissioner using the submitted unique `leagueCode`, then returns the new league together with the creator\'s own membership edges in it.\n\nThe same `LeagueContextResponse` as `getLeague` and `getLeagueByCode`, because creating a league also creates the creator\'s COMMISSIONER membership: the client navigates straight into the league and seeds its context cache from this response rather than issuing a second read (access rule A8). Creating a league also gives the creator their default squad, so `squadMembership` and `squadName` describe it.',
       operationId: 'createLeague',
       body: schemaRef('CreateLeagueRequest'),
       response: {

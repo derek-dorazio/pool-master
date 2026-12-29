@@ -45,7 +45,7 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
-import { expectEntryStanding } from '../support/expect-entry-standing';
+import { expectEntryStanding } from '../support/registered-schema';
 import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';

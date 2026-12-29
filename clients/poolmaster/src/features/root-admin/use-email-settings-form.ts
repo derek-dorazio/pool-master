@@ -50,6 +50,12 @@ const emailErrors = numberFieldErrors({
     blank: 'Enter a number of emails a second.',
     whole: 'Whole emails a second only.',
   },
+  manualEntryReminderWaitHours: {
+    schema: zEmailConfig.shape.manualEntryReminderWaitHours,
+    range: (min, max) => `From ${min} to ${max} hours.`,
+    blank: 'Enter a number of hours.',
+    whole: 'Whole hours only.',
+  },
   standingsBufferMinutes: {
     schema: zEmailConfig.shape.standingsBufferMinutes,
     range: (min, max) => `From ${min} to ${max} minutes.`,

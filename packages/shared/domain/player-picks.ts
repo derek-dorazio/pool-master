@@ -16,6 +16,14 @@ const PICKS_PLAYERS_BY_CONTEST_TYPE = {
   [ContestType.CLUTCH_CARD]: true,
 } as const satisfies Readonly<Record<ContestType, boolean>>;
 
+/**
+ * Whether a contest of this type picks players, from `PICKS_PLAYERS_BY_CONTEST_TYPE`. The contest read
+ * sends it as `picksPlayers`, and the web words a pick from it ("player", or the sport's own word).
+ */
+export function picksPlayers(contestType: ContestType): boolean {
+  return PICKS_PLAYERS_BY_CONTEST_TYPE[contestType];
+}
+
 /** The contest types whose contests pick players, from `PICKS_PLAYERS_BY_CONTEST_TYPE`. */
 export const PLAYER_PICK_CONTEST_TYPES: readonly ContestType[] = Object.values(ContestType)
-  .filter((contestType) => PICKS_PLAYERS_BY_CONTEST_TYPE[contestType]);
+  .filter(picksPlayers);

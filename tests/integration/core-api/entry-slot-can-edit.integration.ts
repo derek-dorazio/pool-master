@@ -317,6 +317,6 @@ describe('what "can these picks change" costs a read: the same statements for a 
       expect(okBody(result, ContestResponseSchema).contest.isPickingOver).toBe(false);
       counts.push(statements.length);
     }
-    expect(counts).toEqual([12, 12, 10]);
+    expect(counts).toEqual([11, 11, 9]);
   });
 });

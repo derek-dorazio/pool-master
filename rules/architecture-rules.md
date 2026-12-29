@@ -165,10 +165,10 @@ own fields may hold. The contest entry list is the first use (`ContestEntrySumma
   `decision` names the entry in the decisions log. So each one is visible in the diff and found
   by one search. `from` is typed to the keys of the model owner table
   (`packages/shared/db/model-owners.ts`). `listResponse` takes only a Summary or a one-shape row,
-  so an envelope it builds cannot carry Details, and it carries the one list and nothing else
-  (until #4108 gives it declared envelope members: plain values only, each either worked out
-  from the rows of the same answer or declared as loaded from elsewhere, and never a second
-  list). A Detail is built by extending its Summary: it holds no optional field either, and a
+  so an envelope it builds cannot carry Details, and it carries the one list. Beside the list it
+  takes only declared members, each a plain value and never a second list or an object:
+  `fromRows`, worked out from the rows of the same answer, with why; or `loadedFromElsewhere`,
+  declared as a Summary's is (#4108; `ContestEntryListResponse` is the first use). A Detail is built by extending its Summary: it holds no optional field either, and a
   field its Summary already holds is refused, so a Detail cannot replace one. A route file on
   the typed route declaration (`typedRoutes`, `packages/core-api/src/core/typed-routes.ts`) takes
   only the reference `listResponseRef` makes from such an envelope as the 200 of a `list…` route.

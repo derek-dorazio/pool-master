@@ -194,6 +194,7 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
     membersPick: true,
+    picksPlayers: false,
     startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
     locksAt: 'locksAt' in overrides ? overrides.locksAt : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
     id: 'contest-1',
@@ -206,8 +207,6 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     sportEvents,
     sport: 'GOLF',
     entryCount: 0,
-    enteredSquadCount: 0,
-    allEntryCount: 0,
     myEntryIds: [],
     ...overrides,
     // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
@@ -283,6 +282,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     squad: { id: 'team-1', name: 'Team One' },
     name: 'Entry 1',
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }],
+    shownSlotId: 'contest-slot-event-1',
     tiebreakerValue: null,
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
