@@ -356,13 +356,15 @@ export interface LeagueRepository {
   findById(id: string): Promise<League | null>;
   /**
    * The leagues named, in no particular order; an id with no league is left out (#1255).
-   * Don't use for: one league (`findById`), or the user's leagues (`findByUser`).
+   * Don't use for: one league (`findById`), what leagues are called (`findNames`), or the user's
+   * leagues (`findByUser`).
    */
   findByIds(ids: readonly string[]): Promise<League[]>;
   /**
    * What each league named is called, by its name and its code, in no particular order; an id with
-   * no league is left out. For a list a root admin reads of rows from many leagues.
-   * Called by: `SportEventContestService.listContests`, `SlotResettleService` (the root admins' email).
+   * no league is left out. For a list of rows from many leagues.
+   * Called by: `SportEventContestService.listContests`, `SlotResettleService` (the root admins'
+   * email), `ChampionshipYearAdminService.listYears`, `PaymentHistoryService.listForPayer`.
    * Don't use for: a league's status, plan or settings (`findByIds`).
    */
   findNames(ids: readonly string[]): Promise<LeagueName[]>;
