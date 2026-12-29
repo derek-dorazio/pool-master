@@ -28,6 +28,7 @@ import {
 } from '../helpers';
 import { DAY, get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectDefined } from '../../support/expect-defined';
+import { recordStatements } from '../statement-log';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { anySeason } from '../../support/contest-rows';
 
@@ -156,6 +157,18 @@ describe('league, team and user reads cost the same statements for 2 rows as for
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}`, commissioner),
       rowsShown: (response) => okBody(response, LeagueContextResponseSchema).activeTeamCount,
     });
+  });
+
+  it("GET a viewer's leagues, a league and a league by its code: read no contest and count no member, whatever the league holds (#3978, #4106)", async () => {
+    const { league, commissioner } = await seedLeagueWithTeams(2);
+    const reads = ['/api/v1/leagues/', `/api/v1/leagues/${league.id}`, `/api/v1/leagues/code/${league.leagueCode}`];
+
+    for (const url of reads) {
+      const { result, statements } = await recordStatements(() => get(url, commissioner));
+
+      expect(result.statusCode).toBe(200);
+      expect(statements.filter(({ sql }) => sql.includes('"contests"') || (/count\(/i.test(sql) && sql.includes('"league_memberships"')))).toEqual([]);
+    }
   });
 
   it('GET a league by its code: the same statements for 2 teams as for 20 (#1176)', async () => {

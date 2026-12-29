@@ -30,7 +30,7 @@ export const CONTEST_SETTLES_FROM = fromsInto(CONTEST_STATUS_MOVES, ContestStatu
 
 /**
  * The statuses of a contest the league has running: Open or Live. It counts for a league's
- * `activeContestCount`, takes picks, is told of event changes and keeps its events synced. DRAFT
+ * `activeContestCount` in the root admin's customer list, takes picks, is told of event changes and keeps its events synced. DRAFT
  * is not one (#117): a draft is the commissioner's private setup, not a contest the league has.
  */
 export const ACTIVE_LEAGUE_CONTEST_STATUSES: readonly ContestStatus[] = [

@@ -8,7 +8,8 @@ import type {
   ContestSportEventDto,
   ContestResponse,
   ContestListResponse,
-  ContestEntryDto,
+  ContestEntryDetailDto,
+  ContestEntrySummaryDto,
   ContestEntryParticipantDetailDto,
   ContestEntryListResponse,
   ContestEntryDetailResponse,
@@ -28,7 +29,7 @@ import type { EventWeekName,
   ContestType,
   LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
-import type { ContestEntryTotals, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryRow, ContestEntryTotals, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
@@ -117,7 +118,6 @@ export interface ContestEntryStandingRow {
   entryName: string;
   entryNumber: number;
   squadId: string;
-  squadName: string;
   score: number | null;
   /** The entry's tiebreaker guess for the event (#368); null when it gave none. */
   tiebreakerValue: number | null;
@@ -140,6 +140,7 @@ export interface ContestEntryEventResultRow {
  * event, and its picks in the shown event with that event's counting.
  */
 export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
+  squadName: string;
   events: ContestEntryEventResultRow[];
   /**
    * The Season teams the entry holds that have no row in the shown event's field (#2971): they
@@ -240,7 +241,7 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntryFactsRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
@@ -289,7 +290,7 @@ export function toContestDto(
  * ids, the Season slot whose set each event's picks come from (#2044), by event id, and each
  * covered slot's pick window with whether picking is over (#2016).
  */
-export interface ContestEntrySummaryRow {
+export interface ContestEntryFactsRow {
   totals: ContestEntryTotals;
   myEntryIds: string[];
   tierSetSeasonSlots?: ReadonlyMap<string, string>;
@@ -304,7 +305,7 @@ export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
   counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
-  detail?: ContestEntrySummaryRow,
+  detail?: ContestEntryFactsRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
 }
@@ -347,18 +348,30 @@ export function toContestListResponse(
   };
 }
 
-/** An entry, with its lineup (its picked participants and spends) when the viewer may see it (`null` hides it). */
-export function toContestEntryDto(
-  entry: ContestEntryRow,
-  squad: { name: string },
-  lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] } | null = null,
-): ContestEntryDto {
+/**
+ * An entry as a list row: its id and name and the team that made it.
+ * Don't use for: one entry whole. Use `toContestEntryDetail`, which calls this.
+ */
+export function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySummaryDto {
   return {
     id: entry.id,
-    contestId: entry.contestId,
-    squadId: entry.squadId,
-    squadName: squad.name,
     name: entry.name,
+    squad: { id: entry.squadId, name: entry.squadName },
+  };
+}
+
+/**
+ * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
+ * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup).
+ * Don't use for: a list of entries. Use `toContestEntrySummary`.
+ */
+export function toContestEntryDetail(
+  entry: ContestEntryRow & { squadName: string },
+  lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
+): ContestEntryDetailDto {
+  return {
+    ...toContestEntrySummary(entry),
+    contestId: entry.contestId,
     slots: entry.slots.map((slot) => ({
       contestSeasonSlotId: slot.contestSeasonSlotId,
       status: slot.status,
@@ -367,15 +380,13 @@ export function toContestEntryDto(
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),
     updatedAt: entry.updatedAt.toISOString(),
-    ...(lineup !== null && {
-      lineupValue: lineup.lineupValue,
-      participants: lineup.participants.map(toContestEntryParticipantDetailDto),
-      spends: lineup.spends.map((spend) => ({ sportEventId: spend.sportEventId, spent: spend.spent, salaryCap: spend.salaryCap })),
-    }),
+    lineupValue: lineup.lineupValue,
+    participants: lineup.participants.map(toContestEntryParticipantDetailDto),
+    spends: lineup.spends.map((spend) => ({ sportEventId: spend.sportEventId, spent: spend.spent, salaryCap: spend.salaryCap })),
   };
 }
 
-export function toContestEntryResponse(contestId: string, entry: ContestEntryDto): ContestEntryResponse {
+export function toContestEntryResponse(contestId: string, entry: ContestEntryDetailDto): ContestEntryResponse {
   return { contestId, entry };
 }
 
@@ -396,25 +407,18 @@ export function toContestEntryParticipantDetailDto(
 
 export function toContestEntryDetailResponse(
   contestId: string,
-  entry: ContestEntryDto,
+  entry: ContestEntryDetailDto,
 ): ContestEntryDetailResponse {
   return { contestId, entry };
 }
 
-export function toContestEntryListResponse(input: {
-  contestId: string;
-  entries: ContestEntryDto[];
-}): ContestEntryListResponse {
-  return {
-    contestId: input.contestId,
-    total: input.entries.length,
-    entries: input.entries,
-  };
+export function toContestEntryListResponse(entries: ContestEntrySummaryDto[]): ContestEntryListResponse {
+  return { entries };
 }
 
 /** The viewer's own squad's entries across a league's current contests (#1197). */
 export function toMyContestEntriesResponse(mine: MyLeagueEntries): MyContestEntriesResponse {
-  return { contests: mine.contests.map((contest) => ({ contestId: contest.contestId, entries: contest.entries.map(({ entry, place }) => ({ entry, place })), bestPlace: contest.bestPlace })) };
+  return { contests: mine.contests.map((contest) => ({ contestId: contest.contestId, entries: contest.entries.map(({ entry, place }) => ({ entry: { id: entry.id, name: entry.name, slots: entry.slots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, status: slot.status })) }, place })), bestPlace: contest.bestPlace })) };
 }
 
 type LeaderboardEntryDto = ContestLeaderboardResponse['entries'][number];

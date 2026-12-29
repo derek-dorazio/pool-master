@@ -16,7 +16,6 @@ import {
 } from '../../../packages/core-api/src/modules/leagues/service';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
-import type { ContestRepository } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
 
 /** A membership cache of the test's own, as the app's composition root builds one (#3004). */
@@ -35,17 +34,13 @@ function profileDeps(pointsProfiles: InMemoryPointsProfiles) {
   return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() };
 }
 
-/** No active contests to count, for a test that reads no league list. */
-const NO_CONTEST_COUNTS: Pick<ContestRepository, 'countActiveByLeagues'> = { countActiveByLeagues: async () => new Map() };
-
-function serviceFor(world: InMemoryLeagueWorld, extra: { contests?: Pick<ContestRepository, 'countActiveByLeagues'> } = {}) {
+function serviceFor(world: InMemoryLeagueWorld) {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: world.leagues,
     memberships: world.memberships,
     squads: world.squads, squadMemberships: world.squadMemberships,
     users: world.users,
     ...profileDeps(new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
-    contests: extra.contests ?? NO_CONTEST_COUNTS,
   });
 }
 
@@ -167,22 +162,7 @@ describe('LeagueService — the caller\'s league list', () => {
     expect(rows.every((row) => row.membership !== null)).toBe(true);
   });
 
-  it('reports real member counts and the active-contest counts the contest port answers for the viewer\'s leagues', async () => {
-    const world = inMemoryLeagueWorld();
-    const viewer = world.addUser();
-    const league = world.addLeague();
-    world.addMember({ league, user: viewer, role: LeagueRole.COMMISSIONER });
-    world.addMember({ league, user: world.addUser() });
-    const countActiveByLeagues = jest.fn().mockResolvedValue(new Map([[league.id, 3]]));
-
-    const [row] = await serviceFor(world, { contests: { countActiveByLeagues } })
-      .listLeagues({ userId: viewer.id });
-
-    expect(row).toMatchObject({ memberCount: 2, activeContestCount: 3 });
-    expect(countActiveByLeagues).toHaveBeenCalledWith([league.id]);
-  });
-
-  it('returns no rows and no counts for a viewer with no leagues', async () => {
+  it('returns no rows for a viewer with no leagues', async () => {
     const world = inMemoryLeagueWorld();
     await expect(serviceFor(world).listLeagues({ userId: world.addUser().id })).resolves.toEqual([]);
   });
@@ -347,7 +327,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles), contests: NO_CONTEST_COUNTS });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles) });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;

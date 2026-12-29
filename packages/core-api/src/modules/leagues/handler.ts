@@ -11,16 +11,15 @@ import type {
   UpdateLeaguePlanRequest,
   UpdateCustomerLeaguePlanRequest,
 } from '@poolmaster/shared/dto';
-import type { ContestService } from '../contests/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { sendPlanFeatureNotIncluded } from '../plans/plan-feature-gate';
 import { toLeagueDto } from '../../mappers/leagues.mapper';
-import { mapLeagueMembershipToDto, toLeagueOpenContestsDtos } from '../../mappers/leagues-extra.mapper';
+import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
 import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
-import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
+import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
 import { isActiveMembership } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
@@ -38,15 +37,11 @@ export function createLeagueHandlers(
   userRepo: UserRepository,
   planEntitlements: PlanEntitlementsService,
   leaguePlanService: LeaguePlanService,
-  openContests: Pick<ContestService, 'summarizeOpenContests'>,
   now: Clock,
 ) {
   /** A league as the API returns it, with what its plan allows under the current plan settings. */
-  const leagueDto = (league: League, counts: LeagueActivityCounts) =>
-    toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, now()));
-  /** A league a write just changed, with its counts read back rather than left at zero (#1208). */
-  const changedLeagueDto = async (league: League) =>
-    leagueDto(league, await leagueService.countActivityFor(league.id));
+  const leagueDto = (league: League) =>
+    toLeagueDto(league, planEntitlements.forLeagueRow(league), leagueGiftEndsAt(league, now()));
 
   return {
     listLeagues,
@@ -91,10 +86,7 @@ export function createLeagueHandlers(
     const rows = await leagueService.listLeagues({ userId });
     // The memberships below are all the VIEWER's, so the member embedded in each is the
     // viewer — one read, not one per league.
-    const [viewer, openByLeague] = await Promise.all([
-      userRepo.findById(userId),
-      openContests.summarizeOpenContests(rows.map(({ league }) => league.id)),
-    ]);
+    const viewer = await userRepo.findById(userId);
     logger.info({
       action: 'leagueRoute.list.success',
       data: { userId, leagueCount: rows.length },
@@ -103,10 +95,7 @@ export function createLeagueHandlers(
     // relationship differs per league, so it travels as a SET beside the leagues rather than
     // as fields repeated on every row.
     return {
-      leagues: rows.map((row) => leagueDto(row.league, {
-        memberCount: row.memberCount,
-        activeContestCount: row.activeContestCount,
-      })),
+      leagues: rows.map((row) => leagueDto(row.league)),
       memberships: viewer
         ? rows
           .map((row) => row.membership)
@@ -114,7 +103,6 @@ export function createLeagueHandlers(
           .map((membership) => mapLeagueMembershipToDto(membership, viewer))
         : [],
       ...leagueListSets(rows),
-      openContests: toLeagueOpenContestsDtos(rows.map(({ league }) => league.id), openByLeague),
     };
   }
 
@@ -166,7 +154,7 @@ export function createLeagueHandlers(
       data: { leagueId: result.league.id, userId },
     }, 'Created league');
     return reply.status(201).send({
-      league: leagueDto(result.league, { memberCount: 1, activeContestCount: 0 }),
+      league: leagueDto(result.league),
       membership: squadContext.viewer ? mapLeagueMembershipToDto(result.membership, squadContext.viewer) : null,
       squadMembership: squadContext.squadMembership,
       managesLeague: managesLeague({ isRootAdmin: request.authUser?.isRootAdmin === true }, result.membership),
@@ -287,17 +275,14 @@ export function createLeagueHandlers(
     const { membership } = result;
     const rootAdminViewer = request.authUser?.isRootAdmin === true;
 
-    const [squadContext, counts] = await Promise.all([
-      loadViewerSquadContext(result.league.id, userId),
-      leagueService.countActivityFor(result.league.id),
-    ]);
+    const squadContext = await loadViewerSquadContext(result.league.id, userId);
 
     logger.info({
       action: `leagueRoute.${action}.success`,
-      data: { ...logData, leagueId: result.league.id, memberCount: counts.memberCount },
+      data: { ...logData, leagueId: result.league.id },
     }, 'Loaded league context');
     return reply.send({
-      league: leagueDto(result.league, counts),
+      league: leagueDto(result.league),
       // Both edges are the viewer's own, so the embedded member is the viewer. A root admin the
       // gate let past gets no edge for a membership that has ended.
       membership: isActiveMembership(membership) && squadContext.viewer
@@ -326,7 +311,7 @@ export function createLeagueHandlers(
       data: { leagueId: request.params.id },
     }, 'Inactivated league');
     return reply.send({
-      league: await changedLeagueDto(league),
+      league: leagueDto(league),
     });
   }
 
@@ -345,7 +330,7 @@ export function createLeagueHandlers(
       data: { leagueId: request.params.id },
     }, 'Activated league');
     return reply.send({
-      league: await changedLeagueDto(league),
+      league: leagueDto(league),
     });
   }
 
@@ -367,7 +352,7 @@ export function createLeagueHandlers(
       data: { leagueId: request.params.id },
     }, 'Updated league details');
     return reply.send({
-      league: await changedLeagueDto(league),
+      league: leagueDto(league),
     });
   }
 
@@ -390,7 +375,7 @@ export function createLeagueHandlers(
         action: 'leagueRoute.updateCupSettings.success',
         data: { leagueId: request.params.id },
       }, 'Updated league cup settings');
-      return { league: await changedLeagueDto(league) };
+      return { league: leagueDto(league) };
     } catch (err) {
       if (err instanceof PlanFeatureNotIncludedError) {
         return sendPlanFeatureNotIncluded(reply, err);
@@ -424,7 +409,7 @@ export function createLeagueHandlers(
       action: 'leagueRoute.updatePlan.success',
       data: { leagueId: request.params.id, plan: league.plan },
     }, 'Updated league plan');
-    return reply.send({ league: await changedLeagueDto(league) });
+    return reply.send({ league: leagueDto(league) });
   }
 
   /** Root admin only: the route's `ROOT_ADMIN` access refuses everyone else (#986). */
@@ -446,7 +431,7 @@ export function createLeagueHandlers(
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
     const league = await leaguePlanService.extendRenewal(request.params.id, request.body.months, userId);
-    return reply.send({ league: await changedLeagueDto(league) });
+    return reply.send({ league: leagueDto(league) });
   }
 
   /**
@@ -478,7 +463,7 @@ export function createLeagueHandlers(
       action: 'leagueRoute.updateCustomerPlan.success',
       data: { leagueId: id, plan: league.plan },
     }, 'Saved a league\'s plan as root admin');
-    return reply.send({ league: await changedLeagueDto(league) });
+    return reply.send({ league: leagueDto(league) });
   }
 
   /** Root admin only, like `extendLeaguePlanRenewal`. */

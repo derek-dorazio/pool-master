@@ -2,9 +2,9 @@ import type { FedFinalRefusalCode, FedGameStatusMove, FedGameStatusOutcome, Matc
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type SportEventRoundMatchResults, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportEventRoundMatchResults, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { countGameResultsDiffering, writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { isSportEventError, SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
@@ -141,12 +141,9 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
   /** Each status the sync asked the owner for, as `[event, Game, status, facts]`. */
   const fedStatusCalls = () => fed.calls.flatMap(([sportEventId, moves, facts]) => moves.map((move) => [sportEventId, move.gameId, move.status, facts]));
   const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEventParticipant({ id, sportEventId: EVENT_ID, participantId: id.replace('sep-', 'p-') })));
-  const findByProviderExternalIds = jest.fn(async (providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
+  const findByExternalIdsOnEvent = jest.fn(async (_sportEventId: string, _code: ProviderCode, ids: readonly string[]) => ids
     .filter((id) => !unmappedTeams.includes(id))
-    .map((externalId): SportLeagueParticipantProviderMapping => ({
-      id: `map-${externalId}`, participantId: externalId.replace('bdl-', 'p-'), sportLeagueId: 'league-nfl', participantType: ParticipantType.TEAM,
-      providerId: 'provider-bdl', providerName: providerCode, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
-    })));
+    .map((externalId) => ({ participantId: externalId.replace('bdl-', 'p-'), externalId })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
   // Every standing override of the event's Games and sides, of the facts asked: the write step's one read, under the event's lock (#3501).
@@ -158,7 +155,7 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
   const games = {
     findBySportEvent: jest.fn(async (): Promise<ProviderMappedGame[]> => matches.flatMap((match) => match.games.map((each) => ({ game: each, externalId: each.gameNumber === 1 ? LINKS.get(match.id) ?? null : null })))),
     findGameIdsByProviderExternalIds: jest.fn(async (_sportEventId: string, _code: string, ids: readonly string[]) => matches.flatMap((match) => match.games.flatMap((each) => { const externalId = each.gameNumber === 1 ? LINKS.get(match.id) ?? null : null; return externalId === null || !ids.includes(externalId) ? [] : [{ gameId: each.id, externalId }]; }))),
-    findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
+    findGamesHeldElsewhere: jest.fn(async (_sportEventId: string, _code: string, ids: readonly string[]) => elsewhere.flatMap(({ game: held, externalId }) => (externalId === null || !ids.includes(externalId) ? [] : [{ providerGameId: externalId, sportEventRoundMatchGameId: held.id, sportEventId: held.sportEventId }]))),
     applySync,
   };
   const deps: GameScoreWriterDeps = {
@@ -166,7 +163,7 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
     matches: { findResultsByGameIds: jest.fn(async (gameIds: readonly string[]) => matches.flatMap(({ games: played, ...match }) => played.filter((each) => gameIds.includes(each.id)).map((each) => ({ match, game: each })))), findResultsBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
-    mappings: { findByProviderExternalIds },
+    mappings: { findByExternalIdsOnEvent },
     results: { recordResults, writeFedGameStatuses },
     overrides: { standingOverridesToWrite },
     settledSlots: { raiseIfSettled },
@@ -174,7 +171,7 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
     now: () => NOW,
     logger,
   };
-  return { deps, recordResult, resultsWrote, fed, fedStatusCalls, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
+  return { deps, recordResult, resultsWrote, fed, fedStatusCalls, findByIds, findByExternalIdsOnEvent, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -231,7 +228,7 @@ describe('writeGameScores', () => {
   it('writes nothing for games not under way on matches with no live score, and reads nothing while every game is linked', async () => {
     const matches = bracket();
     matches[1] = withHomeAway(matches[1], { status: MatchStatus.POSTPONED });
-    const { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses } = writer(matches);
+    const { deps, recordResult, findByIds, findByExternalIdsOnEvent, applySync, applyStatuses } = writer(matches);
 
     const result = await writeGameScores(deps, EVENT, [
       game('g1', 'KC', 'BUF', null, null, ProviderGameState.SCHEDULED),
@@ -240,7 +237,7 @@ describe('writeGameScores', () => {
 
     expect(recordResult).not.toHaveBeenCalled();
     expect(findByIds).not.toHaveBeenCalled();
-    expect(findByProviderExternalIds).not.toHaveBeenCalled();
+    expect(findByExternalIdsOnEvent).not.toHaveBeenCalled();
     expect(mappedOf(applySync)).toEqual([]);
     expect(applyStatuses).toHaveBeenCalledWith([]);
     expect(result).toMatchObject({ updatesReturned: 2, updatesPersisted: 0, updatesSkipped: 2 });
@@ -488,7 +485,7 @@ describe('writeGameScores', () => {
     expect(applySync.mock.calls[0]?.[0].moved).toEqual([{ id: 'week-11-g1', movedToGameId: 'm1-g1' }]);
     expect(result.gameFindings).toEqual([{ kind: 'GAME_MOVED', providerValue: 'p-1' }]);
     // Looked up only among the ids of this event's league's mapping (#2678).
-    expect(deps.games.findByProviderExternalIds).toHaveBeenCalledWith('BALLDONTLIE', { sportEventId: EVENT_ID }, ['p-1']);
+    expect(deps.games.findGamesHeldElsewhere).toHaveBeenCalledWith(EVENT_ID, 'BALLDONTLIE', ['p-1']);
   });
 
   it('reports the event a game moved out of as games changed and moved, with the job voiding the picks on it there written with the move, and nothing for a sync that moves nothing', async () => {
@@ -1027,15 +1024,15 @@ describe('writeGameScores', () => {
   });
 
   it('reads the sides and the team mappings once for the whole batch, however many games it holds', async () => {
-    const { deps, findByIds, findByProviderExternalIds } = writer(bracket());
+    const { deps, findByIds, findByExternalIdsOnEvent } = writer(bracket());
 
     await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24), game('g2', 'PHI', 'DAL', 30, 10)]);
 
     expect(findByIds).toHaveBeenCalledTimes(1);
     // Each match's sides in side order: the away team's side 1, then the home team's side 2.
     expect(findByIds).toHaveBeenCalledWith(['sep-BUF', 'sep-KC', 'sep-DAL', 'sep-PHI']);
-    expect(findByProviderExternalIds).toHaveBeenCalledTimes(1);
-    expect(findByProviderExternalIds).toHaveBeenCalledWith(ProviderCode.BALLDONTLIE, { sportEventId: 'event-1' }, ['bdl-KC', 'bdl-BUF', 'bdl-PHI', 'bdl-DAL']);
+    expect(findByExternalIdsOnEvent).toHaveBeenCalledTimes(1);
+    expect(findByExternalIdsOnEvent).toHaveBeenCalledWith('event-1', ProviderCode.BALLDONTLIE, ['bdl-KC', 'bdl-BUF', 'bdl-PHI', 'bdl-DAL']);
   });
 });
 

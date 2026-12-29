@@ -146,22 +146,41 @@ of them adds nothing this section refuses, and does not have to convert it.
 How the shapes are documented is `service-rules.md` §4 *Contract Documentation Requirement*.
 
 **What the types hold, and what they do not.** The entity answers are built by four builders in
-`packages/shared/dto` (#4084): `summarySchema`, `detailSchema`, one for one-shape entities, and
-`listResponse`. In the terms of `architecture-principles.md` §3 *How a rule is enforced* this is
-step 4, a type, over step 2, the contract. Until #4084 lands them, a new or changed list writes
-the same shapes by hand and review holds the rest.
+`packages/shared/dto/summary-detail.ts`: `summarySchema`, `detailSchema`, `oneShapeSchema` for
+one-shape entities, and `listResponse`. In the terms of `architecture-principles.md` §3 *How a
+rule is enforced* this is step 4, a type, over step 2, the contract. Each builder registers the
+schema under its name (`FooSummaryDto`, `FooDetailDto`, `FooDto`, `FooListResponse`: any other
+ending does not compile) and writes its description from a typed `doc`, and `listResponse` writes
+the list route's `Purpose:`, `Returns:`, `Detail:`, `Don't use for:` and `Loads:` lines, so the
+route gives as its own `description` only the order, the filters and who may call it. A named
+reference (`namedRef`: another row's id and name, a 1:1 read) is the one nested object a row's
+own fields may hold. The contest entry list is the first use (`ContestEntrySummaryDto`,
+`ContestEntryDetailDto`, `listContestEntries`); `tests/unit/shared/summary-detail.test.ts` and
+`tests/unit/core-api/typed-routes.test.ts` hold a case for each refusal.
 
 - **Held by the types.** A Summary refuses every array, every optional field and every nested
   object other than a named reference, unless it is declared in the schema's
   `loadedFromElsewhere` member: `{ kind: CHILD_JOIN, from, why }`, or
   `{ kind: AGGREGATE | BRANCH, from, why, decision }`, where `from` is a model name and
   `decision` names the entry in the decisions log. So each one is visible in the diff and found
-  by one search. `listResponse` takes only a Summary or a one-shape row, so an envelope it builds
-  cannot carry Details. A Detail is built by extending its Summary. A route file on the typed
-  route declaration #4084 adds takes only an envelope `listResponse` built as the 200 of a
-  `list…` route.
+  by one search. `from` is typed to the keys of the model owner table
+  (`packages/shared/db/model-owners.ts`). `listResponse` takes only a Summary or a one-shape row,
+  so an envelope it builds cannot carry Details, and it carries the one list and nothing else
+  (until #4108 gives it declared envelope members: plain values only, each either worked out
+  from the rows of the same answer or declared as loaded from elsewhere, and never a second
+  list). A Detail is built by extending its Summary: it holds no optional field either, and a
+  field its Summary already holds is refused, so a Detail cannot replace one. A route file on
+  the typed route declaration (`typedRoutes`, `packages/core-api/src/core/typed-routes.ts`) takes
+  only the reference `listResponseRef` makes from such an envelope as the 200 of a `list…` route.
+  To see which routes are lists, the typed declaration takes only a literal operation id: a
+  schema held in a plain constant, or a route given an explicit type argument, does not compile,
+  and request types go on the handler's own parameter.
+  A field both a row's own and declared as loaded, and a declaration with a blank reason or
+  decision, are refused when the module loads.
 - **Not held by the types.** The compiler cannot tell a field put in the wrong member, nor an
-  approved entry from one nobody approved. Review reads each `decision` against the decisions log
+  approved entry from one nobody approved, nor what a declared field's own schema holds inside:
+  a list declared under one `CHILD_JOIN` may itself carry a grandchild list or an optional field,
+  so review opens each declared schema. Review reads each `decision` against the decisions log
   (`review-triggers.md` §11 *Reviewing data access*), and the repeating whole-code scan lists
   every entry. Nor do the types see what the query loads: the read's return type and its purpose
   comment say that (§5 *Every data call says what it is for*), and the query scaling test
@@ -910,7 +929,8 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 **One owner loads each kind of data (#3975).** Every Prisma model has exactly one owner, named in
-the `ModelOwners` type (`composition/model-owners.ts`): a table keyed by `Prisma.ModelName`, so a new model
+the model owner table (`packages/shared/db/model-owners.ts`, checked against `Prisma.ModelName` in
+`composition/model-owners.ts`), so a new model
 does not compile until it is given one, and there is no shared or catch-all owner. An owner's
 adapters are built in one place, its builder in `composition/owners.ts`, which is handed
 `ClientFor<owner>`: the repository client with that owner's model delegates and no other, so a
@@ -1013,6 +1033,17 @@ situation silently depends on the code of all the others.
   or side effects apply (`{ externalId } | { sportEventIds }`, `includeScheduled?: boolean`) is two
   functions folded into one. Split them. A parameter that narrows the same question (a date, a
   limit, an id list) is fine.
+- **A selector every caller fixes is two methods (#3990).** If every call site passes the
+  selector as a fixed value, the selector is choosing between features, and the method is two
+  methods: each is named for its caller's question, and the option and its `Cases:` list go. A
+  selector stays only where a caller passes a value it knows only at run time, to narrow the one
+  question it asks. "Fixed" is about the choice, not the id beside it: a settle that always
+  narrows to a slot and a board that never does are two callers of two questions, though the slot's
+  id differs each time. The same test applies to a write with a scope option (one event's
+  contests, or every open one) and to an adapter helper several adapters call. A contest's
+  entries are the worked case: `findByContestWithSquad`, `findSubmittedForSlot`,
+  `findToSettleSlot`, `findToSettleWeeks` and `findNamesByContest` were one method and an option,
+  and a settle read every entry's team name it never used.
 - **Repositories are held to this hardest.** One repository method runs one query shape. A
   method whose `where` is assembled from forks for different callers is split into a method
   per caller's question, and each is tested against Postgres for its own cases
@@ -1032,7 +1063,8 @@ situation silently depends on the code of all the others.
   conditional spread, and use `Prisma.skip` only where leaving the field out is the meant case
   (never in a `where`).
 - **At most two optional selectors (rule R1).** A repository query method takes at most two
-  optional selectors: an optional parameter, an optional field of a filter object, a key of a
+  optional selectors, each narrowing one caller's question by a value known only at run time
+  (*A selector every caller fixes is two methods*, above): an optional parameter, an optional field of a filter object, a key of a
   union argument that a fork tests, or a boolean flag that changes which rows it picks or their
   order. Required inputs (an id, the moment asked about, a limit) do not count. The measure is
   the distinct inputs its forks test, so a union's final `else` arm, which no fork tests, is not
@@ -1191,8 +1223,8 @@ picked the read that was nearest, nothing on the read said what it was for, and 
 - **Two things always fail the second question**, whatever else is true of the call:
   1. **It loads rows it does not need.** The caller uses a call that returns a list, a whole
      season or a whole event, then picks out one row or filters the list in code. It has to
-     call one that asks the database for exactly those rows. Example: `ContestRepository.findByLeague`
-     for every contest of a league, then `.find(...)` for the one to show, where
+     call one that asks the database for exactly those rows. Example: `ContestRepository.findOpenWindowsByLeague`
+     for every open contest of a league, then `.find(...)` for the one to show, where
      `ContestRepository.findWithDrawById` asks for that one; or
      `SportLeagueSeasonRepository.findForSync` for all of a league's Seasons, then `.find((season) => season.id === id)`. Regrouping the answer of a read that
      was asked by exactly the ids needed (one batched read for several events, grouped back per

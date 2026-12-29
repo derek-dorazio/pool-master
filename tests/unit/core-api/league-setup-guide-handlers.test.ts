@@ -14,9 +14,9 @@ import { stubInstance } from '../../support/stub-instance';
 const GUIDE: LeagueSetupGuide = {
   isShown: true,
   steps: [
-    { step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: 2 },
-    { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null, count: null },
-    { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null, count: null },
+    { step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED },
+    { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null },
+    { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null },
   ],
 };
 

@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ContestStatus } from '@poolmaster/contract';
 import {
   getContestEntryOptions,
   getContestEntryQueryKey,
@@ -11,7 +10,6 @@ import {
   type MyContestEntriesInContestDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
-import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { contestReads } from './use-contest-query';
 import type { MyEntriesState } from './my-contest-entry';
 
@@ -29,15 +27,15 @@ function myEntryReads(leagueId: string) {
 }
 
 /**
- * One contest's entries and whether its picks are revealed, polled while the contest is live so
- * the board follows play.
+ * Who has entered one contest: each entry's name and team, for the contest page before its
+ * leaderboard shows. Read when the page loads and again after one of the viewer's own entry
+ * writes (`entryWriteReads`); never on a timer.
  */
-export function useContestEntriesQuery(contestId: string, contestStatus: ContestStatus | undefined) {
+export function useContestEntriesQuery(contestId: string) {
   return useQuery({
     ...listContestEntriesOptions({ path: { contestId } }),
     enabled: Boolean(contestId),
     retry: false,
-    refetchInterval: shouldPollContestEntries(contestStatus) ? CONTEST_POLL_INTERVAL_MS : false,
   });
 }
 
@@ -49,11 +47,11 @@ export function entryWriteReads(contest: Pick<ContestDto, 'id' | 'leagueId'>) {
   return [...contestEntryReads(contest.id), ...contestReads(contest.id), ...myEntryReads(contest.leagueId)];
 }
 
-/** One entry with its picks, as its viewer may see them, and whether the contest's picks are revealed. */
-export function useContestEntryQuery(contestId: string, entryId: string) {
+/** One entry whole, with its picks as its viewer may see them. `enabled` false reads nothing: a list row that is not the viewer's own. */
+export function useContestEntryQuery(contestId: string, entryId: string, enabled = true) {
   return useQuery({
     ...getContestEntryOptions({ path: { contestId, entryId } }),
-    enabled: Boolean(contestId && entryId),
+    enabled: enabled && Boolean(contestId && entryId),
     retry: false,
   });
 }

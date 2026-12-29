@@ -85,11 +85,6 @@ export function LeagueHomePage() {
           <span data-testid="league-home-description">{league.description}</span>
         ) : undefined}
         icon={<LeagueIcon iconKey={league.iconKey} size="lg" />}
-        meta={(
-          <span data-testid="league-home-counts">
-            {displayString('page.leagues.homeMemberCount', { count: league.memberCount })} · {displayString('page.leagues.homeActiveContestCount', { count: league.activeContestCount })}
-          </span>
-        )}
         testId="league-home-identity"
         title={league.name}
       />

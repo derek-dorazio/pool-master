@@ -95,7 +95,7 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests);
     // Which contests take entries now (#2881), read once: each contest says so, and canEnter starts from it.
-    const open = await contestService.filterEntriesOpen(contests);
+    const open = await contestService.filterEntriesOpen(contests, eventsById);
     const [times, openPickSlotIds, canEnter] = await Promise.all([
       contestService.findContestTimes(contests, eventsById),
       contestService.findOpenPickSlots(contests, eventsById),
@@ -145,7 +145,7 @@ export function createContestHandlers(contestService: ContestService) {
     const [times, picking, { entriesOpen, canEnter, canWithdraw, canEditPicks }, canManage] = await Promise.all([
       contestService.findContestTimes([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
-      contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds),
+      contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds, eventsById),
       contestService.canManageContests(contest.leagueId, readContestViewer(request)),
     ]);
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
@@ -167,10 +167,7 @@ export function createContestHandlers(contestService: ContestService) {
         userId,
         entryCount: result.entries.length,
       }, 'contest entries list route completed');
-      return toContestEntryListResponse({
-        contestId: request.params.contestId,
-        entries: result.entries,
-      });
+      return toContestEntryListResponse(result.entries);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest entries list route missing contest');

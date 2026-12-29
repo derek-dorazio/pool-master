@@ -274,6 +274,6 @@ describe('A returning member\'s team (#2687)', () => {
     const entered = await enterContest({ throwOnError: false, client: member.client, path: { contestId } });
 
     expect(entered.response?.status).toBeLessThan(300);
-    expect(entered.data?.entry.squadId).toBe(memberTeamId);
+    expect(entered.data?.entry.squad.id).toBe(memberTeamId);
   });
 });

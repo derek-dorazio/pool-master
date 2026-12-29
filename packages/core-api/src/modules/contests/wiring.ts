@@ -81,7 +81,7 @@ export interface ContestPorts {
 
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, all through the events owner's two games readers (#4052). */
 function createContestLeaderboardReadDeps(
-  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'fieldGames' | 'gamePlayerScores' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'fieldGames' | 'gamePlayerScores' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
 ): BracketStandingsReadDeps & {
   eventField: LeaderboardFieldReads;
   eventGames: EventGamesReader;
@@ -94,7 +94,6 @@ function createContestLeaderboardReadDeps(
     compositeTotals: ports.gamePlayerScores,
     fieldGames: ports.fieldGames,
     configurations: ports.contestConfigurations,
-    entries: ports.contestEntries,
     picks: ports.contestEntryPicks,
     predictions: ports.contestEntryRoundMatchPredictions,
     eventGames: createEventGamesReader(ports),
@@ -122,6 +121,7 @@ export function createContestService(
   return new ContestService({
     now: systemClock,
     ...createContestLeaderboardReadDeps(ports),
+    entries: ports.contestEntries,
     contests: ports.contests,
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
@@ -162,6 +162,7 @@ export function createContestSettlementService(
   return new ContestSettlementService({
     now: systemClock,
     ...createContestLeaderboardReadDeps(ports),
+    entries: ports.contestEntries,
     sportEvents: ports.sportEvents,
     contests: ports.contests,
     standings: ports.contestEntryStandings,
