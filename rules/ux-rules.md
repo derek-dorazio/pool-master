@@ -498,7 +498,15 @@ administration area (root admin included), reusing the same shared components.
    Place, Squad and Points columns. A cup's Points race opens on its standings
    alone; while the API offers a projection (`isProjectionOffered`), a button,
    "Show if it ended now", works it out once per press and adds the greyed column
-   with the time it was worked out. It is never read on load or on a timer. An entry page opens on its picks: the entry's status
+   with the time it was worked out. It is never read on load or on a timer. **A team's
+   history has one home, under Championships** (#4122): one year of it at
+   `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
+   contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
+   the records it holds, its years). The Teams tab opens on the viewer's own team, a team
+   picker changes the address, and each page makes its one read. Every section always
+   shows: one the league's plan or a switch keeps off shows the locked or switched-off
+   note its read names (`lockedBy`). A team's own page and My team carry none of it, only
+   the "Trophies and history" row that opens All time (`TeamHistoryLink`). An entry page opens on its picks: the entry's status
    is an icon beside its name (`ContestEntryFrame` draws it with
    `EntryStatusPeek`, a `DetailsPeek` whose card holds the status, the contest's
    phase and the entry's dates, §15 *Showing More*), not badges and a details panel above
@@ -797,7 +805,7 @@ administration area (root admin included), reusing the same shared components.
     it. Any
     other place needs the owner's yes, asked for by naming the page and what it
     would show, before it is built. What still breaks this goes with #4121
-    (League Home), #4122 (team pages) and #4123 (League settings).
+    (League Home) and #4123 (League settings).
 
 ## 13. Event Pages
 

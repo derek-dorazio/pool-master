@@ -479,7 +479,7 @@
     "contestCapacityCount": "epic #3017: #3133: ContestDto.isFull, by contestHasEntryRoom",
     "teamGames": "epic #3017: #3140: the knockout pick's games, outInRoundNumber and nextGame, decided by the API's knockout record",
     "resolveRoundNumbers": "epic #3017: #3140: ContestLeaderboardResponse.roundNumbers, the board's round columns from the API",
-    "platesWonBy": "epic #3017: #3140: SquadHistoryDto.plates, a squad's perpetual trophy plates from the API",
+    "platesWonBy": "epic #3017: #3140: SquadAllTimeHistoryDto.trophyCase.plates, a squad's perpetual trophy plates from the API",
     "sortLeaguesNewestFirst": "epic #3017: #3140: LeagueListResponse.leagues, newest first from the API",
     "getLeagueCreatedAtTime": "epic #3017: #3140: LeagueListResponse.leagues, newest first from the API",
     "orderCurrentContests": "epic #3017: #3140: listContests answers the current contests in the one order every screen lists them (inCurrentContestOrder)",
@@ -641,7 +641,15 @@
     "getEffectiveTiersForSportEvent": "epic #3988: #3988: SportEventTierService.getEffectiveTiersForSportEvents; the tier writes answer nothing",
     "offeredYears": "epic #3971: #4114: ChampionshipCalendarResponse.years, every one of them whatever the plan",
     "findOpenCupYears": "epic #3971: #4114: a cup's year is one of the calendar's years (its contests' own)",
-    "findYears": "epic #3971: #4114: a crowned cup's year is one of the calendar's years (ChampionshipCalendarResponse.years)"
+    "findYears": "epic #3971: #4114: a crowned cup's year is one of the calendar's years (ChampionshipCalendarResponse.years)",
+    "getSquadYear": "epic #4122: #4122: getSquadYearHistory, the Team history page's one read of a year",
+    "getSquadHistory": "epic #4122: #4122: getSquadAllTimeHistory, the All time page's one read",
+    "getSquadRecurringContests": "epic #4122: #4122: SquadAllTimeHistoryDto.recurringContests",
+    "SquadYearDto": "epic #4122: #4122: SquadYearHistoryDto",
+    "SquadHistoryDto": "epic #4122: #4122: SquadAllTimeHistoryDto",
+    "recordsHeldBy": "epic #4122: #4122: SquadAllTimeHistoryDto.records, ranked and picked by the API",
+    "SquadHistorySection": "epic #4122: #4122: the Team history pages under Championships",
+    "squadHistoryInPlan": "epic #4122: #4122: lockedBy on each section of the Team history reads"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1282,5 +1290,13 @@
   "hasLiveContest": 0,
   "offeredYears": 0,
   "findOpenCupYears": 0,
-  "findYears": 0
+  "findYears": 0,
+  "getSquadYear": 0,
+  "getSquadHistory": 0,
+  "getSquadRecurringContests": 0,
+  "SquadYearDto": 0,
+  "SquadHistoryDto": 0,
+  "recordsHeldBy": 0,
+  "SquadHistorySection": 0,
+  "squadHistoryInPlan": 0
 }

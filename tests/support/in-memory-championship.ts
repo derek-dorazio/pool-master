@@ -146,10 +146,11 @@ export function trophyRunOf({ contestId: _contestId, previousSeasonId: _previous
   return trophy === null ? [] : [{ ...run, trophy, winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId).sort(compareIds) }];
 }
 
-/** A history contest as a run of its trophy, with the squad's finish in it; none when it earns no trophy. */
-export function squadTrophyRunOf({ previousSeasonId: _previousSeasonId, finishes, trophy, ...run }: HistoryContest, squadId: string): SquadTrophyRun[] {
-  const own = finishes.find((finish) => finish.squadId === squadId);
-  return trophy === null ? [] : [{ ...run, trophy, squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount } }];
+/** A history contest as a run of its trophy, with who won it and the squad's finish in it; none when it earns no trophy. */
+export function squadTrophyRunOf(contest: HistoryContest, squadId: string): SquadTrophyRun[] {
+  const { contestId, rankedEntryCount } = contest;
+  const own = contest.finishes.find((finish) => finish.squadId === squadId);
+  return trophyRunOf(contest).map((run) => ({ ...run, contestId, rankedEntryCount, squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount } }));
 }
 
 /** Went final at or after `since`: its end, or for a contest with no end the time it settled, as the adapter dates it. */

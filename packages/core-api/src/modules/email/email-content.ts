@@ -136,9 +136,9 @@ export function buildSportEventAdminUrl(appBaseUrl: string, sportEvent: Pick<Spo
   return `${appBaseUrl.replace(/\/+$/, '')}/manage/sports/${sportEvent.sportUrlSegment}/events/${encodeURIComponent(sportEvent.id)}`;
 }
 
-/** The reader's squad page for one year (#872). */
-export function buildSquadYearUrl(appBaseUrl: string, leagueCode: string, year: number): string {
-  return `${buildLeagueHomeUrl(appBaseUrl, leagueCode)}/team?year=${String(year)}`;
+/** A squad's Team history page for one championship year (#4122). */
+export function buildSquadYearUrl(appBaseUrl: string, leagueCode: string, year: number, squadId: string): string {
+  return `${buildLeagueHomeUrl(appBaseUrl, leagueCode)}/championships/${String(year)}/teams/${encodeURIComponent(squadId)}`;
 }
 
 const POINTS_FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 0 });

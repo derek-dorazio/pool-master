@@ -836,7 +836,7 @@ describe('the test email', () => {
 });
 
 describe('the year in review', () => {
-  it('lists the squad\'s championship place with its trophy, its contest medals and each cup it placed in, and links to its squad page for the year', () => {
+  it('lists the squad\'s championship place with its trophy, its contest medals and each cup it placed in, and links to its Team history page of the year', () => {
     const message = renderSystemEmailTemplate('YEAR_IN_REVIEW', EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, UTC);
 
     expect(message.subject).toBe('Casey Crushers\' 2026 in Office League');
@@ -845,7 +845,7 @@ describe('the year in review', () => {
     expect(message.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nTop 10s: 11\nContests played: 18');
     expect(message.text).toContain('2026 NFL Cup: 1st of 12, 240 points · Champion');
     expect(message.text).toContain('2026 PGA Tour Cup: T5 of 12, 180 points');
-    expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/team?year=2026"');
+    expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/championships/2026/teams/team-casey"');
   });
 
   it('says no championship contest counted for a squad that placed only in a cup, leaves out the Cups section for one in none, and gives a name not ending in s the usual possessive', () => {

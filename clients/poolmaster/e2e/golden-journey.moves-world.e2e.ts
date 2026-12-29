@@ -951,6 +951,33 @@ test('act 6: completing the event settles the contest and freezes its standing a
     await expect(page.getByTestId('championship-standings')).toBeVisible();
   });
 
+  await test.step('the member\'s team page opens the team\'s history, whose year lists the settled contest, another team is one pick away, and the address opens the same page on its own', async () => {
+    const answer = await page.request.get(`/api/v1/leagues/${state.leagueId}/squads/`);
+    expect(answer.ok(), `GET the league's squads answered ${answer.status()}`).toBe(true);
+    const { squads } = (await answer.json()) as { squads: { id: string; name: string }[] };
+    const teamId = squads.find((squad) => squad.name === run.squadName)?.id;
+    const other = squads.find((squad) => squad.name !== run.squadName);
+    await page.goto(`/league/${run.leagueCode}/teams/${teamId}`);
+    await page.getByTestId('team-history-link').click();
+    await expect(page.getByTestId('team-all-time-page')).toBeVisible();
+    await expect(page.getByTestId('team-history-name')).toHaveText(run.squadName);
+    await expect(page.getByTestId('team-history-trophy-case')).toBeVisible();
+    await page.getByTestId(`team-history-year-${state.championshipYear}`).click();
+    await expect(page.getByTestId('team-year')).toBeVisible();
+    await expect(page.getByTestId(`team-year-contest-${state.contestId}`)).toBeVisible();
+    const teamYearUrl = page.url();
+
+    await page.getByTestId('team-history-picker').selectOption(String(other?.id));
+    await expect(page).toHaveURL(new RegExp(`/championships/${state.championshipYear}/teams/${other?.id}$`));
+    await expect(page.getByTestId('team-history-name')).toHaveText(String(other?.name));
+
+    const sharedTab = await page.context().newPage();
+    await sharedTab.goto(teamYearUrl);
+    await expect(sharedTab.getByTestId('team-history-name')).toHaveText(run.squadName);
+    await expect(sharedTab.getByTestId(`team-year-contest-${state.contestId}`)).toBeVisible();
+    await sharedTab.close();
+  });
+
   await test.step('a late score correction moves the golfer and leaves the settled standing alone', async () => {
     const counting = bestOf(settled, settled.entry.countingIds);
     const scoreBefore = scoreOn(settled, counting);

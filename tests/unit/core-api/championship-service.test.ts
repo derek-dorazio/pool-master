@@ -81,7 +81,7 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   };
   /** A squad's year as its page reads it: from its saved row, or an open year's standings. */
   const squadYear = async (of: Squad, year: number) => await service.getClosedSquadYear(LEAGUE, of, year)
-    ?? squadChampionshipYearOf(await service.getOpenYear(await service.loadOpenYear(LEAGUE, year), year), of.id);
+    ?? squadChampionshipYearOf(await service.getOpenYear(await service.loadOpenYear(LEAGUE, year, squads), year), of.id);
   /** A squad's whole history as its page reads it. */
   const squadYears = async (of: Squad, cupYears: readonly number[]) => {
     const closed = await service.listClosedSquadYears(LEAGUE, of);

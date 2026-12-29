@@ -1548,18 +1548,20 @@ all read the closed years, never the calendar. Squads rank on points, then 1sts,
 | Get the All years summary | `member` | `getHistorySummary`, `GET /leagues/:id/history/summary` (#837): tiles for the most championships won (years that are over) and the most cups won (crowned cups), with every squad tied at the top; then each year with a championship or a cup season, newest first, with `isOver`, its champions and its cups (crowned ones with their CHAMPION holders, open ones with whoever leads on points). No paging |
 | List the perpetual trophies | `member` | `listPerpetualTrophies`, `GET /leagues/:id/history/trophies` (#874, #2024): one trophy for each contest setup the league runs, keyed by typed ids, never a built string: a one-slot setup by its template and the slot definitions it covers, given only when every one of them awards a trophy (`awardsTrophy`: a tournament or a final, never a week), so the Masters tiered and the Memorial tiered are two trophies; a bracket or season-long setup by its template alone. A contest with no template has none, and neither does a squares contest, which names no winner in History (#2022). Named by the API from what it is run on and then the setup's name ("Masters Tiered: 1 golfer per tier"), so two setups on one slot never share a name, with the sports league beside it. A trophy shows from its first Season. Each plate is one Season, newest first, named by the Season ("2025-26"), listing the Season's contests on it (the one completed last first) and every squad that won one of them (every 1st place squad on a tie), or none; a Season the league didn't run it has no plate. Worked out on read: an open year's plates from its completed contests, their templates and slots, and their `ContestSquadFinish` rows; a closed year's from the contests, trophies and finishes its close saved, so nothing changed since moves them (#4015). No paging |
 | List the record book | `member` | `listRecords`, `GET /leagues/:id/history/records` (#873): each `RecordType` somebody holds, in enum order, with its best value and every squad holding it, and the next value down with its holders (null when nobody else has one). Worked out on read from every contest that placed a squad, counted in the championship or not: an open year's from its `ContestSquadFinish` rows, a closed year's from what its close saved (#4015). Contests settled at the same moment go by name, so a year's close reorders none: `MOST_CHAMPIONSHIPS` and `BACK_TO_BACK_CHAMPIONS` (two or more in consecutive years) count years that are over; `MOST_WINS_IN_A_YEAR` and `MOST_WINS_ALL_TIME` count 1st places; `LONGEST_PODIUM_RUN` counts contests in a row in 1st to 3rd, in settlement order, of those the squad placed in; `BIGGEST_FIELD_WON` is the win with the most ranked entries, naming the contest; `REPEAT_WINNER` is the most Seasons in a row winning one perpetual trophy (two or more, in the sports league's Season order, a Season the league did not run it breaking the run), naming the last Season's contest. Then the Hall of Lame, left out when the league's `hallOfLameVisible` is off: `MOST_RUNNER_UPS` and `MOST_FOURTHS` count 2nd and 4th places; `MOST_LAST_PLACES` counts the worst place among the squads in a contest of three or more squads; `LONGEST_DROUGHT` counts contests in a row placed in without a win, a run still going included. A holder carries the year it was set in (the year a run ended), null for an all-time count. A record nobody holds is left out. No paging |
-| Get a squad's year | `member` | `getSquadYear`, `GET /leagues/:id/history/squads/:squadId?year=` (#872): the squad's row of the championship year (place of N, points, points behind 1st, movement since before the latest counted contest, finish matrix row, and the year's counted and still-to-go contests) and its row of each cup of the season with that year (place of N, points, movement, trophy). Read through the same services as the Championship and Points race tabs, so the squad page and the league pages agree. `championship` is null for an inactive squad that placed in nothing. A squad of another league is 404 `SQUAD_NOT_FOUND` |
-| Get a squad's history | `member` | `getSquadHistory`, `GET /leagues/:id/history/squads/:squadId/years` (#872): the squad's medals all time over every contest it placed in, counted or not, shown as "All contests" (its 1sts, 2nds, 3rds and top tens, from `medalsOf`, #2022), its trophy shelf (`TrophyKind` `CHAMPIONSHIP` for a championship finished 1st to 3rd with points in a year that is over, `CUP` for a crowned cup's trophy, each with its `CupTrophy` place), and its year as `getSquadYear` reads it for every year the league has a championship or a cup season in, newest first. A squad of another league is 404 `SQUAD_NOT_FOUND` |
+| Get a team's year for its history page | `member` | `getSquadYearHistory`, `GET /leagues/:id/history/squads/:squadId/year?year=` (#872, #4122): the team's row of the championship year (place, points, points behind 1st, movement since before the latest counted contest, finish matrix row, and the year's counted and still-to-go contests), its row of each cup of the season with that year (place, points, movement, trophy), and its contests. Read through the same services as the Championship and Points race tabs, so the pages agree. `squadCount`, how many teams a place is out of, is a closed year's alone, saved with it; null while the year is open. The contests are the counted ones it placed in (`areCounted`); in a league without the championship nothing counts, so they are every final contest it entered. Each section names the feature that keeps it off (`lockedBy`), and holds nothing then. The championship `place` is null for an inactive team that placed in nothing. A closed year without `PAST_YEARS` is refused whole. A team of another league is 404 `SQUAD_NOT_FOUND` |
+| Get a team's history over every year | `member` | `getSquadAllTimeHistory`, `GET /leagues/:id/history/squads/:squadId/all-time` (#872, #1996, #4122), four sections, each with its `lockedBy`. The trophy case: its medals over every contest it placed in, counted or not, shown as "All contests" (1sts, 2nds, 3rds and top tens, from `medalsOf`, #2022), its trophies (`TrophyKind` `CHAMPIONSHIP` for a championship finished 1st to 3rd with points in a year that is over, `CUP` for a crowned cup's trophy, each with its `CupTrophy` place), and the perpetual trophy plates its name is on. Its recurring contests: by sports league, its place each Season the league ran them. The records it holds, outright or shared, with when it set each, ranked as `listRecords` ranks them. A line per year it placed in, newest first. A team of another league is 404 `SQUAD_NOT_FOUND` |
 
 **Hidden by plan (#948).** Each view above belongs to a `PlanFeature`, and its route answers 403 `PLAN_FEATURE_NOT_INCLUDED`, with the
 missing feature in `details.feature` (`PlanFeatureRefusalDetails`, #3557) and never a plan name, unless the league's plan has it:
 `CUP_STANDINGS` for the cup reads, `CHAMPIONSHIP` for the championship,
-`TROPHY_SHELF` for perpetual trophies and a squad's history, `ALL_TIME_SUMMARY`, `RECORD_BOOK`. A championship year the league has closed
+`TROPHY_SHELF` for perpetual trophies, `ALL_TIME_SUMMARY`, `RECORD_BOOK`. A championship year the league has closed
 (#2021) also needs `PAST_YEARS` (a cup's, by its own Season, #961), while a year still open after New Year (an NFL year before its
 Super Bowl) does not, and listing the years needs it outright. `CUP_SETTINGS` gates the
 championship settings write, and changing `hallOfLameVisible` there
-needs `RECORD_BOOK`. A squad's year stays open, with its championship row null and its cup rows
-empty when the plan lacks them; a year's final contests always stay open. Root admins are held to
+needs `RECORD_BOOK`. A team's two history reads answer on every plan, and each section names the feature
+it is locked by, the one the page it belongs to is locked by: `CHAMPIONSHIP`, `CUP_STANDINGS`,
+`TROPHY_SHELF` for the trophy case and recurring contests, `RECORD_BOOK`, and `PAST_YEARS` for the
+year lines and, whole, for a closed year; a year's final contests always stay open. Root admins are held to
 the league's plan too. Nothing is deleted or stops being written, so a higher plan shows it all
 again. The app shows a locked note in place of each view: commissioners get a link to change the
 plan, members are told only that it isn't turned on.
@@ -1579,17 +1581,17 @@ and skips a year with neither a champion nor such a cup.
 Below the tiles, the record book lists each record somebody holds, with its holders and the
 next best; it is left out until somebody holds one. The Hall of Lame follows in its own section,
 unless the commissioner hid it on Edit championships (League settings shows which).
-Each squad's page shows its year, above its owners on My team (how the viewer's own team is doing
-is that page's main job) and under them on another team's page: its
-championship place with the gap to 1st and its movement (opening the Championship tab), its own
-medal counts, its finish matrix row, whose counts narrow its contests below, its place in each cup
-on show (opening its points in that cup), and the counted contests it placed in. A year picker
-(`?year=`, the calendar's current year by default, #2021) moves it to another year. Under it sit the squad's trophy
-case (its contest 1sts, 2nds and 3rds all time, each trophy, opening where it was won, and each
-perpetual trophy plate its name is on), the
-records it holds (the record book's rows where it has the best value, with when it set each, read
-from `listRecords`; left out when it holds none) and an All years strip, one line per year it
-placed in, which opens that year on the page.
+A team's history is under Championships (#4122), at two addresses of its own that any member can
+open for any team. **One year** (`/league/:code/championships/:year/teams/:teamId`, the Teams tab,
+which opens on the viewer's own team) shows its championship place with the gap to 1st and its
+movement (opening the Championship tab), its medal counts, its finish matrix row, whose counts
+narrow its contests below (`?place=`), its place in each cup on show (opening its points in that
+cup), and its contests. **All time** (`/league/:code/history/teams/:teamId`, beside All years) shows
+its trophy case (contest 1sts, 2nds and 3rds, each trophy, opening where it was won, and each
+perpetual trophy plate its name is on), its recurring contests, the records it holds and a line per
+year it placed in, which opens that year. A team picker and, on the year, the Championships year
+picker change the address. My team and a team's own page show none of it: their "Trophies and
+history" row opens All time, and an old link to them with `?year=` lands on that year's page.
 
 ### Squares — `selections`
 

@@ -1,6 +1,6 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listSquadCountedContests, listSquadEnteredContests, listYearContests, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
+import {  getEvent, acceptInvitation, createContest, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadAllTimeHistory, getSquadLatestContests, getSquadYearHistory, listChampionshipProfiles, listSquadCountedContests, listSquadEnteredContests, listYearContests, listCups, listEventParticipants, listPerpetualTrophies, listRecords, openContest, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
@@ -14,9 +14,8 @@ import {
   LeagueResponseSchema,
   PerpetualTrophyListResponseSchema,
   RecordListResponseSchema,
-  SquadHistoryResponseSchema,
-  SquadRecurringContestsResponseSchema,
-  SquadYearResponseSchema,
+  SquadAllTimeHistoryResponseSchema,
+  SquadYearHistoryResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin, rootAdminUserId, inCurrentSeason, setEventSlotsStatus } from './builders';
 import { releaseRace } from './loaded-race';
@@ -433,13 +432,13 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     ]);
 
     // --- The member's squad page (#872): its 2099 championship row and cup row ---
-    const squadYear = async (forYear: number) => SquadYearResponseSchema.parse(expectDefined((await getSquadYear({
+    const squadYear = async (forYear: number) => SquadYearHistoryResponseSchema.parse(expectDefined((await getSquadYearHistory({
       client: member.client,
       path: { id: league.id, squadId: memberSquadId },
       query: { year: forYear },
-    })).data)).squadYear;
+    })).data)).squadYearHistory;
     const thisYear = await squadYear(year);
-    expect(thisYear.championship).toMatchObject({
+    expect(thisYear.championship.place).toMatchObject({
       name: `${year} Harriers Shield`,
       squadCount: 2,
       pointsBehindLeader: 0,
@@ -448,21 +447,26 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       // Standard: two 1sts and a 2nd. It is over, so no movement.
       standing: { squadId: memberSquadId, displayPosition: '1', points: 250, movement: null, played: 3 },
     });
-    expect(thisYear.cups.map((row) => [row.name, row.status, row.standing.displayPosition, row.squadCount, row.standing.points, row.standing.trophy])).toEqual([
+    expect(thisYear.cups.places.map((row) => [row.name, row.status, row.standing.displayPosition, row.squadCount, row.standing.points, row.standing.trophy])).toEqual([
       [`${SEASON} ${MAJORS} Season Cup`, CupStatus.CROWNED, '1', 2, 250, CupTrophy.CHAMPION],
     ]);
-    const history = SquadHistoryResponseSchema.parse(expectDefined((await getSquadHistory({
+    // Its three counted contests, each with its own finish.
+    expect(thisYear.contests.areCounted).toBe(true);
+    expect(thisYear.contests.results.map((row) => row.squadFinish?.place).sort((left, right) => Number(left) - Number(right))).toEqual([1, 1, 2]);
+    const history = SquadAllTimeHistoryResponseSchema.parse(expectDefined((await getSquadAllTimeHistory({
       client: member.client,
       path: { id: league.id, squadId: memberSquadId },
-    })).data)).squadHistory;
-    expect(history.years.map((row) => row.year)).toEqual([SEASON]);
-    expect(history.medals).toEqual({ firsts: 2, seconds: 1, thirds: 0, topTens: 3 });
+    })).data)).squadAllTimeHistory;
+    expect(history.years.placed.map((row) => [row.year, row.championship?.place.position, row.championship?.squadCount])).toEqual([[SEASON, 1, 2]]);
+    expect(history.trophyCase.medals).toEqual({ firsts: 2, seconds: 1, thirds: 0, topTens: 3 });
     // The year's championship and the crowned cup are both on the shelf.
-    expect(history.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
+    expect(history.trophyCase.trophies.map((row) => [row.kind, row.year, row.trophy, row.name])).toEqual([
       [TrophyKind.CHAMPIONSHIP, SEASON, CupTrophy.CHAMPION, `${SEASON} Harriers Shield`],
       [TrophyKind.CUP, SEASON, CupTrophy.CHAMPION, `${SEASON} ${MAJORS} Season Cup`],
     ]);
-    const unknownSquad = await getSquadYear({ throwOnError: false, client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
+    // The records it holds are the record book's rows it is a holder of.
+    expect(history.records.held.map((row) => row.type)).toEqual((await readRecords()).filter((row) => row.best.holders.some((holder) => holder.squad.squadId === memberSquadId)).map((row) => row.type));
+    const unknownSquad = await getSquadYearHistory({ throwOnError: false, client: member.client, path: { id: league.id, squadId: randomUUID() }, query: { year } });
     expect(unknownSquad.response?.status).toBe(404);
     expect(unknownSquad.error?.error.code).toBe('SQUAD_NOT_FOUND');
 
@@ -488,10 +492,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     ]]]);
 
     // --- The member's history in it (#1996): one row per Season, newest first, the first Season won ---
-    const recurring = SquadRecurringContestsResponseSchema.parse(expectDefined((await getSquadRecurringContests({
+    const recurring = SquadAllTimeHistoryResponseSchema.parse(expectDefined((await getSquadAllTimeHistory({
       client: member.client,
       path: { id: league.id, squadId: memberSquadId },
-    })).data)).sportLeagues;
+    })).data)).squadAllTimeHistory.recurringContests.sportLeagues;
     expect(recurring.map((row) => [row.sportLeagueId, row.recurringContests.map((contest) => contest.name)])).toEqual([
       [majors.sportLeagueId, [`Harbour Marathon ${RUN} ${tieredTemplate.name}`]],
     ]);
