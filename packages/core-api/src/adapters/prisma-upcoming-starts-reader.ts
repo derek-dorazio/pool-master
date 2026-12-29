@@ -56,7 +56,7 @@ const SLOT_SELECT = {
       name: true,
       slotKind: true,
       weekNumber: true,
-      sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } }, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } },
+      sportLeague: { select: { id: true, name: true, timeZone: true, sport: { select: { sport: true, urlSegment: true } }, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } },
       providerMappings: { select: { sportLeagueProviderMappingId: true, matchType: true } },
     },
   },
@@ -144,7 +144,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
       const selectedMappings = definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === eventsMappingId);
       return [{
         seasonSlotId: slot.id,
-        sportLeague: { id: definition.sportLeague.id, name: definition.sportLeague.name, sport: definition.sportLeague.sport.sport, sportUrlSegment: definition.sportLeague.sport.urlSegment },
+        sportLeague: { id: definition.sportLeague.id, name: definition.sportLeague.name, sport: definition.sportLeague.sport.sport, sportUrlSegment: definition.sportLeague.sport.urlSegment, timeZone: definition.sportLeague.timeZone },
         name: definition.name,
         slotKind: definition.slotKind,
         weekNumber: definition.weekNumber,

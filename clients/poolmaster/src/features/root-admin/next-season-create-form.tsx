@@ -21,7 +21,6 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { seasonReads } from '@/features/contests/use-sport-league-seasons';
-import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
 
 const nextSeasonSchema = z.object({
   name: formText().min(1, 'A name is required'),
@@ -77,7 +76,7 @@ export function NextSeasonCreateForm({ sportLeagueId, timeZone }: { sportLeagueI
       });
       return values.name;
     },
-    invalidates: [...seasonReads(sportLeagueId), ...sportLeagueReads(sportLeagueId)],
+    invalidates: seasonReads(sportLeagueId),
     onSuccess: (name) => showToast({ title: `Added Season ${name}`, tone: 'success' }),
     onError: (error) => logger.warn({ action: 'season.create.failed', err: error }, 'Next Season creation was rejected'),
   });

@@ -18,7 +18,7 @@ import type {
   SportLeagueParticipantOverviewListResponse,
   SportLeagueConferenceListResponse,
   SportLeaguePositionListResponse,
-  SportLeagueResponse,
+  SportLeagueSettingsResponse,
   SportLeagueSeasonListResponse,
   SportLeagueSeasonSlotResponse,
   SportLeagueStructureResponse,
@@ -53,6 +53,7 @@ import {
   mapSportLeagueSyncsToResponse,
   mapSyncProviderChangeToDto,
   mapSportLeagueToDto,
+  toSportLeagueSettingsDto,
   mapSeasonScheduleStateToDto,
   mapSeasonScheduleCompleteEntryToDto,
 } from '../../mappers';
@@ -212,12 +213,12 @@ export function buildSportLeagueHandlers(
       });
     },
 
-    getSportLeague: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
-      const sportLeague = await sportLeagues.getSportLeague(request.params.sportLeagueId);
+    getSportLeagueSettings: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
+      const sportLeague = await sportLeagues.getSportLeagueSettings(request.params.sportLeagueId);
       if (!sportLeague) {
         return sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${request.params.sportLeagueId} was not found.`);
       }
-      return { sportLeague: mapSportLeagueToDto(sportLeague) } satisfies SportLeagueResponse;
+      return { sportLeague: toSportLeagueSettingsDto(sportLeague) } satisfies SportLeagueSettingsResponse;
     },
 
     createTestSlot: async (request: FastifyRequest<SportLeagueParams & { Body: CreateTestSlotRequest }>, reply: FastifyReply) => {
@@ -237,7 +238,7 @@ export function buildSportLeagueHandlers(
 
     updateSportLeague: async (request: FastifyRequest<SportLeagueParams & { Body: UpdateSportLeagueRequest }>): Promise<UpdateSportLeagueResponse> => {
       const { sportLeague, lockProfileChange } = await sportLeagues.updateSportLeague(request.params.sportLeagueId, request.body);
-      return { sportLeague: mapSportLeagueToDto(sportLeague), lockProfileChange: lockProfileChange === null ? null : toLockProfileChangeConsequenceDto(lockProfileChange) };
+      return { sportLeague: toSportLeagueSettingsDto(sportLeague), lockProfileChange: lockProfileChange === null ? null : toLockProfileChangeConsequenceDto(lockProfileChange) };
     },
 
     selectSyncProviders: async (request: FastifyRequest<SportLeagueParams & { Body: SyncProvidersRequest }>): Promise<SyncProvidersResponse> => {

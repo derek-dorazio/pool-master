@@ -1,6 +1,6 @@
-import { getSportLeague, listPlatformScoringProfiles, updateSportLeague } from '@poolmaster/contract/sdk';
+import { getSportLeagueSettings, listPlatformScoringProfiles, updateSportLeague } from '@poolmaster/contract/sdk';
 import { Sport, SportStat } from '@poolmaster/shared/domain';
-import { PlatformScoringProfileListResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
+import { PlatformScoringProfileListResponseSchema, SportLeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { deleteTestSportLeagues } from '../support/test-slots';
@@ -32,7 +32,7 @@ describe('SDK Functional: scoring profiles and a sport league\'s pick of one', (
     sportLeagueIds.push(sportLeagueId);
 
     const named = await updateSportLeague({ throwOnError: false, client: c, path: { sportLeagueId }, body: { platformScoringProfileId: tripleThreat.id } });
-    const readBack = await getSportLeague({ client: c, path: { sportLeagueId } });
+    const readBack = await getSportLeagueSettings({ client: c, path: { sportLeagueId } });
     const cleared = await updateSportLeague({ client: c, path: { sportLeagueId }, body: { platformScoringProfileId: null } });
 
     expect(tripleThreat.weights).toEqual([
@@ -41,8 +41,8 @@ describe('SDK Functional: scoring profiles and a sport league\'s pick of one', (
       { stat: SportStat.ASSISTS, points: 1, perUnits: 1 },
     ]);
     expect(named.response?.status).toBe(200);
-    expect(expectMatchesSchema(SportLeagueResponseSchema, readBack.data).sportLeague.platformScoringProfileId).toBe(tripleThreat.id);
-    expect(expectMatchesSchema(SportLeagueResponseSchema, cleared.data).sportLeague.platformScoringProfileId).toBeNull();
+    expect(expectMatchesSchema(SportLeagueSettingsResponseSchema, readBack.data).sportLeague.platformScoringProfileId).toBe(tripleThreat.id);
+    expect(expectMatchesSchema(SportLeagueSettingsResponseSchema, cleared.data).sportLeague.platformScoringProfileId).toBeNull();
   });
 
   it('refuses the scoring profile list to a member who is not a root admin with 403 ROOT_ADMIN_ACCESS_REQUIRED', async () => {

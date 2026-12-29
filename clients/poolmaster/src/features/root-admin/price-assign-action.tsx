@@ -15,7 +15,6 @@ import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { valuationWriteKeys } from './use-sport-event';
-import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { usePricePreviewQuery } from './use-price-preview-query';
 import { usePlatformPricingProfilesQuery } from './use-profiles';
 import type { EventFieldEntry } from './event-field-patch';
@@ -77,8 +76,8 @@ export function PriceAssignAction({
   eventId,
   field,
   overview,
+  leaguePricingProfileId,
   seasonSlotId,
-  sportLeagueId,
 }: {
   /** The values the tournament was last priced with, and their profile, if any: the dialog starts from them. */
   current: SlotPricing | null;
@@ -88,16 +87,15 @@ export function PriceAssignAction({
   field: readonly EventFieldEntry[];
   /** The event's overview: the order the server decided for its field, which the dialog names. */
   overview: SportEventOverviewDto | undefined;
+  /** The pricing profile the event's sport league names, which the dialog starts on when the event was never priced; undefined until the page has read the league. */
+  leaguePricingProfileId: string | undefined;
   /** The Season slot whose set is priced (#2044). */
   seasonSlotId: string;
-  /** The event's sport league, whose pricing profile the dialog starts on when the event was never priced. */
-  sportLeagueId: string;
 }) {
   const activeParticipantCount = field.filter((entry) => (entry.status === SportEventParticipantStatus.ACTIVE)).length;
   const logger = getLogger().child({ feature: 'root-admin-event-field' });
   const pricingQuery = usePlatformPricingProfilesQuery();
   const profiles = pricingQuery.data ?? [];
-  const sportLeagueQuery = useSportLeagueQuery(sportLeagueId);
   const [open, setOpen] = useState(false);
   const [profileId, setProfileId] = useState('');
   const [draft, setDraft] = useState<PricingDraft | null>(null);
@@ -118,7 +116,7 @@ export function PriceAssignAction({
   function openDialog() {
     mutation.reset();
     // poolmaster-allow-list-lookup: the dialog's profile picker shows this whole list
-    const leagueProfile = profiles.find((profile) => profile.id === sportLeagueQuery.data?.platformPricingProfileId);
+    const leagueProfile = profiles.find((profile) => profile.id === leaguePricingProfileId);
     if (current) {
       // The profile the event was priced from (#2205), which a priced slot keeps (#2044).
       setProfileId(current.platformPricingProfileId);
@@ -151,7 +149,7 @@ export function PriceAssignAction({
     <>
       <Button
         data-testid="root-admin-tier-auto-prices"
-        disabled={disabled || !profiles.length || !sportLeagueQuery.data}
+        disabled={disabled || !profiles.length || leaguePricingProfileId === undefined}
         onClick={openDialog}
         size="sm"
         variant="secondary"

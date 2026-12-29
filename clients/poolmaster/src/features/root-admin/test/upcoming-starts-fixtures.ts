@@ -4,7 +4,7 @@ import type { UpcomingStartGame, UpcomingStartSlot } from '../upcoming-starts-ro
 export function upcomingSlot(overrides: Partial<UpcomingStartSlot> = {}): UpcomingStartSlot {
   return {
     seasonSlotId: 'slot-1',
-    sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
+    sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football', timeZone: 'America/New_York' },
     name: null,
     slotKind: 'WEEK',
     weekNumber: 15,

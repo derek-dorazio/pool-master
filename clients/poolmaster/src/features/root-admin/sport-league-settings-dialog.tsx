@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import type { SportLeagueDto } from '@/lib/api';
+import type { SportLeagueSettingsDto } from '@/lib/api';
 import {
   DetailEditModal,
   ErrorState,
@@ -19,12 +19,12 @@ import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
-import { useSportLeagueQuery } from './use-sport-league-overviews';
+import { useSportLeagueSettingsQuery } from './use-sport-league-settings';
 import { StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 import { useUpdateSportLeague } from './use-update-sport-league';
 
 /** The form's rules; the automatic release window's bounds are the API's (`autoReleaseDaysRange`). */
-function settingsSchemaFor({ min, max }: SportLeagueDto['autoReleaseDaysRange']) {
+function settingsSchemaFor({ min, max }: SportLeagueSettingsDto['autoReleaseDaysRange']) {
   return z.object({
     isActive: z.enum(['on', 'off']),
     /** Days before an event's next slot starts its automatic release begins; empty is off. */
@@ -43,7 +43,7 @@ function settingsSchemaFor({ min, max }: SportLeagueDto['autoReleaseDaysRange'])
 
 type SettingsValues = z.infer<ReturnType<typeof settingsSchemaFor>>;
 
-function valuesOf(sportLeague: SportLeagueDto): SettingsValues {
+function valuesOf(sportLeague: SportLeagueSettingsDto): SettingsValues {
   return {
     isActive: sportLeague.isActive ? 'on' : 'off',
     autoReleaseDays: sportLeague.autoReleaseDaysBeforeStart === null ? '' : String(sportLeague.autoReleaseDaysBeforeStart),
@@ -65,7 +65,7 @@ function autoReleaseText(days: number | null): string {
  * Only changed values are sent. Its syncs' providers are chosen on its Syncs card (#3288).
  */
 export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose: () => void; sportLeagueId: string }) {
-  const sportLeagueQuery = useSportLeagueQuery(sportLeagueId);
+  const sportLeagueQuery = useSportLeagueSettingsQuery(sportLeagueId);
   const testId = 'root-admin-sport-league-settings';
 
   if (sportLeagueQuery.data) {
@@ -90,7 +90,7 @@ export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose:
   );
 }
 
-function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; sportLeague: SportLeagueDto }) {
+function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; sportLeague: SportLeagueSettingsDto }) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
   const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();

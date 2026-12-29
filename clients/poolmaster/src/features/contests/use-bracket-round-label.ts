@@ -2,31 +2,11 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { roundLabels } from '@poolmaster/contract/display-strings';
 import type { RoundName } from '@poolmaster/contract';
-import type { QueryKey } from '@tanstack/react-query';
 import {
-  getSportLeagueOptions,
-  getSportLeagueQueryKey,
   listEventRoundsOptions,
   type SportEventRoundListResponse,
-  type SportLeagueResponse,
 } from '@/lib/api';
-import { readsOf, readWhenKnown } from '@/lib/api-reads';
-
-/** A sport league's own read, or with no `sportLeagueId` every one's: what a write to a sport league makes stale. */
-export function sportLeagueReads(sportLeagueId?: string): QueryKey[] {
-  return [readsOf(getSportLeagueQueryKey, sportLeagueId === undefined ? {} : { path: { sportLeagueId } })];
-}
-
-/** A sport league's shared read; an empty `sportLeagueId` reads nothing. */
-export function sportLeagueQueryOptions(sportLeagueId: string) {
-  return {
-    ...readWhenKnown(getSportLeagueOptions, sportLeagueId === '' ? null : { path: { sportLeagueId } }),
-    select: (answer: SportLeagueResponse) => answer.sportLeague,
-    retry: false,
-    // A league's reference data changes only when an admin edits it.
-    staleTime: 5 * 60_000,
-  };
-}
+import { readWhenKnown } from '@/lib/api-reads';
 
 /**
  * An event's rounds, each with the slot it is played in (#2006). One read, among the event's

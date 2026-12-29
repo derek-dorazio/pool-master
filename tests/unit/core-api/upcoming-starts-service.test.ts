@@ -18,7 +18,7 @@ const at = (offsetMs: number) => new Date(NOW.getTime() + offsetMs);
 
 const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotView => ({
   seasonSlotId: '00000000-0000-4000-8000-000000000001',
-  sportLeague: { id: '00000000-0000-4000-8000-000000000002', name: 'Tour', sport: Sport.GOLF, sportUrlSegment: 'golf' },
+  sportLeague: { id: '00000000-0000-4000-8000-000000000002', name: 'Tour', sport: Sport.GOLF, sportUrlSegment: 'golf', timeZone: 'America/New_York' },
   name: 'Open',
   slotKind: SlotKind.TOURNAMENT,
   weekNumber: null,

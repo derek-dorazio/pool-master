@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Sport, SportStat } from '@poolmaster/shared/domain';
-import { PlatformScoringProfileListResponseSchema, SportLeagueResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
+import { PlatformScoringProfileListResponseSchema, SportLeagueSettingsResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
@@ -102,8 +102,8 @@ describe('Contract verification (scoring profiles)', () => {
     const named = await patch(`/api/v1/sport-leagues/${sportLeagueId}`, rootAdmin, { platformScoringProfileId: profileId });
     const cleared = await patch(`/api/v1/sport-leagues/${sportLeagueId}`, rootAdmin, { platformScoringProfileId: null });
 
-    expect(SportLeagueResponseSchema.parse(named.json()).sportLeague.platformScoringProfileId).toBe(profileId);
-    expect(SportLeagueResponseSchema.parse(cleared.json()).sportLeague.platformScoringProfileId).toBeNull();
+    expect(SportLeagueSettingsResponseSchema.parse(named.json()).sportLeague.platformScoringProfileId).toBe(profileId);
+    expect(SportLeagueSettingsResponseSchema.parse(cleared.json()).sportLeague.platformScoringProfileId).toBeNull();
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).resolves.toMatchObject({ platformScoringProfileId: null });
   });
 
