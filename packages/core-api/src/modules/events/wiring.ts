@@ -376,7 +376,7 @@ export function createGameScoreWriterDeps(
   };
 }
 
-/** The event's games as every module asks about them (#3964). It alone reads a shape or a schedule from the match port; a result is `createGameResultsReader`'s, and other services hold the port only to write. */
+/** The event's games as every module asks about them (#3964). It alone reads a shape or a schedule from the match port; a result is `createGameResultsReader`'s. Other services hold the port to write, and the two result writers also read through it the results they compare. */
 export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'sportEventRoundMatchGames'>): EventGamesReader {
   return new EventGamesReader({ matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames });
 }
