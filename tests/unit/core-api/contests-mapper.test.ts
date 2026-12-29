@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ScoredContestEntryPickRow,
@@ -470,6 +470,8 @@ describe('contest entry mappers', () => {
 
   /** The entry as the entry list answers it. */
   const listRowOf = (entry: ContestEntrySummaryRow) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
+  /** Both slots locked, with no results to show. */
+  const nothingOpen = { refusals: new Map(['contest-slot-1', 'contest-slot-2'].map((id) => [id, SlotPicksRefusal.LOCKED])), shownSlotId: null, resultSlotIds: [] };
   const noPicks = { lineupValue: null, participants: [], spends: [] };
 
   it('maps a list row to the entry\'s id, its name and its team, and nothing else', () => {
@@ -477,17 +479,23 @@ describe('contest entry mappers', () => {
       .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
   });
 
-  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, each slot\'s status and whether its picks can still change, and the slot its page opens on', () => {
-    const editable = row.slots[1].contestSeasonSlotId;
-    const dto = toContestEntryDetail(row, noPicks, { editableSlotIds: new Set([editable]), shownSlotId: editable });
+  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, each slot\'s status and why its picks cannot change, the slot its page opens on and those it has results for', () => {
+    const [closed, editable] = row.slots.map((slot) => slot.contestSeasonSlotId);
+    const shown = { refusals: new Map([[closed, SlotPicksRefusal.LOCKED], [editable, null]]), shownSlotId: editable, resultSlotIds: [closed] };
+    const dto = toContestEntryDetail(row, noPicks, shown);
 
     expect(dto).toMatchObject(listRowOf(row));
     expect(dto.participants).toEqual([]);
     expect(dto.spends).toEqual([]);
     expect(dto.lineupValue).toBeNull();
     expect(dto.tiebreakerValue).toBeNull();
-    expect(dto.slots).toEqual(row.slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status, canEdit: contestSeasonSlotId === editable })));
+    expect(dto.slots).toEqual(row.slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status, editRefusal: contestSeasonSlotId === editable ? null : SlotPicksRefusal.LOCKED })));
     expect(dto.shownSlotId).toBe(editable);
+    expect(dto.resultSlotIds).toEqual([closed]);
+  });
+
+  it('refuses a detail with a slot nobody answered for, rather than calling it open', () => {
+    expect(() => toContestEntryDetail(row, noPicks, { refusals: new Map(), shownSlotId: null, resultSlotIds: [] })).toThrow('contest-slot-1');
   });
 
   it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
@@ -507,7 +515,7 @@ describe('contest entry mappers', () => {
         },
       ],
       spends: [{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }],
-    }, { editableSlotIds: new Set(), shownSlotId: null });
+    }, nothingOpen);
 
     expect(dto.tiebreakerValue).toBe(140);
     expect(dto.participants.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
@@ -519,7 +527,7 @@ describe('contest entry mappers', () => {
   });
 
   it('wraps an entry for its write and detail responses, and a list of rows with the two numbers beside it', () => {
-    const entry = toContestEntryDetail(row, noPicks, { editableSlotIds: new Set(), shownSlotId: null });
+    const entry = toContestEntryDetail(row, noPicks, nothingOpen);
     const listed = listRowOf(row);
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });

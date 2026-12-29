@@ -44,7 +44,7 @@ export interface SlotsTakingPicksDeps {
 /**
  * Which of the contest's named slots still take a change to an entry's picks by their games' locks,
  * by Season slot id. Called for a contest whose games lock one by one, by the entry's page
- * (`editableEntrySlots`) and the contest page (`isPickingOver`), with the slots nothing else has
+ * (`entrySlotRefusals`) and the contest page (`isPickingOver`), with the slots nothing else has
  * closed.
  *
  * One read of the slots with a game still to lock, and for a pick'em with one the contest's rules.

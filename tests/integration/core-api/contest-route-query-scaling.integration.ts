@@ -1717,6 +1717,52 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     expect(picksOf(own)).toHaveLength(3);
   });
 
+  it.each<[string, (entries: number) => Promise<{ contest: { id: string } }>, 'REFUSED' | 'NO_PICKS']>([
+    ['refuses the rest of a lineup', async (entries) => {
+      const roster = await seedRosterContest({ entries, events: 2 });
+      // Its first major is played and not settled: the fixture saves that settle's totals without its pick results.
+      await getPrisma().contestEntrySlotStanding.deleteMany({ where: { contestId: roster.contest.id } });
+      return roster;
+    }, 'REFUSED'],
+    ['refuses the rest of a bracket', seedBracketContest, 'REFUSED'],
+    ["answers the rest of a pick'em entry with no picks", (entries) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 'NO_PICKS'],
+  ])('answers with picks each slot the entry lists results for, and %s (#4153)', async (_state, seed, unlisted) => {
+    const { contest } = await seed(2);
+    const prisma = getPrisma();
+    const slotIds = await slotsOf(contest.id);
+    // The last slot, and its games, are still to lock.
+    const last = expectDefined((await prisma.sportEventSlot.findMany({ where: { seasonSlot: { contestSlots: { some: { id: expectDefined(slotIds.at(-1)) } } } }, select: { sportEventId: true } }))[0]);
+    const lock = { locksAt: new Date(Date.now() + DAY) };
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: last }, data: lock });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { ...last, locksAt: { not: null } }, data: lock });
+    const [entry, other] = await prisma.contestEntry.findMany({ where: { contestId: contest.id }, orderBy: { id: 'asc' }, include: { squad: { select: { createdBy: true } } } });
+    const readAs = async (userId: string) => {
+      const viewer = { headers: authHeaders(userId, `test-${userId}@integration.test`) };
+      const { entry: detail } = okBody(await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/entries/${expectDefined(entry).id}`, ...viewer }), ContestEntryDetailResponseSchema);
+      const answers = [];
+      for (const slotId of slotIds) {
+        const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entry).id}?contestSeasonSlotId=${slotId}`, ...viewer });
+        if (response.statusCode !== 200) {
+          expect(response.json()).toMatchObject({ error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' } });
+          answers.push('REFUSED');
+        } else {
+          const { picks } = openedRow(response);
+          answers.push((picks.kind === 'BRACKET' ? picks.games : picks.kind === 'SURVIVOR' ? [picks.pick] : picks.picks).length > 0 ? 'PICKS' : 'NO_PICKS');
+        }
+      }
+      return { listed: slotIds.map((slotId) => detail.resultSlotIds.includes(slotId)), answers };
+    };
+
+    const seen = await readAs(expectDefined(other).squad.createdBy);
+    const own = await readAs(expectDefined(entry).squad.createdBy);
+
+    expect(seen.listed.at(-1)).toBe(false);
+    expect(seen.answers).toEqual(seen.listed.map((listed) => (listed ? 'PICKS' : unlisted)));
+    // A lineup's and a bracket's own team waits as everyone does; a week's own team may read every week.
+    expect(own.answers).toEqual(own.listed.map((listed) => (listed ? 'PICKS' : unlisted)));
+    expect(own.listed.at(-1)).toBe(unlisted === 'NO_PICKS');
+  });
+
   it('refuses a squares contest, a slot the contest does not cover, and an entry of another contest, each with its own code', async () => {
     const squares = await seedSquaresContest(2);
     const pool = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });

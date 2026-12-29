@@ -1,7 +1,7 @@
 /**
  * #4110: one rule for "may this viewer still change this slot's picks", over HTTP against Postgres.
  * For each reason a pick save refuses, and for each state it accepts, the entry's slot row
- * (`canEdit`), the pick screen's own answer (`canEdit` or `acceptsPicks`) and the contest's
+ * (`editRefusal`, null when it accepts), the pick screen's own answer (`canEdit` or `acceptsPicks`) and the contest's
  * `isPickingOver` agree with what the save then does.
  */
 import {
@@ -184,7 +184,7 @@ async function seedGamePicks(state: GamePickState) {
       ? { picks: [], tiebreakerValue: 45 }
       : { picks: [{ sportEventRoundMatchId: lastGame.id, sportEventParticipantId: expectDefined(rowSideTeam(lastGame, HOME_SIDE)), confidence: null }] });
     return {
-      slot: expectDefined(detail.slots.find((slot) => slot.contestSeasonSlotId === slotId)).canEdit,
+      slot: expectDefined(detail.slots.find((slot) => slot.contestSeasonSlotId === slotId)).editRefusal === null,
       pickScreen: sheet.canEdit,
       save: saved.statusCode === 200 ? 'SAVED' : saved.json<{ error: { code: string } }>().error.code,
     };
@@ -271,7 +271,7 @@ describe('an entry\'s slot says its picks can change exactly when the roster pic
 
     expect(isPickingOver).toBe(startsInDays < 0 || drawn === true || status === ContestStatus.COMPLETED);
     expect({
-      slot: expectDefined(detail.slots[0]).canEdit,
+      slot: expectDefined(detail.slots[0]).editRefusal === null,
       pickScreen: room.acceptsPicks,
       save: saved.statusCode === 200 ? 'SAVED' : saved.json<{ error: { code: string } }>().error.code,
     }).toEqual(expected);

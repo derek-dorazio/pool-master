@@ -61,6 +61,7 @@ import type {
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
+  SlotPicksRefusal,
   LeaderboardKind,
   isActiveSquadMembership,
   isActiveMembership,
@@ -113,6 +114,7 @@ import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type ContestE
 import {
   toContestEntryDetail,
   type ContestEntryListView,
+  type EntrySlotsShown,
   toContestLeaderboardResponse,
   type ContestEntryEventResultRow,
   type ContestEntryStandingRow,
@@ -142,7 +144,7 @@ import { slotTiebreakerGame, weeklyTeamPicks } from '../scoring-families/head-to
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
-import { editableEntrySlots, entryPageSlot } from './entry-slot-edits';
+import { entryPageSlot, entryResultSlots, entrySlotRefusals } from './entry-slot-edits';
 import { slotsTakingPicks } from './slots-taking-picks';
 import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorSeasonPick, type SurvivorSeasonWeek } from './survivor-standings';
@@ -188,7 +190,6 @@ import {
   type EventTiming,
   isContestPickingOver,
   slotPicksClosed,
-  SlotPicksRefusal,
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';
@@ -644,9 +645,9 @@ export class ContestService {
   }
 
   /** The ids of the contest's events whose picks everyone may see as of now (#713). */
-  private async findRevealedEventIds(contest: ContestWithDraw): Promise<Set<string>> {
+  private async findRevealedEventIds(contest: ContestWithDraw, events: readonly SportEvent[]): Promise<Set<string>> {
     const now = this.now();
-    const windows = await this.findContestWindows(contest, await this.findContestEvents(contest));
+    const windows = await this.findContestWindows(contest, events);
     return new Set(windows.filter(({ window }) => areEventPicksRevealed(contest, window, now)).map(({ event }) => event.id));
   }
 
@@ -1042,13 +1043,15 @@ export class ContestService {
     // their own picks regardless of contest status.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
     const picks = await this.deps.picks.findByEntriesWithParticipant([row.id]);
-    const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest);
+    // A squares entry's own team has no slot to answer, so its events are not read.
+    const events = isOwner && context.contest.contestType === ContestType.SQUARES ? [] : await this.findContestEvents(context.contest);
+    const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest, events);
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
 
     const entry = toContestEntryDetail(
       { ...withContestSlotOrder(row, context.contest), picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
-      await this.entrySlotsShown(context.contest, row, isOwner),
+      await this.entrySlotsShown(context.contest, events, row, isOwner),
     );
 
     return { entry };
@@ -2396,15 +2399,19 @@ export class ContestService {
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
-      await this.entrySlotsShown(contest, row, true),
+      await this.entrySlotsShown(contest, await this.findContestEvents(contest), row, true),
     );
   }
 
-  /** Which of the entry's slots the viewer may still change, and the one its page opens on for them. */
-  private async entrySlotsShown(contest: ContestWithDraw, entry: ContestEntry, own: boolean): Promise<{ editableSlotIds: ReadonlySet<string>; shownSlotId: string | null }> {
+  /** What the viewer may do on each of the entry's slots, the one its page opens on for them, and those it has results for. `events` are the contest's. */
+  private async entrySlotsShown(contest: ContestWithDraw, events: readonly SportEvent[], entry: ContestEntry, own: boolean): Promise<EntrySlotsShown> {
     const now = this.now();
-    const editableSlotIds = await editableEntrySlots(this.deps, contest, entry, own, now);
-    return { editableSlotIds, shownSlotId: entryPageSlot(contest, editableSlotIds, now)?.contestSeasonSlotId ?? null };
+    const refusals = await entrySlotRefusals(this.deps, contest, events, entry, own, now);
+    return {
+      refusals,
+      shownSlotId: entryPageSlot(contest, refusals, now)?.contestSeasonSlotId ?? null,
+      resultSlotIds: entryResultSlots(contest, events, own, now),
+    };
   }
 
   /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */

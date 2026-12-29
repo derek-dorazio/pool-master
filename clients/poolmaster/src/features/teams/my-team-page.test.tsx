@@ -385,7 +385,7 @@ describe('My team › Your entries', () => {
     // In the API's order: Open, then Live.
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
-        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', canEdit: false }] }),
+        buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', editRefusal: 'LOCKED' as const }] }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 2' }),
       ])));
 
