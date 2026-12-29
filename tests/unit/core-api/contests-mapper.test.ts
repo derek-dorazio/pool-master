@@ -208,6 +208,8 @@ describe('toContestLeaderboardResponse', () => {
     // A stroke-play board is laid out as a field, read from its scoring family.
     expect(response.boardLayout).toBe(BoardLayout.FIELD);
     expect(ContestLeaderboardResponseSchema.parse(response).sport).toBe(Sport.GOLF);
+    // Its events, as the page's switcher, trophy and cancelled notice read them (#4095).
+    expect(response.events).toEqual([{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T11:40:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }]);
     // The contest's unplayed-round score and the field's round, for the footnote and the header.
     expect(response).toMatchObject({ unplayedRoundToParText: '+8', currentRound: { roundNumber: 2, isComplete: false } });
   });
@@ -216,7 +218,7 @@ describe('toContestLeaderboardResponse', () => {
     const response = toContestLeaderboardResponse({
       contestId: 'contest-1',
       contestStatus: ContestStatus.ACTIVE,
-      events: [],
+      events: [{ id: 'event-1', name: 'Kentucky Derby', weekName: null, startDate: new Date('2026-05-02T22:57:00.000Z'), status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
       sportEventId: 'event-1',
       sport: Sport.HORSE_RACING,
       ...sportPlay(Sport.HORSE_RACING),
