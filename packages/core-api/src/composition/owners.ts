@@ -34,6 +34,7 @@ import type {
   ProviderSyncFindingRepository,
   ProviderSyncRunRepository,
   ScopeLocks,
+  Owner,
   WeekPollReader,
   WeekPollWriter,
 } from '@poolmaster/shared/db';
@@ -73,7 +74,7 @@ import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
 import type { RepositoryClient } from '../core/repository-client';
 import type { AppDatabase } from '../core/unit-of-work';
-import type { ClientFor, Owner } from './model-owners';
+import type { ClientFor } from './model-owners';
 
 /** What the events owner is handed of other owners: their named writes its own writers call. */
 export interface EventsOwnerDeps {

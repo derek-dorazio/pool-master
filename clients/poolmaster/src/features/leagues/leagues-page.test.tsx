@@ -1,6 +1,6 @@
 import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -224,8 +224,6 @@ describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
         id: 'league-1',
         leagueCode: 'LEAGUE1',
         name: 'League One',
-        memberCount: 10,
-        activeContestCount: 2,
         createdAt: '2026-04-20T12:00:00.000Z',
       }),
     ])));
@@ -326,18 +324,15 @@ describe('Landing a signed-in user on a league', () => {
     expect(screen.queryByTestId('league-home-destination')).not.toBeInTheDocument();
   });
 
-  it('shows under each league on Welcome how many of its contests are open and when the first closes, as the leagues list answers them', async () => {
+  it('shows each league on Welcome by its name alone, with no member count and nothing about its contests', async () => {
     const office = buildLeague({ id: 'league-new', leagueCode: 'NEW1', name: 'Office Pool', createdAt: '2026-06-01T00:00:00.000Z' });
     const family = buildLeague({ id: 'league-old', leagueCode: 'OLD1', name: 'Family Pool', createdAt: '2026-04-01T00:00:00.000Z' });
-    mockApi.listLeagues.mockResolvedValue(apiSuccess({
-      ...listLeaguesData([family, office]),
-      openContests: [{ leagueId: 'league-new', openCount: 3, closesAt: '2099-05-01T17:00:00.000Z' }],
-    }));
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([family, office])));
 
     renderWelcomePage();
 
-    expect(await screen.findByTestId('welcome-league-NEW1')).toHaveTextContent(/3 open · closes .*2099/);
-    expect(within(screen.getByTestId('welcome-league-OLD1')).queryByTestId('league-open-contests')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('welcome-league-NEW1')).toHaveTextContent(/^Office Pool$/);
+    expect(screen.getByTestId('welcome-league-OLD1')).toHaveTextContent(/^Family Pool$/);
   });
 
   it('honours a remembered active league over the newest one', async () => {

@@ -1,6 +1,6 @@
 import { ContestType, type Contest } from '@poolmaster/shared/domain';
 import type { ContestEntryStandingResult, ContestEntryWithSquad } from '@poolmaster/shared/db';
-import { readFinalPlaces, readFinalStandings, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
+import { readFinalPlaces, readFinalStandings, type FinalPlacesReadDeps, type FinalStandingsReadDeps } from '../../../packages/core-api/src/modules/contests/final-standings';
 import { buildContest, buildContestConfiguration } from '../../factories';
 import { fakeContestConfigurationRepo } from '../../support/repo-fakes';
 
@@ -20,10 +20,10 @@ function standing(contestEntryId: string, position: number | null): ContestEntry
   };
 }
 
-function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWithSquad[], configurations = fakeContestConfigurationRepo()): FinalStandingsReadDeps {
+function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWithSquad[], configurations = fakeContestConfigurationRepo()): FinalStandingsReadDeps & FinalPlacesReadDeps {
   return {
     standings: { findByContest: async () => standings },
-    entries: { findByContestWithSquad: async () => entries },
+    entries: { findNamesByContest: async () => entries, findNamesByContestWithSquad: async () => entries },
     configurations,
   };
 }

@@ -35,6 +35,7 @@ import {
   type ContestEntryRoundMatchPredictionRepository,
   type ContestEntryPickRepository,
   type ContestEntryRepository,
+  type EntryToRemind,
   type ContestRepository,
   type ContestSquaresRepository,
   type LeagueRepository,
@@ -55,7 +56,6 @@ import {
   picksSlotBySlot,
   type ContestWithDraw,
   type ContestCoveredSlot,
-  type ContestEntry,
   survivorLivesOf,
   standingPicks,
   type ContestRoundCoverage,
@@ -141,7 +141,7 @@ export interface EntryReminderDeps {
   eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes' | 'slotSchedules'>;
   /** What a survivor season's settled weeks saved, for who is out (#4052). */
   slotStandings: SurvivorRecordsReadDeps['slotStandings'];
-  entries: Pick<ContestEntryRepository, 'findByContest'>;
+  entries: Pick<ContestEntryRepository, 'findToRemind'>;
   /** A roster draft's picks, for its progress. */
   picks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
@@ -319,7 +319,7 @@ export class EntryReminders {
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       summarizeContest(deps, contest),
-      this.deps.entries.findByContest(contest.id),
+      this.deps.entries.findToRemind(contest.id),
     ]);
     if (!league) return;
     if (!summary) {
@@ -365,13 +365,13 @@ export class EntryReminders {
   }
 
   /** The active members to remind, each once, with why they are told. */
-  private async recipients(deps: EntryReminderDeps, due: DueReminder, league: League, entries: ContestEntry[]): Promise<Recipient[]> {
+  private async recipients(deps: EntryReminderDeps, due: DueReminder, league: League, entries: EntryToRemind[]): Promise<Recipient[]> {
     const owners = await this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]);
     const ownersBySquad = new Map<string, string[]>();
     for (const owner of owners) {
       ownersBySquad.set(owner.squadId, [...(ownersBySquad.get(owner.squadId) ?? []), owner.userId]);
     }
-    const ownersOf = (entry: ContestEntry): string[] => ownersBySquad.get(entry.squadId) ?? [];
+    const ownersOf = (entry: EntryToRemind): string[] => ownersBySquad.get(entry.squadId) ?? [];
 
     switch (due.contest.contestType) {
       case ContestType.RANDOM_DRAW: {
@@ -410,14 +410,14 @@ export class EntryReminders {
     deps: EntryReminderDeps,
     due: DueReminder,
     league: League,
-    entries: ContestEntry[],
-    ownersOf: (entry: ContestEntry) => string[],
+    entries: EntryToRemind[],
+    ownersOf: (entry: EntryToRemind) => string[],
   ): Promise<Recipient[]> {
     const out = due.contest.contestType === ContestType.SURVIVOR
       ? await this.survivorEntriesOut(deps, due, entries)
       : new Set<string>();
     const submitted = new Set<string>();
-    const drafts = new Map<string, ContestEntry[]>();
+    const drafts = new Map<string, EntryToRemind[]>();
     for (const entry of entries.filter((candidate) => !out.has(candidate.id))) {
       const isSubmitted = contestEntrySlotStatus(entry, due.entrySlotId) === ContestEntryStatus.SUBMITTED;
       for (const userId of ownersOf(entry)) {
@@ -449,7 +449,7 @@ export class EntryReminders {
    * The survivor entries already out: their last life lost (#1754) to a loss, a tie, a week started
    * with no pick, or no team left. An entry that lost a life it stays in with is still reminded.
    */
-  private async survivorEntriesOut(deps: EntryReminderDeps, due: DueReminder, entries: ContestEntry[]): Promise<Set<string>> {
+  private async survivorEntriesOut(deps: EntryReminderDeps, due: DueReminder, entries: EntryToRemind[]): Promise<Set<string>> {
     const records = await loadSurvivorRecords(deps, due.contest, entries.map((entry) => entry.id), due.now, openWeekShapes(deps.eventGames));
     const lives = survivorLivesOf(due.rules);
     return new Set(entries
@@ -462,7 +462,7 @@ export class EntryReminders {
    * roster's picks of its size, or a pick'em week's or a bracket's picks of its games. A survivor
    * week is one pick, so it has none.
    */
-  private async draftProgress(deps: EntryReminderDeps, due: DueReminder, drafts: ContestEntry[]): Promise<Map<string, DraftProgress>> {
+  private async draftProgress(deps: EntryReminderDeps, due: DueReminder, drafts: EntryToRemind[]): Promise<Map<string, DraftProgress>> {
     const { rules, sportEvent } = due;
     if (drafts.length === 0 || rules === undefined) return new Map();
     const ids = drafts.map((entry) => entry.id);

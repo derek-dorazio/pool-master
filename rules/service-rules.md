@@ -442,7 +442,7 @@ into the contract.
 Rules:
 
 - A list answers a named DTO envelope, `{ entries: [...] }`, not a bare array. It is built by
-  `listResponse` (#4084) and carries **one list**, of Summary rows or of a one-shape entity's
+  `listResponse` (`packages/shared/dto/summary-detail.ts`) and carries **one list**, of Summary rows or of a one-shape entity's
   (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). An answer
   with several lists is a screen's answer, not a list route.
 - **A `total` is an aggregate like any other**, declared and approved as that section says, or

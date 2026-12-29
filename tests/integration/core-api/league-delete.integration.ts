@@ -35,7 +35,6 @@ function leagueService(): LeagueService {
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     pointsProfiles: integrationOwners().profiles.pointsProfiles,
     championshipProfiles: integrationOwners().profiles.championshipProfiles,
-    contests: integrationAdapters().contests,
   });
 }
 

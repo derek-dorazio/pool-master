@@ -91,8 +91,6 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
       description: 'Neighborhood commissioner league',
       status: LeagueStatus.ACTIVE,
       iconKey: 'TROPHY',
-      memberCount: 1,
-      activeContestCount: 0,
       createdAt: '2026-04-15T00:00:00.000Z',
     });
     createLeagueMock.mockResolvedValue(apiSuccess(createLeagueData(createdLeague)));
@@ -100,8 +98,8 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     const onCreated = vi.fn();
     const leaguesQueryFn = vi
       .fn<() => Promise<LeagueListCache>>()
-      .mockResolvedValueOnce({ leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false, openContests: [] })
-      .mockResolvedValue({ leagues: [createdLeague], memberships: [], commissionerLeagueIds: [createdLeague.id], offeredLeagueIds: [createdLeague.id], runningLeagueIds: [createdLeague.id], runsOnlyInactiveLeagues: false, openContests: [] });
+      .mockResolvedValueOnce({ leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false })
+      .mockResolvedValue({ leagues: [createdLeague], memberships: [], commissionerLeagueIds: [createdLeague.id], offeredLeagueIds: [createdLeague.id], runningLeagueIds: [createdLeague.id], runsOnlyInactiveLeagues: false });
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -150,8 +148,6 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
         description: 'Neighborhood commissioner league',
         status: LeagueStatus.ACTIVE,
         iconKey: 'TROPHY',
-        memberCount: 1,
-        activeContestCount: 0,
         createdAt: '2026-04-15T00:00:00.000Z',
       }),
     ]);

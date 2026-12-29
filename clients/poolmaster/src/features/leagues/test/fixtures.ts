@@ -20,8 +20,6 @@ type LeagueFixture = Pick<
   | 'description'
   | 'status'
   | 'iconKey'
-  | 'memberCount'
-  | 'activeContestCount'
   | 'createdAt'
   | 'cupName'
   | 'platformPointsProfileId'
@@ -133,8 +131,6 @@ const baseLeague: LeagueFixture = {
   description: 'A test league',
   status: LeagueStatus.ACTIVE,
   iconKey: LeagueIconKey.TROPHY,
-  memberCount: 2,
-  activeContestCount: 1,
   createdAt: '2026-04-15T00:00:00.000Z',
   cupName: 'Big Dawgs Cup',
   platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
@@ -310,7 +306,6 @@ export function listLeaguesData(
     commissionerLeagueIds: ids((league) => runs.has(league.id)),
     offeredLeagueIds: ids((league) => league.status === LeagueStatus.ACTIVE || runs.has(league.id)),
     runningLeagueIds: running,
-    openContests: [],
     runsOnlyInactiveLeagues: runs.size > 0 && running.length === 0,
   };
 }

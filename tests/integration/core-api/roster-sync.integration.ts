@@ -613,7 +613,7 @@ describe('the roster sync', () => {
     const event = await getPrisma().sportEvent.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Week 1', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2026-09-10T00:00:00.000Z'), endsAt: null, endsAtPrecision: null }])).startDate } });
 
     const mappings = await new PrismaSportLeagueParticipantProviderMappingRepository(getAppPrisma())
-      .findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['17']);
+      .findByExternalIdsOnEvent(event.id, ProviderCode.BALLDONTLIE, ['17']);
 
     expect(mappings.map((mapping) => mapping.participantId)).toEqual([chiefs.id]);
   });

@@ -131,15 +131,15 @@ describe('league event email settings handler', () => {
   const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueEventEmailSettingsService, { update, favoritesOf }),
     platinumEntitlements(),
-    { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) }, () => new Date(),
+    () => new Date(),
   );
   const handlerWith = (update: LeagueEventEmailSettingsService['update']) => handlersWith(update).updateLeagueEventEmailSettings;
   const request = () => stubRequest({ params: { id: 'league-1' }, body: {} });
 
-  it('answers a saved setting with the league and its counts', async () => {
+  it('answers a saved setting with the league', async () => {
     const reply = await callHandler(handlerWith(() => Promise.resolve(league)), request());
 
-    expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1', memberCount: 3, activeContestCount: 1 } } });
+    expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1' } } });
   });
 
   it('leaves a missing league, with its own 404 LEAGUE_NOT_FOUND, to the global error handler', async () => {

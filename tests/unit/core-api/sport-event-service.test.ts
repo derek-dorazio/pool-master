@@ -81,7 +81,7 @@ const noticeJobs = (store: InMemorySportEvents) => store.backgroundJobs.filter((
 
 function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChangedNotice, domainEvents?: RecordingDomainEvents, logger?: ReturnType<typeof fakeLogger>, seasons?: (store: InMemorySportEvents) => ReturnType<InMemorySportEvents['seasonRepo']>) {
   const store = new InMemorySportEvents();
-  const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
+  const reminderRechecks = jest.fn<ContestRepository['recheckRemindersOnEvent']>().mockResolvedValue(undefined);
   // Members were told of no move recently unless a test says so (#1735).
   const toldRecently = jest.fn(async (_sportEventIds: readonly string[]) => new Set<string>());
   const lastToldStarts = jest.fn(async (_sportEventIds: readonly string[]) => new Map<string, Date>());
@@ -125,12 +125,12 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
       matches: store.matchRepo(),
       ...store.gameReaders(),
       ...NO_PICKS_ON_EVENT,
-      contests: { recheckReminders: async () => undefined },
+      contests: { recheckRemindersOnEvent: async () => undefined },
     }),
     // No bracket seats in these tests: a game with no code is placed by date or left unplaced.
     seats: { matchHolders: async () => [] },
     lifecycle,
-    contests: { recheckReminders: reminderRechecks },
+    contests: { recheckRemindersOnEvent: reminderRechecks },
     rescheduleNotices: { toldRecently, lastToldStarts },
     domainEvents: domainEvents ?? testDomainEvents(),
     logger,
@@ -1729,7 +1729,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     expect(built.reminderRechecks).not.toHaveBeenCalled();
 
     await feedMovesStart(built, 1);
-    expect(built.reminderRechecks.mock.calls).toEqual([[{ sportEventId: built.eventId }, NOW]]);
+    expect(built.reminderRechecks.mock.calls).toEqual([[built.eventId, NOW]]);
   });
 
   it('leaves the round schedule alone when an admin edit does not change the start', async () => {

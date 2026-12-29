@@ -61,6 +61,7 @@ import { LeagueStatus,
   hasSportEventStarted,
   contestEntrySlotTiebreaker,
   ContestEntryStatus,
+  ACTIVE_LEAGUE_CONTEST_STATUSES,
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
@@ -84,6 +85,8 @@ import {
   rowOf,
   withCoverageOf,
   withDrawOf,
+  openWindowOf,
+  enteredContestOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -553,13 +556,13 @@ export class InMemoryContestWorld {
           events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0, fieldVersion: 0 })),
         }];
       }),
-      countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
-      findByLeague: async (leagueId, statuses) =>
-        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && statuses.includes(contest.status)).sort(newestFirst),
-      findByLeagues: async (leagueIds, statuses) =>
-        [...this.contests.values()].filter((contest) => leagueIds.includes(contest.leagueId) && statuses.includes(contest.status))
-          .sort(oldestFirst),
+      findOpenWindowsByLeague: async (leagueId) =>
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
+          .sort(newestFirst).map(openWindowOf),
+      findCurrentEnteredBySquad: async (squadId) =>
+        [...this.contests.values()].filter((contest) => ACTIVE_LEAGUE_CONTEST_STATUSES.includes(contest.status)
+          && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).map(enteredContestOf),
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
@@ -614,14 +617,8 @@ export class InMemoryContestWorld {
         const current = this.reminderChecks.get(contestId);
         if (current !== undefined && current !== null && current <= sweptAt) this.reminderChecks.set(contestId, at);
       },
-      recheckReminders: async (scope, at) => {
-        for (const contest of this.contests.values()) {
-          const named = 'sportEventId' in scope ? contest.sportEventIds.includes(scope.sportEventId) : true;
-          if (named && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)) {
-            this.reminderChecks.set(contest.id, at);
-          }
-        }
-      },
+      recheckRemindersOnEvent: async (sportEventId, at) => this.recheckOpenContests((contest) => contest.sportEventIds.includes(sportEventId), at),
+      recheckRemindersOfOpenContests: async (at) => this.recheckOpenContests(() => true, at),
       // The world records no draw rows, so none owes its receipts.
       findDrawReceiptsPendingIds: async () => [],
       findDrawReceiptsPendingOf: async () => null,
@@ -742,6 +739,28 @@ export class InMemoryContestWorld {
       && entry.id !== exceptId && entry.name.toLowerCase() === key);
   }
 
+  /** Has the reminder sweep look again at `at` at the open and live contests `named` picks. */
+  private recheckOpenContests(named: (contest: Contest) => boolean, at: Date): void {
+    for (const contest of this.contests.values()) {
+      if (named(contest) && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)) this.reminderChecks.set(contest.id, at);
+    }
+  }
+
+  /** The contest's entries as a board lists them. */
+  private entriesInOrder(contestId: string): ContestEntry[] {
+    return [...this.entries.values()].filter((entry) => entry.contestId === contestId).sort((left, right) => this.byEntryOrder(left, right));
+  }
+
+  /** The contest's entries that submitted the slot, as a board lists them. */
+  private submittedForSlot(contestId: string, contestSeasonSlotId: string): ContestEntry[] {
+    return this.entriesInOrder(contestId).filter((entry) => entry.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'));
+  }
+
+  /** The contest's entries that submitted any slot, as a board lists them. */
+  private submittedAnySlot(contestId: string): ContestEntry[] {
+    return this.entriesInOrder(contestId).filter((entry) => entry.slots.some((slot) => slot.status === 'SUBMITTED'));
+  }
+
   entryRepo(): ContestEntryRepository {
     return {
       findById: async (id) => this.entries.get(id) ?? null,
@@ -751,16 +770,28 @@ export class InMemoryContestWorld {
         return entry ? this.withSquad(entry) : null;
       },
       findByContest: async (contestId) =>
-        [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => this.withSquad(entry)),
-      findByContestWithSquad: async (contestId, options) =>
+        [...this.entries.values()].filter((entry) => entry.contestId === contestId),
+      findToRemind: async (contestId) =>
+        [...this.entries.values()].filter((entry) => entry.contestId === contestId)
+          .map(({ id, squadId, slots }) => ({ id, squadId, slots: slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status })) })),
+      findByContestWithSquad: async (contestId) => this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)),
+      findSubmittedForSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId).map((entry) => this.withSquad(entry)),
+      findToSettleSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId),
+      findToSettleWeeks: async (contestId) => this.submittedAnySlot(contestId),
+      findSubmittedWithSquad: async (contestId) => this.submittedAnySlot(contestId).map((entry) => this.withSquad(entry)),
+      findSubmittedByContestsWithSquad: async (contestIds) =>
+        [...contestIds].sort((left, right) => left.localeCompare(right)).flatMap((contestId) => this.submittedAnySlot(contestId)).map((entry) => this.withSquad(entry)),
+      findNamesByContest: async (contestId) =>
+        this.entriesInOrder(contestId).map(({ id, squadId, entryNumber, name }) => ({ id, squadId, entryNumber, name })),
+      findNamesByContestWithSquad: async (contestId) =>
+        this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)).map(({ id, squadId, entryNumber, name, squadName }) => ({ id, squadId, entryNumber, name, squadName })),
+      findSummariesListedTo: async (contestId, viewerSquadId) =>
         [...this.entries.values()]
-          .filter((entry) =>
-            entry.contestId === contestId
-            && (options?.submittedFor === undefined
-              || entry.slots.some((slot) =>
-                slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED')))
+          .filter((entry) => entry.contestId === contestId
+            && (entry.squadId === viewerSquadId || entry.slots.some((slot) => slot.status === 'SUBMITTED')))
           .sort((left, right) => this.byEntryOrder(left, right))
-          .map((entry) => this.withSquad(entry)),
+          .map((entry) => this.withSquad(entry))
+          .map(({ id, name, squadId, squadName }) => ({ id, name, squadId, squadName })),
       findEntrants: async (contestId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.slots.some((slot) => slot.status === 'SUBMITTED'))
@@ -881,15 +912,6 @@ export class InMemoryContestWorld {
       findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
         if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
         return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
-      },
-      countByEntries: async (entryIds) => {
-        const counts = new Map<string, number>();
-        for (const pick of this.picks.values()) {
-          if (entryIds.includes(pick.entryId)) {
-            counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);
-          }
-        }
-        return counts;
       },
       countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
         if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();

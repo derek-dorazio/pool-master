@@ -18,12 +18,6 @@ export const SUBMITTED_ENTRY_WHERE = {
   slots: { some: { status: ContestEntryStatus.SUBMITTED } },
 } as const satisfies Prisma.ContestEntryWhereInput;
 
-/** The rows a move is asked of: every row of these entries, or their rows for one slot. */
-export interface EntrySlotsToMove {
-  contestEntryIds: readonly string[];
-  contestSeasonSlotId?: string;
-}
-
 /** One entry's row for one slot, with what creating it needs. */
 export interface EntrySlotKey {
   contestEntryId: string;
@@ -40,35 +34,47 @@ export interface MovedEntrySlot {
 }
 
 /**
- * Moves every row asked of that is still in one of the move's `from` statuses, in one guarded
- * write, and answers the rows this call moved: a row another caller already moved is neither
- * moved nor answered. `submittedAt` is `at` for a move to SUBMITTED and cleared for one to DRAFT.
- * Cases:
- * - every-slot: every row of the entries asked of, as a draw submits entries that keep one row each
- * - one-slot: the entries' rows for one slot only, as a member's week is submitted or made a draft
+ * The one guarded write both moves make: the rows `slots` names that are still in one of the
+ * move's `from` statuses, answered as moved. A row another caller already moved is neither moved
+ * nor answered. `submittedAt` is `at` for a move to SUBMITTED and cleared for one to DRAFT.
  */
-export async function moveEntrySlotStatus(
+function moveSlotRows(
   tx: RepositoryTransactionClient,
-  slots: EntrySlotsToMove,
+  slots: Pick<Prisma.ContestEntrySlotWhereInput, 'contestEntryId' | 'contestSeasonSlotId'>,
   move: ContestEntryStatusMove,
   at: Date,
 ): Promise<MovedEntrySlot[]> {
-  if (slots.contestEntryIds.length === 0) return [];
   return tx.contestEntrySlot.updateManyAndReturn({
-    where: {
-      contestEntryId: { in: [...slots.contestEntryIds] },
-      ...(slots.contestSeasonSlotId !== undefined && { contestSeasonSlotId: slots.contestSeasonSlotId }),
-      status: { in: [...move.from] },
-    },
+    where: { ...slots, status: { in: [...move.from] } },
     data: { status: move.to, submittedAt: move.to === ContestEntryStatus.SUBMITTED ? at : null },
     select: { contestEntryId: true, contestSeasonSlotId: true, status: true, submittedAt: true },
   });
 }
 
 /**
- * `moveEntrySlotStatus` for one entry's row for one slot, which may not be written yet: an entry
- * with no row for the slot stands in the initial status, so a move from that status first writes
- * the row and then moves it. Answers the row as moved, or null when this call moved nothing.
+ * Moves every row these entries hold, on every slot: a draw or a deal submits all its entries at
+ * once, and each keeps one row. Answers the rows this call moved.
+ *
+ * Don't use for a member's own submit or a week made a draft again: `moveEntrySlotStatusOf` moves
+ * one entry's row for one slot and leaves its other weeks as they are.
+ */
+export async function moveEntrySlotStatus(
+  tx: RepositoryTransactionClient,
+  contestEntryIds: readonly string[],
+  move: ContestEntryStatusMove,
+  at: Date,
+): Promise<MovedEntrySlot[]> {
+  if (contestEntryIds.length === 0) return [];
+  return moveSlotRows(tx, { contestEntryId: { in: [...contestEntryIds] } }, move, at);
+}
+
+/**
+ * Moves one entry's row for one slot, as its owner submits a week or makes it a draft again. The
+ * row may not be written yet: an entry with no row for the slot stands in the initial status, so a
+ * move from that status first writes the row and then moves it. Answers the row as moved, or null
+ * when this call moved nothing.
+ *
+ * Don't use for a draw or a deal: `moveEntrySlotStatus` submits all their entries in one write.
  */
 export async function moveEntrySlotStatusOf(
   tx: RepositoryTransactionClient,
@@ -76,13 +82,13 @@ export async function moveEntrySlotStatusOf(
   move: ContestEntryStatusMove,
   at: Date,
 ): Promise<MovedEntrySlot | null> {
-  const asked = { contestEntryIds: [slot.contestEntryId], contestSeasonSlotId: slot.contestSeasonSlotId };
-  const moved = (await moveEntrySlotStatus(tx, asked, move, at)).at(0);
+  const asked = { contestEntryId: slot.contestEntryId, contestSeasonSlotId: slot.contestSeasonSlotId };
+  const moved = (await moveSlotRows(tx, asked, move, at)).at(0);
   if (moved !== undefined) return moved;
   if (!(move.from as readonly ContestEntryStatus[]).includes(CONTEST_ENTRY_INITIAL_STATUS)) return null;
   const { count } = await createEntrySlots(tx, [slot]);
   if (count === 0) return null;
-  return (await moveEntrySlotStatus(tx, asked, move, at)).at(0) ?? null;
+  return (await moveSlotRows(tx, asked, move, at)).at(0) ?? null;
 }
 
 /** An entry's row for a slot to create, with the tiebreaker a roster contest keeps on it. */

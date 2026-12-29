@@ -87,7 +87,7 @@ function primeMocks({ menu = menuFixture(), sportLeaguesPerYear = null }: { menu
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: {
-        id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', description: null, isActive: true, iconKey: 'TROPHY', memberCount: 2, activeContestCount: 0,
+        id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', description: null, isActive: true, iconKey: 'TROPHY',
         createdAt: '2026-04-15T00:00:00.000Z', planEntitlements: buildPlanEntitlements({ caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: sportLeaguesPerYear } }),
       },
       membership: { id: 'm-1', leagueId: 'league-1', userId: 'user-1', role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: '2026-04-15T00:00:00.000Z', createdAt: '2026-04-15T00:00:00.000Z', updatedAt: '2026-04-15T00:00:00.000Z' },

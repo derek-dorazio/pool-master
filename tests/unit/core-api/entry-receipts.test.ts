@@ -225,7 +225,7 @@ describe('EntryReceipts', () => {
 
   /** The drawn board with its contest's entries and its event's id, as SquaresService hands them over. */
   async function drawn(board: DrawnSquaresBoard, sent: EntryReceipts = receipts()): Promise<void> {
-    const entries = await world.entryRepo().findByContestWithSquad(board.contest.id);
+    const entries = await world.entryRepo().findNamesByContestWithSquad(board.contest.id);
     const sportEventId = expectDefined(world.contests.get(board.contest.id)?.sportEventIds[0], 'the contest\'s event');
     return sent.squaresDrawn({ board, entries, sportEventId });
   }

@@ -1,5 +1,5 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/contract';
+import { LeagueSetupStep } from '@poolmaster/contract';
 import { useState } from 'react';
 import type { LeagueSetupGuideStepDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
@@ -37,21 +37,6 @@ function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): 
     case LeagueSetupStep.CREATE_CONTEST:
       return { to: buildLeagueAdminContestCreatePath(leagueCode), body: displayString('page.setupGuide.contestBody'), action: displayString('page.setupGuide.contestAction') };
   }
-}
-
-/** What made a done step done, as the API named it: "3 members joined", "Join link ready". */
-function doneFact(step: LeagueSetupGuideStepDto): string | null {
-  if (!step.doneBy) return null;
-  if (step.doneBy === LeagueSetupStepDoneBy.MEMBERS_JOINED && step.count !== null) {
-    return displayString('page.setupGuide.membersJoined', { count: step.count });
-  }
-  if (step.doneBy === LeagueSetupStepDoneBy.EMAILS_INVITED && step.count !== null) {
-    return displayString('page.setupGuide.emailsInvited', { count: step.count });
-  }
-  if (step.doneBy === LeagueSetupStepDoneBy.FAVORITES_CHOSEN && step.count !== null) {
-    return displayString('page.setupGuide.favoritesChosen', { count: step.count });
-  }
-  return enumLabel('LeagueSetupStepDoneBy', step.doneBy);
 }
 
 /**
@@ -94,7 +79,7 @@ export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: str
                 key={step.step}
                 layout="action"
                 name={enumLabel('LeagueSetupStep', step.step)}
-                facts={step.isDone ? doneFact(step) : screen.body}
+                facts={step.doneBy ? enumLabel('LeagueSetupStepDoneBy', step.doneBy) : screen.body}
                 testId={`league-setup-step-${step.step}`}
               />
             );

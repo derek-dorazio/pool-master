@@ -80,7 +80,7 @@ describe('ContestService entries — entering a contest', () => {
     expect(stored[0]).toMatchObject({ entryNumber: 1, name: 'Birdie Brigade 1' });
     expect(stored[0].slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
     expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
-    expect(dto).toMatchObject({ id: stored[0].id, squadName: 'Birdie Brigade', picksCount: 0 });
+    expect(dto).toMatchObject({ id: stored[0].id, squad: { id: squad.id, name: 'Birdie Brigade' }, picksCount: 0, participants: [], spends: [] });
   });
 
   it.each([
@@ -271,7 +271,7 @@ describe('ContestService entries — leaving a contest', () => {
     const dto = await service.createEntry(contest.id, owner.id);
 
     const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
-    const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
+    const choices = async (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds, await service.findEventsForContests([contest]));
     const before = [(await choices([dto.id])).canWithdraw, (await choices([])).canWithdraw];
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const after = (await choices([dto.id])).canWithdraw;
@@ -283,7 +283,7 @@ describe('ContestService entries — leaving a contest', () => {
   it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started (#2881)', async () => {
     const { world, owner, contest, service } = setup();
     const counts = { allEntryCounts: new Map([[contest.id, 0]]), entryCaps: new Map([[contest.id, null]]) };
-    const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [])).entriesOpen;
+    const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [], await service.findEventsForContests([contest]))).entriesOpen;
 
     const whileOpen = await entriesOpen();
     world.contests.set(contest.id, { ...contest, leagueStatus: LeagueStatus.INACTIVE });
@@ -300,7 +300,7 @@ describe('ContestService entries — leaving a contest', () => {
     const dto = await service.createEntry(contest.id, owner.id);
 
     const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
-    const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
+    const choices = async (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds, await service.findEventsForContests([contest]));
     const before = [(await choices([dto.id])).canEditPicks, (await choices([])).canEditPicks];
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const after = (await choices([dto.id])).canEditPicks;
@@ -565,7 +565,7 @@ describe('ContestService entries — reads', () => {
     expect(asRival.entries.map((entry) => entry.id)).toEqual([theirDraft.id]);
   });
 
-  it('lists the reader\'s own entries first, with picks shown only for their own while the contest is open', async () => {
+  it('lists the reader\'s own entries first, each as its id, its name and its team and nothing it holds', async () => {
     const { world, owner, rival, contest, service } = setup();
     const event = withUpcomingEvent(world, contest);
     const theirs = await service.createEntry(contest.id, rival.id);
@@ -576,13 +576,13 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, owner.id);
 
-    expect(result.entries.map((entry) => entry.id)).toEqual([mine.id, theirs.id]);
-    expect(result.entries[0].participants).toHaveLength(1);
-    expect(result.entries[1].participants ?? []).toEqual([]);
-    expect(result.entries[1].picksCount).toBe(1);
+    expect(result.entries).toEqual([
+      { id: mine.id, name: mine.name, squad: mine.squad },
+      { id: theirs.id, name: theirs.name, squad: theirs.squad },
+    ]);
   });
 
-  it('reveals every entry\'s picks once the contest is underway and its event has started', async () => {
+  it('lists names alone once the contest is underway too: revealed picks are the leaderboard\'s and the one-entry read\'s', async () => {
     const { world, owner, rival, contest, service } = setup();
     const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
     world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([event.id]) });
@@ -593,8 +593,10 @@ describe('ContestService entries — reads', () => {
     world.contests.set(contest.id, { ...contest, ...world.coverageOfEvents([event.id]), status: ContestStatus.ACTIVE });
 
     const result = await service.listEntries(contest.id, owner.id);
+    const detail = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
-    expect(result.entries[0].participants?.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squad: theirs.squad }]);
+    expect(detail.entry.participants.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
   it('shows a member with no team every submitted entry as someone else\'s', async () => {
@@ -606,9 +608,7 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, commissioner.id);
 
-    expect(result.entries).toHaveLength(1);
-    expect(result.entries[0].participants ?? []).toEqual([]);
-    expect(result.entries[0].picksCount).toBe(1);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squad: theirs.squad }]);
   });
 
   it('hides another squad\'s picks in entry detail while open and shows the owner their own', async () => {
@@ -620,7 +620,7 @@ describe('ContestService entries — reads', () => {
     const asOther = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
     expect(asOwner.entry.participants).toHaveLength(1);
-    expect(asOther.entry.participants ?? []).toEqual([]);
+    expect(asOther.entry.participants).toEqual([]);
   });
 
   it('answers ContestEntryNotFoundError for an entry that belongs to another contest', async () => {
@@ -676,14 +676,20 @@ describe('ContestService.findCanEnter — whether the viewer can start an entry'
   it('lets a team owner start an entry while the open contest holds fewer entries than its cap, and not once it is full', async () => {
     const { owner, contest, service } = setup();
 
-    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 9, 10))).toEqual(new Map([[contest.id, true]]));
-    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 10, 10))).toEqual(new Map([[contest.id, false]]));
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 9, 10), [contest])).toEqual(new Map([[contest.id, true]]));
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 10, 10), [contest])).toEqual(new Map([[contest.id, false]]));
+  });
+
+  it('lets nobody start an entry in a contest that no longer takes entries, however much room it has', async () => {
+    const { owner, contest, service } = setup();
+
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 0, 10), [])).toEqual(new Map([[contest.id, false]]));
   });
 
   it('lets nobody start an entry when no user is signed in', async () => {
     const { contest, service } = setup();
 
-    expect(await service.findCanEnter([contest], undefined, counts(contest.id, 0, null))).toEqual(new Map([[contest.id, false]]));
+    expect(await service.findCanEnter([contest], undefined, counts(contest.id, 0, null), [contest])).toEqual(new Map([[contest.id, false]]));
   });
 });
 
@@ -739,8 +745,7 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
     const { entries } = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
 
     expect(entries.map((entry) => entry.id).sort()).toEqual([mineOpen.id, mineLive.id].sort());
-    expect(entries.find((entry) => entry.id === mineOpen.id)).toMatchObject({ contestId: contest.id, squadName: 'Birdie Brigade', picksCount: 1 });
-    expect(entries.every((entry) => entry.participants === undefined)).toBe(true);
+    expect(entries.find((entry) => entry.id === mineOpen.id)).toMatchObject({ contestId: contest.id, name: mineOpen.name });
     expect(await service.listMyLeagueEntries(league.id, commissioner.id)).toEqual({ contests: [] });
   });
 

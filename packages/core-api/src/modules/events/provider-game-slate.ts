@@ -225,7 +225,7 @@ export interface ProviderGameSlateDeps {
   /** The Game write: a later game of a series, a provider id, a kickoff. */
   games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
-  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
   /** A postseason event's Season seats (#2182), which its bracket is built from. */
   seats: Pick<BracketSeatService, 'seatedBracket' | 'followLoadedBracket' | 'isSeatsFed'>;
   bracket: Pick<SportEventBracketService, 'loadBracket' | 'addRoundMatches' | 'updateMatch' | 'carrySpread' | 'proposeOpenRound' | 'setRoundMatchups'>;
@@ -746,7 +746,7 @@ export class ProviderGameSlateService {
   private async fieldRows(event: BracketSyncTarget, input: Pick<PairedSlateInput, 'providerCode' | 'games'>, seatsFed: boolean): Promise<FieldRows | null> {
     const teamIds = [...new Set(input.games.flatMap((game) => [game.teams.homeExternalId, game.teams.awayExternalId]))];
     const [mappings, field] = await Promise.all([
-      this.deps.mappings.findByProviderExternalIds(input.providerCode, { sportEventId: event.id }, teamIds),
+      this.deps.mappings.findByExternalIdsOnEvent(event.id, input.providerCode, teamIds),
       this.deps.field.findBySportEvent(event.id),
     ]);
     const participantByTeam = new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));

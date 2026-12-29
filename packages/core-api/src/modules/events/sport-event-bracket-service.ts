@@ -270,7 +270,7 @@ export interface SportEventBracketServiceDeps {
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   /** A game's new time can move its contests' entry reminders (#1170). */
-  contests: Pick<ContestRepository, 'recheckReminders'>;
+  contests: Pick<ContestRepository, 'recheckRemindersOnEvent'>;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** A bracket write's new results version (#3113). */
@@ -515,7 +515,7 @@ export class SportEventBracketService {
     await this.resultsChanged(sportEventId);
     // A squares grid closes at its game's start (#1170).
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {
-      await this.deps.contests.recheckReminders({ sportEventId }, this.deps.now());
+      await this.deps.contests.recheckRemindersOnEvent(sportEventId, this.deps.now());
     }
     this.deps.logger?.info({ sportEventId, ...matchPlaceOf(match) }, 'Updated bracket match');
   }

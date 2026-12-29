@@ -278,7 +278,6 @@ describe('league membership cache: deleting a league', () => {
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       pointsProfiles: integrationOwners().profiles.pointsProfiles,
       championshipProfiles: integrationOwners().profiles.championshipProfiles,
-      contests: integrationAdapters().contests,
     });
 
     await request(() => asWriteRoute(() => service.deleteInactiveLeague(league.id, league.leagueCode)));
