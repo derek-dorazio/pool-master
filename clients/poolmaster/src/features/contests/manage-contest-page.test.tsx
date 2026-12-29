@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
+import type { ContestDetailDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
 import { SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -127,7 +127,7 @@ function primeMocks({
   features?: PlanFeature[];
   expansion?: ContestExpansionResponse;
   isRootAdmin?: boolean;
-  contest?: ContestDto;
+  contest?: ContestDetailDto;
   event?: SportEventDto;
   managedContest?: ContestManagementDetailDto;
 } = {}) {
@@ -1093,7 +1093,7 @@ function basketballEvent(overrides: Partial<SportEventDto> = {}) {
   return buildSportEvent({ sport: 'BASKETBALL', name: 'March Madness', venue: null, roundCount: 6, tierCount: 4, ...overrides });
 }
 
-function bracketContest(overrides: Partial<ContestDto> = {}) {
+function bracketContest(overrides: Partial<ContestDetailDto> = {}) {
   return buildContest({
     name: 'March Madness Bracket',
     sport: 'BASKETBALL',

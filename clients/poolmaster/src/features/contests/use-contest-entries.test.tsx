@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { buildContestEntry } from './test/contest-admin-fixtures';
 import { myContestEntriesOf, useContestEntriesQuery, useMyContestEntries } from './use-contest-entries';
 import { listContestEntriesQueryKey } from '@/lib/api';
 
@@ -70,25 +69,20 @@ describe('useMyContestEntries', () => {
     return renderHook(() => useMyContestEntries('league-1', true), { wrapper });
   }
 
-  it('hands the screens each contest\'s entries, places and best place as the API answers them, ranking nothing itself', async () => {
-    const a1 = buildContestEntry({ id: 'a-1', contestId: 'contest-a' });
-    const a2 = buildContestEntry({ id: 'a-2', contestId: 'contest-a' });
-    const b1 = buildContestEntry({ id: 'b-1', contestId: 'contest-b' });
+  it('hands the screens the API\'s rows as answered, each contest\'s picked out by its id, ranking nothing itself', async () => {
     const a1Place = { entryId: 'a-1', position: 7, tied: false, displayPosition: '7', isOut: false };
     const a2Place = { entryId: 'a-2', position: 3, tied: true, displayPosition: 'T3', isOut: false };
-    const contests = [
-      // The API's best place is handed on as given, even where it is not the lowest position here.
-      { contestId: 'contest-a', entries: [{ entry: a1, place: a1Place }, { entry: a2, place: a2Place }], bestPlace: a1Place },
-      { contestId: 'contest-b', entries: [{ entry: b1, place: null }], bestPlace: null },
-    ];
-    listMyContestEntriesMock.mockResolvedValue({ data: { contests } });
+    const row = (id: string, contestId: string, place: typeof a1Place | null, isContestBest: boolean) => ({ id, name: id, contestId, status: 'SUBMITTED' as const, openPickSlot: null, canAddEntry: false, place, isContestBest });
+    // The API's best entry is handed on as marked, even where it is not the lowest position here.
+    const entries = [row('a-1', 'contest-a', a1Place, true), row('a-2', 'contest-a', a2Place, false), row('b-1', 'contest-b', null, false)];
+    listMyContestEntriesMock.mockResolvedValue({ data: { entries } });
 
     const { result } = renderMine();
 
     await waitFor(() => expect(result.current.state).toBe('ready'));
-    expect(result.current.contests).toEqual(contests);
-    expect(myContestEntriesOf(result.current.contests, 'contest-a')?.bestPlace).toEqual(a1Place);
-    expect(myContestEntriesOf(result.current.contests, 'contest-c')).toBeUndefined();
+    expect(result.current.entries).toEqual(entries);
+    expect(myContestEntriesOf(result.current.entries, 'contest-a').map((entry) => [entry.id, entry.isContestBest])).toEqual([['a-1', true], ['a-2', false]]);
+    expect(myContestEntriesOf(result.current.entries, 'contest-c')).toEqual([]);
   });
 
   it('has no entries before they are read', () => {
@@ -97,6 +91,6 @@ describe('useMyContestEntries', () => {
     const { result } = renderMine();
 
     expect(result.current.state).toBe('loading');
-    expect(result.current.contests).toEqual([]);
+    expect(result.current.entries).toEqual([]);
   });
 });

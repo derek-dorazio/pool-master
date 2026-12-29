@@ -1,7 +1,7 @@
-import { withCoverage } from './covered-slots';
+import { buildContest } from './contest-admin-fixtures';
 import { SlotKind } from '@poolmaster/contract';
 import type {
-  ContestDto,
+  ContestDetailDto,
   LeagueContextResponse,
   SportEventRoundMatchGameDto,
   SquaresBoardResponse,
@@ -13,20 +13,17 @@ import { roundSlot } from './round-slots';
 export const SQUARES_KICKOFF = '2099-02-07T23:30:00.000Z';
 
 /** A squares contest on the Super Bowl, open for claims. */
-export function squaresContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
-  return withCoverage({
-    membersPick: true,
-    picksPlayers: false,
+export function squaresContestFixture(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
+  return buildContest({
     id: 'contest-1',
     leagueId: 'league-1',
-    entriesPerContest: null,
     sport: 'FOOTBALL',
     name: 'Super Bowl Squares',
     status: 'OPEN',
     contestFormat: 'SQUARES',
     contestType: 'SQUARES',
     myEntryIds: ['entry-1'],
-    sportEvents: [{ sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
+    sportEvents: [{ tierSetSeasonSlotId: null, sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,
   });
 }

@@ -422,7 +422,7 @@ describe('Squares contest leaderboard', () => {
   });
 
   it('marks no box as the viewer\'s own when the contest names no entries of theirs', async () => {
-    primeMocks({ contest: squaresContestFixture({ status: 'ACTIVE', myEntryIds: undefined }), board: squaresBoardFixture({ contestStatus: 'ACTIVE', claimsOpen: false, drawOpen: false }) });
+    primeMocks({ contest: squaresContestFixture({ status: 'ACTIVE', myEntryIds: [] }), board: squaresBoardFixture({ contestStatus: 'ACTIVE', claimsOpen: false, drawOpen: false }) });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
 
     await screen.findByTestId('squares-grid');

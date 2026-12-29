@@ -16,7 +16,7 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * gives them), then Open. A member then joins by the league's link and enters each one through
  * its own screen: picks and submits, joins the draw, or claims a box.
  *
- * The rows come from the contract, not a hand list: the contest types `ContestDto` declares, and
+ * The rows come from the contract, not a hand list: the contest types `ContestDetailDto` declares, and
  * the API must serve every one of them on this stack. The Clutch Card is offered only by a league
  * with a player-stats provider (#2030): the loader gives a league whose test data file has a test
  * data roster its roster and box scores through the test data provider (#3225), so its contest is

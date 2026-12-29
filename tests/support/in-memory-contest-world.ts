@@ -60,7 +60,7 @@ import { LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
   contestEntrySlotTiebreaker,
-  ContestEntryStatus,
+  type ContestEntryStatus,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   ContestStatus,
   LeagueMembershipStatus,
@@ -88,7 +88,6 @@ import {
   withDrawOf,
   statusSourceOf,
   openWindowOf,
-  enteredContestOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -336,6 +335,9 @@ export class InMemoryContestWorld {
       contestType: ContestType.TIERED,
       sport: Sport.GOLF,
       sportUrlSegment: sportRowKeys(Sport.GOLF).urlSegment,
+      seasonName: '2026',
+      sportLeagueName: 'PGA Tour',
+      coverageMode: null,
       drawnAt: undefined,
       squaresGame: undefined,
       createdAt: T0,
@@ -374,6 +376,9 @@ export class InMemoryContestWorld {
       ...overrides,
     };
     this.configurations.set(configuration.id, configuration);
+    // A contest's coverage mode is its configuration's template's, as the contest reads join it.
+    const contest = this.contests.get(contestId);
+    if (contest !== undefined) this.contests.set(contestId, { ...contest, coverageMode: configuration.coverageMode });
     return configuration;
   }
 
@@ -538,7 +543,7 @@ export class InMemoryContestWorld {
       findWithSportById: async (id) => {
         const contest = this.contests.get(id);
         const withDraw = withDrawOf(contest ?? null);
-        return contest === undefined || withDraw === null ? null : { ...withDraw, sport: contest.sport, sportUrlSegment: contest.sportUrlSegment };
+        return contest === undefined || withDraw === null ? null : { ...withDraw, sport: contest.sport, sportUrlSegment: contest.sportUrlSegment, seasonName: contest.seasonName, sportLeagueName: contest.sportLeagueName, coverageMode: contest.coverageMode };
       },
       findRowsByIds: async (ids) => ids.flatMap((id) => rowOf(this.contests.get(id) ?? null) ?? []),
       findWithDrawByIds: async (ids) => ids.flatMap((id) => withDrawOf(this.contests.get(id) ?? null) ?? []),
@@ -571,7 +576,7 @@ export class InMemoryContestWorld {
           .sort(newestFirst).map(openWindowOf),
       findCurrentEnteredBySquad: async (squadId) =>
         [...this.contests.values()].filter((contest) => ACTIVE_LEAGUE_CONTEST_STATUSES.includes(contest.status)
-          && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).map(enteredContestOf),
+          && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).flatMap((contest) => withDrawOf(contest) ?? []),
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
@@ -839,9 +844,6 @@ export class InMemoryContestWorld {
           .map((entry) => this.withSquad(entry)),
       countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
       countByContests: unexercised('ContestEntryRepository.countByContests'),
-      countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
-        [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
-          && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
       // A lock: one process has no other writer to wait for.
       lockLeagueAndEnteredTeams: async () => true,
       create: async (input, limits) => {

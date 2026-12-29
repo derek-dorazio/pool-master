@@ -1,6 +1,6 @@
 import { ContestEntryStatus, ContestFormat, ContestType, LeaderboardKind, PickOutcome } from '@poolmaster/contract';
 import { displayString, eventNameLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import type { ContestDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ErrorState, LinkButton, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
 import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/errors';
@@ -45,7 +45,7 @@ function typeStats({ standing, totalText }: ContestEntryStandingDetailDto): Stat
 }
 
 /** The shown slot's own place and total, in a contest of several weeks or events; none for one, whose they are the contest's. */
-function slotStats(contest: ContestDto, slot: ContestCoveredSlot, { slotResult }: ContestEntryStandingDetailDto): StatStripItem[] {
+function slotStats(contest: ContestDetailDto, slot: ContestCoveredSlot, { slotResult }: ContestEntryStandingDetailDto): StatStripItem[] {
   if (slotResult === null || contest.sportEvents.length < 2) return [];
   const event = eventOfSlot(contest, slot);
   const label = contest.contestFormat === ContestFormat.ROSTER && event ? eventNameLabel(event) : slotLabel(slot);
@@ -54,7 +54,7 @@ function slotStats(contest: ContestDto, slot: ContestCoveredSlot, { slotResult }
 }
 
 function EntryStanding({ contest, isMine, isMissedWeek, slot, standing }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   isMine: boolean;
   /** A pick'em week that closed before the entry submitted it. */
   isMissedWeek: boolean;
@@ -101,13 +101,13 @@ function StandingPending({ contestId, error, onRetry }: { contestId: string; err
 
 /** Where the entry stands in the contest and in the shown slot, then its picks there, from the one read that opens any leaderboard row. */
 export function EntryResultStandingSection({ contest, entry, isMine, slot }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   entry: ContestEntryDetailDto;
   isMine: boolean;
   slot: ContestCoveredSlot;
 }) {
   const { data, error, refetch } = useContestEntryStandingQuery({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: slot.contestSeasonSlotId });
   if (!data) return <StandingPending contestId={contest.id} error={error} onRetry={() => void refetch()} />;
-  const isMissedWeek = contest.contestType === ContestType.PICK_EM && slot.isRevealed === true && entrySlotStatus(entry, slot) === ContestEntryStatus.DRAFT;
+  const isMissedWeek = contest.contestType === ContestType.PICK_EM && slot.isRevealed && entrySlotStatus(entry, slot) === ContestEntryStatus.DRAFT;
   return <EntryStanding contest={contest} isMine={isMine} isMissedWeek={isMissedWeek} slot={slot} standing={data} />;
 }

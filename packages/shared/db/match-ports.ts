@@ -281,14 +281,6 @@ export interface GameTimes extends GameLock {
   startsAt: Date | null;
 }
 
-/** How far one event's play of one Season slot has got (#4064). */
-export interface SlotGamesPlayed extends EventSeasonSlot {
-  /** Its head-to-head matches, cancelled ones left out. */
-  games: number;
-  /** Those of them with a result. */
-  played: number;
-}
-
 /**
  * A match postponed, or with a Game now played elsewhere (#4064), and what says whether its picks
  * are void (`gamePickVoidReasonOf`): its status and where each of its Games moved.
@@ -312,20 +304,9 @@ export interface SportEventRoundMatchRepository {
    * row per event that has any, a golf round's or a race's FIELD match not counted. For the event
    * games reader's `gameCounts` (what an email says of an event). One statement however many events.
    *
-   * Don't use for: the matches themselves (use `findShapesInSeasonSlots` for named slots);
-   * games played of a slot's (use `countPlayedInSeasonSlots`).
+   * Don't use for: the matches themselves (use `findShapesInSeasonSlots` for named slots).
    */
   countBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchCount[]>;
-  /**
-   * How many head-to-head matches each of these events has in the named Season slots, cancelled
-   * ones left out, and how many have a result (#4064), counted by the database: one row per event
-   * and slot that has any, by event then slot. For the event games reader's `slotGamesPlayed` (a live contest's
-   * progress). Two statements however many events and slots.
-   *
-   * Don't use for: the matches themselves (use `findShapesInSeasonSlots`); a whole event's count
-   * (use `countBySportEvents`); what a week offers a new contest (use `countWeekGamesBySportEvents`).
-   */
-  countPlayedInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotGamesPlayed[]>;
   /**
    * Which of these events' named Season slots have their matchups known (#4103), as Season slot ids
    * in id order: the slot has a head-to-head match that is not cancelled, and every side of each such

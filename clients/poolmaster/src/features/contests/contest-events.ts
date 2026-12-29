@@ -4,16 +4,16 @@
  * read a contest's slots, their events and an entry's per-event status as the API gives them.
  */
 import { ContestEntryStatus } from '@poolmaster/contract';
-import type { ContestDto, ContestEntrySlotDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntrySlotDto } from '@/lib/api';
 
-export type ContestEvent = ContestDto['sportEvents'][number];
+export type ContestEvent = ContestDetailDto['sportEvents'][number];
 
-export type ContestCoveredSlot = ContestDto['coveredSlots'][number];
+export type ContestCoveredSlot = ContestDetailDto['coveredSlots'][number];
 
-type CoverageOf = Pick<ContestDto, 'sportEvents' | 'coveredSlots'>;
+type CoverageOf = Pick<ContestDetailDto, 'sportEvents' | 'coveredSlots'>;
 
 /** The contest's event that plays `slot`, or null for no slot or a slot no event plays yet. */
-export function eventOfSlot(contest: Pick<ContestDto, 'sportEvents'>, slot: ContestCoveredSlot | null | undefined): ContestEvent | null {
+export function eventOfSlot(contest: Pick<ContestDetailDto, 'sportEvents'>, slot: ContestCoveredSlot | null | undefined): ContestEvent | null {
   if (!slot?.sportEventId) return null;
   return contest.sportEvents.find((sportEvent) => sportEvent.sportEventId === slot.sportEventId) ?? null;
 }
@@ -29,12 +29,12 @@ export function eventOfLastSlot(contest: CoverageOf): ContestEvent | null {
 }
 
 /** The covered slot the contest's pages open on when none is named, as the API decides it (`currentSlotId`). */
-export function currentSlot(contest: Pick<ContestDto, 'coveredSlots' | 'currentSlotId'>): ContestCoveredSlot | null {
+export function currentSlot(contest: Pick<ContestDetailDto, 'coveredSlots' | 'currentSlotId'>): ContestCoveredSlot | null {
   return contest.coveredSlots.find((slot) => slot.seasonSlotId === contest.currentSlotId) ?? null;
 }
 
 /** The event of that slot: the one a contest's pages open on when none is named. */
-export function eventOfCurrentSlot(contest: CoverageOf & Pick<ContestDto, 'currentSlotId'>): ContestEvent | null {
+export function eventOfCurrentSlot(contest: CoverageOf & Pick<ContestDetailDto, 'currentSlotId'>): ContestEvent | null {
   return eventOfSlot(contest, currentSlot(contest));
 }
 
@@ -47,25 +47,20 @@ export function entrySlotStatus(entry: { slots: readonly ContestEntrySlotDto[] }
   return entry.slots.find((row) => row.contestSeasonSlotId === slot?.entrySlotId)?.status ?? ContestEntryStatus.DRAFT;
 }
 
-/** An entry's status for the covered slot the contest's pages open on (`currentSlotId`). */
-export function entryCurrentSlotStatus(entry: { slots: readonly ContestEntrySlotDto[] }, contest: Pick<ContestDto, 'coveredSlots' | 'currentSlotId'>): ContestEntryStatus {
-  return entrySlotStatus(entry, currentSlot(contest));
-}
-
 /**
  * The entry slot an event of a contest picked once (a bracket, a roster contest) is picked and
  * submitted on (#2016), as the API names it on the event's covered slots (`entrySlotId`): the
  * contest's one entry slot. A contest picked slot by slot names each week's slot instead. Null for
  * an event the contest does not cover.
  */
-export function entrySlotIdOfEvent(contest: Pick<ContestDto, 'coveredSlots'>, sportEventId: string | null | undefined): string | null {
+export function entrySlotIdOfEvent(contest: Pick<ContestDetailDto, 'coveredSlots'>, sportEventId: string | null | undefined): string | null {
   return contest.coveredSlots.find((slot) => slot.sportEventId === sportEventId)?.entrySlotId ?? null;
 }
 
 /** An entry's status for an event of a contest picked once, kept on its entry slot (`entrySlotIdOfEvent`). */
 export function entryEventStatus(
   entry: { slots: readonly ContestEntrySlotDto[] },
-  contest: Pick<ContestDto, 'coveredSlots'>,
+  contest: Pick<ContestDetailDto, 'coveredSlots'>,
   sportEventId: string | null | undefined,
 ): ContestEntryStatus {
   const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId);

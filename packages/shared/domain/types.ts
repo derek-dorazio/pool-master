@@ -8,6 +8,7 @@
  */
 
 import type {
+  TemplateCoverageMode,
   AuthProvider,
   ProviderCode,
   UserStatus,
@@ -300,6 +301,11 @@ export interface Contest extends DomainEntity {
   /** The sport of its Season's league, and that sport's URL segment (#2042). */
   sport: Sport;
   sportUrlSegment: string;
+  /** Its Season's name ("2025-26") and its sport league's ("NFL"): what names what it is played on (`contestEventName`, #3980). */
+  seasonName: string;
+  sportLeagueName: string;
+  /** How the contest covers its Season's slots: its template's coverage mode, read through its configuration (#2010). Null for a contest with no configuration. */
+  coverageMode: TemplateCoverageMode | null;
 
   // Timing
   /**
@@ -372,11 +378,12 @@ export type ContestWithCoverage = ContestRow & Pick<Contest, 'sportEventIds' | '
 export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus' | 'drawnAt' | 'squaresGame'>;
 
 /**
- * A contest as the contest pages show it (#3986): with its draw, and its Season's sport and that
- * sport's URL segment, which a page names it by.
+ * A contest as the contest pages show it (#3986): with its draw, its Season's sport and that
+ * sport's URL segment, which a page names it by, and its Season's and sport league's names, which
+ * name what it is played on (#3980).
  * Don't use for: a rule or a job, which reads its events' sport (`ContestWithDraw`).
  */
-export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
+export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>;
 
 /**
  * What the contest status check works out and keeps a contest's times from (#4095): its draw, its
@@ -399,14 +406,6 @@ export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' |
 
 /** An open contest as the plan usage names it (#3978): its entry window and its name. */
 export type OpenContestWindow = ContestEntryWindow & Pick<Contest, 'name'>;
-
-/**
- * A contest the viewer's team is in, as their entries in it are listed (#3978): its status, its type
- * and its covered slots' own rows in play order, which order each entry's.
- * Don't use for: the contest itself, which a screen reads from the contest list.
- */
-export type EnteredContest = Pick<Contest, 'id' | 'status' | 'contestType'>
-  & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId'>[] };
 
 /**
  * One Season slot a contest covers (#2014), with what a screen names and orders it by. Its status

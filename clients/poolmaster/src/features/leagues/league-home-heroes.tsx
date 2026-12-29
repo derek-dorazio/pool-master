@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { contestBoardOf } from '@/features/contests/contest-board';
 import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestSummaryDto } from '@/lib/api';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { firstEntryAction } from '@/features/contests/start-entry-action';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
@@ -32,7 +32,6 @@ import {
   buildPickEmTopStandings,
   buildSurvivorTopStandings,
   buildTopStandings,
-  describeLiveProgress,
   type StandingRow,
   type TopStandings,
 } from './league-home';
@@ -54,7 +53,7 @@ export function ContestHeroes({
   now,
 }: {
   /** The heroes, in order, one to three. */
-  contests: readonly ContestDto[];
+  contests: readonly ContestSummaryDto[];
   focusContestId: string | null;
   hasTeam: boolean;
   leagueCode: string;
@@ -100,7 +99,7 @@ const HERO_COLUMNS: Record<number, string> = {
  * lineup contest's leaderboard, or a bracket's, a pick'em's or a survivor's own. Only the board the
  * contest has is asked, and a squares grid, which ranks no entries, has none.
  */
-function useHeroStandings(contest: ContestDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; refetch: () => unknown } | null {
+function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; refetch: () => unknown } | null {
   const board = contestBoardOf(contest.contestType);
   const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: board === 'lineup' });
   const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === 'bracket' });
@@ -133,31 +132,28 @@ function LiveHero({
   myEntries,
   mySquadId,
 }: {
-  contest: ContestDto;
+  contest: ContestSummaryDto;
   isHighlighted: boolean;
   leagueCode: string;
   myEntries: MyContestEntries;
   mySquadId: string | null;
 }) {
-  const { locale } = useDisplayPreferences();
   const testId = `league-home-hero-${contest.id}`;
   // Each contest's standings come from its own board (#2616), the choice the contest page makes:
   // a squares grid has no ranked standings, so its hero shows none.
   const heroStandings = useHeroStandings(contest, mySquadId);
   const standings = heroStandings?.standings ?? null;
-  const mine = myContestEntriesOf(myEntries.contests, contest.id);
-  const bestPlace = mine?.bestPlace ?? undefined;
+  const mine = myContestEntriesOf(myEntries.entries, contest.id);
+  // Which entry's place the hero shows is the API's answer (`isContestBest`, #3317).
+  const bestPlace = mine.find((entry) => entry.isContestBest)?.place ?? undefined;
   const myBestRow = standings && bestPlace
     ? [...standings.rows, ...standings.myRowsBelow].find((row) => row.entryId === bestPlace.entryId)
     : undefined;
-  // The contest list counts its progress (#1782): no games read here.
-  const progress = describeLiveProgress(contest, locale);
   // A viewer with no entry in it watches it (the approved mock); one in it reads their leaderboard.
-  const isIn = Boolean(mine?.entries.length);
-  const entered = formatNumber(contest.entryCount ?? 0, locale);
+  const isIn = mine.length > 0;
 
   // A contest picked week by week still asks for the week taking picks now (#2641).
-  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest, mine?.entries) : null;
+  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest.id, mine) : null;
 
   return (
     <HeroTile
@@ -170,12 +166,7 @@ function LiveHero({
         </>
       )}
       edge="live"
-      eyebrow={(
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone="live">{displayString('page.leagues.homeHeroesLive')}</StatusBadge>
-          {progress ? <Eyebrow data-testid={`${testId}-progress`} tone="inverse">{progress}</Eyebrow> : null}
-        </div>
-      )}
+      eyebrow={<StatusBadge tone="live">{displayString('page.leagues.homeHeroesLive')}</StatusBadge>}
       isHighlighted={isHighlighted}
       testId={testId}
       title={contest.name}
@@ -184,9 +175,7 @@ function LiveHero({
       {bestPlace ? (
         <div className="flex flex-wrap items-baseline gap-2" data-testid={`${testId}-place`}>
           <Text size="xl" variant="numeral">{formatPlace(bestPlace)}</Text>
-          <Text tone="onInverseMuted">
-            {myBestRow?.total ? displayString('page.leagues.homeHeroesOfEnteredTotal', { entered, total: myBestRow.total }) : displayString('page.leagues.homeHeroesOfEntered', { entered })}
-          </Text>
+          {myBestRow?.total ? <Text tone="onInverseMuted">{myBestRow.total}</Text> : null}
         </div>
       ) : null}
       {/* The standings sit on the deeper navy, so the shared states read on it as on a card. */}
@@ -240,7 +229,7 @@ function OpenHero({
   myEntries,
   now,
 }: {
-  contest: ContestDto;
+  contest: ContestSummaryDto;
   hasTeam: boolean;
   isHighlighted: boolean;
   leagueCode: string;
@@ -249,8 +238,7 @@ function OpenHero({
 }) {
   const displayPreferences = useDisplayPreferences();
   const testId = `league-home-hero-${contest.id}`;
-  const mine = myContestEntriesOf(myEntries.contests, contest.id);
-  const entries = mine?.entries;
+  const mine = myContestEntriesOf(myEntries.entries, contest.id);
   const step = describeContestNextStep({
     contest,
     entriesState: myEntries.state,
@@ -260,11 +248,12 @@ function OpenHero({
   });
   // The contest's lock, the one deadline every screen shows (#3079).
   const closesAt = contest.locksAt ?? null;
+  // How many have entered is on the contest's own page, which lists them (#3980).
   const note = step.kind === 'note'
     ? step.note
-    : step.kind === 'entered' && entries?.length
-      ? entries.length === 1 && entries[0] ? displayString('page.leagues.homeHeroesEntryIn', { name: entries[0].entry.name }) : displayString('page.leagues.homeHeroesEntriesIn', { n: formatNumber(entries.length, displayPreferences.locale) })
-      : displayString('page.leagues.homeHeroesEntriesSoFar', { count: contest.entryCount ?? 0, n: formatNumber(contest.entryCount ?? 0, displayPreferences.locale) });
+    : step.kind === 'entered'
+      ? mine.length === 1 && mine[0] ? displayString('page.leagues.homeHeroesEntryIn', { name: mine[0].name }) : displayString('page.leagues.homeHeroesEntriesIn', { n: formatNumber(mine.length, displayPreferences.locale) })
+      : null;
 
   return (
     <HeroTile
@@ -284,7 +273,7 @@ function OpenHero({
           <LinkButton data-testid={`${testId}-view`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)} variant="inverse">
             {displayString('page.leagues.homeHeroesViewContest')}
           </LinkButton>
-          <Text data-testid={`${testId}-note`} tone="onInverseMuted">{note}</Text>
+          {note ? <Text data-testid={`${testId}-note`} tone="onInverseMuted">{note}</Text> : null}
         </>
       )}
       edge="open"

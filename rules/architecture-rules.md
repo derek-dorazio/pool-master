@@ -100,7 +100,11 @@ of them adds nothing this section refuses, and does not have to convert it.
    the same thing for two questions are two routes with two names (`listCurrentContests`,
    `listFinishedContests`), and both answer the same `FooSummaryDto`. A page that needs a
    different row gets a screen answer (item 8), named for the screen, never a second
-   `Foo…Summary`.
+   `Foo…Summary`. The one exception is a list about a different subject: one team's entries
+   across a league's contests, with the viewer's own facts, answers `MyContestEntrySummaryDto`
+   (#3980). Such a second Summary is named for its subject and never for a page, its detail is
+   still the entity's one Detail (`ContestEntryDetailDto`; there is never a second Detail), and
+   each one is named in its ticket and checked at architecture review.
 3. **What a Summary holds.** The row's own simple fields, and the names of the things it points
    at (a team's name beside its id). Never a list of other objects. Never a field that is filled
    for some callers or routes and absent for others: nullable is allowed, optional is not. A list
