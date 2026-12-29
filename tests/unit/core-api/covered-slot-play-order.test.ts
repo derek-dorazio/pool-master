@@ -1,5 +1,5 @@
 import { LeaguePhase, SlotKind } from '@poolmaster/shared/domain';
-import { inPlayOrder } from '../../../packages/core-api/src/adapters/prisma-contest-repository';
+import { inPlayOrder } from '../../../packages/core-api/src/adapters/covered-slot-order';
 
 // A contest's covered slots come from the database by event start, then slot start, then id; a
 // playoff's later slots have no start until the sync schedules them, and only the final may have

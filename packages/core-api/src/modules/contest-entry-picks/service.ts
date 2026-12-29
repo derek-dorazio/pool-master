@@ -7,7 +7,7 @@
  */
 
 import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
-import { RosterPickPool, type ContestEntryPickWriter, type EntryEventUnderLock } from '@poolmaster/shared/db';
+import { RosterPickPool, type BracketSeatRepository, type ContestEntryPickWriter, type PickedFieldRowFacts } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -17,6 +17,7 @@ import type {
   EntryPickChangeInput,
   LockedEntryEvent,
 } from './types';
+import type { RosterPicks } from './roster-picks';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 
 export class ContestEntryPickEntryMissingError extends Error {
@@ -64,6 +65,12 @@ export class ContestDrawEntriesChangedError extends Error {
 export class ContestEntryPickService {
   constructor(
     private readonly writer: ContestEntryPickWriter,
+    private readonly reads: {
+      /** An entry's picks in an event, read under its lock. */
+      rosterPicks: Pick<RosterPicks, 'findOfEntryInEvent'>;
+      /** The Season team a whole-Season pick is stored as. */
+      seasonTeams: Pick<BracketSeatRepository, 'findSeasonTeamIdsOf'>;
+    },
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -77,7 +84,7 @@ export class ContestEntryPickService {
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
     const { entryId, pool, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
-    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool, field: [] });
     const write = await decide(locked.picks);
     // The lineup the write leaves, built from the locked read rather than read again.
     let picks = locked.picks;
@@ -90,9 +97,9 @@ export class ContestEntryPickService {
     }
     if (write?.add) {
       // A member's pick has no sequence (#2630): only a draw's deal has an order to keep, and a
-      // member's picks are ordered by when they were made. In a whole-Season contest the writer
-      // turns the chosen field row into its Season team (#3075).
-      const id = await this.writer.addMemberPick({ pool, entryId, sportEventParticipantId: write.add.sportEventParticipantId, lineupSlot: write.add.lineupSlot });
+      // member's picks are ordered by when they were made.
+      const pickedId = await this.pickedIdOf(pool, input.sportLeagueSeasonId, write.add);
+      const id = await this.writer.addMemberPick({ pool, entryId, pickedId, lineupSlot: write.add.lineupSlot });
       picks = [...picks, {
         id,
         sportEventParticipantId: write.add.sportEventParticipantId,
@@ -126,8 +133,8 @@ export class ContestEntryPickService {
    * flight finishes first and its lineup is the one judged.
    */
   async settleEntryEvent(input: EntryEventSettleInput): Promise<EntryChangeResult> {
-    const { entryId, pool, sportEventId, contestSeasonSlotId, at, settle, jobs = [] } = input;
-    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
+    const { entryId, pool, sportEventId, contestSeasonSlotId, field, at, settle, jobs = [] } = input;
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool, field });
     const settled = await this.settleStatus(locked, settle({ picks: locked.picks, status: locked.status }), at, jobs);
     return { ...settled, picksChanged: false };
   }
@@ -169,8 +176,7 @@ export class ContestEntryPickService {
         fieldOrder: input.fieldOrder,
         entryOrder: input.entryOrder,
         drawnByUserId: input.drawnByUserId,
-        // The dealt event's first covered slot, in play order, is the one the receipts are owed on (#2014).
-        receiptsPendingContestSeasonSlotId: await this.writer.findDealtSlot(contestId, input.sportEventId),
+        receiptsPendingContestSeasonSlotId: input.receiptsContestSeasonSlotId,
         pool: input.pool,
         picks: input.entries.flatMap((entry, entryIndex) =>
           entry.dealtIds.map((dealtId, round) => ({
@@ -201,12 +207,35 @@ export class ContestEntryPickService {
   /** Locks the entry's row, then reads its contest, its status on its row for the slot and its picks in the event. */
   private async readLockedEntry(
     entryId: string,
-    at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool },
+    at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool; field: readonly PickedFieldRowFacts[] },
   ): Promise<LockedEntry> {
     await this.writer.lockEntry(entryId);
-    const entry = await this.writer.findEntryEvent(entryId, at);
+    const entry = await this.writer.findEntrySlot(entryId, at.contestSeasonSlotId);
     if (!entry) throw new ContestEntryPickEntryMissingError(entryId);
-    return lockedEntryOf(entryId, at.contestSeasonSlotId, entry);
+    return {
+      entryId,
+      contestSeasonSlotId: at.contestSeasonSlotId,
+      contestId: entry.contestId,
+      // An entry with no row for the slot stands in the initial status, a draft.
+      status: entry.slot?.status ?? ContestEntryStatus.DRAFT,
+      submittedAt: entry.slot?.submittedAt ?? null,
+      picks: await this.reads.rosterPicks.findOfEntryInEvent(entryId, at.sportEventId, at.pool, at.field),
+      holdsSeasonTeamPicks: entry.holdsSeasonTeamPicks,
+    };
+  }
+
+  /**
+   * What the pick is stored as: the chosen field row, or in a whole-Season contest that row's team
+   * in the event's own Season (#3075), the key events sync fills from every field. Found, never
+   * created. A team with none is a fault no request reaches, since a whole-Season pool is made only
+   * while its set values exactly the Season's teams (`seasonPoolOf`), and a field row added after
+   * release holds no value.
+   */
+  private async pickedIdOf(pool: RosterPickPool, sportLeagueSeasonId: string, { sportEventParticipantId, participantId }: { sportEventParticipantId: string; participantId: string }): Promise<string> {
+    if (pool === RosterPickPool.EVENT_FIELD) return sportEventParticipantId;
+    const seasonTeamId = (await this.reads.seasonTeams.findSeasonTeamIdsOf(sportLeagueSeasonId, [participantId])).get(participantId);
+    if (seasonTeamId === undefined) throw new Error(`SportEventParticipant ${sportEventParticipantId}'s team has no Season team row; a whole-Season pick is of a Season team.`);
+    return seasonTeamId;
   }
 
   /**
@@ -241,17 +270,4 @@ interface LockedEntry extends LockedEntryEvent {
   contestId: string;
   submittedAt: Date | null;
   holdsSeasonTeamPicks: boolean;
-}
-
-/** An entry with no row for the slot stands in the initial status, a draft. */
-function lockedEntryOf(entryId: string, contestSeasonSlotId: string, entry: EntryEventUnderLock): LockedEntry {
-  return {
-    entryId,
-    contestSeasonSlotId,
-    contestId: entry.contestId,
-    status: entry.slot?.status ?? ContestEntryStatus.DRAFT,
-    submittedAt: entry.slot?.submittedAt ?? null,
-    picks: entry.picks,
-    holdsSeasonTeamPicks: entry.holdsSeasonTeamPicks,
-  };
 }

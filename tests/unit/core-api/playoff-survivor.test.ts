@@ -130,14 +130,14 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
 
   let now = later(ROUND_1, -2);
   const deps = world.contestServiceDeps({
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     ...games.gameReaders(),
     participants: games.participantRepo(),
     eventField: games.fieldService(),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
@@ -145,13 +145,14 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),
+    squads: world.squadRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
     ...games.gameReaders(),
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),
     participants: games.participantRepo(),
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     now: () => now,
   }), viaMemberRequest);
 

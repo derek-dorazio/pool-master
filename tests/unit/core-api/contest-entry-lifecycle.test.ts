@@ -451,8 +451,8 @@ describe('ContestService entries — confirmation email', () => {
       salaryCap: null,
       valuations: [],
       squadMemberships: await world.squadMembershipRepo().findBySquads([squadId]),
-      entries: [expectDefined(await world.entryRepo().findByIdWithSquad(entryId), 'entry')],
-      picks: await world.pickRepo().findByEntriesInEvent([entryId], contest.sportEventIds[0] ?? '', RosterPickPool.EVENT_FIELD),
+      entries: [expectDefined(await world.entriesWithSquads().findByIdWithSquad(entryId), 'entry')],
+      picks: await world.rosterPickReads().findByEntriesInEvent([entryId], contest.sportEventIds[0] ?? '', RosterPickPool.EVENT_FIELD),
     };
   }
 

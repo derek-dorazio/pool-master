@@ -14,7 +14,8 @@ import type {
   SquadMembership,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool } from '@poolmaster/shared/db';
-import type { ContestEntryPickRepository, ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
+import type { RosterPickReads } from '../../../packages/core-api/src/modules/contest-entry-picks';
+import type { ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
@@ -36,7 +37,7 @@ import { buildCoveredSlot, buildMembership, buildSquad } from '../../factories';
 import { testSlotsLockedAtEventStart } from '../../support/test-slot-locks';
 import {
   fakeContestConfigurationRepo,
-  fakeContestEntryPickRepo,
+  fakeRosterPicks,
   fakeContestEntryRepo,
   fakeContestRepo,
   fakeLeagueMembershipRepo,
@@ -213,7 +214,6 @@ function pick(
     participant: {
       participantId,
       participantName: `Golfer ${participantId}`,
-      status: SportEventParticipantStatus.ACTIVE,
     },
   };
 }
@@ -323,6 +323,11 @@ function setup(options: SetupOptions = {}) {
 
   // The events as the test has them now: `setEvents` moves a start or adds one.
   let events: readonly SportEvent[] = [options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))];
+  const picks = fakeRosterPicks({
+    // Filters by entry and event as the adapter's query does; a test that stubs its own answer takes over.
+    findByEntriesInEvent: mockFn<RosterPickReads['findByEntriesInEvent']>(async (entryIds, sportEventId) =>
+      held.filter((row) => entryIds.includes(row.entryId) && row.sportEventId === sportEventId)),
+  });
   const deps: SelectionServiceDeps = {
     now: () => new Date(),
     seasonTeams: { findSeasonTeamIds: jest.fn().mockResolvedValue(options.seasonTeamIds ?? []) },
@@ -340,9 +345,9 @@ function setup(options: SetupOptions = {}) {
     }),
     entries: fakeContestEntryRepo({
       findByContest: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
-      findByContestWithSquad: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)),
       findToDeal: jest.fn().mockResolvedValue(options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]),
     }),
+    entriesWithSquads: { findSubmittedWithSquad: jest.fn(async () => (options.entries ?? [entry(ENTRY_ID, SQUAD_ID)]).map(withSquadName)) },
     memberships: fakeLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(options.actorMembership ?? null),
     }),
@@ -363,11 +368,8 @@ function setup(options: SetupOptions = {}) {
     participants: fakeParticipantRepo({
       findByIds: jest.fn().mockResolvedValue(PARTICIPANTS),
     }),
-    picks: fakeContestEntryPickRepo({
-      // Filters by entry and event as the adapter's query does; a test that stubs its own answer takes over.
-      findByEntriesInEvent: mockFn<ContestEntryPickRepository['findByEntriesInEvent']>(async (entryIds, sportEventId) =>
-        held.filter((row) => entryIds.includes(row.entryId) && row.sportEventId === sportEventId)),
-    }),
+    picks,
+    pickCounts: picks,
     pickWrites: stubInstance(ContestEntryPickService, { changeEntryPick, settleEntryEvent, recordDraw }),
     tiers: stubInstance(SportEventTierService, {
       // The receipts read the set's tiers and the dealt rows by id, as a pick change does.
@@ -580,7 +582,7 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     expect(deps.picks.findByEntriesInEvent).toHaveBeenCalledTimes(1);
     expect(deps.picks.findByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID], EVENT_ID, RosterPickPool.EVENT_FIELD);
-    expect(deps.picks.countByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID, RosterPickPool.EVENT_FIELD);
+    expect(deps.pickCounts.countByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID, RosterPickPool.EVENT_FIELD);
     expect(view.entries.map((row) => [row.id, row.pickCount])).toEqual([[ENTRY_ID, 1], [OTHER_ENTRY_ID, 2]]);
     expect(view.picks.map((row) => row.sportEventParticipantId)).toEqual(['sep-a']);
   });
@@ -598,7 +600,7 @@ describe('#324 SelectionService.getSelectionState', () => {
     const view = await room.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(room.deps.picks.findByEntriesInEvent).toHaveBeenCalledWith([ENTRY_ID, OTHER_ENTRY_ID], EVENT_ID, RosterPickPool.EVENT_FIELD);
-    expect(room.deps.picks.countByEntriesInEvent).not.toHaveBeenCalled();
+    expect(room.deps.pickCounts.countByEntriesInEvent).not.toHaveBeenCalled();
     expect(view.entries.map((row) => row.pickCount)).toEqual([1, 1]);
     expect(view.picks.map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b']);
   });
@@ -1536,7 +1538,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       fieldOrder: expected.fieldOrder,
       entryOrder: expected.entryOrder,
       drawnByUserId: 'user-commissioner',
-      sportEventId: EVENT_ID,
+      receiptsContestSeasonSlotId: ENTRY_SLOT_ID,
       entries: expected.entries,
       jobs: [],
     });

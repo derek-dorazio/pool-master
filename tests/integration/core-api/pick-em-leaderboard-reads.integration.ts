@@ -21,8 +21,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
-  PrismaContestEntryRoundMatchPredictionRepository,
-  PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
@@ -38,7 +36,7 @@ import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { writePicks } from '../../support/prediction-writes';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementCounts, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -170,7 +168,7 @@ async function createPickEmContest(sportEventIds: string[]) {
     rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
     scoring: PICK_EM_SCORING,
   }, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 });
-  const result = await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({ contestId: contest.id, squadId: squad.id, nameOf: () => 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
+  const result = await integrationAdapters().contestEntries.create({ contestId: contest.id, squadId: squad.id, nameOf: () => 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   return { contest, entry: result.entry, squad, viewerId: owner.user.id, viewerHeaders: owner.headers };
 }
@@ -178,7 +176,7 @@ async function createPickEmContest(sportEventIds: string[]) {
 /** The entry's week submitted, picking the home team in every game. */
 async function submitHomePicks(entryId: string, sportEventId: string, games: readonly SportEventRoundMatchResults[], at: Date) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { contestId: true } });
-  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+  await writePicks(asWriteRouteCalls(integrationAdapters().gamePicks), {
     contestEntryId: entryId,
     sportEventId,
     contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, sportEventId),
@@ -286,7 +284,7 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
     const season = await midSeason();
     const prisma = getPrisma();
     const rivalSquad = await prisma.squad.create({ data: { leagueId: season.contest.leagueId, createdBy: season.viewerId, name: `Rivals ${randomUUID().slice(0, 8)}` } });
-    const rival = await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({ contestId: season.contest.id, squadId: rivalSquad.id, nameOf: () => 'Rivals', contestSeasonSlotIds: entrySlotIdsOf(season.contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
+    const rival = await integrationAdapters().contestEntries.create({ contestId: season.contest.id, squadId: rivalSquad.id, nameOf: () => 'Rivals', contestSeasonSlotIds: entrySlotIdsOf(season.contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
     if (rival.status !== 'created') throw new Error(`seed: entry refused (${rival.status})`);
     await submitHomePicks(rival.entry.id, season.liveWeek.event.id, season.liveWeek.games, new Date(Date.now() - 4 * HOUR));
     if (viewerHoldsPickers) {

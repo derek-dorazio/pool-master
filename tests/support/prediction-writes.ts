@@ -1,8 +1,8 @@
 import type {
   ContestEntryRoundMatchPredictionChange,
-  ContestEntryRoundMatchPredictionRepository,
   ContestEntryRoundMatchPredictionSaveResult,
 } from '@poolmaster/shared/db';
+import type { GamePicks } from '../../packages/core-api/src/modules/contest-entry-picks/game-picks';
 
 /**
  * Writes a change to an entry's picks for one event as given, whatever the week holds under the
@@ -10,8 +10,8 @@ import type {
  * the locked week (#1268); a test that only needs the rows written does not.
  */
 export function writePicks(
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'save'>,
+  gamePicks: Pick<GamePicks, 'save'>,
   { contestEntryId, sportEventId, contestSeasonSlotId, at, ...change }: { contestEntryId: string; sportEventId: string; contestSeasonSlotId: string; at: Date } & ContestEntryRoundMatchPredictionChange,
 ): Promise<ContestEntryRoundMatchPredictionSaveResult> {
-  return predictions.save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide: () => change });
+  return gamePicks.save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide: () => change });
 }

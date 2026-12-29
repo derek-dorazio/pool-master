@@ -2,7 +2,7 @@
  * #3140 — an entry's picks as its lineup shows them: each pick's tier or price from its event's
  * set, in lineup order, and a budget entry's spend in each event against that event's cap.
  */
-import { ContestType, LineupValue, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestType, LineupValue } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { entryLineup } from '../../../packages/core-api/src/modules/contests/entry-lineup';
 import type { EventPickValues } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -19,7 +19,7 @@ function pick(id: string, name: string, sportEventId = 'event-1'): ContestEntryP
     pickedAt: PICKED,
     createdAt: PICKED,
     updatedAt: PICKED,
-    participant: { participantId: `participant-${id}`, participantName: name, status: SportEventParticipantStatus.ACTIVE },
+    participant: { participantId: `participant-${id}`, participantName: name },
   };
 }
 

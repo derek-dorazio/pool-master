@@ -124,13 +124,13 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     eventField: games.fieldService(),
     fieldRows: games.fieldRepo(),
     participants: games.participantRepo(),
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     ...games.gameReaders(),
     now: () => now,
     ...(options.seats !== undefined && { seats: { findForEvent: async () => options.seats ?? null } }),
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   return {
     entrySlotId, enter,
@@ -149,7 +149,7 @@ const rows = (standings: Awaited<ReturnType<typeof loadBracketStandings>>) =>
   standings.entries.map((standing) => [standing.entry.name, standing.score.points, standing.score.maxPossiblePoints, standing.displayPosition]);
 
 /** The contest's standings, over its submitted entries read as a settle reads them. */
-const standingsOf = ({ deps, contest, sportEvent, world }: ReturnType<typeof setup>) => loadBracketStandings(deps, contest, sportEvent, (contestId, slotId) => world.entryRepo().findToSettleSlot(contestId, slotId));
+const standingsOf = ({ deps, contest, sportEvent, world }: ReturnType<typeof setup>) => loadBracketStandings(deps, contest, sportEvent, (contestId, slotId) => world.entryRepo().findSubmittedOfSlot(contestId, slotId));
 
 /** What a bracket's row says beside its total. */
 function bracketOf({ standing }: ContestEntryStandingSummaryDto) {
@@ -311,7 +311,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.completeEvent();
     let failNext = true;
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
-      domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
+      domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
           if (!failNext) return 0;
@@ -361,7 +361,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const field = context.games.fieldService();
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
-      ...context.deps, predictions: context.games.predictionRepo(),
+      ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(),
       ...gameReadersOver({
         ...matches,
         findShapesBySportEvents: async (sportEventIds) => {

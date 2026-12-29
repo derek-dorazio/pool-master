@@ -32,7 +32,6 @@ import type {
   SettledSlotPick,
   SurvivorSettledSeason,
   SurvivorSettledWeek,
-  ContestEntryWithSquad,
   ContestRepository,
   ContestStatusMoveWrite,
   LeagueMembershipRepository,
@@ -74,7 +73,8 @@ import { LeagueStatus,
   SportEventStatus,
   SquadMembershipStatus,
   SquadStatus,
-  TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+  TeamIconKey } from '@poolmaster/shared/domain';
+import { EntriesWithSquads } from '../../packages/core-api/src/modules/contest-entries';
 import type { ContestSettlementDeps } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -97,6 +97,7 @@ import type { PlanEntitlementsService } from '../../packages/core-api/src/module
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
 import { contestCutoff, ContestCutoffKind, cutoffTiming } from '../../packages/core-api/src/modules/contests/entry-window';
 import { planEntitlementsOver } from './plan-entitlements';
+import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
 import { SettledBoardParts } from '../../packages/core-api/src/modules/contests/settled-board-parts';
@@ -491,7 +492,6 @@ export class InMemoryContestWorld {
       participant: {
         participantId: `participant-of-${sportEventParticipantId}`,
         participantName: `Golfer ${sportEventParticipantId}`,
-        status: SportEventParticipantStatus.ACTIVE,
       },
     };
     this.picks.set(pick.id, pick);
@@ -506,10 +506,6 @@ export class InMemoryContestWorld {
   }
 
   // --- Repositories ---
-
-  private withSquad(entry: ContestEntry): ContestEntryWithSquad {
-    return { ...entry, squadName: this.squads.get(entry.squadId)?.name ?? '' };
-  }
 
   private byEntryOrder(left: ContestEntry, right: ContestEntry): number {
     return left.entryNumber - right.entryNumber
@@ -778,42 +774,41 @@ export class InMemoryContestWorld {
     return this.entriesInOrder(contestId).filter((entry) => entry.slots.some((slot) => slot.status === 'SUBMITTED'));
   }
 
+  /** The contests' entries by contest id, as the adapter's `contestId` order gives them. */
+  private inContestOrder(contestIds: readonly string[], entriesOf: (contestId: string) => ContestEntry[]): ContestEntry[] {
+    return [...contestIds].sort(compareIds).flatMap(entriesOf);
+  }
+
+  /** The app's own join of this world's entries with its squads' names. */
+  entriesWithSquads(): EntriesWithSquads {
+    return new EntriesWithSquads({ entries: this.entryRepo(), squads: this.squadRepo() });
+  }
+
   entryRepo(): ContestEntryRepository {
     return {
       findById: async (id) => this.entries.get(id) ?? null,
       findToDeal: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId),
-      findByIdWithSquad: async (id) => {
-        const entry = this.entries.get(id);
-        return entry ? this.withSquad(entry) : null;
-      },
       findByContest: async (contestId) =>
         [...this.entries.values()].filter((entry) => entry.contestId === contestId),
       findToRemind: async (contestId) =>
         [...this.entries.values()].filter((entry) => entry.contestId === contestId)
           .map(({ id, squadId, slots }) => ({ id, squadId, slots: slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status })) })),
-      findByContestWithSquad: async (contestId) => this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)),
-      findSubmittedForSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId).map((entry) => this.withSquad(entry)),
-      findToSettleSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId),
-      findToSettleWeeks: async (contestId) => this.submittedAnySlot(contestId),
-      findSubmittedWithSquad: async (contestId) => this.submittedAnySlot(contestId).map((entry) => this.withSquad(entry)),
-      findSubmittedByContestsWithSquad: async (contestIds) =>
-        [...contestIds].sort((left, right) => left.localeCompare(right)).flatMap((contestId) => this.submittedAnySlot(contestId)).map((entry) => this.withSquad(entry)),
+      findOnRosterBoards: async (contestIds) => this.inContestOrder(contestIds, (contestId) => this.entriesInOrder(contestId).filter((entry) =>
+        entry.slots.some((slot) => slot.status === 'SUBMITTED') || [...this.slotStandings.values()].some((standing) => standing.contestEntryId === entry.id))),
+      findSubmittedOfSlot: async (contestId, contestSeasonSlotId) => this.submittedForSlot(contestId, contestSeasonSlotId),
+      findSubmitted: async (contestId) => this.submittedAnySlot(contestId),
+      findSubmittedOfContests: async (contestIds) => this.inContestOrder(contestIds, (contestId) => this.submittedAnySlot(contestId)),
       findNamesByContest: async (contestId) =>
         this.entriesInOrder(contestId).map(({ id, squadId, entryNumber, name }) => ({ id, squadId, entryNumber, name })),
       findNameInContest: async (contestId, entryId) =>
         this.entriesInOrder(contestId).filter((entry) => entry.id === entryId).map(({ id, squadId, entryNumber, name }) => ({ id, squadId, entryNumber, name })).at(0) ?? null,
-      findNamesByContestWithSquad: async (contestId) =>
-        this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)).map(({ id, squadId, entryNumber, name, squadName }) => ({ id, squadId, entryNumber, name, squadName })),
-      findSummariesListedTo: async (contestId, viewerSquadId) =>
+      findListedTo: async (contestId, viewerSquadId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId
             && (entry.squadId === viewerSquadId || entry.slots.some((slot) => slot.status === 'SUBMITTED')))
           .sort((left, right) => this.byEntryOrder(left, right))
-          .map((entry) => this.withSquad(entry))
-          .map(({ id, name, squadId, squadName, slots }) => ({ id, name, squadId, squadName, hasEntered: slots.some((slot) => slot.status === 'SUBMITTED') })),
-      findSummariesOfAll: async (contestId) =>
-        this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)).map(({ id, name, squadId, squadName }) => ({ id, name, squadId, squadName })),
-      findSummariesOnGrid: unexercised('ContestEntryRepository.findSummariesOnGrid'),
+          .map(({ id, name, squadId, slots }) => ({ id, name, squadId, hasEntered: slots.some((slot) => slot.status === 'SUBMITTED') })),
+      findListedOnGrid: unexercised('ContestEntryRepository.findListedOnGrid'),
       findEntrants: async (contestId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.slots.some((slot) => slot.status === 'SUBMITTED'))
@@ -826,11 +821,6 @@ export class InMemoryContestWorld {
         [...this.entries.values()]
           .filter((entry) => contestEntrySlotTiebreaker(entry, contestSeasonSlotId) !== null)
           .map(({ id, squadId }) => ({ id, squadId })),
-      findByContestsWithSquad: async (contestIds) =>
-        [...this.entries.values()]
-          .filter((entry) => contestIds.includes(entry.contestId))
-          .sort((left, right) => left.contestId.localeCompare(right.contestId) || this.byEntryOrder(left, right))
-          .map((entry) => this.withSquad(entry)),
       findByContestAndSquad: async (contestId, squadId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.squadId === squadId)
@@ -843,8 +833,7 @@ export class InMemoryContestWorld {
       findBySquadAndContests: async (squadId, contestIds) =>
         [...this.entries.values()]
           .filter((entry) => entry.squadId === squadId && contestIds.includes(entry.contestId))
-          .sort((left, right) => left.contestId.localeCompare(right.contestId) || left.entryNumber - right.entryNumber)
-          .map((entry) => this.withSquad(entry)),
+          .sort((left, right) => left.contestId.localeCompare(right.contestId) || left.entryNumber - right.entryNumber),
       countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
       countByContests: unexercised('ContestEntryRepository.countByContests'),
       // A lock: one process has no other writer to wait for.
@@ -914,16 +903,19 @@ export class InMemoryContestWorld {
     };
   }
 
-  pickRepo(): ContestEntryPickRepository {
+  /** The stored picks as `RosterPicks` answers them, each kept with who it is, and their counts. */
+  rosterPickReads(): RosterPickReads & Pick<ContestEntryPickRepository, 'countByEntriesInEvent'> {
     const ordered = () => [...this.picks.values()].sort((left, right) =>
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
+    const inEvent = async (entryIds: readonly string[], sportEventId: string, pool: RosterPickPool) => {
+      if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('RosterPicks.findByEntriesInEvent season-teams')();
+      return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
+    };
     return {
-      findByEntriesAndEvents: unexercised('ContestEntryPickRepository.findByEntriesAndEvents'),
+      findByEntriesAndEvents: unexercised('RosterPicks.findByEntriesAndEvents'),
       findByEntriesWithParticipant: async (entryIds) => ordered().filter((pick) => entryIds.includes(pick.entryId)),
-      findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
-        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
-        return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
-      },
+      findByEntriesInEvent: inEvent,
+      findInRoom: inEvent,
       countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
         if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();
         const counts = new Map<string, number>();
@@ -972,7 +964,12 @@ export class InMemoryContestWorld {
     return {
       findById: async (id) => this.squads.get(id) ?? null,
       findByIds: unexercised('SquadRepository.findByIds'),
+      findNames: async (ids) => new Map([...this.squads.values()].filter((squad) => ids.includes(squad.id)).map((squad) => [squad.id, squad.name])),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
+      findNameWithOwners: async (id) => {
+        const squad = this.squads.get(id);
+        return squad === undefined ? null : { name: squad.name, owners: await this.squadMembershipRepo().findBySquad(id) };
+      },
       findWithSeatsById: unexercised('SquadRepository.findWithSeatsById'),
       findAllWithSeatsOfLeague: unexercised('SquadRepository.findAllWithSeatsOfLeague'),
       countCreatedBy: unexercised('SquadRepository.countCreatedBy'),
@@ -1237,7 +1234,7 @@ export class InMemoryContestWorld {
 
   /**
    * Everything ContestService needs, wired to this world. The world keeps no games, so a test of
-   * game picks passes `predictions` and `gameReaders()` from an `InMemoryGamePicks` over it. The
+   * game picks passes `predictions`, `gamePicks` and `gameReaders()` from an `InMemoryGamePicks` over it. The
    * standings are the world's own whole ports, so the settlement service is built from this too.
    */
   contestServiceDeps(overrides: Partial<ContestServiceDeps & SettlementStandings> = {}): ContestServiceDeps & SettlementStandings {
@@ -1250,8 +1247,10 @@ export class InMemoryContestWorld {
       fieldGames: { findFieldRounds: async () => [] },
       configurations: this.configurationRepo(),
       entries: this.entryRepo(),
-      picks: this.pickRepo(),
-      predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [] },
+      entriesWithSquads: this.entriesWithSquads(),
+      picks: this.rosterPickReads(),
+      predictions: { findByEntriesAndEvent: async () => [] },
+      gamePicks: { findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [] },
       seats: NO_BRACKET_SEATS,
       polls: NO_POLLS,
       expansions: {

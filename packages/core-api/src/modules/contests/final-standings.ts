@@ -1,4 +1,5 @@
 import type { ContestConfigurationRepository, ContestEntryRepository, ContestEntryStandingRepository, ContestEntryStandingResult, EntryName } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import { isParticipantScoringDefinition, isRosterContestType, type Contest, type ParticipantScoringDefinitionId } from '@poolmaster/shared/domain';
 
 /** The place a team's entry took in a settled contest, as frozen at settlement; null for one unranked. */
@@ -33,7 +34,7 @@ export interface FinalPlacesReadDeps {
 
 export interface FinalStandingsReadDeps {
   standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
-  entries: Pick<ContestEntryRepository, 'findNamesByContestWithSquad'>;
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findNamesByContestWithSquad'>;
   configurations: Pick<ContestConfigurationRepository, 'findScoringDefinitionByContest'>;
 }
 
@@ -74,7 +75,7 @@ export async function readFinalPlaces(deps: FinalPlacesReadDeps, contestId: stri
 export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: Pick<Contest, 'id' | 'contestType'>): Promise<ContestFinalStandings> {
   const [standings, named] = await Promise.all([
     deps.standings.findByContest(contest.id),
-    deps.entries.findNamesByContestWithSquad(contest.id),
+    deps.entriesWithSquads.findNamesByContestWithSquad(contest.id),
   ]);
   const entries = bestFirst(standings, named).map(({ standing, entry }) => ({
     entryId: entry.id,

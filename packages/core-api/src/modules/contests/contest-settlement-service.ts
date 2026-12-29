@@ -136,13 +136,14 @@ export interface ContestSettlementSummary {
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** The picks a settle reads, and saves the results of (#3969). */
-  predictions: BracketStandingsReadDeps['predictions'] & SurvivorRecordsReadDeps['predictions'] & PickEmStandingsReadDeps['predictions'] & Pick<ContestEntryRoundMatchPredictionRepository, 'saveSettled'>;
+  predictions: BracketStandingsReadDeps['predictions'] & Pick<ContestEntryRoundMatchPredictionRepository, 'saveSettled'>;
+  gamePicks: SurvivorRecordsReadDeps['gamePicks'] & PickEmStandingsReadDeps['gamePicks'];
   /** Who won an event's games, for every format scored by wins (#4052): no score. */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes'>;
   /** The scores a settle reads: a pick'em week's, a bracket's final, and a squares contest's one Game. */
   gameResults: Pick<GameResultsReads, 'slotResults' | 'gameResult'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
-  entries: Pick<ContestEntryRepository, 'findToSettleSlot' | 'findToSettleWeeks' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
+  entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
   contests: ContestRepository;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions' | 'upsertMany'>;
@@ -544,7 +545,7 @@ export class ContestSettlementService {
     if (sportEvent === null) return { ...NOTHING_SETTLED, completed: await this.complete(contest, settleAt) };
     let standings: BracketStandings<ContestEntry>;
     try {
-      standings = await loadBracketStandings(reads, contest, sportEvent, (id, slotId) => this.deps.entries.findToSettleSlot(id, slotId));
+      standings = await loadBracketStandings(reads, contest, sportEvent, (id, slotId) => this.deps.entries.findSubmittedOfSlot(id, slotId));
     } catch (error) {
       if (!(error instanceof BracketScoringUnavailableError)) throw error;
       this.logger.error({ contestId: contest.id, sportEventId: sportEvent.id, reason: error.reason }, 'Skipped bracket contest settlement because it cannot be scored');
@@ -637,8 +638,8 @@ export class ContestSettlementService {
     if (finishedEventIds.length > 0) {
       // The entries and their picks in the events to freeze are read once, however many events.
       const entrySlotId = onlyEntrySlotOf(contest);
-      const entries = await this.deps.entries.findToSettleSlot(contest.id, entrySlotId);
-      const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds);
+      const entries = await this.deps.entries.findSubmittedOfSlot(contest.id, entrySlotId);
+      const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds, scoring.rosterPickPool);
       const frozen: Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number][] = [];
       const settledSlots: SettledSlot[] = [];
       for (const sportEventId of finishedEventIds) {
@@ -725,7 +726,7 @@ export class ContestSettlementService {
     const picks: SettledPicksWrite['picks'][number][] = [];
     const settledSlots: SettledSlot[] = [];
     const [entries, polls] = run.toSettle.length === 0 ? [[], new Map<string, never>()] : await Promise.all([
-      this.deps.entries.findToSettleWeeks(contest.id),
+      this.deps.entries.findSubmitted(contest.id),
       loadPickEmPolls(this.deps, scoring, [...new Set(run.toSettle.map((slot) => slot.sportEventId))]),
     ]);
     for (const slot of run.toSettle) {
@@ -790,7 +791,7 @@ export class ContestSettlementService {
     // frozen weeks before the earliest one settled here are read as they were saved (#4052).
     const found = slotIds.findIndex((slotId) => toSettle.has(slotId));
     const earliest = found < 0 ? slotIds.length : found;
-    const entries = await this.deps.entries.findToSettleWeeks(contest.id);
+    const entries = await this.deps.entries.findSubmitted(contest.id);
     const seasonSettledFrom = (from: number) => loadSurvivorSeason(reads, contest, entries, settleAt, lives, openWeekShapes(reads.eventGames), new Set(slotIds.slice(0, from).filter(isFrozen)));
     let settledFrom = earliest;
     let season = await seasonSettledFrom(settledFrom);

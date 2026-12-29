@@ -37,6 +37,7 @@ import {
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
+  firstCoveredSlotOfEvent,
   contestRoundCoverage,
   isInField,
   isPredictionContestType,
@@ -54,6 +55,7 @@ import {
   hasSportEventStarted,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import type {
   BracketSeatRepository,
   ContestConfigurationRepository,
@@ -116,11 +118,14 @@ import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
+import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
   configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
   entries: ContestEntryRepository;
+  /** What a drawn contest's receipts name each entry's team by. */
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findSubmittedWithSquad'>;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -129,7 +134,9 @@ export interface SelectionServiceDeps {
   field: SportEventParticipantRepository;
   participants: SportLeagueParticipantRepository;
   /** Read-only by design (#247); the two pick writes below go through `pickWrites`. */
-  picks: ContestEntryPickRepository;
+  picks: Pick<RosterPicks, 'findByEntriesInEvent' | 'findInRoom'>;
+  /** How many picks each team holds, while its room hides them. */
+  pickCounts: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /**
    * The single enforced pick-write path (plans/117 §7.1): `changeEntryPick` locks the entry,
    * reads its picks and writes the change in one transaction, and `recordDraw` deals a random
@@ -358,6 +365,7 @@ export class SelectionService {
       pool: context.pool,
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
+      field: roomFieldOf(context),
       at: this.now(),
       jobs: followUps.jobs,
       settle: ({ picks: lineup, status }) => {
@@ -553,7 +561,7 @@ export class SelectionService {
         fieldOrder: deal.fieldOrder,
         entryOrder: deal.entryOrder,
         drawnByUserId,
-        sportEventId: draw.sportEvent.id,
+        receiptsContestSeasonSlotId: firstCoveredSlotOfEvent(draw.contest, draw.sportEvent.id),
         entries: deal.entries,
         jobs: followUps.jobs,
       }));
@@ -592,16 +600,18 @@ export class SelectionService {
    * other teams' picks it hides.
    */
   private async readRoomPicks(
-    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool'>,
+    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
+    const room = roomFieldOf(context);
+    const picksOf = (entryIds: readonly string[]) => this.deps.picks.findInRoom(entryIds, context.sportEvent.id, context.pool, room);
     if (context.picksRevealed) {
-      const picks = await this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, context.entries.map((entry) => entry.id));
+      const picks = await picksOf(context.entries.map((entry) => entry.id));
       return { picks, pickCounts: countPicks(picks) };
     }
     const [picks, pickCounts] = await Promise.all([
-      actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, [...actorEntryIds]),
-      this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
+      actorEntryIds.size === 0 ? Promise.resolve([]) : picksOf([...actorEntryIds]),
+      this.deps.pickCounts.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
     ]);
     return { picks, pickCounts };
   }
@@ -689,7 +699,7 @@ export class SelectionService {
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, sheet] = await Promise.all([
       this.deps.configurations.findPickSetupByContest(contestId),
-      this.deps.entries.findByContestWithSquad(contestId),
+      this.deps.entriesWithSquads.findSubmittedWithSquad(contestId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
       this.deps.tiers.getPickSheet(drawnEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
@@ -974,6 +984,13 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
     .filter((membership) => membership.userId === actorUserId)
     .map((membership) => membership.squadId));
   return new Set(context.entries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id));
+}
+
+/** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */
+function roomFieldOf(context: Pick<SelectionContext, 'sportEvent' | 'selectionParticipants'>): RoomFieldRow[] {
+  return context.selectionParticipants.map(({ sportEventParticipantId, participantId, participantName }) => ({
+    id: sportEventParticipantId, sportEventId: context.sportEvent.id, participantId, participantName,
+  }));
 }
 
 /** Each entry's number of picks among `picks`, for a room that read every entry's picks. */

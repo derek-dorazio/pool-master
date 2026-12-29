@@ -8,7 +8,6 @@ import { randomUUID } from 'node:crypto';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import {
   cleanupTestData,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -22,7 +21,6 @@ import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { expectDefined } from '../../support/expect-defined';
 import { whileTableRefuses } from '../refused-writes';
-import { PrismaContestEntryPickRepository } from '../../../packages/core-api/src/adapters/prisma-contest-entry-pick-repository';
 import { freshEventEdition } from '../../support/event-edition';
 import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { participantLeagueId } from '../../support/participant-league';
@@ -45,6 +43,7 @@ interface FormatFixture {
   contestId: string;
   entryId: string;
   sportEventId: string;
+  sportLeagueSeasonId: string;
   /** The contest's covered slot the entry's one row sits on (#2016). */
   contestSeasonSlotId: string;
   /** Two golfers in the event's field. */
@@ -134,6 +133,7 @@ async function seedFixture(): Promise<FormatFixture> {
     contestId: contest.id,
     entryId: entry.id,
     sportEventId: sportEvent.id,
+    sportLeagueSeasonId: sportEvent.sportLeagueSeasonId,
     contestSeasonSlotId,
     fieldIds,
   };
@@ -154,7 +154,7 @@ describe('ContestEntryPick rows a pick change adds', () => {
 
     const result = await service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       ...unsettled,
       decide: () => add(fixture.fieldIds[0]),
     });
@@ -178,32 +178,32 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const rival = await prisma.contestEntry.create({
       data: { contestId: fixture.contestId, squadId: squad.squadId, entryNumber: 2, name: 'Rival entry' },
     });
-    await service.changeEntryPick({ entryId: rival.id, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
+    await service.changeEntryPick({ entryId: rival.id, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
 
-    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[1]) });
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[1]) });
 
     const rows = await prisma.contestEntryPick.findMany({ where: { entry: { contestId: fixture.contestId } } });
     expect(rows.map((row) => row.pickSequence)).toEqual([null, null]);
     // Listed in the order they were made.
-    const listed = await new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([rival.id, fixture.entryId], [fixture.sportEventId]);
+    const listed = await integrationAdapters().rosterPicks.findByEntriesAndEvents([rival.id, fixture.entryId], [fixture.sportEventId], RosterPickPool.EVENT_FIELD);
     expect(listed.map((pick) => pick.entryId)).toEqual([rival.id, fixture.entryId]);
     // Only the asked entry's picks, and only in the asked events.
-    const own = await new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([fixture.entryId], [fixture.sportEventId]);
+    const own = await integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryId], [fixture.sportEventId], RosterPickPool.EVENT_FIELD);
     expect(own.map((pick) => pick.entryId)).toEqual([fixture.entryId]);
-    await expect(new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([fixture.entryId], [randomUUID()])).resolves.toEqual([]);
+    await expect(integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryId], [randomUUID()], RosterPickPool.EVENT_FIELD)).resolves.toEqual([]);
   });
 
   it('hands decide the entry\'s picks in the event, and swaps one out for another in one change', async () => {
     const prisma = getPrisma();
     const service = integrationPickWrites();
     const fixture = await seedFixture();
-    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
     const first = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
     const seen: unknown[] = [];
 
     const result = await service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       ...unsettled,
       decide: (picks) => {
         seen.push(...picks);
@@ -222,13 +222,13 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const prisma = getPrisma();
     const service = integrationPickWrites();
     const fixture = await seedFixture();
-    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0], 1) });
-    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[1], 2) });
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0], 1) });
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[1], 2) });
     const removed = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1] } });
 
     await service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       ...unsettled,
       decide: () => ({ removePickId: removed.id, add: null }),
     });
@@ -243,7 +243,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const service = integrationPickWrites();
     const fixture = await seedFixture();
 
-    const result = await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => null });
+    const result = await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => null });
 
     expect(result).toMatchObject({ picksChanged: false, statusChanged: false });
     await expect(prisma.contestEntryPick.count({ where: { entryId: fixture.entryId } })).resolves.toBe(0);
@@ -262,7 +262,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
     const change = service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       ...unsettled,
       decide: (picks) => {
         seen.push(...picks.map((pick) => pick.sportEventParticipantId));
@@ -292,7 +292,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
 
     const result = await service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       at: new Date('2026-06-01T12:00:00.000Z'),
       decide: () => add(fixture.fieldIds[0]),
       settle: (state) => {
@@ -310,13 +310,13 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
     const prisma = getPrisma();
     const service = integrationPickWrites();
     const fixture = await seedFixture();
-    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
     const first = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
     const seen: unknown[] = [];
 
     await service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       at: new Date(),
       decide: () => ({ ...add(fixture.fieldIds[1], 2), removePickId: first.id }),
       settle: ({ picks }) => {
@@ -341,7 +341,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
 
     await expect(service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       at: new Date(),
       decide: () => add(fixture.fieldIds[0]),
       settle: () => { throw new Error('refused'); },
@@ -355,12 +355,12 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
     const prisma = getPrisma();
     const service = integrationPickWrites();
     const fixture = await seedFixture();
-    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
+    await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, ...unsettled, decide: () => add(fixture.fieldIds[0]) });
     const kept = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
 
     await expect(whileTableRefuses(getPrisma(), 'contest_entry_slots', 'UPDATE', () => service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       at: new Date(),
       decide: () => ({ ...add(fixture.fieldIds[1], 2), removePickId: kept.id }),
       settle: () => ContestEntryStatus.DRAFT,
@@ -381,7 +381,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
     const at = new Date('2026-06-02T08:00:00.000Z');
     const submit = () => service.settleEntryEvent({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, field: [],
       at,
       settle: ({ status }) => (status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED),
     });
@@ -406,7 +406,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
   });
   const submitWith = (service: ReturnType<typeof integrationPickWrites>, fixture: FormatFixture) => service.settleEntryEvent({
     entryId: fixture.entryId,
-    sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+    sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, field: [],
     at: new Date('2026-06-02T08:00:00.000Z'),
     settle: ({ status }) => (status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED),
     jobs: [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)],
@@ -440,7 +440,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
     const fixture = await seedFixture();
     const change = (fieldId: string, settle: () => ContestEntryStatus | null) => service.changeEntryPick({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, sportLeagueSeasonId: fixture.sportLeagueSeasonId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
       at: new Date('2026-06-01T12:00:00.000Z'),
       decide: () => add(fieldId),
       settle,
@@ -478,29 +478,30 @@ describe('ContestEntryPickWriter', () => {
     });
   });
 
-  describe('findEntryEvent', () => {
+  describe('findEntrySlot, and the picks RosterPicks.findOfEntryInEvent reads beside it', () => {
     it('reads the entry\'s contest, its row for the slot and its own picks in the event, oldest first, leaving out another entry\'s pick, and null for an unknown entry', async () => {
       const prisma = getPrisma();
       const fixture = await seedFixture();
-      const firstId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1], lineupSlot: 2 }));
-      const secondId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 }));
+      const firstId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, pickedId: fixture.fieldIds[1], lineupSlot: 2 }));
+      const secondId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, pickedId: fixture.fieldIds[0], lineupSlot: 1 }));
       await prisma.contestEntryPick.update({ where: { id: firstId }, data: { pickedAt: new Date('2026-06-01T10:00:00.000Z') } });
       await prisma.contestEntryPick.update({ where: { id: secondId }, data: { pickedAt: new Date('2026-06-01T11:00:00.000Z') } });
       const other = await seedFixture();
-      await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: other.entryId, sportEventParticipantId: other.fieldIds[0], lineupSlot: 1 }));
+      await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: other.entryId, pickedId: other.fieldIds[0], lineupSlot: 1 }));
 
-      const read = await writer().findEntryEvent(fixture.entryId, { sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD });
+      const read = await writer().findEntrySlot(fixture.entryId, fixture.contestSeasonSlotId);
+      const picks = await integrationAdapters().rosterPicks.findOfEntryInEvent(fixture.entryId, fixture.sportEventId, RosterPickPool.EVENT_FIELD);
 
       expect(read).toEqual({
         contestId: fixture.contestId,
         holdsSeasonTeamPicks: false,
         slot: { status: ContestEntryStatus.SUBMITTED, submittedAt: expect.any(Date) as unknown },
-        picks: [
-          { id: firstId, sportEventParticipantId: fixture.fieldIds[1], participantId: participantBySportEventParticipant.get(fixture.fieldIds[1]), lineupSlot: 2 },
-          { id: secondId, sportEventParticipantId: fixture.fieldIds[0], participantId: participantBySportEventParticipant.get(fixture.fieldIds[0]), lineupSlot: 1 },
-        ],
       });
-      await expect(writer().findEntryEvent(randomUUID(), { sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD })).resolves.toBeNull();
+      expect(picks).toEqual([
+        { id: firstId, sportEventParticipantId: fixture.fieldIds[1], participantId: participantBySportEventParticipant.get(fixture.fieldIds[1]), lineupSlot: 2 },
+        { id: secondId, sportEventParticipantId: fixture.fieldIds[0], participantId: participantBySportEventParticipant.get(fixture.fieldIds[0]), lineupSlot: 1 },
+      ]);
+      await expect(writer().findEntrySlot(randomUUID(), fixture.contestSeasonSlotId)).resolves.toBeNull();
     });
   });
 
@@ -508,11 +509,11 @@ describe('ContestEntryPickWriter', () => {
     it('removes the one pick named, leaving the entry\'s other pick, and adds a member\'s pick with no sequence, not auto-picked', async () => {
       const prisma = getPrisma();
       const fixture = await seedFixture();
-      const keptId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[0], lineupSlot: 1 }));
-      const removedId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1], lineupSlot: 2 }));
+      const keptId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, pickedId: fixture.fieldIds[0], lineupSlot: 1 }));
+      const removedId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, pickedId: fixture.fieldIds[1], lineupSlot: 2 }));
 
       await asWriteRoute(() => writer().removePick({ pool: RosterPickPool.EVENT_FIELD, pickId: removedId }));
-      const addedId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, sportEventParticipantId: fixture.fieldIds[1], lineupSlot: 3 }));
+      const addedId = await asWriteRoute(() => writer().addMemberPick({ pool: RosterPickPool.EVENT_FIELD, entryId: fixture.entryId, pickedId: fixture.fieldIds[1], lineupSlot: 3 }));
 
       const rows = await prisma.contestEntryPick.findMany({ where: { entryId: fixture.entryId }, orderBy: { lineupSlot: 'asc' } });
       expect(rows.map((row) => ({ id: row.id, lineupSlot: row.lineupSlot, pickSequence: row.pickSequence, isAutoPicked: row.isAutoPicked }))).toEqual([

@@ -23,9 +23,10 @@ export type {
   ContestEntryPickParticipant,
   ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
+  SeasonTeamPick,
   ContestEntryPickWriter,
   ContestEntrySlotKey,
-  EntryEventUnderLock,
+  EntrySlotUnderLock,
   LockedEntryPick,
   MemberPickRemoval,
   MemberPickWrite,
@@ -75,6 +76,10 @@ export type {
   ContestEntryRoundMatchPredictionSave,
   ContestEntryRoundMatchPredictionSaveResult,
   ContestEntrySeasonPrediction,
+  GamePickChangeWrite,
+  GamePickChangeWritten,
+  GamePickLock,
+  LockedGamePicks,
   SettledPicksWrite,
   GamePickVoid,
   VoidedGamePick,
@@ -82,6 +87,7 @@ export type {
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntrySummaryRow,
   ListedContestEntryRow,
+  ListedEntryRow,
   ContestEntryWithSquad,
   EntryName,
   EntryNameWithSquad,
@@ -119,6 +125,7 @@ export type {
   SportLeagueParticipantRepository,
   CustomerAccount,
   MemberLeague,
+  SquadNameWithOwners,
   SquadWithSeats,
   LeagueUser,
   SquadMembershipWithSquadName,
@@ -214,6 +221,7 @@ export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlo
 export type { SetTemplateReader } from './set-template-ports';
 export type { PlayerPickContestReader, UnfinishedPlayerPickContestRow, UnfinishedPlayerPickContestRows } from './player-pick-contest-ports';
 export type { DatedSlot, EventLockGame, EventOnSlot, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotStartPlay, SlotPlayReader, SlotPlayWriter } from './slot-play-ports';
+export type { PickedFieldRowFacts, PickedMatchSides, PickedMatchWeek, PickedPlayReader } from './picked-play-ports';
 export type { SlotTiebreakerChoiceGame, SlotTiebreakerChoiceRow, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleGame, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {

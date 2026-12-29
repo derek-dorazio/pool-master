@@ -33,7 +33,7 @@ import { loadSurvivorRecordsByContests, outAheadOf, survivorRunOf, survivorWeekS
 export interface OpenPickSlotsDeps extends SlotsTakingPicksDeps {
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContests' | 'findTiebreakersByContests'>;
   eventGames: Pick<EventGamesReads, 'slotsStillToLock' | 'slotSchedules' | 'slotsWithMatchupsKnown'>;
-  predictions: SurvivorRecordsReadDeps['predictions'];
+  gamePicks: SurvivorRecordsReadDeps['gamePicks'];
   slotStandings: Pick<SurvivorRecordsReadDeps['slotStandings'], 'findSettledSurvivorWeeks'>;
 }
 

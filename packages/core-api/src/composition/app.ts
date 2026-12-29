@@ -564,7 +564,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
   // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
-  const pickWrites = buildContestEntryPickService(adapters, app.log);
+  const pickWrites = buildContestEntryPickService(ports, app.log);
   const selectionService = buildSelectionService(ports, {
     now,
     pickWrites,
@@ -734,7 +734,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     contests: adapters.contests,
     leagues: ports.leagues,
     expansions: ports.contestExpansions,
-    entries: adapters.contestEntries,
+    entries: owners.contests.contestEntries,
     planEntitlements,
     entryWindow: contestService,
     readConfig: () => appSettings.get(BILLING_SETTINGS),
@@ -1193,7 +1193,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: ports.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, cups: ports.cups, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,

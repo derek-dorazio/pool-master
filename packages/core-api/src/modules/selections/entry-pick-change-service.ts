@@ -42,7 +42,6 @@ import {
   rosterPickPoolOf,
   type RosterPickPool,
   type ContestConfigurationRepository,
-  type ContestEntryPickRepository,
   type ContestEntryPickWithParticipant,
   type ContestEntryRepository,
   type ContestRepository,
@@ -79,6 +78,7 @@ import {
 } from './selection-engines/selection-engine';
 import { buildTierByParticipantId } from './selection-rules';
 import type { PickSheetParticipant, SelectionPickResult, SelectionTierConfig } from './types';
+import type { RosterPicks } from '../contest-entry-picks/roster-picks';
 
 /** What a pick change reads, and nothing more (#3973): see the module comment. */
 export interface EntryPickChangeServiceDeps {
@@ -98,7 +98,7 @@ export interface EntryPickChangeServiceDeps {
    */
   tiers: Pick<SportEventTierService, 'getPickSheet' | 'getPickSheetRows' | 'getCheapestOpenRows'>;
   /** The entry's picks in the event, read once after the write for the answer. */
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesInEvent'>;
+  picks: Pick<RosterPicks, 'findByEntriesInEvent'>;
   /** The single enforced pick-write path (plans/117 §7.1): locks the entry and writes the change. */
   pickWrites: Pick<ContestEntryPickService, 'changeEntryPick'>;
   /** What follows an entry's status moving (#1969): the follow-up work the domain event map gives it. */
@@ -169,6 +169,7 @@ export class EntryPickChangeService {
       entryId,
       pool: change.pool,
       sportEventId: change.sportEvent.id,
+      sportLeagueSeasonId: change.sportEvent.sportLeagueSeasonId,
       contestSeasonSlotId: change.entrySlotId,
       at: this.deps.now(),
       settle: (state) => this.statusAfterPickChange(change, lockedValuesOf(locked), state),
@@ -229,6 +230,7 @@ export class EntryPickChangeService {
       entryId,
       pool: change.pool,
       sportEventId: change.sportEvent.id,
+      sportLeagueSeasonId: change.sportEvent.sportLeagueSeasonId,
       contestSeasonSlotId: change.entrySlotId,
       at: this.deps.now(),
       settle: (state) => this.statusAfterPickChange(change, lockedValuesOf(locked), state),

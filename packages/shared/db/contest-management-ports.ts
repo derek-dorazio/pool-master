@@ -20,7 +20,6 @@ import type {
   ContestTemplateSlot,
   ContestType,
   ScoringDefinition,
-  SportEventParticipantStatus,
   SettledPickResult,
   SettledRosterPick,
   SettledSurvivorWeekOutcome,
@@ -309,7 +308,6 @@ export interface ContestConfigTemplateRepository {
 export interface ContestEntryPickParticipant {
   participantId: string;
   participantName: string;
-  status: SportEventParticipantStatus;
 }
 
 /** A pick with the event its field row belongs to (#1162). */
@@ -341,6 +339,11 @@ export interface ContestEntryPickWithParticipant extends ContestEntryPick {
   participant: ContestEntryPickParticipant;
 }
 
+/** A pick of a Season team (`ContestEntrySeasonTeamPick`, #2971), in a contest covering a whole Season. */
+export interface SeasonTeamPick extends Omit<ContestEntryPick, 'sportEventParticipantId'> {
+  sportLeagueSeasonTeamId: string;
+}
+
 /**
  * Reads of `ContestEntryPick`. **Read-only by design (#247).** A pick has one insert path,
  * `ContestEntryPickService` (`changeEntryPick`, or `recordDraw` for a draw), through
@@ -350,34 +353,29 @@ export interface ContestEntryPickWithParticipant extends ContestEntryPick {
  */
 export interface ContestEntryPickRepository {
   /**
-   * The entries' picks in the events asked for alone (#1162), each with its event: a leaderboard
-   * reads only the events it scores, not every pick the entries made across the contest. A
-   * Season-team pick (#2971) is answered in each asked event its contest covers: as its team's
-   * field row there, or as the team itself where the event's field holds no row for it.
+   * The entries' picks of field rows in the events asked for alone (#1162), by when they were made.
+   * One read; none for no entries or no events. Who a row stands for is the events owner's.
+   * Called by: `RosterPicks`.
+   * Don't use for: every pick an entry holds (`findFieldPicks`), or a whole-Season contest's
+   * (`findSeasonTeamPicks`).
    */
-  findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]>;
+  findFieldPicksInEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPick[]>;
   /**
-   * The entries' picks in every event, with their field rows, of both pick kinds: a Season-team
-   * pick listed once, as its team's row in the first event of its contest whose field holds it.
-   * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or
-   * one event's counts (`countByEntriesInEvent`).
+   * Every pick of a field row the entries hold, in whatever event, by when they were made. One read.
+   * Called by: `RosterPicks.findByEntriesWithParticipant`, for an entry shown whole.
+   * Don't use for: one event's picks, a lineup (`findFieldPicksInEvents`).
    */
-  findByEntriesWithParticipant(entryIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]>;
+  findFieldPicks(entryIds: readonly string[]): Promise<ContestEntryPick[]>;
   /**
-   * The entries' picks in one event with their field rows (#1196, #3973): a lineup is one event's
-   * picks (#713). Only the table of the contest's pick pool (`rosterPickPoolOf`) is read, one
-   * statement, since an entry holds picks of that kind alone; a Season-team pick is answered as its
-   * team's row in the event's field, and left out where the field holds no row for the team.
-   * Cases:
-   * - event-field: the entries' field-row picks in the event
-   * - season-teams: the entries' Season-team picks whose team has a row in the event's field
-   * Don't use for: other teams' pick counts in a room whose picks are hidden (`countByEntriesInEvent`),
-   * or picks across every event (`findByEntriesWithParticipant`).
+   * The entries' picks of Season teams (#2971), by when they were made: each is of the team for the
+   * whole Season, and which field row it is in an event is `RosterPicks`' join. One read.
+   * Called by: `RosterPicks`.
+   * Don't use for: a contest picked event by event (`findFieldPicksInEvents`).
    */
-  findByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<ContestEntryPickWithParticipant[]>;
+  findSeasonTeamPicks(entryIds: readonly string[]): Promise<SeasonTeamPick[]>;
   /**
    * How many picks each entry holds in one event (#3973), Season-team picks counted where the
-   * team has a row in the event's field, as findByEntriesWithParticipant lists them there: a room
+   * team has a row in the event's field, as `RosterPicks` lists them there: a room
    * whose picks are hidden reads only the viewer's picks, and these counts alone decide whether
    * every entry is full (the room's `isComplete` and status); the answer carries no count. An entry with
    * none is absent from the map. One statement however many entries: only the table of the
@@ -385,7 +383,7 @@ export interface ContestEntryPickRepository {
    * Cases:
    * - event-field: the entries' field-row picks in the event
    * - season-teams: the entries' Season-team picks whose team has a row in the event's field
-   * Don't use for: the picks themselves (findByEntriesInEvent).
+   * Don't use for: the picks themselves (`RosterPicks.findByEntriesInEvent`).
    */
   countByEntriesInEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<Map<string, number>>;
 }
@@ -399,13 +397,11 @@ export interface LockedEntryPick {
   lineupSlot: number | null;
 }
 
-/** An entry's contest, its row for one covered slot and its picks in one event, read under the entry's lock (#1259, #1300, #2016). */
-export interface EntryEventUnderLock {
+/** An entry's contest and its row for one covered slot, read under the entry's lock (#1259, #1300, #2016). */
+export interface EntrySlotUnderLock {
   contestId: string;
   /** The entry's row for the slot; null while it has none, which stands in the initial status. */
   slot: { status: ContestEntryStatus; submittedAt: Date | null } | null;
-  /** Its picks in the event, oldest first. */
-  picks: readonly LockedEntryPick[];
   /**
    * Whether the entry holds a Season-team pick (#2971): its contest covers a whole Season, so its
    * picks are of Season teams and it takes no pick of a field row.
@@ -413,28 +409,16 @@ export interface EntryEventUnderLock {
   holdsSeasonTeamPicks: boolean;
 }
 
-/** A member's roster pick (#2630) of a field row of the event: it has no sequence, and is ordered by when it was made. */
-export interface FieldRowPickWrite {
-  pool: typeof RosterPickPool.EVENT_FIELD;
-  entryId: string;
-  sportEventParticipantId: string;
-  lineupSlot: number;
-}
-
 /**
- * A member's roster pick in a contest covering a whole Season (#3075): the Season team of the field
- * row the member chose, which the writer finds inside the write (`sport_league_season_teams` by the
- * row's Season and participant) and never creates.
+ * A member's roster pick (#2630), in the pool its entry picks from (#3075): it has no sequence, and
+ * is ordered by when it was made. `pickedId` is that pool's id, a field row's or a Season team's.
  */
-export interface SeasonTeamPickWrite {
-  pool: typeof RosterPickPool.SEASON_TEAMS;
+export interface MemberPickWrite {
+  pool: RosterPickPool;
   entryId: string;
-  sportEventParticipantId: string;
+  pickedId: string;
   lineupSlot: number;
 }
-
-/** A member's roster pick, by the pool its entry picks from (#3075). */
-export type MemberPickWrite = FieldRowPickWrite | SeasonTeamPickWrite;
 
 /** A pick to remove, in the pool its entry picks from (#3075): its id is of that pool's table. */
 export interface MemberPickRemoval {
@@ -495,12 +479,12 @@ export interface ContestEntryPickWriter {
   /** Takes the entry's row lock (#1259): two changes to one entry run one after the other. */
   lockEntry(entryId: string): Promise<void>;
   /**
-   * The entry's contest, its row for the slot and its picks in the event, oldest first; null for
-   * an unknown entry. Its picks are read from the pool's table (#3075): a Season-team pick as its
-   * team's field row in the event, the pick's own id kept, and left out where the event's field
-   * holds no row for the team.
+   * The entry's contest and its row for the slot; null for an unknown entry. Read under the entry's
+   * lock, beside its picks (`RosterPicks.findOfEntryInEvent`).
+   * Called by: `ContestEntryPickService`.
+   * Don't use for: showing an entry (`ContestEntryRepository`).
    */
-  findEntryEvent(entryId: string, at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool }): Promise<EntryEventUnderLock | null>;
+  findEntrySlot(entryId: string, contestSeasonSlotId: string): Promise<EntrySlotUnderLock | null>;
   /**
    * Deletes one roster pick from its pool's table: a member's change to a roster entry, called by
    * `ContestEntryPickService` only, under the entry's lock. Don't use for: a whole entry's picks
@@ -508,12 +492,8 @@ export interface ContestEntryPickWriter {
    */
   removePick(removal: MemberPickRemoval): Promise<void>;
   /**
-   * Adds the pick and answers its id. The pick table's unique index keeps a participant (or Season
-   * team) to one pick per entry (#2042). A Season-team pick whose field row's team has no row in
-   * the row's Season throws, writing nothing: no request reaches it, since a whole-Season pool is
-   * made only while its set values exactly the Season's teams (`seasonPoolOf`: every Season team,
-   * and no row of a team outside the Season, such as one whose conference is unmapped), and a field
-   * row added after release holds no value.
+   * Adds the pick to its pool's table and answers its id. The table's unique index keeps a
+   * participant (or Season team) to one pick per entry (#2042).
    */
   addMemberPick(pick: MemberPickWrite): Promise<string>;
   /**
@@ -526,8 +506,6 @@ export interface ContestEntryPickWriter {
   lockContest(contestId: string): Promise<void>;
   /** The ids of the contest's entries, drafts included; null when there is no such contest. */
   findDrawEntryIds(contestId: string): Promise<string[] | null>;
-  /** The contest's first covered slot, in play order, on the event's slots (#2014); null when it covers none of them. */
-  findDealtSlot(contestId: string, sportEventId: string): Promise<string | null>;
   /**
    * Writes the draw row and every dealt pick (#601), the draw row marked as owing its receipts.
    * Answers `alreadyDrawn`, writing nothing, when the contest's one draw row already exists.

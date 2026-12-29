@@ -145,7 +145,7 @@ describe('ContestNotices', () => {
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       configurations: world.configurationRepo(),
-      finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
+      finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entriesWithSquads: world.entriesWithSquads() },
       eventGames: noGames().eventGames,
       slots: { findTiebreakerGame: async (_sportEventId, seasonSlotId) => {
         const gameId = tiebreakerGames.get(seasonSlotId);

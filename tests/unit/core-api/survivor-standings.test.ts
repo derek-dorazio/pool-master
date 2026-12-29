@@ -66,7 +66,7 @@ function deps(events: SportEvent[], matches: SportEventRoundMatchResults[], entr
   const shapeReads: string[][] = [];
   const reads: SurvivorRecordsReadDeps = {
     sportEvents: { findContestEvents: async (ids) => events.filter((event) => ids.includes(event.id)) },
-    predictions: { findByEntriesAndEvents: async () => predictions },
+    gamePicks: { findByEntriesAndEvents: async () => predictions },
     slotStandings: {
       findSettledGameSlots: async () => settledWeeks.map(({ sportEventId }) => ({ contestId: 'survivor', contestSeasonSlotId: slotOfWeek(sportEventId), tiebreakerActual: null, countedGameCount: 1 })),
       findSettledSurvivorWeeks: async (entryIds) => settledWeeks.flatMap(({ sportEventId, entries: saved }) => saved

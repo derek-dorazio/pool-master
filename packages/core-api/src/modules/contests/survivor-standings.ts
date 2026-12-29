@@ -10,7 +10,6 @@
  * with their scores, which it shows; every other caller's as shapes, since who won decides a week.
  */
 import type {
-  ContestEntryRoundMatchPredictionRepository,
   ContestEntrySeasonPrediction,
   ContestEntrySlotStandingRepository,
   EntrySettledSurvivorWeek,
@@ -34,11 +33,12 @@ import type { EventGamesReads } from '../events/event-games-reader';
 import { contestWeeksOf } from './contest-weeks';
 import { survivorRun, type SurvivorRun, type SurvivorSavedWeek, type SurvivorWeek } from '../scoring-families/head-to-head/survivor';
 import { weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
+import type { GamePicks } from '../contest-entry-picks/game-picks';
 
 /** What an entry's season is read from: its picks, and what its settled weeks saved. */
 export interface SurvivorRecordsReadDeps {
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvents'>;
+  gamePicks: Pick<GamePicks, 'findByEntriesAndEvents'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findSettledGameSlots' | 'findSettledSurvivorWeeks'>;
 }
 
@@ -269,7 +269,7 @@ export async function loadSurvivorRecords<Game extends SportEventRoundMatchStruc
     ?? new Set((await deps.slotStandings.findSettledGameSlots([contest.id])).map((slot) => slot.contestSeasonSlotId));
   const [weeks, predictions, saved] = await Promise.all([
     loadSurvivorWeeks(deps, contest, now, settledSlotIds, readOpenGames, known.sportEvent),
-    deps.predictions.findByEntriesAndEvents(entryIds, contest.sportEventIds),
+    deps.gamePicks.findByEntriesAndEvents(entryIds, contest.sportEventIds),
     settledSlotIds.size === 0 ? [] : deps.slotStandings.findSettledSurvivorWeeks(entryIds),
   ]);
   return recordsOf(weeks, predictions, saved);
@@ -298,7 +298,7 @@ function recordsOf<Game extends SportEventRoundMatchStructure>(
  * Don't use for: one contest (`loadSurvivorRecords`), or a ranked season (`loadSurvivorSeason`).
  */
 export async function loadSurvivorRecordsByContests<Game extends SportEventRoundMatchStructure>(
-  deps: { predictions: SurvivorRecordsReadDeps['predictions']; slotStandings: Pick<SurvivorRecordsReadDeps['slotStandings'], 'findSettledSurvivorWeeks'> },
+  deps: { gamePicks: SurvivorRecordsReadDeps['gamePicks']; slotStandings: Pick<SurvivorRecordsReadDeps['slotStandings'], 'findSettledSurvivorWeeks'> },
   asked: readonly { contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>; entryIds: readonly string[] }[],
   eventsById: ReadonlyMap<string, SportEvent>,
   now: Date,
@@ -311,7 +311,7 @@ export async function loadSurvivorRecordsByContests<Game extends SportEventRound
   const open = seasons.flatMap(({ calendar }) => openWeeksOf(calendar));
   const withSaved = seasons.filter(({ hasSettled }) => hasSettled).flatMap(({ entryIds }) => [...entryIds]);
   const [predictions, saved, games] = await Promise.all([
-    deps.predictions.findByEntriesAndEvents(seasons.flatMap(({ entryIds }) => [...entryIds]), [...new Set(seasons.flatMap(({ contest }) => contest.sportEventIds))]),
+    deps.gamePicks.findByEntriesAndEvents(seasons.flatMap(({ entryIds }) => [...entryIds]), [...new Set(seasons.flatMap(({ contest }) => contest.sportEventIds))]),
     withSaved.length === 0 ? [] : deps.slotStandings.findSettledSurvivorWeeks(withSaved),
     open.length === 0 ? [] : readOpenGames(open),
   ]);

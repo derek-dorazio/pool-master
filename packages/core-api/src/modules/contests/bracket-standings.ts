@@ -8,7 +8,6 @@
  * saved (`loadSettledBracket`).
  */
 import type {
-  ContestEntryRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryWithSquad,
   ContestEntrySlotStandingRepository,
@@ -17,6 +16,7 @@ import type {
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import {
@@ -142,7 +142,7 @@ export interface SettledBracket {
 }
 
 export interface SettledBracketReadDeps {
-  entries: Pick<ContestEntryRepository, 'findSubmittedForSlot'>;
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findSubmittedForSlot'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findSettledGameSlots'>;
   /** The champion picks' teams: their field rows for the seed, then their participants for the name. */
@@ -161,7 +161,7 @@ export interface SettledBracketReadDeps {
 export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>): Promise<SettledBracket> {
   const contestId = contest.id;
   const entrySlotId = entryOnlySlotOf(contest);
-  const entries = entrySlotId === null ? [] : await deps.entries.findSubmittedForSlot(contestId, entrySlotId);
+  const entries = entrySlotId === null ? [] : await deps.entriesWithSquads.findSubmittedForSlot(contestId, entrySlotId);
   if (!countedForContest(contest)) {
     const level = scoreRankOf(1, entries.length > 1);
     return { tiebreakerActual: null, entries: entries.map((entry) => ({ entry, ...level, points: 0, champion: null })) };

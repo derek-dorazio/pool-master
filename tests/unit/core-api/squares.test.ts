@@ -122,6 +122,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   const repos = {
     contests: world.contestRepo(),
     entries: world.entryRepo(),
+    entriesWithSquads: world.entriesWithSquads(),
     matches: games.matchRepo(),
     field: games.fieldRepo(),
     squares: squares.repo(),
@@ -130,6 +131,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     contests: repos.contests,
     configurations: world.configurationRepo(),
     entries: repos.entries,
+    entriesWithSquads: repos.entriesWithSquads,
     memberships: world.membershipRepo(),
     squadMemberships: world.squadMembershipRepo(),
     gameResults: gameReadersOver(repos.matches).gameResults,
@@ -143,7 +145,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
   const service = calledVia(new SquaresService(serviceDeps), viaMemberRequest);
   const deps = world.contestServiceDeps({ ...games.gameReaders(), participants: games.participantRepo(), eventField: games.fieldService() });
-  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   const actor = (name: string, isRootAdmin = false): SquaresActor => ({ userId: expectDefined(users.get(name)), isRootAdmin });
   /**
@@ -477,7 +479,7 @@ describe('SquaresService drawing the numbers', () => {
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     const contestReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
     const entryReads = jest.spyOn(context.repos.entries, 'findNamesByContest');
-    const receiptEntryReads = jest.spyOn(context.repos.entries, 'findNamesByContestWithSquad');
+    const receiptEntryReads = jest.spyOn(context.repos.entriesWithSquads, 'findNamesByContestWithSquad');
     const boxReads = jest.spyOn(context.repos.squares, 'findSquares');
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
 
@@ -1116,7 +1118,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
     const queued = jest.spyOn(jobs, 'queued');
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
-      ...context.deps, predictions: context.games.predictionRepo(),
+      ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(),
       ...gameReadersOver(matches),
       standings,
       contests: context.world.contestRepo(),
@@ -1165,7 +1167,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps,
-      predictions: context.games.predictionRepo(), ...context.games.gameReaders(),
+      predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), ...context.games.gameReaders(),
       standings: context.world.standingRepo(),
       contests: context.world.contestRepo(),
       sportEvents: context.world.sportEventRepo(),
@@ -1210,7 +1212,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 27, 20)] });
     const { gameResults, ...gameReaders } = context.games.gameReaders();
     jest.spyOn(gameResults, 'gameResult').mockResolvedValue(null);
-    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), ...gameReaders, gameResults, contests: context.world.contestRepo(), squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), ...gameReaders, gameResults, contests: context.world.contestRepo(), squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
     await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
@@ -1275,7 +1277,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const matches = context.games.matchRepo();
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
-      ...context.deps, predictions: context.games.predictionRepo(),
+      ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(),
       ...gameReadersOver({
         ...matches,
         findResultsByGameIds: async (gameIds) => {

@@ -21,8 +21,9 @@ import { testDomainEvents } from '../../support/domain-events';
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
   fakeContestConfigurationRepo,
-  fakeContestEntryPickRepo,
+  fakeRosterPicks,
   fakeContestEntryRepo,
+  fakeEntriesWithSquads,
   fakeContestRepo,
   fakeLeagueMembershipRepo,
   fakeParticipantRepo,
@@ -41,7 +42,7 @@ import { sportEventReadsOf, sportEventRowOf } from '../../support/sport-event-re
 // remove, and assert the room each step leaves behind rather than which port was called.
 // The fakes mirror the adapters' filters: squad memberships are ACTIVE-only, as
 // `PrismaSquadMembershipRepository.findBySquads` is by default, and picks come back in pick
-// order, as every `ContestEntryPickRepository` read does.
+// order, as every `RosterPicks` read does.
 
 const CONTEST_ID = 'contest-1';
 const LEAGUE_ID = 'league-1';
@@ -232,12 +233,17 @@ function buildWorld(options: WorldOptions = {}) {
     statuses.set(key, next);
     return { picksChanged, status: next, submittedAt: next === ContestEntryStatus.SUBMITTED ? at : null, statusChanged: true };
   };
+  const pickReads = fakeRosterPicks({
+    findByEntriesInEvent: async (entryIds: readonly string[], sportEventId: string) =>
+      picks.filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId),
+  });
   const deps = {
     sportEvents: sportEventReadsOf([sportEvent]),
     seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,
     contests: fakeContestRepo({ findWithSportById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
     configurations: fakeContestConfigurationRepo({ findForEditByContest: async () => configuration }),
+    entriesWithSquads: fakeEntriesWithSquads(),
     entries: fakeContestEntryRepo({ findByContest: async () => entries }),
     memberships: fakeLeagueMembershipRepo({
       findByLeagueAndUser: async (leagueId: string, userId: string) =>
@@ -253,10 +259,8 @@ function buildWorld(options: WorldOptions = {}) {
       findById: async (id: string) => fieldRowById.get(id) ?? null,
     }),
     participants: fakeParticipantRepo({ findByIds: async () => participants }),
-    picks: fakeContestEntryPickRepo({
-      findByEntriesInEvent: async (entryIds: readonly string[], sportEventId: string) =>
-        picks.filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId),
-    }),
+    picks: pickReads,
+    pickCounts: pickReads,
     pickWrites: stubInstance(ContestEntryPickService, {
       // Decides on the entry's picks in the event, then applies the write, as the lock-holding service does.
       changeEntryPick: async ({ entryId, sportEventId, contestSeasonSlotId, at, decide, settle }: EntryPickChangeInput) => {
@@ -282,7 +286,6 @@ function buildWorld(options: WorldOptions = {}) {
             participant: {
               participantId: participant.id,
               participantName: participant.name,
-              status: row.status,
             },
           });
         }

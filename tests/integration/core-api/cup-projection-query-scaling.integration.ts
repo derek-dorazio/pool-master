@@ -16,11 +16,10 @@ import { enterGolfRound } from '../golf-rounds';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
-import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
-import { cleanupTestData, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationTiers } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectConstantQueries } from '../query-scaling';
@@ -241,7 +240,7 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
 /** The entry's submitted picks: the team on side `sideNumber` of each `game` to win it. */
 async function savePicks(contestEntryId: string, event: { id: string; startDate: Date }, picks: readonly { game: MatchRowWithSides; sideNumber: number }[]) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: contestEntryId }, select: { contestId: true } });
-  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+  await writePicks(asWriteRouteCalls(integrationAdapters().gamePicks), {
     contestEntryId,
     sportEventId: event.id,
     contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, event.id),

@@ -54,13 +54,17 @@ import type {
   StandingsEmailPositionRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
+import type { GamePickReads } from '../contest-entry-picks/game-picks';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface NotificationPorts {
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntries: ContestEntryRepository;
+  readonly entriesWithSquads: EntryWithSquadReads;
   readonly contestEntryPicks: ContestEntryPickRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
+  readonly gamePicks: GamePickReads;
   readonly contestEntrySlotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks'>;
   readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findWinnersByContests'>;
   readonly contests: ContestRepository;
@@ -83,7 +87,7 @@ export interface NotificationPorts {
   readonly users: Pick<UserRepository, 'findById' | 'findByIds' | 'findActiveRootAdmins' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
 }
 
-export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
+export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
@@ -102,6 +106,7 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
     entries: ports.contestEntries,
     picks: ports.contestEntryPicks,
     predictions: ports.contestEntryRoundMatchPredictions,
+    gamePicks: ports.gamePicks,
     sportLeagues: ports.sportLeagues,
     squares: ports.squares,
     leagues: ports.leagues,
@@ -135,7 +140,7 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
 }
 
 /** The handlers of the contest email jobs (#1387, #1458), over `notices`. */
-export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
+export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'entriesWithSquads' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
   /** EMAIL_CONFIG as it stands, for the reschedule notice gap a moved lock waits out (#3440). */
@@ -148,7 +153,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
     finalStandings: {
       configurations: ports.contestConfigurations,
       standings: ports.contestEntryStandings,
-      entries: ports.contestEntries,
+      entriesWithSquads: ports.entriesWithSquads,
     },
     eventGames: createEventGamesReader(ports),
     slots: ports.slotTiebreakers,

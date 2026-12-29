@@ -6,12 +6,12 @@
 import type {
   BracketTeam,
   ContestConfigurationRepository,
-  ContestEntryPickRepository,
   ContestEntrySeasonTeamEventPick,
   FieldGameRepository,
   GamePlayerScoreRepository,
   PickedFieldRow,
   ScoringFieldRow,
+  RosterPickPool,
   SportEventParticipantView,
 } from '@poolmaster/shared/db';
 import { rosterPickPoolOf } from '@poolmaster/shared/db';
@@ -30,6 +30,7 @@ import { scoringFamilyForEvent, type FieldScoringEvent, type FieldScoringEventRe
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { weightedStatPoints } from '../player-scores/composite-score';
+import type { RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface ContestLeaderboardReadDeps {
   eventField: SettlementFieldReads;
@@ -38,7 +39,7 @@ export interface ContestLeaderboardReadDeps {
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
   fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   configurations: ContestConfigurationRepository;
-  picks: ContestEntryPickRepository;
+  picks: Pick<RosterPicks, 'findByEntriesAndEvents'>;
 }
 
 /** What `loadScoredMatches` reads through: one event's matches, with who won each and no score (#4052). */
@@ -285,16 +286,17 @@ export interface EventPicks {
 
 /**
  * The entries' picks in each of the events asked for, by event, in one read however many events
- * (#1162): an event not asked for loads none.
+ * (#1162): an event not asked for loads none. `pool` is the contest's (`rosterPickPool`).
  */
 export async function loadEventPicks(
   deps: Pick<ContestLeaderboardReadDeps, 'picks'>,
   entryIds: readonly string[],
   sportEventIds: readonly string[],
+  pool: RosterPickPool,
 ): Promise<EventPicks> {
   const byEvent = new Map<string, EntryEventPicks>(sportEventIds.map((sportEventId) => [sportEventId, new Map()]));
   const outsideField: EventPicks['outsideField'] = new Map();
-  for (const pick of await deps.picks.findByEntriesAndEvents(entryIds, sportEventIds)) {
+  for (const pick of await deps.picks.findByEntriesAndEvents(entryIds, sportEventIds, pool)) {
     if (pick.sportEventParticipantId === null) {
       const ofEvent = outsideField.get(pick.sportEventId) ?? new Map<string, ContestEntrySeasonTeamEventPick[]>();
       ofEvent.set(pick.entryId, [...(ofEvent.get(pick.entryId) ?? []), pick]);

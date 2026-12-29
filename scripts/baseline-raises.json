@@ -4844,6 +4844,60 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findEntryEvent",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDealtSlot",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FieldRowPickWrite",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeasonTeamPickWrite",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EntryEventUnderLock",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findToSettleSlot",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findToSettleWeeks",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findByContestWithSquad",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findByContestsWithSquad",
+      "now": 0,
+      "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ContestEntryPlaceDto",
       "now": 0,
       "reason": "retired by #4166"

@@ -147,7 +147,7 @@ describe('requirePlanFeatures', () => {
     const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
     const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
-      year: { yearOf: (request) => Promise.resolve(cupYears[z.object({ cupId: z.string() }).parse(request.params).cupId]), closedYears },
+      year: { yearOf: (request) => Promise.resolve(cupYears[z.object({ cupId: z.string() }).parse(request.params).cupId] ?? null), closedYears },
     });
 
     const closed = await run(hook, { params: { id: league.id, cupId: 'cup-2024' } });

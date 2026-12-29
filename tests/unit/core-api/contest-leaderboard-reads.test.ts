@@ -20,7 +20,7 @@ import { legacyMatch } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import {
   fakeContestConfigurationRepo,
-  fakeContestEntryPickRepo,
+  fakeRosterPicks,
 } from '../../support/repo-fakes';
 
 /** A golf contest's scoring: the to-par total, 8 for an unplayed round. */
@@ -84,13 +84,13 @@ describe('contest leaderboard reads', () => {
     });
     const pickedAt = new Date('2026-05-30T12:00:00.000Z');
     const picks = await loadEventPicks({
-      picks: fakeContestEntryPickRepo({
+      picks: fakeRosterPicks({
         findByEntriesAndEvents: jest.fn().mockResolvedValue([
           { id: 'pick-1', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt },
           { id: 'pick-2', entryId: 'entry-1', sportEventId: 'event-2', sportEventParticipantId: 'sep-9', pickedAt },
         ]),
       }),
-    }, ['entry-1', 'entry-2', 'entry-3'], ['event-1', 'event-2']);
+    }, ['entry-1', 'entry-2', 'entry-3'], ['event-1', 'event-2'], RosterPickPool.EVENT_FIELD);
 
     const rows = submittedLeaderboardEntries(
       [entry('entry-1', 'Squad One', ContestEntryStatus.SUBMITTED), entry('entry-2', 'Squad Two', ContestEntryStatus.SUBMITTED), entry('entry-3', 'Squad Three', ContestEntryStatus.DRAFT)],
@@ -108,10 +108,10 @@ describe('contest leaderboard reads', () => {
     const pickedAt = new Date('2026-05-30T12:00:00.000Z');
     const outside = { id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-2', sportEventParticipantId: null, pickedAt, seasonTeam: { sportLeagueSeasonTeamId: 'season-team-1', participantId: 'team-1', participantName: 'Erie' } };
     const picks = await loadEventPicks({
-      picks: fakeContestEntryPickRepo({
+      picks: fakeRosterPicks({
         findByEntriesAndEvents: jest.fn().mockResolvedValue([{ id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt }, outside]),
       }),
-    }, ['entry-1'], ['event-1', 'event-2']);
+    }, ['entry-1'], ['event-1', 'event-2'], RosterPickPool.EVENT_FIELD);
 
     expect(picks.inField.get('event-1')?.get('entry-1')).toEqual([{ id: 'pick-9', sportEventParticipantId: 'sep-1', pickedAt }]);
     expect(picks.inField.get('event-2')?.get('entry-1')).toBeUndefined();

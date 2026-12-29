@@ -214,7 +214,7 @@ describe('EntryReceipts', () => {
   /** The submitted week as PredictionService hands it over: the contest, entry, event and squad memberships it already loaded. */
   async function submitted(picks: GamePicksView, sent: EntryReceipts = receipts()): Promise<void> {
     const [entry, sportEvent] = await Promise.all([
-      world.entryRepo().findByIdWithSquad(picks.entryId),
+      world.entriesWithSquads().findByIdWithSquad(picks.entryId),
       world.sportEventRepo().findContestEvents([picks.sportEventId]).then((events) => events.at(0)),
     ]);
     const contest = world.contests.get(picks.contestId);
@@ -225,7 +225,7 @@ describe('EntryReceipts', () => {
 
   /** The drawn board with its contest's entries and its event's id, as SquaresService hands them over. */
   async function drawn(board: DrawnSquaresBoard, sent: EntryReceipts = receipts()): Promise<void> {
-    const entries = await world.entryRepo().findNamesByContestWithSquad(board.contest.id);
+    const entries = await world.entriesWithSquads().findNamesByContestWithSquad(board.contest.id);
     const sportEventId = expectDefined(world.contests.get(board.contest.id)?.sportEventIds[0], 'the contest\'s event');
     return sent.squaresDrawn({ board, entries, sportEventId });
   }

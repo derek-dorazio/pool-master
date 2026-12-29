@@ -2,7 +2,7 @@
 
 import type { BackgroundJobRequest, ContestEntryStatus } from '@poolmaster/shared/domain';
 
-import type { RosterPickPool, LockedEntryPick } from '@poolmaster/shared/db';
+import type { RosterPickPool, LockedEntryPick, PickedFieldRowFacts } from '@poolmaster/shared/db';
 
 /** What one pick change writes: a pick to remove, a pick to add, or both, as a swap does. */
 export interface EntryPickWrite {
@@ -38,6 +38,8 @@ export interface EntryPickChangeInput {
   /** Which table holds the entry's picks (`rosterPickPoolOf`, #3075): what is read and written. */
   pool: RosterPickPool;
   sportEventId: string;
+  /** The Season the event is in: whose team list a whole-Season contest's pick is of. */
+  sportLeagueSeasonId: string;
   /** The covered slot whose entry row holds the entry's status (`entrySlotOfCoveredSlot`, #2016). */
   contestSeasonSlotId: string;
   /** When a status `settle` sets is stamped. */
@@ -59,6 +61,11 @@ export interface EntryEventSettleInput {
   sportEventId: string;
   /** The covered slot whose entry row holds the entry's status (`entrySlotOfCoveredSlot`, #2016). */
   contestSeasonSlotId: string;
+  /**
+   * The event's field as the caller has read it, which the picks are joined with: a row it does not
+   * hold is asked of its owner, so `[]` says only that the caller has read none.
+   */
+  field: readonly PickedFieldRowFacts[];
   at: Date;
   settle: EntryEventSettle;
   /**
@@ -91,10 +98,11 @@ export interface ContestDrawRecordInput {
   /** What the draw dealt (#2971): `fieldOrder` and every dealt id are this pool's ids. */
   pool: RosterPickPool;
   /**
-   * The event the draw is made on (#713), whose receipts the next receipts sweep sends (#1171): the
-   * one event a field draw deals, or the first event of a contest covering a whole Season.
+   * The covered slot whose receipts the next receipts sweep sends (#1171, #2014): the first, in play
+   * order, of the event the draw is made on (`firstCoveredSlotOfEvent`), which is the one event a
+   * field draw deals, or the first event of a contest covering a whole Season.
    */
-  sportEventId: string;
+  receiptsContestSeasonSlotId: string | null;
   entries: ReadonlyArray<{ entryId: string; dealtIds: readonly string[] }>;
   /** The follow-ups of every entry submitted by the draw (#1969), written in the draw's transaction. */
   jobs?: readonly BackgroundJobRequest[];

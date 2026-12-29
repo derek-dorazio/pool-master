@@ -40,7 +40,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
-  type ContestEntryRepository,
   type ContestEntryRoundMatchPredictionRepository,
   type ContestEntrySlotStandingRepository,
   type ContestEntrySlotStandingResult,
@@ -54,6 +53,7 @@ import {
   type SportLeagueParticipantRepository,
   type SquadMembershipRepository,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import type { ContestEntryStandingDetailDto } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import type { EventGamesReads } from '../events/event-games-reader';
@@ -105,12 +105,13 @@ import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import type { LeaderboardRow } from './leaderboard-narrowing';
 import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type KeptBoard, type StoredBoardOf } from './service';
 import { countedForContest, toSettledStanding } from './settled-contest-checks';
+import type { GamePicks } from '../contest-entry-picks/game-picks';
 
 export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames' | 'configurations' | 'picks'> {
   /** The boards the leaderboards answer from, kept by their one cache. */
   boards: Pick<ContestService, 'keptBoardOf'>;
   contests: Pick<ContestRepository, 'findWithDrawById'>;
-  entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   standings: Pick<ContestEntryStandingRepository, 'findOfEntry' | 'findSettledChampionOfEntry' | 'findSettledSurvivorSeasonOfEntry'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findOfEntryInSlot' | 'findSettledPicksOfEntry' | 'findSettledSeasonTeamPicksOfEntry' | 'findSettledSurvivorOutcomeOfEntry' | 'findSlotsSettled'>;
@@ -119,7 +120,8 @@ export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboard
   eventField: PickedRowReads;
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'matchSchedules'>;
   seats: BracketStandingsReadDeps['seats'];
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent' | 'findInSeasonSlots'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent'>;
+  gamePicks: Pick<GamePicks, 'findInSeasonSlots'>;
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds' | 'isSeated'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   tiers: Pick<SportEventTierService, 'pickValuesOfRows'>;
@@ -167,7 +169,7 @@ export class ContestEntryStandingService {
     }
     const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
     if (slot === undefined) throw new ContestOperationError('That slot is not one this contest covers.', 'CONTEST_SLOT_NOT_IN_CONTEST');
-    const entry = await this.deps.entries.findByIdWithSquad(entryId);
+    const entry = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     if (entry?.contestId !== contestId) throw new ContestEntryNotFoundError(contestId, entryId);
 
     const opened: OpenedRow = { contest, entry, slot, completed: contest.status === ContestStatus.COMPLETED && countedForContest(contest) };
@@ -260,7 +262,7 @@ export class ContestEntryStandingService {
     if (countingRule === null) throw new Error(`Roster contest ${contest.id} has no counting rule.`);
     const [event, picks, settledPicks] = await Promise.all([
       this.readEvent(sportEventId),
-      loadEventPicks(this.deps, [entry.id], [sportEventId]),
+      loadEventPicks(this.deps, [entry.id], [sportEventId], scoring.rosterPickPool),
       slotStanding === null ? [] : this.settledPicksOf(scoring.rosterPickPool, entry.id, eventSlotId),
     ]);
     const submitted = submittedLeaderboardEntries([entry], { sportEventId, entrySlotId: entryOnlySlotOf(contest) }, picks.inField);
@@ -452,7 +454,7 @@ export class ContestEntryStandingService {
    */
   private async weekPicks(contest: ContestWithDraw, entry: ContestEntryWithSquad, slot: ContestCoveredSlot, own: boolean) {
     if (contestEntrySlotStatus(entry, slot.contestSeasonSlotId) !== ContestEntryStatus.SUBMITTED) return [];
-    const picks = weeklyTeamPicks(await this.deps.predictions.findInSeasonSlots([entry.id], [slot.seasonSlotId]));
+    const picks = weeklyTeamPicks(await this.deps.gamePicks.findInSeasonSlots([entry.id], [slot.seasonSlotId]));
     if (picks.length === 0) return [];
     const [event, matches] = await Promise.all([this.readEvent(eventOf(slot)), this.deps.eventGames.matchSchedules(picks.map((pick) => pick.sportEventRoundMatchId))]);
     const now = this.deps.now();

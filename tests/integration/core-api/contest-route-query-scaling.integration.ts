@@ -40,7 +40,7 @@ import {
   SquaresBoardResponseSchema,
 } from '@poolmaster/shared/dto';
 import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
-import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
@@ -50,6 +50,7 @@ import { writePicks } from '../../support/prediction-writes';
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
 import {
   asJobUnit,
+  asWriteRouteCalls,
   authHeaders,
   cleanupTestData,
   createTestUser,
@@ -344,7 +345,7 @@ const FINISHED = [-4 * DAY, -3 * DAY] as const;
 const ALL_AHEAD = [4 * DAY, 8 * DAY] as const;
 const UNDER_WAY = [-HOUR / 2, 4 * DAY] as const;
 /** What the viewer's own entries read for one live weekly contest, before asking for its open week. */
-const MY_WEEKLY_ENTRY_STATEMENTS = 16;
+const MY_WEEKLY_ENTRY_STATEMENTS = 15;
 
 const WEEKLY_RULES = {
   PICK_EM: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
@@ -384,7 +385,7 @@ async function seedMyWeeklyEntries({ sets, startsIn, kinds = Object.values(WEEKL
       const entry = await prisma.contestEntry.create({
         data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Mine ${set} ${kind}`, slots: await entrySlotsCreate(prisma, contest.id) },
       });
-      await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+      await writePicks(asWriteRouteCalls(integrationAdapters().gamePicks), {
         contestEntryId: entry.id, sportEventId: first.event.id, contestSeasonSlotId: expectDefined((await entrySlotIdsOfRow(prisma, contest.id))[0]),
         saves: [{ sportEventRoundMatchId: laterGame.id, sportEventParticipantId: picked.id, fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: null }],
         clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: new Date(Date.now() - DAY),
@@ -636,7 +637,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
     },
   });
   await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, RULES_OF[contestType])} });
-  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+  const gamePicks = asWriteRouteCalls(integrationAdapters().gamePicks);
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
   const covering = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
   const contestEntries = [];
@@ -646,7 +647,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
     });
     for (const week of season) {
       const picked = contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games;
-      await writePicks(predictions, {
+      await writePicks(gamePicks, {
         contestEntryId: entry.id,
         sportEventId: week.event.id,
         contestSeasonSlotId: expectDefined(entrySlotOfEventInFixture(covering, week.event.id)),
@@ -706,13 +707,13 @@ async function seedBracketContest(entries: number) {
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.BRACKET }),
     },
   });
-  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+  const gamePicks = asWriteRouteCalls(integrationAdapters().gamePicks);
   const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
-    await writePicks(predictions, {
+    await writePicks(gamePicks, {
       contestEntryId: entry.id,
       sportEventId: event.id,
       contestSeasonSlotId: expectDefined(contestSeasonSlotId),
@@ -1001,7 +1002,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it.each([
     ["a pick'em: whether its weeks' matchups are known, whether each has a game to lock, and its rules", WEEKLY_RULES.PICK_EM, 3, 3],
     ["a ranked pick'em: those, its tiebreaker, its weeks' polls and their games", WEEKLY_RULES.RANKED_PICK_EM, 9, 9],
-    ["a survivor: its matchups and games to lock, and once a week has locked, its rules, the entry's own picks and the open week's games", WEEKLY_RULES.SURVIVOR, 2, 9],
+    ["a survivor: its matchups and games to lock, and once a week has locked, its rules, the entry's own picks and the open week's games", WEEKLY_RULES.SURVIVOR, 2, 6],
   ])("GET my entries in a league's current contests: what naming the open week adds, and nothing once every week is finished, for %s (#4148)", async (_kind, rules, ahead, underWay) => {
     const read = async (startsIn: readonly [number, number]) => {
       const { league, viewer } = await seedMyWeeklyEntries({ sets: 1, startsIn, kinds: [rules] });
@@ -1647,7 +1648,9 @@ describe('game pick actions read what each one checks (#3989)', () => {
 
     expect(week.status).toBe(ContestEntryStatus.SUBMITTED);
     // Not every statement: the outbox's sender wakes on the receipt and reads it at its own time.
-    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(1);
+    // The team's name for the receipt and its owners are one statement on the team.
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squads')).toHaveLength(1);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(0);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contests')).toHaveLength(2);
   });
 });

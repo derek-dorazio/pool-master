@@ -45,7 +45,7 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
     return { seasonSlotId: game.slot.seasonSlotId, setAt: at(-48), ranks: new Map([[expectDefined(game.sides[0]?.sportEventParticipantId ?? undefined), 1]]) };
   }));
   const schedulesRead = jest.spyOn(readers.eventGames, 'slotSchedules');
-  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), ...readers }), sportEvents, eventGames: readers.eventGames, polls: { findForEvents } };
+  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...readers }), sportEvents, eventGames: readers.eventGames, polls: { findForEvents } };
   /** Why each week's picks cannot change, null for one whose can. `changes` are to the contest as read, `undated` the weeks (by number) with no time yet. */
   const refusals = async (hours: number, { own = true, changes = {}, undated = [] }: Asked = {}) => {
     const asked = await entrySlotRefusals(deps, contestAs(changes, undated), events, entry, own, at(hours));

@@ -50,6 +50,8 @@
  * Do NOT put assertions or test-specific data here. This is scaffolding — the behaviour
  * under test belongs in the test.
  */
+import type { EntryWithSquadReads } from '../../packages/core-api/src/modules/contest-entries';
+import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import type {
   ContestCreate,
   ContestEntryCreate,
@@ -310,7 +312,9 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
   return {
     findById: one(),
     findByIds: many(),
+    findNames: jest.fn().mockResolvedValue(new Map()),
     findAllOfLeague: many(),
+    findNameWithOwners: one(),
     findWithSeatsById: one(),
     findAllWithSeatsOfLeague: many(),
     countCreatedBy: jest.fn().mockResolvedValue(0),
@@ -768,28 +772,39 @@ export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
   };
 }
 
+/** The entries as `EntriesWithSquads` answers them, each with its team's name. */
+export function fakeEntriesWithSquads(overrides: Partial<EntryWithSquadReads> = {}): EntryWithSquadReads {
+  return {
+    findByIdWithSquad: one(),
+    findOnRosterBoard: many(),
+    findOnRosterBoards: many(),
+    findSubmittedWithSquad: many(),
+    findSubmittedForSlot: many(),
+    findSubmittedByContestsWithSquad: many(),
+    findNamesByContestWithSquad: many(),
+    findSummariesListedTo: many(),
+    findSummariesOfAll: many(),
+    findSummariesOnGrid: many(),
+    ...overrides,
+  };
+}
+
 export function fakeContestEntryRepo(
   overrides: Partial<ContestEntryRepository> = {},
 ): ContestEntryRepository {
   return {
     findById: one(),
-    findByIdWithSquad: one(),
     findByContest: many(),
     findToDeal: many(),
     findToRemind: many(),
-    findByContestWithSquad: many(),
-    findSubmittedWithSquad: many(),
-    findSubmittedForSlot: many(),
-    findToSettleSlot: many(),
-    findToSettleWeeks: many(),
+    findOnRosterBoards: many(),
+    findSubmitted: many(),
+    findSubmittedOfSlot: many(),
+    findSubmittedOfContests: many(),
     findNamesByContest: many(),
     findNameInContest: one(),
-    findNamesByContestWithSquad: many(),
-    findByContestsWithSquad: many(),
-    findSubmittedByContestsWithSquad: many(),
-    findSummariesListedTo: many(),
-    findSummariesOfAll: many(),
-    findSummariesOnGrid: many(),
+    findListedTo: many(),
+    findListedOnGrid: many(),
     findEntrants: many(),
     findEntrantsOfSlot: many(),
     findWithTiebreakerGuessOnSlot: many(),
@@ -820,21 +835,25 @@ function createdEntry(create: (input: ContestEntryCreate) => Promise<Omit<Contes
   return jest.fn(async (input: ContestEntryCreate) => ({ status: 'created' as const, entry: { events: [], ...(await create(input)) } }));
 }
 
-/** Read-only, like the port: a pick is only ever inserted through ContestEntryPickService. */
-export function fakeContestEntryPickRepo(
-  overrides: Partial<ContestEntryPickRepository> = {},
-): ContestEntryPickRepository {
-  const repo: Omit<ContestEntryPickRepository, 'countByEntriesInEvent'> & Partial<ContestEntryPickRepository> = {
+type RosterPickFake = RosterPickReads & Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
+
+/** Picks as `RosterPicks` answers them, and their counts. Read-only: a pick is only ever inserted through ContestEntryPickService. */
+export function fakeRosterPicks(
+  overrides: Partial<RosterPickFake> = {},
+): RosterPickFake {
+  const repo: RosterPickReads & Partial<RosterPickFake> = {
     findByEntriesAndEvents: many(),
     findByEntriesWithParticipant: many(),
     findByEntriesInEvent: many(),
+    // A room's picks are one event's, whoever reads the rows they name.
+    findInRoom: (entryIds, sportEventId, pool) => repo.findByEntriesInEvent(entryIds, sportEventId, pool),
     ...overrides,
   };
   // One event's counts, by default those of the picks the fake's own pick read answers there,
   // read without counting as a call to it, so a test's pick read and its counts never disagree.
   const countByEntriesInEvent = jest.fn(async (entryIds: readonly string[], sportEventId: string, pool: Parameters<ContestEntryPickRepository['countByEntriesInEvent']>[2]) => {
     const read = repo.findByEntriesInEvent;
-    const answer: ContestEntryPickRepository['findByEntriesInEvent'] | undefined = jest.isMockFunction(read) ? read.getMockImplementation() : read;
+    const answer: RosterPickReads['findByEntriesInEvent'] | undefined = jest.isMockFunction(read) ? read.getMockImplementation() : read;
     const counts = new Map<string, number>();
     for (const pick of (await answer?.(entryIds, sportEventId, pool)) ?? []) {
       if (entryIds.includes(pick.entryId)) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);

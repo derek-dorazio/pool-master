@@ -382,7 +382,12 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByIds: async (ids) => squads.where((row) => ids.includes(row.id)),
+    findNames: async (ids) => new Map(squads.where((row) => ids.includes(row.id)).map((row) => [row.id, row.name])),
     findAllOfLeague: async (leagueId) => squads.where((row) => row.leagueId === leagueId),
+    findNameWithOwners: async (id) => {
+      const squad = squads.get(id);
+      return squad ? { name: squad.name, owners: withSeats(squad).seats.filter(isActiveSquadMembership) } : null;
+    },
     findWithSeatsById: async (id) => {
       const squad = squads.get(id);
       return squad ? withSeats(squad) : null;

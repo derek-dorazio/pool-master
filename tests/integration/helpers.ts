@@ -1216,6 +1216,9 @@ export const viaRootAdminRequest: AsyncTestEntryPoint = (work) => asRootAdminReq
  */
 export const viaRootAdminWriteRoute: AsyncTestEntryPoint = (work) => asRootAdminRequest(() => asWriteRoute(work));
 
+/** A member's write route as the app runs it: a request with its unit of work, for a service method that takes a row lock (#3995). */
+export const viaMemberWriteRoute: AsyncTestEntryPoint = (work) => viaMemberRequest(() => asWriteRoute(work));
+
 /** A job's handler in its one unit of work, as the runner opens it, for a job that takes a row lock (#3555). */
 export const viaJobUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => asJobUnit(work));
 

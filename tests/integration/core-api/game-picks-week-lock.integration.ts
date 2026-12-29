@@ -15,19 +15,17 @@ import {
   contestEntrySlotStatus,
   storedContestRules,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryRoundMatchPredictionRepository } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryRoundMatchPredictionRepository,
-  PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createEventGamesReader, createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
+import type { GamePicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
@@ -56,17 +54,10 @@ function gate() {
 
 /** A prediction service on the real adapters whose predictions wait for `before` ahead of each write. */
 function predictionService(before: () => Promise<void> = async () => {}) {
-  const real = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
-  const predictions: ContestEntryRoundMatchPredictionRepository = {
-    findByEntryAndEvent: (...args) => real.findByEntryAndEvent(...args),
-    findByEntriesAndEvent: (...args) => real.findByEntriesAndEvent(...args),
+  const { contestEntryRoundMatchPredictions: predictions, gamePicks } = integrationAdapters();
+  const real = asWriteRouteCalls(gamePicks);
+  const waiting: Pick<GamePicks, 'findByEntriesAndEvents' | 'save'> = {
     findByEntriesAndEvents: (...args) => real.findByEntriesAndEvents(...args),
-    findInSeasonSlots: (...args) => real.findInSeasonSlots(...args),
-    hasAnyOnMatch: (...args) => real.hasAnyOnMatch(...args),
-    findContestsToVoid: (...args) => real.findContestsToVoid(...args),
-    voidOnMatches: (...args) => real.voidOnMatches(...args),
-    findVoidedOnMatches: (...args) => real.findVoidedOnMatches(...args),
-    saveSettled: (...args) => real.saveSettled(...args),
     save: async (change) => {
       await before();
       return real.save(change);
@@ -80,12 +71,14 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
-    entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    entries: integrationAdapters().contestEntries,
+    squads: integrationAdapters().squads,
     squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
     participants: integrationOwners().participants.participants,
     predictions,
+    gamePicks: waiting,
     eventGames: createEventGamesReader(integrationAdapters(getAppPrisma())),
     gameResults: createGameResultsReader(integrationAdapters(getAppPrisma())),
     slotStandings: integrationAdapters(getAppPrisma()).contestEntrySlotStandings,
@@ -151,7 +144,7 @@ async function seedPickedWeek() {
   const week = { contestId: contest.id, entryId: entry.id, contestSeasonSlotId, actorUserId: owner.userId };
   /** The week as it was left: its status, and how many of its games have a pick. */
   const stored = async () => {
-    const after = expectDefined(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByIdWithSquad(entry.id));
+    const after = expectDefined(await integrationAdapters().entriesWithSquads.findByIdWithSquad(entry.id));
     return {
       status: contestEntrySlotStatus(after, contestSeasonSlotId),
       pickedCount: await prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } }),
@@ -240,7 +233,7 @@ async function seedSameTeamTwice() {
   const weekOf = (index: number) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slotIds[index]), actorUserId: owner.userId });
   /** Each week's status, in week order. */
   const statuses = async () => {
-    const after = expectDefined(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByIdWithSquad(entry.id));
+    const after = expectDefined(await integrationAdapters().entriesWithSquads.findByIdWithSquad(entry.id));
     return slotIds.map((slotId) => contestEntrySlotStatus(after, slotId));
   };
   return { weekOf, statuses };

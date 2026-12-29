@@ -110,13 +110,14 @@ function setup(options: {
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),
+    squads: world.squadRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
     ...games.gameReaders(),
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),
     participants: games.participantRepo(),
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     now: () => now,
   }), viaMemberRequest);
 

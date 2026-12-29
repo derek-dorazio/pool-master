@@ -1,4 +1,5 @@
 import { ContestEntryStatus, SurvivorWeekCause, SurvivorWeekOutcome, TierSetKind, type SeasonSlotPoll } from '@poolmaster/shared/domain';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type {
   ContestEntryEventPick,
   ContestEntrySeasonPrediction,
@@ -10,6 +11,7 @@ import { batchedLeaderboardDeps } from '../../../packages/core-api/src/modules/c
 import { buildContest, buildContestConfiguration, buildParticipant, buildSportEvent } from '../../factories';
 import { fieldReads } from '../../support/field-reads';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
+import { fakeEntriesWithSquads } from '../../support/repo-fakes';
 
 // The leaderboard reads of a fan-out over many contests (#1315): reads asked for together are made
 // as one read of the port, and each asker gets exactly what the port's own read would give it.
@@ -60,11 +62,12 @@ function ports() {
       findSettledGameSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestSeasonSlotId: `slot-${contestId}`, tiebreakerActual: null, countedGameCount: 3 }))),
       findSettledSurvivorWeeks: jest.fn(async (ids: readonly string[]) => ids.map((contestEntryId) => ({ contestEntryId, contestSeasonSlotId: 'week-1', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK }))),
     },
-    entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))),
+    entriesWithSquads: { ...fakeEntriesWithSquads(), findOnRosterBoards: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))),
       findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
-    picks: { ...world.pickRepo(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
+    picks: { ...world.rosterPickReads(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
-    predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
+    predictions: { findByEntriesAndEvent: async () => [] },
+    gamePicks: { findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
     },
     polls: { findForEvents: jest.fn(async (ids: readonly string[]): Promise<SeasonSlotPoll[]> => ids.map((id) => ({ seasonSlotId: `season-${id}`, setAt: T, ranks: new Map([[`team-of-${id}`, 1]]) }))) },
@@ -121,36 +124,36 @@ describe('batchedLeaderboardDeps', () => {
     expect(reads.configurations.findBracketScoringByContests).toHaveBeenCalledTimes(1);
   });
 
-  it('gives each contest its entries in one read, and its submitted entries, of any slot or of one, in one other', async () => {
+  it('gives each roster contest its board\'s entries in one read, and its submitted entries, of any slot or of one, in one other', async () => {
     const { reads, deps } = ports();
 
     const answers = await Promise.all([
-      deps.entries.findByContestWithSquad('c1'),
-      deps.entries.findByContestWithSquad('c2'),
-      deps.entries.findSubmittedWithSquad('c1'),
-      deps.entries.findSubmittedForSlot('c1', 'week-1'),
-      deps.entries.findSubmittedForSlot('c1', 'week-2'),
+      deps.entriesWithSquads.findOnRosterBoard('c1'),
+      deps.entriesWithSquads.findOnRosterBoard('c2'),
+      deps.entriesWithSquads.findSubmittedWithSquad('c1'),
+      deps.entriesWithSquads.findSubmittedForSlot('c1', 'week-1'),
+      deps.entriesWithSquads.findSubmittedForSlot('c1', 'week-2'),
     ]);
 
     expect(answers.map((rows) => rows.map((row) => row.id))).toEqual([['e1', 'e2'], ['e3'], ['e1'], ['e1'], []]);
-    expect(reads.entries.findByContestsWithSquad).toHaveBeenCalledTimes(1);
-    expect(reads.entries.findSubmittedByContestsWithSquad).toHaveBeenCalledTimes(1);
+    expect(reads.entriesWithSquads.findOnRosterBoards).toHaveBeenCalledTimes(1);
+    expect(reads.entriesWithSquads.findSubmittedByContestsWithSquad).toHaveBeenCalledTimes(1);
   });
 
   it('reads every asker\'s picks and game picks once, giving each only its own entries in its own events', async () => {
     const { reads, deps } = ports();
 
     const [picksOne, picksTwo, gameOne, gameTwo] = await Promise.all([
-      deps.picks.findByEntriesAndEvents(['e1'], ['week-1']),
-      deps.picks.findByEntriesAndEvents(['e3'], ['week-1']),
+      deps.picks.findByEntriesAndEvents(['e1'], ['week-1'], RosterPickPool.EVENT_FIELD),
+      deps.picks.findByEntriesAndEvents(['e3'], ['week-1'], RosterPickPool.EVENT_FIELD),
       deps.predictions.findByEntriesAndEvent(['e1', 'e3'], 'week-1'),
-      deps.predictions.findByEntriesAndEvents(['e3'], ['week-2']),
+      deps.gamePicks.findByEntriesAndEvents(['e3'], ['week-2']),
     ]);
 
     expect([picksOne, picksTwo].map((rows) => rows.map((row) => row.id))).toEqual([['p1'], []]);
     expect([gameOne, gameTwo].map((rows) => rows.map((row) => row.id))).toEqual([['g1'], ['g2']]);
-    expect(reads.picks.findByEntriesAndEvents).toHaveBeenCalledWith(['e1', 'e3'], ['week-1']);
-    expect(reads.predictions.findByEntriesAndEvents).toHaveBeenCalledTimes(1);
+    expect(reads.picks.findByEntriesAndEvents).toHaveBeenCalledWith(['e1', 'e3'], ['week-1'], RosterPickPool.EVENT_FIELD);
+    expect(reads.gamePicks.findByEntriesAndEvents).toHaveBeenCalledTimes(1);
   });
 
   it('answers events and participants as their ports do, in one read each, and asks the games of the readers\' own batches', async () => {
@@ -191,12 +194,12 @@ describe('batchedLeaderboardDeps', () => {
     const { reads, deps } = ports();
 
     const [one, two, none] = await Promise.all([
-      deps.predictions.findInSeasonSlots(['e1', 'e3'], ['season-week-1']),
-      deps.predictions.findInSeasonSlots(['e3'], ['season-week-2']),
-      deps.predictions.findInSeasonSlots(['e3'], ['season-week-1']),
+      deps.gamePicks.findInSeasonSlots(['e1', 'e3'], ['season-week-1']),
+      deps.gamePicks.findInSeasonSlots(['e3'], ['season-week-2']),
+      deps.gamePicks.findInSeasonSlots(['e3'], ['season-week-1']),
     ]);
 
     expect([one, two, none].map((rows) => rows.map((row) => row.id))).toEqual([['g1'], ['g2'], []]);
-    expect(reads.predictions.findInSeasonSlots.mock.calls).toEqual([[['e1', 'e3'], ['season-week-1', 'season-week-2']]]);
+    expect(reads.gamePicks.findInSeasonSlots.mock.calls).toEqual([[['e1', 'e3'], ['season-week-1', 'season-week-2']]]);
   });
 });

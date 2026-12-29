@@ -229,6 +229,8 @@ export const ReadMemoKey = {
   contestConfigurationBracketScoring: 'contest-configuration:bracket-scoring:',
   /** A contest's whole configuration, for the commissioner's edit page: under the configuration's prefix too. */
   contestConfigurationForEdit: 'contest-configuration:for-edit:',
+  /** A cup's own row: its plan gate and its page each ask whether it is crowned. */
+  cup: 'cup:',
   squad: 'squad:',
   squadMembership: 'squad-membership:',
   sportEvent: 'sport-event:',

@@ -3,7 +3,7 @@
  * with two games, for the tests of a week being its covered slot (18.A0) and settling when its slot
  * completes (18.A). An OPEN straight-up pick'em contest covers both weeks, with one entry.
  */
-import { calledVia, viaJobHandler, viaMemberRequest } from '../support/in-memory-background-jobs';
+import { calledVia, viaMemberRequest } from '../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobStatus,
@@ -23,7 +23,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute, viaJobUnit } from './helpers';
+import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute, viaMemberWriteRoute, viaJobUnit } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -48,7 +48,7 @@ export function predictionService() {
   return calledVia(buildPredictionService(integrationAdapters(), {
     now: () => new Date(),
     domainEvents: testDomainEvents(),
-  }), viaMemberRequest, { voidUnplayedGamePicks: viaJobHandler, reopenVoidedEntryWeeks: viaJobHandler });
+  }), viaMemberRequest, { saveGamePicks: viaMemberWriteRoute, submitGamePicks: viaMemberWriteRoute, voidUnplayedGamePicks: viaJobUnit, reopenVoidedEntryWeeks: viaJobUnit });
 }
 
 /**
@@ -141,7 +141,7 @@ export async function seedSeasonOfTwoWeeks({ teams = 1 }: { teams?: 1 | 2 } = {}
   const weekInput = (slot: typeof week1Slot) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slot).contestSeasonSlotId, actorUserId: owner.userId });
   /** Each week's status on the entry's own row for it. */
   const statuses = async () => {
-    const stored = expectDefined(await integrationAdapters(getAppPrisma()).contestEntries.findByIdWithSquad(entry.id));
+    const stored = expectDefined(await integrationAdapters(getAppPrisma()).entriesWithSquads.findByIdWithSquad(entry.id));
     return contest.coveredSlots.map((slot) => contestEntrySlotStatus(stored, slot.contestSeasonSlotId));
   };
   return { event, contest, entry, commissioner: seeded.commissioner, rivalOf, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };

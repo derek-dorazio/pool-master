@@ -48,7 +48,7 @@ import { ContestSettlementService } from '../../../packages/core-api/src/modules
 import { buildContest, buildCoveredSlot } from '../../factories';
 import {
   fakeContestConfigurationRepo,
-  fakeContestEntryPickRepo,
+  fakeRosterPicks,
   fakeContestEntryRepo,
   fakeContestEntrySlotStandingRepo,
   fakeContestEntryStandingRepo,
@@ -260,11 +260,11 @@ function world({
     }),
     entries: fakeContestEntryRepo({
       lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(!goneWithItsLeague),
-      findToSettleSlot: mockFn<ContestEntryRepository['findToSettleSlot']>(async (_contestId, contestSeasonSlotId) =>
+      findSubmittedOfSlot: mockFn<ContestEntryRepository['findSubmittedOfSlot']>(async (_contestId, contestSeasonSlotId) =>
         entries.filter((row) => row.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'))),
       findNamesByContest: mockFn<ContestEntryRepository['findNamesByContest']>(async () => entries),
     }),
-    picks: fakeContestEntryPickRepo({
+    picks: fakeRosterPicks({
       findByEntriesAndEvents: jest.fn().mockImplementation(async (entryIds: readonly string[], sportEventIds: readonly string[]) =>
         picks.filter((row) => entryIds.includes(row.entryId) && sportEventIds.includes(row.sportEventId))),
     }),
@@ -277,7 +277,8 @@ function world({
     // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.
     fieldGames: { findFieldRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
-    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
+    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
+    gamePicks: { findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]) },
     ...gameReadersOver(inMemoryMatchReads(async () => matches)),
     slotStandings: fakeContestEntrySlotStandingRepo({
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),

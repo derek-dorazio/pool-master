@@ -11,13 +11,11 @@ import { integrationJobUnitOfWork, asWriteRoute,
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationOwners,
-} from '../helpers';
+  integrationOwners, integrationAdapters } from '../helpers';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import {
-  PrismaContestEntryRepository,
   PrismaContestRepository,
 } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
@@ -127,30 +125,28 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
       .toEqual([[first, 0, 9, fixture.userId], [second, 3, 1, fixture.userId]]);
   });
 
-  it('[with-squad] ContestEntryRepository.findSummariesOnGrid lists an entry holding a box as entered, once however many it holds, with the viewer\'s own entry without one as not entered', async () => {
+  it('[with-squad] ContestEntryRepository.findListedOnGrid, through EntriesWithSquads.findSummariesOnGrid, lists an entry holding a box as entered, once however many it holds, with the viewer\'s own entry without one as not entered', async () => {
     const fixture = await seedSquaresContest();
     const squares = integrationOwners(getAppPrisma()).contests.squares;
-    const entries = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const [mine, theirs] = fixture.entryIds;
     const { squadId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: mine }, select: { squadId: true } });
     await squares.claim(claimOf(fixture, theirs, 0, 0));
     await squares.claim(claimOf(fixture, theirs, 0, 1));
 
-    const rows = await entries.findSummariesOnGrid(fixture.contestId, squadId);
+    const rows = await integrationAdapters().entriesWithSquads.findSummariesOnGrid(fixture.contestId, squadId);
 
     expect(new Map(rows.map((row) => [row.id, row.hasEntered]))).toEqual(new Map([[mine, false], [theirs, true]]));
     expect(rows).toHaveLength(2);
   });
 
-  it('[no-squad] ContestEntryRepository.findSummariesOnGrid lists only the entries holding a box to a viewer with no team, counting this contest\'s boxes inside the entries\' statement', async () => {
+  it('[no-squad] ContestEntryRepository.findListedOnGrid, through EntriesWithSquads.findSummariesOnGrid, lists only the entries holding a box to a viewer with no team, counting this contest\'s boxes inside the entries\' statement', async () => {
     const fixture = await seedSquaresContest();
     const other = await seedSquaresContest();
     const squares = integrationOwners(getAppPrisma()).contests.squares;
-    const entries = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     await squares.claim(claimOf(fixture, fixture.entryIds[1], 4, 4));
     await squares.claim(claimOf(other, other.entryIds[0], 4, 4));
 
-    const { result: rows, statements } = await recordStatements(() => entries.findSummariesOnGrid(fixture.contestId, null));
+    const { result: rows, statements } = await recordStatements(() => integrationAdapters().entriesWithSquads.findSummariesOnGrid(fixture.contestId, null));
 
     expect(rows.map((row) => [row.id, row.hasEntered])).toEqual([[fixture.entryIds[1], true]]);
     const [counted, ...others] = statements.filter(({ sql }) => sql.includes('"contest_entry_squares"'));
@@ -262,7 +258,7 @@ describe('PrismaSquaresRepository recording the draw', () => {
     await integrationOwners().contests.squares.recordDraw(drawOf(fixture));
     const entry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: fixture.entryIds[0] } });
 
-    expect(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({
+    expect(await integrationAdapters().contestEntries.create({
       contestId: fixture.contestId, squadId: entry.squadId, nameOf: () => 'Late Entry', contestSeasonSlotIds: await entrySlotIdsOfRow(prisma, fixture.contestId),
     }, { entriesPerContest: () => null, entriesPerSquad: null })).toEqual({ status: 'contestDrawn' });
   });
@@ -273,7 +269,7 @@ describe('withdrawing a squares entry', () => {
     const prisma = getPrisma();
     const fixture = await seedSquaresContest();
     const squares = integrationOwners().contests.squares;
-    const entries = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const entries = integrationAdapters().contestEntries;
     const [leaving, staying] = fixture.entryIds;
     await squares.claim(claimOf(fixture, leaving, 1, 1));
     await squares.claim(claimOf(fixture, staying, 2, 2));

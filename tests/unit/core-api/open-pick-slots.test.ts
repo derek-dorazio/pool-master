@@ -49,19 +49,19 @@ function setup() {
   }));
   const gameOf = (week: number, game: 0 | 1): SportEventRoundMatchResults => expectDefined(weeks[week - 1]?.games[game]);
   const configurations = world.configurationRepo();
-  const predictions = games.predictionRepo();
+  const gamePicks = games.gamePicks();
   const slotStandings = world.slotStandingRepo();
   const reads = {
     matchups: jest.spyOn(readers.eventGames, 'slotsWithMatchupsKnown'),
     toLock: jest.spyOn(readers.eventGames, 'slotsStillToLock'),
     schedules: jest.spyOn(readers.eventGames, 'slotSchedules'),
-    entryPicks: jest.spyOn(predictions, 'findByEntriesAndEvents'),
+    entryPicks: jest.spyOn(gamePicks, 'findByEntriesAndEvents'),
     savedWeeks: jest.spyOn(slotStandings, 'findSettledSurvivorWeeks'),
     rules: jest.spyOn(configurations, 'findRulesByContests'),
     tiebreakers: jest.spyOn(configurations, 'findTiebreakersByContests'),
     polls: findForEvents,
   };
-  const deps = { ...world.contestServiceDeps({ predictions, ...readers }), configurations, slotStandings, sportEvents: world.sportEventRepo(), eventGames: readers.eventGames, polls: { findForEvents } };
+  const deps = { ...world.contestServiceDeps({ gamePicks, ...readers }), configurations, slotStandings, sportEvents: world.sportEventRepo(), eventGames: readers.eventGames, polls: { findForEvents } };
   const asked: { contest: ContestWithDraw; entries: ContestEntry[]; weekSlots: string[] }[] = [];
 
   const add = async (rules: ContestRules, plans: readonly EntryPlan[], status: ContestStatus = ContestStatus.ACTIVE) => {

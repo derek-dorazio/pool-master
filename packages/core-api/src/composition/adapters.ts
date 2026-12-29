@@ -4,10 +4,6 @@ import type { AppDatabase } from '../core/unit-of-work';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
-  ContestEntryPickRepository,
-  ContestEntryPickWriter,
-  ContestEntryRepository,
-  ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
@@ -19,10 +15,6 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
 } from '@poolmaster/shared/db';
-import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
-import { PrismaContestEntryPickWriter } from '../adapters/prisma-contest-entry-pick-writer';
-import { PrismaContestEntryRepository } from '../adapters/prisma-contest-entry-repository';
-import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
 import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
@@ -48,10 +40,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
   const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
-  const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma, locks);
-  const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
-  const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
-  const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
   const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(prisma);
@@ -66,10 +54,6 @@ export function buildAdapters(fullClient: AppDatabase) {
     contests,
     contestConfigurations,
     contestConfigTemplates,
-    contestEntries,
-    contestEntryPicks,
-    contestEntryPickWriter,
-    contestEntryRoundMatchPredictions,
     gamePlayerScores,
     sportEvents,
     sportEventRounds,

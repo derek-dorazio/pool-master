@@ -29,8 +29,6 @@ import {
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import {
-  PrismaContestEntryRepository,
-  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -43,11 +41,12 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import type { GamePicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { writePicks } from '../../support/prediction-writes';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { rowLocksOver } from '../../support/lock-code';
 import { feedWrite } from '../../support/feed-bracket-load';
@@ -68,6 +67,7 @@ interface PicksWorld {
   matches: Pick<SportEventRoundMatchRepository, 'findResultsByGameIds' | 'findResultsBySportEvent'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
+  gamePicks: Pick<GamePicks, keyof GamePicks>;
   standings: Pick<ContestEntryStandingRepository, 'findSettledChampions' | 'upsertMany'>;
   week(startDate: Date): Promise<Week>;
   /** A contest of the type on the events, in a league of its own, and one entry in it. */
@@ -99,7 +99,7 @@ async function postgresWorld(): Promise<PicksWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
   const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
-  const entries = asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app)));
+  const entries = asWriteRouteCalls(integrationAdapters(app).contestEntries);
   const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(app));
   const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(app));
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -114,7 +114,8 @@ async function postgresWorld(): Promise<PicksWorld> {
   return {
     matches: matchRepo,
     field,
-    predictions: asWriteRouteCalls(new PrismaContestEntryRoundMatchPredictionRepository(app)),
+    predictions: asWriteRouteCalls(integrationAdapters(app).contestEntryRoundMatchPredictions),
+    gamePicks: asWriteRouteCalls(integrationAdapters(app).gamePicks),
     standings: asWriteRouteCalls(integrationOwners(app).contests.contestEntryStandings),
     week: async (startDate) => {
       const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(app)), {
@@ -179,6 +180,7 @@ function inMemoryWorld(): PicksWorld {
     matches: games.matchRepo(),
     field: games.fieldRepo(),
     predictions: games.predictionRepo(),
+    gamePicks: games.gamePicks(),
     standings: world.standingRepo(),
     week: async (startDate) => {
       const event = world.addSportEvent({ name: `Contract Week ${randomUUID().slice(0, 6)}`, startDate, sport: Sport.FOOTBALL });
@@ -227,7 +229,7 @@ async function settlePicks(w: PicksWorld, contestId: string, week: Week, picks: 
 
 /** The entry's home-team picks on the week's games, given in the order named. */
 function pickHome(w: PicksWorld, entry: Entry, week: Week, matchNumbers: readonly number[], at = AT) {
-  return writePicks(w.predictions, {
+  return writePicks(w.gamePicks, {
     contestEntryId: entry.entryId,
     sportEventId: week.sportEventId,
     contestSeasonSlotId: entry.slotOf(week.sportEventId),
@@ -316,7 +318,7 @@ describeRepositoryContract<PicksWorld>(
       });
     });
 
-    describe('ContestEntryRoundMatchPredictionRepository.findInSeasonSlots', () => {
+    describe('ContestEntryRoundMatchPredictionRepository.findPicksInSeasonSlots, joined by GamePicks.findInSeasonSlots', () => {
       it('answers the entries\' picks on the named weeks\' games alone, by entry then in game order, each with its event, week, team and what settlement saved on it', async () => {
         const w = world();
         const week = await w.week(AT);
@@ -332,14 +334,14 @@ describeRepositoryContract<PicksWorld>(
         const picks = await w.predictions.findByEntriesAndEvent([entry.entryId], week.sportEventId);
         await settlePicks(w, entry.contestId, week, picks, [3]);
 
-        const answered = await w.predictions.findInSeasonSlots([other.entryId, entry.entryId], [seasonSlotId]);
+        const answered = await w.gamePicks.findInSeasonSlots([other.entryId, entry.entryId], [seasonSlotId]);
 
         const wanted = new Map([[entry.entryId, [week.game(1).id, week.game(3).id]], [other.entryId, [week.game(2).id]]]);
         expect(gameIds(answered)).toEqual([entry.entryId, other.entryId].sort(byText).flatMap((id) => wanted.get(id) ?? []));
         expect(answered.every((pick) => pick.seasonSlotId === seasonSlotId && pick.sportEventId === week.sportEventId && pick.participantId !== null)).toBe(true);
         expect(answered.filter((pick) => pick.contestEntryId === entry.entryId).map((pick) => pick.settled?.result)).toEqual([PickOutcome.CORRECT, PickOutcome.BUSTED]);
-        expect(await w.predictions.findInSeasonSlots([entry.entryId], [])).toEqual([]);
-        expect(await w.predictions.findInSeasonSlots([], [seasonSlotId])).toEqual([]);
+        expect(await w.gamePicks.findInSeasonSlots([entry.entryId], [])).toEqual([]);
+        expect(await w.gamePicks.findInSeasonSlots([], [seasonSlotId])).toEqual([]);
       });
     });
 
@@ -387,7 +389,7 @@ describeRepositoryContract<PicksWorld>(
       });
     });
 
-    describe('ContestEntryRoundMatchPredictionRepository.findByEntriesAndEvents', () => {
+    describe('ContestEntryRoundMatchPredictionRepository.findPicksInEvents, joined by GamePicks.findByEntriesAndEvents', () => {
       it('answers the entries\' picks on the events with each pick\'s event and team, entry by entry, then by round and game number across the events', async () => {
         const w = world();
         const week = await w.week(AT);
@@ -397,7 +399,7 @@ describeRepositoryContract<PicksWorld>(
         await pickHome(w, entry, later, [2]);
         await pickHome(w, entry, week, [3]);
         await pickHome(w, entry, skipped, [1]);
-        const rows = await w.predictions.findByEntriesAndEvents([entry.entryId], [week.sportEventId, later.sportEventId]);
+        const rows = await w.gamePicks.findByEntriesAndEvents([entry.entryId], [week.sportEventId, later.sportEventId]);
         expect(rows.map((row) => [row.sportEventId, row.sportEventRoundMatchId])).toEqual(
           [[later.sportEventId, later.game(2).id], [week.sportEventId, week.game(3).id]],
         );
@@ -447,8 +449,8 @@ describeRepositoryContract<PicksWorld>(
       });
     });
 
-    describe('ContestEntryRoundMatchPredictionRepository.save', () => {
-      it('[leaves-others] replaces the entry\'s pick on a game saved again, clears the games named and sets the week\'s status, leaving another entry\'s picks', async () => {
+    describe('ContestEntryRoundMatchPredictionRepository.lockForChange and writeChange, by GamePicks.save', () => {
+      it('[leaves-others] ContestEntryRoundMatchPredictionRepository.writeChange replaces the entry\'s pick on a game saved again, clears the games named and sets the week\'s status, leaving another entry\'s picks', async () => {
         const w = world();
         const week = await w.week(AT);
         const entry = await w.entry([week.sportEventId]);
@@ -456,7 +458,7 @@ describeRepositoryContract<PicksWorld>(
         await pickHome(w, entry, week, [1, 2]);
         await pickHome(w, other, week, [2]);
         const later = new Date(AT.getTime() + HOUR);
-        const result = await w.predictions.save({
+        const result = await w.gamePicks.save({
           contestEntryId: entry.entryId,
           sportEventId: week.sportEventId,
           contestSeasonSlotId: entry.slotOf(week.sportEventId),
@@ -480,7 +482,7 @@ describeRepositoryContract<PicksWorld>(
         const week = await w.week(AT);
         const entry = await w.entry([week.sportEventId]);
         await pickHome(w, entry, week, [3]);
-        const result = await w.predictions.save({ contestEntryId: entry.entryId, sportEventId: week.sportEventId, contestSeasonSlotId: entry.slotOf(week.sportEventId), at: AT, decide: () => null });
+        const result = await w.gamePicks.save({ contestEntryId: entry.entryId, sportEventId: week.sportEventId, contestSeasonSlotId: entry.slotOf(week.sportEventId), at: AT, decide: () => null });
         expect([result.written, gameIds(result.week.predictions), result.week.slot?.status]).toEqual([null, [week.game(3).id], ContestEntryStatus.DRAFT]);
       });
     });

@@ -1047,9 +1047,9 @@ situation silently depends on the code of all the others.
   narrows to a slot and a board that never does are two callers of two questions, though the slot's
   id differs each time. The same test applies to a write with a scope option (one event's
   contests, or every open one) and to an adapter helper several adapters call. A contest's
-  entries are the worked case: `findByContestWithSquad`, `findSubmittedForSlot`,
-  `findToSettleSlot`, `findToSettleWeeks` and `findNamesByContest` were one method and an option,
-  and a settle read every entry's team name it never used.
+  entries are the worked case: `findOnRosterBoards`, `findSubmitted`, `findSubmittedOfSlot` and
+  `findNamesByContest` were one method and an option, and a settle read every entry's team name it
+  never used.
 - **Repositories are held to this hardest.** One repository method runs one query shape. A
   method whose `where` is assembled from forks for different callers is split into a method
   per caller's question, and each is tested against Postgres for its own cases
