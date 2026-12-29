@@ -69,7 +69,7 @@ const UpcomingStartGameDtoSchema = z.object({
 
 const UpcomingStartSlotDtoSchema = z.object({
   seasonSlotId: z.uuid(),
-  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }),
+  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.'), timeZone: z.string().describe('The league\'s IANA time zone: what the slot\'s window is shown and entered in.') }),
   name: z.string().nullable().describe('The league\'s proper name for the slot; null: screens use the word for its kind.'),
   slotKind: z.enum(SlotKind),
   weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),

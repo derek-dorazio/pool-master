@@ -26,7 +26,6 @@ import { seasonSlotRowsOf } from './league-structure-rows';
 import { SeasonSlotDialog } from './season-slot-dialog';
 import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { upcomingStartName, type UpcomingStartGame, type UpcomingStartRow, type UpcomingStartSlot } from './upcoming-starts-rows';
-import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useChangeSyncFindingStatus } from './use-sync-findings';
 import { useAdminOverrideQuery } from './use-admin-overrides';
 import { upcomingStartReads, useEnterGameKickoff, useEnterSeasonSlotStart, useSeasonSlotStartPreviewQuery } from './use-upcoming-starts';
@@ -252,14 +251,13 @@ function WaiveChosenFindingDialog({ row, first, onClose }: { row: UpcomingStartR
 /**
  * The Structure tab's own slot dialogs, opened from a slot's line: Set window opens the slot to
  * read with Edit for its window, Confirm games its feed games to tick. Each reads the league's
- * Seasons for the slot as the Structure tab shows it, and the league for its time zone. Closing
- * reads the watch again.
+ * Seasons for the slot as the Structure tab shows it; the watch's own row carries the league's time
+ * zone. Closing reads the watch again.
  */
 export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | 'games'; onClose: () => void; slot: UpcomingStartSlot }) {
   const queryClient = useQueryClient();
   const sportLeagueId = slot.sportLeague.id;
   const seasons = useSportLeagueSeasonsQuery(sportLeagueId);
-  const league = useSportLeagueQuery(sportLeagueId);
   const close = () => {
     for (const queryKey of upcomingStartReads()) void queryClient.invalidateQueries({ queryKey });
     onClose();
@@ -277,17 +275,7 @@ export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | '
           return <Notice data-testid="root-admin-upcoming-start-slot-missing" tone="danger">The slot is not among its league&apos;s Seasons.</Notice>;
         }
         if (kind === 'games') return <SeasonSlotGamesDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} />;
-        // Set window reads and types its times in the league's zone, so it waits on the league too.
-        return (
-          <QueryState
-            error={extractErrorMessage(league.error, { fallback: 'We could not load the slot\'s league.' })}
-            loading="Loading the slot..."
-            query={league}
-            testId="root-admin-upcoming-start-slot-league"
-          >
-            {(sportLeague) => <SeasonSlotDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} timeZone={sportLeague.timeZone} />}
-          </QueryState>
-        );
+        return <SeasonSlotDialog onClose={close} slot={row} sportLeagueId={sportLeagueId} timeZone={slot.sportLeague.timeZone} />;
       }}
     </QueryState>
   );

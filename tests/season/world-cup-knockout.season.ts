@@ -9,7 +9,7 @@
  * BEST member picks the best-rated players and a WORST member the worst for the final's Clutch
  * Card, which settles once the final's box scores are read. See `README.md` for how a run is built.
  */
-import { getContestLeaderboard, getEvent, getEventBracket, getSeasonSlotBracketSeats, getSportLeague, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
+import { getContestLeaderboard, getEvent, getEventBracket, getSeasonSlotBracketSeats, getSportLeagueSettings, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { scoreOfText } from '../support/score-text';
 import { awaitJobsIdle, must } from './harness';
 import { asksAboutSchedule, awaitJob, awaitPickRoom, contestFromSetup, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncEvents, syncField, syncReferenceSeason, syncScores, type SeasonSlot, type SyncedLeague } from './journey';
@@ -189,7 +189,7 @@ test('a synced World Cup knockout seated by the root admin is played round by ro
   const [firstLeague] = cast;
   const best = firstLeague.leans.find(([, lean]) => lean === 'BEST')?.[0];
   if (!best) throw new Error('The cast has no BEST member');
-  const { sportLeague } = await must(getSportLeague({ client: active.admin, path: { sportLeagueId: league.id } }), 'Read the World Cup');
+  const { sportLeague } = await must(getSportLeagueSettings({ client: active.admin, path: { sportLeagueId: league.id } }), 'Read the World Cup');
   const { platformScoringProfiles } = await must(listPlatformScoringProfiles({ client: active.admin }), 'List the scoring profiles');
   const weights = platformScoringProfiles.find((profile) => profile.id === sportLeague.platformScoringProfileId)?.weights ?? [];
   expect(weights.length).toBeGreaterThan(0);

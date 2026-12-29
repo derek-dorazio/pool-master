@@ -12,14 +12,12 @@ import { weekSlot } from './test/round-slots';
 
 const {
   createContestMock,
-  getSportLeagueMock,
   previewGamePicksMock,
   previewRosterPicksMock,
   saveGamePicksMock,
   selectContestPickMock,
 } = vi.hoisted(() => ({
   createContestMock: vi.fn(),
-  getSportLeagueMock: vi.fn(),
   previewGamePicksMock: vi.fn(),
   previewRosterPicksMock: vi.fn(),
   saveGamePicksMock: vi.fn(),
@@ -28,7 +26,6 @@ const {
 
 bindApiMocks({
   createContest: createContestMock,
-  getSportLeague: getSportLeagueMock,
   previewGamePicks: previewGamePicksMock,
   previewRosterPicks: previewRosterPicksMock,
   saveGamePicks: saveGamePicksMock,
@@ -136,7 +133,7 @@ const openPreview = () => fireEvent.click(screen.getByRole('button', { name: 'Pr
 
 describe('Preview contest entry', () => {
   afterEach(() => {
-    for (const mock of [createContestMock, getSportLeagueMock, previewGamePicksMock, previewRosterPicksMock, saveGamePicksMock, selectContestPickMock]) {
+    for (const mock of [createContestMock, previewGamePicksMock, previewRosterPicksMock, saveGamePicksMock, selectContestPickMock]) {
       mock.mockReset();
     }
   });
@@ -254,7 +251,6 @@ describe('Preview contest entry', () => {
   });
 
   it('draws a bracket setup on the bracket board from its starting round', async () => {
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'sl-nfl', name: 'NFL' } } });
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ contestType: 'BRACKET', mode: null, againstTheSpread: false }) });
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' },

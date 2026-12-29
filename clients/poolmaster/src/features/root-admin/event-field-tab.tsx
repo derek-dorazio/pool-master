@@ -63,9 +63,9 @@ export function EventFieldTab() {
             disabled={entries.length === 0}
             eventId={event.id}
             field={entries}
+            leaguePricingProfileId={sportLeague?.platformPricingProfileId}
             overview={overview}
             seasonSlotId={seasonSlotId}
-            sportLeagueId={event.sportLeagueId}
           />
         </>
       ) : null}

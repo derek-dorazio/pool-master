@@ -233,8 +233,7 @@ export interface SportLeagueRepository {
   /**
    * The provider mapping each of these sport leagues' syncs read, by kind (#3981), in no particular
    * order; an unknown id is left out. One statement.
-   * Called by: `SportLeagueService`, for the list of sport leagues a signed-in user reads and the
-   * root admin's league settings.
+   * Called by: `SportLeagueService`, for the public list of sport leagues.
    * Don't use for: a league's name (`findNames`); the leagues the sync tick runs
    * (`findEventSynced`); calling the provider (`findFeedSource`).
    */
