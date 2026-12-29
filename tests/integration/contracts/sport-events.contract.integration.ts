@@ -7,7 +7,6 @@
 import { randomUUID } from 'node:crypto';
 import { newEventIds } from '../../support/sport-event-rows';
 import { EventGrouping, unheldFactsWriteOf, MatchFormat, ProviderCode, ScoringFamily, SeasonSlotStatus, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -147,15 +146,6 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportLeagueParticipantProviderMappingRepository.findProvider', () => {
-      it('answers the Provider row of the id named with its code, and none for an id no row has', async () => {
-        const w = world();
-        const row = TEST_PROVIDER_ROWS.POOLMASTER;
-        expect(await w.mappings.findProvider(row.id)).toEqual({ id: row.id, code: ProviderCode.POOLMASTER });
-        expect(await w.mappings.findProvider(randomUUID())).toBeNull();
-      });
-    });
-
     describe('SportLeagueParticipantProviderMappingRepository.bind', () => {
       it('moves a feed id already bound in the league to the participant now named, keeping the one mapping row', async () => {
         const w = world();
@@ -164,7 +154,7 @@ describeRepositoryContract<SportEventsWorld>(
         const bob = await w.participant(league.id, 'Bob');
         const first = await w.mappings.bind(binding(amy, league.id, 'Z-1'));
         const moved = await w.mappings.bind(binding(bob, league.id, 'Z-1'));
-        expect({ id: moved?.id, participantId: moved?.participantId, providerName: moved?.providerName }).toEqual({ id: first?.id, participantId: bob, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name });
+        expect({ id: moved?.id, participantId: moved?.participantId }).toEqual({ id: first?.id, participantId: bob });
         expect(await w.mappings.findByParticipant(amy)).toEqual([]);
         expect((await w.mappings.findByParticipant(bob)).map((row) => row.externalId)).toEqual(['Z-1']);
       });

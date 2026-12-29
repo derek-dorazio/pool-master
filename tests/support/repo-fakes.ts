@@ -81,10 +81,9 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, EnteredContest, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import type { UserDeleteDependencyCounts } from '../../packages/core-api/src/modules/users/user-lifecycle';
 import type { UserDependents } from '../../packages/core-api/src/modules/users/user-service';
-import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -442,12 +441,14 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findSyncProviders: many(),
     findSyncProvidersOf: one(),
     findNames: jest.fn().mockResolvedValue(new Map()),
+    findOurKeysProviderIds: many(),
     findReleaseSettings: one(),
     findEventDefaults: one(),
     findCurrentSeason: one(),
     findPlayerTierProfileId: one(),
     findAll: many(),
     findEventSynced: many(),
+    findScoredFromProviderLeague: one(),
     countSyncedByProvider: jest.fn().mockResolvedValue(new Map()),
     findEventsProviderCodes: jest.fn().mockResolvedValue(new Map()),
     edit: echoUpdate(),
@@ -553,6 +554,7 @@ export function fakeSportEventParticipantRepo(
   return {
     findById: one(),
     findSportEventIdOf: one(),
+    countByParticipant: jest.fn().mockResolvedValue(0),
     findOnField: one(),
     findFieldRowStatus: one(),
     findByIds: many(),
@@ -603,7 +605,10 @@ export function fakeParticipantRepo(
     countBySportLeagues: noCounts(),
     edit: echoUpdate(),
     writeFacts: nothing(),
-    deleteUnlessOnAField: jest.fn().mockResolvedValue(0),
+    findIdsInLeague: jest.fn().mockResolvedValue(new Set()),
+    lockForDelete: jest.fn().mockResolvedValue(true),
+    delete: nothing(),
+    lockForFacts: nothing(),
     refreshFedParticipants: nothing(),
     addFedParticipants: nothing(),
     ...overrides,
@@ -619,8 +624,7 @@ export function fakeParticipantProviderMappingRepo(
     findByExternalIdsOnEvent: many(),
     findByExternalIdsInLeague: many(),
     findByProviderAndSportLeague: many(),
-    // The Provider row a root admin's bind names: BALLDONTLIE's test row by default.
-    findProvider: jest.fn().mockResolvedValue({ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }),
+    hasMapping: jest.fn().mockResolvedValue(false),
     bind: echoCreate('participant-provider-mapping'),
     findFedMappings: many(),
     findWithoutIdAtProviders: many(),

@@ -13,12 +13,13 @@ import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan
 import { EMAIL_TEMPLATES } from '../../../packages/core-api/src/modules/email/system-email-templates';
 import { LeagueFeatureSwitchService } from '../../../packages/core-api/src/modules/leagues/feature-switch-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
-import { createLeagueFeatureSwitchHandler } from '../../../packages/core-api/src/modules/leagues/feature-switch-handler';
+import { createLeagueChampionshipSettingsHandler } from '../../../packages/core-api/src/modules/leagues/championship-settings-handler';
+import { LeagueChampionshipSettingsService } from '../../../packages/core-api/src/modules/leagues/championship-settings-service';
 import { buildLeague } from '../../factories';
 import { stubInstance } from '../../support/stub-instance';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { LeagueResponseSchema, type UpdateLeagueFeatureSwitchesRequest } from '@poolmaster/shared/dto';
+import { LeagueResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 
 const entitlements = new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
@@ -91,6 +92,8 @@ describe('plan entitlements with the league switches (#2667)', () => {
   });
 });
 
+const ALL_FEATURES: ReadonlySet<PlanFeature> = new Set(Object.values(PlanFeature));
+
 describe('LeagueFeatureSwitchService (#2667)', () => {
   function setup(initial: Partial<ReturnType<typeof buildLeague>> = {}) {
     let league = buildLeague({ id: 'league-1', ...initial });
@@ -111,7 +114,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
   it('saves both switches with the time the guide step was done, and answers the league as saved', async () => {
     const { service, saved } = setup();
 
-    const league = await service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.ON });
+    const league = await service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.ON }, ALL_FEATURES);
 
     expect(saved).toEqual([{ switches: { championshipSwitch: 'OFF', cupsSwitch: 'ON' }, chosenAt: new Date('2026-12-07T05:00:00Z') }]);
     expect(league).toMatchObject({ championshipSwitch: 'OFF', cupsSwitch: 'ON' });
@@ -120,15 +123,31 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
   it('refuses an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, saving nothing', async () => {
     const { service, saved } = setup({ status: LeagueStatus.INACTIVE });
 
-    await expect(service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }))
+    await expect(service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }, ALL_FEATURES))
       .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expect(saved).toEqual([]);
+  });
+
+  it.each([
+    ['championshipSwitch', PlanFeature.CHAMPIONSHIP],
+    ['cupsSwitch', PlanFeature.CUP_STANDINGS],
+  ] as const)('refuses a changed %s on a plan without %s, saving nothing, and saves it unchanged', async (part, feature) => {
+    const { service, saved } = setup();
+    const without = new Set([...ALL_FEATURES].filter((held) => held !== feature));
+    const unchanged = { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON };
+
+    await expect(service.update('league-1', { ...unchanged, [part]: LeagueFeatureSwitch.OFF }, without))
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature });
+    expect(saved).toEqual([]);
+
+    await service.update('league-1', unchanged, without);
+    expect(saved.map((save) => save.switches)).toEqual([unchanged]);
   });
 
   it('answers a missing league as not found', async () => {
     const { service } = setup();
 
-    await expect(service.update('league-2', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }))
+    await expect(service.update('league-2', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }, ALL_FEATURES))
       .rejects.toBeInstanceOf(LeagueNotFoundError);
   });
   it('answers not found when the league is gone by the time it is read again after saving', async () => {
@@ -139,7 +158,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
       switches: { save: async () => undefined },
     });
 
-    await expect(service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.OFF }))
+    await expect(service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.OFF }, ALL_FEATURES))
       .rejects.toBeInstanceOf(LeagueNotFoundError);
   });
 
@@ -152,7 +171,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
     });
     const before = Date.now();
 
-    await service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON });
+    await service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }, ALL_FEATURES);
 
     const [stamp] = stamps;
     expect(stamps).toHaveLength(1);
@@ -161,7 +180,35 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
   });
 });
 
-describe('the league feature switches route handler (#2667)', () => {
+/** Everything the page sends, with the cups turned off. */
+const CUPS_OFF: UpdateLeagueChampionshipSettingsRequest = {
+  championshipSwitch: 'ON',
+  cupsSwitch: 'OFF',
+  cupName: 'Office Cup',
+  platformPointsProfileId: 'points-standard',
+  customPoints: null,
+  platformChampionshipProfileId: 'champ-all',
+  hallOfLameVisible: true,
+};
+
+describe('LeagueChampionshipSettingsService (#4123)', () => {
+  it('saves the switches and then the cup settings with the plan\'s features, those switched off among them, and answers the league last saved', async () => {
+    const calls: Array<{ part: string; features: ReadonlySet<PlanFeature> }> = [];
+    const saved = buildLeague({ id: 'league-1', cupName: 'Office Cup' });
+    const service = new LeagueChampionshipSettingsService({
+      switches: { update: async (_id, _switches, features) => { calls.push({ part: 'switches', features }); return buildLeague({ id: 'league-1' }); } },
+      leagues: { updateCupSettings: async (_id, _settings, features) => { calls.push({ part: 'cup settings', features }); return saved; } },
+      planEntitlements: { forLeague: async () => entitlements.forLeagueRow(buildLeague({ plan: LeaguePlan.PRO, championshipSwitch: LeagueFeatureSwitch.OFF })) },
+    });
+
+    await expect(service.save('league-1', CUPS_OFF)).resolves.toBe(saved);
+
+    expect(calls.map((call) => call.part)).toEqual(['switches', 'cup settings']);
+    for (const { features } of calls) expect(features).toEqual(new Set(entitlements.forPlan(LeaguePlan.PRO).features));
+  });
+});
+
+describe('the league championship settings route handler (#4123)', () => {
   /** A reply that records what it was sent. */
   function reply() {
     const sent: unknown[] = [];
@@ -173,23 +220,23 @@ describe('the league feature switches route handler (#2667)', () => {
     return { sent, send, reply: fastifyReply };
   }
 
-  function request(id: string, body: UpdateLeagueFeatureSwitchesRequest) {
-    return asFastifyRequest<FastifyRequest<{ Params: { id: string }; Body: UpdateLeagueFeatureSwitchesRequest }>>({ params: { id }, body });
+  function request(id: string, body: UpdateLeagueChampionshipSettingsRequest) {
+    return asFastifyRequest<FastifyRequest<{ Params: { id: string }; Body: UpdateLeagueChampionshipSettingsRequest }>>({ params: { id }, body });
   }
 
   it('answers the saved league with its features worked out from the switches, so the screen hides the part at once', async () => {
     const league = buildLeague({ id: 'league-1', plan: LeaguePlan.PLATINUM, cupsSwitch: LeagueFeatureSwitch.OFF });
-    const update = jest.fn(async (_leagueId: string) => league);
-    const handler = createLeagueFeatureSwitchHandler(
-      stubInstance(LeagueFeatureSwitchService, { update }),
+    const save = jest.fn(async (_leagueId: string) => league);
+    const handler = createLeagueChampionshipSettingsHandler(
+      stubInstance(LeagueChampionshipSettingsService, { save }),
       entitlements,
       () => new Date(),
     );
     const answer = reply();
 
-    await handler(request('league-1', { championshipSwitch: 'ON', cupsSwitch: 'OFF' }), answer.reply);
+    await handler(request('league-1', CUPS_OFF), answer.reply);
 
-    expect(update).toHaveBeenCalledWith('league-1', { championshipSwitch: 'ON', cupsSwitch: 'OFF' });
+    expect(save).toHaveBeenCalledWith('league-1', CUPS_OFF);
     const body = expectMatchesSchema(LeagueResponseSchema, answer.sent[0]);
     expect(body.league.cupsSwitch).toBe('OFF');
     expect(body.league.planEntitlements.switchedOff.sort()).toEqual([PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF].sort());
@@ -198,14 +245,14 @@ describe('the league feature switches route handler (#2667)', () => {
 
   it('passes the service\'s refusal on unchanged and answers nothing', async () => {
     const refusal = new LeagueNotFoundError('league-9');
-    const handler = createLeagueFeatureSwitchHandler(
-      stubInstance(LeagueFeatureSwitchService, { update: jest.fn(async () => { throw refusal; }) }),
+    const handler = createLeagueChampionshipSettingsHandler(
+      stubInstance(LeagueChampionshipSettingsService, { save: jest.fn(async () => { throw refusal; }) }),
       entitlements,
       () => new Date(),
     );
     const answer = reply();
 
-    await expect(handler(request('league-9', { championshipSwitch: 'ON', cupsSwitch: 'ON' }), answer.reply)).rejects.toBe(refusal);
+    await expect(handler(request('league-9', { ...CUPS_OFF, cupsSwitch: 'ON' }), answer.reply)).rejects.toBe(refusal);
     expect(answer.send).not.toHaveBeenCalled();
   });
 });

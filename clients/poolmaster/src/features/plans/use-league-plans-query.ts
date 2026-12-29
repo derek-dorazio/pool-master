@@ -3,13 +3,11 @@ import { listLeaguePlansOptions } from '@/lib/api';
 
 /**
  * Every plan's caps and features, lowest plan first (#945): the comparison table's columns. With
- * them, how long the Premium gift runs and each plan's contest expansion prices (#973). `enabled`
- * holds it back on a page that needs it only sometimes, such as a locked section.
+ * them, how long the Premium gift runs and each plan's contest expansion prices (#973).
  */
-export function useLeaguePlansQuery({ enabled = true }: { enabled?: boolean } = {}) {
+export function useLeaguePlansQuery() {
   return useQuery({
     ...listLeaguePlansOptions(),
-    enabled,
     retry: false,
   });
 }

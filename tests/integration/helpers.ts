@@ -67,6 +67,7 @@ import { buildAdminOverrideOffers,
 } from '../../packages/core-api/src/composition/services';
 import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
+import { countingQueries } from '../../packages/core-api/src/core/request-query-usage';
 import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../packages/core-api/src/core/league-membership-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
@@ -485,8 +486,13 @@ export function integrationJobUnitOfWork(prisma: AppDatabase = getAppPrisma()): 
 
 /** What a roster sync reads a player's name and its standing overrides through, and the unit of work it writes in (#3285). */
 export function integrationRosterParticipants(prisma: AppDatabase = getAppPrisma()) {
-  const adapters = integrationAdapters(prisma);
-  return { participants: adapters.participants, adminOverrides: adapters.adminOverrides };
+  const { participants, ingestion, adminOverrides } = integrationOwners(prisma);
+  return {
+    participants: participants.participants,
+    seasonTeams: integrationAdapters(prisma).bracketSeats,
+    positionCodes: ingestion.providerDefinitionMappings,
+    adminOverrides: adminOverrides.adminOverrides,
+  };
 }
 
 /** The participants routes' service, as index.ts builds it (#3004). */
@@ -995,7 +1001,8 @@ export async function setupIntegrationTests(): Promise<void> {
   prisma = separateRelationLoads(testClient);
   // The client the tests' own repositories and the app's routes stand on refuses a write with no
   // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
-  const appBase = separateRelationLoads(appClient);
+  // It counts each request's queries against its route's limit, as the API's does (#4119).
+  const appBase = countingQueries(separateRelationLoads(appClient));
   appPrisma = unitOfWorkClient(appBase);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();

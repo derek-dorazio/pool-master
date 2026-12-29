@@ -214,6 +214,6 @@ export interface SportLeagueConference {
  * root admin's change of a fed participant's own facts is a correction held over the feed; of one
  * added by hand, a plain write.
  */
-export function participantAddedByOf(mapping: object | null): ParticipantAddedBy {
-  return mapping === null ? ParticipantAddedBy.ADMIN : ParticipantAddedBy.FEED;
+export function participantAddedByOf(hasProviderMapping: boolean): ParticipantAddedBy {
+  return hasProviderMapping ? ParticipantAddedBy.FEED : ParticipantAddedBy.ADMIN;
 }

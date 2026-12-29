@@ -18,7 +18,7 @@ const columns = [
   columnHelper.accessor((profile) => platformPointsProfileWords(profile).name, {
     id: 'shownAs',
     header: 'Shown as',
-    meta: { info: 'What commissioners see in Edit championships: the name seeded for its code.', type: { kind: 'text' } },
+    meta: { info: 'What commissioners see in Championship settings: the name seeded for its code.', type: { kind: 'text' } },
   }),
   columnHelper.accessor((profile) => enumLabel('PointsProfileKind', profile.kind), {
     id: 'kind',
@@ -35,7 +35,7 @@ const columns = [
 /**
  * The Profiles page's points profiles (#2483): one grid, a row opening its view. A migration seeds
  * them and nothing edits one (#2364), so there is no New, Edit or Delete; a commissioner picks one
- * for the league's cups and championship in Edit championships. A league's own custom points are
+ * for the league's cups and championship in Championship settings. A league's own custom points are
  * not platform profiles, so the API leaves them out.
  */
 export function PlatformPointsProfilesSection() {

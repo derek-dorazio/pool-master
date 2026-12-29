@@ -15,7 +15,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaSportLeagueParticipantRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestEntryStandingRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSquaresRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -1481,7 +1481,7 @@ describe('period scores from the feed (#2476)', () => {
         squadMemberships: integrationAdapters(prisma).squadMemberships,
         gameResults: createGameResultsReader(integrationAdapters(prisma)),
         field: new PrismaSportEventParticipantRepository(prisma),
-        participants: new PrismaSportLeagueParticipantRepository(prisma, rowLocksOver(prisma)),
+        participants: integrationOwners(prisma).participants.participants,
         squares: new PrismaSquaresRepository(prisma, rowLocksOver(prisma)),
         standings: new PrismaContestEntryStandingRepository(prisma),
         logger: fakeLogger(),

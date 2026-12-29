@@ -353,8 +353,9 @@ export class LeagueService {
    * The points are a profile the league can pick or its own custom points, which become the
    * league's own profile; an own profile it no longer names, and nothing froze, is removed. Open
    * cups and the open year score on read, so they follow at once; a crowned cup and a closed year
-   * keep the profiles they froze. `features` are the league's plan features: switching the Hall
-   * of Lame belongs to the record book, so without RECORD_BOOK it must stay as it is.
+   * keep the profiles they froze. `features` are the league's plan features: without CUP_SETTINGS
+   * the name, points and championship profile must stay as they are, and without RECORD_BOOK the
+   * Hall of Lame, which belongs to the record book, must.
    */
   async updateCupSettings(
     leagueId: string,
@@ -381,6 +382,14 @@ export class LeagueService {
         'Inactive leagues are read-only outside lifecycle actions',
         'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
       );
+    }
+    const changesCupSettings = updates.cupName.trim() !== league.cupName
+      || updates.customPoints !== null
+      || updates.platformPointsProfileId !== league.platformPointsProfileId
+      || updates.platformChampionshipProfileId !== league.platformChampionshipProfileId;
+    if (changesCupSettings && !features.has(PlanFeature.CUP_SETTINGS)) {
+      this.logger?.warn({ action: 'league.updateCupSettings.notInPlan', data: { leagueId } }, 'Rejected championship settings the league\'s plan lacks');
+      throw new PlanFeatureNotIncludedError(PlanFeature.CUP_SETTINGS);
     }
     if (updates.hallOfLameVisible !== league.hallOfLameVisible && !features.has(PlanFeature.RECORD_BOOK)) {
       this.logger?.warn({ action: 'league.updateCupSettings.hallOfLameNotInPlan', data: { leagueId } }, 'Rejected a Hall of Lame switch the league\'s plan lacks');

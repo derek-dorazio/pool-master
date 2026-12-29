@@ -222,6 +222,17 @@ export function isLeagueSettingsEditOpenedInApp(state: unknown): boolean {
   return typeof state === 'object' && state !== null && 'leagueSettingsEditOpenedInApp' in state;
 }
 
+/**
+ * Router state the setup guide's championships step carries (#3454), so Championship settings
+ * returns to League Home, where the guide is, on save or cancel. Reached any other way it returns
+ * to League settings.
+ */
+export const OPENED_FROM_SETUP_GUIDE_STATE = { openedFromSetupGuide: true } as const;
+
+export function isOpenedFromSetupGuide(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'openedFromSetupGuide' in state;
+}
+
 export function buildLeagueAdminEditPath(leagueCode: string) {
   return `/league/${leagueCode}/admin?${LEAGUE_SETTINGS_EDIT_PARAM}=general`;
 }

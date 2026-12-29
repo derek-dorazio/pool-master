@@ -54,7 +54,7 @@ import {
 import type { Clock } from '../../core/clock';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ContestEntryPickService, EntryChangeResult, LockedEntryEvent } from '../contest-entry-picks';
-import { areEventPicksOpen, contestEventWindow } from '../contests/entry-window';
+import { contestEventWindow } from '../contests/entry-window';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { pickSheetTierGroups, type PickSheet, type PickSheetRow, type SportEventTierService } from '../events/sport-event-tier-service';
 import {
@@ -66,6 +66,7 @@ import {
   showsPrice,
   takesPicks,
   withSlotStatus,
+  rosterPicksRefusal,
 } from './selection-checks';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import { getSelectionEngine } from './selection-engines/registry';
@@ -301,7 +302,7 @@ export class EntryPickChangeService {
     // and once the event's start time passes the golfers are playing. A roster contest's window
     // never closes on one Game (only squares does, refused above), so it reads no games.
     const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
-    if (!areEventPicksOpen(contest, pickWindow, now)) {
+    if (rosterPicksRefusal(contest, pickWindow, { own: true, submitted: contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED }, now) !== null) {
       this.deps.logger?.warn(
         { action: 'selection.pickChange.locked', data: { contestId, entryId, status: contest.status } },
         'Refused a pick change on a contest that no longer takes picks',

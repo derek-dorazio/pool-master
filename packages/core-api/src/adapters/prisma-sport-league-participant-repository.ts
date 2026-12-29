@@ -4,6 +4,8 @@
 
 import { type Prisma } from '@prisma/client';
 import type {
+  AdminOverrideSyncEffectWriter,
+  BackgroundJobRepository,
   FedParticipantsAdd,
   FedParticipantsRefresh,
   ParticipantEdit,
@@ -12,14 +14,22 @@ import type {
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
 import { type ParticipantType, type BackgroundJobRequest, type SportLeagueParticipant, type ParticipantStatus } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
-import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
-import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
+import { ourKeysParticipantRows } from './prisma-sync-provider';
+
+/** What the participants owner's fact writers are handed of other owners, each called in the write's own unit of work. */
+export interface ParticipantWriterDeps {
+  /** The locks on the participants' and their roster rows. */
+  readonly locks: Pick<RowLocks, 'participant' | 'participantsForOverrides' | 'seasonRosterRowsOfPlayers'>;
+  /** The job queue owner's write of what follows a change. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+  /** The admin overrides owner's write of what a feed's values do to the overrides they met. */
+  readonly overrideSyncEffects: AdminOverrideSyncEffectWriter;
+}
 
 export class PrismaSportLeagueParticipantRepository implements SportLeagueParticipantRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'participants'>, private readonly deps: ParticipantWriterDeps) {}
 
   async findById(id: string): Promise<SportLeagueParticipant | null> {
     const row = await this.prisma.sportLeagueParticipant.findUnique({ where: { id } });
@@ -82,6 +92,11 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
     return rows.map(mapToSportLeagueParticipant);
   }
 
+  async findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.sportLeagueParticipant.findMany({ where: { sportLeagueId, id: { in: [...new Set(ids)] } }, select: { id: true } });
+    return new Set(rows.map((row) => row.id));
+  }
 
   /** A root admin's edit of the columns no feed writes. */
   async edit(id: string, edit: ParticipantEdit, jobs: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipant> {
@@ -92,7 +107,7 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
         ...(edit.ranking !== undefined && { ranking: edit.ranking }),
       },
     });
-    await insertBackgroundJobs(this.prisma, jobs);
+    await this.deps.jobQueue.enqueueAll(jobs);
     return mapToSportLeagueParticipant(row);
   }
 
@@ -112,26 +127,23 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
         ...(values.status !== undefined && { status: values.status }),
       },
     });
-    await applyAdminOverrideSyncEffects(this.prisma, enterableFacts.overrideEffects, enterableFacts.at);
-    await insertBackgroundJobs(this.prisma, jobs);
+    await this.deps.overrideSyncEffects.applySyncEffects(enterableFacts.overrideEffects, enterableFacts.at);
+    await this.deps.jobQueue.enqueueAll(jobs);
   }
 
-  async deleteUnlessOnAField(id: string): Promise<number | null> {
-    return this.prisma.$transaction(async (tx) => {
-      // FOR UPDATE conflicts with the FOR KEY SHARE a field row's insert takes on the participant:
-      // one added meanwhile either committed first and is counted, or waits and then fails.
-      if (!(await this.locks.participant(id))) return null;
-      const fieldEntries = await tx.sportEventParticipant.count({ where: { participantId: id } });
-      if (fieldEntries > 0) return fieldEntries;
-      // The overrides of the participant's own facts removed first as a named step (#3285): their
-      // key refuses the delete otherwise. Their findings go with them.
-      await tx.adminOverride.deleteMany({ where: { participantId: id } });
-      // So are its box score stats' overrides (#3284): their key refuses the cascade to its stat rows.
-      await tx.adminOverride.deleteMany({ where: { playerStat: { player: { id } } } });
-      await tx.sportLeagueParticipantProviderMapping.deleteMany({ where: { participantId: id } });
-      await tx.sportLeagueParticipant.delete({ where: { id } });
-      return 0;
-    });
+  async lockForDelete(id: string): Promise<boolean> {
+    // FOR UPDATE conflicts with the FOR KEY SHARE a field row's insert takes on the participant:
+    // one added meanwhile either committed first and is counted by the caller, or waits and then fails.
+    return this.deps.locks.participant(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.prisma.sportLeagueParticipantProviderMapping.deleteMany({ where: { participantId: id } });
+    await this.prisma.sportLeagueParticipant.delete({ where: { id } });
+  }
+
+  async lockForFacts(ids: readonly string[]): Promise<void> {
+    await this.deps.locks.participantsForOverrides(ids);
   }
 
   async refreshFedParticipants(refresh: FedParticipantsRefresh): Promise<void> {
@@ -140,8 +152,8 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
       await this.prisma.sportLeagueParticipant.update({ where: { id: participantId }, data: values });
     }
     // What the values did to the standing overrides of the participants' own facts (#3285), with them.
-    await applyAdminOverrideSyncEffects(this.prisma, refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
-    await insertBackgroundJobs(this.prisma, refresh.jobs);
+    await this.deps.overrideSyncEffects.applySyncEffects(refresh.enterableFacts.overrideEffects, refresh.enterableFacts.at);
+    await this.deps.jobQueue.enqueueAll(refresh.jobs);
     // Every mapped participant the feed listed was seen now (#1865), in one statement for the whole field.
     if (refresh.seenMappingIds.length > 0) {
       await this.prisma.sportLeagueParticipantProviderMapping.updateMany({
@@ -153,7 +165,7 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
 
   async addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void> {
     if (add.participants.length === 0) return;
-    const { sportLeague, seenAt } = add;
+    const { sportLeague, ourKeysProviderIds, seenAt } = add;
     await this.prisma.sportLeagueParticipant.createMany({
       data: add.participants.map(({ participantId, values }) => ({
         id: participantId,
@@ -163,14 +175,13 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
       })),
     });
     // Each its feed's id, and its own id at every other provider naming our keys the league reads (#3288 slice c3).
-    const ourKeys = await ourKeysMappingsOfLeague(this.prisma, sportLeague.id);
     await this.prisma.sportLeagueParticipantProviderMapping.createMany({
       data: add.participants.flatMap(({ participantId, providerRowId, externalId }) => {
         const made = { participantId, sportLeagueId: sportLeague.id, participantType: sportLeague.participantType };
-        return [{ ...made, providerId: providerRowId, externalId, lastSeenAt: seenAt }, ...ourKeysParticipantRows(ourKeys, [made], providerRowId)];
+        return [{ ...made, providerId: providerRowId, externalId, lastSeenAt: seenAt }, ...ourKeysParticipantRows(ourKeysProviderIds, [made], providerRowId)];
       }),
     });
-    await insertBackgroundJobs(this.prisma, jobs);
+    await this.deps.jobQueue.enqueueAll(jobs);
   }
 }
 
@@ -211,11 +222,11 @@ export function mapToSportLeagueParticipant(row: {
  * the root admin's word, and `PARTICIPANT_STATUS_MOVES` lets any status follow any, so these take
  * it with the other columns. This file is the one writer of `SportLeagueParticipant` rows.
  */
-export function createParticipants(db: RepositoryClient | RepositoryTransactionClient, rows: readonly Prisma.SportLeagueParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function createParticipants(db: ClientFor<'participants'>, rows: readonly Prisma.SportLeagueParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportLeagueParticipant.createMany({ data: [...rows] });
 }
 
 /** Writes one participant's columns, its status among them when the feed states one; answers the unsent statement. */
-export function updateParticipant(db: RepositoryClient | RepositoryTransactionClient, id: string, data: Prisma.SportLeagueParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
+export function updateParticipant(db: ClientFor<'participants'>, id: string, data: Prisma.SportLeagueParticipantUncheckedUpdateManyInput): Prisma.PrismaPromise<{ id: string }> {
   return db.sportLeagueParticipant.update({ where: { id }, data, select: { id: true } });
 }

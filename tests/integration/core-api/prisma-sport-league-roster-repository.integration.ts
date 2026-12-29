@@ -5,14 +5,12 @@ import { ProviderCode } from '@poolmaster/shared/domain';
  */
 import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
-import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
-import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
-import { rowLocksOver } from '../../support/lock-code';
 
 /** A roster write that met no standing override of a player's name (#3285). */
 const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
@@ -53,9 +51,9 @@ describe('PrismaSportLeagueRosterRepository.applyRoster', () => {
     });
     const seenAt = new Date('2026-10-05T00:00:00Z');
 
-    await eachCallAsWriteRoute(new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['applyRoster']).applyRoster({
+    await eachCallAsWriteRoute(integrationOwners().participants.sportLeagueRosters, ['applyRoster']).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-      newPlayers: [], renamedPlayers: [], enterableFacts: FEED_NAMES_NO_OVERRIDES, newRows: [],
+      newPlayers: [], renamedPlayers: [], ourKeysProviderIds: [], enterableFacts: FEED_NAMES_NO_OVERRIDES, newRows: [],
       movedRows: [{ participantId: traded.id, seasonTeamId: toRow.id, sportLeaguePositionId: forward.id }],
       seenPlayerIds: [traded.id], seenAt, jobs: [],
     });

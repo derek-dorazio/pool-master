@@ -47,6 +47,9 @@ import type {
   RefreshTokenRepository,
   ScopeLocks,
   Owner,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
+  SportLeagueRosterRepository,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
@@ -98,6 +101,9 @@ import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepository
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
+import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
+import { PrismaSportLeagueParticipantRepository, type ParticipantWriterDeps } from '../adapters/prisma-sport-league-participant-repository';
+import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
 import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
 import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
 import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
@@ -206,6 +212,19 @@ function buildAdminOverridesOwner(client: ClientFor<'adminOverrides'>, scopeLock
   const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(client, scopeLocks);
   const syncEffects: AdminOverrideSyncEffectWriter = new PrismaAdminOverrideSyncEffectWriter(client);
   return { adminOverrides, syncEffects };
+}
+
+/**
+ * The participants owner: a sport league's competitors, each provider's id for them, and each
+ * Season's rosters. A team's row in a Season is the sport catalog's, a place on an event's field
+ * the events', and a provider's name and codes the provider data's: each is asked of its owner by
+ * id, and the services join the answers.
+ */
+function buildParticipantsOwner(client: ClientFor<'participants'>, deps: ParticipantWriterDeps) {
+  const participants: SportLeagueParticipantRepository = new PrismaSportLeagueParticipantRepository(client, deps);
+  const participantProviderMappings: SportLeagueParticipantProviderMappingRepository = new PrismaSportLeagueParticipantProviderMappingRepository(client, deps.jobQueue);
+  const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(client, deps);
+  return { participants, participantProviderMappings, sportLeagueRosters };
 }
 
 /** What the platform owner is handed besides its client. */
@@ -360,6 +379,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const adminOverrides = buildAdminOverridesOwner(clientFor<'adminOverrides'>(repositoryClient), new PrismaScopeLocks(locks));
   const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects: adminOverrides.syncEffects });
+  const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
   const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), locks);
@@ -374,7 +394,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
-  return { adminOverrides, events, championship, cups, contests, sportCatalog, users, auth, leagues, squads, billing, profiles, eventPages, email, platform, jobQueue, ingestion };
+  return { adminOverrides, events, participants, championship, cups, contests, sportCatalog, users, auth, leagues, squads, billing, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
 /**

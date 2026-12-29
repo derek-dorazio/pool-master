@@ -91,6 +91,7 @@ import {
   takesPicks,
   withSlotStatus,
   showsPrice,
+  rosterPicksRefusal,
 } from './selection-checks';
 import {
   buildEntryUserIdMap,
@@ -332,7 +333,7 @@ export class SelectionService {
 
     const engine = getSelectionEngine(context.contestType);
 
-    if (!context.acceptsPicks) {
+    if (rosterPicksRefusal(context.contest, context.pickWindow, { own: ownsEntry, submitted: contestEntrySlotStatus(entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED }, this.now()) !== null) {
       this.deps.logger?.warn(
         { action: 'selection.submitEntry.locked', data: { contestId, entryId, status: context.contest.status } },
         'Refused to submit an entry on a contest that no longer takes picks',

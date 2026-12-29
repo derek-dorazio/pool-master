@@ -298,10 +298,7 @@ export function areEventPicksOpen(
   sportEvent: EventTiming,
   now: Date,
 ): boolean {
-  if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
-    return false;
-  }
-  return hasWindowLock(sportEvent) && !hasSportEventStarted(sportEvent, now);
+  return slotPicksRefusal(contest, sportEvent, { pickWindow: PickWindow.UNTIL_EVENT_START }, null, now) === null;
 }
 
 /**
@@ -394,6 +391,117 @@ export function areMatchPicksOpen(
   }
 }
 
+/** Why an entry's picks on a slot cannot change now (`slotPicksRefusal`), in the order they are checked. */
+export const SlotPicksRefusal = {
+  /** The entry is another team's. */
+  NOT_OWN_ENTRY: 'NOT_OWN_ENTRY',
+  /** The contest's league is inactive, so read-only. */
+  LEAGUE_READ_ONLY: 'LEAGUE_READ_ONLY',
+  /** The contest is in Set up, or final. */
+  CONTEST_NOT_PICKING: 'CONTEST_NOT_PICKING',
+  /** A random draw has dealt the picks. */
+  DRAWN: 'DRAWN',
+  /** The entry went out in an earlier slot (survivor). */
+  ENTRY_OUT: 'ENTRY_OUT',
+  /** The slot has locked, and the entry was not submitted for it before then. */
+  NOT_SUBMITTED_IN_TIME: 'NOT_SUBMITTED_IN_TIME',
+  /** The slot's picks have all locked: its lock, or its last game's, has passed. */
+  LOCKED: 'LOCKED',
+  /** The slot has no lock yet, such as a playoff round not dated. */
+  NO_LOCK_YET: 'NO_LOCK_YET',
+  /** The slot takes one pick, and the entry's is on a game that has locked. */
+  PICK_LOCKED: 'PICK_LOCKED',
+} as const;
+export type SlotPicksRefusal = (typeof SlotPicksRefusal)[keyof typeof SlotPicksRefusal];
+
+/** When a slot's picks close, by the engine's pick window: all together at the window's lock, or each at its own game's, so the last game's closes the slot. */
+export type SlotPicksClose =
+  | { pickWindow: typeof PickWindow.UNTIL_EVENT_START }
+  | { pickWindow: typeof PickWindow.UNTIL_MATCH_START; gameToLock: boolean };
+
+/** One entry on the slot, as the viewer asking about it stands to it. */
+export interface SlotPicksEntry {
+  /** Whether the entry is the viewer's own team's. */
+  own: boolean;
+  /** Whether it is submitted for the slot. */
+  submitted: boolean;
+  /** Whether it went out in an earlier slot; false outside a contest that puts entries out. */
+  out: boolean;
+  /** Whether its one pick of the slot is on a game that has locked; false in a contest that takes a pick on every game. */
+  onlyPickLocked: boolean;
+}
+
+/**
+ * Why a viewer may not change an entry's picks on one covered slot now, or null when they may
+ * (#4110): the one answer the roster and game pick saves refuse by, and every read gives. It reads
+ * nothing: each fact comes from its owner. `entry` null asks of the slot alone, whoever's entry it is.
+ *
+ * Don't use for: whether others may see the picks (`picksRevealOf`); whether the contest takes new
+ * entries, or lets one be renamed or withdrawn (`areContestEntriesOpen`); one game's pick, which
+ * locks at its own game (`areMatchPicksOpen`).
+ */
+export function slotPicksRefusal(
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
+  window: EventTiming,
+  close: SlotPicksClose,
+  entry: SlotPicksEntry | null,
+  now: Date,
+): SlotPicksRefusal | null {
+  if (entry?.own === false) return SlotPicksRefusal.NOT_OWN_ENTRY;
+  if (isContestLeagueReadOnly(contest)) return SlotPicksRefusal.LEAGUE_READ_ONLY;
+  if (!PICKING_STATUSES.includes(contest.status)) return SlotPicksRefusal.CONTEST_NOT_PICKING;
+  if (contest.drawnAt !== undefined) return SlotPicksRefusal.DRAWN;
+  if (entry?.out === true) return SlotPicksRefusal.ENTRY_OUT;
+  if (entry?.submitted === false && hasSportEventStarted(window, now)) return SlotPicksRefusal.NOT_SUBMITTED_IN_TIME;
+  return slotPicksClosed(window, close, now) ?? (entry?.onlyPickLocked === true ? SlotPicksRefusal.PICK_LOCKED : null);
+}
+
+/**
+ * Whether the slot's own lock closes its picks now, whoever's they are, or null while one can still
+ * change: the lock clause of `slotPicksRefusal`, and what "picking is over" asks of each slot.
+ *
+ * Don't use for: whether an entry's picks can change, which its contest and entry decide too
+ * (`slotPicksRefusal`).
+ */
+export function slotPicksClosed(window: EventTiming, close: SlotPicksClose, now: Date): typeof SlotPicksRefusal.LOCKED | typeof SlotPicksRefusal.NO_LOCK_YET | null {
+  const windowStarted = hasSportEventStarted(window, now);
+  switch (close.pickWindow) {
+    case PickWindow.UNTIL_EVENT_START:
+      if (windowStarted) return SlotPicksRefusal.LOCKED;
+      return hasWindowLock(window) ? null : SlotPicksRefusal.NO_LOCK_YET;
+    case PickWindow.UNTIL_MATCH_START:
+      if (isSportEventStatusFinished(window.status)) return SlotPicksRefusal.LOCKED;
+      if (close.gameToLock) return null;
+      // No game of it is still to lock: its games are not timed yet, or its lock has passed and so have theirs.
+      return windowStarted ? SlotPicksRefusal.LOCKED : SlotPicksRefusal.NO_LOCK_YET;
+  }
+}
+
+/** Whether a game of these is still to lock at `now`; one with no lock yet is not (#3078). */
+export function hasGameToLock(matches: readonly MatchLock[], now: Date): boolean {
+  return matches.some((match) => matchLocksAt(match) !== null && !isMatchLocked(match, now));
+}
+
+/**
+ * An entry's one pick of a slot once its game has locked, so it can no longer change (#4110), or
+ * null while it can: `SlotPicksEntry.onlyPickLocked` for a contest that takes one pick a slot
+ * (survivor). `games` are the slot's games as `contestPickedGames` gives them, so a pick on a
+ * cancelled, postponed or moved game holds no lock and the entry picks again, voided yet or not.
+ * `picks` are the entry's standing picks of the slot.
+ *
+ * Don't use for: one game's pick (`areMatchPicksOpen`), or a contest that takes a pick on every game.
+ */
+export function lockedOnlyPick<Picked extends { sportEventRoundMatchId: string }>(
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
+  window: EventTiming,
+  games: readonly (MatchLock & { id: string })[],
+  picks: readonly Picked[],
+  now: Date,
+): Picked | null {
+  const locked = new Set(games.filter((game) => !areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, contest, window, game, now)).map((game) => game.id));
+  return picks.find((pick) => locked.has(pick.sportEventRoundMatchId)) ?? null;
+}
+
 /**
  * Whether a pick on one game is visible to everyone in the league (#716). Under a game-by-game
  * window each pick is revealed at its own game's kickoff, so a Thursday pick shows while the
@@ -423,8 +531,8 @@ export function areMatchPicksRevealed(
  * One covered slot's pick window (#2016): when its picks close, and whether they are open now and
  * revealed. A slot's picks open once its matchups are known (every side of its games decided; a
  * slot played as a field at once) and close at its first Game, the contest's cutoff on that slot alone; they
- * are revealed from then. `hasClosed` is whether that cutoff has passed. A slot no event plays yet
- * has no window so far. There is no opening time: matchups becoming known is a state, not a time.
+ * are revealed from then. `hasClosed` is whether that cutoff has passed, which is not whether its
+ * later games still take picks (`slotPicksClosed`). A slot no event plays yet has no window so far. There is no opening time: matchups becoming known is a state, not a time.
  */
 export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isRevealed: boolean; hasClosed: boolean };
 
@@ -496,14 +604,15 @@ export function slotPickWindow(
 
 /**
  * Whether a contest's picking is over (#2016): it takes no more picks on any covered slot, since it
- * is final, its draw dealt them, or every covered slot's window has closed. A contest in Set up has
- * not begun picking; a slot no event plays yet has not closed, so is still to be picked.
+ * is final, its draw dealt them, or every covered slot's picks have all locked (`slotPicksClosed`):
+ * at its window's lock, or at its last game's where games lock one by one (#4110). A contest in Set
+ * up has not begun picking; a slot no event plays yet has not locked, so is still to be picked.
  */
 export function isContestPickingOver(
   contest: Pick<Contest, 'status' | 'drawnAt'>,
-  windows: readonly Pick<SlotPickWindow, 'hasClosed'>[],
+  slots: readonly { allLocked: boolean }[],
 ): boolean {
   if (contest.status === ContestStatus.DRAFT) return false;
   if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined) return true;
-  return windows.every((window) => window.hasClosed);
+  return slots.every((slot) => slot.allLocked);
 }

@@ -194,8 +194,8 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     squad: { id: squadId, name: squadName },
     name,
     slots: [
-      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const },
-      { contestSeasonSlotId: 'contest-slot-week-2', status: week2 },
+      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, canEdit: false },
+      { contestSeasonSlotId: 'contest-slot-week-2', status: week2, canEdit: false },
     ],
     tiebreakerValue: null,
     picksCount: 0,

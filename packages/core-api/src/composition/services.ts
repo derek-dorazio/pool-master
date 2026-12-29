@@ -347,7 +347,15 @@ export function buildAccountServices(adapters: ModulePorts, deps: {
 }
 
 export function buildParticipantService(adapters: ModulePorts, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
-  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.domainEvents, deps.now), deps.logger);
+  return new ParticipantService({
+    ...deps,
+    participants: adapters.participants,
+    mappings: adapters.participantProviderMappings,
+    providers: adapters.providerSettings,
+    fields: adapters.sportEventParticipants,
+    adminOverrides: adapters.adminOverrides,
+    factEntries: buildParticipantFactEntries(adapters, deps.domainEvents, deps.now),
+  });
 }
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
@@ -394,7 +402,7 @@ export function buildSeasonSlotGamesService(adapters: ModulePorts, deps: Omit<Se
 }
 
 /** A root admin's read of an event's unplaced provider games (#3737). */
-export function buildUnplacedGamesRead(adapters: Adapters, deps: Pick<UnplacedGamesReadDeps, 'registry' | 'providerGames'>): UnplacedGamesRead {
+export function buildUnplacedGamesRead(adapters: ModulePorts, deps: Pick<UnplacedGamesReadDeps, 'registry' | 'providerGames'>): UnplacedGamesRead {
   return new UnplacedGamesRead({
     ...deps,
     sportEvents: adapters.sportEvents,
@@ -447,7 +455,7 @@ function buildLeaguePollSizes(adapters: Adapters, owners: Owners): LeaguePollSiz
 
 /** What a list of standing overrides names each one's place by (#3975): joined from the events', the sport catalog's and the participants' owners. */
 function buildAdminOverridePlaces(adapters: Adapters, owners: Owners): AdminOverridePlaces {
-  return new AdminOverridePlaces({ events: owners.events.eventNames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, sportLeagues: adapters.sportLeagues });
+  return new AdminOverridePlaces({ events: owners.events.eventNames, seasons: adapters.sportLeagueSeasons, participants: owners.participants.participants, sportLeagues: adapters.sportLeagues });
 }
 
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
@@ -474,6 +482,7 @@ function buildTrophyContests(owners: Owners): TrophyContests {
 export function modulePorts(adapters: Adapters, owners: Owners) {
   return {
     ...adapters,
+    ...owners.participants,
     ...owners.events,
     ...owners.championship,
     ...owners.cups,

@@ -13,6 +13,7 @@ import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolma
 import {
   describeSpan,
   resolveSpan,
+  type CalendarPeriod,
   type DateDirection,
   type DateSpan,
 } from "./data-grid-date-spans";
@@ -172,13 +173,16 @@ function within(instants: { first: number; last: number } | null, filter: DateFi
   );
 }
 
+/** The calendar periods that end at now, as their names say. */
+const TO_DATE_PERIODS: ReadonlySet<CalendarPeriod> = new Set(["weekToDate", "monthToDate", "yearToDate"]);
+
 /**
- * A span reaching back from now ("Past 1 day") ends at now, not at when it was applied, so a row
- * that arrives later, such as a job just queued on a grid that reads again, still shows; a value
- * after now, such as an event yet to start, still does not.
+ * A span reaching back from now ("Past 1 day", "Week to date") ends at now, not at when it was
+ * applied, so a row that arrives later, such as a job just queued on a grid that reads again,
+ * still shows; a value after now, such as an event yet to start, still does not.
  */
 export function isSpanToNow(span: DateSpan): boolean {
-  return span.kind === "relative" && span.toward === "past";
+  return span.kind === "calendar" ? TO_DATE_PERIODS.has(span.period) : span.kind === "relative" && span.toward === "past";
 }
 
 function matchesDate(value: unknown, dateFilter: DateFilter): boolean {

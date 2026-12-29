@@ -69,6 +69,8 @@ import {
   contestRoundCoverage,
   isActiveAccount,
   isMatchDecided,
+  isPredictionContestType,
+  isSportEventStatusFinished,
   contestSetChoice,
   tierSetKindOf,
   ContestFormat,
@@ -134,6 +136,9 @@ import { weeklyTeamPicks } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
+import { editableEntrySlots } from './entry-slot-edits';
+import { slotsTakingPicks } from './slots-taking-picks';
+import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorSeasonPick, type SurvivorSeasonWeek } from './survivor-standings';
 import { toSurvivorLeaderboardResponse, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
 import {
@@ -176,6 +181,8 @@ import {
   type ContestCutoff,
   type EventTiming,
   isContestPickingOver,
+  slotPicksClosed,
+  SlotPicksRefusal,
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';
@@ -262,7 +269,7 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotGamesPlayed' | 'slotsWithMatchupsKnown' | 'batchedForLeaderboards'>;
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotsStillToLock' | 'slotGamesPlayed' | 'slotsWithMatchupsKnown' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -638,7 +645,36 @@ export class ContestService {
     };
     const contestWindow = picksSlotBySlot(contest) || first === undefined ? null : windowOf(first, PickWindowScope.CONTEST);
     const pickWindows = new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, contestWindow ?? windowOf(slot, PickWindowScope.SLOT)] as const));
-    return { pickWindows, isPickingOver: isContestPickingOver(contest, [...pickWindows.values()]) };
+    return { pickWindows, isPickingOver: isContestPickingOver(contest, await this.findLockedSlots(contest, pickWindows, eventsById, now)) };
+  }
+
+  /**
+   * Whether each covered slot's picks have all locked (`slotPicksClosed`). Where games lock one by
+   * one, a slot past its first lock is asked whether it still takes a pick (`slotsTakingPicks`); any other slot, and
+   * one whose event has finished, needs none.
+   */
+  private async findLockedSlots(
+    contest: ContestWithDraw,
+    pickWindows: ReadonlyMap<string, SlotPickWindow>,
+    eventsById: ReadonlyMap<string, SportEvent>,
+    now: Date,
+  ): Promise<{ allLocked: boolean }[]> {
+    const gameByGame = isPredictionContestType(contest.contestType) && getPredictionEngine(contest.contestType).pickWindow === PickWindow.UNTIL_MATCH_START;
+    const slots = contest.coveredSlots.map((slot) => ({
+      slot,
+      sportEvent: slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId),
+      window: pickWindows.get(slot.contestSeasonSlotId),
+    }));
+    const underWay = !gameByGame ? [] : slots.flatMap(({ slot, sportEvent, window }) => (
+      window?.hasClosed === true && sportEvent !== undefined && !isSportEventStatusFinished(sportEvent.status) ? [{ sportEventId: sportEvent.id, seasonSlotId: slot.seasonSlotId }] : []));
+    const toLock = await slotsTakingPicks(this.deps, contest, underWay, now);
+    return slots.map(({ slot, sportEvent, window }) => ({
+      allLocked: window?.hasClosed === true && (!gameByGame || sportEvent === undefined || slotPicksClosed(
+        { status: sportEvent.status, startDate: window.closesAt },
+        { pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock: toLock.has(slot.seasonSlotId) },
+        now,
+      ) === SlotPicksRefusal.LOCKED),
+    }));
   }
 
   /**
@@ -925,6 +961,7 @@ export class ContestService {
     const entry = toContestEntryDetail(
       { ...withContestSlotOrder(row, context.contest), picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
+      await editableEntrySlots(this.deps, context.contest, row, isOwner, this.now()),
     );
 
     return { entry };
@@ -2260,7 +2297,7 @@ export class ContestService {
    * pick it holds, since the writer owns it.
    * Don't use for: a read by anyone else, who sees only revealed picks. Use `getEntryDetail`.
    */
-  private async loadOwnEntryDetail(entryId: string, contest: ContestWithCoverage): Promise<ContestEntryDetailDto> {
+  private async loadOwnEntryDetail(entryId: string, contest: ContestWithDraw): Promise<ContestEntryDetailDto> {
     const row = await this.deps.entries.findByIdWithSquad(entryId);
     if (!row) {
       throw new ContestEntryOperationError(
@@ -2273,6 +2310,7 @@ export class ContestService {
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
+      await editableEntrySlots(this.deps, contest, row, true, this.now()),
     );
   }
 

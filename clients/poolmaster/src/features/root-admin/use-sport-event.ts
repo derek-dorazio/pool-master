@@ -26,6 +26,7 @@ import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-ro
 import { sharedEventReads, eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/slot-set-query-options';
+import { syncFindingReads } from './sync-finding-reads';
 import { leagueEventOverviewReads } from './use-sport-league-page';
 
 /**
@@ -47,7 +48,9 @@ export function eventWriteKeys(eventId: string): QueryKey[] {
 
 /**
  * The root admin's own reads of one event: its overview,
- * contests, player rows, its matches' teams, slot tiebreakers, status moves and price previews.
+ * contests, player rows, its matches' teams, slot tiebreakers, status moves and price previews, and
+ * the findings, which a write to an event can raise or resolve (a slot's status, its seats, its
+ * tiers and prices).
  */
 function eventAdminReads(eventId: string): QueryKey[] {
   const asked = { path: { eventId } };
@@ -59,6 +62,7 @@ function eventAdminReads(eventId: string): QueryKey[] {
     readsOf(listEventSlotTiebreakersQueryKey, asked),
     readsOf(listEventSlotStatusMovesQueryKey, asked),
     readsOf(previewEventSlotPricesQueryKey, asked),
+    ...syncFindingReads(),
   ];
 }
 

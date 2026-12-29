@@ -63,7 +63,7 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
     schema: {
       tags: ['Championship'],
       summary: 'Get the current championship year',
-      description: `The championship year the league is in now, and nothing else (#3979): League home, League settings and Edit championship settings name it. The same year \`getChampionshipCalendar\` answers as its \`currentYear\`, never the clock's. A year alone, so it is not gated by plan. Don't use for: the league's other years, which are closed, or what holds one open (\`getChampionshipCalendar\`). ${MEMBERS_ONLY}`,
+      description: `The championship year the league is in now, and nothing else (#3979): the Championship settings page names it. The same year \`getChampionshipCalendar\` answers as its \`currentYear\`, never the clock's. A year alone, so it is not gated by plan. Don't use for: the league's other years, which are closed, or what holds one open (\`getChampionshipCalendar\`). ${MEMBERS_ONLY}`,
       operationId: 'getCurrentChampionshipYear',
       params: {
         type: 'object',

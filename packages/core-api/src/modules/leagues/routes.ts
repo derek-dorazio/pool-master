@@ -4,7 +4,6 @@
 
 import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
-import { PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueRepository, SquadMembershipRepository, SquadRepository, UserRepository } from '@poolmaster/shared/db';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
@@ -29,13 +28,12 @@ import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-h
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
-import { createLeagueFeatureSwitchHandler } from './feature-switch-handler';
-import type { LeagueFeatureSwitchService } from './feature-switch-service';
+import { createLeagueChampionshipSettingsHandler } from './championship-settings-handler';
+import type { LeagueChampionshipSettingsService } from './championship-settings-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
 import type { LeagueSetupGuideService } from './setup-guide-service';
 import type { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanModuleOptions } from '../plans/routes';
-import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
@@ -45,7 +43,7 @@ export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedMod
   memberDirectoryService: MemberDirectoryService;
   leaguePlanService: LeaguePlanService;
   leagueEventEmailSettingsService: LeagueEventEmailSettingsService;
-  leagueFeatureSwitchService: LeagueFeatureSwitchService;
+  leagueChampionshipSettingsService: LeagueChampionshipSettingsService;
   leagueSetupGuideService: LeagueSetupGuideService;
   /** The league a route's path names: its access scope and the inactive-league refusal read it. */
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -67,7 +65,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
     leagueService, opts.squads, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
   );
   const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, systemClock);
-  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(opts.leagueFeatureSwitchService, opts.planEntitlements, systemClock);
+  const updateLeagueChampionshipSettings = createLeagueChampionshipSettingsHandler(opts.leagueChampionshipSettingsService, opts.planEntitlements, systemClock);
   const invitation = createInvitationHandlers(opts.invitationService, userRepo, systemClock);
   const setupGuide = createLeagueSetupGuideHandlers(opts.leagueSetupGuideService);
   const member = createMemberHandlers(opts.memberService, opts.memberDirectoryService, userRepo);
@@ -165,14 +163,14 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
     handler: league.updateLeagueDetails,
   });
 
-  fastify.put('/:id/cup-settings', {
+  fastify.put('/:id/championship-settings', {
     schema: {
       tags: ['Leagues'],
       summary: 'Update the league\'s championship settings',
       description:
-        `Allows a commissioner to set an active league's championship name, points profile and championship profile (#841, #2035) in one request. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. 400 CUP_CUSTOM_POINTS_INVALID when neither or both are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. ${describePlanFeatureGate([PlanFeature.CUP_SETTINGS])} Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise.`,
-      operationId: 'updateLeagueCupSettings',
-      body: schemaRef('UpdateLeagueCupSettingsRequest'),
+        `Saves everything the Championship settings page holds for an active league, in one write (#4123): whether the league championship and the league's cups show (#2667), the championship's name, points profile and which contests count (#841, #2035), and whether the record book shows its Hall of Lame. Every setting is sent every time, and a refused one changes nothing. A switch set OFF hides its part: its features leave \`planEntitlements.features\` for \`planEntitlements.switchedOff\`, its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF, and the work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Send a setting the league's plan leaves out as it stands: changing it is refused with 403 PLAN_FEATURE_NOT_INCLUDED, its \`details\` a \`PlanFeatureRefusalDetails\` naming the feature (root admins too): CHAMPIONSHIP and CUP_STANDINGS for the switches, CUP_SETTINGS for the name, points and contests counted, RECORD_BOOK for hallOfLameVisible. 400 CUP_CUSTOM_POINTS_INVALID when neither or both kinds of points are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.`,
+      operationId: 'updateLeagueChampionshipSettings',
+      body: schemaRef('UpdateLeagueChampionshipSettingsRequest'),
       response: {
         200: schemaRef('LeagueResponse'),
         400: schemaRef('ErrorEnvelope'),
@@ -183,8 +181,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_SETTINGS]),
-    handler: league.updateLeagueCupSettings,
+    handler: updateLeagueChampionshipSettings,
   });
 
   fastify.put('/:id/plan', {
@@ -291,7 +288,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Choose the league\'s favorite sports and how its commissioners hear about upcoming events',
       description:
-        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. Turning the weekly digest on needs the "Coming up soon" email in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {
@@ -304,26 +301,6 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: eventEmailSettings.updateLeagueEventEmailSettings,
-  });
-
-  fastify.put('/:id/feature-switches', {
-    schema: {
-      tags: ['Leagues'],
-      summary: 'Turn the league championship and the league\'s cups on or off',
-      description:
-        'Allows a commissioner to turn an active league\'s championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF with `details` a `PlanFeatureRefusalDetails`. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide\'s CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
-      operationId: 'updateLeagueFeatureSwitches',
-      body: schemaRef('UpdateLeagueFeatureSwitchesRequest'),
-      response: {
-        200: schemaRef('LeagueResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    handler: updateLeagueFeatureSwitches,
   });
 
   // --- Setup guide (#2705) ---

@@ -22,7 +22,6 @@ import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
-  PrismaSportLeagueParticipantRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
@@ -87,7 +86,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
-    participants: new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    participants: integrationOwners().participants.participants,
     predictions,
     eventGames: createEventGamesReader(integrationAdapters(getAppPrisma())),
     gameResults: createGameResultsReader(integrationAdapters(getAppPrisma())),
