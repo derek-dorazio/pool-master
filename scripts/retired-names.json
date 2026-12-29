@@ -620,6 +620,7 @@
     "HistorySquadRequiredError": "epic #3971: #4015: the squad is in the path",
     "squadEntered": "epic #3971: #4015: listSquadEnteredContests lists what the squad entered",
     "enteredOnly": "epic #3971: #4015: listSquadEnteredContests",
+    "findOfContests": "epic #3971: #4015: findWinnersAndSquadFinishes",
     "PlatformLockProfileSummary": "epic #3975: #3999: PlatformLockProfile; the league count is SportLeagueRepository.countNamingLockProfiles, joined by withSportLeagueCounts",
     "PlatformRatingProfileSummary": "epic #3975: #3999: PlatformRatingProfile; the league count is SportLeagueRepository.countNamingRatingProfiles, joined by withSportLeagueCounts",
     "PlatformScoringProfileSummary": "epic #3975: #3999: PlatformScoringProfile; the league count is SportLeagueRepository.countNamingScoringProfiles, joined by withSportLeagueCounts",

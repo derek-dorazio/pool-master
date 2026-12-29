@@ -275,7 +275,11 @@ describe('ContestRepository', () => {
       const withDraw = { ...covered, leagueStatus: LeagueStatus.ACTIVE, drawnAt: undefined, squaresGame: undefined };
       await expect(contests.findWithCoverageById(id)).resolves.toEqual(covered);
       await expect(contests.findWithDrawById(id)).resolves.toEqual(withDraw);
-      await expect(contests.findWithSportById(id)).resolves.toEqual({ ...withDraw, sport: Sport.GOLF, sportUrlSegment: 'golf' });
+      // Its Season's and sport league's names ride on the same read; with no configuration it has no coverage mode (#3980).
+      const withSport = await contests.findWithSportById(id);
+      const { seasonName, sportLeagueName, ...rest } = withSport ?? { seasonName: '', sportLeagueName: '' };
+      expect(rest).toEqual({ ...withDraw, sport: Sport.GOLF, sportUrlSegment: 'golf', coverageMode: null });
+      expect([seasonName.length > 0, sportLeagueName.length > 0]).toEqual([true, true]);
     });
 
     it('reads a contest\'s row in one statement on contests alone, and its page in one joined statement', async () => {
