@@ -11,13 +11,12 @@
  */
 import type { Prisma } from '@prisma/client';
 import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, isScheduledGameDueForScores, MatchStatus, scoresDueSince, StartPrecision } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 
 /** Any client that reads Games, the events owner's included. */
-interface GameReads {
-  sportEventRoundMatchGame: Pick<RepositoryClient['sportEventRoundMatchGame'], 'findMany'>;
-}
+type GameReads = Pick<RepositoryClient, 'sportEventRoundMatchGame'> | Pick<ClientFor<'events'>, 'sportEventRoundMatchGame'>;
 
 /**
  * The scheduled day-only Games among those `games` names that are due for scores at `now`
