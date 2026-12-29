@@ -1,10 +1,11 @@
-import { ContestEntryStatus, RosterPickResult, SurvivorWeekCause, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, SurvivorWeekCause, SurvivorWeekOutcome, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   ContestEntryEventPick,
   ContestEntrySeasonPrediction,
   ContestEntrySlotStandingResult,
   ContestEntryWithSquad,
 } from '@poolmaster/shared/db';
+import type { ContestServiceDeps } from '../../../packages/core-api/src/modules/contests/service';
 import { batchedLeaderboardDeps } from '../../../packages/core-api/src/modules/contests/batched-leaderboard-reads';
 import { buildContest, buildContestConfiguration, buildParticipant, buildSportEvent } from '../../factories';
 import { fieldReads } from '../../support/field-reads';
@@ -58,8 +59,6 @@ function ports() {
     slotStandings: { ...world.slotStandingRepo(), findByContests: jest.fn(async (_ids: readonly string[]) => [STANDING]),
       findSettledGameSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestSeasonSlotId: `slot-${contestId}`, tiebreakerActual: null, countedGameCount: 3 }))),
       findSettledSurvivorWeeks: jest.fn(async (ids: readonly string[]) => ids.map((contestEntryId) => ({ contestEntryId, contestSeasonSlotId: 'week-1', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK }))),
-      findSettledPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `event-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
-      findSettledSeasonTeamPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `season-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
     },
     entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))),
       findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
@@ -69,6 +68,7 @@ function ports() {
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
     },
     participants: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildParticipant({ id }))) },
+    tiers: { ...world.contestServiceDeps().tiers, countTiersOfSets: jest.fn(async (asks: Parameters<ContestServiceDeps['tiers']['countTiersOfSets']>[0]) => asks.map((ask) => (ask.sportEventId === 'week-1' ? 6 : 4))) },
     eventField: { ...fieldReads(async () => []), batchedForLeaderboards: () => batchedFields },
   };
   return { reads, batchedFields, deps: batchedLeaderboardDeps(world.contestServiceDeps(reads)) };
@@ -155,19 +155,25 @@ describe('batchedLeaderboardDeps', () => {
   it('reads what settlement saved for every contest together, one read of each kind, giving each asker its own', async () => {
     const { reads, deps } = ports();
 
-    const [slotsOne, slotsTwo, weeks, eventPicks, seasonPicks] = await Promise.all([
+    const [slotsOne, slotsTwo, weeks] = await Promise.all([
       deps.slotStandings.findSettledGameSlots(['c1']),
       deps.slotStandings.findSettledGameSlots(['c2']),
       Promise.all([deps.slotStandings.findSettledSurvivorWeeks(['e1', 'e2']), deps.slotStandings.findSettledSurvivorWeeks(['e3'])]),
-      Promise.all([deps.slotStandings.findSettledPicks(['s1']), deps.slotStandings.findSettledPicks(['s2'])]),
-      Promise.all([deps.slotStandings.findSettledSeasonTeamPicks(['s1']), deps.slotStandings.findSettledSeasonTeamPicks(['s2'])]),
     ]);
 
     expect([slotsOne, slotsTwo].map((slots) => slots.map((slot) => slot.contestId))).toEqual([['c1'], ['c2']]);
     expect(weeks.map((rows) => rows.map((row) => row.contestEntryId))).toEqual([['e1', 'e2'], ['e3']]);
-    expect(eventPicks.map((rows) => rows.map((row) => row.pickId))).toEqual([['event-pick-s1'], ['event-pick-s2']]);
-    expect(seasonPicks.map((rows) => rows.map((row) => row.pickId))).toEqual([['season-pick-s1'], ['season-pick-s2']]);
-    for (const read of [reads.slotStandings.findSettledGameSlots, reads.slotStandings.findSettledSurvivorWeeks, reads.slotStandings.findSettledPicks, reads.slotStandings.findSettledSeasonTeamPicks]) expect(read).toHaveBeenCalledTimes(1);
+    for (const read of [reads.slotStandings.findSettledGameSlots, reads.slotStandings.findSettledSurvivorWeeks]) expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the tiers of every set asked for together in one read, giving each board its own set\'s count (#4159)', async () => {
+    const { reads, deps } = ports();
+    const choice = { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD };
+
+    const counts = await Promise.all([deps.tiers.countTiersOfSet('week-1', choice), deps.tiers.countTiersOfSet('week-2', choice)]);
+
+    expect(counts).toEqual([6, 4]);
+    expect(reads.tiers.countTiersOfSets.mock.calls).toEqual([[[{ sportEventId: 'week-1', choice }, { sportEventId: 'week-2', choice }]]]);
   });
 
   it('reads the picks of the weeks several boards ask about once, giving each only its own entries in its own weeks', async () => {
