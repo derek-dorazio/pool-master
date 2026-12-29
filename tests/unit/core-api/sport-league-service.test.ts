@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { NAMED_PLACE_OWNERS } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
-import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { UnfinishedPlayerPickContests } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
@@ -106,11 +106,13 @@ const PROFILE_CHANGE = { sportEventIds: ['event-1', 'event-2'], consequence: { e
 
 function buildService(overrides: {
   sports?: Parameters<typeof fakeSportRepo>[0];
-  sportLeagues?: Parameters<typeof fakeSportLeagueRepo>[0];
+  sportLeagues?: Partial<SportLeagueRepository & SportLeagueReads>;
   sportEvents?: Parameters<typeof fakeSportEventRepo>[0];
   participants?: Parameters<typeof fakeParticipantRepo>[0];
   providers?: SportDataProviderLookup;
-  seasons?: Partial<Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findSlot'>>;
+  seasons?: Partial<Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findTestSlotFacts'>>;
+  /** The event on the league's test slot; none unless a test says so. */
+  eventOnSlot?: string;
   allowsTestData?: boolean;
   platformTierProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
@@ -120,10 +122,13 @@ function buildService(overrides: {
   lockTimes?: { lockProfileChange: jest.Mock };
   findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
   remapRuns?: { findLatestRemap: jest.Mock };
+  /** The provider league's mapping names position codes and the league offers a player-pick contest, so it can be synced for everything. */
+  offersEverySync?: boolean;
   polls?: { findPollRankCounts?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
   clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
 } = {}) {
+  const held = { ...leagueHeld(sportLeague()), ...overrides.sportLeagues };
   const deps = {
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
@@ -135,14 +140,16 @@ function buildService(overrides: {
       edit: jest.fn().mockImplementation(async (id: string, updates: Partial<SportLeague>) => sportLeague({ id, ...updates })),
       setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => sportLeague({ id, isActive })),
       setSyncProviders: jest.fn().mockResolvedValue(undefined),
-      // The provider league names no positions, and the league offers no player-pick contest.
-      findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
       ...overrides.sportLeagues,
     }),
+    sportLeagueSyncs: { findSyncProviders: held.findSyncProviders, findSyncProvidersOf: held.findSyncProvidersOf },
     sportEvents: fakeSportEventRepo(overrides.sportEvents),
     participants: fakeParticipantRepo(overrides.participants),
-    templates: { findOfferedContestTypes: jest.fn().mockResolvedValue(new Map()) },
-    seasons: { createTestSlot: jest.fn(), findSlot: jest.fn().mockResolvedValue(null), ...overrides.seasons },
+    // The provider league names no positions, and the league offers no player-pick contest, unless a test says so.
+    templates: { findOfferedContestTypes: jest.fn().mockResolvedValue(new Map()), offersPlayerPicks: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false) },
+    definitionMappings: { namesPosition: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false) },
+    seasons: { createTestSlot: jest.fn(), findTestSlotFacts: jest.fn().mockResolvedValue(null), ...overrides.seasons },
+    slotPlays: { findEventIdOnSlot: jest.fn().mockResolvedValue(overrides.eventOnSlot ?? null) },
     providers: overrides.providers ?? registeredProviders({}),
     platformTierProfiles: {
       findById: jest.fn().mockImplementation(async (id: string) => ({ id, name: '6 tiers of 10', sources: [FieldOrderBasis.ODDS] })),
@@ -512,9 +519,10 @@ describe('SportLeagueService — event sync', () => {
       covered: [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)),
       uncovered: [ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)),
     });
-    expect(deps.sportLeagues.findSyncKindOffer).toHaveBeenCalledWith('sl-pga', 'pl-pga');
+    expect(deps.definitionMappings.namesPosition).toHaveBeenCalledWith('sl-pga', 'pl-pga');
+    expect(deps.templates.offersPlayerPicks).toHaveBeenCalledWith('sl-pga');
 
-    const offersAll = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: { ...leagueHeld(sportLeague({ isActive: false })), findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) } });
+    const offersAll = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld(sportLeague({ isActive: false })), offersEverySync: true });
     await expect(offersAll.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' })).resolves.toEqual({ covered: EVERY_KIND, uncovered: [] });
   });
 
@@ -695,15 +703,13 @@ describe('SportLeagueService — event sync', () => {
       platformRatingProfileId: 'rating-standard',
       playerPlatformTierProfileId: 'clutch-card-stars',
       syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-pga-stats', providerHasPlayerStats: true, providerLeagueListsPlayers: true }),
-    })),
-    // The league offers a player-pick contest and its mappings name position codes, so a provider league offers it box scores and a roster.
-    findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) });
+    })) });
     const running = unfinishedOf([{ id: 'contest-clutch', name: 'Masters Clutch Card' }]);
     const strandedClutchCards = toStrandedClutchCards(running);
     const withCards = (unfinished: UnfinishedPlayerPickContests) => buildService({
       providers: statsProviders,
       sports: golfSport,
-      sportLeagues: offering(),
+      sportLeagues: offering(), offersEverySync: true,
       clutchCards: { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished), findUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished) },
     });
 
@@ -777,8 +783,7 @@ describe('SportLeagueService — event sync', () => {
     expect(partly.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
     expect(partly.deps.findings.resolveOpenBelowError).not.toHaveBeenCalled();
 
-    const everySync = { ...leagueHeld(lpga), findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: true, offersPlayerPicks: true }) };
-    const sameVendor = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: everySync });
+    const sameVendor = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld(lpga), offersEverySync: true });
     await sameVendor.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(sameVendor.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
     expect(sameVendor.deps.findings.resolveOpenBelowError).toHaveBeenCalledWith({ sportLeagueId: 'sl-pga', providers: [{ id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE }] }, expect.any(Date));
@@ -1000,14 +1005,12 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
 });
 
 describe('SportLeagueService — removing a test slot (#2075)', () => {
-  const testSlot = { id: 'slot-1', label: 'E2E run', isTestData: true } as SportLeagueSeasonSlot;
-  const found = (overrides: { slot?: SportLeagueSeasonSlot; sportLeagueId?: string; sportEventId?: string | null } = {}) => ({
-    slot: testSlot, sportLeagueId: 'sl-pga', sportLeagueSeasonId: 'season-2026', sportEventId: 'event-1', ...overrides,
-  });
+  const TEST_SLOT = { sportLeagueId: 'sl-pga', isTestData: true };
 
   it('removes the slot with its event in one repository write', async () => {
     const { service, deps } = buildService({
-      seasons: { findSlot: jest.fn().mockResolvedValue(found()) },
+      seasons: { findTestSlotFacts: jest.fn().mockResolvedValue(TEST_SLOT) },
+      eventOnSlot: 'event-1',
       sportEvents: { countContests: jest.fn().mockResolvedValue(new Map([['event-1', 0]])), deleteTestSlot: jest.fn().mockResolvedValue(undefined) },
     });
 
@@ -1018,7 +1021,7 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
   });
 
   it('removes a free test slot, with no event to remove', async () => {
-    const { service, deps } = buildService({ seasons: { findSlot: jest.fn().mockResolvedValue(found({ sportEventId: null })) } });
+    const { service, deps } = buildService({ seasons: { findTestSlotFacts: jest.fn().mockResolvedValue(TEST_SLOT) } });
 
     await service.deleteTestSlot('sl-pga', 'slot-1');
 
@@ -1027,7 +1030,7 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
   });
 
   it('refuses a slot the sync keeps with 422 SEASON_SLOT_NOT_TEST, removing nothing', async () => {
-    const { service, deps } = buildService({ seasons: { findSlot: jest.fn().mockResolvedValue(found({ slot: { ...testSlot, isTestData: false, label: null } })) } });
+    const { service, deps } = buildService({ seasons: { findTestSlotFacts: jest.fn().mockResolvedValue({ ...TEST_SLOT, isTestData: false }) } });
 
     await expect(service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_TEST', statusCode: 422 });
     expect(deps.sportEvents.deleteTestSlot).not.toHaveBeenCalled();
@@ -1035,7 +1038,7 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
 
   it('refuses an unknown slot, and another league\'s, with 404 SEASON_SLOT_NOT_FOUND', async () => {
     const unknown = buildService();
-    const elsewhere = buildService({ seasons: { findSlot: jest.fn().mockResolvedValue(found({ sportLeagueId: 'sl-other' })) } });
+    const elsewhere = buildService({ seasons: { findTestSlotFacts: jest.fn().mockResolvedValue({ ...TEST_SLOT, sportLeagueId: 'sl-other' }) } });
 
     await expect(unknown.service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
     await expect(elsewhere.service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
@@ -1044,7 +1047,8 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
 
   it('refuses while a contest still covers the slot\'s event with 409 EVENT_HAS_CONTESTS, removing nothing', async () => {
     const { service, deps } = buildService({
-      seasons: { findSlot: jest.fn().mockResolvedValue(found()) },
+      seasons: { findTestSlotFacts: jest.fn().mockResolvedValue(TEST_SLOT) },
+      eventOnSlot: 'event-1',
       sportEvents: { countContests: jest.fn().mockResolvedValue(new Map([['event-1', 2]])) },
     });
 

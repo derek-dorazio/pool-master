@@ -34,6 +34,12 @@ export interface PairedMatch {
   participantIds: readonly [string, string];
 }
 
+/** The event that plays a Season slot, and whether a Game of it with a kickoff dates the slot. */
+export interface DatedSlot {
+  sportEventId: string;
+  datedByGames: boolean;
+}
+
 /** The event that plays a Season slot, and whether it is still a draft. */
 export interface EventOnSlot {
   id: string;
@@ -92,6 +98,18 @@ export interface SlotPlayReader {
    * Don't use for: the event's name or start (`ChampionshipEventReader`).
    */
   findEventIdOnSlot(seasonSlotId: string): Promise<string | null>;
+  /**
+   * The event that plays each of these Season slots, by the slot's id; a free slot is not in the
+   * answer. One read however many. Called by: `SeasonSlotEventsReader`, whose slots a contest covers.
+   * Don't use for: one slot (`findEventIdOnSlot`).
+   */
+  findEventIdsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
+   * The same, with whether the event has placed a Game with a kickoff in the slot (#2689): its
+   * dates then follow its Games. One read however many, and its games. Called by: `SyncSlotsReader`.
+   * Don't use for: only the event (`findEventIdsOnSlots`).
+   */
+  findSlotsDatedByGames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, DatedSlot>>;
   /**
    * What was played in these FINAL slots, by the slot's id: each Match's sides with their outcomes
    * and the teams they are. A slot no event plays is not in the answer. One read however many.

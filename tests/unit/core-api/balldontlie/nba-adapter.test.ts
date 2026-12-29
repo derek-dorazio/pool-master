@@ -284,7 +284,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
       findFeedSource: jest.fn(async () => league),
       findSeasonSlateScope: jest.fn(async () => ({ seasonTypes: mappedSeasonTypes('nba'), dateWindow: null })),
     };
-    const service = new ProviderSeasonScheduleReader(sportLeagues, registryWith(harness.adapter));
+    const service = new ProviderSeasonScheduleReader({ syncs: sportLeagues, sportLeagues }, registryWith(harness.adapter));
 
     const events = await service.listSeasonEvents('league', '2023');
 

@@ -1164,6 +1164,13 @@ export interface SportLeagueParticipantProviderMappingRepository {
    */
   findTeamFeedIds(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, string>>;
   /**
+   * Every id these teams have at that provider, each with its team: a team mapped twice has both,
+   * since a feed's game may name either. One read. Called by: `SyncSlotsReader`, telling a
+   * conference's games from another's (#2052).
+   * Don't use for: the one id a team is shown or seated by (`findTeamFeedIds`).
+   */
+  findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>>;
+  /**
    * The participant's provider ids, for its root admin page.
    * Don't use for: matching a feed's ids during a sync (`findByExternalIdsOnEvent`).
    */

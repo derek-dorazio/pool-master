@@ -27,7 +27,7 @@ import {
   eventDatesFromSlots,
   PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
@@ -55,7 +55,6 @@ import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, eac
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
-import { rowLocksOver } from '../../support/lock-code';
 import { eventsMappingOf } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
@@ -144,7 +143,7 @@ function remapServiceBuilt(now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
   return new ProviderRemapService({
     remap: eachCallAsWriteRoute(new PrismaProviderRemapRepository(prisma), ['writePlayerMappings', 'writeGameMappings']),
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     // The new provider league's reads, as test data: within one provider nothing reads them.
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
@@ -169,7 +168,7 @@ async function runRemapJob(
   const jobs = integrationBackgroundJobs(getAppPrisma());
   const service = new ProviderRemapService({
     remap: eachCallAsWriteRoute(new PrismaProviderRemapRepository(getAppPrisma()), ['writePlayerMappings', 'writeGameMappings']),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
     identity: identityMappings(),
@@ -226,7 +225,7 @@ describe('Provider switch (#2032)', () => {
 
     expect(await openFindings(league.id)).toEqual([]);
     await asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    expect(eventsMappingOf(expectDefined(await adaptersOver(getAppPrisma()).sportLeagues.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(expectDefined(await integrationAdapters(getAppPrisma()).sportLeagueSyncs.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, keeping the old provider\'s open warnings and notices while a sync the new league does not offer still reads the old one, and closing them, waived ones left, once none does', async () => {
@@ -303,7 +302,7 @@ describe('Provider switch (#2032)', () => {
     await expect(asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }))).rejects.toThrow(/Bowl Week Top 10/);
     await getPrisma().$transaction((tx) => replaceContestRules(tx, setUp.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }));
     await asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    expect(eventsMappingOf(expectDefined(await adaptersOver(getAppPrisma()).sportLeagues.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(expectDefined(await integrationAdapters(getAppPrisma()).sportLeagueSyncs.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('raises an ERROR for a Season the new provider league has no id for and refuses the switch with 409, and allows it once a root admin sets that id (#2596)', async () => {
@@ -344,7 +343,7 @@ describe('Provider switch (#2032)', () => {
 
     expect(await openFindings(league.id)).toEqual([]);
     await asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    expect(eventsMappingOf(expectDefined(await adaptersOver(getAppPrisma()).sportLeagues.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(expectDefined(await integrationAdapters(getAppPrisma()).sportLeagueSyncs.findSyncProvidersOf(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('compares each standing kickoff override with the new feed\'s kickoff for its Game, Game 1\'s read from its match and a later game of a series from its own row, keeps the comparison on the re-map\'s answer, and the switch preview shows it against each override (#3288)', async () => {

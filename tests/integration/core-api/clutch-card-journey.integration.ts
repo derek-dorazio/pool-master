@@ -20,7 +20,6 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -203,7 +202,7 @@ async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, St
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
+    sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
     sportEvents: eventsReadBy(playoff.feedTag),
     boxScoreSource: { listBoxScores: async () => lines },
     stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),

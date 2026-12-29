@@ -7,7 +7,8 @@
  */
 import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ContestConfigTemplateRepository, CurrentSeasonSlot, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
+import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import { eventLevelOfferingsOf, offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, withTeams, type ContestOffering, type EventLevelOffering, type OfferingEvent } from './offerings';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
@@ -16,7 +17,7 @@ import type { EventGames } from './event-games';
 
 export interface ContestOfferingsReaderDeps extends OfferingStepDeps {
   templates: Pick<ContestConfigTemplateRepository, 'findActiveOfLeagues'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots'>;
+  seasons: Pick<SeasonSlotEventsReads, 'findCurrentSeasonSlots'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots' | 'findMatchStructures' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
   now: Clock;
 }

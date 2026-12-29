@@ -17,7 +17,7 @@ export interface SlotResettleNoticeDeps {
   email: Pick<EmailService, 'sendMany'>;
   sportEvents: Pick<SportEventRepository, 'findNoticeEvents'>;
   /** The slot's name, as the event's pages show it. */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotAlone'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
@@ -44,13 +44,12 @@ export class SlotResettleNotices {
    * tells no one. Answers how many emails it recorded.
    */
   async tellRootAdmins(told: SlotResettleTold): Promise<number> {
-    const [sportEvent, slots, rootAdmins] = await Promise.all([
+    const [sportEvent, slot, rootAdmins] = await Promise.all([
       this.deps.sportEvents.findNoticeEvents([told.sportEventId]).then((found) => found.at(0)),
-      this.deps.seasons.findSlotsByIds([told.seasonSlotId]),
+      this.deps.seasons.findSlotAlone(told.seasonSlotId),
       this.deps.users.findActiveRootAdmins(),
     ]);
-    const slot = slots.find((found) => found.slot.id === told.seasonSlotId)?.slot;
-    if (!sportEvent || slot === undefined) {
+    if (!sportEvent || slot === null) {
       this.deps.logger?.warn(
         { action: 'email.slotResettled.skipped', data: { seasonSlotId: told.seasonSlotId, sportEventId: told.sportEventId } },
         'Skipped the automatic Re-settle email because its event or slot is gone',

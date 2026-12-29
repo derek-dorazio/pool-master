@@ -1,6 +1,5 @@
 import { createEventGamesReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
-import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 /**
  * #1303 — the event lifecycle sweep and every clock-driven email's own sweep, through the app's client
  * against real Postgres, so the missing-index check plans what each pass sends. The unit tests
@@ -44,7 +43,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests, integrationSeasonSchedule } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSameStatementCount } from '../query-scaling';
@@ -189,7 +188,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     email,
     appBaseUrl,
     logger,
-    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(domainEvents, prisma), integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma), passThroughUnitOfWork, integrationLockTimes(prisma)).sportEvents,
+    releaseReadiness: createSportEventServices(integrationAdapters(prisma), logger, integrationTiers(prisma), eventLifecycleService, domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, undefined, integrationSeasonSchedule(prisma), integrationPlayerFieldRows(domainEvents, prisma), integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma), passThroughUnitOfWork, integrationLockTimes(prisma)).sportEvents,
   });
   // Each clock-driven email on its own sweep and lock, as index.ts wires them: each sweep from its
   // due reads and the job starter only, apart from the handlers above (#3415).

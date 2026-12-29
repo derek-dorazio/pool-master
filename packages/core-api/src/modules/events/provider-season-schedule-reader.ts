@@ -12,6 +12,7 @@ import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSo
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { ParticipantType, ProviderSyncKind, type StartWithPrecision, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderPlace, type ProviderTimedStart, type ProviderWeekPoll, type SeasonScheduleState, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -49,7 +50,7 @@ export interface ProviderEventDetailSummary {
 
 export class ProviderSeasonScheduleReader {
   constructor(
-    private readonly sportLeagues: Pick<SportLeagueRepository, 'findFeedSource' | 'findSeasonSlateScope'>,
+    private readonly ports: { syncs: Pick<SportLeagueSyncReads, 'findFeedSource'>; sportLeagues: Pick<SportLeagueRepository, 'findSeasonSlateScope'> },
     private readonly providerRegistry: ProviderRegistry = new ProviderRegistry(),
   ) {}
 
@@ -72,7 +73,7 @@ export class ProviderSeasonScheduleReader {
     const { providerLeague, providerLeagueCode } = mapping;
     // Only the season types the league's slot mappings name are asked for (#2442), and games no
     // place names only in the Season's date windows (#2155).
-    const { seasonTypes, dateWindow } = await this.sportLeagues.findSeasonSlateScope(mapping.id, providerSeasonId);
+    const { seasonTypes, dateWindow } = await this.ports.sportLeagues.findSeasonSlateScope(mapping.id, providerSeasonId);
 
     const events = await provider.getUpcomingEvents(sportLeague.sport, undefined, { providerLeague, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
     return events
@@ -219,7 +220,7 @@ export class ProviderSeasonScheduleReader {
 
   /** The league as a sync reads its provider; 404 SPORT_LEAGUE_NOT_FOUND when there is none. */
   private async feedSourceOf(sportLeagueId: string): Promise<SportLeagueFeedSource> {
-    const sportLeague = await this.sportLeagues.findFeedSource(sportLeagueId);
+    const sportLeague = await this.ports.syncs.findFeedSource(sportLeagueId);
     if (sportLeague === null) {
       throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }

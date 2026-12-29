@@ -13,7 +13,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ScoringDefinition, Sport, SportStat, SeasonSlotStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
@@ -137,7 +137,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     years: integrationAdapters().championshipYears,
     overrides: integrationAdapters(getAppPrisma()).adminOverrides,
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     sportEvents: eventsReadBy(EVENT_READ_ID),
     boxScoreSource: { listBoxScores: async () => lines() },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -480,7 +480,7 @@ describe('a provider plan with no player stats (#2686)', () => {
       years: integrationAdapters().championshipYears,
       overrides: integrationAdapters(getAppPrisma()).adminOverrides,
       now: () => new Date(),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       sportEvents: eventsReadBy(EVENT_READ_ID),
       // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
       boxScoreSource: {
@@ -1030,12 +1030,12 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue });
     const runLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
     const sync = calledVia(new EventBoxScoreSync({
-      sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
+      sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
       boxScores: calledVia(new GameBoxScoreSync({
         years: integrationAdapters().championshipYears,
         overrides: integrationAdapters(getAppPrisma()).adminOverrides,
         now: () => new Date(),
-        sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
+        sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
         sportEvents: eventsReadBy(EVENT_READ_ID),
         boxScoreSource: { listBoxScores: async () => lines() },
         stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),

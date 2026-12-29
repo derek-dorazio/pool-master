@@ -30,6 +30,7 @@ import type {
   SportEventFactValues,
   SportLeagueEventDefaults,
   SportLeagueRepository,
+  ProviderDefinitionMappingRepository,
   SportLeagueSeasonRepository,
   ScopeLocks,
   SyncedSlotsRecord,
@@ -125,6 +126,7 @@ import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, slotRoundSchedule, statedRoundCountOf, statedRoundsFitSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
+import type { SyncSlotsReads } from './sync-slots-reader';
 import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -494,7 +496,11 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'findSlotStartTargets'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'findSlotStarts'>;
+  /** The Season's slots the events sync places games in. */
+  syncSlots: SyncSlotsReads;
+  /** The names a provider mapping places a league's tournaments on its slots by (#2011): the provider data owner's. */
+  slotNamePatterns: Pick<ProviderDefinitionMappingRepository, 'findSlotNamePatterns'>;
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
@@ -543,7 +549,7 @@ export class SportEventService {
    * league already.
    */
   async timedStartCodesOf(input: { timeZone: string; sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<string[]> {
-    const slots = await this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
+    const slots = await this.deps.syncSlots.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
     return timedStartCodes(slots, input.timeZone, this.now());
   }
 
@@ -597,10 +603,10 @@ export class SportEventService {
     const [linkedEvents, seasonSlots, testSlots, namePatterns, playedSessions, scoredFormats] = await Promise.all([
       // Only an id that names one of our events is looked up: a slate's events are found by their slots (#2338).
       this.deps.sportEvents.findIdsByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
-      this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
+      this.deps.syncSlots.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       // A provider naming our own keys reaches the test slots its documents name by id (#3290); any other reaches none.
-      this.deps.seasons.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
-      this.deps.seasons.findSlotNamePatterns(input.sportLeagueProviderMappingId),
+      this.deps.syncSlots.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
+      this.deps.slotNamePatterns.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
       listsSessions ? this.deps.seasons.findPlayedSessions(input.sportLeagueProviderMappingId) : NO_PLAYED_SESSIONS,
       // Only a slate that names formats reads which of them its league's provider scores (#2430).
@@ -914,7 +920,7 @@ export class SportEventService {
     const filledIds = new Set(fills.flatMap((fill) => (fill.fact === AdminOverrideFact.SEASON_SLOT_START ? [fill.where.seasonSlotId] : [])));
     const filled = fedStarts.filter(({ slot }) => filledIds.has(slot.seasonSlotId));
     if (filled.length === 0) return none;
-    const stored = new Map((await this.deps.seasons.findSlotStartTargets(filled.map(({ slot }) => slot.seasonSlotId))).map((target) => [target.seasonSlotId, target.start] as const));
+    const stored = await this.deps.seasons.findSlotStarts(filled.map(({ slot }) => slot.seasonSlotId));
     const starts: Array<FedSlotStart<ProviderSlotPlay>> = filled.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, stored: stored.get(slot.seasonSlotId) ?? null, play }));
     return fedSlotStarts(fills, starts);
   }
@@ -989,7 +995,7 @@ export class SportEventService {
     );
     const slots = links.length + creates.length === missing.size
       ? seasonSlots
-      : await this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
+      : await this.deps.syncSlots.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
     return { slots, handledCodes: new Set(unplacedEvents.map(({ play }) => play.place.code)), unplaced: [...unplaced.values()] };
   }
 

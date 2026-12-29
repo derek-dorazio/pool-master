@@ -80,7 +80,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Every service, job handler, scheduler and route, assembled in one place the tests share (#3004).
   const {
     appSettings, authService, providerWebhooks, providerRateLimits, syncFindings, jobUnitOfWork,
-    backgroundJobs, jobHandlers, providerSyncRunLedger, emailSender, schedulers,
+    backgroundJobs, jobHandlers, providerSyncRunLedger, emailSender, sportLeagueSyncs, schedulers,
   } = composeApp(app, adapters, owners, {
     prisma,
     now: systemClock,
@@ -151,7 +151,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     // league it syncs (#1999); setting the secret resolves it on the next start.
     // Not essential to starting: a failure is logged, and the schedulers below still start.
     try {
-      const syncedLeagues = await adapters.sportLeagues.findEventSynced();
+      const syncedLeagues = await sportLeagueSyncs.findEventSynced();
       await jobUnitOfWork.run(() => syncFindings.checkWebhookSecrets({
         syncedLeagues,
         isMissingSecret: (provider) => providerWebhooks.isFlagWithoutSecret(provider),

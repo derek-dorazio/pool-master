@@ -1058,8 +1058,9 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       // each (#3383, #3384); then one each for the synced leagues counted by provider (#4032), the last
       // hour's runs, the rate-limited jobs, the events counted by league, those leagues' event
       // providers, the event providers of the leagues with a rate-limited sync, and the links of the
-      // events with a rate-limited job.
-      statements: 11,
+      // events with a rate-limited job. The leagues counted and the leagues with a rate-limited sync
+      // each name a provider league, whose provider is one more read of the provider data (#3994).
+      statements: 13,
     });
   });
 });

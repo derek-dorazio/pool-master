@@ -272,6 +272,8 @@ export const ReadMemoKey = {
   sportLeagueSyncProviders: 'sport-league:sync-providers:',
   sportLeagueName: 'sport-league:name:',
   sportLeagueReleaseSettings: 'sport-league:release-settings:',
+  /** A provider league as a sport league's mapping to it is read (#3994). */
+  mappedProviderLeague: 'provider-league:mapped:',
   user: 'user:',
 } as const;
 
