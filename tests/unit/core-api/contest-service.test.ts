@@ -746,6 +746,18 @@ describe('ContestService', () => {
     });
   });
 
+  it('gives a contest that covers nothing yet no lock, no start and no pick window, reading no Game, whatever kind of picks it takes', async () => {
+    // A gameTimes, gameLocks or matchups read would throw: the stub holds none.
+    const service = buildService({ eventGames: stubInstance(EventGamesReader, {}) });
+
+    for (const contestType of [ContestType.TIERED, ContestType.BRACKET, ContestType.PICK_EM]) {
+      const contest = buildContest({ id: 'uncovered', contestType, status: ContestStatus.OPEN, sportEventIds: [], coveredSlots: [] });
+
+      expect(await service.findContestTimes([contest], new Map())).toEqual(new Map([['uncovered', { locksAt: null, startsAt: null }]]));
+      expect((await service.findSlotPickWindows(contest, new Map())).pickWindows).toEqual(new Map());
+    }
+  });
+
   describe('listByLeague', () => {
     it('lists the current contests as of now by default (#1161)', async () => {
       const now = new Date('2026-06-10T12:00:00.000Z');
