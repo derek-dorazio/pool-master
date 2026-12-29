@@ -165,14 +165,22 @@ own fields may hold. The contest entry list is the first use (`ContestEntrySumma
   `decision` names the entry in the decisions log. So each one is visible in the diff and found
   by one search. `from` is typed to the keys of the model owner table
   (`packages/shared/db/model-owners.ts`). `listResponse` takes only a Summary or a one-shape row,
-  so an envelope it builds cannot carry Details, and it carries the one list and nothing else. A
-  Detail is built by extending its Summary, and holds no optional field either. A route file on
+  so an envelope it builds cannot carry Details, and it carries the one list and nothing else
+  (until #4108 gives it declared envelope members: plain values only, each either worked out
+  from the rows of the same answer or declared as loaded from elsewhere, and never a second
+  list). A Detail is built by extending its Summary: it holds no optional field either, and a
+  field its Summary already holds is refused, so a Detail cannot replace one. A route file on
   the typed route declaration (`typedRoutes`, `packages/core-api/src/core/typed-routes.ts`) takes
   only the reference `listResponseRef` makes from such an envelope as the 200 of a `list…` route.
+  To see which routes are lists, the typed declaration takes only a literal operation id: a
+  schema held in a plain constant, or a route given an explicit type argument, does not compile,
+  and request types go on the handler's own parameter.
   A field both a row's own and declared as loaded, and a declaration with a blank reason or
   decision, are refused when the module loads.
 - **Not held by the types.** The compiler cannot tell a field put in the wrong member, nor an
-  approved entry from one nobody approved. Review reads each `decision` against the decisions log
+  approved entry from one nobody approved, nor what a declared field's own schema holds inside:
+  a list declared under one `CHILD_JOIN` may itself carry a grandchild list or an optional field,
+  so review opens each declared schema. Review reads each `decision` against the decisions log
   (`review-triggers.md` §11 *Reviewing data access*), and the repeating whole-code scan lists
   every entry. Nor do the types see what the query loads: the read's return type and its purpose
   comment say that (§5 *Every data call says what it is for*), and the query scaling test

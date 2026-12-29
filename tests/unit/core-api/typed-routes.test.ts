@@ -70,4 +70,19 @@ describe('typedRoutes', () => {
     };
     expect(refused).toBeInstanceOf(Function);
   });
+
+  it('refuses at compile time a route whose operation id is not a literal, so a list cannot leave the hold through a constant or a type argument', () => {
+    const refused = (routes: ReturnType<typeof typedRoutes>) => {
+      const held = { operationId: 'listWidgets', response: { 200: schemaRef('WidgetListResponse') } };
+      // @ts-expect-error A schema in a plain constant widens its operation id to string.
+      routes.get('/widgets', { schema: held, handler });
+      // @ts-expect-error An explicit type argument stops the schema being inferred, so its operation id is string.
+      routes.get<{ Querystring: { name: string } }>('/widgets', { schema: { operationId: 'listWidgets', response: { 200: { type: 'object' } } }, handler });
+      // @ts-expect-error A route with no operation id is refused too.
+      routes.get('/widgets', { schema: { description: 'No id.' }, handler });
+      const literal = { operationId: 'getWidget', description: 'One widget.' } as const;
+      routes.get('/widgets/:id', { schema: literal, handler });
+    };
+    expect(refused).toBeInstanceOf(Function);
+  });
 });

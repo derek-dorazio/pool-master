@@ -6,7 +6,9 @@
  * reference `listResponseRef` makes from an envelope `listResponse` built
  * (`@poolmaster/shared/dto/summary-detail`). So every list of the file answers one list of Summary
  * (or one-shape) rows, and a list of Details, a second list beside the first or a hand-built
- * envelope does not compile. A list route's description is written here from the envelope's typed
+ * envelope does not compile. To see that, every route's operation id must be a literal: a schema
+ * held in a plain constant, or a route given an explicit type argument (which stops the schema
+ * being inferred), is refused. Request types go on the handler's own parameter. A list route's description is written here from the envelope's typed
  * doc (`Purpose:`, `Returns:`, `Detail:`, `Don't use for:`, `Loads:`); what the route gives as
  * `description` follows it: the order, the filters and who may call it.
  *
@@ -28,10 +30,21 @@ import type {
 } from 'fastify';
 import { LIST_ROUTE_DESCRIPTION, type ListResponseRef } from '@poolmaster/shared/dto/summary-detail';
 
-/** What a schema must also be when its operation is a list: its 200 is a `listResponse` envelope. */
-type ListHeld<Schema extends FastifySchema> = Schema extends { readonly operationId: `list${string}` }
-  ? { readonly response: { readonly 200: ListResponseRef } }
-  : unknown;
+/** A route's schema that the typed form refuses, named by why. Nothing is assignable to it. */
+interface Refused<Why extends string> {
+  readonly refused: Why;
+}
+
+/**
+ * What a schema must also be. Its operation id is a literal, written in the route's own options
+ * or in an `as const` schema: a plain `string` would hide a `list...` id from the hold. And when
+ * the operation is a list, its 200 is a `listResponse` envelope.
+ */
+type ListHeld<Schema extends FastifySchema> = string extends Schema['operationId']
+  ? { readonly operationId: Refused<'the operation id must be a literal: write the schema in the route\'s own options, or as an `as const` constant, and give the request types on the handler, not as a type argument'> }
+  : Schema extends { readonly operationId: `list${string}` }
+    ? { readonly response: { readonly 200: ListResponseRef } }
+    : unknown;
 
 type TypedRouteOptions<RouteGeneric extends RouteGenericInterface, Schema extends FastifySchema> =
   RouteShorthandOptionsWithHandler<RawServerDefault, RawRequestDefaultExpression, RawReplyDefaultExpression, RouteGeneric, ContextConfigDefault, Schema>

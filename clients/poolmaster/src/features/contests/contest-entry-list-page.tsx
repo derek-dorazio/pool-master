@@ -127,7 +127,9 @@ function EntryRow({
   leagueCode: string;
   onToggle: () => void;
 }) {
-  const own = useContestEntryQuery(contest.id, entry.id, isMine).data?.entry;
+  // The viewer's own entry, read whole: its row says so while it loads, and offers Retry if the read fails.
+  const ownQuery = useContestEntryQuery(contest.id, entry.id, isMine);
+  const own = ownQuery.data?.entry;
   // A survivor entry of the viewer's names its team on its status line (#1757).
   const survivorPick = useSurvivorEntryPick(contest, entry.id, currentSlot, isMine && contest.contestType === ContestType.SURVIVOR);
   const entryPath = buildLeagueContestEntryPath(leagueCode, contest.id, entry.id);
@@ -172,6 +174,10 @@ function EntryRow({
             {describeOwnEntry(own, currentSlot, spendInEvent(own, currentEventId))}
             {survivorPick === null ? null : ` · ${survivorPick}`}
           </Text>
+        ) : isMine && ownQuery.isLoading ? (
+          <Text as="span" className="mt-1 block" data-testid={`contest-board-entry-loading-${entry.id}`} tone="muted" variant="caption">
+            {displayString('page.contests.listLoadingOwnEntry')}
+          </Text>
         ) : null}
       </span>
       <span className="flex shrink-0 items-center gap-1">
@@ -203,6 +209,14 @@ function EntryRow({
       padding="none"
       variant="subtle"
     >
+      {isMine && ownQuery.isError ? (
+        <ErrorState
+          body={displayString('page.contests.listLoadOwnEntryFailed')}
+          onRetry={() => void ownQuery.refetch()}
+          size="inline"
+          testId={`contest-board-entry-failed-${entry.id}`}
+        />
+      ) : null}
       {isMine && opensToPicks(contest) ? (
         <ExpandableRow
           isOpen={isOpen}

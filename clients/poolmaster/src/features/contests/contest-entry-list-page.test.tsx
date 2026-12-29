@@ -473,6 +473,35 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect([...new Set(entriesReadWhole)]).toEqual(['entry-1']);
   });
 
+  it('says the viewer\'s own entry could not be loaded and offers Retry when its read fails, and shows its status once Retry succeeds', async () => {
+    primeMocks({ entries: [MINE] });
+    getContestEntryMock.mockImplementation(() => Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', message: 'Failed.' } }, status: 500 }));
+
+    renderContestBoard();
+
+    const failed = await screen.findByTestId('contest-board-entry-failed-entry-1');
+    expect(failed).toHaveTextContent("We couldn't load your entry.");
+    expect(screen.getByTestId('contest-board-entry-entry-1')).toHaveTextContent('Birdie Hunters 1');
+    expect(screen.queryByTestId('contest-board-entry-status-entry-1')).not.toBeInTheDocument();
+
+    // The read works again: the same mocks, answering.
+    primeMocks({ entries: [MINE] });
+    fireEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
+    expect(screen.queryByTestId('contest-board-entry-failed-entry-1')).not.toBeInTheDocument();
+  });
+
+  it('says the viewer\'s own entry is loading on its row until its read answers', async () => {
+    primeMocks({ entries: [MINE] });
+    getContestEntryMock.mockImplementation(() => new Promise(() => undefined));
+
+    renderContestBoard();
+
+    expect(await screen.findByTestId('contest-board-entry-loading-entry-1')).toHaveTextContent('Loading your entry...');
+    expect(screen.queryByTestId('contest-board-entry-status-entry-1')).not.toBeInTheDocument();
+  });
+
   it('opens the viewer\'s own entry a link names (?entry=) and scrolls to it, and closing it drops ?entry= by replace', async () => {
     const scrolled: Element[] = [];
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function scrollIntoView(this: Element) {

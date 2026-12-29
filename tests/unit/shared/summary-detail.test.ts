@@ -72,6 +72,13 @@ describe('summarySchema', () => {
     expect(refused).toBeInstanceOf(Function);
   });
 
+  it('takes a nullable named reference as a row\'s own field, since a 1:1 name may be absent', () => {
+    const Cup = summarySchema('CupProbeSummaryDto', { id: z.string(), champion: namedRef('The team that won it.').nullable() }, {}, SUMMARY_DOC);
+    expect(Cup.safeParse({ id: 'c', champion: null }).success).toBe(true);
+    expect(Cup.safeParse({ id: 'c', champion: { id: 't', name: 'T' } }).success).toBe(true);
+    expect(Cup.safeParse({ id: 'c' }).success).toBe(false);
+  });
+
   it('refuses at compile time a name that does not end in SummaryDto', () => {
     const refused = () => {
       // @ts-expect-error A Summary is named FooSummaryDto.
@@ -104,6 +111,12 @@ describe('detailSchema', () => {
     );
   });
 
+  it('throws when its extension names a field its Summary already holds, so a Detail cannot replace one', () => {
+    // @ts-expect-error A field of the Summary is refused in the extension by type too.
+    expect(() => detailSchema('ReplacingDetailDto', ProbeSummary, { name: z.number(), parts: z.array(z.string()) }, DETAIL_DOC))
+      .toThrow('ReplacingDetailDto: "name" is already a field of ProbeSummaryDto. A Detail adds to its Summary and replaces nothing.');
+  });
+
   it('refuses at compile time an optional field, a base no summarySchema made, and a name that does not end in DetailDto', () => {
     const refused = () => {
       // @ts-expect-error A Detail's field is nullable or empty, never optional.
@@ -120,11 +133,15 @@ describe('detailSchema', () => {
 });
 
 describe('oneShapeSchema', () => {
-  it('writes a description that says the entity has one shape, and refuses at compile time what a Summary refuses', () => {
+  it('writes a description that says the entity has one shape, and refuses at compile time what a Summary refuses and a Summary\'s or a Detail\'s name', () => {
     expect(Gauge.description).toBe('A gauge: its code and its name. It has one shape, as a list row and by id.');
     const refused = () => {
       // @ts-expect-error An array is refused here as on a Summary.
       oneShapeSchema('DialDto', { code: z.string(), marks: z.array(z.number()) }, {}, { what: 'A dial', holds: 'its code' });
+      // @ts-expect-error A one-shape entity is not named as a Summary.
+      oneShapeSchema('DialSummaryDto', { code: z.string() }, {}, { what: 'A dial', holds: 'its code' });
+      // @ts-expect-error Nor as a Detail.
+      oneShapeSchema('DialDetailDto', { code: z.string() }, {}, { what: 'A dial', holds: 'its code' });
     };
     expect(refused).toBeInstanceOf(Function);
   });

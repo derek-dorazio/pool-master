@@ -21,8 +21,10 @@
  * What the types hold: every array, optional field and nested object on a list row is refused
  * unless it is declared, so each is visible in a diff and found by one search for
  * `loadedFromElsewhere`; and no list envelope of a typed route file exists outside `listResponse`.
- * What they do not hold: a field put in the wrong member, or whether a declared entry was
- * approved. Review reads each `decision` against the decisions log.
+ * What they do not hold: a field put in the wrong member, whether a declared entry was approved,
+ * or what a declared field's own schema holds inside (a list under one `CHILD_JOIN` may itself
+ * carry a grandchild list or an optional field). Review reads each `decision` against the
+ * decisions log and opens each declared schema.
  *
  * Don't use for: a screen answer (a board, a pick room, a menu), which keeps its own name and is
  * never called Summary or Detail; a request body; an error.
@@ -79,9 +81,9 @@ interface Refused<Why extends string> {
 type Simple = string | number | boolean | null;
 type NamedRefSchema = z.core.$ZodType & { readonly [NAMED_REF]: true };
 
-/** A row's own field: a simple value or a named reference. */
+/** A row's own field: a simple value or a named reference, either of which may be nullable. */
 type OwnField<Field extends z.core.$ZodType> =
-  Field extends NamedRefSchema ? Field
+  Field extends NamedRefSchema | z.ZodNullable<NamedRefSchema> ? Field
     : undefined extends z.output<Field> ? Refused<'an optional field: a row always holds each field, so make it nullable'>
       : [z.output<Field>] extends [Simple] ? Field
         : z.output<Field> extends readonly unknown[] ? Refused<'an array: a list comes from somewhere, so declare it in loadedFromElsewhere or leave it to the detail'>
@@ -180,13 +182,18 @@ export function summarySchema<Own extends z.ZodRawShape, Loaded extends LoadedFi
   return Object.assign(schema, { [ROW_KIND]: RowKind.SUMMARY } as const);
 }
 
+/** A one-shape entity's name: the plain `FooDto`, never a Summary's or a Detail's. */
+type OneShapeName<Name extends string> = Name extends `${string}SummaryDto` | `${string}DetailDto`
+  ? Refused<'a one-shape entity is named FooDto: it has no Summary and no Detail'>
+  : Name;
+
 /**
  * An entity with one shape, registered as `name`: its by-id answer would add nothing to its list
  * row, so it is both. The same refusals as `summarySchema`.
  * Don't use for: an entity whose by-id page shows more than its row (`summarySchema` and `detailSchema`).
  */
-export function oneShapeSchema<Own extends z.ZodRawShape, Loaded extends LoadedFields>(
-  name: `${string}Dto`,
+export function oneShapeSchema<Name extends `${string}Dto`, Own extends z.ZodRawShape, Loaded extends LoadedFields>(
+  name: Name & OneShapeName<Name>,
   own: Own & OwnFields<Own>,
   loadedFromElsewhere: Loaded & AlwaysPresentLoaded<Loaded>,
   doc: RowDoc,
@@ -196,6 +203,9 @@ export function oneShapeSchema<Own extends z.ZodRawShape, Loaded extends LoadedF
   rows.set(schema, { name, doc: { ...doc, leavesOut: null }, loaded: loadedFromElsewhere });
   return Object.assign(schema, { [ROW_KIND]: RowKind.ONE_SHAPE } as const);
 }
+
+/** A Detail's extension adds fields: a field its Summary already holds is refused. */
+type AddsOnly<Shape extends z.ZodRawShape> = { readonly [Key in keyof Shape]?: Refused<'a field of the Summary: a Detail adds to its Summary and replaces nothing'> };
 
 interface SummaryMark { readonly [ROW_KIND]: typeof RowKind.SUMMARY }
 type ListRowSchema = z.ZodObject & { readonly [ROW_KIND]: typeof RowKind.SUMMARY | typeof RowKind.ONE_SHAPE };
@@ -211,16 +221,21 @@ function metaOf(row: z.core.$ZodType, builder: string): RowMeta {
 /**
  * The by-id answer of an entity, registered as `name`: every field of its Summary, and
  * `extension`. A child list may sit here when something other than league or season size bounds
- * it; every field is always present.
+ * it; every field is always present, and a field the Summary already holds is refused when the
+ * module loads.
  * Don't use for: a list's row. A list of Details does not build (`listResponse`).
  */
 export function detailSchema<Shape extends z.ZodRawShape, Extension extends z.ZodRawShape>(
   name: `${string}DetailDto`,
   summary: z.ZodObject<Shape> & SummaryMark,
-  extension: Extension & AlwaysPresentFields<Extension>,
+  extension: Extension & AlwaysPresentFields<Extension> & AddsOnly<Shape>,
   doc: DetailDoc,
 ) {
   const of = metaOf(summary, 'detailSchema');
+  const replaced = Object.keys(extension).find((field) => field in summary.shape);
+  if (replaced !== undefined) {
+    throw new Error(`${name}: "${replaced}" is already a field of ${of.name}. A Detail adds to its Summary and replaces nothing.`);
+  }
   const description = `${of.doc.what}, whole: every field of \`${of.name}\`, and ${doc.adds}. Returned by ${doc.returnedBy.map((operation) => `\`${operation}\``).join(', ')}. Don't use for: a list page. A list returns \`${of.name}\` rows.`;
   const schema = registerSchema(name, z.object<Shape & Extension>({ ...summary.shape, ...extension }).describe(description));
   return Object.assign(schema, { [ROW_KIND]: RowKind.DETAIL } as const);
@@ -242,7 +257,8 @@ interface ListDoc {
 
 /**
  * The envelope of a list route, registered as `name`: `{ [key]: row[] }`, one list and nothing
- * else. `row` is a Summary or a one-shape schema; a Detail or a plain object does not compile.
+ * else (declared plain-value envelope members are #4108's to add). `row` is a Summary or a
+ * one-shape schema; a Detail or a plain object does not compile.
  * The route's description is written from `doc` and the row's declarations (`listResponseRef`).
  * Don't use for: an answer with several lists. That is a screen answer, named `get<Screen>`.
  */
