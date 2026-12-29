@@ -76,6 +76,8 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
         name: player.name,
         status: ParticipantStatus.ACTIVE,
       }))),
+      // Each new player's id at the roster's provider, and their own id at every other provider naming
+      // our keys the league reads (#3288 slice c3).
       this.prisma.sportLeagueParticipantProviderMapping.createMany({
         data: [...write.newPlayers.map((player) => ({
           participantId: player.participantId,
@@ -84,7 +86,6 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
           providerId,
           externalId: player.externalId,
           lastSeenAt: seenAt,
-        // ...and each their own id at every other provider naming our keys the league reads (#3288 slice c3).
         })), ...ourKeysParticipantRows(ourKeysProviderIds, write.newPlayers.map((player) => ({ participantId: player.participantId, sportLeagueId, participantType: ParticipantType.INDIVIDUAL })), providerId)],
       }),
       // The players one roster renames, each row its own value (waits on #2835).

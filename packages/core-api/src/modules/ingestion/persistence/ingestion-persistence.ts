@@ -268,7 +268,11 @@ export class IngestionPersistence {
       if (providerId !== undefined) externalIdsByProviderId.set(providerId, [...(externalIdsByProviderId.get(providerId) ?? []), participant.externalId]);
     }
     const rows = await this.ports.participantProviderMappings.findFedMappings(league, externalIdsByProviderId);
-    return rows.flatMap((mapping) => [...providerIds].filter(([, id]) => id === mapping.providerId).map(([providerCode]) => ({ ...mapping, providerCode })));
+    const codesByProviderId = new Map([...providerIds].map(([providerCode, providerId]) => [providerId, providerCode]));
+    return rows.flatMap((mapping) => {
+      const providerCode = codesByProviderId.get(mapping.providerId);
+      return providerCode === undefined ? [] : [{ ...mapping, providerCode }];
+    });
   }
 
   /**
