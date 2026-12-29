@@ -3199,8 +3199,6 @@ export const enUS = {
       createLeagueThenSetUp: "Then you'll set up {{nextStep}}.",
       dangerZoneInactiveFacts: 'The league is inactive. Activate it to reopen entries and changes.',
       dangerZoneTypeCode: 'Type {{code}}',
-      homeCardsTrophyCase: 'Trophy case',
-      homeCardsYearCups: '{{year}} cups',
       homeHeroesOfEnteredTotal: 'of {{entered}} · {{total}}',
       homeHeroesOfEntered: 'of {{entered}}',
       homeHeroesOpenForEntries: 'Open for entries · {{contestType}}',

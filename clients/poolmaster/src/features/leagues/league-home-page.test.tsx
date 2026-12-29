@@ -629,45 +629,15 @@ describe('League Home', () => {
     expect(await screen.findByTestId('league-home-hero-open-1')).toHaveAttribute('data-highlighted', 'true');
   });
 
-  it('shows the year\'s cups with who leads and the viewer\'s place, when each crowns, each opening its Points race by cup', async () => {
-    primeMocks({ cups: [buildRunningCup()] });
+  it('shows no cup, trophy or championship content and asks for neither the year\'s cups nor the current championship year, with cups in the plan and a cup under way', async () => {
+    primeMocks({ cups: [buildRunningCup()], contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')] });
 
     renderLeagueHome();
 
-    const cups = within(await screen.findByTestId('league-home-cups'));
-    expect(listCupsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { championshipYear: 2026 } }));
-    expect(cups.getByRole('heading', { name: '2026 cups' })).toBeInTheDocument();
-    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveTextContent('Birdie Bandits leads · you are 2nd · Crowned after the Tour Championship');
-    expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
-    expect(cups.getByRole('link', { name: /Trophy case/ })).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
-  });
-
-  it('announces a cup the API says was crowned recently with its winner, above the cups card', async () => {
-    primeMocks({ cups: [{ ...buildRunningCup(), status: 'CROWNED', crownedAt: '2026-08-31T23:00:00.000Z', isOver: true, isRecentlyCrowned: true, expectedCrowningAt: null }] });
-
-    renderLeagueHome();
-
-    expect(await screen.findByTestId('crowned-cup-cup-pga')).toHaveTextContent('Birdie Bandits won the 2026 PGA Tour Season Cup');
-  });
-
-  it('shows no cups card and asks for no cups on a plan without them', async () => {
-    primeMocks({ cups: [buildRunningCup()], features: Object.values(PlanFeature).filter((feature) => feature !== PlanFeature.CUP_STANDINGS) });
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home-more-contests');
+    await screen.findByTestId('league-home-hero-open-1');
+    expect(screen.queryByText(/cup|trophy|championship/i)).not.toBeInTheDocument();
     expect(listCupsMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('league-home-cups')).not.toBeInTheDocument();
-  });
-
-  it('shows no cups card before the league has a contest in the year', async () => {
-    primeMocks();
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home-more-contests');
-    await vi.waitFor(() => expect(listCupsMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('league-home-cups')).not.toBeInTheDocument();
+    expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
   });
 
   it('asks a member with no team to create their team, rather than offering picks', async () => {
