@@ -248,10 +248,14 @@ export const ReadMemoKey = {
   sportEventSyncDetail: 'sport-event:sync-detail:',
   /** How an event is fed, with its round count (#3981). */
   sportEventBracketTarget: 'sport-event:bracket-target:',
-  /** An event's tier slots (#2044): under the event's prefix, so every write that forgets the event forgets them. */
-  sportEventTierSlots: 'sport-event:tier-slots:',
-  /** An event's slots as a contest's set is chosen from them (#3988): under the event's prefix, as its tier slots are. */
-  sportEventPickSetSlots: 'sport-event:pick-set-slots:',
+  /** An event's slots with how each slot's set was tiered and priced (#2044): under the event's prefix, so every write that forgets the event forgets them. */
+  sportEventSetSlots: 'sport-event:set-slots:',
+  /** A Season slot as the choice of the slots holding a set reads it, by the slot: forgotten with the event slots it is read beside. */
+  sportEventSetChoiceSlots: 'sport-event:set-choice-slots:',
+  /** The active templates that list a slot definition and pick from a set, by the definition: forgotten with the event slots they are read beside. */
+  sportEventSetTemplates: 'sport-event:set-templates:',
+  /** A tier profile an event slot was tiered with: forgotten with the event slots it is read beside. */
+  sportEventTierProfiles: 'sport-event:tier-profiles:',
   /** A slot's tier rows, by the slot: under the event's prefix, so every write that forgets the event forgets them too. */
   sportEventSlotTiers: 'sport-event:slot-tiers:',
   /** A slot's player tier rows (#2030), by the slot: under the slot tiers' prefix, so every write that forgets a slot's tiers forgets them too. */

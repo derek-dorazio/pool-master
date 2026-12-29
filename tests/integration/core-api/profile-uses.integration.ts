@@ -127,6 +127,21 @@ describe('PrismaSportLeagueRepository.findAddresses', () => {
   });
 });
 
+describe('PrismaPlatformTierProfileRepository.findByIds (#3993)', () => {
+  it('answers each profile whole as a read of one does, once however often it is named, in the same statements for one as for several, leaving out an unknown id and reading nothing for none', async () => {
+    const [first, second] = [await tierProfile(), await tierProfile()];
+    const { platformTierProfiles } = integrationOwners().profiles;
+
+    const one = await recordStatements(() => platformTierProfiles.findByIds([first.id]));
+    const several = await recordStatements(() => platformTierProfiles.findByIds([first.id, second.id, first.id, randomUUID()]));
+    const none = await recordStatements(() => platformTierProfiles.findByIds([]));
+
+    expect(new Map(several.result.map((profile) => [profile.id, profile]))).toEqual(new Map([[first.id, await platformTierProfiles.findById(first.id)], [second.id, await platformTierProfiles.findById(second.id)]]));
+    expect([several.result.length, several.statements.length]).toEqual([2, one.statements.length]);
+    expect(none).toMatchObject({ result: [], statements: [] });
+  });
+});
+
 describe('the event slots recording a profile', () => {
   it('counts the slots tiered with a tier profile and those priced with a pricing profile, and none for another profile', async () => {
     const prisma = getPrisma();

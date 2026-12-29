@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEventTierSlot, TierSetKind, ProviderCode, ProviderSyncKind, ProviderSyncStart, StartPrecision } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEventShownTierSlot, TierSetKind, ProviderCode, ProviderSyncKind, ProviderSyncStart, StartPrecision } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -38,12 +38,12 @@ function event(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
 }
 
 /** The event's first slot (#2044), its set tiered and priced as given. */
-function firstSlot(sportEvent: WholeSportEvent, set: Partial<Pick<SportEventTierSlot, 'pricing' | 'tierLayout'>> = {}): SportEventTierSlot {
+function firstSlot(sportEvent: WholeSportEvent, set: Partial<Pick<SportEventShownTierSlot, 'pricing' | 'tierLayout'>> = {}): SportEventShownTierSlot {
   return { id: 'event-slot-1', sportEventId: sportEvent.id, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null, ...set };
 }
 
 /** A root admin's summary, with the admin counts; `adminCounts: null` is everyone else's. */
-function summary(sportEvent: WholeSportEvent, participantCount: number, untieredParticipantCount = 0, tierSetSlot: SportEventTierSlot | null = firstSlot(sportEvent)): SportEventSummary {
+function summary(sportEvent: WholeSportEvent, participantCount: number, untieredParticipantCount = 0, tierSetSlot: SportEventShownTierSlot | null = firstSlot(sportEvent)): SportEventSummary {
   return {
     event: sportEvent,
     participantCount,

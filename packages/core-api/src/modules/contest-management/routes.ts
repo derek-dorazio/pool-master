@@ -166,6 +166,11 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
   });
 
   fastify.post('/contests/:contestId/open', {
+    queryCeiling: {
+      statements: 28,
+      why: 'An open judges the draft again under its event\'s current field, prices and set (the event slots, their Season slots and the setups that list them, each its owner\'s own read, #3993), queues the opening\'s email to the league and answers with the managed contest, and the caller\'s membership when it was not read lately (#1438): '
+        + 'a fixed number of statements however many events the contest covers, held by the scaling case; this number is a roster contest on an event of several slots with the membership read.',
+    },
     schema: {
       tags: ['Contest Management'],
       summary: 'Open a draft contest to the league',

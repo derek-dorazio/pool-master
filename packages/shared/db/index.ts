@@ -211,6 +211,7 @@ export type { ScopeLocks } from './scope-lock-ports';
 export type { BracketSeatRepository, BracketSeatTeam, ConferencePlace, EventSeedGroup, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamPlace, SeasonTeamRow, SeatedPair, SlotBracketSeats, SlotBrackets, SlotSeats } from './bracket-seat-ports';
 export type { SeatPickVoidWriter } from './seat-pick-void-ports';
 export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate, SeasonSlotState } from './slot-status-ports';
+export type { SetTemplateReader } from './set-template-ports';
 export type { PlayerPickContestReader, UnfinishedPlayerPickContestRow, UnfinishedPlayerPickContestRows } from './player-pick-contest-ports';
 export type { DatedSlot, EventOnSlot, EventSlotPlay, EventSlotRound, FinalSlotPlay, PairedMatch, PlayInMatchAdvances, SlotPlay, SlotPlayReader, SlotPlayWriter } from './slot-play-ports';
 export type { SlotTiebreakerChoiceGame, SlotTiebreakerChoiceRow, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleGame, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
@@ -289,6 +290,9 @@ export type {
   SportEventSlotTierCreate,
   SportEventSlotTierDefinition,
   TierPlacementCount,
+  SeasonPoolRows,
+  SetChoiceSeasonSlot,
+  SportEventSetSlot,
   SportEventSlotTierRepository,
   PlayerTierSetRepository,
   ClutchCardLeagueRepository,

@@ -32,6 +32,7 @@ import type {
   ScopeLocks,
   SportEventWithMatchFormats,
 } from '@poolmaster/shared/db';
+import type { EventSetSlotReads } from './event-set-slot-reader';
 import type { EventGamesReads } from './event-games-reader';
 import {
   AdminOverrideFact,
@@ -149,7 +150,8 @@ export interface SportEventParticipantServiceDeps {
    * The event's tier-set slot, whose set a price or tier in a save goes into (#2044), and that set's
    * tiers and valuations, read when a save moves a participant into another tier.
    */
-  tiers: Pick<SportEventSlotTierRepository, 'findTierSlots' | 'findByKeys'>;
+  tiers: Pick<SportEventSlotTierRepository, 'findByKeys'>;
+  setSlots: Pick<EventSetSlotReads, 'findTierSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findLastPlaces' | 'findOfRows' | 'findIdsOfRows'>;
   /** The contests on an event whose boards a field row's status move changes, for its consequence (#3300). */
   contests: Pick<ContestRepository, 'countOnEvent'>;
@@ -575,7 +577,7 @@ export class SportEventParticipantService {
    */
   private async valuedSlot(event: SportEventWithMatchFormats, updates: readonly FieldEntryUpdate[]): Promise<SportEventTierSlot | null> {
     if (!updates.some((update) => update.price !== undefined || update.tierKey !== undefined)) return null;
-    const slot = requireTierSetSlot(event.id, tierSetSlotOf((await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? []));
+    const slot = requireTierSetSlot(event.id, tierSetSlotOf((await this.deps.setSlots.findTierSlots([event.id])).get(event.id) ?? []));
     try {
       assertTierSetEditable(event, slot, this.deps.now());
     } catch (error) {

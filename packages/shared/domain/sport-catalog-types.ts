@@ -10,7 +10,7 @@ import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnd
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
-import type { SlotTierLayout } from './tier-profiles';
+import type { SlotTierLayout, SlotTierSettings } from './tier-profiles';
 import type { SlotPeriods } from './slot-periods';
 
 /**
@@ -328,12 +328,12 @@ export interface SportEventTierSlot {
   /** The Season slot's lock (#3078): its set is fixed once it passes. Null while it has none. */
   locksAt: Date | null;
   /**
-   * Whether the slot holds a tier set (`chooseTierSetSlots`): a contest of a tiered or budget template may start there,
+   * Whether the slot holds a tier set (`eventSlotSets`): a contest of a tiered or budget template may start there,
    * or it is the event's first slot and none lists any. A slot holding none has no tiers or prices.
    */
   holdsTierSet: boolean;
   /**
-   * Whether it is its event's tier-set slot (`chooseTierSetSlot`), the first holding a set: the one
+   * Whether it is its event's tier-set slot (`eventSlotSets`), the first holding a set: the one
    * released with the event, so built while the event is a draft.
    */
   isTierSetSlot: boolean;
@@ -342,18 +342,24 @@ export interface SportEventTierSlot {
    * template that picks players from one may start there. Built once the slot before it completes.
    */
   holdsPlayerSet: boolean;
-  /** The layout the set was last auto-tiered with; null until it first is. */
-  tierLayout: SlotTierLayout | null;
+  /** What the slot keeps of how its set was last auto-tiered; null until it first is. The layout shown is `SportEventShownTierSlot`'s. */
+  tierSettings: SlotTierSettings | null;
   /** The values the set was last priced with, and the profile they started from; null until it is priced. */
   pricing: SlotPricing | null;
 }
+
+/** An event slot as the event's summary shows its set: with the layout it was last auto-tiered with, from its tier profile; null until it first is. */
+export type SportEventShownTierSlot = Omit<SportEventTierSlot, 'tierSettings'> & { tierLayout: SlotTierLayout | null };
 
 /**
  * An event slot as the choice of the set a contest picks from reads it (#3988): which slot it is,
  * which sets it holds, and what the set was priced with, for its salary cap. `SportEventTierSlot`
  * adds how the set was tiered and what its lock rule reads.
  */
-export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierLayout' | 'seasonSlotStatus' | 'locksAt'>;
+export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierSettings' | 'seasonSlotStatus' | 'locksAt'>;
+
+/** The event slot whose set a contest picks from (#2044), with what the set was priced with, for its salary cap. */
+export type ContestSetSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId' | 'seasonSlotId' | 'pricing'>;
 
 // --- Matches (#698) -----------------------------------------------------------
 // Core event data, beside the round schedule: one game of one round, two sides and a result.

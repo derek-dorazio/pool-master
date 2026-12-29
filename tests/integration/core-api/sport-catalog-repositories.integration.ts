@@ -22,7 +22,6 @@ import {
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
-  PrismaSportEventSlotTierRepository,
   PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
 import { type DatedRoundSlot, createEventOnRoundSlots, freshEventEdition, fixtureSeasonId, keyedSlotDefinitionId, mapEventToProvider, seasonSlotOfDefinition } from '../../support/event-edition';
@@ -1363,15 +1362,22 @@ describe('SportEvent core repositories', () => {
     }
     // The setups have no rules of their own, so they go once read: other tests list every template.
     const dropTemplates = () => getPrisma().contestConfigTemplate.deleteMany({ where: { id: { in: templateIds } } });
+    const { setTemplates } = integrationOwners().contests;
+    const listings = await recordStatements(() => setTemplates.findListings([playInDefinition, roundOf64Definition]));
+    const oneListing = await recordStatements(() => setTemplates.findListings([roundOf64Definition]));
+    const noListing = await recordStatements(() => setTemplates.findListings([]));
     const row = await getPrisma().sportEventParticipant.create({ data: { sportEventId: event.id, participantId: (await createParticipant(sport.id, 'Play-in Golfer')).id } });
     await valueByHand(getPrisma(), { id: playInSlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 7000 }]);
     await valueByHand(getPrisma(), { id: roundOf64SlotId, sportEventId: event.id }, [{ sportEventParticipantId: row.id, price: 9000 }]);
 
     const [tierSlots, field] = await Promise.all([
-      new PrismaSportEventSlotTierRepository(getAppPrisma()).findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
+      integrationAdapters().eventSetSlots.findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
       new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldForEvent({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }),
     ]).finally(dropTemplates);
 
+    // Neither the bracket nor the retired template is one whose contest picks from the play-in's set.
+    expect(listings.result).toEqual(new Map([[playInDefinition, []], [roundOf64Definition, [{ templateId: templateIds[0], coverageMode: 'FROM_SLOT', contestType: 'TIERED' }]]]));
+    expect([listings.statements.length, oneListing.statements.length, noListing.statements.length]).toEqual([1, 1, 0]);
     const playInSeasonSlotId = tierSlots.find((slot) => slot.id === playInSlotId)?.seasonSlotId;
     const playInField = await new PrismaSportEventParticipantRepository(getAppPrisma()).findSlotField({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }, expectDefined(playInSeasonSlotId));
 
@@ -1406,7 +1412,7 @@ describe('SportEvent core repositories', () => {
     await getPrisma().contestConfigTemplate.update({ where: { id: template.id }, data: { active: false } });
 
     const read = () => Promise.all([
-      new PrismaSportEventSlotTierRepository(getAppPrisma()).findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
+      integrationAdapters().eventSetSlots.findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
       new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldForEvent({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }),
     ]);
     const [before, after] = await (async () => {
@@ -1452,7 +1458,7 @@ describe('SportEvent core repositories', () => {
     await getPrisma().contestConfigTemplate.update({ where: { id: template.id }, data: { slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } } } });
 
     const read = () => Promise.all([
-      new PrismaSportEventSlotTierRepository(getAppPrisma()).findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
+      integrationAdapters().eventSetSlots.findTierSlots([event.id]).then((slots) => slots.get(event.id) ?? []),
       new PrismaSportEventParticipantRepository(getAppPrisma()).findFieldForEvent({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }),
     ]);
     const [before, after] = await (async () => {

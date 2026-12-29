@@ -11,7 +11,8 @@
 
 import type { SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { SportEvent } from '@poolmaster/shared/domain';
-import type { ContestSetChoice, SportEventTierService } from './sport-event-tier-service';
+import type { ContestSetChoice } from './event-set-slot-reader';
+import type { SportEventTierService } from './sport-event-tier-service';
 
 /** `load`, read once per key: later calls for the key share the first call's answer. */
 export function readOncePerKey<T>(load: (key: string) => Promise<T>): (key: string) => Promise<T> {

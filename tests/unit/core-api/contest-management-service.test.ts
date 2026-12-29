@@ -3639,7 +3639,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
       sportEventReader: createContestSportEventReader({
         sportEvents: store.sportEventRepo(),
         field: store.fieldRepo(),
-        tiers: store.tierRepo(),
+        tiers: store.tierRepo(), setSlots: store.setSlots(),
         valuations: store.valuationRepo(),
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
@@ -4075,7 +4075,7 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: store.fieldRepo(),
-      tiers: store.tierRepo(),
+      tiers: store.tierRepo(), setSlots: store.setSlots(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
@@ -4106,8 +4106,10 @@ describe('createContestSportEventReader field, game and price reads', () => {
     return createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvent: async () => entries, findBySportEvents: async () => entries }),
+      setSlots: {
+        findContestSetSlots: async () => new Map([[EVENT, { id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', pricing: null }]]),
+      },
       tiers: {
-        findPickSetSlots: async () => new Map([[EVENT, [{ id: 'event-slot-1', sportEventId: EVENT, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, pricing: null }]]]),
         findSlotId: async (sportEventId, seasonSlotId) => (sportEventId === EVENT && seasonSlotId === 'season-slot-1' ? 'event-slot-1' : null),
       },
       valuations: { findBySlots: async () => (ports.valuations ?? []).map(valuation) },
@@ -4216,7 +4218,8 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo(),
-      tiers: { findPickSetSlots: async () => new Map(), findSlotId: async () => null },
+      tiers: { findSlotId: async () => null },
+      setSlots: { findContestSetSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf(games), findShapesBySportEvents: async () => structuresOf(games).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) }, games: store.gameRepo() }),
@@ -4276,7 +4279,8 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvent: async () => FIELD, findBySportEvents: async () => FIELD }),
-      tiers: { findPickSetSlots: async () => new Map(), findSlotId: async () => null },
+      tiers: { findSlotId: async () => null },
+      setSlots: { findContestSetSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches }, games: store.gameRepo() }),
@@ -4304,7 +4308,8 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
     const reader = createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvents: async () => FIELD }),
-      tiers: { findPickSetSlots: async () => new Map(), findSlotId: async () => null },
+      tiers: { findSlotId: async () => null },
+      setSlots: { findContestSetSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf(plain), findShapesBySportEvents: async () => structuresOf(plain).matches }, games: store.gameRepo() }),
@@ -4323,7 +4328,7 @@ describe('createContestSportEventReader event and game counts', () => {
     return createContestSportEventReader({
       sportEvents: countParticipants ? { ...sportEvents, countParticipants } : sportEvents,
       field: store.fieldRepo(),
-      tiers: store.tierRepo(),
+      tiers: store.tierRepo(), setSlots: store.setSlots(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
@@ -4377,7 +4382,7 @@ describe('createBatchedContestOpeningReader', () => {
       reader: createBatchedContestOpeningReader({
         sportEvents: { ...sportEvents, ...overrides },
         field: store.fieldRepo(),
-        tiers: store.tierRepo(),
+        tiers: store.tierRepo(), setSlots: store.setSlots(),
         valuations: store.valuationRepo(),
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         eventGames: new EventGamesReader({ matches: store.matchRepo(), games: store.gameRepo() }),
@@ -4433,7 +4438,7 @@ describe('createBatchedContestOpeningReader', () => {
     const reader = createBatchedContestOpeningReader({
       sportEvents: store.sportEventRepo(),
       field: store.fieldRepo(),
-      tiers: store.tierRepo(),
+      tiers: store.tierRepo(), setSlots: store.setSlots(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...matches, findStructuresBySportEvents, findShapesBySportEvents }, games: store.gameRepo() }),
@@ -4464,7 +4469,7 @@ describe('createBatchedContestOpeningReader', () => {
     const reader = createBatchedContestOpeningReader({
       sportEvents: store.sportEventRepo(),
       field: store.fieldRepo(),
-      tiers: store.tierRepo(),
+      tiers: store.tierRepo(), setSlots: store.setSlots(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...matches, findShapesBySportEvents }, games: store.gameRepo() }),

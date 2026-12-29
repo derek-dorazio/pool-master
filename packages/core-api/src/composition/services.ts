@@ -70,11 +70,12 @@ import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from 
 import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
 import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
+import { EventSetSlotReader } from '../modules/events/event-set-slot-reader';
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
 import { createEventGamesReader, createGameResultsReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
+export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'scopeLocks' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     years: adapters.championshipYears,
@@ -83,7 +84,9 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
     overrideFindings: new OverrideFindings({ repository: adapters.providerSyncFindings, now: deps.now }),
     sportEvents: adapters.sportEvents,
     tiers: adapters.sportEventSlotTiers,
+    setSlots: adapters.eventSetSlots,
     valuations: adapters.sportEventSlotParticipantValuations,
+    seasonTeams: adapters.bracketSeats,
     scopeLocks: adapters.scopeLocks,
     field: adapters.sportEventParticipants,
     eventGames: createEventGamesReader(adapters),
@@ -501,6 +504,11 @@ function buildEventBracketSeats(owners: Owners): EventBracketSeatsReader {
   return new EventBracketSeatsReader({ slotPlays: owners.events.slotPlays, bracketSeats: owners.sportCatalog.bracketSeats });
 }
 
+/** Which of an event's slots hold a tier set (#3993): joined from the events', the sport catalog's, the contests' and the profiles' owners. */
+function buildEventSetSlots(adapters: Adapters, owners: Owners): EventSetSlotReader {
+  return new EventSetSlotReader({ slots: owners.events.sportEventSlotTiers, seasons: adapters.sportLeagueSeasons, templates: owners.contests.setTemplates, tierProfiles: owners.profiles.platformTierProfiles });
+}
+
 /** Season slots with the event on each (#3994): joined from the sport catalog's and the events' owners. */
 function buildSeasonSlotEvents(adapters: Adapters, owners: Owners): SeasonSlotEventsReader {
   return new SeasonSlotEventsReader({ seasons: adapters.sportLeagueSeasons, slotPlays: owners.events.slotPlays });
@@ -563,6 +571,7 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     trophyContests: buildTrophyContests(owners),
     clutchCardOfferings: buildClutchCardOfferings(owners),
     eventBracketSeats: buildEventBracketSeats(owners),
+    eventSetSlots: buildEventSetSlots(adapters, owners),
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(adapters, owners),
     syncSlots: buildSyncSlots(adapters, owners),

@@ -201,6 +201,7 @@ describe('Contest create and open over many events (#3738)', () => {
 
   it('creates a contest over 20 events with the same statements as over 2: the chosen events are read together, never one at a time', async () => {
     await expectSameStatementCount({
+      route: 'POST /api/v1/leagues/{id}/contests/',
       seed: survivorWeeks,
       call: createOn,
       rowsShown: (created) => {
@@ -235,6 +236,7 @@ describe('Contest create and open over many events (#3738)', () => {
 
   it('opens a contest over 20 events with the same statements as over 2: the events and their cutoffs are read together', async () => {
     await expectSameStatementCount({
+      route: 'POST /api/v1/leagues/{id}/contest-management/contests/{contestId}/open',
       seed: async (weeks) => {
         const fixture = await survivorWeeks(weeks);
         const created = await createOn(fixture);

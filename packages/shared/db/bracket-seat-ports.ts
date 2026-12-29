@@ -186,6 +186,14 @@ export interface BracketSeatRepository {
    * their teams' participant ids. A fixed number of statements however many teams.
    */
   addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<string[]>;
+  /**
+   * Each of these Seasons' teams, by the teams' participant ids, by Season id, in one read; a Season
+   * with none is left out, and no ids read nothing.
+   * Returns: participant ids alone.
+   * Called by: `seasonPoolValues`, which checks a whole-Season pool holds exactly them.
+   * Don't use for: a draw over a Season, which deals Season team ids (`findSeasonTeamIds`).
+   */
+  findSeasonTeamParticipantIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string[]>>;
   /** The Season's teams, by their Season team ids (#2971): what a draw over a whole Season deals. One read. */
   findSeasonTeamIds(sportLeagueSeasonId: string): Promise<string[]>;
   /**

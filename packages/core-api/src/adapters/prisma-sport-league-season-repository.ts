@@ -14,7 +14,7 @@ import type {
   SeasonSlotWindowTarget,
   SeasonSlotStartTarget,
   SeasonSlotStartWrite,
-  SeasonSlotLockKind, SeasonSlotName,
+  SeasonSlotLockKind, SeasonSlotName, SetChoiceSeasonSlot,
   SeasonSlotInSeason,
   SyncSlotRow,
   TestSyncSlotRow,
@@ -56,7 +56,7 @@ import { createSeasonSlot, createSeasonSlots, moveSlotWindowStatus, updateSeason
 import { createSeasonCompetitions, createSeasonPhases, updateSeasonCompetitionsWhere } from './season-competition-status';
 import { updateGamesWhere } from './match-status';
 import type { WithoutStatus } from './without-status';
-import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import { forgettingReads, memoizedReadGroups, ReadMemoKey } from '../core/request-read-memo';
 import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { ensureChampionshipYear } from './prisma-championship-year-repository';
@@ -492,6 +492,27 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (seasonSlotIds.length === 0) return new Map();
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [...new Set(seasonSlotIds)] } }, select: { id: true, locksAt: true } });
     return new Map(rows.map(({ id, locksAt }) => [id, locksAt] as const));
+  }
+
+  async findSetChoiceSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SetChoiceSeasonSlot>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    // Remembered with the events' own reads: a contest's rules, room and reply each choose a set.
+    return memoizedReadGroups(this.prisma, ReadMemoKey.sportEventSetChoiceSlots, [...new Set(seasonSlotIds)], async (missing) => {
+      const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+        where: { id: { in: [...missing] } },
+        select: {
+          id: true, sportLeagueCompetitionSlotId: true, status: true, locksAt: true, startsAt: true, label: true, isTestData: true,
+          definition: { select: { key: true, slotKind: true, weekNumber: true, competition: { select: { orderIndex: true, phase: { select: { phase: true } } } } } },
+        },
+        relationLoadStrategy: 'join',
+      });
+      return new Map(rows.map(({ id, sportLeagueCompetitionSlotId, status, locksAt, startsAt, label, isTestData, definition: { competition, ...definition } }) => [id, {
+        place: { id, startsAt, label, isTestData, ...definition, phase: competition.phase.phase, competitionOrderIndex: competition.orderIndex },
+        slotDefinitionId: sportLeagueCompetitionSlotId,
+        status,
+        locksAt,
+      }] as const));
+    });
   }
 
   async findTestSlotFacts(seasonSlotId: string): Promise<TestSlotFacts | null> {
