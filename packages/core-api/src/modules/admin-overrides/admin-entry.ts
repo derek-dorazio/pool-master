@@ -5,7 +5,7 @@
  * the decision, the value and the row belong to one unit of work.
  */
 
-import type { AdminOverrideRepository, ScopeLocks } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideKind,
@@ -117,9 +117,8 @@ export function editChangesNothing(changedFacts: number, beside: AdminEditBeside
 }
 
 export interface AdminOverrideEntriesDeps {
-  overrides: Pick<AdminOverrideRepository, 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'>;
-  /** The scope's lock an entry takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  /** The overrides, and the scope's lock an entry takes before it reads the fact (#3501). */
+  overrides: Pick<AdminOverrideRepository, 'lockScope' | 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'>;
   /** Whether the championship year of the event or Season an entry is on takes no change any more (#4017). */
   years: ChampionshipYearFrozenRead;
 }
@@ -137,7 +136,7 @@ export class AdminOverrideEntries {
    * no year, so an entry of one is never refused by it.
    */
   async lockFor<Fact extends AdminOverrideFact>(facts: readonly Fact[], at: AdminOverrideScopeAtOf<Fact>): Promise<AdminOverrideScopeLock> {
-    const lock = await lockScopeOfFacts(this.deps.scopeLocks, facts, at);
+    const lock = await lockScopeOfFacts(this.deps.overrides, facts, at);
     if (!('participantId' in at)) await requireYearOpen(this.deps.years, at);
     return lock;
   }

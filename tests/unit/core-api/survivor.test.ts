@@ -58,7 +58,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { weekRoundSlot } from '../../support/round-slots';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testEventResults } from '../../support/event-results';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const HOUR = 60 * 60 * 1000;
@@ -171,7 +171,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const seasonReaders = gameReadersOver(seasonReads.matches);
-  const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_SCOPE_LOCKS,
+  const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     domainEvents: testDomainEvents(),

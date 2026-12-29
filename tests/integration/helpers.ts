@@ -115,8 +115,6 @@ import {
   BackgroundJobRunner,
   type BackgroundJobHandlers,
 } from '../../packages/core-api/src/modules/background-jobs';
-import {
-  } from '../../packages/core-api/src/adapters';
 import type { ChampionshipService } from '../../packages/core-api/src/modules/championship/service';
 import { type SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { writePlayerFieldRows } from '../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
@@ -125,7 +123,7 @@ import { type PredictionService } from '../../packages/core-api/src/modules/sele
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
 import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSettingsRepository, ScopeLocks, UserRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, SportEventRepository, UserRepository, SportEventReleaseFacts } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
 import { type ParticipantService as AppParticipantService } from '../../packages/core-api/src/modules/participants/service';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -151,6 +149,9 @@ import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-
 import { releaseSeasonChampions, reopenEveryChampionshipYear } from '../support/teardown-writes';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
+import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
+import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
+import type { CompetitionFormat } from '@poolmaster/shared/domain';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -644,7 +645,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters(prisma).championshipYears, eventResults: integrationEventResults(prisma, domainEvents), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationAdapters(prisma).slotTiebreakers, eventRows: integrationAdapters(prisma).sportEvents, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -666,7 +667,7 @@ export function integrationEventDerivations(
     competitions: integrationSeasonCompetitionStatuses(prisma),
     results: integrationEventResults(prisma, domainEvents),
     schedule: integrationAdapters(prisma).sportEvents,
-    scopeLocks: integrationAdapters(prisma).scopeLocks,
+    eventRows: integrationAdapters(prisma).sportEvents,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   }), { afterWrite: viaJobHandler, afterResults: viaJobHandler });
 }
@@ -681,6 +682,19 @@ export function integrationEventResults(prisma: AppDatabase = getAppPrisma(), do
  * the lock routes' read, which the app's own notices answer.
  */
 const REFRESH_TELLS_NO_ONE_BY_HAND = { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') };
+
+/** What an event's release asks about it (#3993), as the app builds it: with the slot definitions the event plays, which its release has read: `slotDefinitionIds` where a test counts the reader's own statements. */
+export async function integrationReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null; slotDefinitionIds?: readonly string[] }): Promise<SportEventReleaseFacts> {
+  const { sportEventContests, eventSeasons } = integrationAdapters();
+  const slotDefinitionIds = event.slotDefinitionIds
+    ?? (await getPrisma().sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } })).map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId);
+  return new EventReleaseFactsReader({ contests: sportEventContests, seasons: eventSeasons }).read({ ...event, slotDefinitionIds });
+}
+
+/** Each event's slot its own team set is on, by event, as the field's readers name it to the field (#3993). */
+export async function ownSetSlotIds(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  return new Map([...(await integrationAdapters().eventSetSlots.findContestSetSlots(sportEventIds, OWN_TEAM_SET))].map(([sportEventId, slot]) => [sportEventId, slot.id]));
+}
 
 /** The lock time service (#3077) as index.ts builds it: the one writer of slot and Game locks. */
 export function integrationLockTimes(prisma: AppDatabase = getAppPrisma()): LockTimeService {
@@ -704,11 +718,11 @@ export function integrationSeasonCompetitionStatuses(
  * The box score writer's scoring as index.ts wires it (#3118): the one scorer of players' Game
  * points, run in the stat write's unit of work.
  */
-export function integrationBoxScoreScoring(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork; scopeLocks: ScopeLocks } {
+export function integrationBoxScoreScoring(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): { scores: GamePlayerScoreService; unitOfWork: PrismaUnitOfWork; eventRows: Pick<SportEventRepository, 'lockForWrite'> } {
   const ports = integrationAdapters(prisma);
   return {
-    scopeLocks: ports.scopeLocks,
-    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, scopeLocks: ports.scopeLocks, eventResults: integrationEventResults(prisma, domainEvents) }),
+    eventRows: ports.sportEvents,
+    scores: new GamePlayerScoreService({ now: () => new Date(), scores: ports.gamePlayerScores, stats: ports.gamePlayerStats, contests: ports.playerPickContests, profiles: ports.platformScoringProfiles, eventRows: ports.sportEvents, eventResults: integrationEventResults(prisma, domainEvents) }),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   };
 }
@@ -735,7 +749,7 @@ export function integrationEventGames(prisma: AppDatabase = getAppPrisma()): Eve
 export function integrationEventDetailWrite(prisma: AppDatabase = getAppPrisma(), options: { providerGames?: Pick<ProviderGameSlateService, 'syncGames'> } = {}): EventDetailWrite {
   const persistence = new IngestionPersistence(integrationAdapters(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), () => new Date(), undefined, integrationSyncFindings(prisma));
   const providerGames = options.providerGames ?? integrationSportEventServices(prisma).providerGames;
-  return calledVia(new EventDetailWrite({ years: integrationAdapters(prisma).championshipYears, scopeLocks: integrationAdapters(prisma).scopeLocks, unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
+  return calledVia(new EventDetailWrite({ years: integrationAdapters(prisma).championshipYears, eventRows: integrationAdapters(prisma).sportEvents, unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), persistence, providerGames }), viaJobHandler);
 }
 
 /**

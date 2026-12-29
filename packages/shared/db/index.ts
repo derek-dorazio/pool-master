@@ -214,7 +214,6 @@ export type {
 } from './match-ports';
 export type { EventNameReader, EventNameRow, NamedLeagueEvent } from './event-name-ports';
 export type { WeekPollReader, WeekPollWriter, WeekPollFillEffects, WeekPollWrite } from './week-poll-ports';
-export type { ScopeLocks } from './scope-lock-ports';
 export type { BracketSeatRepository, BracketSeatTeam, ConferencePlace, EventSeedGroup, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamPlace, SeasonTeamRow, SeatedPair, SlotBracketSeats, SlotBrackets, SlotSeats } from './bracket-seat-ports';
 export type { SeatPickVoidWriter } from './seat-pick-void-ports';
 export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate, SeasonSlotState } from './slot-status-ports';
@@ -372,6 +371,7 @@ export type {
   SportLeagueOverviewLeague,
   SportLeagueOverviewRow,
   SportLeagueSlotStart,
+  EventSetupCounts,
   SportEventContestReader,
   SportEventContestRow,
   SportLeagueRepository,
@@ -466,8 +466,8 @@ export type {
 export type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, UndatedGameView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, CompletedFieldEventRow, GameInPlayRow, GameNotStartedRow, OverdueGameRow, SlotAwaitingSettleRow, SlotInPlayOrderRow, SlotMatchesPlayed, SlotWithoutStartRow, SyncDueCatalogReader, SyncDueEventReader, UndatedGameRow, SyncedLeagueRef } from './sync-due-work-ports';
 export type { StartFindingGameView, StartFindingSubject, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, OpenStartFinding, NamedStartGame, StartGameRow, WatchedGame, WatchedSlotEvent, WatchedSeasonSlot, StartWatchGameReader } from './upcoming-starts-ports';
 export type { RosteredPlayer, SeasonRosterRow, RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
-export type { FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StoredGamePlayerStatRow } from './game-player-stat-ports';
-export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfile, PlatformScoringProfileRepository, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
+export type { FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, GameToScore, PlayerStatSum, StatGame, StatGameSide, StoredGamePlayerStatRow } from './game-player-stat-ports';
+export type { CompositeScoreSum, CoveredGames, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfile, PlatformScoringProfileRepository, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {
   CompletedSlotGame,
   PlatformRatingProfileRepository,
@@ -479,7 +479,7 @@ export type {
   StoredRosterRating,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideFieldRowDelete, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideOfValuation, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentLoadTime,
@@ -518,3 +518,4 @@ export type {
   SportLeagueStructureReader,
 } from './sport-league-page-ports';
 export type { ModelName, ModelOwners, Owner } from './model-owners';
+export type { EventFeedSeason, EventSeasonReader, EventSeating, LeagueKindSync, SeasonEventMappings, SeasonGameMappings, SeasonSlotSeatTeam, SeedGroupNames } from './event-season-ports';

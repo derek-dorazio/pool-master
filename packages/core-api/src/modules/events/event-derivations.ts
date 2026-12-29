@@ -30,9 +30,8 @@
  * (settling, going live, crowning) stay jobs. A step's reads do not grow with the events in the set;
  * its writes grow only with what moved. None calls outside the process.
  */
-import type { ScopeLocks, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
+import type { SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
 import { DomainEventType, type DomainEvents, type ResultChange } from '../domain-events';
-import { AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import type { LockTimeService } from './lock-time-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 import type { SeasonSlotDatesService } from './season-slot-dates-service';
@@ -197,7 +196,7 @@ export interface EventDerivationsDeps {
   locks: Pick<LockTimeService, 'refreshHeldEventLocks' | 'refreshHeldSlotLocks'>;
   tiebreakers: Pick<SlotTiebreakerService, 'refreshHeld' | 'refreshHeldSlot'>;
   /** The events' row locks, taken once for the lock and tiebreaker steps, which both need them held (#3555, #3080). */
-  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   slotStatuses: Pick<SlotStatusService, 'refreshSlots'>;
   competitions: Pick<SeasonCompetitionStatusService, 'refreshOfEvents'>;
   /** The results step (#3113). */
@@ -383,7 +382,7 @@ export class EventDerivations {
     const ran = { dates: 0, locks: 0, tiebreakers: 0 };
     // One statement for every event a step that writes under the events' rows reaches, before any step writes.
     const lockedIds = sportEventIds.filter((sportEventId) => !lockedByCaller.includes(sportEventId) && stepsFor(wroteBy.get(sportEventId) ?? []).some((step) => STEPS_HOLDING_EVENTS.includes(step)));
-    if (lockedIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, lockedIds);
+    if (lockedIds.length > 0) await this.deps.eventRows.lockForWrite(lockedIds);
     let tiebreakerEventIds: string[] = [];
     for (const step of STEP_ORDER) {
       const reached = sportEventIds.filter((sportEventId) => stepsFor(wroteBy.get(sportEventId) ?? []).includes(step));

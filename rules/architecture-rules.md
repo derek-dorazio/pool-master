@@ -949,7 +949,15 @@ where the answer is computed from rows or joins reads, never to forward a call. 
 another owner's facts asks that owner by id and joins the answers in a service or reader class
 (`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
 the providers each one's poll size); a return type carries another owner's ids, never its rows. A
-`where` filter on another owner's column is fine. **An adapter writes only its owner's tables: it
+`where` filter on another owner's column is fine. **A reader may join up from its own row along a
+required many-to-one relation to its parent's row in another owner's table, through a select
+fragment that owner exports, mapped by that owner's function. The fragment holds only that parent
+row's own columns.** Up only (an event to its Season and sport league; an event slot to its Season
+slot and slot definition), never down to children or sideways; the fragment carries no relation
+beyond the next required parent; an order on the parent's columns is exported by that owner too;
+each fragment's comment gives its purpose and "Don't use for". The sport catalog's fragments
+(`adapters/event-season-select.ts`) are the built example (#3993). Review holds this, with the
+list `scripts/data-access-scan/foreign-joins.mjs` prints; `ClientFor` does not. **An adapter writes only its owner's tables: it
 names another owner's row by id, and never creates, connects, updates or deletes it through a
 relation.** `ClientFor` holds that too: in the data of every write of an owned model, a relation
 field that leads to another owner's model is `never`, at any depth, so the nested write does not
@@ -1425,11 +1433,12 @@ when it answers and roll back together when it throws, so no failure leaves half
   name the league and those teams (#3547, #3556). A league's delete holds the league's row, then
   each of its teams `FOR UPDATE` (`RowLocks.squadForDelete`, id order), then its contests, as a
   team's delete does (#3556). Every scope lock (the
-  sport event's row, and each kind the fact policy table names) is taken through one port,
-  `ScopeLocks` (`FOR NO KEY UPDATE`; several of one kind in one statement in id order), first in its
-  unit; `RowLocks` is called for a scope lock only by that port's adapter, and the standing-override
-  read for a feed's write takes its lock inside its own adapter through the same adapter (#3501,
-  #3555). A unit of work remembers the sport event rows it has locked and at what strength
+  sport event's row, and each kind the fact policy table names) is a named write of the owner of the
+  row (`SportEventRepository.lockForWrite`, `SportLeagueSeasonRepository.lockForWrite`; `FOR NO KEY
+  UPDATE`; several events in one statement in id order), first in its unit. The overrides' owner
+  takes the lock its fact policy names for a subject (`AdminOverrideRepository.lockScope`), and
+  the standing-override read for a feed's write takes its lock inside that same adapter; both go
+  through `RowLocks`, as the owners' do (#3501, #3555, #3993). A unit of work remembers the sport event rows it has locked and at what strength
   (#3731): an entry takes the event's lock before its reads, the writer it calls takes it again
   for its own proof, and the second request sends no statement. Every caller still makes every
   lock call its proof needs, in this section's order; the memory is never a reason to drop one,

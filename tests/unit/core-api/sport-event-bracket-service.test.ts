@@ -6,7 +6,7 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { type BracketSeat, AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { type BracketSeat, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import {
   SportEventBracketService,
@@ -14,7 +14,7 @@ import {
   type FeedBracketLoad,
 } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
@@ -61,7 +61,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   const domainEvents = new RecordingDomainEvents();
   // The bracket's result changes reach the results step (#3113), which writes their jobs to the store.
   const derivations = recordingDerivations(undefined, { results: testEventResults(domainEvents, store.sportEventRepo()) });
-  const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations, ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
+  const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations, ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -408,18 +408,18 @@ describe('SportEventBracketService.updateMatch', () => {
   it('moves the event\'s results version for a changed spread, under the event\'s lock taken first, and moves nothing for the same spread sent again', async () => {
     const context = setup();
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
-    const lock = jest.spyOn(UNCONTENDED_SCOPE_LOCKS.scopeLocks, 'lock');
+    const lock = jest.spyOn(UNCONTENDED_EVENT_ROWS.eventRows, 'lockForWrite');
     const versionOf = () => context.store.resultsVersions.get(context.event.id) ?? 0;
     const before = versionOf();
 
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     const changed = versionOf();
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
-    const locked = lock.mock.calls.map(([scope]) => scope);
+    const locked = lock.mock.calls.map(([ids]) => ids);
     lock.mockRestore();
 
     expect([changed - before, versionOf()]).toEqual([1, changed]);
-    expect(locked).toContainEqual({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: context.event.id });
+    expect(locked).toContainEqual([context.event.id]);
   });
 
   it('clears the event pages with a changed spread, which an against-the-spread offer needs, and queues no clear for the same spread sent again (#3896)', async () => {
@@ -571,7 +571,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seats = {
       findSlotSeats: async (slotIds: readonly string[]) => byes.filter((seat) => slotIds.includes(seat.slotId)),
     };
-    const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), seats, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), seats, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

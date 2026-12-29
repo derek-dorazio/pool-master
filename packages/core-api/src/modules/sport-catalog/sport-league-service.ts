@@ -32,6 +32,7 @@ import type {
   ProviderSyncFindingRepository,
   AdminOverrideRepository,
   UnfinishedRankedContest,
+  SportEventContestReader,
 } from '@poolmaster/shared/db';
 import type { ProviderRemapRows } from '../ingestion/remap/provider-remap-rows';
 import type { ClutchCardOfferingReader, UnfinishedPlayerPickContests } from './clutch-card-offering-reader';
@@ -142,6 +143,8 @@ export interface SportLeagueServiceDeps {
   /** Which provider each of a league's syncs reads (#3994). */
   sportLeagueSyncs: Pick<SportLeagueSyncReads, 'findSyncProviders' | 'findSyncProvidersOf'>;
   sportEvents: SportEventRepository;
+  /** The contests on a test slot's event, which hold the slot. */
+  sportEventContests: Pick<SportEventContestReader, 'countAllOnEvent'>;
   participants: SportLeagueParticipantRepository;
   /** Which contest types each sport league's active templates offer (#2020), and whether one picks players (#3288). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes' | 'offersPlayerPicks' | 'countOfSportLeague'>;
@@ -153,7 +156,7 @@ export interface SportLeagueServiceDeps {
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282). */
   allowsTestData: boolean;
   /** Where a labelled test slot is added (#2004) and removed (#2075). */
-  seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findTestSlotFacts'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'deleteTestSlot' | 'findTestSlotFacts'>;
   /** The event on a test slot, which goes with it. */
   slotPlays: Pick<SlotPlayReader, 'findEventIdOnSlot'>;
   /** Which providers can sync a sport league's events (domain-model-concepts §1 *The sync owns events*). */
@@ -357,12 +360,14 @@ export class SportLeagueService {
     await requireYearOpen(this.deps.years, { seasonSlotId });
     const sportEventId = await this.deps.slotPlays.findEventIdOnSlot(seasonSlotId);
     if (sportEventId !== null) {
-      const contests = (await this.deps.sportEvents.countContests([sportEventId])).get(sportEventId) ?? 0;
+      const contests = await this.deps.sportEventContests.countAllOnEvent(sportEventId);
       if (contests > 0) {
         throw new SportCatalogError(`The test slot's event has ${contests} contest(s); remove them first.`, 'EVENT_HAS_CONTESTS', 409);
       }
     }
-    await this.deps.sportEvents.deleteTestSlot(seasonSlotId, sportEventId);
+    // The event first, its owner's delete, then the slot it stood on: the route's one unit of work.
+    if (sportEventId !== null) await this.deps.sportEvents.delete(sportEventId, []);
+    await this.deps.seasons.deleteTestSlot(seasonSlotId);
     this.deps.logger?.info({ sportLeagueId, seasonSlotId, sportEventId }, 'Removed test slot');
   }
 

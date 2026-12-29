@@ -74,3 +74,6 @@ export function eventSyncedByProviders(providerCodes: readonly ProviderCode[], k
  * tick and the findings check go by the providers running on their own task (`syncedLeagueMappings`).
  */
 export const SYNCED_LEAGUE: Prisma.SportLeagueWhereInput = { isActive: true, ...syncsKindFrom(ProviderSyncKind.EVENTS) };
+
+/** A synced league whose events may release by themselves (#1823). */
+export const AUTO_RELEASED_LEAGUE: Prisma.SportLeagueWhereInput = { ...SYNCED_LEAGUE, autoReleaseDaysBeforeStart: { not: null } };

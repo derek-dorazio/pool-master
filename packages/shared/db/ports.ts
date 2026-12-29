@@ -1226,6 +1226,13 @@ export interface SportLeagueParticipantProviderMappingRepository {
    */
   findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>>;
   /**
+   * Every id a provider, by its code, gives these competitors, at any of its leagues, with the sport
+   * league each is held in, by id. One read; none for no competitors.
+   * Called by: the events owner, for the teams on an event's field as the provider names them.
+   * Don't use for: the ids at one league's mapping (`findEveryTeamFeedId`, `findTeamFeedIds`).
+   */
+  findFeedIdsAt(providerCode: ProviderCode, participantIds: readonly string[]): Promise<Array<{ participantId: string; sportLeagueId: string; externalId: string }>>;
+  /**
    * The teams these ids name at the provider one of a league's provider mappings is to, each with
    * its name. An id that names no team of the league is not in the answer. One read; none for no
    * ids. Called by: `SeasonSlotGamesService`, naming the teams of the feed games it lists.

@@ -28,7 +28,7 @@ import { SportEventRoundService } from '../../../packages/core-api/src/modules/e
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
-import { eventOwnFacts, slotDatesOver, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { eventOwnFacts, slotDatesOver, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 
@@ -58,17 +58,20 @@ function setup() {
     () => new Date(),
   );
   // The release job releases a draft; a root admin reads it (#3414).
-  const service = calledVia(new SportEventService({ years: OPEN_CHAMPIONSHIP_YEARS, ...eventOwnFacts(sportEvents), slotDates: slotDatesOver(store.seasonRepo()), domainEvents: testDomainEvents(), derivations: recordingDerivations(), ...UNCONTENDED_SCOPE_LOCKS, unitOfWork: passThroughUnitOfWork,
+  const service = calledVia(new SportEventService({ years: OPEN_CHAMPIONSHIP_YEARS, ...eventOwnFacts(sportEvents), slotDates: slotDatesOver(store.seasonRepo()), domainEvents: testDomainEvents(), derivations: recordingDerivations(), ...UNCONTENDED_EVENT_ROWS, unitOfWork: passThroughUnitOfWork,
     sportEvents,
     templates: { findOfferedContestTypes: async () => new Map() },
+    releaseFacts: store.releaseFacts(),
+    eventContests: store.eventContests(),
+    bracketSeats: { linkTestPlayInSlots: async () => undefined },
     sportLeagues: store.sportLeagueRepo(),
     seasons: store.seasonRepo(),
     syncSlots: store.syncSlots(),
     playedSessions: { ofMapping: unexercised('PlayedSessionsReader.ofMapping') },
     slotNamePatterns: store.slotNamePatternRepo(),
     rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    bracket: new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

@@ -6,10 +6,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { hasSportEventStarted, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { neverOpeningDraft } from '../../../packages/core-api/src/adapters/never-opening-draft';
 import { contestCutoff, cutoffTiming } from '../../../packages/core-api/src/modules/contests/entry-window';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -95,7 +95,7 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
     const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contestId);
     if (contest === null) throw new Error('The draft was not read back.');
     const [sportEventId] = contest.sportEventIds;
-    const sportEvent = (await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([sportEventId])).at(0);
+    const sportEvent = (await integrationOwners().events.sportEvents.findContestEvents([sportEventId])).at(0);
     if (sportEvent === undefined) throw new Error('The draft\'s event was not read back.');
 
     const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), NOW);

@@ -75,9 +75,6 @@ import { IngestionService } from '../../../packages/core-api/src/modules/ingesti
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
-import {
-  PrismaSportEventRepository,
-  } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { ROUTE_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
@@ -309,7 +306,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
     registry,
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     providerSettings: providerRows.rows,
@@ -330,7 +327,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.rows)),
-    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+    seasonRows: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(getAppPrisma())),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger,
@@ -353,13 +350,13 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const activity = new ActivityService({ now: () => new Date(),
     jobs: integrationOwners().jobQueue.backgroundJobs,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagues,
   });
   const providerDocumentScopes = new ProviderDocumentScopes({
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     documents: integrationOwners().ingestion.providerDocuments,
   });
   await app.register(ingestionModule, {
@@ -381,7 +378,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       // A re-map targets a provider league whose reader runs, as the switch does (#3288): no adapter is built here, so every one reads.
       providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
       participants: integrationOwners().participants.participants,
-      scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+      eventRows: integrationAdapters(getAppPrisma()).sportEvents,
       jobs: backgroundJobs.queue,
     }),
     activity,
@@ -393,7 +390,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     prefix: '/api/v1/events',
     ingestionService,
     ...integrationEventsModuleServices(getAppPrisma(), { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
-    slotTiebreakers: new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers, scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers, eventRows: integrationAdapters(getAppPrisma()).sportEvents, findings: integrationSyncFindings(getAppPrisma()), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(getAppPrisma()),
     slotResettles: integrationSlotResettles(getAppPrisma()),
     jobs: backgroundJobs.queue,

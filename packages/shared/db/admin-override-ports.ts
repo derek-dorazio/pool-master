@@ -84,8 +84,19 @@ export interface AdminOverrideRepository {
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
+   * Takes the row lock of an override scope (#3501, #3555): the event's, the Season's or the
+   * participants' whose rows its facts are kept on. A root admin's entry or action takes it before
+   * it reads the fact, and a feed's write step reads its standing overrides under it, so the two
+   * take turns. A scope whose row is gone takes nothing, and is not refused. Held to the end of the
+   * open unit of work; with none open it throws. Its place in the one lock order is
+   * `architecture-rules.md` §5.
+   * Called by: `lockScopeOfFacts`, for an entry's or an action's proof of its lock.
+   * Don't use for: a write of an event's own rows (`SportEventRepository.lockForWrite`).
+   */
+  lockScope(scope: AdminOverrideScope): Promise<void>;
+  /**
    * The standing overrides of these facts on every row in the scope, read under the scope's lock,
-   * which it takes itself through the scope locks (`ScopeLocks`, #3501, #3555): what a feed's write step reads, in the unit of work that then writes, so no admin's
+   * which it takes itself (`lockScope`, #3501, #3555): what a feed's write step reads, in the unit of work that then writes, so no admin's
    * action can come between its read and its write. With no unit of work open it throws.
    */
   standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
@@ -205,6 +216,53 @@ export interface AdminOverrideRepository {
    * Don't use for: a root admin taking an override off (`closeByAdmin`), which keeps its record.
    */
   deleteOfSportLeague(sportLeagueId: string): Promise<void>;
+  /**
+   * Removes every override of an event about to be deleted (#3499, #3500, #3284, #3285, #3287): its
+   * own facts, its Games', their sides' and box scores', its field rows' and its tier sets'. Their
+   * keys refuse the delete otherwise. In the caller's unit of work, before the rows go.
+   * Called by: the events owner's delete of an event.
+   * Don't use for: field rows alone (`deleteOfFieldRows`), or a root admin taking an override off
+   * (`closeByAdmin`), which keeps its record.
+   */
+  deleteOfSportEvent(sportEventId: string): Promise<void>;
+  /**
+   * Removes every override of field rows about to be deleted (#3499, #3287), of their tiers and
+   * prices, and of the matches that go with them. Their keys refuse the delete otherwise. In the
+   * caller's unit of work, before the rows go; one statement a kind, none for a kind with no ids.
+   * Called by: the events owner's deletes of field rows.
+   * Don't use for: a whole event (`deleteOfSportEvent`).
+   */
+  deleteOfFieldRows(rows: AdminOverrideFieldRowDelete): Promise<void>;
+  /**
+   * Removes the overrides named, each on a held match its event's bracket reload no longer names
+   * (#3500). Their keys refuse the match's delete otherwise. In the caller's unit of work, before the
+   * matches go; one statement, none for no ids.
+   * Called by: the events owner's reload of a bracket, with the ids its hold read answered.
+   * Don't use for: a root admin taking an override off (`closeByAdmin`), which keeps its record.
+   */
+  deleteOfDroppedMatches(overrideIds: readonly string[]): Promise<void>;
+  /**
+   * The standing overrides of these tier set valuations: a tier or a price a root admin set by hand
+   * (#3287). One read; none for no ids.
+   * Returns: each override's id and fact by its valuation's id, a valuation with none left out.
+   * Called by: the events owner's field reads, for each row's hand values.
+   * Don't use for: an override's whole record (`findStanding`'s reads by subject).
+   */
+  findStandingOfValuations(valuationIds: readonly string[]): Promise<ReadonlyMap<string, readonly AdminOverrideOfValuation[]>>;
+}
+
+/** A standing override of a tier set valuation: which it is, and the fact it sets. */
+export interface AdminOverrideOfValuation {
+  id: string;
+  fact: AdminOverrideFact;
+}
+
+/** The field rows being deleted, and the matches deleted with them. */
+export interface AdminOverrideFieldRowDelete {
+  /** The rows' events: their tiers and prices are found by event and row. */
+  sportEventIds: readonly string[];
+  sportEventParticipantIds: readonly string[];
+  sportEventRoundMatchIds: readonly string[];
 }
 
 /**

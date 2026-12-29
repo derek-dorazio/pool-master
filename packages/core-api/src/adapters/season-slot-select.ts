@@ -67,6 +67,14 @@ export const ROUND_EVENT_SLOT_SELECT = {
   select: { seasonSlot: { select: { ...SEASON_SLOT_SELECT, sportLeagueSeasonCompetitionId: true } }, tiebreakerGame: { select: { sportEventRoundMatchId: true } } },
 } as const satisfies Prisma.SportEventSlotDefaultArgs;
 
+/** `ROUND_EVENT_SLOT_SELECT` with the slot definition's match format, which tells a FIELD round's match from a head-to-head one. */
+export const ROUND_EVENT_SLOT_WITH_FORMAT_SELECT = {
+  select: {
+    ...ROUND_EVENT_SLOT_SELECT.select,
+    seasonSlot: { select: { ...ROUND_EVENT_SLOT_SELECT.select.seasonSlot.select, definition: { select: { ...SEASON_SLOT_SELECT.definition.select, matchFormat: true } } } },
+  },
+} as const satisfies Prisma.SportEventSlotDefaultArgs;
+
 /** The slot a round is played in, as `SportEventRound.slot` and `SportEventRoundMatch.slot` carry it. */
 export function toRoundSlot(eventSlot: Prisma.SportEventSlotGetPayload<typeof ROUND_EVENT_SLOT_SELECT>): SportEventRoundSlot {
   const { id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing } = toSeasonSlot(eventSlot.seasonSlot);

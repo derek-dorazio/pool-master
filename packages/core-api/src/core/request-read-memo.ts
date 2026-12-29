@@ -276,8 +276,14 @@ export const ReadMemoKey = {
   sportLeague: 'sport-league:',
   sportLeagueSettings: 'sport-league:settings:',
   sportLeagueSyncProviders: 'sport-league:sync-providers:',
+  /** The kinds a league syncs, as its events read them (#3993), by the league. */
+  sportLeagueEventSyncs: 'sport-league:event-syncs:',
   sportLeagueName: 'sport-league:name:',
   sportLeagueReleaseSettings: 'sport-league:release-settings:',
+  /** A seed group with its names (#3993), by the group; a write of a Season's names forgets them. */
+  seedGroupNames: 'seed-group:names:',
+  /** A Season slot's play-in links (#3993), by the slot; every write of links forgets them. */
+  playInLinks: 'season-slot:play-in-links:',
   /** A platform lock profile (#3077): only a migration writes one, so nothing forgets it sooner. */
   platformLockProfile: 'platform-lock-profile:',
   /** A provider league as a sport league's mapping to it is read (#3994). */

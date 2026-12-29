@@ -94,7 +94,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
   const eventResults = testEventResults();
-  const service = calledVia(new SlotTiebreakerService({ years: OPEN_CHAMPIONSHIP_YEARS, eventResults, slots: read, games, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
+  const service = calledVia(new SlotTiebreakerService({ years: OPEN_CHAMPIONSHIP_YEARS, eventResults, slots: read, games, eventRows: { lockForWrite: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
   // The event's new results version and its board rebuild, from the results step after the write (#3113).
   const resultJobs = () => eventResults.jobs.flat().map((job) => job.type);
   return { service, saved, reads, locksAsked, pollsAsked, raise, notice, eventResults, resultJobs };

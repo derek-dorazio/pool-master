@@ -4,11 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, MatchStatus, ProviderCode, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SuccessResponseSchema } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { BALLDONTLIE_WEBHOOK_PAYLOADS as PAYLOADS, signedBalldontlieDelivery } from '../../support/balldontlie-webhooks';
-import { cleanupTestData, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, asWriteRoute } from '../helpers';
+import { cleanupTestData, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, asWriteRoute, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
@@ -58,7 +57,7 @@ async function linkedEvent(input: {
     update: {},
   });
   const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `League ${randomUUID()}` } });
-  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
     name: input.externalId,
@@ -72,7 +71,7 @@ async function linkedEvent(input: {
     await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   if (input.gameId !== undefined) {
-    await asWriteRoute(() => createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
+    await asWriteRoute(() => createRoundRows(getPrisma(), integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id } });
     // The round's FIELD match, the game the webhook names, as the field sync adds it.
     const game = await asWriteRoute(() => createFeedGame(getAppPrisma(), { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1 }));
@@ -147,7 +146,7 @@ describe('BALLDONTLIE webhook receiver', () => {
   it('records a golf tournament\'s notification on its current round\'s Game, the one in play, found through the event\'s provider mapping, and not on a round already played', async () => {
     const prisma = getPrisma();
     const tournament = await linkedEvent({ sport: Sport.GOLF, providerLeagueCode: 'pga', externalId: '1133' });
-    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), tournament, [
+    await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, tournament, [
       { roundNumber: 1, scheduledDate: new Date(tournament.startDate.getTime() - 86_400_000) },
       { roundNumber: 2, scheduledDate: tournament.startDate },
     ]));

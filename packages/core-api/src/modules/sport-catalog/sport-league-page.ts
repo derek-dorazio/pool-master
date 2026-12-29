@@ -8,11 +8,11 @@ import type { Clock } from '../../core/clock';
 import type {
   SportEventPageFacts,
   SportEventPlayerFieldRow,
-  SportEventRepository,
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
   SportLeaguePageRun,
+  SportEventContestReader,
 } from '@poolmaster/shared/db';
 import {
   isInField,
@@ -62,8 +62,8 @@ export interface SportLeaguePageServiceDeps {
   now: Clock;
   /** The document downloads a row whose sync takes loaded documents offers (#3283). */
   documentDownloads: Pick<ProviderDocumentScopes, 'downloadsOf'>;
-  /** Each covering event's contest count, from the event owner (#3409). */
-  sportEvents: Pick<SportEventRepository, 'countContests'>;
+  /** The contests on each covering event's slots, from the contests' owner (#3409). */
+  eventContests: Pick<SportEventContestReader, 'findContestIdsOnSlots'>;
   /** Each slot's and event's findings needing action, by the Findings count's rule (#3409). */
   findings: Pick<ProviderSyncFindingService, 'countNeedingActionBySubject'>;
   /** Where a covering event deleted between the Season list's reads is noted (#3409). */
@@ -140,10 +140,14 @@ export class SportLeaguePageService {
   async listSeasons(sportLeagueId: string): Promise<SportLeagueSeasonList | null> {
     const seasons = await this.deps.reader.readSeasons(sportLeagueId);
     if (seasons === null) return null;
-    const eventIds = [...new Set(seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId]))))))];
-    const [events, contestCounts, findings] = await Promise.all([
+    const slotIdsByEvent = new Map<string, string[]>();
+    for (const { id, sportEventId } of seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)))) {
+      if (sportEventId !== null) slotIdsByEvent.set(sportEventId, [...(slotIdsByEvent.get(sportEventId) ?? []), id]);
+    }
+    const eventIds = [...slotIdsByEvent.keys()];
+    const [events, contestIdsBySlot, findings] = await Promise.all([
       this.deps.reader.readSlotEvents(eventIds),
-      eventIds.length === 0 ? new Map<string, number>() : this.deps.sportEvents.countContests(eventIds),
+      this.deps.eventContests.findContestIdsOnSlots([...slotIdsByEvent.values()].flat()),
       this.deps.findings.countNeedingActionBySubject(sportLeagueId),
     ]);
     // An event deleted after the Seasons were read leaves its slots free in this answer.
@@ -153,7 +157,8 @@ export class SportLeaguePageService {
       seasons: orderSportLeagueSeasons(seasons),
       events: new Map(events.map((event) => [event.id, {
         ...event,
-        contestCount: contestCounts.get(event.id) ?? 0,
+        // A contest that covers several of the event's slots counts once.
+        contestCount: new Set((slotIdsByEvent.get(event.id) ?? []).flatMap((id) => contestIdsBySlot.get(id) ?? [])).size,
         openFindingCount: findings.bySportEvent.get(event.id) ?? 0,
       }])),
       openFindingsBySlot: findings.bySeasonSlot,

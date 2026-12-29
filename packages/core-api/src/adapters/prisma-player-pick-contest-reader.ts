@@ -47,4 +47,31 @@ export class PrismaPlayerPickContestReader implements PlayerPickContestReader {
     });
     return new Set(rows.map((row) => row.sportLeagueSeasonCompetitionSlotId));
   }
+
+  async findCompositesOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+    const bySlot = new Map<string, Set<string>>();
+    if (seasonSlotIds.length === 0) return bySlot;
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      where: {
+        // Through the Season slot, whose key gives the Season its foreign key's index leads on.
+        seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } },
+        contest: { status: { in: [...UNFINISHED_CONTEST_STATUSES] }, platformScoringProfileId: { not: null } },
+      },
+      select: { sportLeagueSeasonCompetitionSlotId: true, contest: { select: { platformScoringProfileId: true } } },
+    });
+    for (const { sportLeagueSeasonCompetitionSlotId, contest: { platformScoringProfileId } } of rows) {
+      if (platformScoringProfileId === null) continue;
+      bySlot.set(sportLeagueSeasonCompetitionSlotId, (bySlot.get(sportLeagueSeasonCompetitionSlotId) ?? new Set<string>()).add(platformScoringProfileId));
+    }
+    return bySlot;
+  }
+
+  async findCompositeScope(contestId: string): Promise<{ platformScoringProfileId: string; seasonSlotIds: string[] } | null> {
+    const contest = await this.prisma.contest.findUnique({
+      where: { id: contestId },
+      select: { platformScoringProfileId: true, seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+    });
+    if (contest === null || contest.platformScoringProfileId === null) return null;
+    return { platformScoringProfileId: contest.platformScoringProfileId, seasonSlotIds: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) };
+  }
 }

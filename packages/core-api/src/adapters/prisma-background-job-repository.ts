@@ -468,17 +468,8 @@ export async function insertBackgroundJobs(
   requests: readonly BackgroundJobRequest[],
 ): Promise<number> {
   if (requests.length === 0) return 0;
-  const { count } = await backgroundJobsInsert(db, requests);
+  const { count } = await db.backgroundJob.createMany({ data: requests.map(toCreateData), skipDuplicates: true });
   return count;
-}
-
-/**
- * The insert `insertBackgroundJobs` makes, unsent, for an adapter writing its change as a batch
- * transaction (`$transaction([...])`): appended to the batch, the jobs commit with the change.
- * Only for a non-empty `requests`.
- */
-export function backgroundJobsInsert(db: RepositoryClient | RepositoryTransactionClient, requests: readonly BackgroundJobRequest[]) {
-  return db.backgroundJob.createMany({ data: requests.map(toCreateData), skipDuplicates: true });
 }
 
 function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreateManyInput {

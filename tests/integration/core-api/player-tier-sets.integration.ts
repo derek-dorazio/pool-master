@@ -12,7 +12,6 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
-import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
@@ -251,7 +250,7 @@ describe('Player tier sets (#2030)', () => {
   it('gives a Clutch Card\'s pick room the event\'s player rows, which the field leaves out, and its first slot\'s player set to pick them from by tier', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 3 });
     await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
-    const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const fieldRows = integrationOwners().events.sportEventParticipants;
     const semifinalDefinition = await getPrisma().sportEventSlot.findUniqueOrThrow({
       where: { id: playoff.semifinalSlotId },
       select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } },
@@ -272,7 +271,7 @@ describe('Player tier sets (#2030)', () => {
   it('reads a Clutch Card\'s player rows for its leaderboard valued in the set of its first covered slot holding one, unvalued when none of its slots holds one, and the same players to score', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await calledVia(createPlayerTierSetService(integrationAdapters(), { ...integrationSettlementWiring(), domainEvents: testDomainEvents() }), viaJobUnit).buildDue(playoff.league.id, null);
-    const fieldRows = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const fieldRows = integrationOwners().events.sportEventParticipants;
     const event = { sportEventId: playoff.event.id, sportLeagueId: playoff.league.id, playsField: false };
     const finalSeasonSlotId = (await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playoff.finalSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
     const playerTierIds = new Set((await getPrisma().sportEventSlotTier.findMany({ where: { sportEventSlotId: playoff.semifinalSlotId, setKind: TierSetKind.PLAYER }, select: { id: true } })).map((tier) => tier.id));
@@ -342,7 +341,7 @@ describe('Player tier sets (#2030)', () => {
 describe('SportEventRepository.findPlayerSetDue (#4010)', () => {
   type Playoff = Awaited<ReturnType<typeof clutchPlayoff>>;
   const due = (playoff: Playoff, ratedAsOfSeasonSlotId: string | null, now = new Date()) =>
-    new PrismaSportEventRepository(getAppPrisma()).findPlayerSetDue(playoff.league.id, ratedAsOfSeasonSlotId, now);
+    integrationOwners().events.sportEvents.findPlayerSetDue(playoff.league.id, ratedAsOfSeasonSlotId, now);
 
   /** Another released event of the playoff's league, on one slot: the semifinal's definition, which the Clutch Card template lists, unless another kind is asked for. */
   async function otherEvent(playoff: Playoff, input: { slotKind?: 'SEMIFINAL' | 'QUARTERFINAL'; status?: SportEventStatus; daysAfterKickoff?: number } = {}) {

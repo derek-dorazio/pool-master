@@ -5,9 +5,10 @@
  */
 
 import { FIELD_MATCH_WHERE } from './season-slot-select';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
+import type { RepositoryClient } from '../core/repository-client';
 
-type Db = RepositoryClient | RepositoryTransactionClient;
+type Db = Pick<ClientFor<'events'>, 'sportEventRoundMatch'> | Pick<TransactionClientFor<'events'>, 'sportEventRoundMatch'> | Pick<RepositoryClient, 'sportEventRoundMatch'>;
 
 /**
  * The ids of the events' FIELD matches, in one statement. An event with none (every head-to-head

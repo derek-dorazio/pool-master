@@ -5,7 +5,7 @@ import { DomainEventType } from '../../../packages/core-api/src/modules/domain-e
 import { testDomainEvents } from '../../support/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type {
@@ -21,6 +21,7 @@ import { modulePorts } from '../../../packages/core-api/src/composition/services
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { z } from 'zod';
+import { playedSlotRowStub } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { timed } from '../../support/timed-starts';
 
@@ -89,7 +90,7 @@ function eventReads(rows: ReadonlyArray<Record<string, unknown>>) {
 function jobEventRead(rows: ReadonlyArray<Record<string, unknown>>, linked?: Record<string, unknown> | null) {
   return jest.fn(async (args: { where: { id: string } }) => {
     const row = linked !== undefined ? linked : rows.find((candidate) => candidate['id'] === args.where.id);
-    return row === null || row === undefined ? null : { slots: [], ...row };
+    return row === null || row === undefined ? null : { slots: [], sportLeagueId: 'league-event', sportLeagueSeasonId: 'season-1', ...row };
   });
 }
 
@@ -115,6 +116,9 @@ function fieldSyncPrisma(options: {
     // The field write gives the event a new results version (#3113).
     sportEvent: { update: jest.fn().mockResolvedValue({ id: 'sport-event-1' }), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUnique: jobEventRead([options.eventRow], options.linkedEvent) },
     sportEventProviderMapping: eventReads([options.eventRow]),
+    // No slot of the event is placed by the games a root admin confirmed (#2766), asked of the sport catalog (#3993).
+    sportLeagueCompetitionSlotProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
+    sportLeagueSeasonCompetitionSlotGameProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
     // The feed's Provider row, which the field's mappings are keyed to (#2040).
     provider: { findMany: jest.fn().mockResolvedValue([{ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }]) },
     sportLeagueParticipantProviderMapping: {
@@ -252,7 +256,7 @@ describe('IngestionPersistence', () => {
         id: 'sport-event-1',
         status,
         // A HEAD_TO_HEAD slot, so the event plays matches and a release locks its seeds (#2008).
-        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] }, placedGames: [] } }],
+        slots: [playedSlotRowStub()],
         sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
       },
       fieldRow: {
@@ -292,7 +296,7 @@ describe('IngestionPersistence', () => {
       linkedEvent: {
         id: 'sport-event-1',
         status: 'DRAFT',
-        slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] }, placedGames: [] } }],
+        slots: [playedSlotRowStub()],
         sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.BASKETBALL } } },
       },
       fieldRow: {
@@ -324,8 +328,8 @@ describe('IngestionPersistence', () => {
         externalId: 'golfer-01',
         eventRow: linkedRow(),
         linkedEvent: { id: 'sport-event-1', status: 'DRAFT', slots: [
-          { seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } },
-          { seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] }, placedGames: [] } },
+          playedSlotRowStub(),
+          playedSlotRowStub(),
         ], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
         fieldRow: null,
         createField,
@@ -345,7 +349,7 @@ describe('IngestionPersistence', () => {
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),
-        linkedEvent: { id: 'sport-event-1', status: 'DRAFT', slots: [{ seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'SEATS' }, providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } }], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.FOOTBALL } } } },
+        linkedEvent: { id: 'sport-event-1', status: 'DRAFT', slots: [playedSlotRowStub({ fieldSource: CompetitionFieldSource.SEATS })], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: Sport.FOOTBALL } } } },
         fieldRow: null,
         createField,
       });

@@ -3,12 +3,6 @@ import { expect } from '@jest/globals';
 import type { MatchStatusWrite } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, ContestType, HomeAway, MatchStatus, matchStatusMoveTo, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotWindowStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
-import {
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { asOwnerClient } from '../../support/prisma-double';
 import { moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus, updateGamesWhere, updateMatchesWhere, updateSideResultsWhere } from '../../../packages/core-api/src/adapters/match-status';
 import { moveSeasonSlotStatus, moveSlotWindowStatus, updateSeasonSlotsWhere, writeSlotWindow } from '../../../packages/core-api/src/adapters/season-slot-status';
@@ -24,7 +18,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, eachCallAsWriteRoute, holdingBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, asWriteRoute, viaJobUnit, integrationAdapters } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, eachCallAsWriteRoute, holdingBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, asWriteRoute, viaJobUnit, integrationAdapters, integrationOwners } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
@@ -66,7 +60,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
   const sportLeague = await prisma.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Status league ${randomUUID()}` },
   });
-  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, KICKOFF.getUTCFullYear()),
     name: 'Week 18',
@@ -75,13 +69,13 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
     autoLifecycleEnabled: true,
   }));
   if (options.testSlot === true) await linkTestSlot(prisma, event);
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: KICKOFF }]));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: KICKOFF }]));
   const teams = await Promise.all(Array.from({ length: games * 2 }, (_, index) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${index}`, participantType: 'TEAM' } })));
-  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  const field = integrationOwners().events.sportEventParticipants;
   await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
   const row = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
-  const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matches = integrationOwners().events.sportEventRoundMatches;
   const matchIds = Array.from({ length: games }, () => randomUUID());
   await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(matchIds.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
@@ -103,7 +97,7 @@ function service() {
     now: () => new Date(),
     slots: integrationAdapters().slotStatuses,
     slotPlays: integrationAdapters().slotPlays,
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     eventLifecycle: integrationEventLifecycle(),
     domainEvents: testDomainEvents(),
     findings: integrationSyncFindings(),
@@ -117,7 +111,7 @@ const slotRows = () => eachCallAsWriteRoute(integrationAdapters().slotStatuses, 
 
 /** Moves Matches as the feed's live statuses do; the tests derive the event's statuses by hand. */
 async function setMatches(statuses: readonly MatchStatusWrite[]) {
-  await new PrismaSportEventRoundMatchRepository(getAppPrisma()).applyStatuses(statuses, []);
+  await integrationOwners().events.sportEventRoundMatches.applyStatuses(statuses, []);
 }
 
 const seasonSlotStatus = async (id: string) => (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;

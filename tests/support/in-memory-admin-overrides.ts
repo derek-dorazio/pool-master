@@ -3,7 +3,7 @@
  * memory (#3286, #3287): what the field and tier services read standing and record entries through,
  * for unit tests of the hand writes and of the calculation that keeps them.
  */
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository, ScopeLocks, StandingTierPlacement } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository, StandingTierPlacement } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact as AdminOverrideFactValue,
   AdminOverrideLockScope as AdminOverrideLockScopeValue,
@@ -19,8 +19,9 @@ import {
 } from '@poolmaster/shared/domain';
 import { factAt } from './standing-overrides';
 
-type FieldRowOverrides = Pick<ScopeLocks, 'lock'> & Pick<
+type FieldRowOverrides = Pick<
   AdminOverrideRepository,
+  | 'lockScope'
   | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf' | 'standingTierPlacementsIn'
   | 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'
 >;
@@ -45,7 +46,7 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Each scope locked, in order: an entry takes its event's lock before it reads (#3501). */
   readonly locked: AdminOverrideScope[] = [];
 
-  async lock(scope: AdminOverrideScope): Promise<void> {
+  async lockScope(scope: AdminOverrideScope): Promise<void> {
     this.locked.push(scope);
   }
 

@@ -6,21 +6,19 @@
  * sees a result without the place it gives the competitor in the event.
  */
 
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { FieldGameRepository, FieldGameSideKey, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldRoundGameInSlot, FieldSideResult, FieldSideResultWritten, FieldStanding } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldGameSideKey, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldRoundGameInSlot, FieldSideResult, FieldSideResultWritten, FieldStanding, AdminOverrideSyncEffectWriter, BackgroundJobRepository, ProviderSyncFindingRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
-import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
 import { FIELD_MATCH_WHERE, UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
-import { resolveEventRoundNotScoredIn } from './prisma-provider-sync-finding-repository';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import { SLOT_PLAY_SELECT, SLOT_START_SELECT, slotPlayOf } from './event-season-select';
 
-type Tx = RepositoryTransactionClient;
+type Tx = TransactionClientFor<'events'>;
 
 /** A round's FIELD Match as a write needs it: its Game 1 and the sides already in it. */
 interface FieldMatch {
@@ -48,8 +46,18 @@ function toFieldRoundGame({ id, sportEventId, status, match }: Prisma.SportEvent
   return { sportEventId, roundNumber: match.sportEventRound.roundNumber, gameId: id, status };
 }
 
+/** The other owners' named writes a result write makes in its own unit of work. */
+export interface FieldGameRepositoryDeps {
+  /** The admin overrides owner's write of what a fed result does to the overrides it met. */
+  readonly overrideSyncEffects: AdminOverrideSyncEffectWriter;
+  /** The job queue owner's write of the jobs a result starts. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+  /** The provider data owner's close of a round's finding once the round is scored. */
+  readonly findings: Pick<ProviderSyncFindingRepository, 'resolveEventRoundNotScored'>;
+}
+
 export class PrismaFieldGameRepository implements FieldGameRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'events'>, private readonly deps: FieldGameRepositoryDeps) {}
 
   /** Remembered for the request (#2371): a round's upload reads them for its preview and again for its write. Every result write forgets them. */
   async findResults(sportEventId: string): Promise<FieldSideResult[]> {
@@ -222,13 +230,13 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished, apply.writtenAt);
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
-      if (apply.enterableFacts !== undefined) await applyAdminOverrideSyncEffects(tx, apply.enterableFacts.overrideEffects, apply.enterableFacts.at);
+      if (apply.enterableFacts !== undefined) await this.deps.overrideSyncEffects.applySyncEffects(apply.enterableFacts.overrideEffects, apply.enterableFacts.at);
       // A write that decides rounds (a score, a call-off) resolves the event's EVENT_ROUND_NOT_SCORED
       // findings whose slot it left with none undecided (#3523), in this transaction: past the
       // event's correction window nothing else does. A test event holds none (the check never
       // reads one), so its writes send no resolve.
-      if ((games.length > 0 || apply.cancelUnfinished) && !onTestEvent) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
-      await insertBackgroundJobs(tx, apply.jobs ?? []);
+      if ((games.length > 0 || apply.cancelUnfinished) && !onTestEvent) await this.deps.findings.resolveEventRoundNotScored(sportEventId, apply.writtenAt);
+      await this.deps.jobQueue.enqueueAll(apply.jobs ?? []);
       return { sideResults };
     }));
   }
@@ -254,9 +262,9 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
       sportEventSlotId: true,
       // The event's slots' test flags, read in the same statement, so isTestEvent decides the test
       // event as REAL_EVENT does on the raise side: a test event's writes resolve no finding.
-      sportEvent: { select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } } } },
+      sportEvent: { select: { slots: { select: { seasonSlot: SLOT_START_SELECT } } } },
       // What FIELD_MATCH_WHERE reads: a match is FIELD when its round's slot plays the FIELD format.
-      eventSlot: { select: { seasonSlot: { select: { definition: { select: { matchFormat: true } } } } } },
+      eventSlot: { select: { seasonSlot: SLOT_PLAY_SELECT } },
       matches: {
         orderBy: { matchNumber: 'asc' },
         select: { id: true, matchNumber: true, games: { where: { gameNumber: 1 }, select: { id: true, gameNumber: true } }, sides: { select: { id: true, sideNumber: true, sportEventParticipantId: true } } },
@@ -276,7 +284,7 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
   const toCreate: Array<{ round: (typeof eventRounds)[number]; game: FieldGameWrite; match: FieldMatch }> = [];
   const resolved = found.map(({ round, game }) => {
     // The round's first FIELD match by matchNumber is the one that holds its results.
-    const existing = round.eventSlot.seasonSlot.definition.matchFormat === MatchFormat.FIELD ? firstAndLastBy(round.matches, byMatchNumber)?.first : undefined;
+    const existing = slotPlayOf(round.eventSlot.seasonSlot).matchFormat === MatchFormat.FIELD ? firstAndLastBy(round.matches, byMatchNumber)?.first : undefined;
     if (!existing) {
       const match: FieldMatch = { id: randomUUID(), roundNumber: round.roundNumber, gameId: randomUUID(), sides: [] };
       toCreate.push({ round, game, match });

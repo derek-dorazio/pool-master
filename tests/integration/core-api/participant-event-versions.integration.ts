@@ -78,7 +78,7 @@ describe('A participant\'s new name moves the schedule version of every event sh
       const { golfer, scheduleVersions } = await golferInTwoFields();
       const before = await scheduleVersions();
       const jobsBefore = await getPrisma().backgroundJob.count();
-      const run = () => integrationJobUnitOfWork().run(() => viaJobHandler(() => raiseParticipantEventVersionsJobHandler({ sportEvents: integrationAdapters().sportEvents, locks: integrationAdapters().scopeLocks })({ participantIds: [golfer.id] })));
+      const run = () => integrationJobUnitOfWork().run(() => viaJobHandler(() => raiseParticipantEventVersionsJobHandler({ sportEvents: integrationAdapters().sportEvents, eventRows: integrationAdapters().sportEvents })({ participantIds: [golfer.id] })));
 
       const outcomes = [await run(), await run()];
 

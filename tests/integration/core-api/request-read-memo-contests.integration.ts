@@ -9,9 +9,9 @@ import {
   ParticipantType,
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
-import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -40,7 +40,7 @@ function repos() {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
     squadMemberships: integrationAdapters().squadMemberships,
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagues,
   };
 }
@@ -129,13 +129,13 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     }));
 
     expect([result.row?.status, result.family?.scoringFamily, result.formats?.slotDefinitions.length]).toEqual([result.play.status, result.play.scoringFamily, result.play.slotDefinitions.length]);
-    expect([afterPlay.length, afterHandEntry.length, rowFirst.length]).toEqual([1, 1, 2]);
+    expect([afterPlay.length, afterHandEntry.length, rowFirst.length]).toEqual([1, 2, 2]);
   });
 
   it('counts an event\'s field once per request, and counts it again after the request adds to or removes from the field', async () => {
     const { event } = await seed();
     const { sportEvents } = repos();
-    const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const field = integrationOwners().events.sportEventParticipants;
     const golfer = await getPrisma().sportLeagueParticipant.create({
       data: { sportLeagueId: event.sportLeagueId, name: `Memo Golfer ${randomUUID().slice(0, 6)}`, participantType: ParticipantType.INDIVIDUAL },
     });

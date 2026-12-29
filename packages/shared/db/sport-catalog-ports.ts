@@ -1105,12 +1105,6 @@ export interface SportEventRepository {
    */
   findFeedScope(sportEventId: string, providerCode: ProviderCode, kind: ProviderSyncKind): Promise<ProviderEventScope | null>;
   /**
-   * The games a root admin confirmed on the event's Season slots through the league mapping the
-   * event is linked to at the provider (#2349), each with its slot, in one read: a game the feed names no place for is in its slot's round (#2442). Empty
-   * for an event the provider does not sync, or one with no confirmed game.
-   */
-  findPlacedGames(sportEventId: string, providerCode: ProviderCode): Promise<ReadonlyArray<{ seasonSlotId: string; providerGameId: string }>>;
-  /**
    * The league's event slots due a player tier set now (`duePlayerSetSlots`), given the Season slot
    * its players' ratings are as of (null before one completes): the slot right after it, and any
    * released event's first slot still without a set. For the player tier set build alone. One
@@ -1159,6 +1153,16 @@ export interface SportEventRepository {
    */
   edit(id: string, edit: SportEventEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<void>;
   /**
+   * Takes these events' rows, in id order in one statement, in the caller's unit of work (#3113,
+   * #3555): the first step of any write of an event's results, field, Games or tiers, before it
+   * reads what it decides on, so two writers of one event take turns. An event already held by the
+   * unit costs no statement; one that is gone takes nothing. With no unit of work open it throws.
+   * Its place in the one lock order is `architecture-rules.md` §5.
+   * Called by: every service that writes an event's rows, and the score and box score syncs.
+   * Don't use for: the lock of a root admin's entry on a fact (`AdminOverrideEntries.lockFor`).
+   */
+  lockForWrite(sportEventIds: readonly string[]): Promise<void>;
+  /**
    * The one write of a sport event's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to`, in one guarded write, so of two callers making the same
    * change at once exactly one wins (#1159). Answers the ids this call moved. The move is a
@@ -1170,12 +1174,6 @@ export interface SportEventRepository {
    * (#3895), in the same transaction. Refuses nothing: the caller guards contests.
    */
   delete(id: string, jobs: readonly BackgroundJobRequest[]): Promise<void>;
-  /**
-   * Removes a test slot (#2075) in one transaction: its event (`sportEventId`, null when it has
-   * none) as `delete` does, and the slot. No participant is touched: a participant is the sport
-   * league's, whatever loaded it (#3871). A synced slot is never removed.
-   */
-  deleteTestSlot(seasonSlotId: string, sportEventId: string | null): Promise<void>;
   /**
    * Event participants per event, for each id asked about (0 where none).
    * Don't use for: the release checks, which count only a slot set's active rows with no tier or
@@ -1275,13 +1273,6 @@ export interface SportEventRepository {
    */
   findEmptyTierNumbers(sportEventSlotId: string): Promise<number[]>;
   /**
-   * What only a release's ready checks read of one event (#1823), each a count: the active contest
-   * setups its sport league offers, and its seats and seed groups still to fill.
-   * Called by: `SportEventService`, for a draft's ready checks.
-   * Don't use for: its rounds, which its own read counts (`findWithRoundCounts`).
-   */
-  findReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
-  /**
    * The automatic release sweep's candidates (#1823): DRAFT events with a slot starting after
    * `now` and by `horizon` (#2049), each with its next slot's start, of an active sport league whose event sync names a provider and whose automatic
    * release is on, each with what the sweep needs to judge its own window.
@@ -1295,8 +1286,6 @@ export interface SportEventRepository {
   recordAutoReleaseCheck(sportEventId: string, check: AutoReleaseCheck | null): Promise<void>;
   /** The event's latest automatic release check (#1847), or null before its first. */
   findAutoReleaseCheck(sportEventId: string): Promise<AutoReleaseCheck | null>;
-  /** Contests run on each event, for each id asked about (0 where none). */
-  countContests(sportEventIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * Every DRAFT event whose latest automatic release check held it (#1847), with its shown name
    * and the checks it failed. One read, and one more for the weeks of those with no name of
@@ -1651,7 +1640,8 @@ export interface SportEventParticipantRepository {
   /**
    * An event's field with everything a field screen shows of a row, in seed order, unseeded last
    * (#1163): the root admin's field tab, and a roster leaderboard's shown event. Each row's valuation
-   * is its event's tier-set slot's (#2044).
+   * is in the set of the event slot `sportEventSlotId`, the event's tier-set slot, which the caller
+   * asks `EventSetSlotReader.findContestSetSlots` for (#2044); none for an event with no such slot.
    *
    * Don't use for: the field valued for one slot (use `findSlotField`); scoring (use
    * `findScoringFields`); which teams are in the event (use `findFieldTeams`, or `findBracketTeams`
@@ -1660,7 +1650,7 @@ export interface SportEventParticipantRepository {
    * players of a player-pick contest (use `findPlayerFieldForEvent`); the rows and seeds alone (use
    * `findBySportEvent`).
    */
-  findFieldForEvent(event: FieldReadEvent): Promise<SportEventParticipantView[]>;
+  findFieldForEvent(event: FieldReadEvent, sportEventSlotId: string | undefined): Promise<SportEventParticipantView[]>;
   /**
    * An event's field as the pick page of one slot shows it (#2044): the whole row, valued in the set
    * of the slot the event plays in `seasonSlotId`, in seed order, unseeded last. A row has no
@@ -1686,13 +1676,14 @@ export interface SportEventParticipantRepository {
   /**
    * `findFieldForEvent` for several events in the same few statements (#1315), each event's
    * participants flagged against its own sport league: in the order of `events`, then in seed order.
-   * For the shown events of leaderboards built for many contests at once.
+   * For the shown events of leaderboards built for many contests at once. `sportEventSlotIds` names
+   * each event's tier-set slot by the event's id, as `findFieldForEvent` takes one.
    *
    * Don't use for: one event (use `findFieldForEvent`); events scored but not shown (use
    * `findScoringFields`); any event's games or scores; the rows and seeds alone (use
    * `findBySportEvents`).
    */
-  findFieldsForEvents(events: readonly FieldReadEvent[]): Promise<SportEventParticipantView[]>;
+  findFieldsForEvents(events: readonly FieldReadEvent[], sportEventSlotIds: ReadonlyMap<string, string>): Promise<SportEventParticipantView[]>;
   /**
    * The events' fields as scoring reads them, in the same few statements however many events: in the
    * order of `events`, then in seed order, unseeded last. For settling a roster contest, and for its
@@ -1754,12 +1745,12 @@ export interface SportEventParticipantRepository {
   findFieldTeams(sportEventId: string): Promise<FieldTeam[] | null>;
   /**
    * One field row of the event with everything a field screen shows of it, or null when the event has
-   * no such row: what a write to that row answers with.
+   * no such row: what a write to that row answers with. Valued as `findFieldForEvent` values a row.
    *
    * Don't use for: the whole field (use `findFieldForEvent`), or the row's own columns alone (use
    * `findById`).
    */
-  findFieldRow(event: FieldReadEvent, sportEventParticipantId: string): Promise<SportEventParticipantView | null>;
+  findFieldRow(event: FieldReadEvent, sportEventParticipantId: string, sportEventSlotId: string | undefined): Promise<SportEventParticipantView | null>;
   /**
    * The named rows of an event's pick sheet, as a pick change checks them (#3973): of `ids`, each
    * that is a row of the event's set of `setKind` (a team row for a FIELD set, a player row for a
@@ -1809,10 +1800,6 @@ export interface SportEventParticipantRepository {
    * holds (`rowsHeldByOverrides`, #3499): only closed overrides go with a row it drops.
    */
   deleteMany(ids: readonly string[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
-  /** Contest-entry picks made of this field row. */
-  countPicks(id: string): Promise<number>;
-  /** Which of these field rows a contest entry has picked, in one read. */
-  findPicked(ids: readonly string[]): Promise<string[]>;
   /**
    * Every row of the event, team and player rows alike, with its status and the team row a player
    * row points at (#2025), in one read: what an event's player rows are written against.
@@ -2565,6 +2552,49 @@ export interface SportEventContestReader {
    * Don't use for: only whether a contest covers a slot (`findSlotsUnderContest`).
    */
   findSlotsOfContestsCovering(seasonSlotIds: readonly string[]): Promise<Array<{ contestId: string; seasonSlotIds: string[] }>>;
+  /**
+   * How many contests of any status cover a slot the event is played in, each once. One count.
+   * Called by: the event's and the test slot's deletes, which refuse while there is one; the event's
+   * admin summary; the consequence of a slot's start or a week's poll entered by hand.
+   * Don't use for: contests of some statuses (`ContestRepository.countOnEvent`), or every slot of a
+   * league (`findContestIdsOnSlots`).
+   */
+  countAllOnEvent(sportEventId: string): Promise<number>;
+  /**
+   * The contests of any status covering each of these Season slots, by their ids; a slot under none
+   * is left out. One read; none for no slots.
+   * Called by: `SportLeaguePageService.listSeasons`, which counts each event's contests once however
+   * many of its slots one covers.
+   * Don't use for: one event (`countAllOnEvent`), or only open and live contests (`findSlotsUnderContest`).
+   */
+  findContestIdsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
+  /**
+   * How many picks of contest entries name this field row. One count.
+   * Called by: `SportEventParticipantService`, which keeps a picked row from being removed.
+   * Don't use for: several rows (`findPickedRowIds`).
+   */
+  countPicksOfRow(sportEventParticipantId: string): Promise<number>;
+  /**
+   * Which of these field rows a contest entry has picked. One read; none for no rows.
+   * Called by: `SportEventParticipantService`, for the rows its seats would drop.
+   * Don't use for: what each entry picked (`ContestEntryPickRepository`).
+   */
+  findPickedRowIds(sportEventParticipantIds: readonly string[]): Promise<string[]>;
+  /**
+   * The active setups a commissioner could make a contest on an event of the league from: how many,
+   * and how many of those pick from a tier set or under a price cap over one of its slots (these
+   * slot definitions). One read, a few dozen setups at most (#1825).
+   * Returns: `EventSetupCounts`, whole.
+   * Called by: `EventReleaseFactsReader`.
+   * Don't use for: which contest types a league offers (`ContestConfigTemplateRepository`).
+   */
+  countSetups(at: { sportLeagueId: string; slotDefinitionIds: readonly string[] }): Promise<EventSetupCounts>;
+}
+
+/** The active setups an event could have a contest from (`SportEventReleaseFacts`). */
+export interface EventSetupCounts {
+  contestSetupCount: number;
+  rosterSetupCount: number;
 }
 
 // --- Seasons (#2003) -----------------------------------------------------------------
@@ -2871,12 +2901,27 @@ export interface SportLeagueSeasonRepository {
    */
   findSeasonNames(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
+   * Takes the Season's row, in the caller's unit of work (#3005): the first step of a unit that
+   * writes its slots or events, as an admin's entry of a slot's start or the schedule state does
+   * (their facts' scope). With no unit of work open it throws.
+   * Called by: `LeagueEventsSync`, for each of its writes.
+   * Don't use for: the lock of a root admin's entry on a fact (`AdminOverrideEntries.lockFor`).
+   */
+  lockForWrite(sportLeagueSeasonId: string): Promise<void>;
+  /**
    * Adds a labelled test slot of a definition to a Season (#2004), copying the definition's series
    * format and pairing, in the Season's phase for the definition's phase. Says why when it adds
    * none: the definition is not one of the league's, the Season lacks its phase, or the Season
    * already has a test slot of that label on that definition.
    */
   createTestSlot(input: TestSeasonSlotCreate): Promise<TestSlotCreateResult>;
+  /**
+   * Deletes a labelled test slot (#2075); a slot the sync keeps, or one that is gone, is left as it
+   * is. An event on it must be deleted before it, in the same unit of work.
+   * Called by: `SportLeagueService.deleteTestSlot`.
+   * Don't use for: the event on the slot (`SportEventRepository.delete`).
+   */
+  deleteTestSlot(seasonSlotId: string): Promise<void>;
   /**
    * The sport catalog's facts of a Season's slots as its events sync reads them (#2005): each with
    * its definition and competition, the teams of its conference, its dates and window, and at this

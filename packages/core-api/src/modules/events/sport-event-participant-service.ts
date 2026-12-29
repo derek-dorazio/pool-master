@@ -29,10 +29,10 @@ import type {
   SportEventSlotParticipantValuationRepository,
   SportEventRepository,
   SportEventSlotTierRepository,
-  ScopeLocks,
   SportEventWithMatchFormats,
+  SportEventContestReader,
 } from '@poolmaster/shared/db';
-import type { EventSetSlotReads } from './event-set-slot-reader';
+import { OWN_TEAM_SET, type EventSetSlotReads } from './event-set-slot-reader';
 import type { EventGamesReads } from './event-games-reader';
 import {
   AdminOverrideFact,
@@ -53,7 +53,6 @@ import {
   TierSetKind,
   onlyOne,
   unheldFactsWriteOf,
-  AdminOverrideLockScope,
   type AdminFactSource,
   type StandingAdminOverride,
   ContestStatus,
@@ -143,6 +142,8 @@ export interface SportEventParticipantServiceDeps {
   /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
   entries: Pick<AdminOverrideEntries, 'record' | 'recordMany' | 'lockFor'>;
   field: SportEventParticipantRepository;
+  /** The picks on a field row, which keep it on the field. */
+  eventContests: Pick<SportEventContestReader, 'countPicksOfRow' | 'findPickedRowIds'>;
   participants: SportLeagueParticipantRepository;
   /** The event's games, which say which field rows are seated in its bracket. */
   eventGames: Pick<EventGamesReads, 'seatedFieldRows'>;
@@ -151,14 +152,14 @@ export interface SportEventParticipantServiceDeps {
    * tiers and valuations, read when a save moves a participant into another tier.
    */
   tiers: Pick<SportEventSlotTierRepository, 'findByKeys'>;
-  setSlots: Pick<EventSetSlotReads, 'findTierSlots'>;
+  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findTierSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findLastPlaces' | 'findOfRows' | 'findIdsOfRows'>;
   /** The contests on an event whose boards a field row's status move changes, for its consequence (#3300). */
   contests: Pick<ContestRepository, 'countOnEvent'>;
   /** The new results version of an event a field write changes, with what follows it (#3113). */
   derivations: Pick<EventDerivations, 'afterResults'>;
   /** The event's row, taken before a field write's first write (#3113). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** What follows a field row changing, written with the change (#3895): an event page's offer reads the field. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /**
@@ -206,7 +207,13 @@ export class SportEventParticipantService {
    * matches (use `bracketTeams`), a slot's pick page (use `slotField`), or any score (use `EventFieldReader.scoringField`).
    */
   async adminField(sportEventId: string): Promise<SportEventParticipantView[]> {
-    return this.deps.field.findFieldForEvent(fieldReadEventOf(await this.requireEvent(sportEventId)));
+    const event = fieldReadEventOf(await this.requireEvent(sportEventId));
+    return this.deps.field.findFieldForEvent(event, await this.tierSetSlotOf(sportEventId));
+  }
+
+  /** The event slot whose set the event's field is valued in, undefined where it covers no slot. */
+  private async tierSetSlotOf(sportEventId: string): Promise<string | undefined> {
+    return (await this.deps.setSlots.findContestSetSlots([sportEventId], OWN_TEAM_SET)).get(sportEventId)?.id;
   }
 
   /**
@@ -254,7 +261,7 @@ export class SportEventParticipantService {
    */
   async getEventParticipant(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantView> {
     const event = await this.requireEvent(sportEventId);
-    const row = await this.deps.field.findFieldRow(fieldReadEventOf(event), sportEventParticipantId);
+    const row = await this.deps.field.findFieldRow(fieldReadEventOf(event), sportEventParticipantId, await this.tierSetSlotOf(sportEventId));
     if (!row) {
       throw new SportEventError(
         `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`,
@@ -635,7 +642,7 @@ export class SportEventParticipantService {
         404,
       );
     }
-    const picks = await this.deps.field.countPicks(sportEventParticipantId);
+    const picks = await this.deps.eventContests.countPicksOfRow(sportEventParticipantId);
     if (picks > 0) {
       throw new SportEventError(
         `Field row ${sportEventParticipantId} has ${picks} contest entry pick(s) and cannot be removed — withdraw it instead.`,
@@ -710,7 +717,7 @@ export class SportEventParticipantService {
 
   /** Which of these field rows something holds: a contest entry's pick, or a side of one of the event's matches. */
   private async heldRows(sportEventId: string, ids: readonly string[]): Promise<Set<string>> {
-    const [picked, seated] = await Promise.all([this.deps.field.findPicked(ids), this.deps.eventGames.seatedFieldRows(sportEventId, ids)]);
+    const [picked, seated] = await Promise.all([this.deps.eventContests.findPickedRowIds(ids), this.deps.eventGames.seatedFieldRows(sportEventId, ids)]);
     return new Set([...picked, ...seated]);
   }
 
@@ -733,7 +740,7 @@ export class SportEventParticipantService {
   }
 
   private async lockEvent(sportEventId: string): Promise<void> {
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
   }
 
   /** A field write changed what the event's boards read (#3113): a new results version, with what follows it. */

@@ -39,7 +39,7 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
   // Each step in order: the event's lock and each read of the runner's side, so a test can see the lock comes first.
   const steps: string[] = [];
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : ''}`); },
+    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : ''}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => standing,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.RACE_RESULT) }); },
     closeByAdmin: async (_id: string, _close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => true,
@@ -58,7 +58,7 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
       findResults: async () => { steps.push('read sides'); return sides; },
     },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });

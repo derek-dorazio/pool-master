@@ -3,10 +3,8 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { ParticipantType, ProviderCode, ProviderSyncKind, SlotProviderMatchType, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
-import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { FED_FACTS } from '../../support/fed-facts';
-import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOwners, sportIdOf } from '../helpers';
+import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOwners, sportIdOf } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { reg } from '../../support/provider-places';
@@ -61,13 +59,13 @@ async function leagueWithDefinitions() {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const sportLeagueSeasonId = await seasonOf(league.id);
   // One event its events provider names by an id of its own, and one of a Season slate, read by its Season's id (#2338).
-  const events = new PrismaSportEventRepository(getAppPrisma());
+  const events = integrationOwners().events.sportEvents;
   const event = await createSportEventRow(events, { sportLeagueId: league.id, sportLeagueSeasonId, name: 'The Open', startDate: new Date('2027-07-15T00:00:00.000Z'), autoLifecycleEnabled: true });
   await prisma.sportEventProviderMapping.create({ data: { sportEventId: event.id, providerId: provider.id, sportLeagueProviderMappingId, externalId: `open-${randomUUID().slice(0, 8)}` } });
   const slateEvent = await createSportEventRow(events, { sportLeagueId: league.id, sportLeagueSeasonId, name: 'Week 1', startDate: new Date('2027-07-22T00:00:00.000Z'), autoLifecycleEnabled: true });
   const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
   // A Game of the own event, and two players: one the events provider fed, one a document of POOLMASTER made under its own id.
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportEventSlotId: true } });
   const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
@@ -198,6 +196,20 @@ describe('the ids of a league\'s events, participants, Games and Seasons at a pr
     expect(await participantProviderMappings.findWithoutIdAtProviders(made.league.id, [])).toEqual([]);
   });
 
+  it('PrismaSportLeagueParticipantProviderMappingRepository.findFeedIdsAt answers the participants\' ids at the provider asked, leaving out one with no id there and one not asked, in one statement, and none for no participants', async () => {
+    const [made, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
+    const { participantProviderMappings } = integrationAdapters();
+    const { externalId } = await getPrisma().sportLeagueParticipantProviderMapping.findFirstOrThrow({ where: { participantId: made.fedPlayer.id, provider: { code: ProviderCode.BALLDONTLIE } }, select: { externalId: true } });
+
+    const found = await recordStatements(() => participantProviderMappings.findFeedIdsAt(ProviderCode.BALLDONTLIE, [made.fedPlayer.id, made.documentPlayer.id, made.fedPlayer.id]));
+    const none = await recordStatements(() => participantProviderMappings.findFeedIdsAt(ProviderCode.BALLDONTLIE, []));
+
+    expect(found.result).toEqual([{ participantId: made.fedPlayer.id, sportLeagueId: made.league.id, externalId }]);
+    expect(found.result.map((row) => row.participantId)).not.toContain(other.fedPlayer.id);
+    expect(found.statements).toHaveLength(1);
+    expect(none).toMatchObject({ result: [], statements: [] });
+  });
+
   it('PrismaSportLeagueRepository.findMappingIdsSyncing answers the mappings to the provider league that a league\'s sync of the kind reads, and none for one only mapped to it or a provider league no league syncs from', async () => {
     const prisma = getPrisma();
     const [made, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
@@ -263,10 +275,10 @@ describe('the ids of a league\'s events, participants, Games and Seasons at a pr
     const prisma = getPrisma();
     const made = await leagueWithDefinitions();
     // A test event its events provider names, with a Game holding the id a document's load wrote at the provider naming our keys.
-    const testEvent = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), { sportLeagueId: made.league.id, sportLeagueSeasonId: made.sportLeagueSeasonId, name: 'Test Open', startDate: new Date('2027-08-05T00:00:00.000Z'), autoLifecycleEnabled: true });
+    const testEvent = await createSportEventRow(integrationOwners().events.sportEvents, { sportLeagueId: made.league.id, sportLeagueSeasonId: made.sportLeagueSeasonId, name: 'Test Open', startDate: new Date('2027-08-05T00:00:00.000Z'), autoLifecycleEnabled: true });
     await linkTestSlot(prisma, testEvent);
     await prisma.sportEventProviderMapping.create({ data: { sportEventId: testEvent.id, providerId: made.balldontlieRowId, sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, externalId: `test-${randomUUID().slice(0, 8)}` } });
-    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]));
+    await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: testEvent.id }, select: { id: true, sportEventSlotId: true } });
     const match = await createMatchRow(prisma, { sportEventId: testEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
     const testGame = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
@@ -326,7 +338,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
     expect(leagueIds.filter((id) => syncing.has(id))).toEqual([naming.league.id]);
   });
 
-  it('PrismaProviderDefinitionMappingRepository.findPlacedByWindow and isPlacedByConfirmedGames answer for the mapping asked alone, each by its own kind of placement, and read nothing for no definitions', async () => {
+  it('PrismaProviderDefinitionMappingRepository.findPlacedByWindow and isPlacedByConfirmedGames answer for the mapping asked alone, and findPlacedByConfirmedGames for its provider, each by its own kind of placement, and read nothing for no definitions', async () => {
     const prisma = getPrisma();
     const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
     const asked = { mapping: mine.sportLeagueProviderMappingId, slot: mine.slot.id };
@@ -346,6 +358,15 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
     await prisma.sportLeagueCompetitionSlotProviderMapping.delete({ where: { id: byWindow.id } });
     await place('REST_OF_PHASE');
     await expect(answers()).resolves.toEqual([[], true, [], false]);
+    const { sportLeagueProviderMapping } = await prisma.sportLeagueCompetitionSlotProviderMapping.findFirstOrThrow({
+      where: { sportLeagueProviderMappingId: asked.mapping, sportLeagueCompetitionSlotId: asked.slot, matchType: 'REST_OF_PHASE' },
+      select: { sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } },
+    });
+    const { code } = sportLeagueProviderMapping.providerLeague.provider;
+    const elsewhere = code === ProviderCode.BALLDONTLIE ? ProviderCode.TEST_DATA : ProviderCode.BALLDONTLIE;
+    await expect(repository().findPlacedByConfirmedGames([asked.slot, other.slot.id], code)).resolves.toEqual(new Set([asked.slot]));
+    await expect(repository().findPlacedByConfirmedGames([asked.slot], elsewhere)).resolves.toEqual(new Set());
+    expect((await recordStatements(() => repository().findPlacedByConfirmedGames([], code))).statements).toHaveLength(0);
 
     expect((await recordStatements(() => repository().findPlacedByWindow(asked.mapping, []))).statements).toHaveLength(0);
   });
@@ -508,7 +529,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const gameOne = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: made.game.id }, select: { sportEventRoundMatchId: true, sportEventSlotId: true } });
       const added = randomUUID();
 
-      await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).applySync({
+      await integrationOwners().events.sportEventRoundMatchGames.applySync({
         enterableFacts: FED_FACTS, providerCode: 'BALLDONTLIE', sportEventId: made.event.id,
         created: [{ id: added, sportEventId: made.event.id, sportEventRoundMatchId: gameOne.sportEventRoundMatchId, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null }],
         mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
@@ -544,7 +565,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const gameOne = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: made.game.id }, select: { sportEventRoundMatchId: true, sportEventSlotId: true } });
       const added = randomUUID();
 
-      await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).applySync({
+      await integrationOwners().events.sportEventRoundMatchGames.applySync({
         enterableFacts: FED_FACTS, providerCode: null, sportEventId: made.event.id,
         created: [{ id: added, sportEventId: made.event.id, sportEventRoundMatchId: gameOne.sportEventRoundMatchId, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null }],
         mapped: [], moved: [], rescheduled: [], scores: [], periods: [],

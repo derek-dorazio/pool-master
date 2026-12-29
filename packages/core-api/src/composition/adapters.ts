@@ -5,23 +5,9 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  FieldGameRepository,
-  GamePlayerScoreRepository,
-  ScopeLocks,
-  SportEventParticipantRepository,
-  SportEventRepository,
-  SportEventRoundMatchGameRepository,
-  SlotResultsBatchRepository,
-  SportEventRoundMatchRepository,
-  SportEventRoundRepository,
 } from '@poolmaster/shared/db';
 import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
-import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
-import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
-import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
-import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportEventParticipantRepository } from '../adapters/prisma-sport-catalog-repositories';
 import { RowLocks } from '../adapters/row-locks';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -40,29 +26,10 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
   const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
-  const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
-  const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
-  const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(prisma);
-  const sportEventRoundMatches: SportEventRoundMatchRepository = new PrismaSportEventRoundMatchRepository(prisma);
-  const slotResultsBatch: SlotResultsBatchRepository = new PrismaSlotResultsBatchRepository(prisma);
-  const sportEventRoundMatchGames: SportEventRoundMatchGameRepository = new PrismaSportEventRoundMatchGameRepository(prisma);
-  const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(prisma);
-  const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
-  // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
-  const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
   return {
     contests,
     contestConfigurations,
     contestConfigTemplates,
-    gamePlayerScores,
-    sportEvents,
-    sportEventRounds,
-    sportEventRoundMatches,
-    slotResultsBatch,
-    sportEventRoundMatchGames,
-    sportEventParticipants,
-    fieldGames,
-    scopeLocks,
   };
 }
 

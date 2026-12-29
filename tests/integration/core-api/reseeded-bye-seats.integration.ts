@@ -2,13 +2,6 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
-import {
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchGameRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -64,7 +57,7 @@ async function nflPlayoff() {
   const externalId = `nfl-2026-postseason-${randomUUID().slice(0, 6)}`;
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2026);
   await prisma.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, sportLeagueProviderMappingId, providerSeasonId: '2026' } });
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId,
     providerRef: { providerCode: SYNCED_PROVIDER_CODE, externalId },
@@ -89,7 +82,7 @@ async function nflPlayoff() {
     if (slot === undefined) throw new Error('fixture: a round without its Season slot');
     return slot;
   });
-  await asWriteRoute(() => new PrismaSportEventRoundRepository(getAppPrisma()).createMany(slots.map((slot, index) => ({ sportEventId: event.id, seasonSlotId: slot.id, roundNumber: index + 1, scheduledDate: KICKOFF }))));
+  await asWriteRoute(() => integrationOwners().events.sportEventRounds.createMany(slots.map((slot, index) => ({ sportEventId: event.id, seasonSlotId: slot.id, roundNumber: index + 1, scheduledDate: KICKOFF }))));
   const [wildCard, divisional] = slots;
   const competitionId = wildCard.definition.sportLeagueCompetitionId;
 
@@ -136,7 +129,7 @@ async function nflPlayoff() {
     games: [{ providerGameId: `${code}-${String(home)}`, gameNumber: 1 }], teams: { homeExternalId: team(code, home), awayExternalId: team(code, away) }, scheduledAt: timed(KICKOFF),
   })));
   // Read again, with the slots it plays and their match format.
-  const loaded = (await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([event.id])).at(0);
+  const loaded = (await integrationOwners().events.sportEvents.findContestEvents([event.id])).at(0);
   if (loaded === undefined) throw new Error('fixture: the event is gone');
   return { event: loaded, externalId, rowOf, wildCardGames };
 }
@@ -218,14 +211,14 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
   function contestReader() {
     const prisma = getAppPrisma();
     return createContestSportEventReader({
-      sportEvents: new PrismaSportEventRepository(prisma),
-      field: new PrismaSportEventParticipantRepository(prisma),
+      sportEvents: integrationOwners(prisma).events.sportEvents,
+      field: integrationOwners(prisma).events.sportEventParticipants,
       tiers: integrationAdapters(prisma).sportEventSlotTiers,
       setSlots: integrationAdapters(prisma).eventSetSlots,
       valuations: integrationAdapters(prisma).sportEventSlotParticipantValuations,
       playerSets: integrationOwners(prisma).events.playerTierSets,
-      eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
-      rounds: new PrismaSportEventRoundRepository(prisma),
+      eventGames: new EventGamesReader({ matches: integrationOwners(prisma).events.sportEventRoundMatches, games: integrationOwners(prisma).events.sportEventRoundMatchGames }),
+      rounds: integrationOwners(prisma).events.sportEventRounds,
       seats: integrationAdapters(prisma).eventBracketSeats,
     });
   }

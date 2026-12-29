@@ -9,6 +9,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { EventSetSlotReads } from '../events/event-set-slot-reader';
 import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
@@ -59,6 +60,7 @@ import type { GamePickReads } from '../contest-entry-picks/game-picks';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface NotificationPorts {
+  readonly eventSetSlots: EventSetSlotReads;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntries: ContestEntryRepository;
   readonly entriesWithSquads: EntryWithSquadReads;
@@ -243,7 +245,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(ports: Pick<NotificationPorts, 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: JobRequests;
   readConfig: () => EmailConfig;

@@ -6,29 +6,27 @@ import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, GameSideStatus, SportEventParticipantStatus, MatchStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import type { SportEventParticipantListResponse, SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import type { FieldReadEvent } from '@poolmaster/shared/db';
-import {
-  PrismaFieldGameRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { countingQueries, RequestQueryUsage, runWithQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { enterGolfRound } from '../golf-rounds';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
-import { asWriteRoute,
+import {
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   getApp,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationAdapters, integrationPlayerFieldRows,
+  integrationAdapters,
+  integrationPlayerFieldRows,
   integrationSyncFindings,
   integrationEventDerivations,
   viaRootAdminWriteRoute,
   integrationTiers,
+  integrationOwners,
+  ownSetSlotIds,
 } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, expectCountsWithin } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -182,7 +180,7 @@ describe('An event\'s field', () => {
     const { event, ana, bea, cal } = await golfEvent();
     const fields = integrationAdapters().sportEventParticipants;
     const asked = { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true };
-    const whole = await fields.findFieldForEvent(asked);
+    const whole = await fields.findFieldForEvent(asked, (await ownSetSlotIds([event.id])).get(event.id));
 
     const { result: scored, statements } = await recordStatements(() => fields.findScoringFields([asked]));
     const { result: progress, statements: progressStatements } = await recordStatements(() => fields.findRoundProgress(asked));
@@ -314,16 +312,16 @@ describe('An event\'s field, for every scoring family', () => {
   // The field's readers ask who is in it, at what price and how they stand. Its games are the event's,
   // read by the reads of games; each row once carried its team's games, a megabyte for a bracket of 68 (#3985).
   it.each<[string, (event: FieldReadEvent, rowId: string) => Promise<unknown>]>([
-    ['the whole field', (event) => integrationAdapters().sportEventParticipants.findFieldForEvent(event)],
+    ['the whole field', (event) => integrationAdapters().sportEventParticipants.findFieldForEvent(event, undefined)],
     ['its player rows', (event) => integrationAdapters().sportEventParticipants.findPlayerFieldForEvent(event, [])],
-    ['several events\' fields', (event) => integrationAdapters().sportEventParticipants.findFieldsForEvents([event])],
+    ['several events\' fields', (event) => integrationAdapters().sportEventParticipants.findFieldsForEvents([event], new Map())],
     ['a slot\'s field', (event) => integrationAdapters().sportEventParticipants.findSlotField(event, randomUUID())],
     ['the rows to score', (event) => integrationAdapters().sportEventParticipants.findScoringFields([event])],
     ['the players to score', (event) => integrationAdapters().sportEventParticipants.findScoringPlayers(event.sportEventId)],
     ['how far it has played', (event) => integrationAdapters().sportEventParticipants.findRoundProgress(event)],
     ['its bracket\'s teams', (event) => integrationAdapters().sportEventParticipants.findBracketTeams([event.sportEventId])],
     ['its teams\' names', (event) => integrationAdapters().sportEventParticipants.findFieldTeams(event.sportEventId)],
-    ['one field row', (event, rowId) => integrationAdapters().sportEventParticipants.findFieldRow(event, rowId)],
+    ['one field row', (event, rowId) => integrationAdapters().sportEventParticipants.findFieldRow(event, rowId, undefined)],
   ])('loads no game when a head-to-head event\'s field is read: %s', async (_read, readField) => {
     const prisma = getPrisma();
     const { event, field: [duke, unc] } = await eventWithField(Sport.BASKETBALL, ['Duke', 'UNC']);
@@ -340,8 +338,8 @@ describe('An event\'s field, for every scoring family', () => {
   it('gives a runner its race result on the race\'s FIELD Game once one is entered, and none to a runner without one, as the event\'s race read gives them', async () => {
     const prisma = getPrisma();
     const { event, field: [winner, scratched, unplaced] } = await eventWithField(Sport.HORSE_RACING, ['Secretariat', 'Sham', 'Twice A Prince']);
-    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
-    const fieldGames = new PrismaFieldGameRepository(getAppPrisma());
+    await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
+    const fieldGames = integrationOwners().events.fieldGames;
     const raced = { score: null, scoreToPar: null, periodsCompleted: null };
     await fieldGames.applyResults(event.id, { standingsBefore: await fieldGames.findStandings(event.id),
       writtenAt: new Date(),
@@ -415,7 +413,7 @@ describe('Within one request (#2371)', () => {
 
   it('reads an event\'s field rows once, however many readers ask, and afresh after a field row write in it', async () => {
     const { event, bea } = await golfEvent();
-    const field = new PrismaSportEventParticipantRepository(appClientOver(countingQueries(getPrisma())));
+    const field = integrationOwners(appClientOver(countingQueries(getPrisma()))).events.sportEventParticipants;
 
     const seen = await inRequest(async (usage) => {
       const first = await field.findBySportEvent(event.id);
@@ -434,7 +432,7 @@ describe('Within one request (#2371)', () => {
 
   it('reads an event\'s field results once, and afresh after a result write in it', async () => {
     const { event, bea } = await golfEvent();
-    const fieldGames = new PrismaFieldGameRepository(appClientOver(countingQueries(getPrisma())));
+    const fieldGames = integrationOwners(appClientOver(countingQueries(getPrisma()))).events.fieldGames;
 
     const seen = await inRequest(async (usage) => {
       const first = await fieldGames.findResults(event.id);

@@ -1,8 +1,8 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
-import { PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest, integrationOwners } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -138,7 +138,7 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     const fedSide = await prisma.sportEventRoundMatchSide.findUniqueOrThrow({ where: { id: fedSideId }, select: { sportEventRoundMatchId: true, sideNumber: true } });
-    await new PrismaSportEventRoundMatchRepository(getAppPrisma()).placeSides([{ id: fedSide.sportEventRoundMatchId, sides: [{ sideNumber: fedSide.sideNumber, sportEventParticipantId: fixture.playInTeams[0].rowId }] }], new Date());
+    await integrationOwners().events.sportEventRoundMatches.placeSides([{ id: fedSide.sportEventRoundMatchId, sides: [{ sideNumber: fedSide.sideNumber, sportEventParticipantId: fixture.playInTeams[0].rowId }] }], new Date());
     await prisma.leagueMembership.create({ data: { leagueId, userId: owner.user.id } });
     await prisma.squadMembership.create({ data: { leagueId, squadId, userId: owner.user.id } });
     // Every contest is made with its configuration (#2014): the seeded bracket contest type's.

@@ -68,6 +68,15 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     return new Map((await this.findEveryTeamFeedId(participantIds, sportLeagueProviderMappingId)).map((row) => [row.participantId, row.externalId]));
   }
 
+  async findFeedIdsAt(providerCode: ProviderCode, participantIds: readonly string[]): Promise<Array<{ participantId: string; sportLeagueId: string; externalId: string }>> {
+    if (participantIds.length === 0) return [];
+    return this.prisma.sportLeagueParticipantProviderMapping.findMany({
+      where: { provider: { code: providerCode }, participantId: { in: [...new Set(participantIds)] } },
+      select: { participantId: true, sportLeagueId: true, externalId: true },
+      orderBy: { externalId: 'asc' },
+    });
+  }
+
   async findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>> {
     if (participantIds.length === 0) return [];
     return this.prisma.sportLeagueParticipantProviderMapping.findMany({

@@ -11,6 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
+import type { EventSetSlotReads } from '../events/event-set-slot-reader';
 import { createEventFieldReader, createEventGamesReader, createGameResultsReader } from '../events/wiring';
 import type { EventGamesReader } from '../events/event-games-reader';
 import type { GameResultsReader } from '../events/game-results-reader';
@@ -33,7 +34,6 @@ import type {
   FieldGameRepository,
   ContestRepository,
   ContestSquaresRepository,
-  GamePlayerScoreRepository,
   GamePlayerStatRepository,
   ProviderSettingsRepository,
   SportLeagueRepository,
@@ -50,12 +50,14 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
+import type { CompositeTotalsReads } from '../player-scores/composite-totals-reader';
 import type { EntryWithSquadReads } from '../contest-entries';
 import type { GamePickReads } from '../contest-entry-picks/game-picks';
 import type { RosterPickReads } from '../contest-entry-picks/roster-picks';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface ContestPorts {
+  readonly eventSetSlots: EventSetSlotReads;
   readonly eventBracketSeats: EventBracketSeatsReads;
   /** Whether a contest's championship year takes no change any more (#4017): asked by its Re-settle. */
   readonly championshipYears: ChampionshipYearFrozenRead;
@@ -70,7 +72,7 @@ export interface ContestPorts {
   readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
   readonly fieldGames: FieldGameRepository;
   readonly contests: ContestRepository;
-  readonly gamePlayerScores: GamePlayerScoreRepository;
+  readonly compositeTotals: CompositeTotalsReads;
   readonly gamePlayerStats: GamePlayerStatRepository;
   readonly providerSettings: ProviderSettingsRepository;
   readonly sportLeagues: SportLeagueRepository;
@@ -94,7 +96,7 @@ export interface ContestPorts {
 
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, all through the events owner's two games readers (#4052). */
 function createContestLeaderboardReadDeps(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'fieldGames' | 'gamePlayerScores' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
+  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'contestConfigurations' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'fieldGames' | 'compositeTotals' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
 ): BracketStandingsReadDeps & {
   eventField: LeaderboardFieldReads;
   eventGames: EventGamesReader;
@@ -106,7 +108,7 @@ function createContestLeaderboardReadDeps(
 } {
   return {
     eventField: createEventFieldReader(ports),
-    compositeTotals: ports.gamePlayerScores,
+    compositeTotals: ports.compositeTotals,
     fieldGames: ports.fieldGames,
     configurations: ports.contestConfigurations,
     picks: ports.rosterPicks,
@@ -126,7 +128,7 @@ const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 const contestStatusCacheTtlMs = readContestStatusCacheTtlMs(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'contestEntries' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'contestConfigurations' | 'contestEntries' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'compositeTotals' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -170,7 +172,7 @@ export function createContestService(
 
 /** One entry's row opened on its contest's leaderboard (#4096), off the boards the one contest service keeps. */
 export function createContestEntryStandingService(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
+  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'contestConfigurations' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'compositeTotals' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
   logger: FastifyBaseLogger,
   options: { boards: Pick<ContestService, 'keptBoardOf'>; tiers: Pick<SportEventTierService, 'pickValuesOfRows'> },
 ): ContestEntryStandingService {
@@ -193,7 +195,7 @@ export function createContestEntryStandingService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'gamePlayerStats' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squares' | 'providerSettings' | 'sportLeagues'>,
+  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'compositeTotals' | 'gamePlayerStats' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squares' | 'providerSettings' | 'sportLeagues'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */

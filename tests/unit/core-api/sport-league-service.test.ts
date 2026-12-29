@@ -20,6 +20,7 @@ import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { toStrandedClutchCards } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { sportLeagueReadsOf, type SportLeagueReads, type WholeSportLeague } from '../../support/sport-league-reads';
+import { expectDefined } from '../../support/expect-defined';
 
 const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
 
@@ -113,6 +114,8 @@ function buildService(overrides: {
   seasons?: Partial<Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'findTestSlotFacts'>>;
   /** The event on the league's test slot; none unless a test says so. */
   eventOnSlot?: string;
+  /** How many contests are on that event; none unless a test says so. */
+  contestsOnEvent?: number;
   allowsTestData?: boolean;
   platformTierProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
@@ -153,7 +156,8 @@ function buildService(overrides: {
     eventPages: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.eventPageCount ?? 0) },
     cups: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.cupCount ?? 0) },
     definitionMappings: { namesPosition: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false) },
-    seasons: { createTestSlot: jest.fn(), findTestSlotFacts: jest.fn().mockResolvedValue(null), ...overrides.seasons },
+    sportEventContests: { countAllOnEvent: jest.fn().mockResolvedValue(overrides.contestsOnEvent ?? 0) },
+    seasons: { createTestSlot: jest.fn(), deleteTestSlot: jest.fn().mockResolvedValue(undefined), findTestSlotFacts: jest.fn().mockResolvedValue(null), ...overrides.seasons },
     slotPlays: { findEventIdOnSlot: jest.fn().mockResolvedValue(overrides.eventOnSlot ?? null) },
     providers: overrides.providers ?? registeredProviders({}),
     platformTierProfiles: {
@@ -1018,17 +1022,18 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
 describe('SportLeagueService — removing a test slot (#2075)', () => {
   const TEST_SLOT = { sportLeagueId: 'sl-pga', isTestData: true };
 
-  it('removes the slot with its event in one repository write', async () => {
+  it('removes the slot\'s event and then the slot, each by its owner', async () => {
     const { service, deps } = buildService({
       seasons: { findTestSlotFacts: jest.fn().mockResolvedValue(TEST_SLOT) },
       eventOnSlot: 'event-1',
-      sportEvents: { countContests: jest.fn().mockResolvedValue(new Map([['event-1', 0]])), deleteTestSlot: jest.fn().mockResolvedValue(undefined) },
+      contestsOnEvent: 0,
     });
 
     await service.deleteTestSlot('sl-pga', 'slot-1');
 
-    expect(deps.sportEvents.deleteTestSlot).toHaveBeenCalledWith('slot-1', 'event-1');
-    expect(deps.sportEvents.delete).not.toHaveBeenCalled();
+    expect(deps.sportEvents.delete).toHaveBeenCalledWith('event-1', []);
+    expect(deps.seasons.deleteTestSlot).toHaveBeenCalledWith('slot-1');
+    expect(jest.mocked(deps.sportEvents.delete).mock.invocationCallOrder[0]).toBeLessThan(expectDefined(jest.mocked(deps.seasons.deleteTestSlot).mock.invocationCallOrder[0]));
   });
 
   it('removes a free test slot, with no event to remove', async () => {
@@ -1036,15 +1041,16 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
 
     await service.deleteTestSlot('sl-pga', 'slot-1');
 
-    expect(deps.sportEvents.deleteTestSlot).toHaveBeenCalledWith('slot-1', null);
-    expect(deps.sportEvents.countContests).not.toHaveBeenCalled();
+    expect(deps.seasons.deleteTestSlot).toHaveBeenCalledWith('slot-1');
+    expect(deps.sportEvents.delete).not.toHaveBeenCalled();
+    expect(deps.sportEventContests.countAllOnEvent).not.toHaveBeenCalled();
   });
 
   it('refuses a slot the sync keeps with 422 SEASON_SLOT_NOT_TEST, removing nothing', async () => {
     const { service, deps } = buildService({ seasons: { findTestSlotFacts: jest.fn().mockResolvedValue({ ...TEST_SLOT, isTestData: false }) } });
 
     await expect(service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_TEST', statusCode: 422 });
-    expect(deps.sportEvents.deleteTestSlot).not.toHaveBeenCalled();
+    expect(deps.seasons.deleteTestSlot).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown slot, and another league\'s, with 404 SEASON_SLOT_NOT_FOUND', async () => {
@@ -1053,17 +1059,17 @@ describe('SportLeagueService — removing a test slot (#2075)', () => {
 
     await expect(unknown.service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
     await expect(elsewhere.service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    expect(elsewhere.deps.sportEvents.deleteTestSlot).not.toHaveBeenCalled();
+    expect(elsewhere.deps.seasons.deleteTestSlot).not.toHaveBeenCalled();
   });
 
   it('refuses while a contest still covers the slot\'s event with 409 EVENT_HAS_CONTESTS, removing nothing', async () => {
     const { service, deps } = buildService({
       seasons: { findTestSlotFacts: jest.fn().mockResolvedValue(TEST_SLOT) },
       eventOnSlot: 'event-1',
-      sportEvents: { countContests: jest.fn().mockResolvedValue(new Map([['event-1', 2]])) },
+      contestsOnEvent: 2,
     });
 
     await expect(service.deleteTestSlot('sl-pga', 'slot-1')).rejects.toMatchObject({ code: 'EVENT_HAS_CONTESTS', statusCode: 409 });
-    expect(deps.sportEvents.deleteTestSlot).not.toHaveBeenCalled();
+    expect(deps.seasons.deleteTestSlot).not.toHaveBeenCalled();
   });
 });

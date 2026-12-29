@@ -21,7 +21,10 @@
  * that stopped mid-run leaves its run IN_PROGRESS; the next try marks it FAILED as interrupted.
  */
 
-import { providerRowOf, type ProviderCode, type ProviderRowRef,
+import {
+  providerRowOf,
+  type ProviderCode,
+  type ProviderRowRef,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
@@ -40,10 +43,13 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   type SportLeagueProviderMapping,
   findingSubjectOfPlace,
   samePlace,
-  type ProviderPlace, type ProviderTimedStart, type SeasonScheduleState, AdminOverrideLockScope } from '@poolmaster/shared/domain';
+  type ProviderPlace,
+  type ProviderTimedStart,
+  type SeasonScheduleState,
+} from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { SportLeagueSeasonRepository, ScopeLocks, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -102,7 +108,7 @@ export interface LeagueEventsSyncOptions {
    * The Season's lock, the first a Season's events unit takes (#3005, architecture-rules §5):
    * before its slots, its events and its schedule state, whichever of them the write reaches.
    */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  seasonRows: Pick<SportLeagueSeasonRepository, 'lockForWrite'>;
   /** Whether a Season's championship year takes no change any more (#4017): read by each unit that writes the Season, before it writes. */
   years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted' | 'timedStartCodesOf'>;
@@ -463,7 +469,7 @@ export class LeagueEventsSync {
    * holds it before an event, so the sync never holds an event while it waits for the Season.
    */
   private lockSeason(sportLeagueSeasonId: string): Promise<void> {
-    return this.options.scopeLocks.lock({ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId });
+    return this.options.seasonRows.lockForWrite(sportLeagueSeasonId);
   }
 
   /**

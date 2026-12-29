@@ -11,9 +11,8 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, EventSlotState, SeasonSlotStatusState, ScopeLocks, SlotPlayReader, SlotPlayWriter, SlotStatusRepository, SportEventRepository, SportEventPlay } from '@poolmaster/shared/db';
+import type { ContestRepository, EventSlotState, SeasonSlotStatusState, SlotPlayReader, SlotPlayWriter, SlotStatusRepository, SportEventRepository, SportEventPlay } from '@poolmaster/shared/db';
 import {
-  AdminOverrideLockScope,
   adminSlotStatusMoves,
   CONTEST_GOES_LIVE_FROM,
   CONTEST_SETTLES_FROM,
@@ -55,7 +54,7 @@ export interface AdminSlotStatusServiceDeps {
   /** A slot no event plays has no event to derive through (#2644): its competition follows here, in the request's unit of work. */
   competitions: Pick<SeasonCompetitionStatusService, 'refreshCompetition'>;
   /** The event's row lock, taken before the slot is read and written: an event before its slots, as the lock refresh takes them (#3080). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -108,7 +107,7 @@ export class AdminSlotStatusService {
     // The event's row first, then its slot's: the lock refresh (a job, or another request's
     // derivation) holds the event while it writes the slot's lock, so taking them the other way
     // round deadlocks against it.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const eventSlot = await this.eventSlot(sportEventId, seasonSlotId);
     await requireYearOpen(this.deps.years, { sportEventId });
     const { event, slots, slot } = eventSlot;

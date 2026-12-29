@@ -17,7 +17,7 @@ function setup() {
   store.addToField(open.id, store.addParticipant(sport.id, 'Cy').id, { seedNumber: 1 });
   const sportEvents = store.sportEventRepo();
   const field = store.fieldRepo();
-  return { masters, open, sportEvents, field, reader: new EventFieldReader({ sportEvents, field }) };
+  return { masters, open, sportEvents, field, reader: new EventFieldReader({ sportEvents, field, setSlots: store.setSlots() }) };
 }
 
 const names = (rows: ReadonlyArray<{ participant: { name: string } }>) => rows.map((row) => row.participant.name);

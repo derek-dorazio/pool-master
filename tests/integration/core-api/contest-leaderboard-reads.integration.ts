@@ -4,7 +4,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import {
@@ -22,8 +22,7 @@ import {
   integrationSyncFindings, integrationAdapters, integrationTiers,
   integrationEventDerivations,
   viaRootAdminWriteRoute,
-  viaScoreSyncUnit,
-} from '../helpers';
+  viaScoreSyncUnit, integrationOwners } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { enterGolfRound } from '../golf-rounds';
 import { recordStatements, statementCounts, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
@@ -773,7 +772,7 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
       const before = await poll(contest.id, viewerHeaders);
       const etag = String(before.headers.etag);
 
-      await asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).moveStatus([live.event.id], move));
+      await asWriteRoute(() => integrationOwners().events.sportEvents.moveStatus([live.event.id], move));
       let after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
       for (let attempt = 0; attempt < 100 && after.statusCode === 304; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 50));

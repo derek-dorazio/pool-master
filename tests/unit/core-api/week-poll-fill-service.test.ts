@@ -8,7 +8,6 @@ import {
   SeasonSlotStatus,
   StartPrecision,
   type AdminOverrideKey,
-  type AdminOverrideLockScope,
   type AdminOverrideScope,
   type AdminOverrideSeasonSlotLocation,
   type FactSource,
@@ -61,7 +60,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
   const locked: AdminOverrideScope[] = [];
   const standingFill = (): StandingAdminOverride => standingOverrideOn(SLOT_ID, { id: 'fill-1', kind: AdminOverrideKind.FILL, subjectId: SLOT_ID, ...factAt(AdminOverrideFact.WEEK_POLL, { seasonSlotId: SLOT_ID }) });
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { locked.push(scope); },
+    lockScope: async (scope: AdminOverrideScope) => { locked.push(scope); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing ? standingFill() : null),
     open: async (opening: { subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }) => { opened.push({ subject: opening.subject, kind: opening.kind, note: opening.note }); return { ...standingFill(), id: 'opened' }; },
     closeByAdmin: async () => { throw new Error('A poll entry closes no override'); },
@@ -70,7 +69,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
   };
   const leagueTeams = new Set(Array.from({ length: teams }, (_unused, index) => `team-${String(index + 1)}`));
   const derivations = recordingDerivations();
-  const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
+  const countContests = jest.fn(async (_sportEventId: string) => contests);
   const service = calledVia(new WeekPollFillService({
     years: OPEN_CHAMPIONSHIP_YEARS,
     seasons: { findSlotStartFacts: async () => (slot === null ? [] : [slot]) },
@@ -92,10 +91,10 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
       // The league's teams are team-1 to team-<teams>; any other is another league's.
       findIdsInLeague: async (sportLeagueId: string, ids: readonly string[]) => new Set(ids.filter((id) => sportLeagueId === LEAGUE_ID && leagueTeams.has(id))),
     },
-    sportEvents: { countContests },
+    eventContests: { countAllOnEvent: countContests },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
-    scopeLocks: { lockEach: async (kind: AdminOverrideLockScope, ids: readonly string[]) => { steps.push(`lock ${kind} ${ids.join(',')}`); } },
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
+    eventRows: { lockForWrite: async (ids) => { steps.push(`lock event ${ids.join(',')}`); } },
     findings: { resolveOfSeasonSlot: async (finding: { kind: ProviderSyncFindingKind; seasonSlotId: string }) => { resolved.push(finding); return 1; } },
     derivations,
     now: () => NOW,
@@ -202,7 +201,7 @@ describe('WeekPollFillService', () => {
   it('clears a removed fill only after taking the week\'s event lock, then its ranked contests\' locks, and reading the week again under them', async () => {
     const holding = fill({ stored: pollOf([1, 2, 3]) });
     await holding.service.writeByAdmin(WHERE, null);
-    expect(holding.steps).toEqual([`lock SPORT_EVENT ${EVENT_ID}`, `lock ranked contests of ${SEASON_ID}/${SLOT_ID}`, `read past removal at ${NOW.toISOString()}`, 'clear']);
+    expect(holding.steps).toEqual([`lock event ${EVENT_ID}`, `lock ranked contests of ${SEASON_ID}/${SLOT_ID}`, `read past removal at ${NOW.toISOString()}`, 'clear']);
   });
 
   it('refuses a removed fill\'s clear with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, keeping the poll, when an entry or a lock came on the week before its locks were taken', async () => {

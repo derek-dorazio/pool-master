@@ -325,15 +325,6 @@ export class RowLocks {
   }
 
   /**
-   * Several Seasons' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportLeagueSeason`
-   * takes one (#3555): the scope lock of many Seasons at once.
-   */
-  async sportLeagueSeasonsAtOnce(sportLeagueSeasonIds: readonly string[]): Promise<void> {
-    if (sportLeagueSeasonIds.length === 0) return;
-    await this.held().$queryRaw`SELECT id FROM "sport_league_seasons" WHERE id = ANY(${[...sportLeagueSeasonIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
-  }
-
-  /**
    * The sport league's row, `FOR SHARE`: a player-pick contest being created reads the league's
    * Clutch Card offer under it (#3520), so a profile edit waits until the contest is in. Two creates
    * share it. Taken before the league's row the contest's plan cap locks (`architecture-rules.md` §5).
