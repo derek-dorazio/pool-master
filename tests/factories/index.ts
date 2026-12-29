@@ -393,6 +393,8 @@ export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEn
 export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardResponse> = {}): ContestLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    contestStatus: ContestStatus.ACTIVE,
+    events: [{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T11:40:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
     sportEventId: 'event-1',
     sport: Sport.GOLF,
     ...sportPlay(Sport.GOLF),
@@ -413,17 +415,17 @@ export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardRes
 
 /** A bracket contest's leaderboard before any entry submits. */
 export function buildBracketLeaderboard(overrides: Partial<BracketLeaderboardResponse> = {}): BracketLeaderboardResponse {
-  return { contestId: 'contest-1', sportEventId: 'event-1', eventCancelled: false, gameCount: 0, finalTotalPoints: null, entries: [], ...overrides };
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, sportEventId: 'event-1', eventCancelled: false, gameCount: 0, finalTotalPoints: null, entries: [], ...overrides };
 }
 
 /** A straight-up pick'em contest's leaderboard with no weeks and no entries. */
 export function buildPickEmLeaderboard(overrides: Partial<PickEmLeaderboardResponse> = {}): PickEmLeaderboardResponse {
-  return { contestId: 'contest-1', currentWeekId: null, currentWeekLive: false, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], currentWeekGames: [], ...overrides };
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, currentWeekId: null, currentWeekLive: false, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], currentWeekGames: [], ...overrides };
 }
 
 /** A survivor contest's leaderboard with no weeks and no entries. */
 export function buildSurvivorLeaderboard(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
-  return { contestId: 'contest-1', rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, currentWeekId: null, currentWeekLive: false, weeks: [], entries: [], ...overrides };
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, currentWeekId: null, currentWeekLive: false, weeks: [], entries: [], ...overrides };
 }
 
 /** A league's squad (shown as a team): active, with the first team icon. */
@@ -461,8 +463,8 @@ export function buildCup(overrides: Partial<Cup> = {}): Cup {
   return {
     id: nextId(),
     leagueId: 'league-1',
-    championshipYear: 2026,
     sportLeagueId: 'sport-league-1',
+    sportLeagueSeasonId: 'season-1',
     cupDefinitionId: 'cup-definition-1',
     status: CupStatus.OPEN,
     crownedAt: null,
@@ -475,6 +477,7 @@ export function buildCup(overrides: Partial<Cup> = {}): Cup {
 export function buildCupContest(overrides: Partial<OpenCupContest> = {}): OpenCupContest {
   return {
     id: nextId(),
+    sportLeagueSeasonId: 'season-1',
     name: 'Masters Pool',
     status: ContestStatus.COMPLETED,
     contestType: ContestType.TIERED,

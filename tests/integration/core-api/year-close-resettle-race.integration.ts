@@ -10,16 +10,14 @@
  * A holder on its own connection fixes which comes first.
  */
 import { ChampionshipYearStatus, matchPlaceOf } from '@poolmaster/shared/domain';
-import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-league-championship-year-repository';
-import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { beginClosingYearOf } from '../../support/championship-years';
-import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { calledVia } from '../../support/in-memory-background-jobs';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
+import { championshipYearCloser } from '../closed-league-years';
 import { holdTransaction, waitUntilBlockedThrough } from '../contest-lock';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
 import { correctResult, seasonPlayed } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
@@ -30,15 +28,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 /** The CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job's close, as the job runs it. */
-const closer = () => calledVia(new ChampionshipYearCloseService({
-  years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
-  leagues: integrationAdapters().leagues,
-  pointsProfiles: integrationAdapters().pointsProfiles,
-  championshipProfiles: integrationAdapters().championshipProfiles,
-  cupContests: integrationAdapters().championships,
-  domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
-  now: () => new Date(),
-}), viaJobUnit);
+const closer = () => championshipYearCloser(() => new Date());
 
 /**
  * A settled contest of two teams, the first ahead by week 1's first game, which has since been
@@ -108,6 +98,28 @@ describe('A league\'s close of its championship year and a Re-settle of one of i
     await expect(resettled).resolves.toEqual({ changedCount: 0, result: { yearClosed: true } });
     expect(await contest.finishes()).toEqual(before);
     expect(await contest.closed()).toEqual(before);
+  });
+});
+
+describe('A league\'s close of its championship year and a change of its scoring and championship name, at the same moment (#3998)', () => {
+  it('closes the year on the profile and the name it read, the change waiting for the close and then standing for the league alone, so the frozen ids and the frozen points never disagree', async () => {
+    const contest = await correctedContest();
+    await beginClosingYearOf(getPrisma(), contest.event.id);
+    const { cupName } = await getPrisma().league.findUniqueOrThrow({ where: { id: contest.key.leagueId }, select: { cupName: true } });
+    // The close has scored the finishes and stops at its first write, holding the league.
+    const holder = holdTransaction(getPrisma(), async (tx) => { await tx.$executeRaw`LOCK TABLE "league_championship_years" IN EXCLUSIVE MODE`; });
+    const holderPid = await holder.ready;
+    const closed = closer().closeJobYear(contest.key);
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 1);
+
+    const changed = getPrisma().league.update({ where: { id: contest.key.leagueId }, data: { cupName: 'Renamed Cup', platformPointsProfileId: TOP_TEN_PROFILE.id }, select: { cupName: true } }).then((league) => league.cupName);
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
+    await holder.release();
+
+    await expect(closed).resolves.toEqual({ changedCount: 1 });
+    await expect(changed).resolves.toBe('Renamed Cup');
+    await expect(getPrisma().leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: contest.key }, select: { cupName: true, platformPointsProfileId: true } }))
+      .resolves.toEqual({ cupName, platformPointsProfileId: STANDARD_PROFILE.id });
   });
 });
 

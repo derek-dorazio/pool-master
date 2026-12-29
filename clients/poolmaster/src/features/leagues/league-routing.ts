@@ -40,6 +40,22 @@ export function buildLeagueHistoryPath(leagueCode: string) {
   return `/league/${leagueCode}/history`;
 }
 
+/** A team's history over every year (#4122), beside All years. */
+export function buildLeagueTeamAllTimePath(leagueCode: string, teamId: string) {
+  return `${buildLeagueHistoryPath(leagueCode)}/teams/${teamId}`;
+}
+
+/** The Teams tab of a championship year (#4122), which opens the viewer's own team. */
+export function buildLeagueTeamYearIndexPath(leagueCode: string, year: number) {
+  return `${buildLeagueChampionshipsPath(leagueCode, year)}/teams`;
+}
+
+/** A team's championship year (#4122), or with a place the contests it finished there. */
+export function buildLeagueTeamYearPath(leagueCode: string, year: number, teamId: string, place: number | null = null) {
+  const path = `${buildLeagueTeamYearIndexPath(leagueCode, year)}/${teamId}`;
+  return place === null ? path : `${path}?place=${place}`;
+}
+
 /** Championships (#841, #863): the year's page, which lands on its current tab. */
 export function buildLeagueChampionshipsPath(leagueCode: string, year?: number) {
   return year === undefined ? `/league/${leagueCode}/championships` : `/league/${leagueCode}/championships/${year}`;

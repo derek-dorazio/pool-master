@@ -4,15 +4,21 @@
  * web names a year from the API and never the clock.
  */
 
-import type { ChampionshipYearRepository, LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
+import type { ChampionshipSeasonReader, ClosedYearReader, ContestYearReader } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, currentChampionshipYear } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
+import type { SettleSeasons } from './settle-seasons';
 
 export interface ChampionshipCalendarServiceDeps {
-  years: Pick<LeagueChampionshipYearRepository, 'readCalendarInput' | 'readCurrentYearInput'>;
+  /** The years the league has closed. */
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers'>;
+  /** The years its contests are in, and what they hold open. */
+  contestYears: Pick<ContestYearReader, 'findOpenYearSeasons' | 'findUnfinished' | 'findOpenYearStatuses'>;
+  /** The slots that hold an open year, and the sport leagues' current years. */
+  seasons: Pick<ChampionshipSeasonReader, 'findLastUnfinishedSlots' | 'findCurrentYears'>;
   /** Each open year's Seasons and slots, for its settle date (`championshipYearSettlesAt`). */
-  settleSeasons: Pick<ChampionshipYearRepository, 'readSettleSeasons'>;
+  settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
   /** Only decides which drafts can never open, as the year close does. */
   now: Clock;
   logger?: Pick<FastifyBaseLogger, 'debug'>;
@@ -54,7 +60,18 @@ export class ChampionshipCalendarService {
    * Don't use for: the league's other years, or whether a year is closed (`getCalendar`).
    */
   async getCurrentYear(leagueId: string): Promise<number | null> {
-    const currentYear = currentChampionshipYear(await this.deps.years.readCurrentYearInput(leagueId, this.now()));
+    // The closed years first, as `readCalendar` reads them.
+    const closedYears = await this.deps.closedYears.findYearNumbers(leagueId);
+    const [open, currentSeasonYears] = await Promise.all([
+      this.deps.contestYears.findOpenYearStatuses(leagueId, closedYears, this.now()),
+      this.deps.seasons.findCurrentYears(),
+    ]);
+    const currentYear = currentChampionshipYear({
+      openContestYears: [...new Set(open.map((row) => row.championshipYear))],
+      liveContestYears: open.filter((row) => row.status === ContestStatus.ACTIVE).map((row) => row.championshipYear),
+      closedYears,
+      currentSeasonYears,
+    });
     this.deps.logger?.debug({ action: 'championship.currentYear', data: { leagueId, currentYear } }, 'Read a league\'s current championship year');
     return currentYear;
   }
@@ -65,7 +82,7 @@ export class ChampionshipCalendarService {
    * Don't use for: a page that only names the current year (`getCurrentYear`).
    */
   async getCalendar(leagueId: string): Promise<ChampionshipCalendarView> {
-    const calendar = championshipCalendar(await this.deps.years.readCalendarInput(leagueId, this.now()));
+    const calendar = await this.readCalendar(leagueId);
     // One read for every open year's Seasons; a closed year has settled and needs none.
     const seasonsByYear = await this.deps.settleSeasons.readSettleSeasons(
       calendar.years.filter((year) => !year.isClosed).map((year) => year.championshipYear),
@@ -76,5 +93,24 @@ export class ChampionshipCalendarService {
     }));
     this.deps.logger?.debug({ action: 'championship.calendar', data: { leagueId, currentYear: calendar.currentYear, yearCount: years.length } }, 'Read a championship calendar');
     return { currentYear: calendar.currentYear, years };
+  }
+
+  private async readCalendar(leagueId: string): Promise<ChampionshipCalendar> {
+    const now = this.now();
+    // The closed years first: a year that closes after this read is still an open one below.
+    const closedYears = await this.deps.closedYears.findYearNumbers(leagueId);
+    const [seasons, unfinishedContests, currentSeasonYears] = await Promise.all([
+      this.deps.contestYears.findOpenYearSeasons(leagueId, closedYears, now),
+      this.deps.contestYears.findUnfinished(leagueId, closedYears, now),
+      this.deps.seasons.findCurrentYears(),
+    ]);
+    const unfinishedSlots = await this.deps.seasons.findLastUnfinishedSlots({ leagueId, sportLeagueSeasonIds: seasons.map((row) => row.sportLeagueSeasonId), closedYears }, now);
+    return championshipCalendar({
+      openContestYears: [...new Set(seasons.map((row) => row.championshipYear))],
+      unfinishedContests,
+      closedYears,
+      unfinishedSlots,
+      currentSeasonYears,
+    });
   }
 }

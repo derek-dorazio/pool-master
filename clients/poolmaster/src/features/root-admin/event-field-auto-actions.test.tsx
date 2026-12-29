@@ -16,7 +16,6 @@ import {
   tierFixture,
   valuationFixture,
 } from './sport-test-fixtures';
-import { z } from 'zod';
 
 // The Field section's automatic tiers and prices (#1890), which replaced the tiers page's buttons.
 
@@ -30,7 +29,6 @@ const {
   previewEventSlotPricesMock,
   updateEventParticipantsMock,
   listPlatformPricingProfilesMock,
-  getSportLeagueMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = {
@@ -52,7 +50,6 @@ const {
     previewEventSlotPricesMock: vi.fn(),
     updateEventParticipantsMock: vi.fn(),
     listPlatformPricingProfilesMock: vi.fn(),
-    getSportLeagueMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -67,7 +64,6 @@ bindApiMocks({
   previewEventSlotPrices: previewEventSlotPricesMock,
   updateEventParticipants: updateEventParticipantsMock,
   listPlatformPricingProfiles: listPlatformPricingProfilesMock,
-  getSportLeague: getSportLeagueMock,
 });
 
 vi.mock('@/lib/logger', () => ({
@@ -147,10 +143,9 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
       : { data: { activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 } },
   ));
   listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-  getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture() } });
 }
 
-function renderPage() {
+function renderPage(sportLeague = sportLeagueFixture()) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -158,7 +153,7 @@ function renderPage() {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/manage/sports/golf/events/evt-1/field']}>
         <Routes>
-          <Route element={<EventTabOutlet overview={sportEventOverviewFixture()} />} path="/manage/sports/:sport/events/:eventId">
+          <Route element={<EventTabOutlet overview={sportEventOverviewFixture()} sportLeague={sportLeague} />} path="/manage/sports/:sport/events/:eventId">
             <Route element={<EventFieldTab />} path="field" />
           </Route>
         </Routes>
@@ -243,15 +238,12 @@ describe('the Field section\'s automatic tiers and prices', () => {
   it('starts the price dialog on the sport league\'s pricing profile, not the first profile by name', async () => {
     seed({ tournament: { pricing: null } });
     const [small] = platformPricingProfilesFixture();
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ platformPricingProfileId: small.id }) } });
-    renderPage();
+    renderPage(sportLeagueFixture({ platformPricingProfileId: small.id }));
 
     await waitFor(() => expect(screen.getByTestId('root-admin-tier-auto-prices')).toBeEnabled());
     await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
     expect(screen.getByTestId('root-admin-tier-auto-prices-profile')).toHaveDisplayValue('Small');
     expect(screen.getByTestId('root-admin-tier-auto-prices-salaryCap')).toHaveValue('5000');
-    const request = z.object({ path: z.object({ sportLeagueId: z.string() }) }).parse(getSportLeagueMock.mock.calls[0]?.[0]);
-    expect(request.path.sportLeagueId).toBe('league-1');
   });
 
   it('auto-assigns tiers, and keeps the confirmation open with the reason when the server refuses', async () => {

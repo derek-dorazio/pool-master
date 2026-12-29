@@ -1,7 +1,7 @@
 /**
  * The one refusal of a change to a championship year that is over (#4017): from the moment the year
  * check moves the year to CLOSING, nothing changes its Seasons, slots, events or results
- * (`isChampionshipYearFrozen`, read by `ChampionshipYearRepository.isFrozen`). Every root admin
+ * (`FROZEN_CHAMPIONSHIP_YEAR_STATUSES`, read by `ChampionshipYearRepository.isFrozen`). Every root admin
  * write to one of them asks here first, in the unit of work that would write.
  */
 import type { ChampionshipYearPlace, ChampionshipYearRepository } from '@poolmaster/shared/db';

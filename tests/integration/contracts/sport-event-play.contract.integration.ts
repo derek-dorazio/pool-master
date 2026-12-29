@@ -290,6 +290,27 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findSlotsWithMatchupsKnown', () => {
+      it('answers the named slots of the asked events whose every match not cancelled has both teams, and leaves out a slot with a side still to be decided, one with every match cancelled, one with no match, another event\'s, and everything for no events or no slots', async () => {
+        const { w, mine, theirs, mySlot, theirSlot } = await playedWorld();
+        const empty = await h2hEvent(w, await w.sportLeague({ sport: Sport.FOOTBALL }), ['I', 'J'], { startsInDays: 60 });
+        const known = (events: readonly string[], slots: readonly string[]) => w.matches.findSlotsWithMatchupsKnown(events, slots);
+
+        // The final of this event waits on the second semifinal.
+        expect(await known([theirs.event, mine.event, empty.event], [theirSlot, mySlot])).toEqual([theirSlot]);
+        expect(await known([mine.event], [theirSlot])).toEqual([]);
+        expect(await known([], [theirSlot])).toEqual([]);
+        expect(await known([theirs.event], [])).toEqual([]);
+
+        const cancel = (id: string) => w.matches.applyResults({ results: [{ id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: [], gameOne: null }], sideFills: [], standings: [] });
+        for (const { id, sides } of await w.matches.findResultsBySportEvent(mine.event)) if (sides.some((side) => side.sportEventParticipantId === null)) await cancel(id);
+        expect(await known([mine.event], [mySlot])).toEqual([mySlot]);
+
+        await cancel((await w.matches.findResultsBySportEvent(theirs.event))[0].id);
+        expect(await known([theirs.event], [theirSlot])).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findPostponedOrMoved', () => {
       it('answers the event\'s match with a Game now played elsewhere, with its slot and where each of its Games moved, and no match still played in its slot nor another event\'s', async () => {
         const { w, mine, theirs, semiTwo, final, mySlot } = await playedWorld();

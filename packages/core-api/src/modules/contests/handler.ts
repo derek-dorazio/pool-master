@@ -20,6 +20,7 @@ import {
   toContestEntryListResponse,
   toContestEntryResponse,
   toContestResponse,
+  toContestStatusResponse,
   toContestLeaderboardReadResponse,
   toMyContestEntryListResponse,
 } from '../../mappers/contests.mapper';
@@ -59,6 +60,7 @@ export function createContestHandlers(contestService: ContestService) {
     listContests,
     listMyEntries,
     getContest,
+    getContestStatus,
     listEntries,
     getEntry,
     getLeaderboard,
@@ -111,6 +113,22 @@ export function createContestHandlers(contestService: ContestService) {
       myEntryCount: detail.myEntryIds.length,
     }, 'contest get route completed');
     return reply.send(toContestResponse(detail));
+  }
+
+  async function getContestStatus(
+    request: FastifyRequest<{ Params: { contestId: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const logger = createRequestContextLogger(request);
+    const { contestId } = request.params;
+    logger.debug({ contestId }, 'contest status route start');
+    const check = await contestService.getContestStatus(contestId, readContestViewer(request));
+    if (!check) {
+      logger.warn({ contestId }, 'contest status route missing contest');
+      return sendError(reply, 404, 'CONTEST_NOT_FOUND', 'Contest not found');
+    }
+    logger.info({ contestId, status: check.status }, 'contest status route completed');
+    return reply.send(toContestStatusResponse(check));
   }
 
   async function listEntries(

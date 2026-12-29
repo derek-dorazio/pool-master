@@ -144,7 +144,7 @@ describe('a sport league\'s new lock profile (#3080)', () => {
     });
 
     const body = okBody(changed, zUpdateSportLeagueResponse);
-    expect(body.sportLeague.platformLockProfileId).toBe(twoHours);
+    expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { platformLockProfileId: true } })).platformLockProfileId).toBe(twoHours);
     expect(body.lockProfileChange).toEqual({ events: 1, adminLocksMovedEarlier: 0 });
     expect(waiting).toBe(1);
     expect(await slotLock(seasonSlotId)).toEqual({ locksAt: handSet, lockSource: LockSource.ADMIN });

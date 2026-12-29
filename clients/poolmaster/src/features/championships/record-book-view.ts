@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { RecordType } from '@poolmaster/contract';
-import type { RecordDto, RecordHolderDto, RecordStandDto } from '@/lib/api';
+import type { HeldRecordDto, RecordHolderDto, RecordStandDto } from '@/lib/api';
 import { joinNames } from './cup-view';
 
 /**
@@ -32,23 +32,8 @@ export function describeRecordStand(type: RecordType, stand: RecordStandDto): st
   return `${RECORD_WORDING[type].value(stand.value)} · ${joinNames(stand.holders.map(describeRecordHolder))}`;
 }
 
-/** A record one squad holds, with each time it set the best value. */
-export interface HeldRecord {
-  type: RecordType;
-  value: number;
-  holdings: RecordHolderDto[];
-}
-
-/** The records a squad holds outright or shares at the top, in the record book's order. */
-export function recordsHeldBy(records: RecordDto[], squadId: string): HeldRecord[] {
-  return records.flatMap((record) => {
-    const holdings = record.best.holders.filter((holder) => holder.squad.squadId === squadId);
-    return holdings.length ? [{ type: record.type, value: record.best.value, holdings }] : [];
-  });
-}
-
 /** A held record's value and when: "4 wins · 2025", "48 entries · Masters Pick 6 (2025)", "9 wins". */
-export function describeHeldRecord(record: HeldRecord): string {
+export function describeHeldRecord(record: HeldRecordDto): string {
   const value = RECORD_WORDING[record.type].value(record.value);
   const when = record.holdings.flatMap((holding) => {
     if (holding.contestName !== null) {

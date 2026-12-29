@@ -1,11 +1,10 @@
 /**
- * What a squad page shows of a squad's rows on the league's plan (#948): pure functions over the
- * views HistoryService reads. A lower plan hides rows; it never deletes them, so the same read on
+ * What a squad's history shows on the league's plan (#948): pure functions over its features. A lower plan hides rows; it never deletes them, so the same read on
  * a higher plan shows them again (the #581 plan, *Moving to a lower plan*).
  */
 
 import { PlanFeature } from '@poolmaster/shared/domain';
-import type { SquadHistoryView, SquadYearView } from './history-views';
+import type { SquadYearView } from './history-views';
 
 /** A squad's year without the rows the plan hides: its championship row without CHAMPIONSHIP, its cup rows without CUP_STANDINGS. */
 export function squadYearInPlan(view: SquadYearView, features: ReadonlySet<PlanFeature>): SquadYearView {
@@ -16,17 +15,16 @@ export function squadYearInPlan(view: SquadYearView, features: ReadonlySet<PlanF
   };
 }
 
+/** The feature that keeps a section off, or null when the league has it: what a Team history answer says of each section (#4122). */
+export function lockedBy(features: ReadonlySet<PlanFeature>, feature: PlanFeature): PlanFeature | null {
+  return features.has(feature) ? null : feature;
+}
+
 /**
- * A squad's history without what the plan hides: its years that are over (closed, #2021) without
- * PAST_YEARS, and each
- * year as `squadYearInPlan` leaves it. Its medals and trophies are the trophy shelf, which the
- * route itself requires.
+ * What keeps a squad's year lines off: past years, or with neither a championship nor cups to
+ * place in, the championship.
  */
-export function squadHistoryInPlan(view: SquadHistoryView, features: ReadonlySet<PlanFeature>): SquadHistoryView {
-  return {
-    ...view,
-    years: view.years
-      .filter((year) => features.has(PlanFeature.PAST_YEARS) || !year.isOver)
-      .map((year) => squadYearInPlan(year, features)),
-  };
+export function yearLinesLockedBy(features: ReadonlySet<PlanFeature>): PlanFeature | null {
+  return lockedBy(features, PlanFeature.PAST_YEARS)
+    ?? (features.has(PlanFeature.CUP_STANDINGS) ? null : lockedBy(features, PlanFeature.CHAMPIONSHIP));
 }

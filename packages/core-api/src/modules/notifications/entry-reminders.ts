@@ -138,7 +138,7 @@ export interface EntryReminderDeps {
    * slot by slot may take picks on, and the games of a survivor season's open weeks, for who is out:
    * who won, and no score (#4052).
    */
-  eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes' | 'slotSchedules'>;
+  eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes' | 'slotsWithMatchupsKnown' | 'slotSchedules'>;
   /** What a survivor season's settled weeks saved, for who is out (#4052). */
   slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   entries: Pick<ContestEntryRepository, 'findToRemind'>;
@@ -528,7 +528,7 @@ function checkAgainAt(contest: ContestWithDraw, now: Date): Date | null | undefi
  * week at once.
  */
 async function openedWindow(
-  deps: { eventGames: Pick<EventGamesReads, 'slotShapes'> },
+  deps: { eventGames: Pick<EventGamesReads, 'slotsWithMatchupsKnown'> },
   contest: ContestWithDraw,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, SportEvent>,
@@ -537,11 +537,11 @@ async function openedWindow(
 ): Promise<{ slot: ContestCoveredSlot; closesAt: Date } | null> {
   if (slotsAhead.length === 0) return null;
   const eventIds = [...new Set(slotsAhead.flatMap((slot) => slot.sportEventId ?? []))];
-  const matchups = await deps.eventGames.slotShapes(eventIds, slotsAhead.map((slot) => slot.seasonSlotId));
+  const matchupsKnown = await deps.eventGames.slotsWithMatchupsKnown(eventIds, slotsAhead.map((slot) => slot.seasonSlotId));
   const open = slotsAhead.flatMap((slot) => {
     const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
     // A contest picked slot by slot closes at its slots' own locks, so no Game's lock is read.
-    const window = slotPickWindow(contest, cutoff, slot, sportEvent, matchups, [], now, PickWindowScope.SLOT);
+    const window = slotPickWindow(contest, cutoff, slot, sportEvent, matchupsKnown, [], now, PickWindowScope.SLOT);
     return window.isOpen && window.closesAt !== null ? [{ slot, closesAt: window.closesAt }] : [];
   });
   return open.reduce<{ slot: ContestCoveredSlot; closesAt: Date } | null>(

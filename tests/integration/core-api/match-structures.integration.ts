@@ -457,6 +457,29 @@ async function slotsOf(eventIds: readonly string[]) {
 }
 
 describe('the narrow asks of an event\'s games (#4064)', () => {
+  it('findSlotsWithMatchupsKnown answers a slot whose games not cancelled all have both teams, not one with no game, every game cancelled, a side to be decided or a FIELD round, in one statement that selects no match, for 2 slots as for 20 (#4103)', async () => {
+    const { eventIds } = await seedWeeks(20);
+    const [waiting, called, partly, unplaced] = [2, 3, 4, 5].map((index) => expectDefined(eventIds[index]));
+    const golf = await seedGolfRound();
+    const prisma = getPrisma();
+    const slotIds = await slotsOf([...eventIds, golf]);
+    const gameOf = (sportEventId: string) => prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId, status: MatchStatus.SCHEDULED }, select: { id: true } });
+    const undecide = async (id: string) => prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: id, sideNumber: 1 }, data: { sportEventParticipantId: null } });
+    await undecide((await gameOf(waiting)).id);
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: called }, data: { status: MatchStatus.CANCELLED } });
+    const calledOff = await gameOf(partly);
+    await undecide(calledOff.id);
+    await prisma.sportEventRoundMatch.update({ where: { id: calledOff.id }, data: { status: MatchStatus.CANCELLED } });
+    await prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId: unplaced } });
+
+    const two = await recordStatements(() => repository().findSlotsWithMatchupsKnown(eventIds.slice(0, 2), slotIds));
+    const twenty = await recordStatements(() => repository().findSlotsWithMatchupsKnown([...eventIds, golf], slotIds));
+
+    expect(two.result).toEqual((await slotsOf(eventIds.slice(0, 2))).sort());
+    expect(twenty.result).toEqual((await slotsOf(eventIds.filter((id) => ![waiting, called, unplaced].includes(id)))).sort());
+    for (const { statements } of [two, twenty]) expect(statementCounts(statements)).toEqual([['SELECT sport_event_slots', 1]]);
+  });
+
   it('findPostponedOrMoved reads a postponed match alone, in one statement that names no score', async () => {
     const { eventIds } = await seedWeeks(1);
     const sportEventId = expectDefined(eventIds[0]);

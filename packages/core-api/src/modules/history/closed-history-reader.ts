@@ -31,12 +31,12 @@ export class ClosedHistoryReader {
     return this.deps.closedYears.findYearsWithContests(leagueId);
   }
 
-  /** Who won each run of the trophies in the closed years named: the trophies page and a team's plates. */
+  /** Who won each run of the trophies in the closed years named: the trophies page. */
   async readTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
     return this.deps.closedYears.findTrophyRuns(leagueId, closedYears);
   }
 
-  /** A squad's place in each run of the trophies in the closed years named: its recurring contests. */
+  /** Who won each run of the trophies in the closed years named and the squad's place in it: its plates and recurring contests. */
   async readSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
     return this.deps.closedYears.findSquadTrophyRuns(leagueId, squadId, closedYears);
   }

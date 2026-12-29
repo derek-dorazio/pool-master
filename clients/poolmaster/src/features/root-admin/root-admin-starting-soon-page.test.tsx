@@ -8,7 +8,6 @@ import type { AdminOverrideResponse, SportLeagueSeasonDto, UpcomingStartsRespons
 import { homeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminStartingSoonPage } from './root-admin-starting-soon-page';
-import { sportLeagueFixture } from './sport-test-fixtures';
 import { upcomingGame, upcomingSlot } from './test/upcoming-starts-fixtures';
 
 // /manage/findings/starting-soon (#3067, #3308): Findings' Starting soon tab, once Upcoming starts.
@@ -24,7 +23,6 @@ const mocks = vi.hoisted(() => ({
   enterGameKickoff: vi.fn(),
   changeProviderSyncFindingStatus: vi.fn(),
   listSportLeagueSeasons: vi.fn(),
-  getSportLeague: vi.fn(),
   getSeasonSlotGames: vi.fn(),
   getAdminOverride: vi.fn(),
   removeAdminOverride: vi.fn(),
@@ -39,7 +37,7 @@ const LATE_GAME = upcomingGame({
 });
 const LIVE_GAME = upcomingGame({ id: 'game-live', watchState: 'LIVE', status: 'IN_PROGRESS', minutesToStart: -52 });
 const LATE_SLOT = upcomingSlot({
-  seasonSlotId: 'slot-late', sportLeague: { id: 'nba', name: 'NBA', sport: 'BASKETBALL', sportUrlSegment: 'basketball' },
+  seasonSlotId: 'slot-late', sportLeague: { id: 'nba', name: 'NBA', sport: 'BASKETBALL', sportUrlSegment: 'basketball', timeZone: 'America/New_York' },
   name: 'Dec 10 slate', status: 'IN_PROGRESS', watchState: 'LIVE', minutesToStart: -52, actions: ['SYNC_SCORES', 'OPEN_EVENT'],
   event: { id: 'event-nba', name: 'NBA 2026-27', weekName: null, status: 'IN_PROGRESS' }, games: [LATE_GAME, LIVE_GAME],
 });
@@ -143,7 +141,6 @@ beforeEach(() => {
   mocks.getSeasonSlotGames.mockResolvedValue({
     data: { slot: { seasonSlotId: 'slot-bowl', confirmable: true, editable: true, windowStartsAt: null, windowEndsAt: null, games: [], findings: [] } },
   });
-  mocks.getSportLeague.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'nfl', timeZone: 'America/New_York' }) } });
 });
 
 afterEach(() => {
@@ -344,7 +341,8 @@ describe('RootAdminStartingSoonPage', () => {
     })));
   });
 
-  it('opens the slot\'s own dialog from Set window, read from its league\'s Seasons in the league\'s time zone', async () => {
+  it('opens the slot\'s own dialog from Set window, read from its league\'s Seasons, its window in the time zone the slot\'s line names', async () => {
+    mocks.listUpcomingStarts.mockResolvedValue({ data: { ...STARTS, slots: [{ ...BOWL, sportLeague: { ...BOWL.sportLeague, timeZone: 'America/Los_Angeles' } }] } });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
@@ -352,6 +350,7 @@ describe('RootAdminStartingSoonPage', () => {
 
     const dialog = await screen.findByTestId('root-admin-season-slot-dialog');
     expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('Tentative');
+    expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('4:00');
     expect(mocks.listSportLeagueSeasons).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nfl' } }));
   });
 
@@ -395,17 +394,6 @@ describe('RootAdminStartingSoonPage', () => {
     await chooseAction('slot-bowl', 'Set window');
 
     expect(await screen.findByText('Event not found.')).toBeInTheDocument();
-  });
-
-  it('says so when the slot\'s league cannot be read for its time zone', async () => {
-    mocks.getSportLeague.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
-    renderPage();
-
-    await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
-    await chooseAction('slot-bowl', 'Set window');
-
-    expect(await screen.findByText('Event not found.')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-season-slot-dialog')).not.toBeInTheDocument();
   });
 
   it('asks which finding to waive when the line holds more than one, and keeps the dialog open with the reason when refused', async () => {

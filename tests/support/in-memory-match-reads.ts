@@ -17,7 +17,7 @@ import { unexercised } from './unexercised';
 export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]>;
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
-  | 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
+  | 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
   | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
@@ -45,6 +45,11 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
       .map(({ sideResults: _sideResults, ...game }) => ({ game, match: shapeOf(match) })))
     .sort((left, right) => (left.game.id < right.game.id ? -1 : 1));
   return {
+    findSlotsWithMatchupsKnown: async (sportEventIds, seasonSlotIds) => {
+      const played = (await inSlots(sportEventIds, seasonSlotIds)).filter((match) => match.status !== MatchStatus.CANCELLED);
+      const waiting = new Set(played.filter((match) => match.sides.some((side) => side.sportEventParticipantId === null)).map((match) => match.slot.seasonSlotId));
+      return [...new Set(played.map((match) => match.slot.seasonSlotId))].filter((seasonSlotId) => !waiting.has(seasonSlotId)).sort();
+    },
     findPostponedOrMoved: async (sportEventId) => (await ofEvents([sportEventId]))
       .filter((match) => match.status === MatchStatus.POSTPONED || match.games.some((game) => game.movedToGameId !== null))
       .map((match) => ({ id: match.id, seasonSlotId: match.slot.seasonSlotId, status: match.status, games: match.games.map(({ movedToGameId }) => ({ movedToGameId })) })),

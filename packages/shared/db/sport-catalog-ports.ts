@@ -233,8 +233,7 @@ export interface SportLeagueRepository {
   /**
    * The provider mapping each of these sport leagues' syncs read, by kind (#3981), in no particular
    * order; an unknown id is left out. One statement.
-   * Called by: `SportLeagueService`, for the list of sport leagues a signed-in user reads and the
-   * root admin's league settings.
+   * Called by: `SportLeagueService`, for the public list of sport leagues.
    * Don't use for: a league's name (`findNames`); the leagues the sync tick runs
    * (`findEventSynced`); calling the provider (`findFeedSource`).
    */
@@ -249,8 +248,9 @@ export interface SportLeagueRepository {
   /**
    * These sport leagues' names, by id (#3981); an unknown id is left out. One statement.
    * Called by: the Activity page, the reminder, standings, contest summary and game picks receipt
-   * emails, the cup and history pages, and the refusal that names a league still in use. An email
-   * headed by an event has its league's name already (`SportEventRepository.findNoticeEvents`).
+   * emails, and the refusal that names a league still in use. An email headed by an event has its
+   * league's name already (`SportEventRepository.findNoticeEvents`), and a championship, cup or
+   * history page reads it with the contest's Season (`ChampionshipSeasonReader.findIdentities`).
    * Don't use for: a league's web address (`findAddresses`) or anything it is set to (`findSettings`).
    */
   findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;

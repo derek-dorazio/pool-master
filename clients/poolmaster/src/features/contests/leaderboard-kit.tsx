@@ -7,6 +7,7 @@ import { Chip, DataGrid, DetailsPeek, PeekCard, SectionCard, Text, WinnersBanner
 import { formatPoints } from './bracket-layout';
 import { ContestPageFrame } from './contest-header';
 import { ContestStatusBadge } from './contest-status-badge';
+import type { ScheduledEvent } from './schedule-changes';
 import { describeFinalStandings, type FinalRow } from './final-standings';
 import { contestSchedule } from './use-contest-schedule';
 import { settledNote as defaultSettledNote, type BoardRow } from './leaderboard-columns';
@@ -110,6 +111,7 @@ export function LeaderboardFrame({
   isUnscored = false,
   leagueCode,
   notes,
+  scheduledEvents,
   settledNote = defaultSettledNote(),
   summary,
 }: {
@@ -122,6 +124,8 @@ export function LeaderboardFrame({
   leagueCode: string;
   /** The board's own lines under the title, such as the viewer's best place. */
   notes?: ReactNode;
+  /** The contest's events as the board answers them, for the cancelled notice; the contest's own where the board lists none. */
+  scheduledEvents?: readonly ScheduledEvent[];
   /** The settled words: `defaultSettledNote()` unless the board has words of its own, or null where a note of its own stands instead. */
   settledNote?: ReactNode;
   summary?: ReactNode;
@@ -144,6 +148,7 @@ export function LeaderboardFrame({
       headerTestId="contest-leaderboard-header"
       leagueCode={leagueCode}
       notes={firstStartChip || notes ? <>{firstStartChip}{notes}</> : undefined}
+      scheduledEvents={scheduledEvents}
       status={isFinal && settledNote ? (
         <span className="inline-flex items-center gap-1">
           <ContestStatusBadge status={contest.status} />

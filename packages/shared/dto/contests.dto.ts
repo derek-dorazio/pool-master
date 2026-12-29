@@ -105,7 +105,7 @@ export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 
 /** Why the viewer cannot start an entry in a contest now, as the entry create would refuse it. */
-export const ContestEntryRefusalSchema = z.enum(['ENTRIES_CLOSED', 'NO_TEAM', 'TEAM_ENTRIES_USED', 'CONTEST_FULL'])
+const ContestEntryRefusalSchema = z.enum(['ENTRIES_CLOSED', 'NO_TEAM', 'TEAM_ENTRIES_USED', 'CONTEST_FULL'])
   .describe('Why the viewer cannot start an entry now, the first that applies: ENTRIES_CLOSED, the contest takes no entries; NO_TEAM, the viewer has no active team in its league; TEAM_ENTRIES_USED, their team holds as many entries as the contest gives one team; CONTEST_FULL, the contest holds as many entries as it takes.');
 export type ContestEntryRefusal = z.infer<typeof ContestEntryRefusalSchema>;
 
@@ -354,8 +354,18 @@ export const ContestCountingRuleDtoSchema = z.object({
 }).describe('How an entry\'s picks combine into its total.');
 export type ContestCountingRuleDto = z.infer<typeof ContestCountingRuleDtoSchema>;
 
+const ContestLeaderboardEventDtoSchema = z.object({
+  sportEventId: z.string().describe('The event: what the board is asked for to show its picks, and what an entry\'s `events` name.'),
+  ...EVENT_NAME_FIELDS,
+  startDate: z.iso.datetime().describe('The event\'s scheduled start.'),
+  status: z.enum(SportEventStatus).describe('The event\'s own status: COMPLETED once it has a winner, CANCELLED when it scores nothing.'),
+  isRevealed: z.boolean().describe('Whether its picks are shown to the whole league, so the board can be asked for it: from its lock on a live contest, at once after a draw, and on a final contest.'),
+}).describe('One event of a contest as its leaderboard lists it: what names it, how far it has got, and whether the board can show it.');
+
 export const ContestLeaderboardResponseSchema = z.object({
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
+  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
+  events: z.array(ContestLeaderboardEventDtoSchema).min(1).describe('Every event the contest covers, in play order (#4095). A page showing the board names, switches between and marks its events from here, not from the contest, which it does not read again while the contest is live.'),
   sportEventId: z.string().describe('The event whose field and picks are shown: the one asked for, else the contest\'s latest event whose picks are revealed.'),
   sport: z.enum(Sport).describe(
     'Sport of the event the contest runs on. A client reads the sport\'s words ("golfer", "round") by it.',
@@ -408,6 +418,22 @@ export const ContestResponseSchema = z.object({
   contest: ContestDetailDtoSchema,
 }).describe('The answer of `getContest` and `createContest`: one contest, whole. A contest\'s rules are on the contest-management read (commissioners) and the selection-state read (entries).');
 export type ContestResponse = z.infer<typeof ContestResponseSchema>;
+
+const ContestStatusDtoSchema = z.object({
+  contestId: z.uuid(),
+  status: z.enum(ContestStatus),
+  locksAt: z.iso.datetime().nullable().describe('When the contest\'s entries close and it goes live, as `ContestSummaryDto.locksAt`. Null while it has no lock yet.'),
+  startsAt: z.iso.datetime().nullable().describe('When its first covered game really starts, as `ContestSummaryDto.startsAt`. Null until that game is placed.'),
+  drawnAt: z.iso.datetime().nullable().describe('When its draw was run, as `ContestSummaryDto.drawnAt`. Null until then, and for a contest with no draw.'),
+  updatedAt: z.iso.datetime().describe('When the contest itself last changed, as `ContestDetailDto.updatedAt`.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to ask again, always after `answeredAt`: 30 minutes before the lock while that is ahead, then 30 seconds on until the contest is live. Null when there is nothing left to watch for (it is live or final, has no lock yet, or is still in Set up past its lock): ask no more on a timer.'),
+}).describe('What an open contest page checks to learn that its contest changed (`getContestStatus`), the same for every viewer. When any of `status`, `locksAt`, `startsAt`, `drawnAt` or `updatedAt` differs from the contest the page holds, it reads `getContest` again.');
+
+export const ContestStatusResponseSchema = z.object({
+  contestStatus: ContestStatusDtoSchema,
+}).describe('A contest\'s status check.');
+export type ContestStatusResponse = z.infer<typeof ContestStatusResponseSchema>;
 
 export const ContestListResponseSchema = listResponse('ContestListResponse', 'contests', ContestSummaryDtoSchema, {
   purpose: 'A league\'s current contests (Set up, Open and Live) for League Home, the Contests page, Manage contests and My team, in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by `startsAt`, soonest first, with no start yet last. A client keeps this order.',
@@ -541,8 +567,11 @@ registerSchema('ScoredContestEntryPickGolfDto', ScoredContestEntryPickGolfDtoSch
 registerSchema('ScoredContestEntryPickDto', ScoredContestEntryPickDtoSchema);
 registerSchema('ContestEntryStandingDto', ContestEntryStandingDtoSchema);
 registerSchema('ContestCountingRuleDto', ContestCountingRuleDtoSchema);
+registerSchema('ContestLeaderboardEventDto', ContestLeaderboardEventDtoSchema);
 registerSchema('ContestLeaderboardResponse', ContestLeaderboardResponseSchema);
 registerSchema('ContestResponse', ContestResponseSchema);
+registerSchema('ContestStatusDto', ContestStatusDtoSchema);
+registerSchema('ContestStatusResponse', ContestStatusResponseSchema);
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);
 registerSchema('ContestEntryDetailResponse', ContestEntryDetailResponseSchema);
 registerSchema('ContestEntryPlaceDto', ContestEntryPlaceDtoSchema);

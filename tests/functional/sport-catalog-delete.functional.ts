@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { deleteTestSportLeagues, testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
 import { withCurrentSeason } from '../support/event-edition';
-import { createTestSlot, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeague, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
+import { createTestSlot, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeagueSettings, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
@@ -107,7 +107,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     const deleted = await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } });
 
     expect(deleted.response?.status).toBe(204);
-    expectFunctionalError(await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
+    expectFunctionalError(await getSportLeagueSettings({ throwOnError: false, client, path: { sportLeagueId } }), { status: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
     const db = getFunctionalPrisma();
     expect(await db.sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueId } })).toBe(0);
     expect(await db.sportLeagueSeasonPhase.count({ where: { sportLeagueId } })).toBe(0);
@@ -123,7 +123,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     // Its drivers are all that use it.
     expect(refusalMessage(refused)).toBe(`Rostered Series ${RUN} still has 6 participants, so it cannot be deleted.`);
 
-    expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getSportLeagueSettings({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
     expect((await getParticipant({ throwOnError: false, client, path: { id: participantId } })).response?.status).toBe(200);
     // With its drivers deleted, nothing holds it back.
     for (const { id } of await getFunctionalPrisma().sportLeagueParticipant.findMany({ where: { sportLeagueId }, select: { id: true } })) {
@@ -169,7 +169,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     // The race is named as what uses it, beside its drivers.
     expect(refusalMessage(refused)).toBe(`Busy Series ${RUN} still has 1 event, 6 participants, so it cannot be deleted.`);
 
-    expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getSportLeagueSettings({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
     // With the race deleted, only its drivers are left to name.
     expect((await deleteEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(204);
     expect(refusalMessage(await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } }))).toBe(`Busy Series ${RUN} still has 6 participants, so it cannot be deleted.`);
@@ -187,7 +187,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     expect(deleted.response?.status).toBe(204);
     expectFunctionalError(await getParticipant({ throwOnError: false, client, path: { id: participantId } }), { status: 404, code: 'PARTICIPANT_NOT_FOUND' });
     expect(await db.sportLeagueParticipantProviderMapping.count({ where: { participantId } })).toBe(0);
-    expect((await getSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getSportLeagueSettings({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(200);
   });
 
   it('refuses to delete a participant on an event\'s field with 409 PARTICIPANT_IN_USE, and keeps them', async () => {
@@ -218,7 +218,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     expectFunctionalError(await deleteSportLeague({ throwOnError: false, client: member.client, path: { sportLeagueId } }), deny);
     expectFunctionalError(await deleteParticipant({ throwOnError: false, client: member.client, path: { id: participantId } }), deny);
 
-    expect((await getSportLeague({ throwOnError: false, client: adminClient, path: { sportLeagueId } })).response?.status).toBe(200);
+    expect((await getSportLeagueSettings({ throwOnError: false, client: adminClient, path: { sportLeagueId } })).response?.status).toBe(200);
     expect((await getParticipant({ throwOnError: false, client: adminClient, path: { id: participantId } })).response?.status).toBe(200);
   });
 });

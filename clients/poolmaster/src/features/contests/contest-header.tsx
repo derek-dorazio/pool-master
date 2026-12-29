@@ -12,7 +12,7 @@ import { useLeagueContextById } from '@/features/leagues/use-league-context';
 import { Notice, PageHeader } from '@/features/shared/ui';
 import { ContestStatusBadge } from './contest-status-badge';
 import { EntryStatusPeek, type EntryStatusFact } from './entry-status-peek';
-import { describeScheduleChanges } from './schedule-changes';
+import { describeScheduleChanges, type ScheduledEvent } from './schedule-changes';
 
 /** What a contest page's frame reads of its contest. */
 type FramedContest = Pick<ContestDetailDto, 'championshipYear' | 'id' | 'leagueId' | 'name' | 'sportEvents' | 'status'>;
@@ -52,6 +52,7 @@ export function ContestPageFrame({
   headerTestId,
   leagueCode,
   notes,
+  scheduledEvents = contest.sportEvents,
   status,
   summary,
   testId,
@@ -69,6 +70,8 @@ export function ContestPageFrame({
   leagueCode: string;
   /** Lines under the fact line, such as a leaderboard's notes. */
   notes?: ReactNode;
+  /** The events the cancelled notice reads: the contest's as loaded, unless the page has a newer answer of them. */
+  scheduledEvents?: readonly ScheduledEvent[];
   /** The status slot: the contest's status badge unless the page says otherwise, none for null. */
   status?: ReactNode;
   /** The fact line: the contest's way to play, its schedule or counts, as plain text spans. */
@@ -110,7 +113,7 @@ export function ContestPageFrame({
         title={title ?? contest.name}
         titleAside={titleAside}
       />
-      <ScheduleChangeNotice sportEvents={contest.sportEvents} />
+      <ScheduleChangeNotice sportEvents={scheduledEvents} />
       {children}
     </section>
   );
@@ -120,7 +123,7 @@ export function ContestPageFrame({
  * The one line under every contest page's header while an event of the contest is cancelled
  * (#1768), the same on every contest type's board and pick screen.
  */
-function ScheduleChangeNotice({ sportEvents }: { sportEvents: FramedContest['sportEvents'] }) {
+function ScheduleChangeNotice({ sportEvents }: { sportEvents: readonly ScheduledEvent[] }) {
   const line = describeScheduleChanges(sportEvents);
   return line ? <Notice data-testid="contest-schedule-notice" tone="warning">{line}</Notice> : null;
 }

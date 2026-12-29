@@ -107,15 +107,25 @@ export interface EventGamesReads {
    */
   roundCompletedAt(sportEventId: string, roundNumber: number): Promise<Date | null>;
   /**
+   * Which of these events' named Season slots have their matchups known (#4103), by Season slot id:
+   * the slot has a match not cancelled, and every side of each such match has its team. The database
+   * answers it, so no match is loaded. Called by the contests module's slot pick windows
+   * and the "picks are open" notice, with the slots whose picks have not closed (`slotPickWindow`).
+   *
+   * Don't use for: the matchups themselves (use `slotShapes`); whether a field contest's slot still
+   * waits on a team (`isSlotFieldDecided`: a slot with no match waits on nothing); a slot played as
+   * a field, which has no matchups and is never answered.
+   */
+  slotsWithMatchupsKnown(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
    * These events' matches in the named Season slots as their shape, for a rule over those slots'
-   * matchups (whether every team of a slot is known, where a play-in sends its teams): each event's in round and match-number
+   * matchups (whether a field contest's slot still waits on a team, where a play-in sends its teams): each event's in round and match-number
    * order, with no Game in them. One statement however many events and slots. Called by the event
-   * lifecycle's and Create contest's field-decided checks, with the slots contests start on; by the
-   * contests module's slot pick windows, with the covered slots whose windows it works out; and by
+   * lifecycle's and Create contest's field-decided checks, with the slots contests start on; and by
    * the seat service, with a play-in slot and the slots its links send teams to.
    *
    * Don't use for: a question this reader already answers (`seatedFieldRows`, `knockedOutBefore`,
-   * `gameCounts`); a whole event's matchups (use `eventShapes`); a Game's lock (use `gameLocks`); a
+   * `gameCounts`, `slotsWithMatchupsKnown`); a whole event's matchups (use `eventShapes`); a Game's lock (use `gameLocks`); a
    * whole event's Game times or statuses (use `gameSchedules`); a score (the game results reads).
    */
   slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
@@ -128,7 +138,8 @@ export interface EventGamesReads {
    *
    * Don't use for: a rule that reads no Game (a whole event's matchups: use `eventShapes`;
    * `slotShapes` for named slots); one Game's lock (use
-   * `gameLocks`); a pick window (`slotShapes` with `gameLocks`); a score (the game results reads).
+   * `gameLocks`); a pick window (`slotsWithMatchupsKnown` with `gameLocks`); a score (the game
+   * results reads).
    */
   gameSchedules(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
   /**
@@ -174,7 +185,8 @@ export interface EventGamesReads {
    * The named Games as they are scheduled (kickoff, status, where each side plays), in id order,
    * each with its match's shape: no score. The ids come from the caller's own row, or its route. One
    * statement however many ids. Called by a root admin's kickoff and status entries, for the one
-   * Game entered, and by the overrides of a Game's kickoff, status or player stat (#4052).
+   * Game entered, by the overrides of a Game's kickoff, status or player stat (#4052), and by the
+   * contest status check, for the lock and kickoff of a squares contest's own Game (#4095).
    *
    * Don't use for: a lock alone (use `gameLocks`); every Game of a match (use `matchSchedules`); a
    * score (`GameResultsReads.gameResults`).
@@ -265,7 +277,7 @@ export interface EventGamesReads {
 export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -306,6 +318,10 @@ export class EventGamesReader implements EventGamesReads {
 
   async roundCompletedAt(sportEventId: string, roundNumber: number): Promise<Date | null> {
     return this.deps.matches.findRoundCompletedAt(sportEventId, roundNumber);
+  }
+
+  async slotsWithMatchupsKnown(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ReadonlySet<string>> {
+    return new Set(await this.deps.matches.findSlotsWithMatchupsKnown(sportEventIds, seasonSlotIds));
   }
 
   async slotShapes(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {

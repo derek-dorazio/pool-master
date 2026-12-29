@@ -47,7 +47,10 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   const finishes = new InMemoryChampionship();
   const closedYears = new InMemoryClosedYears();
   const service = buildChampionshipService({
-    championships: finishes,
+    contestFinishes: finishes,
+    finalContests: finishes.contests,
+    contestYears: finishes.contestYears,
+    cupContests: finishes.cupContests,
     leagues: cups.leagues,
     squads: fakeSquadRepo({ findAllOfLeague: jest.fn().mockResolvedValue(squads) }),
     closedYears,
@@ -81,7 +84,7 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   };
   /** A squad's year as its page reads it: from its saved row, or an open year's standings. */
   const squadYear = async (of: Squad, year: number) => await service.getClosedSquadYear(LEAGUE, of, year)
-    ?? squadChampionshipYearOf(await service.getOpenYear(await service.loadOpenYear(LEAGUE, year), year), of.id);
+    ?? squadChampionshipYearOf(await service.getOpenYear(await service.loadOpenYear(LEAGUE, year, squads), year), of.id);
   /** A squad's whole history as its page reads it. */
   const squadYears = async (of: Squad, cupYears: readonly number[]) => {
     const closed = await service.listClosedSquadYears(LEAGUE, of);
@@ -190,7 +193,7 @@ describe('ChampionshipService (#863)', () => {
 
   it('scores open years\' contest lists on the profiles the league is on now, even once it has closed a year on others', async () => {
     const { close, cups, finishes } = build();
-    const open = new OpenChampionshipReader({ finishes, pointsProfiles: cups.pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
+    const open = new OpenChampionshipReader({ finishes, finalContests: finishes.contests, contestYears: finishes.contestYears, cupContests: finishes.cupContests, pointsProfiles: cups.pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() });
     close(2025, { points: FIELD_BEATEN_PROFILE, championship: CUP_CONTESTS_PROFILE });
     cups.addLeague(LEAGUE, TOP_TEN_PROFILE, 'Derek\'s Pool Cup');
 
@@ -362,7 +365,7 @@ describe('ChampionshipService (#863)', () => {
     ]);
   });
 
-  it('gives one squad its row of every year with a counted contest and of each year asked for, newest first, each exactly as that year reads alone (#1166)', async () => {
+  it('gives one squad its row of every year with a counted contest and of each year asked for, newest first, each as that year reads alone but for how much of it is left (#1166)', async () => {
     const { close, finishes, settle, squadYear, squadYears } = build();
     finishes.unfinishedContests.set(2026, 2);
     await settle('2025-masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
@@ -374,15 +377,15 @@ describe('ChampionshipService (#863)', () => {
     const years = await squadYears(EAGLES, [2024, 2022, 2027]);
 
     // 2023 closed with nothing counted and was not asked for; 2027 is open with nothing in it yet.
-    expect(years.map((year) => [year.year, year.isOver, year.championship?.contestsCounted, year.championship?.contestsToGo])).toEqual([
-      [2027, false, 0, 0],
-      [2026, false, 2, 2],
-      [2025, true, 2, 0],
-      [2024, true, 0, 0],
-      [2022, true, 0, 0],
+    expect(years.map((year) => [year.year, year.isOver, year.championship?.contestsCounted])).toEqual([
+      [2027, false, 0],
+      [2026, false, 2],
+      [2025, true, 2],
+      [2024, true, 0],
+      [2022, true, 0],
     ]);
     for (const year of years) {
-      expect(year).toEqual(await squadYear(EAGLES, year.year));
+      expect(await squadYear(EAGLES, year.year)).toMatchObject(year);
     }
   });
 
@@ -390,6 +393,24 @@ describe('ChampionshipService (#863)', () => {
     const { service } = build();
 
     await expect(service.loadOpenYears('league-2', [], [EAGLES])).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+  });
+
+  it('leaves a contest deleted since its finishes were read out of an open year\'s standings', async () => {
+    const { finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    await settle('open', [['birdies', 1]], new Date('2026-07-20T22:00:00.000Z'));
+    finishes.contestSettledAt.delete('open');
+
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual([['Eagles', 1000], ['Birdies', 0], ['Bogeys', 0]]);
+  });
+
+  it('fails an open year\'s standings on a finish whose contest has no settled time, never dropping its points unsaid', async () => {
+    const { finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    finishes.finalContests.push({ leagueId: LEAGUE, contest: { id: 'masters', name: 'masters', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 } });
+    finishes.contestSettledAt.delete('masters');
+
+    await expect(service.getYear(LEAGUE, 2026)).rejects.toThrow('Contest masters has squad finishes but no settled time.');
   });
 
   it('refuses a league that does not exist with LEAGUE_NOT_FOUND', async () => {

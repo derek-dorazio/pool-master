@@ -218,6 +218,7 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
 export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardResponse> = {}): PickEmLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    contestStatus: 'ACTIVE',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
     rankedTopN: null,
@@ -294,6 +295,7 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
 export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    contestStatus: 'ACTIVE',
     rules: { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true },
     currentWeekId: 'slot-week-2',
     currentWeekLive: true,

@@ -7,17 +7,14 @@
 import { randomUUID } from 'node:crypto';
 import type { ClosedYearContestFinishRecord, ClosedYearReader, CrownedCupContestRecord, CrownedCupReader } from '@poolmaster/shared/db';
 import { ClosedYearFinishOutcome, ContestResultCount, ContestStatus, ContestType, CupTrophy, type CupStanding } from '@poolmaster/shared/domain';
-import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-league-championship-year-repository';
 import { contestOnEvents } from '../../support/contest-rows';
 import { FIXTURE_TOUR_NAME, freshEventEdition } from '../../support/event-edition';
 import { InMemoryClosedYears } from '../../support/in-memory-closed-years';
 import { InMemoryCrownedCups } from '../../support/in-memory-crowned-cups';
 import { InMemoryCups, seasonCupDefinition } from '../../support/in-memory-cups';
-import { rowLocksOver } from '../../support/lock-code';
 import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE } from '../../support/points-profiles';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { asWriteRouteCalls, cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, ensureSeasonCupDefinition, getPrisma, integrationOwners, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
 
@@ -103,7 +100,7 @@ function inMemoryLeague(): HistoryWorld {
 
 async function postgresClosedYears(): Promise<ClosedYearsWorld> {
   const league = await postgresLeague();
-  const years = asWriteRouteCalls(new PrismaLeagueChampionshipYearRepository(getAppPrisma()));
+  const years = asWriteRouteCalls(integrationOwners().championship.leagueChampionshipYears);
   const { id: templateId } = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED }, orderBy: { id: 'asc' }, select: { id: true } });
   return {
     ...league,
@@ -115,7 +112,7 @@ async function postgresClosedYears(): Promise<ClosedYearsWorld> {
         const { contestId, ...season } = await league.contest(leagueId, championshipYear);
         contests.push(closedContest(contestId, season, row, templateId));
       }
-      await expect(years.close({ leagueId, championshipYear }, CROWNED_AT, { ...CLOSED_ON_DEFAULTS, standings: yearStandings(seed), contests }, [])).resolves.toBe('closed');
+      await expect(years.close({ leagueId, championshipYear }, CROWNED_AT, { ...CLOSED_ON_DEFAULTS, cupName: 'Test Cup', standings: yearStandings(seed), contests }, [])).resolves.toBe(true);
     },
   };
 }
@@ -133,6 +130,7 @@ function inMemoryClosedYears(): ClosedYearsWorld {
         cupName: 'Test Cup',
         record: {
           ...CLOSED_ON_DEFAULTS,
+          cupName: 'Test Cup',
           standings: yearStandings(seed),
           contests: (seed.contests ?? []).map((row) => closedContest(randomUUID(), { sportLeagueId: 'tour', sportLeagueSeasonId: `season-${String(championshipYear)}` }, row, 'tiered')),
         },
@@ -389,7 +387,7 @@ describeRepositoryContract<ClosedYearsWorld>(
     });
 
     describe('ClosedYearReader.findSquadTrophyRuns', () => {
-      it('answers the runs of trophies in the closed years named in the order they settled with the one squad\'s finish and the entries ranked, none in a run it missed or only entered, and no contest that earned no trophy', async () => {
+      it('answers the runs of trophies in the closed years named in the order they settled with who won it, the one squad\'s finish and the entries ranked, no finish in a run it missed or only entered, and no contest that earned no trophy', async () => {
         const w = world();
         const [ann, bo] = await w.squads(2) as [string, string];
         const day = (year: number, month: number) => new Date(Date.UTC(year, month, 1));
@@ -404,14 +402,14 @@ describeRepositoryContract<ClosedYearsWorld>(
           ],
         });
         const runs = async (years: number[]) => (await w.closedYears.findSquadTrophyRuns(w.leagueId, ann, years))
-          .map((run) => [run.name, run.contestId !== null, run.season.championshipYear, run.trophy.setupName, run.rankedEntryCount, run.squadFinish]);
+          .map((run) => [run.name, run.contestId !== null, run.season.championshipYear, run.trophy.setupName, run.winnerSquadIds, run.rankedEntryCount, run.squadFinish]);
 
         expect(await runs([2025])).toEqual([
-          ['Missed', true, 2025, 'Tiered', 1, null],
-          ['Unplaced', true, 2025, 'Tiered', 0, null],
-          ['Second', true, 2025, 'Tiered', 2, { place: 2, tiedCount: 1 }],
+          ['Missed', true, 2025, 'Tiered', [bo], 1, null],
+          ['Unplaced', true, 2025, 'Tiered', [], 0, null],
+          ['Second', true, 2025, 'Tiered', [bo], 2, { place: 2, tiedCount: 1 }],
         ]);
-        expect((await runs([2024, 2025])).at(0)).toEqual(['Earlier year', true, 2024, 'Tiered', 1, { place: 1, tiedCount: 1 }]);
+        expect((await runs([2024, 2025])).at(0)).toEqual(['Earlier year', true, 2024, 'Tiered', [ann], 1, { place: 1, tiedCount: 1 }]);
         expect(await runs([])).toEqual([]);
         expect(await w.closedYears.findSquadTrophyRuns(w.otherLeagueId, ann, [2025])).toEqual([]);
       });
@@ -433,10 +431,12 @@ interface CrownedCupsWorld extends HistoryWorld {
   crown(cupId: string, championshipYear: number, seed: CupSeed): Promise<void>;
 }
 
-function crowningOf(cupId: string, seed: CupSeed, contestIds: readonly string[]) {
+function crowningOf(cupId: string, championshipYear: number, seed: CupSeed, contestIds: readonly string[]) {
   return {
     crownedAt: CROWNED_AT,
     pointsProfileId: STANDARD_PROFILE.id,
+    championshipYear,
+    sportLeagueName: TOUR,
     standings: seed.standings.map(([squadId, position, points, trophy]): CupStanding => ({ cupId, squadId, position, displayPosition: String(position), points, wins: 0, podiums: 1, contestsCounted: 1, trophy })),
     contests: seed.contests.map((contest, index): CrownedCupContestRecord => ({
       contestId: contestIds[index],
@@ -452,19 +452,19 @@ function crowningOf(cupId: string, seed: CupSeed, contestIds: readonly string[])
 
 async function postgresCrownedCups(): Promise<CrownedCupsWorld> {
   const league = await postgresLeague();
-  const cups = asWriteRouteCalls(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())));
+  const cups = asWriteRouteCalls(integrationOwners().cups.cups);
   return {
     ...league,
     crownedCups: integrationAdapters().crownedCups,
     open: async (championshipYear, inOtherLeague = false) => {
-      const { sportLeagueId } = await freshEventEdition(getPrisma(), { championshipYear });
+      const { sportLeagueId, sportLeagueSeasonId } = await freshEventEdition(getPrisma(), { championshipYear });
       const cupDefinitionId = await ensureSeasonCupDefinition(sportLeagueId, getPrisma());
-      return (await cups.ensure({ leagueId: inOtherLeague ? league.otherLeagueId : league.leagueId, championshipYear, sportLeagueId, cupDefinitionId })).id;
+      return (await cups.ensure({ leagueId: inOtherLeague ? league.otherLeagueId : league.leagueId, sportLeagueId, sportLeagueSeasonId, cupDefinitionId })).id;
     },
     crown: async (cupId, championshipYear, seed) => {
       const contestIds: string[] = [];
       while (contestIds.length < seed.contests.length) contestIds.push((await league.contest(league.leagueId, championshipYear)).contestId);
-      await expect(cups.crown(cupId, crowningOf(cupId, seed, contestIds))).resolves.toMatchObject({ status: 'crowned' });
+      await expect(cups.crown(cupId, crowningOf(cupId, championshipYear, seed, contestIds))).resolves.toMatchObject({ status: 'crowned' });
     },
   };
 }
@@ -480,10 +480,10 @@ function inMemoryCrownedCups(): CrownedCupsWorld {
     ...league,
     crownedCups,
     open: async (championshipYear, inOtherLeague = false) => (await cups.ensure({
-      leagueId: inOtherLeague ? league.otherLeagueId : league.leagueId, championshipYear, sportLeagueId: 'tour', cupDefinitionId: definition.id,
+      leagueId: inOtherLeague ? league.otherLeagueId : league.leagueId, sportLeagueId: 'tour', sportLeagueSeasonId: cups.season('tour', championshipYear).id, cupDefinitionId: definition.id,
     })).id,
-    crown: async (cupId, _championshipYear, seed) => {
-      await cups.crown(cupId, crowningOf(cupId, seed, seed.contests.map(() => randomUUID())));
+    crown: async (cupId, championshipYear, seed) => {
+      await cups.crown(cupId, crowningOf(cupId, championshipYear, seed, seed.contests.map(() => randomUUID())));
     },
   };
 }

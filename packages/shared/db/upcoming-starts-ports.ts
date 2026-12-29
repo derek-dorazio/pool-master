@@ -38,7 +38,7 @@ export interface UpcomingStartGameView {
 export interface UpcomingStartSlotView {
   seasonSlotId: string;
   /** Its sport league, with its sport's URL segment, which a link to one of its events names the sport by. */
-  sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
+  sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string; timeZone: string };
   /** The slot's proper name or a test slot's label; null where screens use the word for its kind. */
   name: string | null;
   slotKind: SlotKind;

@@ -154,15 +154,29 @@ export const SportLeagueListResponseSchema = z.object({
 }).describe('Sport leagues matching the filters.');
 export type SportLeagueListResponse = z.infer<typeof SportLeagueListResponseSchema>;
 
-export const SportLeagueResponseSchema = z.object({
-  sportLeague: SportLeagueDtoSchema,
-}).describe('One sport league.');
-export type SportLeagueResponse = z.infer<typeof SportLeagueResponseSchema>;
+/** A sport league as its settings dialog shows and edits it (#4022): its own row's fields, no counts. */
+const SportLeagueSettingsDtoSchema = SportLeagueDtoSchema.pick({
+  id: true,
+  name: true,
+  isActive: true,
+  autoReleaseDaysBeforeStart: true,
+  autoReleaseDaysRange: true,
+  platformTierProfileId: true,
+  platformPricingProfileId: true,
+  platformScoringProfileId: true,
+  platformRatingProfileId: true,
+}).describe('A sport league\'s settings, as a root admin reads and edits them: whether it is on, its automatic release window and the profiles it names.');
+export type SportLeagueSettingsDto = z.infer<typeof SportLeagueSettingsDtoSchema>;
+
+export const SportLeagueSettingsResponseSchema = z.object({
+  sportLeague: SportLeagueSettingsDtoSchema,
+}).describe('One sport league\'s settings.');
+export type SportLeagueSettingsResponse = z.infer<typeof SportLeagueSettingsResponseSchema>;
 
 const UpdateSportLeagueResponseSchema = z.object({
-  sportLeague: SportLeagueDtoSchema,
+  sportLeague: SportLeagueSettingsDtoSchema,
   lockProfileChange: LockProfileChangeConsequenceDtoSchema.nullable().describe('What the save\'s new lock profile moves (#3080); null unless it named another lock profile.'),
-}).describe('The sport league as the save left it, and what it set off.');
+}).describe('The sport league\'s settings as the save left them, and what it set off.');
 export type UpdateSportLeagueResponse = z.infer<typeof UpdateSportLeagueResponseSchema>;
 
 export const UpdateSportLeagueRequestSchema = z.object({
@@ -862,7 +876,8 @@ registerSchema('SyncProviderChangeDto', SyncProviderChangeDtoSchema);
 registerSchema('SyncProvidersResponse', SyncProvidersResponseSchema);
 registerSchema('SportLeagueListQuery', SportLeagueListQuerySchema);
 registerSchema('SportLeagueListResponse', SportLeagueListResponseSchema);
-registerSchema('SportLeagueResponse', SportLeagueResponseSchema);
+registerSchema('SportLeagueSettingsDto', SportLeagueSettingsDtoSchema);
+registerSchema('SportLeagueSettingsResponse', SportLeagueSettingsResponseSchema);
 registerSchema('UpdateSportLeagueResponse', UpdateSportLeagueResponseSchema);
 registerSchema('UpdateSportLeagueRequest', UpdateSportLeagueRequestSchema);
 registerSchema('SportLeagueOverviewDto', SportLeagueOverviewDtoSchema);

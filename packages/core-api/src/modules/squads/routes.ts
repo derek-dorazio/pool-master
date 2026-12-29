@@ -71,7 +71,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'List squads in a league',
       description:
-        'Returns every squad in the league, active and inactive, each with its owners: the Teams page and Manage teams. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad).',
+        'Returns every squad in the league, active and inactive, each with its owners: the Teams page and Manage teams. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad), or a list to pick a squad from (listLeagueSquadNames).',
       operationId: 'listLeagueSquads',
       response: {
         200: schemaRef('SquadListResponse'),
@@ -82,6 +82,25 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       },
     },
     handler: handler.listSquads,
+  });
+
+  fastify.get('/names', {
+    ...leagueMember,
+    schema: {
+      tags: ['Squads'],
+      summary: 'List a league\'s squads by name',
+      description:
+        'Returns the id and name of every squad in the league, active and inactive, oldest first: what a team picker offers, as on the team history pages. An inactive squad keeps its history, so it is listed. Don\'t use for: a squad\'s owners, status or icon (listLeagueSquads for the Teams page, getLeagueSquad for one squad).',
+      operationId: 'listLeagueSquadNames',
+      response: {
+        200: schemaRef('SquadNameListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    handler: handler.listSquadNames,
   });
 
   fastify.post('/', {

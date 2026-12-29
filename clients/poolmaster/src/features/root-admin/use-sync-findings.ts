@@ -24,7 +24,6 @@ import {
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { seasonReads } from '@/features/contests/use-sport-league-seasons';
-import { sportLeagueReads } from '@/features/contests/use-bracket-round-label';
 import { activityReads } from './use-activity';
 import { participantReads } from './use-sport-catalog';
 import { sportLeagueAdminReads } from './use-sport-league-page';
@@ -112,7 +111,7 @@ export function useLinkSyncFindingSlot(findingId: string, options: { onSuccess?:
       const response = await linkProviderSyncFindingSlot({ path: { findingId }, body: { slotDefinitionId } });
       return response.data.finding;
     },
-    invalidates: [...findingChangeReads(), ...sportLeagueAdminReads(), ...sportLeagueReads(), ...seasonReads()],
+    invalidates: [...findingChangeReads(), ...sportLeagueAdminReads(), ...seasonReads()],
     onSuccess: options.onSuccess,
   });
 }

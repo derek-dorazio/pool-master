@@ -17,6 +17,7 @@ import { compareByEnumOrder, contestCountsInCup, type Cup, CupNameOrder, CupStat
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CrownedCupHistory } from './crowned-cup-history';
 import { type CrownedCupStandingsView, type CupChampionsView, CupNotFoundError, type CupProjectionView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
+import type { CupContests } from './cup-contests';
 import type { CupCrowning, CupCrowningHold, OpenCupReader } from './open-cup-reader';
 
 type CupLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
@@ -45,7 +46,9 @@ export interface CupServiceDeps {
   /** The open cups' standings, and what crowning a due one writes. */
   open: OpenCupReader;
   /** Which cups the league has, and making one with its first contest. */
-  cups: Pick<CupRepository, 'ensure' | 'findById' | 'findByLeagueSeason' | 'findDefinitions' | 'findLeagueContest' | 'findOpenAllSlotsCupsOfSeason' | 'findOpenByLeague' | 'findOpenByLeagueYear' | 'findOpenCupsCoveringSlot'>;
+  cups: Pick<CupRepository, 'ensure' | 'findById' | 'findByLeagueSeason' | 'findDefinitionsOfSeason' | 'findOpenAllSlotsCupsOfSeason' | 'findOpenByLeague' | 'findOpenByLeagueYear' | 'findOpenCupsCoveringSlot'>;
+  /** One contest as a cup counts it, to make its cups or find them. */
+  contests: Pick<CupContests, 'findContest'>;
   squads: Pick<SquadRepository, 'findAllOfLeague' | 'findById'>;
   logger?: CupLogger;
 }
@@ -59,13 +62,14 @@ export class CupService {
    * league has none yet (#2036): contest creation calls it. A contest no cup counts makes none.
    */
   async ensureCups(contestId: string): Promise<void> {
-    const row = await this.deps.cups.findLeagueContest(contestId);
-    if (row === null) return;
-    const definitions = (await this.deps.cups.findDefinitions([row.sportLeagueId]))
-      .filter((definition) => contestCountsInCup(row.contest, definition));
+    const contest = await this.deps.contests.findContest(contestId);
+    if (contest === null) return;
+    const { leagueId, sportLeagueSeasonId } = contest;
+    const definitions = (await this.deps.cups.findDefinitionsOfSeason(sportLeagueSeasonId))
+      .filter((definition) => contestCountsInCup(contest, definition));
     for (const definition of definitions) {
       // poolmaster-allow-query-in-loop: a contest counts in at most a few of its Season's cups
-      const cup = await this.deps.cups.ensure({ leagueId: row.leagueId, championshipYear: row.championshipYear, sportLeagueId: row.sportLeagueId, cupDefinitionId: definition.id });
+      const cup = await this.deps.cups.ensure({ leagueId, sportLeagueSeasonId, sportLeagueId: definition.sportLeagueId, cupDefinitionId: definition.id });
       this.deps.logger?.debug({ action: 'cup.ensure', data: { contestId, cupId: cup.id, cupDefinitionId: definition.id } }, 'Ensured a cup the contest counts in');
     }
   }
@@ -187,14 +191,14 @@ export class CupService {
 
   /** The league's cups, open or crowned, whose definition counts the contest. */
   async cupsCountingContest(contestId: string): Promise<Cup[]> {
-    const row = await this.deps.cups.findLeagueContest(contestId);
-    if (row === null) return [];
+    const contest = await this.deps.contests.findContest(contestId);
+    if (contest === null) return [];
     const [cups, definitions] = await Promise.all([
-      this.deps.cups.findByLeagueSeason(row.leagueId, row.championshipYear),
-      this.deps.cups.findDefinitions([row.sportLeagueId]),
+      this.deps.cups.findByLeagueSeason(contest.leagueId, contest.sportLeagueSeasonId),
+      this.deps.cups.findDefinitionsOfSeason(contest.sportLeagueSeasonId),
     ]);
-    const counting = new Set(definitions.filter((definition) => contestCountsInCup(row.contest, definition)).map((definition) => definition.id));
-    return cups.filter((cup) => cup.sportLeagueId === row.sportLeagueId && counting.has(cup.cupDefinitionId));
+    const counting = new Set(definitions.filter((definition) => contestCountsInCup(contest, definition)).map((definition) => definition.id));
+    return cups.filter((cup) => counting.has(cup.cupDefinitionId));
   }
 
   /** What crowning the cup would write, when it is due (`OpenCupReader.crowningOf`); null while it is not, and once it is crowned. */

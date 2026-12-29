@@ -7,7 +7,8 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ChampionshipYearRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { FrozenPlaces } from '../championship/frozen-places';
+import type { AdminOverrideRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -73,7 +74,7 @@ export interface AdminOverrideOffersDeps {
   /** Each fact's reads in stored form, exhaustively. */
   facts: StoredFactReadsByFact;
   /** Which of the overrides' events and Seasons are in a championship year that takes no change any more (#4017). */
-  years: Pick<ChampionshipYearRepository, 'findFrozenPlaces'>;
+  years: Pick<FrozenPlaces, 'findFrozenPlaces'>;
 }
 
 /** The Game a start finding's kickoff entry fills (#3497), while it can be filled now. */

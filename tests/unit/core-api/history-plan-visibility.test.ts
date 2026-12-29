@@ -1,14 +1,13 @@
 import { PlanFeature } from '@poolmaster/shared/domain';
-import { squadHistoryInPlan, squadYearInPlan } from '../../../packages/core-api/src/modules/history/plan-visibility';
+import { lockedBy, squadYearInPlan, yearLinesLockedBy } from '../../../packages/core-api/src/modules/history/plan-visibility';
 import type { SquadChampionshipView } from '../../../packages/core-api/src/modules/championship/championship-views';
 import type {
   SquadCupView,
-  SquadHistoryView,
   SquadYearView,
 } from '../../../packages/core-api/src/modules/history/history-views';
 
-// A squad page on a lower plan (#948): its championship and cup rows are hidden, not deleted,
-// and its earlier years are left out without PAST_YEARS.
+// A team's history on a lower plan (#948, #4122): its championship and cup rows are hidden, not
+// deleted, and a section the plan lacks names the feature.
 
 const THIS_YEAR = 2026;
 const SQUAD = { id: 'squad-1', name: 'Big Dawgs' } as SquadYearView['squad'];
@@ -34,29 +33,20 @@ describe('squadYearInPlan', () => {
   });
 });
 
-describe('squadHistoryInPlan', () => {
-  const history: SquadHistoryView = {
-    squad: SQUAD,
-    medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
-    trophies: [],
-    // The year before still open after the calendar turned, as a 2025 NFL year is until its Super Bowl.
-    years: [squadYear(THIS_YEAR), squadYear(THIS_YEAR - 1, false), squadYear(THIS_YEAR - 2)],
-    plates: [],
-  };
-
-  it('keeps every year with PAST_YEARS', () => {
-    const shown = squadHistoryInPlan(history, new Set([PlanFeature.PAST_YEARS, PlanFeature.CHAMPIONSHIP, PlanFeature.CUP_STANDINGS]));
-
-    expect(shown.years.map((year) => year.year)).toEqual([THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2]);
+describe('lockedBy', () => {
+  it('names the feature the league lacks, and nothing for one it has', () => {
+    expect(lockedBy(new Set([PlanFeature.CHAMPIONSHIP]), PlanFeature.TROPHY_SHELF)).toBe(PlanFeature.TROPHY_SHELF);
+    expect(lockedBy(new Set([PlanFeature.TROPHY_SHELF]), PlanFeature.TROPHY_SHELF)).toBeNull();
   });
+});
 
-  it('leaves out the years that are over without PAST_YEARS, keeping a year still open after the calendar turned, hides each year\'s rows the plan lacks, and keeps the medals', () => {
-    const shown = squadHistoryInPlan(history, new Set([PlanFeature.TROPHY_SHELF]));
-
-    expect(shown.years).toEqual([
-      { squad: SQUAD, year: THIS_YEAR, isOver: false, championship: null, cups: [] },
-      { squad: SQUAD, year: THIS_YEAR - 1, isOver: false, championship: null, cups: [] },
-    ]);
-    expect(shown.medals).toEqual(history.medals);
+describe('yearLinesLockedBy', () => {
+  it.each([
+    ['past years when the plan lacks them, whatever else it lacks', [], PlanFeature.PAST_YEARS],
+    ['the championship when the league has neither it nor cups, as no line would hold a place', [PlanFeature.PAST_YEARS], PlanFeature.CHAMPIONSHIP],
+    ['nothing with past years and cups alone', [PlanFeature.PAST_YEARS, PlanFeature.CUP_STANDINGS], null],
+    ['nothing with past years and the championship alone', [PlanFeature.PAST_YEARS, PlanFeature.CHAMPIONSHIP], null],
+  ])('names %s', (_what, features, expected) => {
+    expect(yearLinesLockedBy(new Set(features))).toBe(expected);
   });
 });

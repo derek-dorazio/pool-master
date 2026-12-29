@@ -298,7 +298,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
       { name: '2026 NFL Cup', place: '1st', squadCount: 12, points: '240', trophy: CupTrophy.CHAMPION },
       { name: '2026 PGA Tour Cup', place: 'T5', squadCount: 12, points: '180', trophy: null },
     ],
-    squadYearUrl: `${QA_HOST}/league/OFFICE24/team?year=2026`,
+    squadYearUrl: `${QA_HOST}/league/OFFICE24/championships/2026/teams/team-casey`,
   },
   LEAGUE_MEMBER_JOINED: {
     userName: 'Casey Commissioner',

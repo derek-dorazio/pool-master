@@ -2,6 +2,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryStandingRepository,
+  CupRepository,
   LeagueChampionshipYearRepository,
   LeagueMembershipRepository,
   SquadOwnerInvitationRepository,
@@ -16,10 +17,10 @@ import {
   isActiveSquad,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
-import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
+import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
+import { toSquadDetailsDto, toSquadSummary, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
 import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails } from './squad-name';
 import {
@@ -57,8 +58,9 @@ export interface SquadServiceDeps {
   leagueMemberships: LeagueMembershipRepository;
   users: UserRepository;
   standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
-  /** The squad's saved history, which keeps it from being deleted (#4017). */
+  /** The squad's saved history, a closed year's and a crowned cup's, which keeps it from being deleted (#4017). */
   closedYears: Pick<LeagueChampionshipYearRepository, 'countSavedHistoryOfSquad'>;
+  cups: Pick<CupRepository, 'countSavedStandingsOfSquad'>;
   squadOwnerInvitations: SquadOwnerInvitationRepository;
   logger?: FastifyBaseLogger;
 }
@@ -71,6 +73,7 @@ export class SquadService {
   private readonly users: UserRepository;
   private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   private readonly closedYears: SquadServiceDeps['closedYears'];
+  private readonly cups: SquadServiceDeps['cups'];
   private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
@@ -83,6 +86,7 @@ export class SquadService {
     this.users = deps.users;
     this.standings = deps.standings;
     this.closedYears = deps.closedYears;
+    this.cups = deps.cups;
     this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
@@ -90,7 +94,8 @@ export class SquadService {
   /**
    * Every squad of a league, active or not, each with its owners, for the Teams page and Manage
    * teams.
-   * Don't use for: a page about one squad. Use `getSquad`.
+   * Don't use for: a page about one squad (`getSquad`), or a list to pick a squad from
+   * (`listSquadNames`).
    */
   async listSquads(leagueId: string, userId: string): Promise<SquadDto[]> {
     this.logger?.debug({
@@ -104,6 +109,14 @@ export class SquadService {
       data: { leagueId, userId, squadCount: result.length },
     }, 'Listed squads');
     return result;
+  }
+
+  /**
+   * Every squad of a league by id and name, active or not, oldest first: what a team picker offers.
+   * Don't use for: a squad's owners, status or icon. Use `listSquads` or `getSquad`.
+   */
+  async listSquadNames(leagueId: string): Promise<SquadSummaryDto[]> {
+    return (await this.squadRepo.findAllOfLeague(leagueId)).map(toSquadSummary);
   }
 
   /**
@@ -400,7 +413,7 @@ export class SquadService {
     // that earned it stays, inactive, so no past standing loses a finisher. So does a team any
     // closed year or crowned cup names, one that only entered a contest there included (#4017).
     const finishedPlaces = await this.standings.countFinishedPlacesOfSquad(squadId);
-    const savedHistory = await this.closedYears.countSavedHistoryOfSquad(squadId);
+    const savedHistory = await this.closedYears.countSavedHistoryOfSquad(squadId) + await this.cups.countSavedStandingsOfSquad(squadId);
     if (finishedPlaces > 0 || savedHistory > 0) {
       this.logger?.warn({
         action: 'squad.delete.hasResults',

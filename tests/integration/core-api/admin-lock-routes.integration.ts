@@ -223,15 +223,16 @@ describe('root admin lock routes (#3080)', () => {
       clear: await recordStatements(() => getApp().inject({ method: 'DELETE', url: slotUrl, headers: noBody(admin.headers) })),
     }));
 
-    // Pinned: the read is the slot's locks in one read per level (slot, event, league and its
-    // lock profile, Games), however many Games it has, and takes no lock.
+    // Pinned: the read is the slot's locks in one read per level (championship year, slot, event,
+    // league and its lock profile, Games), however many Games it has, and takes no lock.
     expectCountsWithin(statementCounts(read.statements), [
+      // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
+      ['SELECT championship_years', 1],
       ['SELECT platform_lock_profiles', 1],
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_slots', 1],
-      // The event, and whether its championship year still takes a change (#4017).
-      ['SELECT sport_events', 2],
+      ['SELECT sport_events', 1],
       ['SELECT sport_league_season_competition_slots', 1],
       ['SELECT sport_leagues', 1],
     ]);
@@ -241,6 +242,8 @@ describe('root admin lock routes (#3080)', () => {
     // update of the slot, one of the event's schedule version (#3114) and its job. A clear moves the lock back in the very same steps.
     const moveCounts = [
       ['INSERT background_jobs', 1],
+      // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
+      ['SELECT championship_years', 1],
       ['SELECT contest_configurations', 2],
       ['SELECT contest_draws', 2],
       ['SELECT contest_season_slots', 2],
@@ -252,8 +255,7 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_slots', 3],
-      // One is whether the event's championship year still takes a change (#4017).
-      ['SELECT sport_events', 4],
+      ['SELECT sport_events', 3],
       ['SELECT sport_league_competition_slots', 2],
       ['SELECT sport_league_competitions', 2],
       ['SELECT sport_league_phases', 2],

@@ -308,6 +308,18 @@ export interface SportEventRoundMatchRepository {
    */
   countBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchCount[]>;
   /**
+   * Which of these events' named Season slots have their matchups known (#4103), as Season slot ids
+   * in id order: the slot has a head-to-head match that is not cancelled, and every side of each such
+   * match has its team. The database decides it, so no match is loaded. For the event games
+   * reader's `slotsWithMatchupsKnown` (may a week's picks open). One statement however many
+   * events and slots.
+   *
+   * Don't use for: the matchups themselves (use `findShapesInSeasonSlots`); whether a field
+   * contest's slot still waits on a team, where a slot with no match waits on nothing
+   * (`isSlotFieldDecided`); a slot played as a field, which has no matchups and is never answered.
+   */
+  findSlotsWithMatchupsKnown(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<string[]>;
+  /**
    * The event's head-to-head matches that are postponed or have a Game now played elsewhere
    * (#4064), in round and match-number order, each with its Season slot: usually none. For the event
    * games reader's `gamesOutOfSlot`, which says why each one's picks are void. One statement.
@@ -371,11 +383,12 @@ export interface SportEventRoundMatchRepository {
   /**
    * These events' head-to-head matches played in the named Season slots, as their shape (#3964),
    * each event's in round and match-number order: no Game, no score. For a rule over those slots'
-   * matchups alone (who lost before a slot, whether every team of a slot is known), asked through
+   * matchups alone (who lost before a slot, whether a field contest's slot still waits on a team), asked through
    * the event games reader. A slot with no match leaves nothing. One statement however many
    * events and slots.
    *
-   * Don't use for: a whole event's matchups (use `findShapesBySportEvents`); a Game's lock (use
+   * Don't use for: whether a slot's matchups are known (use `findSlotsWithMatchupsKnown`); a whole
+   * event's matchups (use `findShapesBySportEvents`); a Game's lock (use
    * `findGameLocks`); a whole event's game times (use `findSchedulesBySportEvents`); a score (use
    * `findResultsBySportEvent`).
    */

@@ -206,6 +206,7 @@ export function bracketContestFixture(overrides: Partial<ContestDetailDto> = {})
 export function bracketLeaderboardFixture(overrides: Partial<BracketLeaderboardResponse> = {}): BracketLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    contestStatus: 'ACTIVE',
     sportEventId: 'event-1',
     eventCancelled: false,
     gameCount: 7,

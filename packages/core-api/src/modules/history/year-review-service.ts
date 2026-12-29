@@ -87,7 +87,7 @@ export class YearReviewService {
           ...squad.data,
           userName: formatPersonName(user),
           leagueName: league.name,
-          squadYearUrl: buildSquadYearUrl(this.deps.appBaseUrl, league.leagueCode, championshipYear),
+          squadYearUrl: buildSquadYearUrl(this.deps.appBaseUrl, league.leagueCode, championshipYear, membership.squadId),
         },
       }];
     });

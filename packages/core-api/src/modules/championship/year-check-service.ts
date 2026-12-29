@@ -19,16 +19,20 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
+import type { ChampionshipYearRepository, ContestYearReader } from '@poolmaster/shared/db';
 import { championshipYearSettlesAt, type BackgroundJobRequest, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { CheckChampionshipYearJobPayload } from './year-check-job-requests';
+import type { SettleSeasons } from './settle-seasons';
 import { closeLeagueChampionshipYearJob } from './year-close-job-requests';
 
 export interface ChampionshipYearCheckDeps {
-  years: Pick<ChampionshipYearRepository, 'readSettleSeasons' | 'findUnfinishedContests' | 'findLeaguesToClose' | 'startClosing' | 'settle'>;
+  years: Pick<ChampionshipYearRepository, 'startClosing' | 'settle'>;
+  settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
+  /** The contests that hold the year, and the leagues still to close it. */
+  contestYears: Pick<ContestYearReader, 'findUnfinishedOfYears' | 'findLeaguesToClose'>;
   jobs: JobRequests;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagues'>;
   logger?: FastifyBaseLogger;
@@ -77,11 +81,13 @@ export class ChampionshipYearCheck {
   /** Checks one year not SETTLED: not due yet, waiting on contests, closing its leagues, or settled. */
   async checkYear(year: number): Promise<YearCheckResult> {
     const now = this.now();
-    const seasons = (await this.deps.years.readSettleSeasons([year])).get(year) ?? [];
+    const seasons = (await this.deps.settleSeasons.readSettleSeasons([year])).get(year) ?? [];
     const settlesAt = championshipYearSettlesAt(seasons);
     if (settlesAt === null || now.getTime() < settlesAt.getTime()) return { outcome: YearCheckOutcome.NOT_DUE, changedCount: 0 };
-    const unfinished = await this.deps.years.findUnfinishedContests([year], now);
-    const holding = new Set(unfinished.map((contest) => contest.sportLeagueId));
+    const unfinished = await this.deps.contestYears.findUnfinishedOfYears([year], now);
+    // A contest's championship year is its Season's, so its Season is one of the year's.
+    const heldSeasonIds = new Set(unfinished.map((contest) => contest.sportLeagueSeasonId));
+    const holding = new Set(seasons.filter((season) => heldSeasonIds.has(season.sportLeagueSeasonId)).map((season) => season.sportLeagueId));
     // A sport league whose contests are all final no longer holds the year, whatever another's do.
     const released = [...new Set(seasons.map((season) => season.sportLeagueId))].filter((sportLeagueId) => !holding.has(sportLeagueId));
     await this.deps.findings.resolveOfLeagues({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueIds: released });
@@ -106,7 +112,7 @@ export class ChampionshipYearCheck {
     if (closing) {
       this.deps.logger?.info({ action: 'championship.year.closing', data: { championshipYear: year } }, 'A championship year began to close: nothing changes its events or results from here on');
     }
-    const leagueIds = await this.deps.years.findLeaguesToClose(year);
+    const leagueIds = await this.deps.contestYears.findLeaguesToClose(year);
     if (leagueIds.length > 0) {
       // One year end per league still to close in the due year.
       return { outcome: YearCheckOutcome.CLOSING_LEAGUES, changedCount: closing ? 1 : 0, jobs: leagueIds.map((leagueId) => closeLeagueChampionshipYearJob(this.deps.jobs, { leagueId, championshipYear: year })) };

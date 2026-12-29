@@ -1,8 +1,8 @@
 /**
  * A final contest as the league's history is worked out from it (#874, #1996, #873), in one shape
- * for an open year's contests (`ChampionshipRepository`) and a closed year's (`ClosedYearReader`):
- * with who won it, for the perpetual trophies (`TrophyRun`), with one squad's finish, for its
- * recurring contests (`SquadTrophyRun`), or with every squad's finish, for the record book
+ * for an open year's contests (`TrophyContests`) and a closed year's (`ClosedYearReader`):
+ * with who won it, for the perpetual trophies (`TrophyRun`), with one squad's finish beside that,
+ * for its plates and recurring contests (`SquadTrophyRun`), or with every squad's finish, for the record book
  * (`HistoryContest`).
  */
 
@@ -10,7 +10,7 @@ import type { ContestType, EventNameFields, TrophyKey } from '../domain';
 
 /**
  * A final contest named with its entry counts and nothing about who won it: a row of a year's
- * finished contests, for an open year (`ChampionshipRepository.findFinishedContestsOfYear`) and a
+ * finished contests, for an open year (`OpenHistoryReader.readFinishedContests`) and a
  * closed one (`ClosedYearReader.findFinishedContests`) alike.
  */
 export interface FinishedContest {
@@ -61,18 +61,17 @@ interface TrophyRunFacts {
   settledAt: Date;
 }
 
-/** A final contest that is a run of a perpetual trophy, with who won it: what the trophies and their plates are worked out from. */
+/** A final contest that is a run of a perpetual trophy, with who won it: what the league's trophies page is worked out from. */
 export interface TrophyRun extends TrophyRunFacts {
   trophy: HistoryContestTrophy;
   /** The squads in 1st place, several on a tie; none when nobody placed. */
   winnerSquadIds: readonly string[];
 }
 
-/** A final contest that is a run of a perpetual trophy, with one squad's finish in it: a row of the squad's recurring contests. */
-export interface SquadTrophyRun extends TrophyRunFacts {
+/** A trophy run with one squad's finish in it: what the squad's plates and recurring contests are worked out from. */
+export interface SquadTrophyRun extends TrophyRun {
   /** The contest itself, for the link to its page; null once a closed year's contest is gone. */
   contestId: string | null;
-  trophy: HistoryContestTrophy;
   /** Entries ranked in it; 0 when nobody placed. */
   rankedEntryCount: number;
   /** Null when the squad did not place in it. */

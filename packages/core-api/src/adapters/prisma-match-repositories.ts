@@ -242,6 +242,23 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.map((row) => ({ sportEventId: row.sportEventId, matches: row._count._all }));
   }
 
+  async findSlotsWithMatchupsKnown(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<string[]> {
+    if (sportEventIds.length === 0 || seasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.sportEventSlot.findMany({
+      where: {
+        sportEventId: { in: [...new Set(sportEventIds)] },
+        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] },
+        AND: [
+          { rounds: { some: { matches: { some: { status: { not: MatchStatus.CANCELLED }, NOT: FIELD_MATCH_WHERE } } } } },
+          { rounds: { none: { matches: { some: { status: { not: MatchStatus.CANCELLED }, sides: { some: { sportEventParticipantId: null } } } } } } },
+        ],
+      },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      orderBy: { sportLeagueSeasonCompetitionSlotId: 'asc' },
+    });
+    return rows.map((row) => row.sportLeagueSeasonCompetitionSlotId);
+  }
+
   async findPostponedOrMoved(sportEventId: string): Promise<PostponedOrMovedMatch[]> {
     const rows = await this.prisma.sportEventRoundMatch.findMany({
       relationLoadStrategy: 'join',
