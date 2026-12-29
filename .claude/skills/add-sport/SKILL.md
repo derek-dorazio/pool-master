@@ -187,8 +187,9 @@ In order:
 8. **Web app.** Copy and round labels come from the sport definition and its words, admin
    screens included: the definition's `name`, and `sportVocabulary`'s `participant`, `event`,
    `sportLeague`, `round`, `withdrawn`, `eventStart` and `eliminated` (each the generic word
-   where the sport keeps none). A new family adds its leaderboard to `SCORING_FAMILY_UI`,
-   including its `entryTiebreaker` (null when entries submit without one); a new scoring
+   where the sport keeps none). A new family adds its block to
+   `ContestEntryStandingPickDto`, its case to the API's `pickDetailOf`, and its columns and cells
+   to `SCORE_BLOCKS` (`features/contests/scoring-family-ui/entry-lineup.ts`); a new scoring
    definition adds its contest-setup inputs to `SCORING_SETTINGS_UI`. Both are exhaustive
    records. Use the `add-frontend-feature` skill.
    The public How to Play page and each league's Contest types page (the commissioner's menu

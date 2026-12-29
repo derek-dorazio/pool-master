@@ -9,7 +9,7 @@ import {
   type ContestScoringSettings,
 } from '@poolmaster/shared/domain';
 import type { FieldGameResultView } from '@poolmaster/shared/db';
-import { getScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
+import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import {
   displayPlace,
   standingStatusForResult,
@@ -21,7 +21,7 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 // The finish-position family's scoring rules (#622): what a runner's result earns under a
 // contest's points table, and when a runner is left unscored.
 
-const family = getScoringFamilyModule(ScoringFamily.FINISH_POSITION);
+const family = scoringFamilyForEvent({ scoringFamily: ScoringFamily.FINISH_POSITION });
 const RACE: FieldScoringEvent = { sport: Sport.HORSE_RACING, ...sportPlay(Sport.HORSE_RACING), rounds: [{ roundNumber: 1, calledOff: false }], status: SportEventStatus.COMPLETED, slotDefinitions: [], matches: [] };
 const WIN_PLACE_SHOW: ContestScoringSettings = {
   scoringDefinition: 'FINISH_POSITION_POINTS',

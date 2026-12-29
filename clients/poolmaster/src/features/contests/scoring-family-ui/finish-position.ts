@@ -7,8 +7,7 @@
 
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { GameSideStatus, type Sport, sportVocabulary, SportEventParticipantStatus } from '@poolmaster/contract';
-import type { SportEventParticipantDto } from '@/lib/api';
-import type { LeaderboardDetailColumn, LeaderboardFootnote, LeaderboardPickDetail, ScoringFamilyUi } from './types';
+import type { LeaderboardDetailColumn, LeaderboardFootnote, LeaderboardPickDetail } from './types';
 
 /** What the Finish cell reads of a runner. */
 interface RunnerFinish {
@@ -37,11 +36,6 @@ export function finishText({ displayPosition, fieldStatus, race }: RunnerFinish,
   return enumLabel('GameSideStatus', race.resultStatus, { form: 'short' });
 }
 
-/** `finishText` of a runner on a board's field. */
-export function formatFinish(participant: SportEventParticipantDto, sport: Sport): string | null {
-  return finishText({ displayPosition: participant.standing?.displayPosition ?? null, fieldStatus: participant.status, race: participant.race }, sport);
-}
-
 export function finishColumns(): LeaderboardDetailColumn[] {
   return [{ key: 'finish', label: displayString('page.contests.finishColumn'), testId: 'contest-leaderboard-finish-header', width: 'minmax(56px,0.4fr)' }];
 }
@@ -55,15 +49,3 @@ export function provisionalFootnote(sport: Sport): LeaderboardFootnote {
 export function finishPickDetail(entryId: string, pickId: string, total: string | null, finish: string | null): LeaderboardPickDetail {
   return { total, detailCells: [{ key: 'finish', testId: `contest-leaderboard-pick-finish-${entryId}-${pickId}`, text: finish }] };
 }
-
-export const finishPositionUi: ScoringFamilyUi = {
-  // A race's points table breaks no ties with a prediction: entries submit without one.
-  leaderboard(response, sport) {
-    const provisional = response.participants.some((participant) => participant.race !== null && !participant.race.isOfficial);
-    return {
-      detailColumns: finishColumns(),
-      footnote: provisional ? provisionalFootnote(sport) : null,
-      pickDetail: (entryId, pick, participant) => finishPickDetail(entryId, pick.pickId, pick.race?.pointsText ?? null, formatFinish(participant, sport)),
-    };
-  },
-};

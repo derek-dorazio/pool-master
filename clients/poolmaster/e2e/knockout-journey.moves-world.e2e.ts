@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
+import { readOpenedLineup, type OpenedPick } from './helpers/opened-lineup';
 import { adminSignIn, logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
@@ -347,8 +348,8 @@ test('act 4: the feed reports the playoffs; the knockout leaderboard follows the
 
     await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}`);
     await expect(page.getByTestId(`contest-leaderboard-total-${state.entryId}`)).toHaveText(String(total(afterFirstRound)));
-    // The root admin has no entry of their own, so every row starts closed: Show all details opens them.
-    await page.getByTestId('contest-leaderboard-toggle-all').click();
+    // Every row starts closed; opening it reads the entry's picks.
+    await page.getByTestId(`contest-leaderboard-entry-toggle-${state.entryId}`).click();
     await expect(page.getByTestId(`contest-leaderboard-entry-toggle-${state.entryId}`)).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('contest-leaderboard-upset-bonus-header')).toBeVisible();
     for (const { pick, bonus } of upsets) {
@@ -390,8 +391,8 @@ test('act 4: the feed reports the playoffs; the knockout leaderboard follows the
     await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}`);
     await expect(page.getByTestId('contest-leaderboard-settled-note')).toBeVisible();
     await expect(page.getByTestId(`contest-leaderboard-total-${state.entryId}`)).toHaveText(String(total(afterFinal)));
-    // The root admin has no entry of their own, so every row starts closed: Show all details opens them.
-    await page.getByTestId('contest-leaderboard-toggle-all').click();
+    // Every row starts closed; opening it reads the entry's picks.
+    await page.getByTestId(`contest-leaderboard-entry-toggle-${state.entryId}`).click();
     await expect(page.getByTestId(`contest-leaderboard-entry-toggle-${state.entryId}`)).toHaveAttribute('aria-expanded', 'true');
     const champion = championOf(results);
     if (!state.picks.some((pick) => pick.id === champion.id)) throw new Error('the picks hold no champion');
@@ -537,36 +538,19 @@ async function play(through: string): Promise<void> {
   expect(refusedRows(rows), 'the playoffs\' documents load').toEqual([]);
 }
 
-type KnockoutPickRead = {
-  pickId: string;
-  sportEventParticipantId: string;
-  knockout: { points: number; wins: number; upsetBonusPoints: number; isAlive: boolean } | null;
-};
-
 type KnockoutLeaderboardRead = {
   total: number | null;
   position: number | null;
-  picks: KnockoutPickRead[];
+  picks: OpenedPick[];
 };
 
-/** The entry's row of the contest leaderboard, as the API serves it to the signed-in user. */
+/** The entry's row of the contest leaderboard, opened, as the API serves it to the signed-in user. */
 async function readKnockoutLeaderboard(page: Page, contestId: string, entryId: string): Promise<KnockoutLeaderboardRead> {
-  const response = await page.request.get(`/api/v1/contests/${contestId}/leaderboard`);
-  expect(response.ok(), `GET the leaderboard answered ${response.status()}`).toBe(true);
-  const body = (await response.json()) as {
-    scoringDefinitionId: string;
-    entries: Array<{ entryId: string; position: number | null; totalScoreText: string | null; picks: KnockoutPickRead[] }>;
-  };
-  expect(body.scoringDefinitionId).toBe('KNOCKOUT_ROUND_POINTS');
-  const entry = body.entries.find((candidate) => candidate.entryId === entryId);
-  if (!entry) {
-    throw new Error(`entry ${entryId} is not on the leaderboard`);
-  }
-  // A points total is shown as its number ("25"), so it reads back as one.
-  return { total: entry.totalScoreText === null ? null : Number(entry.totalScoreText), position: entry.position, picks: entry.picks };
+  const { totalText, position, picks } = await readOpenedLineup(page.request, contestId, entryId);
+  return { total: pointsOfText(totalText), position, picks };
 }
 
-function pickOf(read: KnockoutLeaderboardRead, row: FieldRow): KnockoutPickRead {
+function pickOf(read: KnockoutLeaderboardRead, row: FieldRow): OpenedPick {
   const pick = read.picks.find((candidate) => candidate.sportEventParticipantId === row.id);
   if (!pick) {
     throw new Error(`the entry has no pick of the ${String(row.seedNumber)} seed`);
@@ -574,7 +558,12 @@ function pickOf(read: KnockoutLeaderboardRead, row: FieldRow): KnockoutPickRead 
   return pick;
 }
 
+/** A points total is shown as its number ("25"), so it reads back as one. */
+function pointsOfText(text: string | null): number | null {
+  return text === null ? null : Number(text);
+}
+
 /** Each pick's knockout points, keyed by its field row. */
 function pointsByRow(read: KnockoutLeaderboardRead): Record<string, number | null> {
-  return Object.fromEntries(read.picks.map((pick) => [pick.sportEventParticipantId, pick.knockout?.points ?? null]));
+  return Object.fromEntries(read.picks.map((pick) => [pick.sportEventParticipantId, pointsOfText(pick.totalText)]));
 }

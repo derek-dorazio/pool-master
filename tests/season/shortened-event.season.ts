@@ -8,7 +8,7 @@
  * is charged for it. The event keeps every round, and the first's EVENT_ROUNDS_MISMATCH stays open.
  * See `season.season.ts` for what the suite proves and `README.md` for how a run is built.
  */
-import { getContestLeaderboard, getEvent, setEventSlotStatus } from '@poolmaster/contract/sdk';
+import { getEvent, setEventSlotStatus } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
 import { contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, type Member } from './journey';
 import { GOLFERS, loadedGolfLeague, PAR, strokesOf } from './loaded-golf';
@@ -16,6 +16,7 @@ import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { scoreOfText } from '../support/score-text';
 import { leagueEventAtProviderId } from '../support/league-event-reads';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const TIERED = 'golf-tiered-pick-6-all-count';
 const HELD = [1, 2, 3, 4] as const;
@@ -87,13 +88,12 @@ test('a four-round tournament played to three rounds settles its contests on the
     const winners = await settledWinners(castLeague, year, [contest.id], 60_000);
     // A league's tie breaker guessed the winner's three-round score exactly; with none, its BEST members share the win.
     expect(winners(contest.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
-    const board = await must(getContestLeaderboard({ client: castLeague.commissioner.client, path: { contestId: contest.id } }), `Read ${castLeague.name}'s leaderboard`);
-    const golferOf = new Map(board.participants.map((row) => [row.id, row.participant.name]));
-    const picks = board.entries.flatMap((entry) => entry.picks);
+    const board = await openedLineupBoard(castLeague.commissioner.client, contest.id);
+    const picks = board.entries.flatMap((entry) => entry.lineup.picks);
     expect(picks.length).toBeGreaterThan(0);
     // No golfer is charged for the round nobody played: each counts the three rounds they played.
-    expect(picks.map((pick) => [pick.golf?.unplayedRoundNumbers, scoreOfText(pick.golf?.scoreToParText)]))
-      .toEqual(picks.map((pick) => [[], threeRoundsToPar.get(golferOf.get(pick.sportEventParticipantId) ?? '')]));
+    expect(picks.map((pick) => [pick.golf?.unplayedRoundNumbers, scoreOfText(pick.totalText)]))
+      .toEqual(picks.map((pick) => [[], threeRoundsToPar.get(pick.participantName)]));
   }
 
   // The events keep every round; the feed stating three rounds for the first stays a warning until

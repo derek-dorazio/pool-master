@@ -10,12 +10,13 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
-  ContestEntryStandingDto, ContestEntryStandingSummaryDto, PickEmLeaderboardEntryDto, PickEmLeaderboardEntryWeekDto, SurvivorLeaderboardEntryDto, SurvivorLeaderboardEntryWeekDto,
+  ContestEntryStandingSummaryDto, PickEmLeaderboardEntryDto, PickEmLeaderboardEntryWeekDto, SurvivorLeaderboardEntryDto, SurvivorLeaderboardEntryWeekDto,
 } from '@poolmaster/shared/dto';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
+import { pickedParticipantOfField } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PickEmBoardGameRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { ContestEntryStandingService, type ContestEntryStandingServiceDeps } from '../../../packages/core-api/src/modules/contests/entry-standing';
-import type { LiveBracket, LivePickEmPick, LivePickEmWeek } from '../../../packages/core-api/src/modules/contests/board-detail';
+import type { LineupPickScore, LiveBracket, LiveLineups, LivePickEmPick, LivePickEmWeek } from '../../../packages/core-api/src/modules/contests/board-detail';
 import type { ContestService, KeptBoard } from '../../../packages/core-api/src/modules/contests/service';
 import {
   buildBracketLeaderboard, buildContest, buildContestConfiguration, buildContestLeaderboard, buildCoveredSlot, buildParticipant, buildPickEmLeaderboard, buildSportEvent, buildSportEventParticipant, buildSportEventParticipantView, buildSurvivorLeaderboard,
@@ -174,22 +175,25 @@ describe('when an entry is read again', () => {
 describe('a lineup', () => {
   const golf = slotNamed('open');
   const next = slotNamed('masters');
-  type BoardPick = ContestEntryStandingDto['picks'][number];
-  /** A row of the event's field as its board shows it, named after its id. */
-  const fieldRow = (id: string, { shortName, ...view }: { shortName?: string } & Pick<Partial<SportEventParticipantView>, 'standing' | 'fieldResults'> = {}) =>
-    mapSportEventParticipantToDto(buildSportEventParticipantView({ entry: { id, participantId: `p-${id}` }, participant: { name: `Name of ${id}`, shortName }, ...view }));
-  const boardPick = (rowId: string, scored: Partial<BoardPick>): BoardPick => ({ pickId: 'pick-1', sportEventParticipantId: rowId, pickedAt: NOW.toISOString(), slot: null, isDropped: false, golf: null, race: null, knockout: null, composite: null, ...scored });
-  const rosterEntry = (picks: BoardPick[], events: ContestEntryStandingDto['events'] = []): ContestEntryStandingDto => ({ ...SECOND, totalScoreText: '-9', picks, picksOutsideField: [], events });
-  const board = (sportEventId: string, participants: ReturnType<typeof fieldRow>[], entries: ContestEntryStandingDto[]) => ({ board: buildContestLeaderboard({ sportEventId, participants, entries }), detail: null });
+  /** A row of the event's field as its board keeps it, named after its id. */
+  const fieldRow = (id: string, { shortName, ...view }: { shortName?: string } & Pick<Partial<SportEventParticipantView>, 'standing' | 'fieldResults'> = {}): [string, ReturnType<LiveLineups['field']['get']> & object] =>
+    [id, { ...pickedParticipantOfField(mapSportEventParticipantToDto(buildSportEventParticipantView({ entry: { id, participantId: `p-${id}` }, participant: { name: `Name of ${id}` }, ...view }))), shortName: shortName ?? null }];
+  const boardPick = (rowId: string, totalText: string, detail: LineupPickScore['detail']): LineupPickScore => ({ pickId: 'pick-1', sportEventParticipantId: rowId, isDropped: false, totalText, detail });
+  type Lineup = NonNullable<ReturnType<LiveLineups['lineupsByEntry']['get']>>;
+  /** The board showing the event, the opened entry's row on it at -9, and its lineup there. */
+  const board = (sportEventId: string, field: ReturnType<typeof fieldRow>[] = [], lineup: Partial<Lineup> = {}): Omit<KeptBoard<typeof LeaderboardKind.ROSTER>, 'kind'> => ({
+    board: buildContestLeaderboard({ sportEventId, entries: [{ id: SECOND.entryId, name: SECOND.entryName, squad: { id: SECOND.squadId, name: SECOND.squadName }, ...PLACE, totalText: '-9', standing: { kind: LeaderboardKind.ROSTER } }] }),
+    detail: { field: new Map(field), upsetBonus: false, unplayedRoundToParText: '+8', lineupsByEntry: new Map([[SECOND.entryId, { slotResult: null, picks: [], picksOutsideField: [], ...lineup }]]) },
+  });
 
   it('in play, is a slice of the board that shows its event: the contest\'s place, the event\'s, and each pick with its name, tier and rounds', async () => {
     const participants = [fieldRow('scottie', {
       standing: golfStanding({ scoreToPar: -9, status: ParticipantStandingStatus.ACTIVE, displayPosition: 'T4' }), fieldResults: [golfRound({ roundNumber: 1, strokes: 67, scoreToPar: -5 })],
     })];
-    const { boards, asked } = keptBoards({ ROSTER: board('event-open', participants, [rosterEntry(
-      [boardPick('scottie', { golf: { scoreToParText: '-9', unplayedRoundNumbers: [3] } })],
-      [{ sportEventId: 'event-open', position: 1, displayPosition: '1', totalScoreText: '-9' }],
-    )]) });
+    const { boards, asked } = keptBoards({ ROSTER: board('event-open', participants, {
+      picks: [boardPick('scottie', '-9', { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [3] })],
+      slotResult: { displayPosition: '1', totalText: '-9' },
+    }) });
     const detail = await open(contestOf(ContestType.TIERED, [golf]), {
       boards, tiers: { pickValuesOfRows: async () => ({ byRowId: new Map([['scottie', { tierNumber: 3, price: 900 }]]), salaryCap: null }) },
     });
@@ -209,12 +213,12 @@ describe('a lineup', () => {
   });
 
   it('in an event the default board does not show, reads that event\'s own kept board, and names who a team played and plays next', async () => {
-    const knockout: BoardPick['knockout'] = {
-      points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [{ roundNumber: 1, opponentId: 'siena', outcome: 'WON' }],
-      nextGame: { roundNumber: 2, opponentId: null, startsAt: null, inProgress: false },
+    const knockout: LineupPickScore['detail'] = {
+      scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [{ roundNumber: 1, opponentId: 'siena', outcome: 'WON' }],
+      nextGame: { roundNumber: 2, opponentId: null, scheduledDate: null, inProgress: false },
     };
-    const { boards, asked } = keptBoards({ ROSTER: board('event-open', [], [rosterEntry([])]) }, {
-      slotId: 'slot-masters', boards: { ROSTER: board('event-masters', [fieldRow('duke'), fieldRow('siena', { shortName: 'SIE' })], [rosterEntry([boardPick('duke', { knockout })])]) },
+    const { boards, asked } = keptBoards({ ROSTER: board('event-open') }, {
+      slotId: 'slot-masters', boards: { ROSTER: board('event-masters', [fieldRow('duke'), fieldRow('siena', { shortName: 'SIE' })], { picks: [boardPick('duke', '1', knockout)] }) },
     });
     const detail = await open(contestOf(ContestType.RANDOM_DRAW, [golf, next]), { boards }, { slot: 1 });
 
@@ -262,7 +266,7 @@ describe('a lineup', () => {
   it('settled while the contest runs on, takes the contest\'s place off the kept board and the event\'s from its saved rows', async () => {
     const detail = await open(contestOf(ContestType.TIERED, [golf, next]), {
       ...settledGolf,
-      boards: keptBoards({ ROSTER: board('event-masters', [], [rosterEntry([])]) }).boards,
+      boards: keptBoards({ ROSTER: board('event-masters') }).boards,
       slotStandings: fakeContestEntrySlotStandingRepo({
         findOfEntryInSlot: async () => savedSlotStanding('slot-open', { totalScore: -8 }),
         findSettledPicksOfEntry: async () => ['scottie', 'rory'].map((id) => ({ contestSeasonSlotId: 'slot-open', pickId: `pick-${id}`, result: 'COUNTED' as const, scoredValue: -4 })),

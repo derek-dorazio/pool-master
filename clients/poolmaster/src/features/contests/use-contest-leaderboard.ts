@@ -17,7 +17,7 @@ import { readsOf } from '@/lib/api-reads';
 import { hasErrorCode } from '@/lib/errors';
 import { leaderboardRefusalOf } from './contest-leaderboard';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
-import { nextCheckIn, useContestOnceSettled, useContestStatusOfBoard } from './use-contest-query';
+import { nextCheckIn, useContestOnceSettled, useContestStatusOfBoard, type CheckTimes } from './use-contest-query';
 
 /**
  * A contest's standings reads, whichever board its type has (the roster board on every event, a
@@ -81,18 +81,21 @@ function leaderboardCadence(contestId: string, status: ContestStatus | null | un
   } as const;
 }
 
+/** A board read again when its own answer says to (#4097): every 30 seconds while the contest is live, and not on a timer once it is final. */
+const BOARD_CADENCE = {
+  retry: isAskedAgainNow,
+  refetchInterval: (read: { state: { data?: CheckTimes } }) => nextCheckIn(read.state.data),
+} as const;
+
 /**
- * A contest's leaderboard (#112), polled on the contest board's cadence while the contest is
- * live, so standings move without a reload and stop at settlement. `sportEventId` picks which of
- * the contest's events its picks are shown for (#713); without it the server shows the latest
- * one whose picks are revealed. `mine` and `search` ask the API for only the viewer's entries and
- * the entries a search matches (#3173), each at its place on the whole board; a read narrowed by
- * either keeps showing its last answer while the next one loads, so typing a search never blanks
- * the board.
+ * The leaderboard of a contest that picks a lineup (#112). `sportEventId` picks which of the
+ * contest's events its round is said for (#713); without it the server says the latest one whose
+ * picks are revealed. `mine` and `search` ask the API for only the viewer's entries and the entries
+ * a search matches (#3173), each at its place on the whole board; a read narrowed by either keeps
+ * showing its last answer while the next one loads, so typing a search never blanks the board.
  */
 export function useContestLeaderboardQuery(
   contestId: string,
-  status: ContestStatus | null | undefined,
   options: { enabled?: boolean; sportEventId?: string | null; mine?: boolean; search?: string } = {},
 ) {
   const query = {
@@ -103,7 +106,8 @@ export function useContestLeaderboardQuery(
   const isNarrowed = query.mine !== undefined || query.search !== undefined;
   const board = useQuery({
     ...getContestLeaderboardOptions({ path: { contestId }, ...(Object.keys(query).length > 0 ? { query } : {}) }),
-    ...leaderboardCadence(contestId, status, options.enabled),
+    ...BOARD_CADENCE,
+    enabled: Boolean(contestId) && options.enabled !== false,
     ...(isNarrowed ? { placeholderData: keepPreviousData } : {}),
   });
   useContestStatusOfBoard(contestId, board);
@@ -122,8 +126,7 @@ function narrowableCadence(contestId: string, status: ContestStatus | null | und
 }
 
 /**
- * A bracket contest's leaderboard (#721), read again when its own answer says to (#4097): every
- * 30 seconds while the contest is live, and not on a timer once it is final.
+ * A bracket contest's leaderboard (#721), on the same cadence.
  */
 export function useBracketLeaderboardQuery(
   contestId: string,
@@ -131,9 +134,8 @@ export function useBracketLeaderboardQuery(
 ) {
   const board = useQuery({
     ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
+    ...BOARD_CADENCE,
     enabled: Boolean(contestId) && options.enabled !== false,
-    retry: isAskedAgainNow,
-    refetchInterval: (read) => nextCheckIn(read.state.data),
     ...(options.mine ? { placeholderData: keepPreviousData } : {}),
   });
   useContestStatusOfBoard(contestId, board);

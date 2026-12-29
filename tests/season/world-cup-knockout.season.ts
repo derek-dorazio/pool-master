@@ -9,13 +9,14 @@
  * BEST member picks the best-rated players and a WORST member the worst for the final's Clutch
  * Card, which settles once the final's box scores are read. See `README.md` for how a run is built.
  */
-import { getContestLeaderboard, getEvent, getEventBracket, getSeasonSlotBracketSeats, getSportLeagueSettings, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
+import { getEvent, getEventBracket, getSeasonSlotBracketSeats, getSportLeagueSettings, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { scoreOfText } from '../support/score-text';
 import { awaitJobsIdle, must } from './harness';
 import { asksAboutSchedule, awaitJob, awaitPickRoom, contestFromSetup, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncEvents, syncField, syncReferenceSeason, syncScores, type SeasonSlot, type SyncedLeague } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { FifaWorld, type FifaMatchRow, type FifaNation } from './world/fifa-world';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const CLUTCH_CARD = 'world-cup-clutch-card-final';
 /**
@@ -207,19 +208,18 @@ test('a synced World Cup knockout seated by the root admin is played round by ro
     return weights.reduce((sum, weight) => sum + (line[VENDOR_STAT[weight.stat] ?? unweighted(weight.stat)] / weight.perUnits) * weight.points, 0);
   };
   const cardId = cards.find((card) => card.castLeague === firstLeague)?.id ?? '';
-  const board = await must(getContestLeaderboard({ client: best.client, path: { contestId: cardId } }), 'Read the final\'s Clutch Card');
-  const entry = board.entries.find((each) => each.squadId === best.squadId);
+  const board = await openedLineupBoard(best.client, cardId);
+  const entry = board.entries.find((each) => each.squad.id === best.squadId);
   if (!entry) throw new Error('The BEST member has no entry on the board');
-  const nameOf = (rowId: string) => board.participants.find((row) => row.id === rowId)?.participant.name ?? rowId;
-  const picked = entry.picks.map((pick) => nameOf(pick.sportEventParticipantId));
-  expect(entry.picks.map((pick) => [nameOf(pick.sportEventParticipantId), pick.composite?.points ?? null])).toEqual(picked.map((name) => [name, tracedPoints(name)]));
+  const picked = entry.lineup.picks.map((pick) => pick.participantName);
+  expect(entry.lineup.picks.map((pick) => [pick.participantName, scoreOfText(pick.totalText)])).toEqual(picked.map((name) => [name, tracedPoints(name)]));
   // The card counts its best picks only (its counting rule); the rest are dropped, the lowest first.
   const traced = picked.map((name) => tracedPoints(name) ?? 0);
   const counted = [...traced].sort((left, right) => right - left).slice(0, board.countingRule.count);
-  expect(entry.picks.filter((pick) => !pick.isDropped).map((pick) => tracedPoints(nameOf(pick.sportEventParticipantId)) ?? 0).sort((left, right) => left - right)).toEqual([...counted].sort((left, right) => left - right));
+  expect(entry.lineup.picks.filter((pick) => !pick.isDropped).map((pick) => tracedPoints(pick.participantName) ?? 0).sort((left, right) => left - right)).toEqual([...counted].sort((left, right) => left - right));
   const total = counted.reduce((sum, points) => sum + points, 0);
   expect(total).toBeGreaterThan(0);
-  expect(scoreOfText(entry.totalScoreText)).toBe(total);
+  expect(scoreOfText(entry.totalText)).toBe(total);
 });
 
 /** The vendor's field for each stat the soccer scoring profile weights. */

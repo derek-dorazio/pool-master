@@ -6,7 +6,7 @@
  * league's reference rows (rounds, seats, play-in links, tiers, setups) are the migrations' own.
  */
 import {
-  getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent,
+  getContest, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent,
   selectContestPick, submitContestEntry,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
@@ -17,6 +17,7 @@ import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } f
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn, type RosterJourneys } from './roster-journeys';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const LIMIT_MS = 20 * 60 * 1000;
 
@@ -109,9 +110,8 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
   // The set gives each Game of the series, so the Finals score is the Games won: the Knicks win four of five.
   expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['New York Knicks', 'WON', 4], ['San Antonio Spurs', 'LOST', 1]]);
 
-  const board = await must(getContestLeaderboard({ client: member.client, path: { contestId } }), 'Read the leaderboard');
-  const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
-    .map((pick): [string, number | null | undefined] => [nameOf(pick.sportEventParticipantId) ?? '', pick.knockout?.points]));
+  const board = await openedLineupBoard(member.client, contestId);
+  const points = Object.fromEntries(board.entries.flatMap((entry) => entry.lineup.picks).map((pick) => [pick.participantName, scoreOfText(pick.totalText)]));
   // The Knicks win every series, 1 + 2 + 4 + 8; the Spurs lose the Finals, 1 + 2 + 4; the
   // Timberwolves lose the conference semifinals, 1.
   expect(points).toEqual({
@@ -119,7 +119,7 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
     'New York Knicks': 15,
     'Minnesota Timberwolves': 1,
   });
-  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[23, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalText), entry.displayPosition])).toEqual([[23, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
 }, LIMIT_MS);
 

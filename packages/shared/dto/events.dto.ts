@@ -379,7 +379,6 @@ export const SportEventParticipantRoundDtoSchema = z.object({
   completedAt: DateTimeSchema.nullable(),
   golf: SportEventParticipantGolfRoundDtoSchema.nullable().describe('Present once a golf round is scored.'),
 }).describe('A field row\'s part in one round.');
-export type SportEventParticipantRoundDto = z.infer<typeof SportEventParticipantRoundDtoSchema>;
 
 export const SportEventParticipantRaceResultDtoSchema = z.object({
   finishPosition: z.number().int().min(1).nullable().describe('Finishing place, 1 for the winner; runners in a dead heat share a place. Set only when resultStatus is FINISHED; null until entered.'),
@@ -391,7 +390,7 @@ export type SportEventParticipantRaceResultDto = z.infer<typeof SportEventPartic
 
 const SportEventParticipantStatusDtoSchema = z.enum(SportEventParticipantStatus).describe('The field row\'s place in its event (#2184): ACTIVE while it competes; WITHDRAWN, ELIMINATED (a missed cut or a knock-out) or DISQUALIFIED once it is out.');
 
-export const SportEventParticipantDtoSchema = z.object({
+const SportEventParticipantDtoSchema = z.object({
   id: z.uuid().describe('Field row identifier.'),
   sportEventId: z.uuid(),
   participantId: z.uuid(),

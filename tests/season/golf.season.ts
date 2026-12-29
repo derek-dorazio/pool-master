@@ -8,13 +8,14 @@
  * one brought forward would be. See `season.season.ts` for what the suite proves and `README.md`
  * for how a run is built.
  */
-import { getContestLeaderboard, listCups, runContestDraw, updateProviderLeague } from '@poolmaster/contract/sdk';
+import { listCups, listEventParticipants, runContestDraw, updateProviderLeague } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, must, sleep } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, stateScheduleComplete, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { GolfWorld, vendorDay } from './world/golf-world';
 import { scoreOfText } from '../support/score-text';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Time the row needs from its start to the last pick, with room to spare (it takes about a minute). */
@@ -104,8 +105,20 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
   expect(run.vendor.failures).toEqual([]);
   expect(await openFindings(run.admin)).toEqual([]);
 
-  const board = async (castLeague: (typeof cast)[number], contestId: string) => must(getContestLeaderboard({ client: castLeague.commissioner.client, path: { contestId } }), `Read ${castLeague.name}'s leaderboard`);
+  const board = (castLeague: (typeof cast)[number], contestId: string) => openedLineupBoard(castLeague.commissioner.client, contestId);
   const totals = new Map<string, number | null>();
+  // The field stands as the vendor sent it: the golfers who are out by how they went out, and the
+  // two level golfers sharing 2nd.
+  const { participants } = await must(listEventParticipants({ client: run.admin, path: { eventId: event.id } }), 'Read the field');
+  const byName = (golfer: (typeof golfers)[number]) => participants.find((each) => each.participant.name === golfer.display_name);
+  // How each went out is their last round's status, and their standing is out: cut, or withdrawn (a disqualification too).
+  const outcome = (index: number) => {
+    const row = byName(golfers[index]);
+    const last = [...(row?.rounds ?? [])].sort((left, right) => right.roundNumber - left.roundNumber).at(0);
+    return [row?.standing?.status, last?.status];
+  };
+  expect([26, 27, 28, 29].map(outcome)).toEqual([['ELIMINATED', 'FINISHED'], ['ELIMINATED', 'FINISHED'], ['WITHDRAWN', 'DID_NOT_FINISH'], ['WITHDRAWN', 'DISQUALIFIED']]);
+  expect([1, 2].map((index) => byName(golfers[index])?.standing?.displayPosition)).toEqual(['T2', 'T2']);
   for (const { castLeague, tiered, budget, drawn } of plays) {
     const winners = await settledWinners(castLeague, year, [tiered, budget, drawn].map((contest) => contest.id), 60_000);
     // The budget roster goes to every BEST member: in North two of them, level on score and on
@@ -122,35 +135,25 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
       const { entries } = await board(castLeague, contest.id);
       expect(entries.length).toBeGreaterThan(0);
       for (const entry of entries) {
-        const toPar = (dropped: boolean) => entry.picks.filter((pick) => pick.isDropped === dropped).map((pick) => scoreOfText(pick.golf?.scoreToParText) ?? Number.NaN);
+        const toPar = (dropped: boolean) => entry.lineup.picks.filter((pick) => pick.isDropped === dropped).map((pick) => scoreOfText(pick.totalText) ?? Number.NaN);
         const [counted, dropped] = [toPar(false), toPar(true)];
-        expect([counted.length, counted.length + dropped.length]).toEqual([COUNTED.get(templateKey), entry.picks.length]);
+        expect([counted.length, counted.length + dropped.length]).toEqual([COUNTED.get(templateKey), entry.lineup.picks.length]);
         expect(dropped.length).toBeGreaterThan(0);
-        expect(scoreOfText(entry.totalScoreText)).toBe(counted.reduce((sum, score) => sum + score, 0));
+        expect(scoreOfText(entry.totalText)).toBe(counted.reduce((sum, score) => sum + score, 0));
         expect(Math.max(...counted)).toBeLessThanOrEqual(Math.min(...dropped));
       }
     }
 
-    // The leaderboard reads the tournament as the vendor sent it: the golfers who are out by how
-    // they went out, the two level golfers sharing 2nd, and a WORST roster's out golfers charged
-    // for the rounds they did not play. The budget roster's BEST entries share 1st place.
+    // A WORST roster's out golfers are charged for the rounds they did not play. The budget
+    // roster's BEST entries share 1st place.
     for (const contest of [tiered, budget]) {
-      const { participants, entries } = await board(castLeague, contest.id);
-      const byName = (golfer: (typeof golfers)[number]) => participants.find((each) => each.participant.name === golfer.display_name);
-      // How each went out is their last round's status, and their standing is out: cut, or withdrawn (a disqualification too).
-      const outcome = (index: number) => {
-        const row = byName(golfers[index]);
-        const last = [...(row?.rounds ?? [])].sort((left, right) => right.roundNumber - left.roundNumber).at(0);
-        return [row?.standing?.status, last?.status];
-      };
-      expect([26, 27, 28, 29].map(outcome)).toEqual([['ELIMINATED', 'FINISHED'], ['ELIMINATED', 'FINISHED'], ['WITHDRAWN', 'DID_NOT_FINISH'], ['WITHDRAWN', 'DISQUALIFIED']]);
-      expect([1, 2].map((index) => byName(golfers[index])?.standing?.displayPosition)).toEqual(['T2', 'T2']);
-      for (const entry of entries) totals.set(entry.entryId, scoreOfText(entry.totalScoreText));
+      const { entries } = await board(castLeague, contest.id);
+      for (const entry of entries) totals.set(entry.id, scoreOfText(entry.totalText));
       if (contest === budget) {
         const worst = new Set(castLeague.leans.filter(([, lean]) => lean === 'WORST').map(([member]) => member.squadId));
-        expect(entries.filter((entry) => worst.has(entry.squadId)).some((entry) => entry.picks.some((pick) => (pick.golf?.unplayedRoundNumbers.length ?? 0) > 0))).toBe(true);
+        expect(entries.filter((entry) => worst.has(entry.squad.id)).some((entry) => entry.lineup.picks.some((pick) => (pick.golf?.unplayedRoundNumbers.length ?? 0) > 0))).toBe(true);
         const best = new Set(keysLeaning(castLeague, 'BEST').map((key) => castLeague.members.find((member) => member.key === key)?.squadId));
-        expect(entries.filter((entry) => best.has(entry.squadId)).map((entry) => [entry.position, entry.tied])).toEqual([...best].map(() => [1, best.size > 1]));
+        expect(entries.filter((entry) => best.has(entry.squad.id)).map((entry) => [entry.position, entry.tied])).toEqual([...best].map(() => [1, best.size > 1]));
       }
     }
 
@@ -185,7 +188,7 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
     const best = new Set(keysLeaning(castLeague, 'BEST').map((key) => castLeague.members.find((member) => member.key === key)?.squadId));
     for (const contest of [tiered, budget]) {
       const { entries } = await board(castLeague, contest.id);
-      expect(entries.map((entry) => [entry.squadName, scoreOfText(entry.totalScoreText)])).toEqual(entries.map((entry) => [entry.squadName, (totals.get(entry.entryId) ?? Number.NaN) + (best.has(entry.squadId) ? 1 : 0)]));
+      expect(entries.map((entry) => [entry.squad.name, scoreOfText(entry.totalText)])).toEqual(entries.map((entry) => [entry.squad.name, (totals.get(entry.id) ?? Number.NaN) + (best.has(entry.squad.id) ? 1 : 0)]));
     }
     const winners = await settledWinners(castLeague, year, [tiered.id, budget.id], 0);
     expect(winners(budget.id)).toEqual(keysLeaning(castLeague, 'BEST'));

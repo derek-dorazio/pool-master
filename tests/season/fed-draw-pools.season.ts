@@ -16,7 +16,7 @@
  * A sweepstakes dealt from the whole field before play, entrants included: a dealt team scores for
  * each round it wins, an entrant from its first Game.
  */
-import { getContest, getContestLeaderboard, getEvent, getEventBracket, getSelectionState, getSurvivorLeaderboard, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventBracket, getSelectionState, getSurvivorLeaderboard, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
@@ -24,6 +24,8 @@ import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } fr
 import { must } from './harness';
 import { contestFromSetup, coveredSlots, enter, joinCastLeague, seasonCast, type Member } from './journey';
 import { SeasonRun } from './run';
+import { openedLineupBoard } from '../support/opened-lineups';
+import { scoreOfText } from '../support/score-text';
 
 const SET = 'soccer-2026-uefa-champions-league/ucl';
 const KNOCKOUT = 'uefa-champions-league-2025-26';
@@ -111,8 +113,8 @@ test('releases a fed draw before its first round though the teams that enter a l
     .toEqual(field.map((row) => row.id).sort());
   const drawn = await must(runContestDraw({ client: north.commissioner.client, path: { contestId: sweepstakes.id } }), 'Run the draw');
   expect(drawn.entries.every((entry) => entry.status === 'SUBMITTED')).toBe(true);
-  const dealtBoard = await must(getContestLeaderboard({ client: eli.client, path: { contestId: sweepstakes.id } }), 'Read the dealt teams');
-  const dealt = dealtBoard.entries.flatMap((entry) => entry.picks.map((pick) => pick.sportEventParticipantId));
+  const dealtBoard = await openedLineupBoard(eli.client, sweepstakes.id);
+  const dealt = dealtBoard.entries.flatMap((entry) => entry.lineup.picks.map((pick) => pick.sportEventParticipantId));
   expect(new Set(dealt).size).toBe(dealt.length);
   expect(dealt.every((id) => field.some((row) => row.id === id))).toBe(true);
 
@@ -151,16 +153,16 @@ test('releases a fed draw before its first round though the teams that enter a l
   expect((await must(getContest({ client: eli.client, path: { contestId: sweepstakes.id } }), 'Read the sweepstakes')).contest.status).toBe(ContestStatus.COMPLETED);
   const matches = await bracketNow();
   const winsOf = (id: string) => matches.filter((match) => match.sides.some((side) => side.sportEventParticipantId === id && side.outcome === 'WON')).length;
-  const settled = await must(getContestLeaderboard({ client: eli.client, path: { contestId: sweepstakes.id } }), 'Read the sweepstakes board');
+  const settled = await openedLineupBoard(eli.client, sweepstakes.id);
   const entrantIds = new Set(ENTRANTS.map(rowOf));
-  const picks = settled.entries.flatMap((entry) => entry.picks);
+  const picks = settled.entries.flatMap((entry) => entry.lineup.picks);
   expect(picks).toHaveLength(6);
   for (const pick of picks) {
     const { knockout } = pick;
     if (knockout === null) throw new Error('A dealt team has no knockout line.');
     const entrant = entrantIds.has(pick.sportEventParticipantId);
     // A team that entered in the second round is credited the play-off round it skipped (a bye), then scores from its first Game on.
-    expect([knockout.wins, knockout.points]).toEqual([winsOf(pick.sportEventParticipantId) + (entrant ? 1 : 0), winsOf(pick.sportEventParticipantId) + (entrant ? 1 : 0)]);
+    expect([knockout.wins, scoreOfText(pick.totalText)]).toEqual([winsOf(pick.sportEventParticipantId) + (entrant ? 1 : 0), winsOf(pick.sportEventParticipantId) + (entrant ? 1 : 0)]);
     expect(knockout.games[0]?.roundNumber).toBe(entrant ? 2 : 1);
     const lost = knockout.games.find((game) => game.outcome === 'LOST');
     expect([knockout.isAlive, knockout.outInRoundNumber]).toEqual(lost === undefined ? [true, null] : [false, lost.roundNumber]);

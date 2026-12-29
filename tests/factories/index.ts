@@ -24,12 +24,12 @@ import type {
 } from '@poolmaster/shared/domain/types';
 import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
+import type { LineupBoard } from '../../packages/core-api/src/mappers/lineup-leaderboard.mapper';
 import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   ContestEntryDetailDto,
   ContestConfigTemplateDto,
-  ContestLeaderboardResponse,
   ContestManagementDetailDto,
   SquadDto,
   SquadMembershipDto,
@@ -63,7 +63,6 @@ import {
   ProviderCode,
   ProviderSyncStart,
   ProviderWebhookEventSet,
-  BoardLayout,
   ContestEntryStatus,
   PickEmMode,
   ContestOpening,
@@ -393,26 +392,17 @@ export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEn
   return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, canEdit: false };
 }
 
-/** A golf contest's leaderboard with no field and no entries yet. */
-export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardResponse> = {}): ContestLeaderboardResponse {
+/** A golf contest's kept leaderboard before any entry submits. */
+export function buildContestLeaderboard(overrides: Partial<LineupBoard> = {}): LineupBoard {
   return {
     contestId: 'contest-1',
     contestStatus: ContestStatus.ACTIVE,
     events: [{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T11:40:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
     sportEventId: 'event-1',
-    sport: Sport.GOLF,
-    ...sportPlay(Sport.GOLF),
-    boardLayout: BoardLayout.FIELD,
-    scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
     standsLevel: false,
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
-    upsetBonus: false,
-    unplayedRoundToParText: null,
     currentRound: null,
-    roundNumbers: [],
-    participants: [],
     entries: [],
-    asOf: null,
     ...overrides,
   };
 }

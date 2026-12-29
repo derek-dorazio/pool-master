@@ -9,8 +9,10 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { enterGolfRound } from '../golf-rounds';
-import { ContestLeaderboardResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
-import { PARTICIPANT_SCORING_DEFINITIONS, Sport } from '@poolmaster/shared/domain';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
+import { lineupLeaderboardSchema } from '../../support/registered-schema';
+import { openedLineup } from '../opened-lineup';
+import { Sport } from '@poolmaster/shared/domain';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { forgetKeptLeaderboard } from '../../support/kept-reads';
@@ -180,14 +182,13 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    const parsed = ContestLeaderboardResponseSchema.parse(response.json());
-    expect(parsed.scoringDefinitionId).toBe('STROKES_TO_PAR_TOTAL');
-    expect(parsed.sport).toBe(Sport.GOLF);
-    expect(parsed.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
+    const parsed = lineupLeaderboardSchema.parse(response.json());
+    expect(parsed.entries.map((entry) => [entry.id, scoreOfText(entry.totalText), entry.position])).toEqual([
       [entryTwo.id, -9, 1],
       [entryOne.id, -7, 2],
     ]);
-    expect(parsed.entries[0].picks.map((pick) => ({
+    const winning = await openedLineup(contest.id, entryTwo.id, event.id, owner.headers);
+    expect(winning.picks.picks.map((pick) => ({
       participantId: pick.sportEventParticipantId,
       isDropped: pick.isDropped,
     }))).toEqual([
@@ -195,23 +196,11 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       { participantId: participants[1].id, isDropped: false },
       { participantId: participants[2].id, isDropped: true },
     ]);
-    // The field is published as the event's own rows (#248): the standing and each round carry
-    // their golf extension, and the client renders a round through the named definition.
-    const rory = parsed.participants.find((participant) => participant.id === participants[0].id);
-    expect(rory?.standing).toEqual(expect.objectContaining({
-      status: 'IN_PROGRESS',
-      golf: expect.objectContaining({ eventScoreToPar: -5 }),
-    }));
-    // How far into round two Rory is lives on the round: its side status (null, still playing)
-    // and the holes the feed reported.
-    const roundTwo = rory?.rounds.find((round) => round.roundNumber === 2);
-    expect(roundTwo).toEqual(expect.objectContaining({ status: null, periodsCompleted: 9 }));
-    expect(roundTwo?.golf).toEqual(expect.objectContaining({ scoreToPar: -2 }));
-    expect(expectDefined(PARTICIPANT_SCORING_DEFINITIONS[parsed.scoringDefinitionId].formatRound)({
-      status: expectDefined(roundTwo).status,
-      strokes: expectDefined(expectDefined(roundTwo).golf).strokes,
-      scoreToPar: expectDefined(expectDefined(roundTwo).golf).scoreToPar,
-    })).toBe('-2');
+    // Entry one holds Rory, whose second round is still being played: its score is to par, and its holes are the ones the feed reported.
+    const runnerUp = await openedLineup(contest.id, entryOne.id, event.id, owner.headers);
+    const rory = expectDefined(runnerUp.picks.picks.find((pick) => pick.sportEventParticipantId === participants[0].id));
+    expect([rory.totalText, rory.standingStatus]).toEqual(['-5', 'IN_PROGRESS']);
+    expect(rory.golf?.rounds.find((round) => round.roundNumber === 2)).toEqual({ roundNumber: 2, status: null, periodsCompleted: 9, scoreText: '-2' });
 
     // #246 — once the contest is COMPLETED the leaderboard answers from the frozen standings,
     // not from live scores. The settled result below deliberately disagrees with the live one
@@ -236,13 +225,12 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       headers: owner.headers,
     });
     expect(settledResponse.statusCode).toBe(200);
-    const settled = ContestLeaderboardResponseSchema.parse(settledResponse.json());
-    expect(settled.entries.map((entry) => [entry.entryId, scoreOfText(entry.totalScoreText), entry.position])).toEqual([
+    const settled = lineupLeaderboardSchema.parse(settledResponse.json());
+    expect(settled.entries.map((entry) => [entry.id, scoreOfText(entry.totalText), entry.position])).toEqual([
       [entryOne.id, -11, 1],
       [entryTwo.id, -4, 2],
     ]);
     expect(settled.countingRule.count).toBe(2);
-    expect(settled.asOf).toBe(settledAt.toISOString());
 
     // #246 — no fallback: a configuration scoring no participant is refused with its own code.
     await scoreContestByCorrectPick(prisma, contest.id);

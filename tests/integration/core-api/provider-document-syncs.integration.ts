@@ -1234,7 +1234,7 @@ describe('a root admin calls off a loaded tournament\'s round (#3700)', () => {
       await prisma.contestEntryPick.createMany({ data: rows.map(({ id }) => ({ entryId: entry.id, sportEventParticipantId: id, pickedAt: new Date() })) });
       const board = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: admin.headers });
       expect([board.statusCode, board.statusCode === 200 ? '' : board.body]).toEqual([200, '']);
-      return board.json<{ entries: Array<{ totalScoreText: string | null }> }>().entries.map(({ totalScoreText }) => scoreOfText(totalScoreText));
+      return board.json<{ entries: Array<{ totalText: string | null }> }>().entries.map(({ totalText }) => scoreOfText(totalText));
     };
     return { admin, documents, withRounds, scoresOf, sportEventId, callOff, read, fourth, overrides, mismatch, totals, contestTotal };
   }

@@ -327,8 +327,8 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
         // scores, and it goes to the entries its board places first.
         if (!wholeCard) throw new Error(`${castLeague.name} never set the whole tournament's Clutch Card up`);
         const { entries } = await must(getContestLeaderboard({ client: castLeague.commissioner.client, path: { contestId: wholeCard.id } }), `Read ${wholeCard.name}'s board`);
-        expect(entries.map((entry) => (scoreOfText(entry.totalScoreText) ?? 0) > 0)).toEqual(castLeague.leans.map(() => true));
-        const leaders = entries.filter((entry) => entry.position === 1).map((entry) => castLeague.members.find((member) => member.squadId === entry.squadId)?.key ?? entry.squadId);
+        expect(entries.map((entry) => (scoreOfText(entry.totalText) ?? 0) > 0)).toEqual(castLeague.leans.map(() => true));
+        const leaders = entries.filter((entry) => entry.position === 1).map((entry) => castLeague.members.find((member) => member.squadId === entry.squad.id)?.key ?? entry.squad.id);
         expect(winners(wholeCard.id)).toEqual([...new Set(leaders)].sort());
       }
       // The bracket goes to the BEST member alone: North's two BEST members tie on points, and the
