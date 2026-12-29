@@ -793,7 +793,8 @@ export interface SportEventRepository {
   /**
    * Whether there is such an event, a draft too: the guard of a read or action that answers 404
    * without it (#3981). One statement, one column.
-   * Called by: `SportEventService.requireEvent`, for the event routes.
+   * Called by: `SportEventService.requireEvent`, for the event routes, and `LockTimeService.locksOf`,
+   * to tell a missing event from a slot or Game it does not have.
    * Don't use for: anything about the event. A caller about to read it asks for that instead.
    */
   existsById(id: string): Promise<boolean>;
@@ -2737,18 +2738,27 @@ export interface SportLeagueSeasonRepository {
    * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
    * fixed number of reads however many events (#3117).
    * Don't use for: a lock profile change, which moves every unfinished event of the league
-   * (`findUnfinishedEventLocks`), or the lock of one slot alone (`findSlotLocks`).
+   * (`findUnfinishedEventLocks`), or the lock of one slot alone (`findSlotLocks`) or of one Game
+   * (`findGameSlotLocks`).
    */
   findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
   /**
    * What one slot's lock and its Games' are worked out from: its event with that slot alone. A
    * slot's lock reads only its own Games, start and window, so the event's other slots are not
-   * needed. Null when the event does not play the slot. Called by: a test slot's start by hand
-   * (`LockTimeService.refreshHeldSlotLocks`), and what a root admin's entered start will do to the
-   * slot's lock (`SeasonSlotStartService`).
-   * Don't use for: a write that reaches the event's other slots (`findEventLocks`).
+   * needed. Null when the event does not play the slot. Called by: a root admin's move of one
+   * slot's start (`LockTimeService.refreshHeldSlotLocks`), what an entered start will do to the
+   * slot's lock (`SeasonSlotStartService`), and a root admin's lock on the slot (`LockTimeService`).
+   * Don't use for: a write that reaches the event's other slots (`findEventLocks`), or a lock on
+   * one Game (`findGameSlotLocks`).
    */
   findSlotLocks(sportEventId: string, seasonSlotId: string): Promise<EventLocks | null>;
+  /**
+   * The same for the slot this Game is played in, with all of that slot's Games: a Game's lock
+   * moves its slot's, which is the earliest of them. Null when the event has no such Game. Called
+   * by: a root admin's lock on one Game (`LockTimeService`).
+   * Don't use for: a slot the caller names (`findSlotLocks`).
+   */
+  findGameSlotLocks(sportEventId: string, gameId: string): Promise<EventLocks | null>;
   /**
    * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
    * change of its lock profile can move a lock of. One read.
@@ -2928,7 +2938,7 @@ export interface EventLockRule {
   profile: LockProfile;
 }
 
-/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077; `findSlotLocks` names one slot only). */
+/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077; `findSlotLocks` and `findGameSlotLocks` name one slot only). */
 export interface EventLocks extends EventLockRule {
   sportEventId: string;
   slots: readonly EventLockSlot[];

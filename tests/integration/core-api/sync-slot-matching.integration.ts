@@ -416,7 +416,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return { slotId, sportEventId: eventSlot.sportEventId, match, gameId: game.id };
     }
     // The lock-time job's refresh, as that job runs it.
-    const lockTimes = (now: Date) => calledVia(new LockTimeService({ years: integrationAdapters().championshipYears, seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), schedule: integrationAdapters(getAppPrisma()).sportEvents, locks: integrationAdapters(getAppPrisma()).scopeLocks, domainEvents: testDomainEvents(), toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now }), viaJobUnit);
+    const lockTimes = (now: Date) => calledVia(new LockTimeService({ years: integrationAdapters().championshipYears, seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()), sportEvents: integrationAdapters(getAppPrisma()).sportEvents, schedule: integrationAdapters(getAppPrisma()).sportEvents, locks: integrationAdapters(getAppPrisma()).scopeLocks, domainEvents: testDomainEvents(), toldOfLockMove: { lockMovedReach: unexercised('SportEventChangedNotice.lockMovedReach') }, now: () => now }), viaJobUnit);
     const locksOf = async (slotId: string, gameId: string) => {
       const [slot, game] = await Promise.all([
         getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } }),
@@ -497,7 +497,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     });
 
     it('PrismaSportLeagueSeasonRepository.findSlotLocks answers one slot\'s lock facts as the event\'s read does, without the event\'s other slots, and null for a slot the event does not play', async () => {
-      const { slotId, sportEventId } = await weekWithGame('2027-10-07T00:15:00Z');
+      const { slotId, sportEventId, gameId } = await weekWithGame('2027-10-07T00:15:00Z');
       const other = await weekWithGame('2027-10-14T00:15:00Z');
       const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { id: true, sportLeagueSeasonId: true } });
       await linkUndatedSyncedSlot(getPrisma(), event);
@@ -510,6 +510,9 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       expect(found).toEqual({ ...whole, slots: whole.slots.filter((slot) => slot.seasonSlotId === slotId) });
       expect(found?.slots[0]?.games).toHaveLength(1);
       await expect(seasons.findSlotLocks(sportEventId, other.slotId)).resolves.toBeNull();
+      // Named by a Game played in it, the same slot; none for a Game of another event (#4124).
+      await expect(seasons.findGameSlotLocks(sportEventId, gameId)).resolves.toEqual(found);
+      await expect(seasons.findGameSlotLocks(sportEventId, other.gameId)).resolves.toBeNull();
     });
 
     it('[late-data] locks a series slot at its earliest Game still to be played: each Game follows its own kickoff, and a Game cancelled before its lock hands the slot to the next one', async () => {

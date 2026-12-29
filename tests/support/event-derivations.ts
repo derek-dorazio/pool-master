@@ -4,15 +4,17 @@
  * real ones (`integrationEventDerivations`).
  */
 import type { ResultChange } from '../../packages/core-api/src/modules/domain-events';
-import type { EventDerivation, EventDerivations, EventResults, EventWrite } from '../../packages/core-api/src/modules/events/event-derivations';
+import type { EventDerivation, EventDerivations, EventResults, EventWrite, SlotStartMoved } from '../../packages/core-api/src/modules/events/event-derivations';
 
 const NOTHING_MOVED: EventDerivation = { changedCount: 0, dates: 0, locks: 0, tiebreakers: 0, slotStatuses: 0, eventStatus: 0, results: 0 };
 
-export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'> {
+export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite' | 'afterSlotStartEntered' | 'afterResults' | 'writeAndDerive'> {
   /** The events derived, in the order asked. */
   readonly derived: string[];
   /** Each derivation asked for: the event, and what its writer said it changed. */
   readonly calls: { sportEventId: string; wrote: readonly EventWrite[] }[];
+  /** The slots whose own start a root admin's entry moved, in the order handed. */
+  readonly startsEntered: SlotStartMoved[];
   /** The result changes the writes handed the results step (#3113), in the order handed. */
   readonly results: ResultChange[];
   /** The event of each result change handed, one entry per change. */
@@ -27,6 +29,7 @@ export interface RecordingDerivations extends Pick<EventDerivations, 'afterWrite
 export function recordingDerivations(onDerive?: (sportEventId: string) => unknown, { results: step }: { results?: Pick<EventResults, 'record'> } = {}): RecordingDerivations {
   const derived: string[] = [];
   const calls: { sportEventId: string; wrote: readonly EventWrite[] }[] = [];
+  const startsEntered: SlotStartMoved[] = [];
   const results: ResultChange[] = [];
   const derive = async (changes: readonly { sportEventId: string; wrote: readonly EventWrite[] }[]) => {
     for (const { sportEventId, wrote } of changes) {
@@ -39,6 +42,7 @@ export function recordingDerivations(onDerive?: (sportEventId: string) => unknow
   return {
     derived,
     calls,
+    startsEntered,
     results,
     get resultEventIds() {
       return results.flatMap((change) => ('sportEventId' in change ? [change.sportEventId] : change.contestScoredSportEventIds));
@@ -49,6 +53,12 @@ export function recordingDerivations(onDerive?: (sportEventId: string) => unknow
       const derivation = await derive(sportEventIds.map((sportEventId) => ({ sportEventId, wrote })));
       await step?.record([], changes);
       return derivation;
+    },
+    afterSlotStartEntered: async (slot) => {
+      startsEntered.push(slot);
+      derived.push(slot.sportEventId);
+      await onDerive?.(slot.sportEventId);
+      return NOTHING_MOVED;
     },
     afterResults: async (changes) => {
       results.push(...changes);
