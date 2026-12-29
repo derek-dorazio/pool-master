@@ -526,6 +526,32 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     }
   });
 
+  it('findLastPickLocks reads each slot\'s last lock in one statement however many weeks, naming no score, and passes over a cancelled or postponed game, one with no lock and a golf round\'s FIELD Game', async () => {
+    const prisma = getPrisma();
+    const { eventIds } = await seedWeeks(10);
+    const golf = await seedGolfRound();
+    const slotIds = await slotsOf([...eventIds, golf]);
+    const [early, late] = [new Date(Date.now() - DAY), new Date(Date.now() + DAY)];
+    // Each week's played game locked first, and the one still to come locks last.
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: { in: [...eventIds, golf] } }, data: { locksAt: early, lockSource: LockSource.START_TIME } });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: { in: eventIds }, status: MatchStatus.SCHEDULED }, data: { locksAt: late } });
+    const [cancelled, postponed, untimed] = [expectDefined(eventIds[0]), expectDefined(eventIds[1]), expectDefined(eventIds[2])];
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: cancelled, status: MatchStatus.SCHEDULED }, data: { status: MatchStatus.CANCELLED } });
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: postponed, status: MatchStatus.SCHEDULED }, data: { status: MatchStatus.POSTPONED } });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: untimed }, data: { locksAt: null, lockSource: null } });
+
+    const two = await recordStatements(() => repository().findLastPickLocks(eventIds.slice(0, 2), slotIds));
+    const ten = await recordStatements(() => repository().findLastPickLocks([...eventIds, golf], slotIds));
+
+    expect(new Map(two.result.map((lock) => [lock.sportEventId, lock.locksAt]))).toEqual(new Map([[cancelled, early], [postponed, early]]));
+    expect(new Map(ten.result.map((lock) => [lock.sportEventId, lock.locksAt]))).toEqual(
+      new Map(eventIds.filter((id) => id !== untimed).map((id) => [id, id === cancelled || id === postponed ? early : late])),
+    );
+    expect(two.statements).toHaveLength(1);
+    expect(ten.statements).toHaveLength(1);
+    expect(statementsNamingScores(ten.statements)).toEqual([]);
+  });
+
   it('findRoundCompletedAt answers from one statement that reads no side or result, and nothing for a golf round', async () => {
     const { eventIds } = await seedWeeks(1);
     const golf = await seedGolfRound();

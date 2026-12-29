@@ -16,6 +16,10 @@ import {
   contestCutoff,
   cutoffTiming,
   isContestPickingOver,
+  lastGameLocksAt,
+  slotPicksClosed,
+  slotPicksRefusal,
+  SlotPicksRefusal,
   slotPickWindow,
 } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { weekRoundSlot } from '../../support/round-slots';
@@ -395,8 +399,8 @@ describe('slotPickWindow — one covered slot\'s picks open, close and are revea
 });
 
 describe('isContestPickingOver — whether a contest takes picks on any slot still (#2016)', () => {
-  const closed = { hasClosed: true };
-  const toCome = { hasClosed: false };
+  const closed = { allLocked: true };
+  const toCome = { allLocked: false };
 
   it('is over once every covered slot has closed, and not while one is still to come', () => {
     expect(isContestPickingOver({ status: ContestStatus.ACTIVE, drawnAt: undefined }, [closed, closed])).toBe(true);
@@ -407,5 +411,55 @@ describe('isContestPickingOver — whether a contest takes picks on any slot sti
     expect(isContestPickingOver({ status: ContestStatus.COMPLETED, drawnAt: undefined }, [toCome])).toBe(true);
     expect(isContestPickingOver({ status: ContestStatus.OPEN, drawnAt: NOW }, [toCome])).toBe(true);
     expect(isContestPickingOver({ status: ContestStatus.DRAFT, drawnAt: undefined }, [closed])).toBe(false);
+  });
+});
+
+describe('slotPicksRefusal — why an entry\'s picks on a slot cannot change (#4110)', () => {
+  const at = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
+  const contest = { leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.ACTIVE, drawnAt: undefined };
+  const together = { pickWindow: PickWindow.UNTIL_EVENT_START };
+  const gameByGame = (lastLockHours: number | null) => ({ pickWindow: PickWindow.UNTIL_MATCH_START, lastGameLocksAt: lastLockHours === null ? null : at(lastLockHours) });
+  const entry = { own: true, submitted: true, out: false, onlyPickLocked: false };
+  const undated = { id: 'playoffs', status: SportEventStatus.SCHEDULED, startDate: null };
+
+  it.each([
+    ['its first lock is to come', upcoming, together],
+    ['its first lock is to come, its games locking one by one', upcoming, gameByGame(26)],
+    ['its first game has locked and its last has not', teedOffLate, gameByGame(3)],
+  ])('gives no reason, so the picks can change, when %s', (_state, window, close) => {
+    expect(slotPicksRefusal(contest, window, close, entry, NOW)).toBeNull();
+    expect(slotPicksRefusal(contest, window, close, null, NOW)).toBeNull();
+  });
+
+  it.each([
+    ['another team\'s entry', SlotPicksRefusal.NOT_OWN_ENTRY, {}, upcoming, { ...entry, own: false }],
+    ['an inactive league', SlotPicksRefusal.LEAGUE_READ_ONLY, { leagueStatus: LeagueStatus.INACTIVE }, upcoming, entry],
+    ['a contest in Set up', SlotPicksRefusal.CONTEST_NOT_PICKING, { status: ContestStatus.DRAFT }, upcoming, entry],
+    ['a final contest', SlotPicksRefusal.CONTEST_NOT_PICKING, { status: ContestStatus.COMPLETED }, upcoming, entry],
+    ['a drawn contest', SlotPicksRefusal.DRAWN, { drawnAt: NOW }, upcoming, entry],
+    ['an entry out in an earlier slot', SlotPicksRefusal.ENTRY_OUT, {}, upcoming, { ...entry, out: true }],
+    ['an entry still a draft at the first lock', SlotPicksRefusal.NOT_SUBMITTED_IN_TIME, {}, teedOffLate, { ...entry, submitted: false }],
+    ['an entry whose one pick is on a locked game', SlotPicksRefusal.PICK_LOCKED, {}, teedOffLate, { ...entry, onlyPickLocked: true }],
+  ])('refuses %s, though the slot still has a game to lock', (_state, refusal, changes, window, asked) => {
+    expect(slotPicksRefusal({ ...contest, ...changes }, window, gameByGame(26), asked, NOW)).toBe(refusal);
+  });
+
+  it('refuses a slot by its own lock, whoever\'s the entry: all picks together at the first lock, or each game\'s at its own until the last', () => {
+    expect(slotPicksRefusal(contest, teedOffLate, together, entry, NOW)).toBe(SlotPicksRefusal.LOCKED);
+    expect(slotPicksRefusal(contest, teedOffLate, gameByGame(0), entry, NOW)).toBe(SlotPicksRefusal.LOCKED);
+    expect(slotPicksRefusal(contest, undated, together, null, NOW)).toBe(SlotPicksRefusal.NO_LOCK_YET);
+  });
+
+  it('closes a slot whose games lock one by one when its event is finished, and when it has locked with no game left to play, and calls one with no game timed not yet open', () => {
+    expect(slotPicksClosed(played, gameByGame(3), NOW)).toBe(SlotPicksRefusal.LOCKED);
+    expect(slotPicksClosed(teedOffLate, gameByGame(null), NOW)).toBe(SlotPicksRefusal.LOCKED);
+    expect(slotPicksClosed(undated, gameByGame(null), NOW)).toBe(SlotPicksRefusal.NO_LOCK_YET);
+    expect(slotPicksClosed(teedOffLate, gameByGame(3), NOW)).toBeNull();
+  });
+
+  it('takes the last of several games\' locks, passing over a game with none, and none where no game has one', () => {
+    const game = (locksAt: Date | null) => ({ games: [{ gameNumber: 1, locksAt }] });
+    expect(lastGameLocksAt([game(at(2)), game(null), game(at(5)), game(at(1))])).toEqual(at(5));
+    expect(lastGameLocksAt([game(null)])).toBeNull();
   });
 });

@@ -122,6 +122,10 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`squaresLocks:${sportEventIds.join(',')}`);
         return stored.findNextSquaresLocks(sportEventIds, now);
       },
+      findLastPickLocks: async (sportEventIds, seasonSlotIds) => {
+        reads.push(`lastPickLocks:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
+        return stored.findLastPickLocks(sportEventIds, seasonSlotIds);
+      },
       findRoundCompletedAt: async (sportEventId, roundNumber) => {
         reads.push(`roundCompleted:${sportEventId}:${String(roundNumber)}`);
         return stored.findRoundCompletedAt(sportEventId, roundNumber);
@@ -325,6 +329,20 @@ describe('EventGamesReader', () => {
     expect(await games.squaresGameSlot(['event-1', 'event-2'], 'open-g1', now)).toBe(DIVISIONAL.seasonSlotId);
     expect(await games.squaresGameSlot(['event-1'], expectDefined(WON.games.at(0)).id, now)).toBeNull();
     expect(reads).toEqual(['squaresSlot:event-1,event-2:open-g1', `squaresSlot:event-1:${expectDefined(WON.games.at(0)).id}`]);
+  });
+
+  it('says when a slot\'s last game locks, leaving out one postponed or cancelled and a slot with no lock', async () => {
+    const [first, last, never] = ['2026-01-10T18:00:00.000Z', '2026-01-12T01:00:00.000Z', '2026-01-13T01:00:00.000Z'].map((at) => new Date(at));
+    const { games, reads } = reader([
+      legacyMatch({ id: 'first', sportEventId: 'event-1', slot: WILD_CARD, scheduledDate: first }),
+      legacyMatch({ id: 'last', sportEventId: 'event-1', matchNumber: 2, slot: WILD_CARD, scheduledDate: last }),
+      legacyMatch({ id: 'postponed', sportEventId: 'event-1', matchNumber: 3, slot: WILD_CARD, status: MatchStatus.POSTPONED, scheduledDate: never }),
+      legacyMatch({ id: 'cancelled', sportEventId: 'event-1', matchNumber: 4, slot: WILD_CARD, status: MatchStatus.CANCELLED, scheduledDate: never }),
+      WAITING,
+    ]);
+
+    expect(await games.lastPickLocks(['event-1'], [WILD_CARD.seasonSlotId, DIVISIONAL.seasonSlotId])).toEqual(new Map([[WILD_CARD.seasonSlotId, last]]));
+    expect(reads).toEqual([`lastPickLocks:event-1:${WILD_CARD.seasonSlotId},${DIVISIONAL.seasonSlotId}`]);
   });
 
   it('says when a round\'s last result went in, and nothing for a round with none', async () => {

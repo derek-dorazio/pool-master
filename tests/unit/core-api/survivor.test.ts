@@ -40,6 +40,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { editableEntrySlots } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorSavedWeek, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
@@ -1596,5 +1597,49 @@ describe('A survivor contest with two lives', () => {
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(totals).toEqual([['entry-alice', 2, '1'], ['entry-bob', 1, 'T2'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T2']]);
+  });
+});
+
+describe('editableEntrySlots — the weeks a team may still change its survivor pick for (#4110)', () => {
+  const editable = async (context: Context, name: string, now: Date, own = true) => {
+    const contest = expectDefined(await context.world.contestRepo().findWithDrawById(context.contest.id));
+    const slots = await editableEntrySlots(context.deps, contest, expectDefined(context.world.entries.get(`entry-${name}`)), own, now);
+    return [context.week1, context.week2, context.week3].flatMap((week, index) => (slots.has(context.slotOf(week.id)) ? [index + 1] : []));
+  };
+
+  it('is every week before the first lock, for the team alone', async () => {
+    const context = setup();
+
+    expect(await editable(context, 'alice', later(WEEK_1, -2))).toEqual([1, 2, 3]);
+    expect(await editable(context, 'alice', later(WEEK_1, -2), false)).toEqual([]);
+  });
+
+  it('drops a week under way once its pick\'s game locks, and keeps it for a team whose game is still to come', async () => {
+    const context = setup();
+
+    expect(await editable(context, 'alice', later(WEEK_1, 1))).toEqual([2, 3]);
+    expect(await editable(context, 'bob', later(WEEK_1, 1))).toEqual([1, 2, 3]);
+    expect(await editable(context, 'bob', later(WEEK_1, 25))).toEqual([2, 3]);
+  });
+
+  it('is none once the team\'s loss puts it out, before that week is settled, and the later weeks for a team that won', async () => {
+    const context = setup();
+    context.playWeek1();
+
+    expect(await editable(context, 'cara', later(WEEK_1, 30))).toEqual([]);
+    expect(await editable(context, 'alice', later(WEEK_1, 30))).toEqual([2, 3]);
+  });
+
+  it('keeps the later weeks for a team that lost with a life left', async () => {
+    const context = setup({ lives: 2 });
+    context.playWeek1();
+
+    expect(await editable(context, 'cara', later(WEEK_1, 30))).toEqual([2, 3]);
+  });
+
+  it('is none once the season\'s last game has locked', async () => {
+    const context = setup();
+
+    expect(await editable(context, 'alice', later(WEEK_3, 25))).toEqual([]);
   });
 });

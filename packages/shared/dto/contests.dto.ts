@@ -171,6 +171,11 @@ export const ContestEntrySlotDtoSchema = z.object({
 }).describe('An entry\'s status on one covered slot of its contest (#2016): "submit week 6". Pick\'em and survivor entries have one per covered slot; every other entry one, for its contest\'s first covered slot.');
 export type ContestEntrySlotDto = z.infer<typeof ContestEntrySlotDtoSchema>;
 
+/** An entry's slot on the entry's own Detail: its status, and whether the viewer may still change its picks (#4110). */
+const ContestEntryDetailSlotDtoSchema = ContestEntrySlotDtoSchema.extend({
+  canEdit: z.boolean().describe('Whether this viewer can still change this slot\'s picks now, by the same rule the pick saves refuse by (#4110): their own team\'s entry, in an open or live, undrawn contest of an active league, with a pick of the slot not locked yet. Once the slot\'s first game locks, a week whose games lock one by one takes changes only when it was submitted before then, and a survivor entry only while it is still in and its week\'s pick has not locked. Always false for another team\'s entry, and for a squares entry, which holds boxes and no picks (`SquaresBoardDto.claimsOpen`). Don\'t use for: whether the entry can be renamed or withdrawn (`ContestDto.canWithdraw`), or whether others can see its picks.'),
+}).describe('An entry\'s status on one covered slot of its contest, and whether the viewer can still change its picks there.');
+
 const ContestEntrySpendDtoSchema = z.object({
   sportEventId: z.uuid().describe('One of the contest\'s events the entry has picks in.'),
   spent: z.number().describe('What the entry\'s picks in the event cost, in dollars summed in whole cents: the sum the pick room judges the lineup by.'),
@@ -199,7 +204,7 @@ export type ContestEntrySummaryDto = z.infer<typeof ContestEntrySummaryDtoSchema
  */
 export const ContestEntryDetailDtoSchema = detailSchema('ContestEntryDetailDto', ContestEntrySummaryDtoSchema, {
   contestId: z.string().describe('The contest the entry is in.'),
-  slots: z.array(ContestEntrySlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, in the contest\'s slot order (#2016). Bounded by the contest\'s covered slots.'),
+  slots: z.array(ContestEntryDetailSlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, and whether the viewer can still change its picks there, in the contest\'s slot order (#2016). Bounded by the contest\'s covered slots.'),
   tiebreakerValue: z.number().int().nullable().describe('A roster contest entry\'s tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.'),
   picksCount: z.number().int().min(0).describe('Number of roster picks saved on this entry, whether or not the viewer may see them yet.'),
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
@@ -208,7 +213,7 @@ export const ContestEntryDetailDtoSchema = detailSchema('ContestEntryDetailDto',
   lineupValue: z.enum(LineupValue).nullable().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it.'),
   spends: z.array(ContestEntrySpendDtoSchema).describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Bounded by the contest\'s events.'),
 }, {
-  adds: 'its contest, its status on each covered slot, its tiebreaker, its pick count, its picks as the viewer may see them, and a budget entry\'s spend',
+  adds: 'its contest, its status on each covered slot and whether the viewer can still change its picks there, its tiebreaker, its pick count, its picks as the viewer may see them, and a budget entry\'s spend',
   returnedBy: ['getContestEntry', 'enterContest', 'updateContestEntry'],
 });
 export type ContestEntryDetailDto = z.infer<typeof ContestEntryDetailDtoSchema>;
@@ -446,6 +451,7 @@ registerSchema('ContestSportEventDto', ContestSportEventDtoSchema);
 registerSchema('SetContestCoverageRequest', SetContestCoverageRequestSchema);
 registerSchema('ContestCoveredSlotDto', ContestCoveredSlotDtoSchema);
 registerSchema('ContestEntrySlotDto', ContestEntrySlotDtoSchema);
+registerSchema('ContestEntryDetailSlotDto', ContestEntryDetailSlotDtoSchema);
 registerSchema('ContestEntryEventResultDto', ContestEntryEventResultDtoSchema);
 registerSchema('ContestLeaderboardQuery', ContestLeaderboardQuerySchema);
 registerSchema('PredictionLeaderboardQuery', PredictionLeaderboardQuerySchema);

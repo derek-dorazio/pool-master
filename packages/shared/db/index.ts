@@ -180,6 +180,7 @@ export type {
   SlotGamesPlayed,
   PostponedOrMovedMatch,
   NextSquaresLock,
+  SlotLastPickLock,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,

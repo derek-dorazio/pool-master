@@ -19,6 +19,7 @@ import {
 import type { ContestEntryPickWithParticipant, LockedEntryPick } from '@poolmaster/shared/db';
 import type { EntryChangeResult } from '../contest-entry-picks';
 import { lineupValueShown } from '../contests/entry-lineup';
+import { PickWindow, slotPicksRefusal, type EventTiming, type SlotPicksEntry, type SlotPicksRefusal } from '../contests/entry-window';
 import type { SportEventTierGroup } from '../events/sport-event-tier-service';
 import { selectionErrors } from './selection-errors';
 import { buildSelectionTiers } from './selection-rules';
@@ -100,6 +101,22 @@ export function lineupIssues(
 /** Whether the contest's status takes picks, so a refusal can only be its event's start (#713). */
 export function takesPicks(status: ContestStatus): boolean {
   return status === ContestStatus.OPEN || status === ContestStatus.ACTIVE;
+}
+
+/**
+ * Why a viewer may not change a roster entry's picks now, or null when they may: `slotPicksRefusal`
+ * for a contest whose picks all close at its window's lock and which puts no entry out.
+ *
+ * Don't use for: a game-picked entry (`PredictionService`), or a room asked of no entry
+ * (`areEventPicksOpen`).
+ */
+export function rosterPicksRefusal(
+  contest: Parameters<typeof slotPicksRefusal>[0],
+  pickWindow: EventTiming,
+  entry: Pick<SlotPicksEntry, 'own' | 'submitted'>,
+  now: Date,
+): SlotPicksRefusal | null {
+  return slotPicksRefusal(contest, pickWindow, { pickWindow: PickWindow.UNTIL_EVENT_START }, { ...entry, out: false, onlyPickLocked: false }, now);
 }
 
 /** The entry with its status on one slot row as a locked change left it. */

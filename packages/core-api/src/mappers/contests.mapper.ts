@@ -362,12 +362,14 @@ export function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEnt
 
 /**
  * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
- * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup).
+ * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup), and
+ * which slots' picks the viewer may still change (`editableEntrySlots`).
  * Don't use for: a list of entries. Use `toContestEntrySummary`.
  */
 export function toContestEntryDetail(
   entry: ContestEntryRow & { squadName: string },
   lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
+  editableSlotIds: ReadonlySet<string>,
 ): ContestEntryDetailDto {
   return {
     ...toContestEntrySummary(entry),
@@ -375,6 +377,7 @@ export function toContestEntryDetail(
     slots: entry.slots.map((slot) => ({
       contestSeasonSlotId: slot.contestSeasonSlotId,
       status: slot.status,
+      canEdit: editableSlotIds.has(slot.contestSeasonSlotId),
     })),
     tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
