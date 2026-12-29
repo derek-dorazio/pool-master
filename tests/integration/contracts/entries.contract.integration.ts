@@ -4,6 +4,7 @@
  * (rules/testing-rules.md §2 *In-memory fakes*). Entries are made through the port's own create on
  * both targets. Reads that span every league (active leagues) are asserted on this case's rows.
  */
+import { asOwnerTransaction } from '../../support/prisma-double';
 import { randomUUID } from 'node:crypto';
 import type {
   ContestEntryRepository,
@@ -1039,7 +1040,7 @@ describe('the entry slot tiebreaker writer', () => {
     const mine = await enter(w, contest, squad);
     const other = await enter(w, contest, squad);
 
-    await asWriteRoute(() => writeEntryTiebreaker(getAppPrisma(), mine, 42));
+    await asWriteRoute(() => writeEntryTiebreaker(asOwnerTransaction<'contests'>(getAppPrisma()), mine, 42));
 
     const rows = await getPrisma().contestEntrySlot.findMany({ where: { contestEntryId: { in: [mine, other] } }, select: { contestEntryId: true, status: true, tiebreakerValue: true } });
     expect(rows.filter((row) => row.contestEntryId === mine).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, 42]));

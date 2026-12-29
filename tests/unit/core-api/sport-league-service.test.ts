@@ -148,7 +148,7 @@ function buildService(overrides: {
     sportEvents: fakeSportEventRepo(overrides.sportEvents),
     participants: fakeParticipantRepo(overrides.participants),
     // The provider league names no positions, and the league offers no player-pick contest, unless a test says so.
-    templates: { findOfferedContestTypes: jest.fn().mockResolvedValue(new Map()), offersPlayerPicks: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false), countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.contestTemplateCount ?? 0) },
+    templates: { findContestTypesOfSetups: jest.fn().mockResolvedValue(new Map()), hasSetupPickingPlayers: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false), countSetupsOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.contestTemplateCount ?? 0) },
     // Nothing uses the league unless a test says so.
     eventPages: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.eventPageCount ?? 0) },
     cups: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.cupCount ?? 0) },
@@ -525,7 +525,7 @@ describe('SportLeagueService — event sync', () => {
       uncovered: [ProviderSyncKind.ROSTER, ProviderSyncKind.BOX_SCORES].sort((a, b) => EVERY_KIND.indexOf(a) - EVERY_KIND.indexOf(b)),
     });
     expect(deps.definitionMappings.namesPosition).toHaveBeenCalledWith('sl-pga', 'pl-pga');
-    expect(deps.templates.offersPlayerPicks).toHaveBeenCalledWith('sl-pga');
+    expect(deps.templates.hasSetupPickingPlayers).toHaveBeenCalledWith('sl-pga');
 
     const offersAll = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: leagueHeld(sportLeague({ isActive: false })), offersEverySync: true });
     await expect(offersAll.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' })).resolves.toEqual({ covered: EVERY_KIND, uncovered: [] });

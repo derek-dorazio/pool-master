@@ -31,3 +31,15 @@ describe('SquadsYetToEnterReader.ofContest', () => {
     await expect(reader.ofContest(contest)).resolves.toEqual([]);
   });
 });
+
+describe('SquadsYetToEnterReader.ofContestJustOpened', () => {
+  it('names every active team of the league as not started, without reading entries, since Set up takes none', async () => {
+    const { reader, findSquadsHoldingEntries } = readerOver([{ id: 'ants', name: 'Ants' }, { id: 'bees', name: 'Bees' }], new Map([['ants', { hasEntered: true }]]));
+
+    await expect(reader.ofContestJustOpened('league-1')).resolves.toEqual([
+      { squadId: 'ants', name: 'Ants', hasUnsubmittedEntry: false },
+      { squadId: 'bees', name: 'Bees', hasUnsubmittedEntry: false },
+    ]);
+    expect(findSquadsHoldingEntries).not.toHaveBeenCalled();
+  });
+});

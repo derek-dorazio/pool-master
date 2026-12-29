@@ -130,9 +130,9 @@ function scoringDefinitionsFor(contestType: ContestType): readonly ScoringDefini
  * order the template reads list them: no production read asks for every template (#2984).
  */
 async function everySeededTemplate(): Promise<ContestConfigTemplate[]> {
-  const repo = integrationAdapters().contestConfigTemplates;
+  const repo = integrationAdapters().contestSetups;
   const leagues = await getPrisma().sportLeague.findMany({ select: { id: true }, orderBy: [{ sport: { displayOrder: 'asc' } }, { name: 'asc' }] });
-  return (await Promise.all(leagues.map((league) => repo.findOfLeague(league.id)))).flat();
+  return (await Promise.all(leagues.map((league) => repo.findSetupsOfSportLeague(league.id)))).flat();
 }
 
 beforeAll(async () => {
@@ -1468,7 +1468,7 @@ async function switchedOnSportLeagueIds(): Promise<string[]> {
 
 describe('Seeded template coverage (#2010)', () => {
   /** Every active template of the switched-on sport leagues, whole: what Create contest can offer. */
-  const templates = async () => integrationAdapters().contestConfigTemplates.findActiveOfLeagues(await switchedOnSportLeagueIds());
+  const templates = async () => integrationAdapters().contestSetups.findActiveSetupsOfLeagues(await switchedOnSportLeagueIds());
   /** Every seeded template, switched off or in a switched-off league too: each is held to the same checks (#2153). */
   const everyTemplate = everySeededTemplate;
 
@@ -1858,7 +1858,7 @@ describe('Seeded knockout round points cover every round a template lists', () =
 
 describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
   it('offers no against-the-spread template on any league, an NFL week included, keeping each of them stored but switched off', async () => {
-    const offered = await integrationAdapters().contestConfigTemplates.findActiveOfLeagues(await switchedOnSportLeagueIds());
+    const offered = await integrationAdapters().contestSetups.findActiveSetupsOfLeagues(await switchedOnSportLeagueIds());
     const nfl = expectDefined(await getPrisma().sportLeague.findFirst({ where: { sport: { sport: Sport.FOOTBALL }, name: 'NFL' }, select: { id: true } }));
     const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && seededRulesOf(template.id).contestType === ContestType.PICK_EM);
 

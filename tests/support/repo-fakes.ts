@@ -55,7 +55,7 @@ import type { RosterPickReads } from '../../packages/core-api/src/modules/contes
 import type {
   ContestCreate,
   ContestEntryCreate,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestConfigurationRepository,
   ContestEntryPickRepository,
   ContestEntrySlotStandingRepository,
@@ -957,23 +957,23 @@ export function configurationPartsOf(
   };
 }
 
-export function fakeContestConfigTemplateRepo(
-  overrides: Partial<ContestConfigTemplateRepository> = {},
-): ContestConfigTemplateRepository {
+export function fakeContestSetupRepo(
+  overrides: Partial<ContestSetupRepository> = {},
+): ContestSetupRepository {
   return {
-    countOfSportLeague: jest.fn().mockResolvedValue(0),
-    findListedSlotDefinitionIds: jest.fn().mockResolvedValue(new Set()),
-    findById: one(),
-    findByIds: many(),
-    findOfferedContestTypes: async () => new Map(),
-    offersPlayerPicks: async () => false,
-    findOfLeague: many(),
-    findCatalogEntries: many(),
-    findActiveOfLeagues: many(),
-    findActiveDefaultsListing: many(),
-    findActiveCoveringSlotDefinitions: many(),
-    edit: echoUpdate(),
-    hasContests: async () => false,
+    countSetupsOfSportLeague: jest.fn().mockResolvedValue(0),
+    findSlotDefinitionIdsOfSetups: jest.fn().mockResolvedValue(new Set()),
+    findSetupById: one(),
+    findSetupsByIds: many(),
+    findContestTypesOfSetups: async () => new Map(),
+    hasSetupPickingPlayers: async () => false,
+    findSetupsOfSportLeague: many(),
+    findSetupCatalogEntries: many(),
+    findActiveSetupsOfLeagues: many(),
+    findDefaultSetupsListing: many(),
+    findSetupChoicesCovering: many(),
+    editSetup: echoUpdate(),
+    setupHasContests: async () => false,
     ...overrides,
   };
 }

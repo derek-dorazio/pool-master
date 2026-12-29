@@ -385,13 +385,13 @@ describe('the reads a whole-Season contest adds (#2971)', () => {
     await expect(integrationAdapters().bracketSeats.findSeasonTeamIds(randomUUID())).resolves.toEqual([]);
   });
 
-  it('ContestConfigTemplateRepository.hasContests is true once a contest\'s configuration names the template, and false for a template none names', async () => {
+  it('ContestSetupRepository.setupHasContests is true once a contest\'s configuration names the template, and false for a template none names', async () => {
     const fixture = await seedSeasonContest();
-    const templates = integrationAdapters().contestConfigTemplates;
+    const templates = integrationAdapters().contestSetups;
     const { templateId } = await withFixtureConfiguration(getPrisma(), { id: fixture.contestId, contestType: ContestType.RANDOM_DRAW });
 
-    await expect(templates.hasContests(templateId)).resolves.toBe(true);
-    await expect(templates.hasContests(randomUUID())).resolves.toBe(false);
+    await expect(templates.setupHasContests(templateId)).resolves.toBe(true);
+    await expect(templates.setupHasContests(randomUUID())).resolves.toBe(false);
   });
 });
 

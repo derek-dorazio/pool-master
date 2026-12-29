@@ -15,9 +15,7 @@ import { integrationJobUnitOfWork, asWriteRoute,
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import {
-  type PrismaContestRepository,
-} from '../../../packages/core-api/src/adapters';
+import type { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
 import { entrySlotIdsOfRow, firstCoveredSeasonSlotIdRow } from '../../support/contest-rows';
 import { seedSquaresContest, SQUARES_KICKOFF, type SquaresFixture } from '../squares-fixture';
