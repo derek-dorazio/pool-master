@@ -208,7 +208,7 @@ describe('SportEventBracketService.loadBracket', () => {
 
     const found = await context.service.getGameResult(context.event.id, gameId);
 
-    expect([found.game.id, found.match.id]).toEqual([gameId, match.id]);
+    expect([found.id, found.gameNumber]).toEqual([gameId, 1]);
     await expect(context.service.getGameResult(context.event.id, 'no-such-game')).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
     await expect(context.service.getGameResult(other.id, gameId)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });

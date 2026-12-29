@@ -29,23 +29,26 @@ function describePlace({ name, homeAway }: GameSide, result: SideResult | undefi
   return [`${name}: ${enumLabel('HomeAway', homeAway)}`, ...periods].join(', ');
 }
 
-/** A game's status, its score read by its id, and under them where each side played and its periods. */
+/** A game's status, shown at once, then its score read by its id, and under them where each side played and its periods. */
 function GameScore({ eventId, game, testId }: { eventId: string; game: EventMatchGameRow; testId: string }) {
   const query = useGameResultQuery(eventId, game.id);
   return (
-    <QueryState error={extractErrorMessage(query.error, { fallback: 'We could not load the score right now.' })} loading="Loading the score..." query={query} size="plain" testId={testId}>
-      {({ sideResults }) => {
-        const resultOf = new Map(sideResults.map((result) => [result.sideNumber, result]));
-        return (
-          <>
-            {[enumLabel('MatchStatus', game.status), ...game.sides.map((side) => describeScore(side.name, resultOf.get(side.sideNumber)))].join(' · ')}
-            <Text as="span" className="block" variant="meta">
-              {game.sides.map((side) => describePlace(side, resultOf.get(side.sideNumber))).join(' · ')}
-            </Text>
-          </>
-        );
-      }}
-    </QueryState>
+    <>
+      {enumLabel('MatchStatus', game.status)}
+      <QueryState error={extractErrorMessage(query.error, { fallback: 'We could not load the score right now.' })} loading="Loading the score..." query={query} size="plain" testId={testId}>
+        {({ sideResults }) => {
+          const resultOf = new Map(sideResults.map((result) => [result.sideNumber, result]));
+          return (
+            <>
+              {game.sides.map((side) => ` · ${describeScore(side.name, resultOf.get(side.sideNumber))}`).join('')}
+              <Text as="span" className="block" variant="meta">
+                {game.sides.map((side) => describePlace(side, resultOf.get(side.sideNumber))).join(' · ')}
+              </Text>
+            </>
+          );
+        }}
+      </QueryState>
+    </>
   );
 }
 

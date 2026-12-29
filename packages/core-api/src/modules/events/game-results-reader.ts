@@ -11,7 +11,7 @@
  */
 
 import type { SlotResultsBatchRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { atMostOne, type GameResult, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { atMostOne, type GameResult, type SportEventRoundMatchGame, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { BatchedRead } from '../../core/batched-read';
 
 /** What a contest's leaderboard asks of the scores: one slot's, while it is played. */
@@ -32,12 +32,20 @@ export interface GameResultsReads extends LeaderboardResultsReads {
   /**
    * The named Game's result with its match's shape; null when there is no such Game. The id comes
    * from the caller's own row, or its route. Called by a squares contest's board and settlement,
-   * whose row names its Game, by a root admin's entry of a side's line, and by the route that
-   * answers one Game's result (`getGameResult`).
+   * whose row names its Game, and by a root admin's entry of a side's line.
    *
-   * Don't use for: a Game found by walking an event; a Game's lock (`EventGamesReads.gameLocks`).
+   * Don't use for: a Game found by walking an event; a Game's lock (`EventGamesReads.gameLocks`);
+   * a score shown without its match (`eventGameResult`).
    */
   gameResult(gameId: string): Promise<GameResult | null>;
+  /**
+   * One Game of one event with its sides' scores, and nothing of its match; null when the event has
+   * no such Game. Called by the route that answers one Game's result (`getGameResult`, #4177).
+   *
+   * Don't use for: a Game with its match, its sides or its slot (`gameResult`); a Game's status or
+   * kickoff (`EventGamesReads.scheduledGames`).
+   */
+  eventGameResult(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame | null>;
   /**
    * `gameResult` for the Games several rows name, in id order; an id with no Game leaves nothing. One
    * statement however many ids. Called by the overrides of a side's score or period scores, whose
@@ -64,7 +72,7 @@ export interface GameResultsReads extends LeaderboardResultsReads {
 }
 
 export interface GameResultsReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'roundHoldsPeriodScore'>;
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent' | 'roundHoldsPeriodScore'>;
   /** The one statement over several slots, for `batchedForLeaderboards` alone. */
   slotsBatch: SlotResultsBatchRepository;
 }
@@ -78,6 +86,10 @@ export class GameResultsReader implements GameResultsReads {
 
   async gameResult(gameId: string): Promise<GameResult | null> {
     return atMostOne(await this.deps.matches.findResultsByGameIds([gameId]), 'a named Game') ?? null;
+  }
+
+  async eventGameResult(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame | null> {
+    return this.deps.matches.findGameInEvent(sportEventId, gameId);
   }
 
   async gameResults(gameIds: readonly string[]): Promise<GameResult[]> {

@@ -501,8 +501,8 @@ export interface SportEventRoundMatchRepository {
    */
   findResultsInSeasonSlot(sportEventId: string, seasonSlotId: string): Promise<SportEventRoundMatchResults[]>;
   /**
-   * The results of the Games a row names (#3964): a squares grid's Game, an overridden Game, the
-   * one Game a viewer opened. Each Game found, in id order, with both sides' scores, shoot-out and
+   * The results of the Games a row names (#3964): a squares grid's Game, an overridden Game.
+   * Each Game found, in id order, with both sides' scores, shoot-out and
    * period scores, and the match it is a Game of as its shape; an id with no Game leaves nothing.
    * The ids are read from the caller's own rows, never gathered by walking an event's or a
    * season's games: an event's results are `findResultsBySportEvent`'s. One read however many ids.
@@ -511,9 +511,19 @@ export interface SportEventRoundMatchRepository {
    * refused batch's count of the results it would have changed.
    *
    * Don't use for: every game of an event (use `findResultsBySportEvent`); a Game's lock alone
-   * (use `findGameLocks`); a list of games across events, which shows no score.
+   * (use `findGameLocks`); a list of games across events, which shows no score; a score shown
+   * without its match (use `findGameInEvent`).
    */
   findResultsByGameIds(gameIds: readonly string[]): Promise<GameResult[]>;
+  /**
+   * One Game of one event with both sides' scores, shoot-out and period scores (#4177), or null when
+   * the event has no such Game. Nothing of its match is read. The ids come from a route. Asked
+   * through the game results reader's `eventGameResult`.
+   *
+   * Don't use for: a Game with its match, as a squares grid or a side's line needs (use
+   * `findResultsByGameIds`); several Games; a Game's status or kickoff (use `findScheduledGames`).
+   */
+  findGameInEvent(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame | null>;
   /**
    * One match with every Game of it and their results (#4052), or null when there is no such match.
    * For a series counted again after one of its Games' scores was corrected, which reads the other

@@ -251,7 +251,7 @@ export interface EventGamesReads {
    * One match with its Games as they are scheduled; a match that is gone is an error, since the
    * caller holds its id. Called by a root admin's edits of a match, whose answer is the one match changed.
    *
-   * Don't use for: several matches (use `matchSchedules`); a Game's score (`GameResultsReads.gameResult`).
+   * Don't use for: several matches (use `matchSchedules`); a Game's score (`GameResultsReads.eventGameResult`).
    */
   matchSchedule(sportEventRoundMatchId: string): Promise<SportEventRoundMatchSchedule>;
   /**

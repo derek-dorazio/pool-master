@@ -151,8 +151,8 @@ describe('mapSportEventRoundMatchToDto', () => {
 
 describe('toGameResultDto', () => {
   /** Game 1's result of a match, as its read by id answers it. */
-  function resultOf({ games, ...shape }: ReturnType<typeof match>) {
-    return toGameResultDto({ match: shape, game: expectDefined(games[0]) });
+  function resultOf({ games }: ReturnType<typeof match>) {
+    return toGameResultDto(expectDefined(games[0]));
   }
 
   it('sends each side\'s score, where it played and its running period scores', () => {

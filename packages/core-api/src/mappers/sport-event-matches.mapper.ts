@@ -10,7 +10,6 @@ import {
   matchIsNeutralSite,
   runningPeriodScores,
   shootoutScoreOf,
-  type GameResult,
   type SportEventRoundMatchSchedule,
   type SportEventRoundMatchGame,
   type SportEventRoundMatchStructure,
@@ -74,7 +73,7 @@ export function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<Sp
 }
 
 /** One Game's result alone, for a read by the Game's id. */
-export function toGameResultDto({ game }: GameResult): GameResultDto {
+export function toGameResultDto(game: SportEventRoundMatchGame): GameResultDto {
   return { gameId: game.id, sideResults: toGameSideResults(game) };
 }
 
