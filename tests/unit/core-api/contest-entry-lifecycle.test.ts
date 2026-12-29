@@ -271,7 +271,7 @@ describe('ContestService entries — leaving a contest', () => {
     const dto = await service.createEntry(contest.id, owner.id);
 
     const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
-    const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
+    const choices = async (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds, await service.findEventsForContests([contest]));
     const before = [(await choices([dto.id])).canWithdraw, (await choices([])).canWithdraw];
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const after = (await choices([dto.id])).canWithdraw;
@@ -283,7 +283,7 @@ describe('ContestService entries — leaving a contest', () => {
   it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started (#2881)', async () => {
     const { world, owner, contest, service } = setup();
     const counts = { allEntryCounts: new Map([[contest.id, 0]]), entryCaps: new Map([[contest.id, null]]) };
-    const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [])).entriesOpen;
+    const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [], await service.findEventsForContests([contest]))).entriesOpen;
 
     const whileOpen = await entriesOpen();
     world.contests.set(contest.id, { ...contest, leagueStatus: LeagueStatus.INACTIVE });
@@ -300,7 +300,7 @@ describe('ContestService entries — leaving a contest', () => {
     const dto = await service.createEntry(contest.id, owner.id);
 
     const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
-    const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
+    const choices = async (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds, await service.findEventsForContests([contest]));
     const before = [(await choices([dto.id])).canEditPicks, (await choices([])).canEditPicks];
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
     const after = (await choices([dto.id])).canEditPicks;
@@ -676,14 +676,20 @@ describe('ContestService.findCanEnter — whether the viewer can start an entry'
   it('lets a team owner start an entry while the open contest holds fewer entries than its cap, and not once it is full', async () => {
     const { owner, contest, service } = setup();
 
-    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 9, 10))).toEqual(new Map([[contest.id, true]]));
-    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 10, 10))).toEqual(new Map([[contest.id, false]]));
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 9, 10), [contest])).toEqual(new Map([[contest.id, true]]));
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 10, 10), [contest])).toEqual(new Map([[contest.id, false]]));
+  });
+
+  it('lets nobody start an entry in a contest that no longer takes entries, however much room it has', async () => {
+    const { owner, contest, service } = setup();
+
+    expect(await service.findCanEnter([contest], owner.id, counts(contest.id, 0, 10), [])).toEqual(new Map([[contest.id, false]]));
   });
 
   it('lets nobody start an entry when no user is signed in', async () => {
     const { contest, service } = setup();
 
-    expect(await service.findCanEnter([contest], undefined, counts(contest.id, 0, null))).toEqual(new Map([[contest.id, false]]));
+    expect(await service.findCanEnter([contest], undefined, counts(contest.id, 0, null), [contest])).toEqual(new Map([[contest.id, false]]));
   });
 });
 

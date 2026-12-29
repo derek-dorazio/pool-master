@@ -27,6 +27,7 @@ import {
   ContestExpansionResponseSchema,
   ContestFinishedYearsResponseSchema,
   ContestLeaderboardResponseSchema,
+  ContestListResponseSchema,
   ContestEventListResponseSchema,
   ContestOfferingAtSlotResponseSchema,
   ContestOfferingListResponseSchema,
@@ -62,7 +63,7 @@ import {
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
+import { recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
@@ -947,6 +948,21 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     expect(okBody(result, LeaguePlanUsageResponseSchema).openContests).toHaveLength(2);
     expect(statements.filter(({ sql }) => /"sport_league_competition_slots"|"sport_event_rounds"|"sport_event_round_matches"/.test(sql))).toEqual([]);
+  });
+
+  it("GET a league's current contests and GET one of them each read an open contest's events with their dates once, and judge whether it takes entries from that read (#3978)", async () => {
+    const { league, viewer } = await seedContestsInSportLeagues(2, { status: ContestStatus.OPEN, startsInDays: 2 });
+    // The page also reads the events' statuses to find their tier sets: another question, asked without a date.
+    const datedEventReads = (statements: readonly RecordedStatement[]) => statementsOn(statements, StatementVerb.SELECT, 'sport_events').filter(({ sql }) => sql.includes('"start_date"'));
+
+    const list = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, viewer));
+    const { contests } = okBody(list.result, ContestListResponseSchema);
+    const page = await recordStatements(() => get(`/api/v1/contests/${expectDefined(contests.at(0)).id}`, viewer));
+
+    expect(contests.map((contest) => contest.entriesOpen)).toEqual([true, true]);
+    expect(okBody(page.result, ContestResponseSchema).contest.entriesOpen).toBe(true);
+    expect(datedEventReads(list.statements)).toHaveLength(1);
+    expect(datedEventReads(page.statements)).toHaveLength(1);
   });
 
   it("GET a league's plan usage: the same statements for 2 open contests in 2 sports leagues as for 20 in 20", async () => {

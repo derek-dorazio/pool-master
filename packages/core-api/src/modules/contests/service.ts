@@ -409,7 +409,7 @@ export class ContestService {
   async listOpenContestUsage(leagueId: string): Promise<OpenContestUsageDto[]> {
     this.logger.debug({ leagueId }, 'contest open usage list start');
     const contests = await this.deps.contests.findOpenWindowsByLeague(leagueId);
-    const open = await this.filterEntriesOpen(contests);
+    const open = await this.filterEntriesOpen(contests, await this.findEventTimings(contests));
     const counts = await this.deps.entries.countByContests(open.map((contest) => contest.id));
     return open.map((contest) => ({ contestId: contest.id, name: contest.name, entryCount: counts.get(contest.id) ?? 0 }));
   }
@@ -807,8 +807,8 @@ export class ContestService {
     contests: readonly ContestWithDraw[],
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
-    /** The contests whose entries are open, when the caller has already read them (`findEntryChoices`). */
-    entriesOpen?: readonly ContestRow[],
+    /** The contests whose entries are open, as `filterEntriesOpen` answered the caller. */
+    entriesOpen: readonly ContestRow[],
   ): Promise<Map<string, boolean>> {
     const canEnter = new Map(contests.map((contest) => [contest.id, false]));
     const leagueId = contests.at(0)?.leagueId;
@@ -816,8 +816,8 @@ export class ContestService {
     const roomy = contests.filter((contest) => contest.leagueId === leagueId
       && contestHasEntryRoom(counts.allEntryCounts.get(contest.id) ?? 0, counts.entryCaps.get(contest.id) ?? null));
     if (roomy.length === 0) return canEnter;
-    const openRoomy = entriesOpen === undefined ? this.filterEntriesOpen(roomy) : Promise.resolve(roomy.filter((contest) => entriesOpen.some((each) => each.id === contest.id)));
-    const [open, squadId] = await Promise.all([openRoomy, this.findActiveSquadId(leagueId, userId)]);
+    const open = roomy.filter((contest) => entriesOpen.some((each) => each.id === contest.id));
+    const squadId = await this.findActiveSquadId(leagueId, userId);
     if (squadId === null || open.length === 0) return canEnter;
     const openIds = open.map((contest) => contest.id);
     const [limitOf, mine] = await Promise.all([
@@ -1790,8 +1790,8 @@ export class ContestService {
   }
 
   /**
-   * What the viewer can do with entries in one contest now, from one read of whether its entries
-   * are open: start one (`findCanEnter`), and withdraw one of their team's entries (#2673), by the
+   * What the viewer can do with entries in one contest now, from one judgement of whether its entries
+   * are open on its events (`eventsById`, already read): start one (`findCanEnter`), and withdraw one of their team's entries (#2673), by the
    * rule `withdrawEntry` applies: the team holds an entry (`myEntryIds`, as the contest read gives
    * them) and the contest's entries are open, which is until its entry cutoff, for every contest
    * type. The web offers "Withdraw" on each of the viewer's entries only on this answer. Their
@@ -1803,8 +1803,9 @@ export class ContestService {
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
+    eventsById: ReadonlyMap<string, SportEvent>,
   ): Promise<{ entriesOpen: boolean; canEnter: boolean; canWithdraw: boolean; canEditPicks: boolean }> {
-    const open = await this.filterEntriesOpen([contest]);
+    const open = await this.filterEntriesOpen([contest], eventsById);
     const canEnter = await this.findCanEnter([contest], userId, counts, open);
     const entriesOpen = open.length > 0;
     const ownEntriesOpen = myEntryIds.length > 0 && entriesOpen;
@@ -2163,25 +2164,35 @@ export class ContestService {
 
   /**
    * Whether entries can be created, renamed or left now: see entry-window.ts. Also how long the
-   * contest can be expanded (#987).
+   * contest can be expanded (#987). Reads the contest's events' own rows for it.
+   * Don't use for: a contest whose events the caller already holds. Use `filterEntriesOpen`.
    */
   async areEntriesOpen(contest: ContestWithDraw): Promise<boolean> {
-    return (await this.filterEntriesOpen([contest])).length > 0;
+    return (await this.filterEntriesOpen([contest], await this.findEventTimings([contest]))).length > 0;
   }
 
   /**
    * The contests whose entries are open now, as `areEntriesOpen` judges each, in the same few
-   * reads however many there are (#1248). Only an OPEN contest's events and rules are read: no
-   * other takes entries.
+   * reads however many there are (#1248). `eventsById` holds the open contests' events, already
+   * read: this reads none, so a caller that shows them reads them once. Only an OPEN contest's
+   * rules are read: no other takes entries.
    */
-  async filterEntriesOpen<C extends ContestEntryWindow>(contests: readonly C[]): Promise<C[]> {
+  async filterEntriesOpen<C extends ContestEntryWindow>(contests: readonly C[], eventsById: ReadonlyMap<string, EventTiming & { id: string }>): Promise<C[]> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
-    const eventIds = [...new Set(open.flatMap((contest) => contest.sportEventIds))];
-    const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
-    const eventsById = new Map(events.map((event) => [event.id, event]));
     const now = this.now();
     const windows = await this.findWindowsOfContests(open, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
     return open.filter((contest) => areContestEntriesOpen(contest, (windows.get(contest.id) ?? []).map(({ window }) => window), now));
+  }
+
+  /**
+   * The open contests' events by id, each its own row and nothing beside it, for `filterEntriesOpen`.
+   * No event is read for a contest that is not OPEN: it takes no entries whenever its events start.
+   * Don't use for: events a screen shows. Use `findEventsForContests`, and give those to `filterEntriesOpen`.
+   */
+  private async findEventTimings(contests: readonly ContestEntryWindow[]): Promise<Map<string, EventTiming & { id: string }>> {
+    const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : [])))];
+    const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
+    return new Map(events.map((event) => [event.id, event]));
   }
 
   private async findEntriesBySquad(
