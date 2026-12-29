@@ -5,12 +5,12 @@
  * read from its own record*). Only the squads' names are read as they are now, and the caller hands
  * them in. A read of one year answers null when the league has not closed it.
  */
-import type { ClosedYearContest, ClosedYearReader, HistoryContest, TrophyRun } from '@poolmaster/shared/db';
+import type { ClosedYearContest, ClosedYearReader, HistoryContest, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
 import type { Squad } from '@poolmaster/shared/domain';
 import { type ContestResultSquadFinishView, type ContestResultView, entriesShown, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
 
 export interface ClosedHistoryReaderDeps {
-  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findFinishedContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests' | 'findTrophyRuns'>;
+  closedYears: Pick<ClosedYearReader, 'findYearNumbers' | 'findSquadPlaces' | 'findContests' | 'findFinishedContests' | 'findSquadCountedContests' | 'findSquadEnteredContests' | 'findSquadLatestContests' | 'findContestsFinalSince' | 'findYearsWithContests' | 'findHistoryContests' | 'findSquadTrophyRuns' | 'findTrophyRuns'>;
 }
 
 type SquadsById = ReadonlyMap<string, Squad>;
@@ -36,9 +36,14 @@ export class ClosedHistoryReader {
     return this.deps.closedYears.findTrophyRuns(leagueId, closedYears);
   }
 
+  /** A squad's place in each run of the trophies in the closed years named: its recurring contests. */
+  async readSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
+    return this.deps.closedYears.findSquadTrophyRuns(leagueId, squadId, closedYears);
+  }
+
   /**
-   * Every finish the records and recurring contests are worked out from, of the closed years named.
-   * Don't use for: who won each trophy (`readTrophyRuns`).
+   * Every finish the records are worked out from, of the closed years named.
+   * Don't use for: who won each trophy (`readTrophyRuns`), or one squad's places (`readSquadTrophyRuns`).
    */
   async readHistoryContests(leagueId: string, closedYears: readonly number[]): Promise<HistoryContest[]> {
     return this.deps.closedYears.findHistoryContests(leagueId, closedYears);
