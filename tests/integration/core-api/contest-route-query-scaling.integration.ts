@@ -234,13 +234,14 @@ async function seedOpenContestAwaitingTeams(teams: number) {
 }
 
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
-async function seedMyEntries({ contests, events, contestType = ContestType.TIERED }: { contests: number; events: number; contestType?: ContestType }) {
+async function seedMyEntries({ contests, events, contestType = ContestType.TIERED, notEntered = 0 }: { contests: number; events: number; contestType?: ContestType; notEntered?: number }) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(0);
   const viewer = seeded.commissioner;
   const squad = await prisma.squad.create({ data: { leagueId: seeded.league.id, createdBy: viewer.user.id, name: `Team ${seeded.suffix}` } });
   await prisma.squadMembership.create({ data: { squadId: squad.id, leagueId: seeded.league.id, userId: viewer.user.id } });
-  for (let index = 0; index < contests; index += 1) {
+  const entered: string[] = [];
+  for (let index = 0; index < contests + notEntered; index += 1) {
     const majors = [];
     // One Season holds a contest's events (#2014), whichever calendar years their weeks fall in.
     const championshipYear = new Date(Date.now() + 30 * DAY).getUTCFullYear();
@@ -254,11 +255,14 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
         contestType,
       },
     });
+    // The contests past `contests` are open in the league and the viewer's team is in none of them.
+    if (index >= contests) continue;
+    entered.push(contest.id);
     await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id) },
     });
   }
-  return { ...seeded, viewer };
+  return { ...seeded, viewer, entered };
 }
 
 /**
@@ -860,6 +864,38 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.length,
     });
+  });
+
+  it("GET my entries in a league's current contests: reads the entry limits of the open contests my team is in and of no other, the same statements with 18 more open contests in the league (#3980)", async () => {
+    const read = async (notEntered: number) => {
+      const { league, viewer, entered } = await seedMyEntries({ contests: 2, events: 1, notEntered });
+      const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer));
+      const limits = statementsOn(statements, StatementVerb.SELECT, 'contest_configurations');
+      return {
+        entered,
+        rowContests: okBody(result, MyContestEntryListResponseSchema).entries.map((entry) => entry.contestId),
+        counts: statementCounts(statements),
+        limitReads: limits.length,
+        limitsAsked: limits.flatMap((statement) => statementParams(statement)).filter((param): param is string => typeof param === 'string'),
+      };
+    };
+
+    const alone = await read(0);
+    const among = await read(18);
+
+    expect(among.counts).toEqual(alone.counts);
+    expect(among.limitReads).toBe(1);
+    expect([...among.limitsAsked].sort()).toEqual([...among.entered].sort());
+    expect([...among.rowContests].sort()).toEqual([...among.entered].sort());
+  });
+
+  it("GET my entries in a league's current contests: reads no entry limit for a team in no open contest (#3980)", async () => {
+    const { league, viewer } = await seedMyEntries({ contests: 0, events: 1, notEntered: 2 });
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer));
+
+    expect(okBody(result, MyContestEntryListResponseSchema).entries).toEqual([]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_configurations')).toEqual([]);
   });
 
   it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards computed (#1565)", async () => {
