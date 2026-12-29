@@ -79,8 +79,8 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Ingestion'],
-      summary: 'List sports-data providers with their live health and settings',
-      description: 'Every provider with a Provider row or running in this task, each with a live health check made for this request (none for one not running), the sports its adapter covers, how many of its events are scheduled or in progress, and its settings and leagues (#1997).',
+      summary: 'List sports-data providers with their recent health and settings',
+      description: 'Every provider with a Provider row, each with its health worked out from its own sync runs that finished in the last hour (nothing calls a provider for this request), how many of its events are scheduled or in progress, how many sport leagues it syncs, its rate-limited jobs of the last 24 hours, and its settings and leagues (#1997).',
       operationId: 'listProviders',
       response: { 200: schemaRef('ProviderListResponse'), ...errors() },
     },

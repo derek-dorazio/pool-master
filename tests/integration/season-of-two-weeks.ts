@@ -160,7 +160,7 @@ function withFirstGameAway(games: readonly Awaited<ReturnType<typeof createMatch
 /** Every game of `gameIds` played, the home team winning 20-17. */
 export async function playGames(sportEventId: string, gameIds: readonly string[], completedAt = new Date()) {
   const matches = integrationAdapters(getAppPrisma()).sportEventRoundMatches;
-  const games = (await matches.findBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
+  const games = (await matches.findResultsBySportEvent(sportEventId)).filter((game) => gameIds.includes(game.id));
   for (const game of games) {
     await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20], completedAt })], sideFills: [], standings: [] });
   }
@@ -252,7 +252,7 @@ export async function seasonSettled() {
  */
 export async function seasonResettled() {
   const season = await seasonSettled();
-  const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
   await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
   await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });

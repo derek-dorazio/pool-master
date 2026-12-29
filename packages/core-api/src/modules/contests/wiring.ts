@@ -127,7 +127,6 @@ export function createContestService(
     now: systemClock,
     ...createContestLeaderboardReadDeps(ports),
     contests: ports.contests,
-    matches: ports.sportEventRoundMatches,
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
     memberships: ports.leagueMemberships,

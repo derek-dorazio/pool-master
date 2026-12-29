@@ -514,7 +514,8 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   audited with `statusSetAt` and `statusSetByUserId`) moves a slot then. It derives through
   the one derivation (`EventDerivations.afterAdminSlotSet`, which takes the move and the slot it set together): the slot step
   leaves the event's slots as they stand, the set one as set, the event follows its slots at once through the same lifecycle writer
-  with the `ROOT_ADMIN` actor, and its competition with it. A later derivation recomputes the slot
+  with the `ROOT_ADMIN` actor, and its competition with it. A test slot started by hand kicks off at that
+  moment, so its own lock and tiebreaker game are worked out again, and no other slot's. A later derivation recomputes the slot
   from its Matches as usual (`ADMIN_SLOT_STATUS_MOVES`). Switching it back on derives
   the event's statuses in the edit's own unit of work, so it catches up at once. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
@@ -1168,8 +1169,9 @@ picked the read that was nearest, nothing on the read said what it was for, and 
      event) is not this.
   2. **It loads levels it does not read.** The call joins down to child records the caller
      never uses. It has to call one that stops at the lowest level the caller reads. Example:
-     `SportEventRoundMatchRepository.findBySportEvent`, which loads each match with its sides, Games, side results and
-     period scores, to read a kickoff or count the games; or an event read with its rounds,
+     `SportEventRoundMatchRepository.findResultsBySportEvent`, which loads each match with its sides, Games, side
+     results and period scores, to read a kickoff or count the games, where `findSchedulesBySportEvents` and
+     `countBySportEvents` stop there; or an event read with its rounds,
      games and scores to show the event's name and start date, where a read that stops at the
      event is the right one.
 

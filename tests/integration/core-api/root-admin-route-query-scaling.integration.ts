@@ -255,6 +255,21 @@ async function seedRateLimitedJobs() {
   });
 }
 
+/** A root admin, and `leagues` synced sport leagues, each with a sync of its own that ran into the provider's rate limit. */
+async function seedSyncedLeagues(leagues: number) {
+  const prisma = getPrisma();
+  const sport = await golf();
+  const suffix = randomUUID().slice(0, 8);
+  for (let index = 0; index < leagues; index += 1) {
+    const league = await prisma.sportLeague.create({
+      data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Counted Tour ${suffix} ${String(index)}` },
+    });
+    await syncLeagueTo(prisma, league.id, 'pga');
+    await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: league.id }, sportLeagueId: league.id, start: { trigger: JobTrigger.SYSTEM } }, JobErrorType.RATE_LIMITED);
+  }
+  return createTestUser({ isRootAdmin: true });
+}
+
 /** A root admin, and one sync run whose diagnostics hold `rows` written field rows. */
 async function seedSyncRunDetails(rows: number) {
   const run = await getPrisma().providerSyncRun.create({
@@ -1014,7 +1029,20 @@ describe('fixed-length root admin lists cost the same statements every time', ()
     });
   });
 
-  it('GET the providers: one row per provider that has a row, and none for an adapter built here with no row, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its sync rows per kind, #3288, their mapping, its provider league and the provider one read each, #1997, #3366), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
+  it('GET the providers: the same statements for 2 synced sport leagues, each with a rate-limited sync, as for 20 (#4032)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/ingestion/providers',
+      seed: seedSyncedLeagues,
+      call: (rootAdmin) => get('/api/v1/ingestion/providers', rootAdmin),
+      rowsShown: (response) => {
+        const summary = okBody(response, ProviderListResponseSchema).providers.find((each) => each.providerCode === provider.providerCode);
+        expect(summary?.rateLimitedJobsLast24h).toBe(summary?.syncedSportLeagueCount);
+        return summary?.syncedSportLeagueCount ?? 0;
+      },
+    });
+  });
+
+  it('GET the providers: one row per provider that has a row, and none for an adapter built here with no row, with its events, synced sport leagues and rate-limited jobs counted for every provider at once, and no live provider call (#1999)', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await seedRateLimitedJobs();
     await expectFixedQueries({
@@ -1026,16 +1054,12 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         expect(providers.map((summary) => [summary.providerCode, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerCode, 3], [ProviderCode.POOLMASTER, 0]]);
         return providers.length;
       },
-      // The events' links read each event's provider ids, its slots and whether each is a test slot,
-      // Season, league, its sync rows per kind (#3288) and their mapping: one read each for all of
-      // them (#2004); the provider league and provider are one read each, in both the leagues' read
-      // and the events' (#3366). Its events are counted through the leagues it syncs, with no read of
-      // its row (#2614). The Provider rows are read with the request (#3383): the rows, their leagues,
-      // the leagues' sports and their load expectations, one read each; the synced leagues' read
-      // carries each provider league's load expectations, one more (#3384). The events' read joins
-      // its relations into one statement (#3290 P1b), with whether a names-our-keys provider can
-      // name each event counted inside it.
-      statements: 15,
+      // The Provider rows, their leagues, those leagues' sports and their load expectations, one read
+      // each (#3383, #3384); then one each for the synced leagues counted by provider (#4032), the last
+      // hour's runs, the rate-limited jobs, the events counted by league, those leagues' event
+      // providers, the event providers of the leagues with a rate-limited sync, and the links of the
+      // events with a rate-limited job.
+      statements: 11,
     });
   });
 });

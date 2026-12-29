@@ -72,7 +72,7 @@ describe('a pick\'em season settled through its jobs saves what it decided (#396
     expect(await savedFacts(season.contest)).toEqual(settled);
 
     // Week 1's first game corrected so the away team won: the saved facts wait for the Re-settle.
-    const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+    const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
     await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
     await drainBackgroundJobs();
     expect(await savedFacts(season.contest)).toEqual(settled);
@@ -119,7 +119,7 @@ describe('settling a pick\'em week — query scaling (#3969)', () => {
     const season = await seedSeasonOfTwoWeeks();
     const owner = await createTestUser({ displayName: `Scaling Picks ${randomUUID().slice(0, 8)}` });
     const week1 = expectDefined(season.contest.coveredSlots[0]);
-    const games = await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id);
+    const games = await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findResultsBySportEvent(season.event.id);
     const weekGames = games.filter((game) => season.week1.games.some((created) => created.id === game.id));
     for (let number = 1; number <= entries; number += 1) {
       const squad = await prisma.squad.create({ data: { leagueId: season.contest.leagueId, createdBy: owner.user.id, name: `Scaling ${String(number)} ${randomUUID().slice(0, 8)}` } });

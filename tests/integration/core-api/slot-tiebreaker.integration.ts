@@ -253,6 +253,7 @@ describe('SlotTiebreakerService.refresh', () => {
           await asAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
           return read;
         },
+        findRuleSlot: (sportEventId, seasonSlotId) => slots.findRuleSlot(sportEventId, seasonSlotId),
         findTiebreakerGameIds: (sportEventId) => slots.findTiebreakerGameIds(sportEventId),
         findChoicesByEvent: (sportEventId) => slots.findChoicesByEvent(sportEventId),
         findChoice: (sportEventId, seasonSlotId) => slots.findChoice(sportEventId, seasonSlotId),
@@ -492,6 +493,17 @@ describe('PrismaSlotTiebreakerRepository, one slot', () => {
     expect(found?.games.map((game) => game.id).sort()).toEqual([0, 1, 2].map(mine.gameOf).sort());
     expect(await slots.findBySportEvents([mine.event.id])).toMatchObject([found]);
     await expect(slots.findChoice(mine.event.id, other.slot.sportLeagueSeasonCompetitionSlotId)).resolves.toBeNull();
+  });
+
+  it('PrismaSlotTiebreakerRepository.findRuleSlot answers one slot as the rule reads every slot of the event, and null for another event\'s slot', async () => {
+    const [mine, other] = [await week(), await week()];
+    const slots = new PrismaSlotTiebreakerRepository(getAppPrisma());
+
+    const found = await slots.findRuleSlot(mine.event.id, mine.slot.sportLeagueSeasonCompetitionSlotId);
+
+    expect(found?.games).toHaveLength(3);
+    expect([found]).toEqual(await slots.findBySportEvents([mine.event.id]));
+    await expect(slots.findRuleSlot(mine.event.id, other.slot.sportLeagueSeasonCompetitionSlotId)).resolves.toBeNull();
   });
 
   it('PrismaSlotTiebreakerRepository.findChoicesByEvent answers every slot of the event with its Games as the rule reads them, and none of another event\'s', async () => {

@@ -42,7 +42,7 @@ async function weekOneCorrected({ automatic = 'setAside' }: { automatic?: 'setAs
   await season.completeWeek(season.week1);
   await season.completeWeek(season.week2);
   const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
-  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
   await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
   if (automatic === 'setAside') {
@@ -391,7 +391,7 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
     await expect(queuedResettles()).resolves.toBe(1);
 
     for (const awayScore of [24, 31]) {
-      const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
+      const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
       await correctResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] });
       await drainBackgroundJobs();
     }

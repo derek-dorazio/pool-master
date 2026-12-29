@@ -52,7 +52,7 @@ async function correctedContest() {
   await season.completeWeek(season.week2);
   const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
   const correct = async (winnerSideNumber: number) => {
-    const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+    const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
     await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber, sides: [AWAY_SIDE, HOME_SIDE].map((sideNumber) => ({ sideNumber, score: sideNumber === winnerSideNumber ? 24 : 20 })) });
   };
   await correct(AWAY_SIDE);

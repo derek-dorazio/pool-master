@@ -123,7 +123,6 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     fieldRows: games.fieldRepo(),
     participants: games.participantRepo(),
     predictions: games.predictionRepo(),
-    matches: games.matchRepo(),
     ...games.gameReaders(),
     now: () => now,
     ...(options.seats !== undefined && { seats: { findForEvent: async () => options.seats ?? null } }),

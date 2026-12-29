@@ -66,7 +66,7 @@ type ContestPorts = Omit<EventLifecycleContestDeps, 'goLiveJobs'>;
 
 /** The locks of the matches' Games, as the event games reader answers the Games a contest closes at. */
 function locksOf(matches: readonly SportEventRoundMatchResults[]) {
-  return matches.flatMap((match) => match.games.map((game) => ({ id: game.id, locksAt: game.locksAt })));
+  return matches.flatMap((match) => match.games.map((game) => ({ id: game.id, sportEventId: match.sportEventId, locksAt: game.locksAt })));
 }
 
 /**

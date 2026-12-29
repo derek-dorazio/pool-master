@@ -7,7 +7,8 @@
  * the lifecycle sweep only as its backstop, so a check every half minute sees the change within
  * about one check of the lock.
  */
-import { ContestStatus, type ContestRow, type ContestStatusSource, type NamedScheduledGame } from '@poolmaster/shared/domain';
+import { ContestStatus, type ContestRow, type ContestStatusSource } from '@poolmaster/shared/domain';
+import type { GameTimes } from '@poolmaster/shared/db';
 import { readCacheTtlMs, type ReadCache } from '../../core/read-cache';
 import { contestCutoff, cutoffFirstStart, cutoffLock } from './entry-window';
 
@@ -45,17 +46,16 @@ export function readContestStatusCacheTtlMs(env: NodeJS.ProcessEnv): number {
 /**
  * The facts of a contest as `findStatusSourceById` reads it. Its lock and first start are its
  * first event's, by the pick windows' own functions, as `ContestService.findContestTimes` answers
- * them. `squaresGames` holds a squares contest's own Game, and nothing for any other.
+ * them. `gameTimes` holds a squares contest's own Game, and nothing for any other.
  */
-export function contestStatusFactsOf(source: ContestStatusSource, squaresGames: readonly NamedScheduledGame[]): ContestStatusFacts {
+export function contestStatusFactsOf(source: ContestStatusSource, gameTimes: readonly GameTimes[]): ContestStatusFacts {
   const cutoff = contestCutoff(source, source);
-  const matches = squaresGames.map(({ match, game }) => ({ scheduledDate: match.scheduledDate, games: [game] }));
   const firstEventId = source.sportEventIds.at(0);
   // A made contest covers a slot of its first event, so that event's own start is never an answer.
   const firstEvent = firstEventId === undefined ? undefined : { id: firstEventId, startDate: null };
   return {
-    locksAt: firstEvent === undefined ? null : cutoffLock(cutoff, firstEvent, matches),
-    startsAt: firstEvent === undefined ? null : cutoffFirstStart(cutoff, source.coveredSlots, firstEvent, matches),
+    locksAt: firstEvent === undefined ? null : cutoffLock(cutoff, firstEvent, gameTimes),
+    startsAt: firstEvent === undefined ? null : cutoffFirstStart(cutoff, source.coveredSlots, firstEvent, gameTimes),
     drawnAt: source.drawnAt ?? null,
   };
 }

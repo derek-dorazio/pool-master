@@ -40,7 +40,7 @@ async function bracketEvent(w: SportEventsWorld, league: SeededLeague) {
   const semiTwo = matchWrite(1, 2, [rowOf('C'), rowOf('D')], { advancesToMatchId: final.id, advancesToSideNumber: 2 });
   await asWriteRoute(() => w.matches.replaceBracket(event, feedWrite([final, semiOne, semiTwo])));
   const gameOf = async (matchId: string) => {
-    const match = (await w.matches.findBySportEvent(event)).find((each) => each.id === matchId);
+    const match = (await w.matches.findResultsBySportEvent(event)).find((each) => each.id === matchId);
     if (!match) throw new Error(`No match ${matchId}`);
     return match.games[0];
   };
@@ -72,7 +72,7 @@ describe('PrismaSportEventRoundMatchRepository.replaceBracket', () => {
   it('[leaves-others] replaces only its own event\'s head-to-head matches', async () => {
     const { w, mine, other, before } = await twoBrackets();
     await asWriteRoute(() => w.matches.replaceBracket(mine.event, feedWrite([matchWrite(1, 1, [mine.rowOf('A'), mine.rowOf('D')])])));
-    expect((await w.matches.findBySportEvent(mine.event)).length).toBe(1);
+    expect((await w.matches.findResultsBySportEvent(mine.event)).length).toBe(1);
     expect(await eventRows(other.event)).toEqual(before);
   });
 });
@@ -85,7 +85,7 @@ describe('PrismaSportEventRoundMatchRepository.applyStatuses', () => {
       sideFills: [], standings: [],
     });
     await w.matches.applyStatuses([{ id: mine.semiOne, status: MatchStatus.IN_PROGRESS }, { id: mine.semiTwo, status: MatchStatus.IN_PROGRESS }]);
-    const statuses = new Map((await w.matches.findBySportEvent(mine.event)).map((match) => [match.id, match.status]));
+    const statuses = new Map((await w.matches.findResultsBySportEvent(mine.event)).map((match) => [match.id, match.status]));
     expect([statuses.get(mine.semiOne), statuses.get(mine.semiTwo), statuses.get(mine.final)]).toEqual([MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.SCHEDULED]);
     expect(await eventRows(other.event)).toEqual(before);
   });
@@ -95,7 +95,7 @@ describe('PrismaSportEventRoundMatchRepository.placeSides', () => {
   it('[leaves-others] places the teams of its own matches through sideTeamUpdates, leaving the other event\'s sides', async () => {
     const { w, mine, other, before } = await twoBrackets();
     await w.matches.placeSides([{ id: mine.final, sides: [{ sideNumber: 1, sportEventParticipantId: mine.rowOf('A') }, { sideNumber: 2, sportEventParticipantId: mine.rowOf('C') }] }], new Date());
-    const final = (await w.matches.findBySportEvent(mine.event)).find((match) => match.id === mine.final);
+    const final = (await w.matches.findResultsBySportEvent(mine.event)).find((match) => match.id === mine.final);
     expect(final?.sides.map((each) => each.sportEventParticipantId)).toEqual([mine.rowOf('A'), mine.rowOf('C')]);
     expect(await eventRows(other.event)).toEqual(before);
   });
@@ -155,7 +155,7 @@ describe('PrismaSportEventRoundMatchGameRepository.recordProviderNotification', 
     const { w, mine, other, before } = await twoBrackets();
     const game = await mine.gameOf(mine.semiOne);
     await asJobUnit(() => w.games.recordProviderNotification([game.id], NOW));
-    const games = (await w.matches.findBySportEvent(mine.event)).flatMap((match) => match.games);
+    const games = (await w.matches.findResultsBySportEvent(mine.event)).flatMap((match) => match.games);
     expect(games.map((each) => [each.id === game.id, each.lastProviderNotificationAt])).toEqual(expect.arrayContaining([[true, NOW], [false, null]]));
     expect(await eventRows(other.event)).toEqual(before);
   });

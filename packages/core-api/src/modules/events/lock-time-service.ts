@@ -83,7 +83,7 @@ export interface AdminLockActor {
 export interface LockTimeServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'findUnfinishedEventLocks' | 'writeLocks'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findEventLocks' | 'findSlotLocks' | 'findUnfinishedEventLocks' | 'writeLocks'>;
   /** A moved lock can move when a board reveals picks (#3114): a new schedule version of its event. */
   schedule: Pick<SportEventRepository, 'markScheduleChanged'>;
   /** The events' row locks every lock writer takes before its read (#3080). */
@@ -136,11 +136,26 @@ export class LockTimeService {
    * the event derivation, which takes them once for every step that needs them. `created` names the
    * events the same write created: no board has read their schedule yet (a board's covered events name
    * them for the first time), so their first locks give them no new schedule version (#3114).
+   * Don't use for: a change to one slot's own start (`refreshHeldSlotLocks`).
    */
   async refreshHeldEventLocks(sportEventIds: readonly string[], created: readonly string[]): Promise<BackgroundJobOutcome> {
     const events = await this.deps.seasons.findEventLocks(sportEventIds);
     const now = this.deps.now();
     return { changedCount: await this.write(events.map((event) => ({ event, writes: locksToWrite(event, now) })), now, created) };
+  }
+
+  /**
+   * Works out the lock of one slot of an event, and its Games', once that slot's own start moved: a
+   * test slot a root admin started by hand (`EventDerivations.afterAdminSlotSet`). A slot's lock
+   * reads only its own Games, start and window (`locksToWrite`), so the event's other slots and
+   * their Games are neither read nor written. The caller holds the event's row lock.
+   * Don't use for: a write that reaches several slots of the event (`refreshHeldEventLocks`).
+   */
+  async refreshHeldSlotLocks(sportEventId: string, seasonSlotId: string): Promise<BackgroundJobOutcome> {
+    const event = await this.deps.seasons.findSlotLocks(sportEventId, seasonSlotId);
+    if (event === null) return { changedCount: 0 };
+    const now = this.deps.now();
+    return { changedCount: await this.write([{ event, writes: locksToWrite(event, now) }], now, []) };
   }
 
   /**
