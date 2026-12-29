@@ -239,6 +239,10 @@ export class PrismaContestConfigTemplateRepository
 {
   constructor(private readonly prisma: RepositoryClient) {}
 
+  async countOfSportLeague(sportLeagueId: string): Promise<number> {
+    return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
+  }
+
   async findById(id: string): Promise<ContestConfigTemplate | null> {
     const row = await this.prisma.contestConfigTemplate.findUnique({
       where: { id },

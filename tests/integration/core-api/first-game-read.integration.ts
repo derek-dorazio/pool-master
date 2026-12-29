@@ -8,11 +8,10 @@
  */
 import { expect } from '@jest/globals';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { weeklyLeague } from '../../support/weekly-league';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
@@ -32,7 +31,7 @@ describe('the Season store\'s competitions awaiting a first game', () => {
   it('finds each calendar-week competition of the current and previous Season with no first game, with its Season\'s provider id and start and its Week 1 slot, and writes a first game once', async () => {
     const prisma = getPrisma();
     const { league, current, previous, mappingId, weeks } = await weeklyLeague(prisma, { weeks: 3, firstGameRead: false });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const awaiting = await seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? '');
 
@@ -50,7 +49,7 @@ describe('the Season store\'s competitions awaiting a first game', () => {
 
   it('[leaves-others] PrismaSportLeagueSeasonRepository.recordFirstGame writes its own competition\'s first game, leaving the other Season\'s competition awaiting one', async () => {
     const { league, mappingId } = await weeklyLeague(getPrisma(), { weeks: 3, firstGameRead: false });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
     const [mine, other] = await seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? '');
 
     await asWriteRoute(() => expect(seasons.recordFirstGame(mine.sportLeagueSeasonCompetitionId, new Date('2026-01-06T00:30:00Z'))).resolves.toBe(true));
@@ -62,7 +61,7 @@ describe('the Season store\'s competitions awaiting a first game', () => {
     const read = await weeklyLeague(getPrisma(), { weeks: 3 });
     const small = await weeklyLeague(getPrisma(), { weeks: 3, firstGameRead: false });
     const large = await weeklyLeague(getPrisma(), { weeks: 21, firstGameRead: false });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     await expect(seasons.findCompetitionsAwaitingFirstGame(read.league.id, read.mappingId ?? '')).resolves.toEqual([]);
     const few = await recordStatements(() => seasons.findCompetitionsAwaitingFirstGame(small.league.id, small.mappingId ?? ''));
@@ -81,7 +80,7 @@ describe('the first-game read', () => {
     let listed: ProviderRegularSeasonGame[] = [];
     const read = new SeasonFirstGameRead({
       years: OPEN_CHAMPIONSHIP_YEARS,
-      seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
+      seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
       schedule: { listRegularSeasonGames: async (_league, _season, span) => listed.filter((game) => game.startsAt >= span.startsAt && game.startsAt < span.endsAt) },
       findings: integrationSyncFindings(),
       now: () => new Date('2027-06-01T00:00:00Z'),

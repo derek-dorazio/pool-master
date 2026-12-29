@@ -35,3 +35,15 @@ export function slotLockedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionS
 export function slotLockingWithinWhere(after: Date, by: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return { status: { not: SeasonSlotStatus.CANCELLED }, locksAt: { gt: after, lte: by } };
 }
+
+/** Rows grouped by the lock each moves to (its time and source), with their ids: one write per group. */
+export function sameLockGroups<Row extends LockTime>(rows: readonly Row[], idOf: (row: Row) => string): Array<{ ids: string[]; lock: LockTime }> {
+  const groups = new Map<string, { ids: string[]; lock: LockTime }>();
+  for (const row of rows) {
+    const key = `${String(row.locksAt.getTime())}:${row.lockSource}`;
+    const group = groups.get(key) ?? { ids: [], lock: { locksAt: row.locksAt, lockSource: row.lockSource } };
+    group.ids.push(idOf(row));
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}

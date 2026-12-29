@@ -10,8 +10,7 @@ import type { Prisma } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SeasonCompetitionMove } from '@poolmaster/shared/db';
 import type { SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 
 /**
  * Moves the competition, with its champion, while it still has a status the move starts from (or
@@ -42,7 +41,7 @@ export async function moveSeasonPhaseStatus(tx: ClientFor<'sportCatalog'>, seaso
 
 /** Creates a Season's phases, each in its first status (the column's default). */
 export function createSeasonPhases(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   rows: readonly WithoutStatus<Prisma.SportLeagueSeasonPhaseCreateManyInput>[],
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportLeagueSeasonPhase.createMany({ data: [...rows] });
@@ -50,7 +49,7 @@ export function createSeasonPhases(
 
 /** Creates a Season's competitions, each in its first status. Answers them as `select` picks them. */
 export function createSeasonCompetitions<S extends Prisma.SportLeagueSeasonCompetitionSelect>(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   rows: readonly WithoutStatus<Prisma.SportLeagueSeasonCompetitionCreateManyInput>[],
   select: S,
 ) {
@@ -59,7 +58,7 @@ export function createSeasonCompetitions<S extends Prisma.SportLeagueSeasonCompe
 
 /** Writes the columns other than the status of the Season competitions the caller's filter picks; answers the unsent statement. */
 export function updateSeasonCompetitionsWhere(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   where: Prisma.SportLeagueSeasonCompetitionWhereInput,
   data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionUncheckedUpdateManyInput>,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {

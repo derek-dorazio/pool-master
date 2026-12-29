@@ -142,7 +142,7 @@ import { type AdminSlotStatusService } from '../../packages/core-api/src/modules
 import { type SeasonCompetitionStatusService } from '../../packages/core-api/src/modules/events/season-competition-status-service';
 import { type LockTimeService } from '../../packages/core-api/src/modules/events/lock-time-service';
 import { EventDerivations, EventResults } from '../../packages/core-api/src/modules/events/event-derivations';
-import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
+import { SeasonSlotDatesService, type SeasonSlotDatesServiceDeps } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
@@ -254,10 +254,16 @@ export function integrationIdentityMappings(findings: ProviderSyncFindingService
   });
 }
 
+/** The one writer of Season slots' dates, over the client. */
+export function integrationSeasonSlotDates(prisma: AppDatabase, domainEvents: SeasonSlotDatesServiceDeps['domainEvents'], overrides: SeasonSlotDatesServiceDeps['overrides'] = integrationAdapters(prisma).adminOverrides): SeasonSlotDatesService {
+  const { sportLeagueSeasons, slotPlays, slotPlayWriter, bracketSeats } = integrationAdapters(prisma);
+  return new SeasonSlotDatesService({ seasons: sportLeagueSeasons, slotPlays, slotPlayWriter, bracketSeats, domainEvents, overrides, findings: integrationSyncFindings(prisma), now: () => new Date() });
+}
+
 /** The stored Seasons' schedules read from the providers, over the client. */
 export function integrationSeasonSchedule(prisma: AppDatabase, registry?: ConstructorParameters<typeof ProviderSeasonScheduleReader>[1]): ProviderSeasonScheduleReader {
-  const { sportLeagues, sportLeagueSyncs } = integrationAdapters(prisma);
-  return new ProviderSeasonScheduleReader({ syncs: sportLeagueSyncs, sportLeagues }, registry);
+  const { sportLeagueSyncs, providerDefinitionMappings, sportLeagueSeasons } = integrationAdapters(prisma);
+  return new ProviderSeasonScheduleReader({ syncs: sportLeagueSyncs, definitionMappings: providerDefinitionMappings, seasons: sportLeagueSeasons }, registry);
 }
 
 /**
@@ -653,7 +659,7 @@ export function integrationEventDerivations(
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
   // A write's derivation runs in the writer's entry point; one a test runs directly stands for the feed's sync job (#3414).
   return calledVia(new EventDerivations({
-    dates: new SeasonSlotDatesService({ seasons: integrationAdapters(prisma).sportLeagueSeasons, domainEvents, overrides: integrationAdapters(prisma).adminOverrides, findings: integrationSyncFindings(prisma), now: () => new Date() }),
+    dates: integrationSeasonSlotDates(prisma, domainEvents),
     locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: REFRESH_TELLS_NO_ONE_BY_HAND, now: () => new Date() }),
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),

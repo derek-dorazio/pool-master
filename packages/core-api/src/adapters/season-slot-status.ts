@@ -16,9 +16,8 @@ import { type Prisma, PrismaStartPrecision } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
 import type { SeasonSlotStatusMove, SlotWindow, SlotWindowStatusMove, StartPrecision } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import { forgetReads, ReadMemoKey } from '../core/request-read-memo';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** Forgets the request's remembered contest reads, which join their covered slots, and answers `write`. */
 function forgettingContests<T>(write: T): T {
@@ -72,7 +71,7 @@ export async function moveTestSlotStart(db: ClientFor<'sportCatalog'>, seasonSlo
  * root admin's window replaces the last one, in either status, as `SLOT_WINDOW_STATUS_MOVES` lets
  * any status follow any. Answers the unsent statement.
  */
-export function writeSlotWindow(db: RepositoryClient | RepositoryTransactionClient, seasonSlotId: string, window: SlotWindow): Prisma.PrismaPromise<{ id: string }> {
+export function writeSlotWindow(db: TransactionClientFor<'sportCatalog'>, seasonSlotId: string, window: SlotWindow): Prisma.PrismaPromise<{ id: string }> {
   return forgettingContests(db.sportLeagueSeasonCompetitionSlot.update({
     where: { id: seasonSlotId },
     data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
@@ -86,7 +85,7 @@ export function writeSlotWindow(db: RepositoryClient | RepositoryTransactionClie
  * unsent statement.
  */
 export function moveSlotWindowStatus(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   seasonSlotIds: readonly string[],
   move: SlotWindowStatusMove,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {
@@ -121,7 +120,7 @@ export type SeasonSlotColumns = WithEndPrecision<WithStartPrecision<WithoutSlotS
 
 /** Creates one Season slot in its first status (the column's default), and its window in any status. Answers it as `select` picks it. */
 export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   data: WithEndPrecision<WithStartPrecision<WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>>>,
   select: S,
 ) {
@@ -130,7 +129,7 @@ export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSl
 
 /** Creates the Season slots, each in its first status. Answers them as `select` picks them. */
 export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   rows: readonly WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>[],
   select: S,
 ) {
@@ -138,13 +137,13 @@ export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionS
 }
 
 /** Writes one Season slot's other columns; answers the unsent statement. */
-export function updateSeasonSlot(db: RepositoryClient | RepositoryTransactionClient, id: string, data: SeasonSlotColumns): Prisma.PrismaPromise<{ id: string }> {
+export function updateSeasonSlot(db: TransactionClientFor<'sportCatalog'>, id: string, data: SeasonSlotColumns): Prisma.PrismaPromise<{ id: string }> {
   return forgettingContests(db.sportLeagueSeasonCompetitionSlot.update({ where: { id }, data, select: { id: true } }));
 }
 
 /** Writes the other columns of the Season slots the caller's filter picks; answers the unsent statement. */
 export function updateSeasonSlotsWhere(
-  db: RepositoryClient | RepositoryTransactionClient,
+  db: TransactionClientFor<'sportCatalog'>,
   where: Prisma.SportLeagueSeasonCompetitionSlotWhereInput,
   data: SeasonSlotColumns,
 ): Prisma.PrismaPromise<Prisma.BatchPayload> {

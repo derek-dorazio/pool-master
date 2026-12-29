@@ -32,8 +32,6 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
-  SportLeagueSeasonRepository,
-  EventLockRule,
   AdminOverrideRepository,
   HeldBracket,
   SlotTiebreakerRepository,
@@ -87,6 +85,7 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
 import { describeSide, findBracketProblems } from './bracket-problems';
+import type { EventLockRule, LockRuleReader } from '../sport-catalog/lock-rule-reader';
 import { gameLockOf } from './lock-time-service';
 import { gamesHeldByOverrides } from '../admin-overrides/held-rows';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -275,8 +274,8 @@ export interface SportEventBracketServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** A bracket write's new results version (#3113). */
   derivations: Pick<EventDerivations, 'afterResults'>;
-  /** The event's lock rule, which each new Game's lock is worked out by before its insert (#3376). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findEventLockRule'>;
+  /** The lock rule of the event's sport league, which each new Game's lock is worked out by before its insert (#3376). */
+  lockRules: Pick<LockRuleReader, 'findRule'>;
   /**
    * What a bracket reload keeps of the stored bracket (#3500): the overrides on its Games and their
    * sides, and the slots' tiebreaker Games.
@@ -347,7 +346,7 @@ export class SportEventBracketService {
 
     // Only a draft's bracket is reloaded (`assertPairingsEditable`), so a held match it no longer names may go.
     const held = await this.heldOf(sportEventId, load, stored);
-    const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
+    const lockRule = await this.deps.lockRules.findRule(event.sportLeagueId);
     const writes = this.bracketWrite(load, lockRule, held.idOf);
     const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(sportEventId, load, lockRule.timeZone));
     await this.deps.matches.replaceBracket(sportEventId, writes, followUps.jobs, held.bracket);
@@ -449,7 +448,7 @@ export class SportEventBracketService {
       throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
     // New matches only: every one takes a new id.
-    const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
+    const lockRule = await this.deps.lockRules.findRule(event.sportLeagueId);
     const writes = this.bracketWrite(load, lockRule, () => undefined);
     const followUps = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(sportEventId, load, lockRule.timeZone));
     await this.deps.matches.addMatches(sportEventId, writes, followUps.jobs);

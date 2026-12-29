@@ -190,6 +190,14 @@ export interface AdminOverrideRepository {
    * Don't use for: a root admin taking an override off (`closeByAdmin`), which keeps its record.
    */
   deleteOfParticipant(participantId: string): Promise<void>;
+  /**
+   * Removes every override of a sport league's Seasons and Season slots (a stated schedule, #2644;
+   * an entered start, #3498) as the league is deleted. Their keys refuse the delete otherwise. In
+   * the caller's unit of work.
+   * Called by: `SportLeagueService.deleteSportLeague`.
+   * Don't use for: a root admin taking an override off (`closeByAdmin`), which keeps its record.
+   */
+  deleteOfSportLeague(sportLeagueId: string): Promise<void>;
 }
 
 /**

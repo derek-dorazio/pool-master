@@ -9,8 +9,7 @@ import {
   ParticipantType,
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
-import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
@@ -42,7 +41,7 @@ function repos() {
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
     squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagues,
   };
 }
 
@@ -267,9 +266,8 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       const [before] = await contests.findWithDrawByIds([contest.id]);
       const slot = expectDefined(expectDefined(before).coveredSlots[0]);
       expect(slot.locksAt).not.toEqual(locksAt);
-      await asJobUnit(() => new PrismaSportLeagueSeasonRepository(getAppPrisma()).writeLocks({
+      await asJobUnit(() => integrationAdapters(getAppPrisma()).sportLeagueSeasons.writeSlotLocks({
         slots: [{ seasonSlotId: slot.seasonSlotId, locksAt, lockSource: LockSource.START_TIME }],
-        games: [],
         now: new Date('2026-06-01T00:00:00.000Z'),
         jobs: [],
       }));

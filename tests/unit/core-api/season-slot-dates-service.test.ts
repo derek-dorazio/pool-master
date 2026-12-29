@@ -3,7 +3,7 @@
  * writes only the slots whose Games moved them; its event's derivation follows the new dates.
  */
 import { expect } from '@jest/globals';
-import type { EventSlotKickoffs, SyncedSlotsRecord } from '@poolmaster/shared/db';
+import type { EventSlotKickoffs, SeasonSlotDates, SyncedSlotsRecord } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideKind, BackgroundJobType, SeasonSlotStatus, StartPrecision, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
@@ -18,7 +18,10 @@ const timed = (hour: number) => ({ at: at(hour), precision: StartPrecision.DATE_
 /** A Game's kickoff the feed sent as a day only, held at the day's first moment. */
 const dayOnly = () => ({ at: at(0), precision: StartPrecision.DATE });
 
-function slot(overrides: Partial<EventSlotKickoffs> = {}): EventSlotKickoffs {
+/** A slot an event plays, with its Games' kickoffs and the dates it holds. */
+type DatedSlot = EventSlotKickoffs & SeasonSlotDates;
+
+function slot(overrides: Partial<DatedSlot> = {}): DatedSlot {
   return { sportEventId: 'event-week-14', seasonSlotId: 'slot-week-14', startsAt: at(18), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(21), endsAtPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, kickoffs: [timed(18), timed(21)], ...overrides };
 }
 
@@ -27,17 +30,21 @@ function startFill(seasonSlotId = 'slot-week-14'): StandingAdminOverride {
   return standingOverrideOn(seasonSlotId, { id: `fill-${seasonSlotId}`, kind: AdminOverrideKind.FILL, subjectId: seasonSlotId, ...factAt(AdminOverrideFact.SEASON_SLOT_START, { seasonSlotId }) });
 }
 
-function serviceOver(slots: EventSlotKickoffs[], fills: StandingAdminOverride[] = [], skippedSeasonSlotIds: string[] = []) {
+function serviceOver(slots: DatedSlot[], fills: StandingAdminOverride[] = [], skippedSeasonSlotIds: string[] = []) {
   const domainEvents = new RecordingDomainEvents();
   const written: SyncedSlotsRecord[] = [];
   const raised: unknown[] = [];
+  const steps: string[] = [];
   const resolved: string[][] = [];
   // The dates job runs it in the app (#3152); a slot's moved dates queue the event pages' clear.
   const service = calledVia(new SeasonSlotDatesService({
     seasons: {
-      findEventSlotKickoffs: async () => slots,
-      recordSyncedSlots: async (record) => { written.push(record); return { skippedSeasonSlotIds }; },
+      findSlotDates: async (ids) => new Map(slots.filter((held) => ids.includes(held.seasonSlotId)).map(({ sportEventId: _event, seasonSlotId, kickoffs: _kickoffs, ...dates }) => [seasonSlotId, dates])),
+      recordSyncedSlots: async (record) => { steps.push('dates'); written.push(record); return { skippedSeasonSlotIds }; },
     },
+    slotPlays: { findSlotKickoffs: async () => slots.map(({ sportEventId, seasonSlotId, kickoffs }) => ({ sportEventId, seasonSlotId, kickoffs })), findSlotIdsOfEvents: async (sportEventIds) => { steps.push(`slots of ${sportEventIds.join()}`); return new Map(sportEventIds.map((id) => [id, [`held-by-${id}`]])); } },
+    slotPlayWriter: { takeSlots: async (taken) => { steps.push(`take ${taken.map(({ seasonSlotId }) => seasonSlotId).join()}`); } },
+    bracketSeats: { linkTestPlayInSlots: async (groups) => { steps.push(`link ${groups.map((group) => group.join('+')).join()}`); } },
     overrides: { standingOverridesOn: async (_subject, ids) => fills.filter((fill) => fill.fact === AdminOverrideFact.SEASON_SLOT_START && ids.includes(fill.where.seasonSlotId)) },
     findings: {
       raiseOverrideFlags: async (input) => { raised.push(input); },
@@ -46,7 +53,7 @@ function serviceOver(slots: EventSlotKickoffs[], fills: StandingAdminOverride[] 
     domainEvents,
     now: () => at(12),
   }), viaJobHandler);
-  return { service, written, raised, resolved, domainEvents };
+  return { service, steps, written, raised, resolved, domainEvents };
 }
 
 
@@ -169,5 +176,25 @@ describe('SeasonSlotDatesService.refreshFromGames', () => {
       expect(written[0]?.startFills.effects).toEqual([expect.objectContaining({ overrideId: 'fill-slot-week-14', effect: 'CLOSE', closedValue: null })]);
       expect([raised, resolved]).toEqual([[], [['fill-slot-week-14']]]);
     });
+  });
+});
+
+describe('SeasonSlotDatesService.record', () => {
+  const NO_DATES = { slotDates: [], confirmedWindows: [], startFills: { at: at(12), effects: [] } };
+
+  it('gives the events their slots and links the test slots each event then plays, before it writes any date', async () => {
+    const { service, steps } = serviceOver([]);
+
+    await service.record({ ...NO_DATES, eventSlots: [{ sportEventId: 'event-1', sportLeagueSeasonId: 'season', seasonSlotId: 'slot-a' }] });
+
+    expect(steps).toEqual(['take slot-a', 'slots of event-1', 'link held-by-event-1', 'dates']);
+  });
+
+  it('asks nothing about slots an event plays when no event takes one', async () => {
+    const { service, steps } = serviceOver([]);
+
+    await service.record({ ...NO_DATES, eventSlots: [] });
+
+    expect(steps).toEqual(['dates']);
   });
 });

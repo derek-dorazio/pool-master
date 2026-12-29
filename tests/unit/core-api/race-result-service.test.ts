@@ -49,7 +49,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
     mappings: store.mappingRepo(),
     fieldGames: fieldGamesOf(store.fieldGameRepo()),
     rounds: store.roundRepo(),
-    sessionTypes: { findEventPlayedSessions: async () => ({ every: false, types: new Set(playedSessionTypes) }) },
+    playedSessions: { ofScoresSync: async () => ({ every: false, types: new Set(playedSessionTypes) }) },
     ...UNCONTENDED_SCOPE_LOCKS,
     now: () => NOW,
   }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
@@ -362,7 +362,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
     const service = calledVia(new RaceResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
       events: store.sportEventRepo(), storesRaceResults: eventStoresRaceResults, field: store.fieldRepo(), mappings: store.mappingRepo(),
-      fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), sessionTypes: { findEventPlayedSessions: async () => ({ every: false, types: new Set(['Race']) }) },
+      fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), playedSessions: { ofScoresSync: async () => ({ every: false, types: new Set(['Race']) }) },
     }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
     const before = Date.now();
 

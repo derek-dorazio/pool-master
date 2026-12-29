@@ -3,13 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, entrySlotIdsOf, HomeAway, PickEmMode, Sport } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import {
-  PrismaSportLeagueRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -141,7 +139,7 @@ describe('PrismaSportLeagueRepository.findEventsProviderLeagueIds', () => {
     const polled = await week({ polled: true });
     const unfed = await week({ polled: false });
     await week({ polled: true });
-    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const sportLeagues = integrationAdapters(getAppPrisma()).sportLeagues;
 
     expect(await sportLeagues.findEventsProviderLeagueIds([polled.sportLeague.id, unfed.sportLeague.id])).toEqual(new Map([[polled.sportLeague.id, NCAAF_PROVIDER_LEAGUE_ID]]));
     expect(await sportLeagues.findEventsProviderLeagueIds([])).toEqual(new Map());
@@ -166,7 +164,7 @@ describe('PrismaSportLeagueSeasonRepository.findEventsProviderLeagueIdOfSeason',
   it('names the provider league the Season\'s league takes its events from, and none for a league with no selected events feed or a Season that does not exist', async () => {
     const polled = await week({ polled: true });
     const unfed = await week({ polled: false });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     expect(await seasons.findEventsProviderLeagueIdOfSeason(polled.sportLeagueSeasonId)).toBe(NCAAF_PROVIDER_LEAGUE_ID);
     expect(await seasons.findEventsProviderLeagueIdOfSeason(unfed.sportLeagueSeasonId)).toBeNull();

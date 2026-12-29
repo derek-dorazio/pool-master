@@ -223,8 +223,8 @@ describe('root admin lock routes (#3080)', () => {
       clear: await recordStatements(() => getApp().inject({ method: 'DELETE', url: slotUrl, headers: noBody(admin.headers) })),
     }));
 
-    // Pinned: the read is the slot's locks in one read per level (championship year, slot, event,
-    // league and its lock profile, Games), however many Games it has, and takes no lock.
+    // Pinned: the read is the slot's locks in one read per level (championship year, slot with its
+    // league's zone, lock profile, Games), however many Games it has, and takes no lock.
     expectCountsWithin(statementCounts(read.statements), [
       // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
       ['SELECT championship_years', 1],
@@ -232,9 +232,7 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_slots', 1],
-      ['SELECT sport_events', 1],
       ['SELECT sport_league_season_competition_slots', 1],
-      ['SELECT sport_leagues', 1],
     ]);
     // Pinned: the actor's row, the event's row lock and the same locks read, then who the
     // lock-moved email tells, by the notice's one rule run twice (once for the answer, once for the
@@ -255,12 +253,11 @@ describe('root admin lock routes (#3080)', () => {
       ['SELECT sport_event_round_match_games', 1],
       ['SELECT sport_event_round_matches', 1],
       ['SELECT sport_event_slots', 3],
-      ['SELECT sport_events', 3],
+      ['SELECT sport_events', 2],
       ['SELECT sport_league_competition_slots', 2],
       ['SELECT sport_league_competitions', 2],
       ['SELECT sport_league_phases', 2],
       ['SELECT sport_league_season_competition_slots', 3],
-      ['SELECT sport_leagues', 1],
       ['SELECT users', 1],
       ['UPDATE sport_events', 1],
       ['UPDATE sport_league_season_competition_slots', 1],

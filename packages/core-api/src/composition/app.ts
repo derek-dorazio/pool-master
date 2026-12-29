@@ -306,7 +306,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
-  const seasonSchedule = new ProviderSeasonScheduleReader({ syncs: ports.sportLeagueSyncs, sportLeagues: adapters.sportLeagues }, registry);
+  const seasonSchedule = new ProviderSeasonScheduleReader({ syncs: ports.sportLeagueSyncs, definitionMappings: owners.ingestion.providerDefinitionMappings, seasons: owners.sportCatalog.sportLeagueSeasons }, registry);
   const appSettings = new AppSettingsService({
     repository: ports.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
@@ -369,7 +369,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     jobs: ports.backgroundJobs,
     syncRuns: ports.providerSyncRuns,
     sportEvents: adapters.sportEvents,
-    sportLeagues: adapters.sportLeagues,
+    sportLeagues: owners.sportCatalog.sportLeagues,
   });
   // The Findings list and its one count over sync findings and failed jobs (#3309).
   const findings = new FindingsService({ syncFindings, failedJobs: activity });
@@ -388,7 +388,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const eventResults = new EventResults({ domainEvents, sportEvents: adapters.sportEvents });
   const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
-    seasons: adapters.sportLeagueSeasons,
+    seasons: owners.sportCatalog.sportLeagueSeasons,
+    slotPlays: ports.slotPlays,
+    slotPlayWriter: ports.slotPlayWriter,
+    bracketSeats: ports.bracketSeats,
     domainEvents,
     overrides: ports.adminOverrides,
     findings: syncFindings,
@@ -633,7 +636,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       new SyncFindingRetention(ports.providerSyncFindings),
       new AbandonedDraftRetention(adapters.contests, app.log),
       new BackgroundJobRetention(ports.backgroundJobs),
-      new CurrentSeasonRecompute(adapters.sportLeagueSeasons, app.log),
+      new CurrentSeasonRecompute(owners.sportCatalog.sportLeagueSeasons, app.log),
     ],
     jobLock,
     logger: app.log,
@@ -689,7 +692,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
-    sportLeagues: adapters.sportLeagues,
+    sportLeagues: owners.sportCatalog.sportLeagues,
     planEntitlements,
     logger: app.log,
   });
@@ -853,7 +856,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // Player ratings (#2028): the events sync asks them which weeks a short window still needs (#2030).
   const playerRatings = new PlayerRatingService({ now: now,
-    ratings: adapters.playerRatings,
+    facts: ports.ratingFacts,
+    ratings: ports.playerRatings,
     domainEvents,
     findings: syncFindings,
     logger: app.log,
@@ -861,7 +865,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The one owner of whether a Season's schedule is complete (#2644): its admin entry, its override's actions and the events sync's feed write through it.
   const seasonScheduleStates = new SeasonScheduleStateService({
     years: ports.championshipYears,
-    seasons: adapters.sportLeagueSeasons,
+    seasons: owners.sportCatalog.sportLeagueSeasons,
     cups: ports.cups,
     overrides: ports.adminOverrides,
     entries: new AdminOverrideEntries({ overrides: ports.adminOverrides, scopeLocks: adapters.scopeLocks, years: ports.championshipYears }),
@@ -875,10 +879,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     years: ports.championshipYears,
     now: now,
     sportLeagues: ports.sportLeagueSyncs,
-    seasons: adapters.sportLeagueSeasons,
+    seasons: owners.sportCatalog.sportLeagueSeasons,
     seasonSchedule,
     seasonScheduleStates,
-    firstGames: new SeasonFirstGameRead({ now: now, years: ports.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
+    firstGames: new SeasonFirstGameRead({ now: now, years: ports.championshipYears, seasons: owners.sportCatalog.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
     slotStatuses,
     seasonTeams: ingestionPersistence,
@@ -909,7 +913,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     years: ports.championshipYears,
     now: now,
     sportLeagues: ports.sportLeagueSyncs,
-    seasons: adapters.sportLeagueSeasons,
+    seasons: owners.sportCatalog.sportLeagueSeasons,
     rosterSource: seasonSchedule,
     rosters: owners.participants.sportLeagueRosters,
     seasonTeams: owners.sportCatalog.bracketSeats,
@@ -1173,7 +1177,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     entryReminderSends,
     createContestMenu: new CreateContestMenuReader({
       sports: owners.sportCatalog.sports,
-      sportLeagues: adapters.sportLeagues,
+      sportLeagues: owners.sportCatalog.sportLeagues,
       favorites: ports.leagueFavoriteSportLeagues,
       openYears: contestManagementService,
     }),
@@ -1243,7 +1247,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
     sportLeaguePageService,
     sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: adapters.sportLeaguePages, findings: ports.providerSyncFindings, schedule: ingestionConfigService, now }),
-    seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
+    seasonAdminService: new SeasonAdminService({ now: now, providers: owners.ingestion.providerSettings, seasons: owners.sportCatalog.sportLeagueSeasons, domainEvents, logger: app.log }),
     seasonScheduleStateService: seasonScheduleStates,
     adminSlotStatusService: adminSlotStatuses,
     providerIdentityMappingService: providerIdentityMappings,
@@ -1284,7 +1288,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       overrides: ports.adminOverrides,
       places: ports.adminOverridePlaces,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: owners.sportCatalog.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: ports.sportLeagueSyncs, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScoreStats: sportEventServices.boxScoreStatEntries, boxScores: ports.gamePlayerStats })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: owners.sportCatalog.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: owners.sportCatalog.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: ports.sportLeagueSyncs, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScoreStats: sportEventServices.boxScoreStatEntries, boxScores: ports.gamePlayerStats })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

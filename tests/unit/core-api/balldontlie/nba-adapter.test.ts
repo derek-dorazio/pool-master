@@ -280,11 +280,12 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
     };
     // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442);
     // no slot of the league is placed by a date window (#2155).
-    const sportLeagues = {
+    const reads = {
       findFeedSource: jest.fn(async () => league),
-      findSeasonSlateScope: jest.fn(async () => ({ seasonTypes: mappedSeasonTypes('nba'), dateWindow: null })),
+      findSeasonTypes: jest.fn(async () => mappedSeasonTypes('nba')),
+      findDateWindowSpan: jest.fn(async () => null),
     };
-    const service = new ProviderSeasonScheduleReader({ syncs: sportLeagues, sportLeagues }, registryWith(harness.adapter));
+    const service = new ProviderSeasonScheduleReader({ syncs: reads, definitionMappings: reads, seasons: reads }, registryWith(harness.adapter));
 
     const events = await service.listSeasonEvents('league', '2023');
 

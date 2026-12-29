@@ -77,8 +77,7 @@ import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import {
   PrismaSportEventRepository,
-  PrismaSportLeagueRepository,
-} from '../../../packages/core-api/src/adapters';
+  } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { ROUTE_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
@@ -119,7 +118,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
@@ -133,7 +131,6 @@ import { buildTestFastify } from '../../support/test-fastify';
 import { createEventOnSlots, createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { rowLocksOver } from '../../support/lock-code';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
@@ -340,7 +337,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
-    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
+    seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
   });
   backgroundJobs.runWith({
@@ -358,11 +355,11 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     jobs: integrationOwners().jobQueue.backgroundJobs,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagues,
   });
   const providerDocumentScopes = new ProviderDocumentScopes({
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
-    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
+    seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     documents: integrationOwners().ingestion.providerDocuments,
   });

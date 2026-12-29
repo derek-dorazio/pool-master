@@ -6,9 +6,10 @@
  */
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
-import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { RatingGameScores, RatingPlayerSide, RatingWrite } from '@poolmaster/shared/db';
 import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncStart, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
+import { PlayerRatingService, type PlayerRatingServiceDeps } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
+import type { BoxScoreProvider, RatingFacts, RatingLeague, RatingRosterRow, RatingWeekSlot, RatingWindowGame } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import { testDomainEvents } from '../../support/domain-events';
 
 
@@ -18,8 +19,6 @@ const LEAGUE: RatingLeague = {
   currentSeasonId: 'season-1',
   ratingProfile: { gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 },
   platformScoringProfileId: 'composite-1',
-  providerCode: ProviderCode.BALLDONTLIE,
-  providerSyncStart: ProviderSyncStart.SCHEDULED,
 };
 
 const rosterRow = (participantId: string, teamId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
@@ -35,6 +34,8 @@ const game = (id: string, teams: string[], sportEventId = 'event-1'): RatingWind
 /** A rating store over the given league, roster, Games newest first, and each Game's state. */
 function ratingStore(input: {
   league?: RatingLeague | null;
+  /** Where the league's box scores come from; a provider the clock starts unless a test says otherwise. */
+  boxScoreProvider?: BoxScoreProvider | null;
   roster?: RatingRosterRow[];
   games?: RatingWindowGame[];
   /** Each scored Game's players' scores. */
@@ -68,8 +69,9 @@ function ratingStore(input: {
       sportEventRoundMatchGameId: gameId, participantId, sportEventRoundMatchSideId: sideOf(teamId),
     }))),
   ];
-  const ratings: PlayerRatingRepository = {
+  const facts: RatingFacts = {
     findLeague: async () => (input.league === undefined ? LEAGUE : input.league),
+    findBoxScoreProvider: async () => (input.boxScoreProvider === undefined ? { providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED } : input.boxScoreProvider),
     findAsOfSeasonSlotId: async () => 'slot-5',
     findRosterRows: async () => input.roster ?? [],
     findWindowGames: async () => ({ games: input.games ?? [], playerSides }),
@@ -80,17 +82,16 @@ function ratingStore(input: {
         scoreByGameAndPlayer: new Map(Object.entries(scored).map(([gameId, players]) => [gameId, new Map(Object.entries(players))])),
       };
     },
-    writeRatings: async (write) => { written.push(write); },
-    findFieldRatings: async () => new Map(),
     findUnfilledWeekSlots: async () => input.weekSlots ?? [],
   };
+  const ratings: PlayerRatingServiceDeps['ratings'] = { writeRatings: async (write) => { written.push(write); } };
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: { kind: string; sportLeagueId: string; exceptParticipantIds: readonly string[] }[] = [];
   const findings = {
     raise: async (raises: readonly ProviderSyncFindingRaise[]) => { raised.push(...raises); },
     resolveOfLeague: async (input: { kind: ProviderSyncFindingKind; sportLeagueId: string; exceptParticipantIds: readonly string[] }) => { resolved.push(input); return 0; },
   };
-  const service = calledVia(new PlayerRatingService({ ratings, domainEvents: testDomainEvents(), findings, now: () => NOW }), viaJobHandler);
+  const service = calledVia(new PlayerRatingService({ facts, ratings, domainEvents: testDomainEvents(), findings, now: () => NOW }), viaJobHandler);
   return { service, written, raised, resolved, scoresAsked };
 }
 
@@ -281,7 +282,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
 
   it('writes no backfill when nothing is missing, or when no provider syncs the league', async () => {
     const complete = ratingStore({ roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])], scored: { g1: { p1: 8 } } });
-    const unsynced = ratingStore({ league: { ...LEAGUE, providerCode: null, providerSyncStart: null }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
+    const unsynced = ratingStore({ boxScoreProvider: null, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
 
     await complete.service.rateLeague('league-1');
     await unsynced.service.rateLeague('league-1');
@@ -292,7 +293,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
   });
 
   it('writes no backfill for a league whose provider\'s syncs start on load, whose box scores come with its loaded documents, and still warns of the missing history', async () => {
-    const onLoad = ratingStore({ league: { ...LEAGUE, providerCode: ProviderCode.POOLMASTER, providerSyncStart: ProviderSyncStart.ON_LOAD }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
+    const onLoad = ratingStore({ boxScoreProvider: { providerCode: ProviderCode.POOLMASTER, syncStart: ProviderSyncStart.ON_LOAD }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
 
     await onLoad.service.rateLeague('league-1');
 

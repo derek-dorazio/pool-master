@@ -453,7 +453,7 @@ describe('the Season competition status reads and writes (#2158)', () => {
     const fixture = await season();
     const firstGameAt = new Date('2027-01-10T18:00:00.000Z');
 
-    await asWriteRoute(() => updateSeasonCompetitionsWhere(getAppPrisma(), { id: fixture.playoffs, firstGameAt: null }, { firstGameAt }));
+    await asWriteRoute(() => updateSeasonCompetitionsWhere(asOwnerClient<'sportCatalog'>(getAppPrisma()), { id: fixture.playoffs, firstGameAt: null }, { firstGameAt }));
 
     const rows = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true, firstGameAt: true } });
     expect(new Map(rows.map((row) => [row.id, [row.status, row.firstGameAt]]))).toEqual(new Map([

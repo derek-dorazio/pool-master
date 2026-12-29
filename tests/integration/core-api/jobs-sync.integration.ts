@@ -13,7 +13,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -71,7 +70,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
       years: OPEN_CHAMPIONSHIP_YEARS,
       now: () => new Date(),
       sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
-      seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
+      seasons: integrationAdapters(appPrisma).sportLeagueSeasons,
       rosterSource: { listSeasonRoster },
       rosters: integrationOwners(appPrisma).participants.sportLeagueRosters,
       ...integrationRosterParticipants(appPrisma),

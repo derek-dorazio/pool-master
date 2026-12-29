@@ -28,6 +28,8 @@ import type {
   ProviderRemapRepository,
   ProviderSettingsRepository,
   ContestRepository,
+  CupRepository,
+  EventPageRepository,
   ProviderSyncFindingRepository,
   AdminOverrideRepository,
   UnfinishedRankedContest,
@@ -142,7 +144,10 @@ export interface SportLeagueServiceDeps {
   sportEvents: SportEventRepository;
   participants: SportLeagueParticipantRepository;
   /** Which contest types each sport league's active templates offer (#2020), and whether one picks players (#3288). */
-  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes' | 'offersPlayerPicks'>;
+  templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes' | 'offersPlayerPicks' | 'countOfSportLeague'>;
+  /** The event pages and the leagues' cups on a sport league, which keep it from being deleted (#1400). */
+  eventPages: Pick<EventPageRepository, 'countOfSportLeague'>;
+  cups: Pick<CupRepository, 'countOfSportLeague'>;
   /** Whether the league's mapping to a provider league names a position, so its roster can sync from there (#3288). */
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'namesPosition'>;
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282). */
@@ -174,7 +179,7 @@ export interface SportLeagueServiceDeps {
   /** How many teams the poll of a switch's provider league ranks (#2567), asked of the providers' owner. */
   providerPollSizes: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague' | 'deleteOfSportLeague'>;
   /** What a switch's preview names each of those overrides by. */
   overridePlaces: Pick<AdminOverridePlaces, 'named'>;
   /** A league's unfinished player-pick contests, which keep the profiles its Clutch Card offer reads (#3520). */
@@ -722,8 +727,8 @@ export class SportLeagueService {
   async deleteSportLeague(sportLeagueId: string): Promise<void> {
     const name = (await this.deps.sportLeagues.findNames([sportLeagueId])).get(sportLeagueId);
     if (name === undefined) throw sportLeagueNotFound(sportLeagueId);
-    const uses = await this.deps.sportLeagues.deleteUnlessUsed(sportLeagueId);
-    if (uses === null) throw sportLeagueNotFound(sportLeagueId);
+    if (!(await this.deps.sportLeagues.lockForDelete(sportLeagueId))) throw sportLeagueNotFound(sportLeagueId);
+    const uses = await this.usesOf(sportLeagueId);
     const inUse = describeSportLeagueUses(uses);
     if (inUse.length > 0) {
       this.deps.logger?.warn({
@@ -736,7 +741,21 @@ export class SportLeagueService {
         409,
       );
     }
+    await this.deps.overrides.deleteOfSportLeague(sportLeagueId);
+    await this.deps.sportLeagues.delete(sportLeagueId);
     this.deps.logger?.info({ action: 'sportLeagueService.deleteSportLeague.success', data: { sportLeagueId } }, 'Deleted sport league');
+  }
+
+  /** What still uses the sport league, one count of each owner's, under the lock its delete takes. */
+  private async usesOf(sportLeagueId: string): Promise<SportLeagueUses> {
+    const [events, contestTemplateCount, eventPageCount, cupCount, participants] = await Promise.all([
+      this.deps.sportEvents.countBySportLeagues([sportLeagueId]),
+      this.deps.templates.countOfSportLeague(sportLeagueId),
+      this.deps.eventPages.countOfSportLeague(sportLeagueId),
+      this.deps.cups.countOfSportLeague(sportLeagueId),
+      this.deps.participants.countBySportLeagues([sportLeagueId]),
+    ]);
+    return { sportEventCount: events.get(sportLeagueId) ?? 0, contestTemplateCount, eventPageCount, cupCount, participantCount: participants.get(sportLeagueId) ?? 0 };
   }
 
   /** 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for a named scoring profile that does not exist; none (null or absent) is not looked up. */

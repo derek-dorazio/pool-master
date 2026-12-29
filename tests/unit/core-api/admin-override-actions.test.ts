@@ -193,7 +193,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
         standingOverridesForGames: () => Promise.resolve([]),
         standingOverridesOn: () => Promise.resolve([]),
       },
-      slots: { findSlotStartTargets: () => Promise.resolve([]) },
+      slotTargets: { findTargets: () => Promise.resolve([]) },
       startGames: { findStartFindingGames: () => Promise.resolve(new Map()) },
       now: () => new Date(),
       facts,

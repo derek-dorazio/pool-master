@@ -367,6 +367,11 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return row !== null;
   }
 
+  async resolveOpenOfSeason(question: { kind: ProviderSyncFindingKind; sportLeagueSeasonId: string }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({ where: openOfKind(question.kind, { sportLeagueSeasonId: question.sportLeagueSeasonId }), data: resolvedBySync(resolvedAt) });
+    return count;
+  }
+
   async resolveOpenOfLeagues(question: { kind: ProviderSyncFindingKind; sportLeagueIds: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { sportLeagueId: { in: [...question.sportLeagueIds] } }),
@@ -601,30 +606,6 @@ export async function resolveEventRoundNotScoredIn(tx: RepositoryTransactionClie
       sportEventId,
       NOT: { seasonSlot: { eventSlot: { sportEventId, rounds: { some: UNDECIDED_FIELD_ROUND_WHERE } } } },
     }),
-    data: resolvedBySync(resolvedAt),
-  });
-  return count;
-}
-
-/**
- * A new Season's own resolve (#3303): the league's OPEN NEXT_SEASON_MISSING findings, inside the
- * transaction that adds its next Season, so a rolled-back add leaves them open.
- */
-export async function resolveNextSeasonMissingIn(tx: RepositoryTransactionClient, sportLeagueId: string, resolvedAt: Date): Promise<number> {
-  const { count } = await tx.providerSyncFinding.updateMany({
-    where: openOfKind(ProviderSyncFindingKind.NEXT_SEASON_MISSING, { sportLeagueId }),
-    data: resolvedBySync(resolvedAt),
-  });
-  return count;
-}
-
-/**
- * A Season's stated schedule's own resolve (#2644): the Season's OPEN SEASON_SCHEDULE_NOT_COMPLETE
- * finding, inside the transaction that states it COMPLETE, so a rolled-back write leaves it open.
- */
-export async function resolveSeasonScheduleNotCompleteIn(tx: RepositoryTransactionClient, sportLeagueSeasonId: string, resolvedAt: Date): Promise<number> {
-  const { count } = await tx.providerSyncFinding.updateMany({
-    where: openOfKind(ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, { sportLeagueSeasonId }),
     data: resolvedBySync(resolvedAt),
   });
   return count;

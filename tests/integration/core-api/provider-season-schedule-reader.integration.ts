@@ -38,8 +38,8 @@ const provider = fakeSportDataProvider({
   getBoxScores: jest.fn().mockResolvedValue(boxScores),
 });
 const reader = () => {
-  const { sportLeagues, sportLeagueSyncs } = integrationAdapters(getAppPrisma());
-  return new ProviderSeasonScheduleReader({ syncs: sportLeagueSyncs, sportLeagues }, registryWith(provider));
+  const { sportLeagueSyncs, providerDefinitionMappings, sportLeagueSeasons } = integrationAdapters(getAppPrisma());
+  return new ProviderSeasonScheduleReader({ syncs: sportLeagueSyncs, definitionMappings: providerDefinitionMappings, seasons: sportLeagueSeasons }, registryWith(provider));
 };
 
 /** A basketball league of its own synced from BALLDONTLIE's NBA. */
@@ -95,7 +95,6 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 });
 
 describe('SportLeagueRepository', () => {
-  const sportLeagues = () => integrationAdapters(getAppPrisma()).sportLeagues;
 
   describe('SportLeagueSyncReader.findFeedSource', () => {
     it('reads the league\'s name, sport, participant type and selected provider mapping, and null for a league that does not exist', async () => {
@@ -114,7 +113,7 @@ describe('SportLeagueRepository', () => {
     });
   });
 
-  describe('findSeasonSlateScope', () => {
+  describe('what a Season\'s slate is asked for by', () => {
     it('names each season type the mapping\'s SEASON_PLACE slots name once, in season order, and spans the windows of the asked Season\'s date-window slots only', async () => {
       const prisma = getPrisma();
       const sportLeagueId = await syncedLeague();
@@ -130,14 +129,10 @@ describe('SportLeagueRepository', () => {
       await syncSlotsFor(prisma, { ...slots, place: null, seasonIds: [season2027], window: window('2027-03-05T00:00:00Z', '2027-03-08T00:00:00Z') });
       await syncSlotsFor(prisma, { ...slots, place: null, seasonIds: [season2028], window: window('2028-03-01T00:00:00Z', '2028-03-30T00:00:00Z') });
 
-      await expect(sportLeagues().findSeasonSlateScope(sportLeagueProviderMappingId, '2027')).resolves.toEqual({
-        seasonTypes: [ProviderSeasonType.REGULAR_SEASON, ProviderSeasonType.POSTSEASON],
-        dateWindow: { startsAt: new Date('2027-03-05T00:00:00Z'), endsAt: new Date('2027-03-12T00:00:00Z') },
-      });
-      await expect(sportLeagues().findSeasonSlateScope(sportLeagueProviderMappingId, '2029')).resolves.toEqual({
-        seasonTypes: [ProviderSeasonType.REGULAR_SEASON, ProviderSeasonType.POSTSEASON],
-        dateWindow: null,
-      });
+      const { providerDefinitionMappings, sportLeagueSeasons } = integrationAdapters(getAppPrisma());
+      await expect(providerDefinitionMappings.findSeasonTypes(sportLeagueProviderMappingId)).resolves.toEqual([ProviderSeasonType.REGULAR_SEASON, ProviderSeasonType.POSTSEASON]);
+      await expect(sportLeagueSeasons.findDateWindowSpan(sportLeagueProviderMappingId, '2027')).resolves.toEqual({ startsAt: new Date('2027-03-05T00:00:00Z'), endsAt: new Date('2027-03-12T00:00:00Z') });
+      await expect(sportLeagueSeasons.findDateWindowSpan(sportLeagueProviderMappingId, '2029')).resolves.toBeNull();
     });
   });
 });

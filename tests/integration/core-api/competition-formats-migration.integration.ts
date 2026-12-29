@@ -5,8 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { CompetitionFormat } from '@poolmaster/shared/domain';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -53,7 +52,7 @@ describe('the scored formats (migration 043810)', () => {
     const prisma = getPrisma();
     const pga = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: PGA_TOUR, providerLeague: { code: 'pga' } }, select: { id: true } });
     const other = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { providerLeague: { code: { not: 'pga' } } }, select: { id: true } });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     expect(await seasons.findScoredFormats(pga.id)).toEqual([CompetitionFormat.INDIVIDUAL_SCORE]);
     expect(await seasons.findScoredFormats(other.id)).toEqual([]);

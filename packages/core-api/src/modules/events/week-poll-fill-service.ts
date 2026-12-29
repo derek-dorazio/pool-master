@@ -17,7 +17,7 @@
  * polls together, so the entry waits for it, or it for the entry.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ContestRepository, SportLeagueParticipantRepository, WeekPollReader, WeekPollWriter, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestRepository, SeasonSlotStartFacts, SlotPlayReader, SportLeagueParticipantRepository, SportLeagueSeasonRepository, WeekPollReader, WeekPollWriter, ScopeLocks, SportEventRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideLockScope,
@@ -56,10 +56,16 @@ export interface WeekPollFillEntry {
   consequence: WeekPollFillConsequence;
 }
 
+/** A week a poll is entered for, with the event that plays it; null while none does. */
+type PollWeek = Pick<SeasonSlotStartFacts, 'seasonSlotId' | 'sportLeagueId' | 'sportLeagueSeasonId' | 'status'> & { sportEventId: string | null };
+
 export interface WeekPollFillServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
+  /** The week itself: its league, its Season and where it stands. */
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartFacts'>;
+  /** The event that plays the week, whose tiebreaker games and contests the poll chooses. */
+  slotPlays: Pick<SlotPlayReader, 'findEventIdOnSlot'>;
   /** How many teams the week's league's poll ranks: what a fill must rank. */
   pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
   polls: Pick<WeekPollReader, 'findWeekPolls'>;
@@ -112,8 +118,8 @@ export class WeekPollFillService {
    */
   async preview(seasonSlotId: string): Promise<WeekPollFillConsequence> {
     await requireYearOpen(this.deps.years, { seasonSlotId });
-    const { target, pollRankCount } = await this.weekOf(seasonSlotId);
-    return this.consequenceOf(target, pollRankCount);
+    const { week, pollRankCount } = await this.weekOf(seasonSlotId);
+    return this.consequenceOf(week, pollRankCount);
   }
 
   /**
@@ -129,13 +135,13 @@ export class WeekPollFillService {
     // The Season's lock first, before the poll is read (#3501): the events sync's write of the Season's polls waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.WEEK_POLL], { sportLeagueSeasonId: located.sportLeagueSeasonId });
     // Read again under the lock: what the entry decides on is what the writers before it left.
-    const { target, pollRankCount, entered } = await this.entryOf(seasonSlotId, ranks);
-    const consequence = await this.consequenceOf(target, pollRankCount);
+    const { week, pollRankCount, entered } = await this.entryOf(seasonSlotId, ranks);
+    const consequence = await this.consequenceOf(week, pollRankCount);
     const at = this.deps.now();
     const standing = await this.deps.overrides.standingOverride({ fact: AdminOverrideFact.WEEK_POLL, subjectId: seasonSlotId });
     const decision = decideAdminEntry(WEEK_POLL, standing, null, entered, null);
     if (decision.refused !== null) throw new SportEventError(`Season slot ${seasonSlotId} already holds a poll.`, 'WEEK_POLL_STORED', 409);
-    await this.writePoll(target, entered, at);
+    await this.writePoll(week, entered, at);
     const override = await this.deps.entries.record(lock, { fact: AdminOverrideFact.WEEK_POLL, subjectId: seasonSlotId }, decision, source, at);
     await this.deps.findings.resolveOfSeasonSlot({ kind: ProviderSyncFindingKind.POLL_MISSING, seasonSlotId });
     this.deps.logger?.info(
@@ -153,7 +159,7 @@ export class WeekPollFillService {
    * them has locked or holds an entry: the removal was offered before an entry came (#3908).
    */
   async writeByAdmin(where: AdminOverrideSeasonSlotLocation, value: readonly WeekPollRank[] | null): Promise<void> {
-    const target = await this.require(where.seasonSlotId);
+    const sportEventId = await this.deps.slotPlays.findEventIdOnSlot(where.seasonSlotId);
     const stored = (await this.deps.polls.findWeekPolls([where.seasonSlotId])).get(where.seasonSlotId) ?? null;
     if (value === null) {
       if (stored === null) return;
@@ -165,69 +171,69 @@ export class WeekPollFillService {
       // contest made on the week after the read of its contests is not locked here; that window
       // is accepted, since once the clear commits the week waits for its poll and every pick and
       // submit on it is refused (PREDICTION_SLATE_NOT_SET), so no entry is judged on a removed poll.
-      if (target.sportEventId !== null) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [target.sportEventId]);
+      if (sportEventId !== null) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [sportEventId]);
       await this.deps.rankedContests.lockRankedContestsOfWeek(where);
       if ((await this.deps.rankedContests.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
         throw new AdminOverrideError(`A ranked contest on week ${where.seasonSlotId} has locked or holds an entry, so its poll fill can no longer be removed.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
       }
       await this.deps.writer.clearWeekPoll(where.seasonSlotId);
-      if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.POLL_WRITTEN]);
+      if (sportEventId !== null) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.POLL_WRITTEN]);
       return;
     }
     if (stored !== null && WEEK_POLL.equal(value, stored)) return;
     if (stored !== null) await this.deps.writer.clearWeekPoll(where.seasonSlotId);
-    await this.writePoll(target, value, this.deps.now());
+    await this.writePoll({ seasonSlotId: where.seasonSlotId, sportEventId }, value, this.deps.now());
   }
 
   /** The week's poll, and the tiebreaker games it chooses in its event. */
-  private async writePoll(target: SeasonSlotStartTarget, ranks: readonly WeekPollRank[], at: Date): Promise<void> {
-    await this.deps.writer.writeWeekPolls([{ seasonSlotId: target.seasonSlotId, ranks }], { at, effects: [] });
-    if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.POLL_WRITTEN]);
+  private async writePoll({ seasonSlotId, sportEventId }: Pick<PollWeek, 'seasonSlotId' | 'sportEventId'>, ranks: readonly WeekPollRank[], at: Date): Promise<void> {
+    await this.deps.writer.writeWeekPolls([{ seasonSlotId, ranks }], { at, effects: [] });
+    if (sportEventId !== null) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.POLL_WRITTEN]);
   }
 
   /** The week, its poll size and the entered poll in rank order, refused by every rule of an entry but its override's. */
-  private async entryOf(seasonSlotId: string, ranks: readonly WeekPollRank[]): Promise<{ target: SeasonSlotStartTarget; pollRankCount: number; entered: readonly WeekPollRank[] }> {
-    const { target, pollRankCount } = await this.weekOf(seasonSlotId);
+  private async entryOf(seasonSlotId: string, ranks: readonly WeekPollRank[]): Promise<{ week: PollWeek; pollRankCount: number; entered: readonly WeekPollRank[] }> {
+    const { week, pollRankCount } = await this.weekOf(seasonSlotId);
     const shape = weekPollShapeRefusal(ranks, pollRankCount);
     if (shape !== null) throw shape;
-    const ofLeague = await this.deps.participants.findIdsInLeague(target.sportLeagueId, ranks.map((rank) => rank.participantId));
+    const ofLeague = await this.deps.participants.findIdsInLeague(week.sportLeagueId, ranks.map((rank) => rank.participantId));
     const outside = ranks.filter((rank) => !ofLeague.has(rank.participantId));
     if (outside.length > 0) {
       throw new SportEventError(`${outside.length} of the poll's teams are not the league's: ${outside.map((rank) => rank.participantId).join(', ')}.`, 'WEEK_POLL_TEAM_NOT_IN_LEAGUE', 422);
     }
-    return { target, pollRankCount, entered: weekPollInOrder(ranks) };
+    return { week, pollRankCount, entered: weekPollInOrder(ranks) };
   }
 
   /** The week and its poll size, refused when its league takes no poll, it is no longer scheduled, or it holds its poll. */
-  private async weekOf(seasonSlotId: string): Promise<{ target: SeasonSlotStartTarget; pollRankCount: number }> {
-    const target = await this.require(seasonSlotId);
-    const pollRankCount = await this.deps.pollSizes.ofSeason(target.sportLeagueSeasonId);
+  private async weekOf(seasonSlotId: string): Promise<{ week: PollWeek; pollRankCount: number }> {
+    const slot = await this.require(seasonSlotId);
+    const pollRankCount = await this.deps.pollSizes.ofSeason(slot.sportLeagueSeasonId);
     if (pollRankCount === null) throw new SportEventError(`Season slot ${seasonSlotId}'s league takes no weekly poll from its feed.`, 'WEEK_POLL_NOT_SENT', 422);
-    if (target.status !== SeasonSlotStatus.SCHEDULED) throw new SportEventError(`Season slot ${seasonSlotId} is under way, finished or cancelled.`, 'WEEK_POLL_NOT_SCHEDULED', 409);
+    if (slot.status !== SeasonSlotStatus.SCHEDULED) throw new SportEventError(`Season slot ${seasonSlotId} is under way, finished or cancelled.`, 'WEEK_POLL_NOT_SCHEDULED', 409);
     const stored = await this.deps.polls.findWeekPolls([seasonSlotId]);
     if (stored.has(seasonSlotId)) throw new SportEventError(`Season slot ${seasonSlotId} already holds a poll.`, 'WEEK_POLL_STORED', 409);
-    return { target, pollRankCount };
+    return { week: { ...slot, sportEventId: await this.deps.slotPlays.findEventIdOnSlot(seasonSlotId) }, pollRankCount };
   }
 
-  /** How many contests run on the week's event: those the week's poll sets the slate of, named by the fill's entry and by its Remove alike. 404 SEASON_SLOT_NOT_FOUND. */
+  /** How many contests run on the week's event: those the week's poll sets the slate of, named by the fill's entry and by its Remove alike; none while no event plays the week. */
   async contestCountOf(seasonSlotId: string): Promise<number> {
-    return this.contestCountOfTarget(await this.require(seasonSlotId));
+    return this.contestsOn(await this.deps.slotPlays.findEventIdOnSlot(seasonSlotId));
   }
 
   /** What the poll does: the contests on the week's event. One bounded read, none without an event. */
-  private async consequenceOf(target: SeasonSlotStartTarget, pollRankCount: number): Promise<WeekPollFillConsequence> {
-    return { contestCount: await this.contestCountOfTarget(target), pollRankCount };
+  private async consequenceOf(week: PollWeek, pollRankCount: number): Promise<WeekPollFillConsequence> {
+    return { contestCount: await this.contestsOn(week.sportEventId), pollRankCount };
   }
 
-  private async contestCountOfTarget(target: SeasonSlotStartTarget): Promise<number> {
-    if (target.sportEventId === null) return 0;
-    const contests = await this.deps.sportEvents.countContests([target.sportEventId]);
-    return contests.get(target.sportEventId) ?? 0;
+  private async contestsOn(sportEventId: string | null): Promise<number> {
+    if (sportEventId === null) return 0;
+    const contests = await this.deps.sportEvents.countContests([sportEventId]);
+    return contests.get(sportEventId) ?? 0;
   }
 
-  private async require(seasonSlotId: string): Promise<SeasonSlotStartTarget> {
-    const [target] = await this.deps.seasons.findSlotStartTargets([seasonSlotId]);
-    if (target === undefined) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
-    return target;
+  private async require(seasonSlotId: string): Promise<SeasonSlotStartFacts> {
+    const slot = (await this.deps.seasons.findSlotStartFacts([seasonSlotId])).at(0);
+    if (slot === undefined) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    return slot;
   }
 }

@@ -11,13 +11,11 @@ import { inParts } from '../../support/fetch-then-write';
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import type { RatingWeekSlot } from '@poolmaster/shared/db';
+import type { RatingWeekSlot } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import { BackgroundJobStatus, BackgroundJobType, calendarWeek, ProviderEventIdKind, SeasonSlotStatus, gameOverdueExpectedEnd, JobTrigger, OVERDUE_AFTER_MS, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { regularSeasonPlays } from '../../../packages/core-api/src/modules/events/rating-window-weeks';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -49,7 +47,6 @@ import { expectSameStatementCountBesidePerRowWrite } from '../query-scaling';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
-import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import type { FastifyBaseLogger } from 'fastify';
 import { expectSecondRunWritesNothing } from '../run-twice';
@@ -105,7 +102,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
   const sync = new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    seasons: integrationAdapters(prisma).sportLeagueSeasons,
     seasonSchedule: {
       listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return providerSeasonId in slates ? [slateOf(providerSeasonId, slates[providerSeasonId])] : []; },
       listLeagueTeams: async () => [],
@@ -279,7 +276,7 @@ describe('the events sync\'s rating-window events', () => {
     expect(asked).toEqual([['2025', week]]);
     const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { status: true, eventSlot: { select: { id: true } } } });
     expect(slot).toEqual({ status: 'CANCELLED', eventSlot: null });
-    const named = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current);
+    const named = await integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, current);
     expect(named.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
     expect(named.map((each) => each.seasonSlotId)).toContain(weeks[2026].get(25));
   });
@@ -309,7 +306,7 @@ describe('the events sync\'s rating-window events', () => {
     const made = (await eventOnSlot(seasonSlotId)).event;
 
     const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(made?.id ?? '', ProviderCode.BALLDONTLIE, ProviderSyncKind.EVENTS);
-    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current);
+    const unfilled = await integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, current);
 
     expect(scope).toMatchObject({ providerSeasonId: '2026', slotPlaces: [], weeks: [{ seasonSlotId, week }] });
     expect(unfilled.filter((slot) => slot.sportLeagueSeasonId === current).map((slot) => [slot.week.weekNumber, slot.event]).sort(([left], [right]) => Number(left) - Number(right))).toEqual([
@@ -345,7 +342,7 @@ describe('the events sync\'s rating-window events', () => {
       orderBy: { scheduledDate: 'asc' },
     });
     expect(loaded).toEqual(games.map((game) => ({ scheduledDate: game.startsAt, eventSlot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, providerMappings: [{ externalId: game.providerGameId }] })));
-    const { result: unfilled, statements } = await recordStatements(() => new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current));
+    const { result: unfilled, statements } = await recordStatements(() => integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, current));
     expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
     // Whether a week has Games is read from its own slot's Games, never by counting every Game row.
     expect(statements.map((statement) => statement.sql).filter((sql) => sql.includes('FROM "public"."sport_event_round_match_games" WHERE 1=1'))).toEqual([]);
@@ -380,7 +377,7 @@ describe('the events sync\'s rating-window events', () => {
       802: { status: 'SCHEDULED', scores: { 11: null, 13: null } },
       803: { status: 'SCHEDULED', scores: { 12: null, 11: null } },
     });
-    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, (await eventOnSlot(seasonSlotId)).event?.sportLeagueSeasonId ?? '');
+    const unfilled = await integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, (await eventOnSlot(seasonSlotId)).event?.sportLeagueSeasonId ?? '');
     expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
   });
 
@@ -545,7 +542,7 @@ describe('the events sync\'s rating-window events', () => {
     expect(slot.status).toBe('COMPLETED');
     const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { status: true, sportLeagueSeasonId: true } });
     expect(event.status).toBe(SportEventStatus.DRAFT);
-    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, event.sportLeagueSeasonId);
+    const unfilled = await integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, event.sportLeagueSeasonId);
     expect(unfilled.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
     const overdue = await new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId ?? '' }], now: NOW });
     expect(overdue.filter((game) => game.sportEventId === sportEventId)).toEqual([]);

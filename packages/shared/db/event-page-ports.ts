@@ -33,6 +33,12 @@ export interface EventPageOfferRow {
  */
 export interface EventPageRepository {
   /**
+   * How many event pages, active or retired, are the sport league's. One count.
+   * Called by: `SportLeagueService.deleteSportLeague`, which refuses while there is any.
+   * Don't use for: the pages (`findActive`).
+   */
+  countOfSportLeague(sportLeagueId: string): Promise<number>;
+  /**
    * The page at this address, active or retired, or null when there is none.
    * Cases:
    * - with-league: the address names the sport, the sport league and the page; all three match

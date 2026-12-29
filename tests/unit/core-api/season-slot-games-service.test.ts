@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { ProviderEventIdKind, ProviderSeasonType, ProviderSyncFindingKind, seasonPlace, type ProviderPlace, type ProviderSyncFinding, StartPrecision } from '@poolmaster/shared/domain';
-import type { ProviderSyncFindingLeagueValues, SeasonSlotGameChoices } from '@poolmaster/shared/db';
+import type { EventOnSlot, ProviderSyncFindingLeagueValues, SeasonSlotGameChoices } from '@poolmaster/shared/db';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { reg } from '../../support/provider-places';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
@@ -12,20 +12,24 @@ import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const choicesOf = (overrides: Partial<SeasonSlotGameChoices> = {}): SeasonSlotGameChoices => ({
   seasonSlotId: 'titles',
+  slotDefinitionId: 'title-games',
   sportLeagueId: 'league',
+  sportLeagueSeasonId: 'season-2027',
   provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: '2027' },
-  confirmable: true,
   window: { startsAt: new Date('2027-12-03T00:00:00Z'), endsAt: new Date('2027-12-07T00:00:00Z') },
-  event: null,
   confirmed: new Map([['army-navy', 'bowls']]),
-  lockedSlotIds: new Set(),
-  teamNames: new Map([['sec-1', 'Georgia']]),
   ...overrides,
 });
 
+/** The league's teams the feed's ids name. */
+const FEED_TEAMS = [{ externalId: 'sec-1', participantId: 'georgia', name: 'Georgia' }, { externalId: 'sec-2', participantId: 'tulane', name: 'Tulane' }];
+
 const play = (gameId: string, startsAt: string, place: ProviderPlace | null = null) => ({ place, startsAt: new Date(startsAt), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(startsAt), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
 
-function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = [], choicesOnRead?: SeasonSlotGameChoices) {
+/** What the slot's provider places and the events play around the slot: a slot placed by confirmed games, free, with no released event, unless told otherwise. */
+interface Around { confirmable?: boolean; event?: EventOnSlot; releasedSlotIds?: readonly string[] }
+
+function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = [], choicesOnRead?: SeasonSlotGameChoices, around: Around = {}) {
   const writes: unknown[] = [];
   /** Whether a unit of work was open at each feed read and each write, in order (#3005). */
   const inUnit: string[] = [];
@@ -51,6 +55,14 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
         writes.push(input);
       },
     },
+    placements: { isPlacedByConfirmedGames: async (_mappingId, slotDefinitionId) => slotDefinitionId === 'title-games' && (around.confirmable ?? true) },
+    slotPlays: {
+      findEventOnSlot: async () => around.event ?? null,
+      findReleasedSlotIds: async (slotIds) => new Set((around.releasedSlotIds ?? []).filter((slotId) => slotIds.includes(slotId))),
+    },
+    // Georgia is a team of the Season; Tulane is the league's, and not of this Season.
+    participantMappings: { findTeamsOfFeedIds: async (_at, externalIds) => FEED_TEAMS.filter((team) => externalIds.includes(team.externalId)) },
+    seasonTeams: { findSeasonTeamIdsOf: async (_seasonId, participantIds) => new Map(participantIds.flatMap((id) => (id === 'georgia' ? [[id, 'season-team-georgia'] as const] : []))) },
     unitOfWork: routeUnitOfWorkOverADouble(),
     seasonSchedule: {
       listSeasonEvents: async () => {
@@ -97,7 +109,7 @@ describe('SeasonSlotGamesService', () => {
   });
 
   it('lists no games or findings, and reads no feed or findings, for a slot its provider places by code or seat', async () => {
-    const { service, findingReads } = serviceOver(choicesOf({ confirmable: false, provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: null } }));
+    const { service, findingReads } = serviceOver(choicesOf({ provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: null } }), [], undefined, { confirmable: false });
 
     expect(await service.slotGames('titles')).toMatchObject({ confirmable: false, editable: false, games: [], findings: [] });
     expect(findingReads).toEqual([]);
@@ -138,21 +150,21 @@ describe('SeasonSlotGamesService', () => {
   });
 
   it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, writing nothing, once the event playing the slot is released', async () => {
-    const { service, writes } = serviceOver(choicesOf({ event: { id: 'event', isDraft: false } }));
+    const { service, writes } = serviceOver(choicesOf(), [], undefined, { event: { id: 'event', sportLeagueSeasonId: 'season', isDraft: false } });
 
     await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED', statusCode: 409 });
     expect(writes).toEqual([]);
   });
 
   it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, writing nothing, a listed game confirmed on another slot whose event is released', async () => {
-    const { service, writes } = serviceOver(choicesOf({ lockedSlotIds: new Set(['bowls']) }));
+    const { service, writes } = serviceOver(choicesOf(), [], undefined, { releasedSlotIds: ['bowls'] });
 
     await expect(service.setSlotGames('titles', ['sec-title', 'army-navy'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED', statusCode: 409 });
     expect(writes).toEqual([]);
   });
 
   it('keeps the slot\'s own games and confirms a game on no slot when another slot\'s event is released', async () => {
-    const { service, writes } = serviceOver(choicesOf({ lockedSlotIds: new Set(['bowls']) }));
+    const { service, writes } = serviceOver(choicesOf(), [], undefined, { releasedSlotIds: ['bowls'] });
 
     await service.setSlotGames('titles', ['sec-title'], 'admin');
 

@@ -21,7 +21,6 @@ import type {
   GamePlayerStatRepository,
   SportLeagueParticipantRepository,
   PlatformTierProfileRepository,
-  PlayerRatingRepository,
   PlayerSetDueSlot,
   PlayerSetPlacement,
   PlayerSetRow,
@@ -29,6 +28,7 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
+import type { FieldRatingsReads } from './field-ratings-reader';
 import type { EventGamesReads } from './event-games-reader';
 import {
   FieldOrderBasis,
@@ -53,7 +53,7 @@ export interface PlayerTierSetServiceDeps {
   /** The players' names, the order's last tie-break. */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028): the order. */
-  ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
+  ratings: FieldRatingsReads;
   /** The clock a slot's lock is judged passed by (#3078): a slot locked takes no new player set. */
   now: Clock;
   /** What a build from ratings as of a slot waits on (#2688): the slot's Games' final box scores. */

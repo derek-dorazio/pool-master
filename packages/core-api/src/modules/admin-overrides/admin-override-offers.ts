@@ -7,8 +7,9 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
+import type { SlotStartTargetsReads } from '../events/slot-start-targets-reader';
 import type { FrozenPlaces } from '../championship/frozen-places';
-import type { AdminOverrideRepository, EventSlotState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, EventSlotState, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -66,7 +67,7 @@ export interface OverrideOffer {
 export interface AdminOverrideOffersDeps {
   overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf' | 'standingOverridesForGames' | 'standingOverridesOn'>;
   /** The Season slots a start finding may fill a start for (#3498). */
-  slots: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
+  slotTargets: Pick<SlotStartTargetsReads, 'findTargets'>;
   /** The Games a start finding may fill a kickoff for (#3497). */
   startGames: Pick<UpcomingStartsReader, 'findStartFindingGames'>;
   /** The moment a Game's kickoff entry is judged at, as Upcoming starts judges its rows. */
@@ -299,7 +300,7 @@ export class AdminOverrideOffers {
     if (asked.length === 0) return new Map();
     const seasonSlotIds = [...new Set(asked.map(({ seasonSlotId }) => seasonSlotId))];
     const [targets, standing] = await Promise.all([
-      this.deps.slots.findSlotStartTargets(seasonSlotIds),
+      this.deps.slotTargets.findTargets(seasonSlotIds),
       this.deps.overrides.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, seasonSlotIds),
     ]);
     const entered = new Map(standing.flatMap((fill) => (fill.fact === AdminOverrideFact.SEASON_SLOT_START ? [[fill.where.seasonSlotId, fill.id] as const] : [])));

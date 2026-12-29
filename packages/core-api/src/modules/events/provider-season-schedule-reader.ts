@@ -7,7 +7,7 @@
  * id (#2004): there is no manual linking of an event to a provider event.
  */
 
-import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { SportLeagueFeedSource, ProviderDefinitionMappingRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -50,7 +50,7 @@ export interface ProviderEventDetailSummary {
 
 export class ProviderSeasonScheduleReader {
   constructor(
-    private readonly ports: { syncs: Pick<SportLeagueSyncReads, 'findFeedSource'>; sportLeagues: Pick<SportLeagueRepository, 'findSeasonSlateScope'> },
+    private readonly ports: { syncs: Pick<SportLeagueSyncReads, 'findFeedSource'>; definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findSeasonTypes'>; seasons: Pick<SportLeagueSeasonRepository, 'findDateWindowSpan'> },
     private readonly providerRegistry: ProviderRegistry = new ProviderRegistry(),
   ) {}
 
@@ -73,7 +73,10 @@ export class ProviderSeasonScheduleReader {
     const { providerLeague, providerLeagueCode } = mapping;
     // Only the season types the league's slot mappings name are asked for (#2442), and games no
     // place names only in the Season's date windows (#2155).
-    const { seasonTypes, dateWindow } = await this.ports.sportLeagues.findSeasonSlateScope(mapping.id, providerSeasonId);
+    const [seasonTypes, dateWindow] = await Promise.all([
+      this.ports.definitionMappings.findSeasonTypes(mapping.id),
+      this.ports.seasons.findDateWindowSpan(mapping.id, providerSeasonId),
+    ]);
 
     const events = await provider.getUpcomingEvents(sportLeague.sport, undefined, { providerLeague, providerSeasonId, seasonTypes, dateWindow }).catch(asScheduleError);
     return events

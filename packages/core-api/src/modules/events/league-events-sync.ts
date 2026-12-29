@@ -43,7 +43,7 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   type ProviderPlace, type ProviderTimedStart, type SeasonScheduleState, AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { RatingWeekSlot, SportLeagueSeasonRepository, ScopeLocks, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { SportLeagueSeasonRepository, ScopeLocks, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -59,6 +59,7 @@ import type { FetchingJobRunMarks, ProviderSyncRunLedger, StartedRun } from '../
 import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
+import type { RatingWeekSlot } from '../player-ratings/rating-facts-reader';
 import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';

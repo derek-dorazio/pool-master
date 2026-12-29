@@ -34,12 +34,12 @@ import type {
   SportEventSlotTierRepository,
   TierAssignment,
   PlatformTierProfileRepository,
-  PlayerRatingRepository,
   PickSheetFieldRow,
   PickSheetScope,
   ScopeLocks,
   SportEventRow,
 } from '@poolmaster/shared/db';
+import type { FieldRatingsReads } from './field-ratings-reader';
 import type { EventGamesReads } from './event-games-reader';
 import {
   findBudgetPricingProblem,
@@ -269,7 +269,7 @@ export interface SportEventTierServiceDeps {
   /** The field's names, the order's last tie-break (#1807). */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The players' stored ratings (#2028), read only for a profile that orders by RATING. */
-  ratings: Pick<PlayerRatingRepository, 'findFieldRatings'>;
+  ratings: FieldRatingsReads;
   /** The event's sport league's tier profile (#1844), the layout auto-tiering fills. */
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   /** The event's sport league's pricing profile (#1844), which prices a synced field never priced before. */
