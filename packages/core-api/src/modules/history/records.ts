@@ -7,7 +7,7 @@
 
 import type { HistoryContest } from '@poolmaster/shared/db';
 import { RecordType, isHallOfLameRecord } from '@poolmaster/shared/domain';
-import type { PerpetualPlate, PerpetualTrophy } from './perpetual-trophies';
+import { type PerpetualPlate, type PerpetualTrophy, plateWinnersOf } from './perpetual-trophies';
 import { inSettledOrder } from './settled-order';
 
 /** A squad's finish in a contest, with the contest. */
@@ -118,6 +118,11 @@ function championshipRuns(championships: readonly ChampionshipYearChampions[]): 
   }))));
 }
 
+/** The squads in 1st place of a contest. */
+function firstPlacesOf(contest: HistoryContest): string[] {
+  return contest.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId);
+}
+
 /**
  * Whether the plate's Season comes straight after one the squad won too. Every contest of a plate is
  * in one Season, and says the Season before it in its sports league's order, never a year minus one.
@@ -136,7 +141,7 @@ function followsAWin(plate: PerpetualPlate<HistoryContest>, won: ReadonlyMap<str
 function repeatWins(trophy: PerpetualTrophy<HistoryContest>): RecordCandidate[] {
   const wonBySquad = new Map<string, Map<string, PerpetualPlate<HistoryContest>>>();
   for (const plate of trophy.plates) {
-    for (const squadId of plate.winnerSquadIds) {
+    for (const squadId of plateWinnersOf(plate, firstPlacesOf)) {
       wonBySquad.set(squadId, (wonBySquad.get(squadId) ?? new Map<string, PerpetualPlate<HistoryContest>>()).set(plate.seasonId, plate));
     }
   }
