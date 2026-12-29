@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { PlanFeature } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -719,30 +719,88 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('cup-standing-team-2')).not.toHaveAttribute('aria-current');
   });
 
-  it('greys where each team would stand if the live contest ended now beside its place, and names the contest in the title\'s (?) help', async () => {
+  it('asks for the projection only when the viewer presses the button, once per press and never on a timer, then greys where each team would stand', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
-    expect(await screen.findByTestId('cup-projected-team-1')).toHaveTextContent('1st · 265');
-    expect(screen.getByTestId('cup-projected-team-2')).toHaveTextContent('2nd · 260');
-    expect(screen.getByRole('columnheader', { name: /If it ended now/ })).toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: 'Show if it ended now' });
+    // The page as it stands: the saved standings, no projected column and no request for one.
+    expect(screen.getByTestId('cup-standing-team-2')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();
+    expect(getCupProjectionMock).not.toHaveBeenCalled();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(button);
+
+      expect(await screen.findByTestId('cup-projected-team-1')).toHaveTextContent('1st · 265');
+      expect(screen.getByTestId('cup-projected-team-2')).toHaveTextContent('2nd · 260');
+      expect(screen.getByRole('columnheader', { name: /If it ended now/ })).toBeInTheDocument();
+      expect(screen.getByTestId('cup-projection-as-of')).toHaveTextContent(/^Worked out 8\/29\/2026/);
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+      expect(getCupProjectionMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(getCupProjectionMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', cupId: 'cup-pga' } }));
+
+    fireEvent.click(button);
+    await waitFor(() => expect(getCupProjectionMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('names the live contest in the title\'s (?) help once the projected column shows', async () => {
+    primeViewer();
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    fireEvent.click(await screen.findByTestId('cup-projection-show'));
+    await screen.findByTestId('cup-projected-team-1');
     expect(screen.queryByText(/The greyed column shows/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('points-race-cup-title-help'));
     expect(screen.getByTestId('points-race-cup-title-help-callout')).toHaveTextContent(
       'The greyed column shows where each team would stand if Tour Championship Tiers ended now.',
     );
-    expect(getCupProjectionMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', cupId: 'cup-pga' } }));
   });
 
-  it('asks for no projection for a cup with no live contest, or a crowned one, and shows no projected column', async () => {
+  it('drops the projection when the viewer opens another cup, and shows none on coming back', async () => {
+    primeViewer([buildRunningCup(), NFL_CUP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    fireEvent.click(await screen.findByTestId('cup-projection-show'));
+    await screen.findByTestId('cup-projected-team-1');
+    fireEvent.click(screen.getByTestId('cup-chip-cup-nfl'));
+    await waitFor(() => expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('cup-chip-cup-pga'));
+
+    expect(await screen.findByTestId('cup-projection-show')).toBeInTheDocument();
+    expect(screen.queryByTestId('cup-projected-team-1')).not.toBeInTheDocument();
+    expect(getCupProjectionMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no projection for a cup the API says has none, and asks for none', async () => {
     primeViewer([NFL_CUP, CROWNED_NFL_CUP]);
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
 
     expect(await screen.findByTestId('points-race')).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument();
     expect(getCupProjectionMock).not.toHaveBeenCalled();
+  });
+
+  it('reads the cup again when its live contest ended before the press, so the button goes', async () => {
+    primeViewer();
+    getCupProjectionMock.mockResolvedValue(apiSuccess({ projection: { ...buildRunningCupProjection(), contests: [] } }));
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    const button = await screen.findByTestId('cup-projection-show');
+    listCupsMock.mockResolvedValue(apiSuccess({ cups: [{ ...buildRunningCup(), isProjectionOffered: false }] }));
+    fireEvent.click(button);
+
+    await waitFor(() => expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument());
+    expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();
   });
 
   it('keeps the standings and says so when the projection cannot be worked out', async () => {
@@ -751,6 +809,7 @@ describe('Championships › Points race', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
+    fireEvent.click(await screen.findByTestId('cup-projection-show'));
     expect(await screen.findByTestId('cup-projection-error')).toBeInTheDocument();
     expect(screen.getByTestId('cup-standing-team-2')).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();

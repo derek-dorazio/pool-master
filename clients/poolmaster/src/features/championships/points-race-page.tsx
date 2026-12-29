@@ -4,7 +4,7 @@ import { useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import type { CupDto } from '@/lib/api';
 import { buildLeagueCupSquadPath, buildLeaguePointsRaceIndexPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
-import { Chip, ErrorState, formatCupPoints, formatDateDisplay, formatPlace, LoadingState, MetricGrid, MetricTile, SectionCard, SectionEmpty, useDisplayPreferences } from '@/features/shared/ui';
+import { Button, Chip, ErrorState, formatCupPoints, formatDateDisplay, formatDateTimeDisplay, formatPlace, LoadingState, MetricGrid, MetricTile, SectionCard, SectionEmpty, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { buildPodium } from './championship-view';
@@ -18,7 +18,6 @@ import {
   cupsOnShow,
   describeCupCrowning,
   describeProjection,
-  hasLiveContest,
   nextContestToCount,
 } from './cup-view';
 import { Podium } from './podium';
@@ -109,7 +108,7 @@ export function PointsRaceOldLinkRedirect() {
  * Points race: one cup's standings, how the top squads got there, and every contest it counts; a
  * crowned cup's podium above its frozen standings. Cups crown on their own once every event they
  * cover is over and every contest they count is final (#2036). While a contest it counts is live,
- * the standings carry a greyed "If it ended now" column. A squad opens its points contest by
+ * a button works out a greyed "If it ended now" column once per press. A squad opens its points contest by
  * contest; a contest opens its leaderboard. On a plan without cups, the locked note instead (#948).
  */
 export function PointsRacePage() {
@@ -124,12 +123,19 @@ export function PointsRacePage() {
   );
   // poolmaster-allow-list-lookup: a league's cups for one year, a few per sport league
   const cup = cupsQuery.data?.find((candidate) => candidate.id === cupId);
-  const projectionQuery = useCupProjectionQuery(leagueId, cup?.id ?? '', cup !== undefined && hasLiveContest(cup));
-  const projection = projectionQuery.data;
+  const projectionQuery = useCupProjectionQuery(leagueId, cup?.id ?? '');
+  // Once no counted contest is live, the standings hold what the projection guessed at.
+  const projection = cup?.isProjectionOffered ? projectionQuery.data : undefined;
   const projectedBySquad = useMemo(
     () => (projection?.contests.length ? new Map(projection.standings.map((row) => [row.squadId, row])) : undefined),
     [projection],
   );
+
+  const showProjection = async () => {
+    const { data } = await projectionQuery.refetch();
+    // The live contest ended since the cup was read: its standings hold the result, so read them again.
+    if (data?.contests.length === 0) void cupsQuery.refetch();
+  };
 
   if (!isInPlan) {
     return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
@@ -188,8 +194,20 @@ export function PointsRacePage() {
           ? <Podium focusSquadId={viewer.mySquadId} steps={buildPodium(cup.standings)} testId="cup-podium" />
           : null}
         <CupStatTiles cup={cup} isSeasonOver={isSeasonOver} mySquadId={viewer.mySquadId} />
-        {projectionQuery.isError ? (
-          <ErrorState body={displayString('page.championships.pointsRaceWeCouldnT2')} onRetry={() => void projectionQuery.refetch()} size="inline" testId="cup-projection-error" />
+        {cup.isProjectionOffered ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button data-testid="cup-projection-show" isLoading={projectionQuery.isFetching} onClick={() => void showProjection()} size="sm" variant="secondary">
+              {displayString('page.championships.pointsRaceShowIfItEnded')}
+            </Button>
+            {projectedBySquad && projection ? (
+              <Text as="span" data-testid="cup-projection-as-of" tone="muted">
+                {displayString('page.championships.pointsRaceWorkedOutAt', { when: formatDateTimeDisplay(projection.asOf, displayPreferences) })}
+              </Text>
+            ) : null}
+          </div>
+        ) : null}
+        {cup.isProjectionOffered && projectionQuery.isError ? (
+          <ErrorState body={displayString('page.championships.pointsRaceWeCouldnT2')} onRetry={() => void showProjection()} size="inline" testId="cup-projection-error" />
         ) : null}
         <CupStandingsGrid
           focusSquadId={viewer.mySquadId}

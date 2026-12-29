@@ -317,9 +317,11 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // --- Projected points: the Coast race's result is in with the member's Abdi in front, but
     // the race is still in progress, so its contest is live. The projection counts it as if it
     // ended now: 10 more for the member, 5 for the commissioner, who drops from T1 to 2nd ---
+    expect(rescored.isProjectionOffered).toBe(false);
     await enterSquads(coast, coastContest);
     await setEventSlotsStatus(a, coast, 'IN_PROGRESS');
     await races.playThrough(a, 'coast');
+    expect((await seasonCup(member.client, league.id, cupId)).isProjectionOffered).toBe(true);
     const projection = CupProjectionResponseSchema.parse(expectDefined((await getCupProjection({
       client: member.client,
       path: { id: league.id, cupId },
@@ -344,6 +346,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const crowned = await seasonCup(member.client, league.id, cupId);
     expect(crowned.status).toBe(CupStatus.CROWNED);
     expect(crowned.crownedAt).not.toBeNull();
+    expect(crowned.isProjectionOffered).toBe(false);
     expect(crowned.standings.map((row) => [row.displayPosition, row.points, row.trophy, row.movement])).toEqual([
       ['1', 250, CupTrophy.CHAMPION, null],
       ['2', 200, CupTrophy.RUNNER_UP, null],

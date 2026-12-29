@@ -628,6 +628,7 @@
     "findFinishedByLeague": "epic #3971: #4066: HistoryService.listYearFinishedContests, a closed year's from ClosedYearReader.findFinishedContests",
     "findFinishedYearsByLeague": "epic #3971: #4066: HistoryService.listContestYears, from ClosedYearReader.findYearsWithContests and ChampionshipRepository.findOpenFinalYears",
     "ListContestsQuery": "epic #3971: #4066: listContests lists the current contests alone",
+    "hasLiveContest": "epic #3017: #4112: CupDto.isProjectionOffered, the cups owner's fact",
     "countSportLeaguesNaming": "epic #3975: #3999: SportLeagueRepository.countNaming<kind>Profiles, asked of the sport catalog",
     "NamedStandingAdminOverride": "epic #3975: #3999: NamedAdminOverride and AdminOverridePlaces (modules/admin-overrides/admin-override-places.ts)",
     "findSeasonTargets": "epic #3975: #3999: SportLeagueSeasonRepository.findNamedAtProviderLeague",
@@ -1278,6 +1279,7 @@
   "ProviderDocumentGameTarget": 0,
   "getEffectiveTiersAndValuations": 0,
   "getEffectiveTiersForSportEvent": 0,
+  "hasLiveContest": 0,
   "offeredYears": 0,
   "findOpenCupYears": 0,
   "findYears": 0

@@ -3,6 +3,12 @@
   "raises": [
     {
       "file": "scripts/retired-names.json",
+      "key": "hasLiveContest",
+      "now": 0,
+      "reason": "retired by #4112"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "listSeasonYears",
       "now": 0,
       "reason": "retired by #2516"

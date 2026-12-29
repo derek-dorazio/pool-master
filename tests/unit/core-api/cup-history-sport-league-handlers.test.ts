@@ -43,13 +43,14 @@ const cupView: CupView = {
   isOver: false,
   expectedCrowning: { at: new Date('2026-08-30T23:00:00.000Z'), lastDay: null, event: { name: 'Tour Championship', weekName: null } },
   isRecentlyCrowned: false,
+  isProjectionOffered: false,
 };
 
 describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
     getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, squad: eagles, points: 12, contests: [] })),
-    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: buildCup({ id: 'cup-1' }), contests: [], standings: [] })),
+    getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: buildCup({ id: 'cup-1' }), asOf: new Date('2026-08-29T18:00:00.000Z'), contests: [], standings: [] })),
   } satisfies Partial<CupService>;
   const handlers = createCupHandlers(stubInstance(CupService, service));
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
@@ -70,7 +71,7 @@ describe('cup handlers', () => {
 
     expect(service.getSquadPoints).toHaveBeenCalledWith('league-1', 'cup-1', 's1');
     expect(points.body).toMatchObject({ squadPoints: { cupId: 'cup-1', cupName: '2026 PGA Tour Season Cup', squadId: 's1', points: 12 } });
-    expect(projection.body).toEqual({ projection: { cupId: 'cup-1', contests: [], standings: [] } });
+    expect(projection.body).toEqual({ projection: { cupId: 'cup-1', asOf: '2026-08-29T18:00:00.000Z', contests: [], standings: [] } });
   });
 
   it.each([

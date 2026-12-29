@@ -60,6 +60,7 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
     expectedCrowningAt: '2026-08-30T23:00:00.000Z',
     expectedCrowningDay: null,
     expectedCrowningEvent: { name: 'Tour Championship', weekName: null },
+    isProjectionOffered: false,
     standings: [],
     contests: [],
     ...overrides,
@@ -72,6 +73,7 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
  */
 export function buildRunningCup(): CupDto {
   return buildCup({
+    isProjectionOffered: true,
     standings: [
       buildCupStanding({
         squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, displayPosition: '1',
@@ -108,6 +110,7 @@ export function buildRunningCup(): CupDto {
 export function buildRunningCupProjection(): CupProjectionDto {
   return {
     cupId: 'cup-pga',
+    asOf: '2026-08-29T18:00:00.000Z',
     contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers' }],
     standings: [
       { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, movement: 1 },

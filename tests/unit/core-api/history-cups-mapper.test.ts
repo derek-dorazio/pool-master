@@ -73,6 +73,7 @@ const pgaCupView: CupView = {
   isOver: true,
   expectedCrowning: null,
   isRecentlyCrowned: true,
+  isProjectionOffered: false,
   standings: [eaglesCupRow],
   contests: [
     {
@@ -196,6 +197,7 @@ describe('cup mappers', () => {
       expectedCrowningDay: null,
       expectedCrowningEvent: null,
       isRecentlyCrowned: true,
+      isProjectionOffered: false,
       standings: [{ squadId: 'squad-eagles', pointsAfter: [100, 250], trophy: CupTrophy.CHAMPION, movement: 1 }],
     });
     expect(dto.contests).toEqual([
@@ -227,10 +229,11 @@ describe('cup mappers', () => {
       crownedAt: null,
       isOver: false,
       isRecentlyCrowned: false,
+      isProjectionOffered: true,
       expectedCrowning: { at: new Date('2026-08-24T23:00:00.000Z'), lastDay: '2026-08-24', event: { name: 'Tour Championship', weekName: null } },
     };
 
-    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningDay: '2026-08-24', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
+    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, isProjectionOffered: true, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningDay: '2026-08-24', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
   });
 
   it('names a listed cup by its kind, and a named cup by its proper part (#2036)', () => {
@@ -269,12 +272,14 @@ describe('cup mappers', () => {
   it('projects a cup with the live contests it counts and each squad\'s projected place, points and movement', () => {
     const view: CupProjectionView = {
       cup: buildCup({ id: 'cup-pga' }),
+      asOf: new Date('2026-08-29T18:00:00.000Z'),
       contests: [buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.ACTIVE, completedAt: null })],
       standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     };
 
     expect(toCupProjectionDto(view)).toEqual({
       cupId: 'cup-pga',
+      asOf: '2026-08-29T18:00:00.000Z',
       contests: [{ contestId: 'open', name: 'Open Pool' }],
       standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     });

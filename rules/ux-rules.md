@@ -495,7 +495,10 @@ administration area (root admin included), reusing the same shared components.
    cup tables and league home, carry the one `MineMarker` ("Yours"). A squad
    standings table (a cup's, a championship's finish matrix) is a
    `SquadStandingsGrid` in `features/championships` that starts from the shared
-   Place, Squad and Points columns. An entry page opens on its picks: the entry's status
+   Place, Squad and Points columns. A cup's Points race opens on its standings
+   alone; while the API offers a projection (`isProjectionOffered`), a button,
+   "Show if it ended now", works it out once per press and adds the greyed column
+   with the time it was worked out. It is never read on load or on a timer. An entry page opens on its picks: the entry's status
    is an icon beside its name (`ContestEntryFrame` draws it with
    `EntryStatusPeek`, a `DetailsPeek` whose card holds the status, the contest's
    phase and the entry's dates, §15 *Showing More*), not badges and a details panel above

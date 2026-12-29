@@ -544,6 +544,17 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a season's cups states whether each offers a projection from the contests the read already loads, adding no statement (#4112)", async () => {
+    const twoCups = await seedTrophyRoom({ years: 1, contestsPerYear: 2, cupPerContest: true });
+    await expectFixedQueries({
+      route: 'GET /api/v1/leagues/{id}/cups/',
+      fixedBy: 'the two cups seeded',
+      call: () => get(`/api/v1/leagues/${twoCups.league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, twoCups.commissioner),
+      rowsShown: (response) => okBody(response, CupListResponseSchema).cups.filter((cup) => !cup.isProjectionOffered).length,
+      statements: 28,
+    });
+  });
+
   it("GET a season's crowned cups: the same statements for 2 cups as for 20 (#3971)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/cups/',

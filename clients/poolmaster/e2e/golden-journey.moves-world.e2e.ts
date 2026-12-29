@@ -852,6 +852,15 @@ test('act 6: completing the event settles the contest and freezes its standing a
     return tab;
   });
 
+  await test.step('the Points race works out where the squads would stand if the live contest ended now, once asked', async () => {
+    await page.goto(`/league/${run.leagueCode}/championships/${state.championshipYear}/race/${state.tourId}`);
+    await expect(page.getByTestId('cup-standings')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'If it ended now' })).toHaveCount(0);
+    await page.getByTestId('cup-projection-show').click();
+    await expect(page.getByTestId('cup-projection-as-of')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'If it ended now' })).toBeVisible();
+  });
+
   await test.step(`the card is short exactly round ${ACT_6_FINAL_ROUND}`, async () => {
     // Which rounds are outstanding comes from the event's own schedule, not from a count this
     // file knows — and is then held to the single round this act has a plan for. If act 5 ever
