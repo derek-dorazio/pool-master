@@ -32,6 +32,7 @@ export type {
   RandomDrawWrite,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
+  ContestEntrySlotTotal,
   ContestEntrySlotStandingWrite,
   ContestEntryStandingRepository,
   ContestEntryStandingResult,

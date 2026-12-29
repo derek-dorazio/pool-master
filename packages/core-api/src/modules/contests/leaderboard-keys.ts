@@ -20,6 +20,10 @@
  *   those names owes this key a version (#3914).
  * - **Results** (a prior board is only late): the sum of those events' results versions, and the
  *   latest standing settlement froze for the contest.
+ * - **Settled** (`ContestBoardKey.settled`, #4098): what the settled part of a board is read from,
+ *   which the cache does not compare: the structural part with the latest standing settlement froze.
+ *   A live score moves the results and leaves it; a settle or a Re-settle moves it
+ *   (`SettledBoardParts`).
  *
  * What time alone reveals is not here: each board says when it changes (`validUntil`), and a
  * write that moves that moment moves the schedule versions.
@@ -28,9 +32,14 @@ import type { ContestLeaderboardInputVersions, ContestRepository } from '@poolma
 import { createHash } from 'node:crypto';
 import type { BoardSubject, LeaderboardKey } from './leaderboard-cache';
 
+/** A contest board's key: the two parts the cache compares, and the version of the board's settled part. */
+export interface ContestBoardKey extends LeaderboardKey {
+  settled: string;
+}
+
 /** The key of each subject's board, read for all of them at once. A contest that is gone gets none. */
 export function leaderboardKeysOf(contests: Pick<ContestRepository, 'findLeaderboardInputVersions'>) {
-  return async <Subject extends BoardSubject>(subjects: readonly Subject[]): Promise<Map<Subject, LeaderboardKey>> => {
+  return async <Subject extends BoardSubject>(subjects: readonly Subject[]): Promise<Map<Subject, ContestBoardKey>> => {
     const versions = new Map((await contests.findLeaderboardInputVersions([...new Set(subjects.map((subject) => subject.contestId))]))
       .map((row) => [row.contestId, row]));
     return new Map(subjects.flatMap((subject) => {
@@ -41,7 +50,7 @@ export function leaderboardKeysOf(contests: Pick<ContestRepository, 'findLeaderb
 }
 
 /** One contest's key, the same for every board of it: each board's own subject names it in its tag. */
-export function keyOf(row: ContestLeaderboardInputVersions): LeaderboardKey {
+export function keyOf(row: ContestLeaderboardInputVersions): ContestBoardKey {
   const eventIds = row.events.map((event) => event.sportEventId).sort();
   const structural = JSON.stringify([
     timeOf(row.contestUpdatedAt),
@@ -58,7 +67,7 @@ export function keyOf(row: ContestLeaderboardInputVersions): LeaderboardKey {
     row.events.reduce((total, event) => total + event.resultsVersion, 0),
     timeOf(row.latestStandingUpdatedAt),
   ]);
-  return { structural, results };
+  return { structural, results, settled: JSON.stringify([structural, timeOf(row.latestStandingUpdatedAt)]) };
 }
 
 function timeOf(at: Date | null): number | null {

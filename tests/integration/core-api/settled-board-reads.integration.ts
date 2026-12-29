@@ -23,14 +23,14 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import {
-  asJobUnit, authHeaders, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests,
+  asJobUnit, authHeaders, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { readsBeyondEntry } from '../one-entry-reads';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { correctResult, playGames, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
-import { recordStatements, statementsNamingScores, type RecordedStatement } from '../statement-log';
+import { recordStatements, statementCounts, statementsNamingScores, type RecordedStatement } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -77,6 +77,10 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
     await setSlotStatusByHand(prisma, [...seasonSlotIds], SeasonSlotStatus.COMPLETED, admin);
     await asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
   };
+  /** The named settled slot settled again as its games stand now: the Re-settle. */
+  const resettle = async (seasonSlotId: string) => {
+    await asJobUnit(() => settlement.resettleContest(contest.id, { seasonSlotId, settleAt: new Date() }));
+  };
   /** An entry's own pick sheet for one of the contest's slots, first to last, as its team is sent it: what the picks came to. */
   const pickSheet = async (entryNumber: number, slotNumber: number) => {
     const entry = expectDefined(entries[entryNumber - 1]);
@@ -103,7 +107,7 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
     expect(reads).toBeGreaterThan(0);
     expect(beyond).toEqual([]);
   };
-  return { contest, viewerId: commissioner.user.id, settle, pickSheet, openedRow, expectOneEntryRead };
+  return { contest, viewerId: commissioner.user.id, settle, resettle, pickSheet, openedRow, expectOneEntryRead };
 }
 
 /** A two-round bracket whose semifinals' home teams reach the final: the first's on side 2, the second's on side 1. */
@@ -168,6 +172,31 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
     ]);
   });
 
+  it('totals a pick\'em season\'s settled week from its saved standings in one grouped statement, reading no row of that week, while the next week is open (#4098)', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const games = [...week1.games, ...week2.games];
+    const { contest, viewerId, settle } = await contestWithPicks(event.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, [
+      games.map((game) => [game, HOME_SIDE] as const),
+      games.map((game, index) => [game, index === 0 ? AWAY_SIDE : HOME_SIDE] as const),
+    ]);
+    const week1Slot = expectDefined(contest.coveredSlots[0]);
+    await passSlotKickoffs(getPrisma(), event.id, week1Slot.seasonSlotId);
+    await playGames(event.id, week1.games.map((game) => game.id));
+    await settle([week1Slot.seasonSlotId]);
+
+    const { result, statements } = await recordStatements(async () => (await freshService().getPickEmLeaderboard(contest.id, viewerId)).board);
+
+    const onSlotStandings = statements.filter((statement) => statementCounts([statement]).some(([target]) => target === 'SELECT contest_entry_slot_standings')).map(({ sql }) => sql);
+    expect(onSlotStandings).toEqual([expect.stringMatching(/SUM\(/)]);
+    // No statement asks for the settled week by its slot: not its standings, its picks or its games.
+    expect(statements.filter(({ params }) => params.includes(week1Slot.contestSeasonSlotId) || params.includes(week1Slot.seasonSlotId))).toEqual([]);
+    const right = (correctPickCount: number) => expect.objectContaining({ kind: LeaderboardKind.PICK_EM, correctPickCount });
+    expect(result.entries.map((entry) => [entry.name, entry.position, entry.totalText, entry.standing])).toEqual([
+      ['Entry 1', 1, '2', right(2)],
+      ['Entry 2', 2, '1', right(1)],
+    ]);
+  });
+
   it('shows a settled survivor week as it was saved with no score read, and the same after its game is corrected with no Re-settle', async () => {
     const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
     const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
@@ -221,6 +250,58 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
       ['Entry 1', 1, 'CORRECT'],
       ['Entry 2', 2, 'BUSTED'],
     ]);
+  });
+});
+
+describe('a board of several weeks keeps what its settled weeks saved apart from the week being played (#4098)', () => {
+  /** The statements a read sent that select from `table`. */
+  const selectsFrom = (statements: readonly RecordedStatement[], table: string) =>
+    statements.filter((statement) => statementCounts([statement]).some(([target]) => target === `SELECT ${table}`)).map(({ sql }) => sql);
+
+  it.each([
+    {
+      board: 'pick\'em', table: 'contest_entry_slot_standings', rules: storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
+      read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getPickEmLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
+      before: ['1', '0'], after: ['2', '1'],
+    },
+    {
+      board: 'survivor', table: 'contest_entry_slot_survivor_standings', rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
+      read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getSurvivorLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
+      before: ['1', '0'], after: ['2', '0'],
+    },
+  ])('reads a $board board\'s settled week once, in one statement of saved rows alone: not again when a game of the open week is scored, and again after the settled week\'s Re-settle', async ({ table, rules, read, before, after }) => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
+    const { contest, viewerId, settle, resettle } = await contestWithPicks(event.id, rules, [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+      [[first, AWAY_SIDE], [second, HOME_SIDE]],
+    ]);
+    const [week1Slot, week2Slot] = contest.coveredSlots.map((slot) => slot.seasonSlotId);
+    await passSlotKickoffs(getPrisma(), event.id, expectDefined(week1Slot));
+    // The go-live its first lock queued runs, so the contest is being played.
+    await drainBackgroundJobs();
+    await playGames(event.id, week1.games.map((game) => game.id));
+    await settle([expectDefined(week1Slot)]);
+    await passSlotKickoffs(getPrisma(), event.id, expectDefined(week2Slot));
+    // One task's service, so what it keeps is there for its next read.
+    const service = freshService();
+
+    const settled = await recordStatements(() => read(service, contest.id, viewerId));
+    // The open week's game is scored as the results writer leaves it: the result, and the event's results version raised.
+    await playGames(event.id, [second.id]);
+    await asJobUnit(() => integrationAdapters(getAppPrisma()).sportEvents.markResultsChanged([event.id], []));
+    const scored = await recordStatements(() => read(service, contest.id, viewerId));
+    await resettle(expectDefined(week1Slot));
+    const resettled = await recordStatements(() => read(service, contest.id, viewerId));
+
+    const savedRead = selectsFrom(settled.statements, table);
+    expect(savedRead).toHaveLength(1);
+    expect(savedRead.join()).not.toMatch(/"sport_event_round_match|"contest_entry_round_match_predictions"|"contest_entry_pick_results"/);
+    // The open week's score moved the board, and the settled week was not read for it.
+    expect([settled.result, scored.result]).toEqual([before, after]);
+    expect(selectsFrom(scored.statements, table)).toEqual([]);
+    expect(selectsFrom(resettled.statements, table)).toHaveLength(1);
+    expect(resettled.result).toEqual(after);
   });
 });
 

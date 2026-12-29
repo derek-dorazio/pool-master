@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
   ContestEntrySlotStandingRepository,
+  ContestEntrySlotTotal,
   ContestEntryStandingRepository,
   ContestEntryRepository,
   ContestEntryRoundMatchPredictionRepository,
@@ -145,7 +146,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   sportEvents: SportEventRepository;
   contests: ContestRepository;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions' | 'upsertMany'>;
-  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
+  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'sumByEntryOfContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
@@ -912,46 +913,56 @@ export class ContestSettlementService {
   }
 
   /**
-   * The contest's settled total (#713): each entry's frozen event scores summed and ranked. In a one-event
-   * contest the total is that event's standing. Answers how many standings it wrote.
+   * The contest's settled total (#713): each entry's frozen slot results totalled and ranked. Over
+   * several slots the total is the one grouped read a running board shows (#4098,
+   * `sumByEntryOfContest`), so the final total is the running total of its last settle. In a
+   * one-slot contest the total is that slot's standing, ranked by the slot's own places. Answers
+   * how many standings it wrote.
    */
   private async settleContestTotals(
     contest: ContestWithCoverage,
     direction: Parameters<typeof rankContestTotals>[2],
     { settleAt, settledAt }: { settleAt: Date; settledAt: Date },
   ): Promise<number> {
-    const [entries, slotStandings] = await Promise.all([
+    const [entries, { slotTotals, places }] = await Promise.all([
       this.deps.entries.findNamesByContest(contest.id),
-      this.deps.slotStandings.findByContest(contest.id),
+      this.readSlotTotals(contest),
     ]);
-    const settledEntryIds = new Set(slotStandings.map((standing) => standing.contestEntryId));
-    // An entry's correct picks over the contest are its slots' summed; null where no slot counts any (#3969).
-    const correctPickCounts = new Map<string, number | null>();
-    for (const standing of slotStandings) {
-      const sum = correctPickCounts.get(standing.contestEntryId) ?? null;
-      correctPickCounts.set(standing.contestEntryId, standing.correctPickCount === null ? sum : (sum ?? 0) + standing.correctPickCount);
-    }
+    const totalsByEntry = new Map(slotTotals.map((total) => [total.contestEntryId, total]));
     const totals = rankContestTotals(
-      entries.filter((entry) => settledEntryIds.has(entry.id)),
-      slotStandings.map((standing) => ({
-        entryId: standing.contestEntryId,
-        score: standing.totalScore,
-        scoredPickCount: standing.scoredPickCount,
-      })),
+      entries.filter((entry) => totalsByEntry.has(entry.id)),
+      slotTotals.map((total) => ({ entryId: total.contestEntryId, score: total.totalScore, scoredPickCount: total.scoredPickCount })),
       direction,
-      oneSlotPlaces(contest, slotStandings.map((standing) => ({ entryId: standing.contestEntryId, position: standing.position }))),
+      places,
     );
-    const asOf = slotStandings
-      .map((standing) => standing.asOf)
+    const asOf = slotTotals
+      .map((total) => total.asOf)
       .filter((value): value is Date => value !== null)
       .sort((left, right) => right.getTime() - left.getTime())
       .at(0) ?? settleAt;
     return this.writeContestTotals(
       contest,
-      totals.map((total) => ({ ...total, correctPickCount: correctPickCounts.get(total.entryId) ?? null, survivor: null, bracket: null })),
+      // An entry's correct picks over the contest are its slots' summed; null where no slot counts any (#3969).
+      totals.map((total) => ({ ...total, correctPickCount: totalsByEntry.get(total.entryId)?.correctPickCount ?? null, survivor: null, bracket: null })),
       asOf,
       settledAt,
     );
+  }
+
+  /**
+   * Each entry's settled slot results as one total, and the places tied totals keep: over several
+   * slots the grouped sum, with tied totals sharing their place; over one slot that slot's rows,
+   * each already the entry's total, with the slot's places (#368).
+   */
+  private async readSlotTotals(contest: ContestWithCoverage): Promise<{ slotTotals: readonly ContestEntrySlotTotal[]; places: ReturnType<typeof oneSlotPlaces> }> {
+    if (contest.coveredSlots.length > 1) {
+      return { slotTotals: await this.deps.slotStandings.sumByEntryOfContest(contest.id), places: null };
+    }
+    const slotStandings = await this.deps.slotStandings.findByContest(contest.id);
+    return {
+      slotTotals: slotStandings.map(({ contestEntryId, totalScore, scoredPickCount, correctPickCount, asOf }) => ({ contestEntryId, totalScore, scoredPickCount, correctPickCount, asOf })),
+      places: oneSlotPlaces(contest, slotStandings.map((standing) => ({ entryId: standing.contestEntryId, position: standing.position }))),
+    };
   }
 
   /** Writes the contest's ranked totals: the one writer of ContestEntryStanding. Answers how many it wrote. */

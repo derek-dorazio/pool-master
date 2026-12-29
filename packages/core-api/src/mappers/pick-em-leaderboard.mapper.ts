@@ -15,7 +15,7 @@ export interface PickEmLeaderboardWeekRow {
   name: string;
   status: SportEventStatus;
   started: boolean;
-  /** The week's winners once it has settled, which its results email names. */
+  /** The week's winners once it has settled, which its results email names: filled for a week the read named, and empty for any other. */
   winnerEntryIds: string[];
 }
 
@@ -41,6 +41,7 @@ export interface PickEmLeaderboardEntryRow {
   correctPickCount: number;
   /** Its picks that would come true if the games being played ended now; null while no week is being played. */
   winningInPlayPickCount: number | null;
+  /** Its weeks whose own standings the read loaded (#4098): each being played and each settled week the read named, never every settled week. */
   weeks: PickEmLeaderboardEntryWeekRow[];
 }
 

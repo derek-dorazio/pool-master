@@ -33,6 +33,7 @@ import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRule
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService, type ComputedLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
 import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { SettledBoardParts } from '../../../packages/core-api/src/modules/contests/settled-board-parts';
 import { LeaderboardKind } from '@poolmaster/contract';
 import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { expectDefined } from '../../support/expect-defined';
@@ -133,6 +134,7 @@ function setup() {
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
     leaderboardStore,
+    settledBoardParts: new SettledBoardParts(10),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
@@ -167,8 +169,11 @@ function setup() {
       play(g6, MatchSide.HOME, 17, 14);
     },
     leaderboard: (narrowing: { mine?: boolean; search?: string } = {}) => contestService.getPickEmLeaderboard(contest.id, viewer.id, narrowing).then((read) => read.board),
-    /** The standings behind the board, each entry's weeks with them, as the results emails read them. */
-    model: async () => contestService.pickEmLeaderboardOf(expectDefined(await world.contestRepo().findWithDrawById(contest.id) ?? undefined)),
+    /** The standings behind the board with the weeks named (every week unless told), as the results emails read them. */
+    model: async (toldWeekIds?: readonly string[]) => {
+      const stored = expectDefined(await world.contestRepo().findWithDrawById(contest.id) ?? undefined);
+      return contestService.pickEmLeaderboardOf(stored, new Set(toldWeekIds ?? stored.coveredSlots.map((slot) => slot.contestSeasonSlotId)));
+    },
     /** The weeks being played, as an opened row reads them. */
     liveWeeks: async () => (await contestService.keptBoardOf(contest.id, LeaderboardKind.PICK_EM, DEFAULT_BOARD)).detail,
   };

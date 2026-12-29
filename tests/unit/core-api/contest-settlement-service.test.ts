@@ -4,6 +4,7 @@
  * slot, ranking its totals and completing it. A cancelled slot counts for nothing (#743).
  */
 import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
+import { sumSlotStandingsByEntry } from '../../support/slot-totals';
 import type { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { sportEventSlots, sportPlay } from '../../support/sport-play';
@@ -281,6 +282,7 @@ function world({
     slotStandings: fakeContestEntrySlotStandingRepo({
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),
       findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
+      sumByEntryOfContest: async (contestId) => sumSlotStandingsByEntry(slotStandings.filter((row) => row.contestId === contestId)),
       findSlotsSettled: settledReads,
       upsertMany: eventStandingWrites,
       saveSettledSlots: tiebreakerWrites,
