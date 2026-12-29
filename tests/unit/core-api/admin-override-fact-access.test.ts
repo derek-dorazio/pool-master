@@ -198,7 +198,7 @@ function setup() {
     boxScores: { findStats },
     boxScoreStats: { writeStat, boxScoreProviderOf },
     // league-1 reads BALLDONTLIE for its roster sync and nothing for its field or events syncs; any other league reads nothing.
-    sportLeagues: { findById: jest.fn(async (id: string) => buildSportLeague({ id, syncProviders: id === 'league-1' ? [{ syncKind: ProviderSyncKind.ROSTER, mapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }] : [] })) },
+    sportLeagues: { findSyncProvidersOf: jest.fn(async (id: string) => buildSportLeague({ id, syncProviders: id === 'league-1' ? [{ syncKind: ProviderSyncKind.ROSTER, mapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }] : [] })) },
     valuations: { findTierKeysAndPrices },
     tiering: { writeValuationByHand, recalculateValuation },
   });

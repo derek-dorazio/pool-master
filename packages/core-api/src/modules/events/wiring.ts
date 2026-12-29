@@ -475,7 +475,6 @@ export function createSportEventServices(
   /** The app's one lock-time service: what a sport league's new lock profile moves (#3080). */
   lockTimes: Pick<LockTimeService, 'lockProfileChange'>,
 ): SportEventServices {
-  const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
   const events = ports.sportEvents;
 
@@ -512,7 +511,6 @@ export function createSportEventServices(
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
     sportLeagues,
-    sports,
     templates: ports.contestConfigTemplates,
     seasons: ports.sportLeagueSeasons,
     rounds,

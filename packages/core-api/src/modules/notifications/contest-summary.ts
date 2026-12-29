@@ -28,7 +28,7 @@ import {
 import { displayString } from '@poolmaster/shared/display-strings';
 import { contestCutoff, cutoffTiming, type ContestCutoff } from '../contests/entry-window';
 import { readCutoffLocks } from '../contests/cutoff-locks';
-import { readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
+import { readEventsOnce, readSportLeagueNamesOnce, readTiersOnce } from '../events/event-reads';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
@@ -36,7 +36,7 @@ export interface ContestSummaryDeps {
   configurations: Pick<ContestConfigurationRepository, 'findSummarySettingsByContest'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** The first event's sport league, for its name. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
 }
 
@@ -66,7 +66,7 @@ export function shareSummaryReads(
   return {
     configurations: deps.configurations,
     sportEvents: readEventsOnce(deps.sportEvents, known),
-    sportLeagues: { findById: readOncePerKey((id) => deps.sportLeagues.findById(id)) },
+    sportLeagues: readSportLeagueNamesOnce(deps.sportLeagues),
     tiers: readTiersOnce(deps.tiers),
   };
 }
@@ -85,7 +85,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   if (!first || settings === null) return null;
   const { rules, scoring, maxEntriesPerSquad } = settings;
 
-  const sportLeague = await deps.sportLeagues.findById(first.sportLeagueId);
+  const sportLeagueNames = await deps.sportLeagues.findNames([first.sportLeagueId]);
   const tierCount = picksByTier(rules.contestType)
     // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
     ? await deps.tiers.countTiersOfSet(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))
@@ -98,7 +98,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   return {
     sportEvents,
     firstEvent: first,
-    sportLeagueName: sportLeague?.name ?? '',
+    sportLeagueName: sportLeagueNames.get(first.sportLeagueId) ?? '',
     rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(maxEntriesPerSquad, locale),
     cutoff: contestCutoff(rules, contest),

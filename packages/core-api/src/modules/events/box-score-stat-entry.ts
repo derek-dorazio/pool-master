@@ -48,7 +48,7 @@ export interface BoxScoreStatEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findRowById'>;
   stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats' | 'findLeagueParticipantIds'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   entries: Pick<AdminOverrideEntries, 'recordMany' | 'lockFor'>;
@@ -135,7 +135,7 @@ export class BoxScoreStatEntry {
   /** The provider the event's league reads box scores from; null where none is selected, or the event is gone. */
   async boxScoreProviderOf(sportEventId: string): Promise<ProviderCode | null> {
     const event = await this.deps.sportEvents.findRowById(sportEventId);
-    const league = event === null ? null : await this.deps.sportLeagues.findById(event.sportLeagueId);
+    const league = event === null ? null : await this.deps.sportLeagues.findSyncProvidersOf(event.sportLeagueId);
     return league === null ? null : syncProviderOf(league, ProviderSyncKind.BOX_SCORES)?.providerCode ?? null;
   }
 

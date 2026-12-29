@@ -13,7 +13,7 @@ import {
   syncProviderOf,
   syncsOnSchedule,
   type ProviderSyncKind,
-  type SportLeague,
+  type SportLeagueSyncProviders,
   type SportLeagueProviderMapping,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
@@ -64,14 +64,14 @@ export interface ProviderDocumentQuery {
 
 /** A sync's document scope as resolved: the league, the provider mapping its kind reads, and the scope at it. */
 export interface ResolvedProviderDocumentScope {
-  league: SportLeague;
+  league: SportLeagueSyncProviders;
   mapping: SportLeagueProviderMapping;
   /** Null for an event or Season its provider has no id for: no document can name it. */
   scope: ProviderDocumentScope | null;
 }
 
 export interface ProviderDocumentScopesDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   sportEvents: Pick<SportEventRepository, 'findFeedReference' | 'findFeedScope'>;
   documents: Pick<ProviderDocumentRepository, 'findLoadedScopes'>;
@@ -88,7 +88,7 @@ export class ProviderDocumentScopes {
    * the league's, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not.
    */
   async resolve(query: ProviderDocumentQuery): Promise<ResolvedProviderDocumentScope> {
-    const league = await this.deps.sportLeagues.findById(query.sportLeagueId);
+    const league = await this.deps.sportLeagues.findSyncProvidersOf(query.sportLeagueId);
     if (league === null) throw new ProviderDocumentReadError(`Sport league ${query.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND');
     const mapping = syncProviderOf(league, query.kind);
     if (mapping === null) throw new ProviderDocumentReadError(`${league.name} syncs its ${query.kind} from no provider, so no document is loaded for it.`, 'SPORT_LEAGUE_NOT_SYNCED');
@@ -104,7 +104,7 @@ export class ProviderDocumentScopes {
    */
   async downloadsOf(row: { sportLeagueId: string; sportEventId: string | null; kinds: readonly ProviderSyncKind[] }): Promise<ReadonlyMap<ProviderSyncKind, readonly ProviderDocumentDownload[]>> {
     if (row.kinds.length === 0) return new Map();
-    const league = await this.deps.sportLeagues.findById(row.sportLeagueId);
+    const league = await this.deps.sportLeagues.findSyncProvidersOf(row.sportLeagueId);
     if (league === null) return new Map();
     const scopes: { kind: ProviderSyncKind; providerLeagueId: string; scope: ProviderDocumentScope }[] = [];
     for (const kind of row.kinds) {
@@ -119,7 +119,7 @@ export class ProviderDocumentScopes {
     return new Map(scopes.map((entry) => [entry.kind, [isLoaded(entry) ? ProviderDocumentDownload.LAST_LOADED : ProviderDocumentDownload.SAMPLE]]));
   }
 
-  private async scopeAt(league: SportLeague, mapping: SportLeagueProviderMapping, query: ProviderDocumentQuery): Promise<ProviderDocumentScope | null> {
+  private async scopeAt(league: SportLeagueSyncProviders, mapping: SportLeagueProviderMapping, query: ProviderDocumentQuery): Promise<ProviderDocumentScope | null> {
     const { kind } = query;
     return documentCoversOneEvent(kind)
       ? this.eventScope(league, kind, query.sportEventId)
@@ -127,7 +127,7 @@ export class ProviderDocumentScopes {
   }
 
   /** The one scope an event's document is stored under: the id the event's syncs read it by. */
-  private async eventScope(league: SportLeague, syncKind: EventDocumentKind, sportEventId: string | null): Promise<ProviderDocumentScope | null> {
+  private async eventScope(league: SportLeagueSyncProviders, syncKind: EventDocumentKind, sportEventId: string | null): Promise<ProviderDocumentScope | null> {
     if (sportEventId === null) {
       throw new ProviderDocumentReadError(`A ${syncKind} document covers one event, and none was named.`, 'PROVIDER_DOCUMENT_EVENT_REQUIRED');
     }
@@ -141,7 +141,7 @@ export class ProviderDocumentScopes {
   }
 
   /** The scope a Season's document is stored under: the provider's id for the Season asked for, or the league's current one. */
-  private async seasonScope(league: SportLeague, mapping: SportLeagueProviderMapping, syncKind: SeasonDocumentKind, sportLeagueSeasonId: string | null): Promise<ProviderDocumentScope | null> {
+  private async seasonScope(league: SportLeagueSyncProviders, mapping: SportLeagueProviderMapping, syncKind: SeasonDocumentKind, sportLeagueSeasonId: string | null): Promise<ProviderDocumentScope | null> {
     const seasonId = sportLeagueSeasonId ?? league.currentSeasonId;
     const season = seasonId === null ? null : await this.deps.seasons.findSeasonForSync({ sportLeagueId: league.id, sportLeagueSeasonId: seasonId }, mapping.id);
     if (season === null && sportLeagueSeasonId !== null) {

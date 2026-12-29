@@ -1,6 +1,6 @@
 import { readingThenWriting } from '../../support/fetch-then-write';
 import type { GamePlayerStatRepository, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -11,6 +11,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { NO_STANDING_OVERRIDES } from '../../support/standing-overrides';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import type { WholeSportLeague } from '../../support/sport-league-reads';
 
 /**
  * A league's box score read (#2026): a league must be on a provider plan with player stats, or it
@@ -32,7 +33,7 @@ const GAME: StatGame = {
   sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-chiefs' }, { sportEventRoundMatchSideId: 'side-2', participantId: 'team-bills' }],
 };
 
-function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: string, ids: readonly string[]) => Promise<ProviderPlayerGameStats[]>; league?: SportLeague | null; years?: typeof OPEN_CHAMPIONSHIP_YEARS } = {}) {
+function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: string, ids: readonly string[]) => Promise<ProviderPlayerGameStats[]>; league?: WholeSportLeague | null; years?: typeof OPEN_CHAMPIONSHIP_YEARS } = {}) {
   const league = options.league === undefined
     ? buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl', providerHasPlayerStats: options.hasPlayerStats ?? true })) })
     : options.league;
@@ -56,7 +57,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   const sync = readingThenWriting(new GameBoxScoreSync({
     years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
-    sportLeagues: { findById: () => Promise.resolve(league) },
+    sportLeagues: { findSyncProvidersOf: () => Promise.resolve(league) },
     sportEvents: eventsReadBy('2026'),
     // The scoring a change runs is the writer's own test's subject.
     scores: { scoreGames: (input) => Promise.resolve({ gamesScored: input.sportEventRoundMatchGameIds.length, rowsWritten: 0 }) },

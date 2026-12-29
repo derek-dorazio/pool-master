@@ -65,7 +65,7 @@ const tierPlace = (sportEventParticipantId: string, sportEventSlotTierId: string
 
 /** The tiering calculation's write of `assignments` on the slot, under the league's tier profile. */
 async function calculatedTiers(w: SportEventsWorld, league: { id: string }, slot: Parameters<SportEventsWorld['valuations']['assignSlotTiers']>[0]['slot'], assignments: ReturnType<typeof tierPlace>[]) {
-  const platformTierProfileId = (await w.sportLeagues.findById(league.id))?.platformTierProfileId ?? '';
+  const platformTierProfileId = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId ?? '';
   await w.valuations.assignSlotTiers({ write: CALCULATED_TIERS, slot, tierSettings: { platformTierProfileId, tierSize: 3, spread: TierSpread.FIXED_SIZE }, assignments });
 }
 
@@ -350,7 +350,7 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5) });
         const slot = await setSlotOf(w, event);
-        const platformTierProfileId = (await w.sportLeagues.findById(league.id))?.platformTierProfileId ?? '';
+        const platformTierProfileId = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId ?? '';
         const pricing = await leaguePricing(w, league);
         await w.valuations.assignSlotTiers({ write: CALCULATED_TIERS, slot, tierSettings: { platformTierProfileId, tierSize: 4, spread: TierSpread.FIXED_SIZE }, assignments: [] });
         await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing, assignments: [] });
@@ -633,7 +633,7 @@ describeRepositoryContract<SportEventsWorld>(
         const other = await w.event(league, { startsAt: at(12) });
         const slot = await setSlotOf(w, event);
         const tiers = await tiersIn(w, slot.id, 1);
-        const platformTierProfileId = (await w.sportLeagues.findById(league.id))?.platformTierProfileId ?? '';
+        const platformTierProfileId = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId ?? '';
         await w.valuations.assignSlotTiers({ write: CALCULATED_TIERS, slot, tierSettings: { platformTierProfileId, tierSize: 3, spread: TierSpread.FIXED_SIZE }, assignments: [tierPlace(rowOf('Amy'), tiers.get('T1') ?? '', 1, ValuationSource.AUTO_ODDS)] });
         expect((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => row.sportEventSlotTierId)).toEqual([tiers.get('T1')]);
         expect((await setSlotOf(w, event)).tierLayout).not.toBeNull();

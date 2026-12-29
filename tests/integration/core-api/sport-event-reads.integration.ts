@@ -62,6 +62,18 @@ describe('SportEventRepository.findSyncDetail — the end of an event\'s feed wi
   });
 });
 
+describe('SportEventRepository.findNames', () => {
+  it('answers each event\'s name and its sport league, leaving out an id no event has', async () => {
+    const [first, second] = [(await seedEventWithField(0)).event, (await seedEventWithField(0, { ownSportLeague: true })).event];
+    const rows = await getPrisma().sportEvent.findMany({ where: { id: { in: [first.id, second.id] } }, select: { id: true, name: true, sportLeagueId: true } });
+
+    const named = await integrationAdapters().sportEvents.findNames([first.id, second.id, randomUUID()]);
+
+    expect(new Map(named.map((event) => [event.id, event]))).toEqual(new Map(rows.map((row) => [row.id, { ...row, weekName: null }])));
+    await expect(integrationAdapters().sportEvents.findNames([])).resolves.toEqual([]);
+  });
+});
+
 describe('SportEventRepository — statements per read', () => {
   const POINT_READS: Record<string, (events: SportEventRepository, id: string) => Promise<unknown>> = {
     existsById: (events, id) => events.existsById(id),

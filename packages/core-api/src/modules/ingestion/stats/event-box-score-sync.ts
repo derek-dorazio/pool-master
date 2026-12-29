@@ -29,7 +29,7 @@ import { emptySyncWriteDiagnostics, syncChangedRows } from '../core/sync-write-d
 import type { SyncEventBoxScoresJobPayload } from './event-box-score-sync-job';
 
 export interface EventBoxScoreSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   boxScores: Pick<GameBoxScoreSync, 'read' | 'write'>;
   /** Starts the job's run and fails it (#2617, #1828): the run's own marks, each committed at once, apart from the job's writes. */
   runMarks: Pick<FetchingJobRunMarks, 'start'>;
@@ -43,7 +43,7 @@ export class EventBoxScoreSync {
 
   /** The SYNC_EVENT_BOX_SCORES job's fetch: starts its run and reads the provider, writing none of the job's rows. */
   async fetch(payload: SyncEventBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
-    const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
+    const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);

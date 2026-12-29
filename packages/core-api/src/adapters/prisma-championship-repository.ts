@@ -3,7 +3,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, HistoryContestTrophy, TrophyRun } from '@poolmaster/shared/db';
+import type { ChampionshipRepository, FinalContest, FinishedContest, HistoryContest, HistoryContestTrophy, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
 import { contestCountsInCup, ContestStatus, ContestType, soleItem, trophyKeyOf, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { previousSeasonsOf, TROPHY_CONTEST_PARTS_SELECT, trophyContestPartsOf, type TrophyContestParts } from './trophy-contest-parts';
 import type { RepositoryClient } from '../core/repository-client';
@@ -243,14 +243,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
   }
 
   async findOpenTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
-    const rows = await this.prisma.contest.findMany({ ...openHistoryContests(leagueId, closedYears), select: OPEN_RUN_SELECT });
-    const parts = await trophyContestPartsOf(this.prisma, rows);
-    // Whether a contest earns a trophy is `trophyKeyOf`'s to say, so the winners are read only of those that do.
-    const runs = rows.flatMap((row) => {
-      const part = parts.get(row.id);
-      const trophy = part === undefined ? null : trophyOf(row.contestType, part);
-      return part === undefined || trophy === null ? [] : [{ ...openRunOf(row, part), trophy }];
-    });
+    const runs = await this.openTrophyRuns(leagueId, closedYears);
     const winners = runs.length === 0 ? [] : await this.prisma.contestSquadFinish.findMany({
       where: { contestId: { in: runs.map((run) => run.id) }, place: 1 },
       orderBy: { squadId: 'asc' },
@@ -259,6 +252,29 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     const winnerIds = new Map(runs.map((run): [string, string[]] => [run.id, []]));
     for (const { contestId, squadId } of winners) winnerIds.get(contestId)?.push(squadId);
     return runs.map((run) => ({ ...run, winnerSquadIds: winnerIds.get(run.id) ?? [] }));
+  }
+
+  async findOpenSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
+    const runs = await this.openTrophyRuns(leagueId, closedYears);
+    // Every finish of a contest carries how many entries were ranked in it, so a 1st place's says it where the squad has none.
+    const finishes = runs.length === 0 ? [] : await this.prisma.contestSquadFinish.findMany({
+      where: { contestId: { in: runs.map((run) => run.id) }, OR: [{ place: 1 }, { squadId }] },
+      select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true },
+    });
+    const rankedEntryCounts = new Map(finishes.map((finish) => [finish.contestId, finish.rankedEntryCount]));
+    const own = new Map(finishes.filter((finish) => finish.squadId === squadId).map(({ contestId, place, tiedCount }) => [contestId, { place, tiedCount }]));
+    return runs.map((run) => ({ ...run, contestId: run.id, rankedEntryCount: rankedEntryCounts.get(run.id) ?? 0, squadFinish: own.get(run.id) ?? null }));
+  }
+
+  /** The open years' contests that earn a trophy, which is `trophyKeyOf`'s to say, so a caller reads finishes only of those that do. */
+  private async openTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<Array<Omit<TrophyRun, 'winnerSquadIds'>>> {
+    const rows = await this.prisma.contest.findMany({ ...openHistoryContests(leagueId, closedYears), select: OPEN_RUN_SELECT });
+    const parts = await trophyContestPartsOf(this.prisma, rows);
+    return rows.flatMap((row) => {
+      const part = parts.get(row.id);
+      const trophy = part === undefined ? null : trophyOf(row.contestType, part);
+      return part === undefined || trophy === null ? [] : [{ ...openRunOf(row, part), trophy }];
+    });
   }
 }
 

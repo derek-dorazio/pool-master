@@ -54,6 +54,7 @@ import type {
 import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
+import { sportLeagueReadsOf, type WholeSportLeague } from './sport-league-reads';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
 import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
@@ -81,7 +82,6 @@ import type {
   SportEventTierSlot,
   SlotPricing,
   SlotTierSettings,
-  SportLeague,
   BudgetPricingProfile,
   PlatformPricingProfile,
   PlatformTierProfile,
@@ -254,7 +254,7 @@ export const ODDS_FIRST: readonly FieldOrderBasis[] = [FieldOrderBasis.ODDS, Fie
 export class InMemorySportEvents {
   private sequence = 0;
   sports: SportConfig[] = [];
-  sportLeagues: SportLeague[] = [];
+  sportLeagues: WholeSportLeague[] = [];
   /** The profiles sport leagues name (#1844): golf's six tiers of ten, and Standard pricing. */
   platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const, lastTierMax: null })];
   platformPricingProfiles: PlatformPricingProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: [...ODDS_FIRST], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 })];
@@ -312,7 +312,7 @@ export class InMemorySportEvents {
     return { ...slot, competitionOrderIndex: 1, phase };
   }
 
-  addTestSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, startsAt: Date, overrides: Partial<SportLeagueSeasonSlot & { sportLeagueSeasonId: string }> = {}): string {
+  addTestSlot(sportLeague: Pick<WholeSportLeague, 'id' | 'currentSeasonId'>, startsAt: Date, overrides: Partial<SportLeagueSeasonSlot & { sportLeagueSeasonId: string }> = {}): string {
     const id = this.id('season-slot');
     this.seasonSlots.push({
       id, slotDefinitionId: 'slot-definition', key: 'TEST_EVENT', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
@@ -345,7 +345,7 @@ export class InMemorySportEvents {
    * A synced Season slot of the league's current Season (#2005), with no dates yet, mapped by
    * `place` (a string is a vendor id) and listed by a template unless `covered` is false. Answers its id.
    */
-  addSyncSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, place: ProviderPlace | string | null, options: { covered?: boolean } = {}): string {
+  addSyncSlot(sportLeague: Pick<WholeSportLeague, 'id' | 'currentSeasonId'>, place: ProviderPlace | string | null, options: { covered?: boolean } = {}): string {
     const id = this.addTestSlot(sportLeague, new Date(0), { isTestData: false, label: null, startsAt: null });
     if (place !== null) this.slotProviderPlaces.set(id, typeof place === 'string' ? vendorPlace(place) : place);
     if (options.covered ?? true) this.templateCoveredSlotIds.add(id);
@@ -374,7 +374,7 @@ export class InMemorySportEvents {
   placedGameIds = new Map<string, string[]>();
 
   /** A synced slot placed by date window, with `window` or none, listed by a template (#2012). Answers its id. */
-  addWindowSlot(sportLeague: Pick<SportLeague, 'id' | 'currentSeasonId'>, key: string, window: SlotWindow | null): string {
+  addWindowSlot(sportLeague: Pick<WholeSportLeague, 'id' | 'currentSeasonId'>, key: string, window: SlotWindow | null): string {
     const id = this.addSyncSlot(sportLeague, null);
     const slot = this.seasonSlots.find((candidate) => candidate.id === id);
     if (slot) Object.assign(slot, { key, window });
@@ -577,7 +577,7 @@ export class InMemorySportEvents {
     return row;
   }
 
-  addSportLeague(sportId: string, name = 'PGA Tour'): SportLeague {
+  addSportLeague(sportId: string, name = 'PGA Tour'): WholeSportLeague {
     const play = sportPlay(this.sports.find((row) => row.id === sportId)?.sport ?? Sport.GOLF);
     const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, platformLockProfileId: IN_MEMORY_PLATFORM_LOCK_PROFILE_ID, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
     this.sportLeagues.push(sportLeague);
@@ -809,9 +809,7 @@ export class InMemorySportEvents {
 
   sportLeagueRepo(): SportLeagueRepository {
     return {
-      findById: async (id) => this.sportLeagues.find((row) => row.id === id) ?? null,
-      findNames: unexercised('SportLeagueRepository.findNames'),
-      findByIds: unexercised('SportLeagueRepository.findByIds'),
+      ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
       edit: unexercised('SportLeagueRepository.edit'),
@@ -831,7 +829,6 @@ export class InMemorySportEvents {
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
       findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
       findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
-      findExistingIds: unexercised('SportLeagueRepository.findExistingIds'),
     };
   }
 
@@ -1348,7 +1345,7 @@ export class InMemorySportEvents {
   addLeagueWithPlatformTierProfile(
     layout: Pick<EqualGroupsLayout, 'tierCount' | 'tierSize'> & Partial<Pick<EqualGroupsLayout, 'lastTier' | 'lastTierMax'>>,
     sources: readonly FieldOrderBasis[] = ODDS_FIRST,
-  ): SportLeague {
+  ): WholeSportLeague {
     const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `TIERS_${layout.tierCount}_OF_${layout.tierSize}`, name: `${layout.tierCount} tiers of ${layout.tierSize}`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.EQUAL_GROUPS, lastTier: 'ALL_REMAINING' as const, lastTierMax: null, ...layout });
     this.platformTierProfiles.push(profile);
     return Object.assign(this.addSportLeague('sport-1', `League ${profile.id}`), { platformTierProfileId: profile.id });
@@ -1358,7 +1355,7 @@ export class InMemorySportEvents {
    * A sport league of its own naming a new RANGES tier profile (#2160) and a pricing profile with
    * Standard's values and the same sources, so the league's two profiles start with one source.
    */
-  addLeagueWithRangesTierProfile(ranges: TierRange[], sources: readonly FieldOrderBasis[]): SportLeague {
+  addLeagueWithRangesTierProfile(ranges: TierRange[], sources: readonly FieldOrderBasis[]): WholeSportLeague {
     const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `RANGES_${ranges.length}`, name: `${ranges.length} ranges`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.RANGES, ranges });
     this.platformTierProfiles.push(profile);
     const pricingId = this.id('pricing-profile');
@@ -1367,7 +1364,7 @@ export class InMemorySportEvents {
   }
 
   /** A sport league of its own naming a new pricing profile with these values (#1844). */
-  addLeagueWithPlatformPricingProfile(values: BudgetPricingProfile, sources: readonly FieldOrderBasis[] = ODDS_FIRST): SportLeague {
+  addLeagueWithPlatformPricingProfile(values: BudgetPricingProfile, sources: readonly FieldOrderBasis[] = ODDS_FIRST): WholeSportLeague {
     const id = this.id('pricing-profile');
     const profile: PlatformPricingProfile = stamp({ id, code: id.toUpperCase().replaceAll('-', '_'), description: 'A pricing profile for this test.', sources: [...sources], ...values });
     this.platformPricingProfiles.push(profile);
