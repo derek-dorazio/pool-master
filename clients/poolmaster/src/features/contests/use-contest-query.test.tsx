@@ -200,4 +200,26 @@ describe('useBracketLeaderboardQuery', () => {
 
     expect(getBracketLeaderboardMock).toHaveBeenCalledTimes(1);
   });
+
+  /** What the page shows once a read has settled, with no wait between tries. */
+  const renderFailingBoard = () => renderHook(() => useBracketLeaderboardQuery('contest-1'), {
+    wrapper: wrapperOver(new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })),
+  });
+  const failure = (code: string, status: number) => ({ error: { error: { code, message: 'No.' } }, status });
+
+  it('asks again when its first read fails, so a live board does not stay in error', async () => {
+    getBracketLeaderboardMock.mockReset().mockResolvedValueOnce(failure('INTERNAL_ERROR', 500)).mockResolvedValue({ data: bracketLeaderboardFixture() });
+    const { result } = renderFailingBoard();
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(getBracketLeaderboardMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once for a board the API refuses, as the next answer would be the same', async () => {
+    getBracketLeaderboardMock.mockReset().mockResolvedValue(failure('CONTEST_LEADERBOARD_PICKS_HIDDEN', 400));
+    const { result } = renderFailingBoard();
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(getBracketLeaderboardMock).toHaveBeenCalledTimes(1);
+  });
 });

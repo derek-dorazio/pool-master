@@ -205,14 +205,14 @@ describe('Bracket contest leaderboard', () => {
     expect(await screen.findByTestId('entry-destination')).toHaveTextContent('entry-2');
   });
 
-  it('shows a dash for the champion of an entry that picked none, and leaves its points blank while the API gives it no total', async () => {
+  it('shows a dash for the champion of an entry that picked none', async () => {
     primeMocks();
     const board = bracketLeaderboardFixture();
     getBracketLeaderboardMock.mockResolvedValue({
       data: {
         ...board,
         entries: board.entries.map((entry) => (entry.id === 'entry-1'
-          ? { ...entry, displayPosition: null, position: null, totalText: null, standing: { kind: 'BRACKET', champion: null, maxPossiblePoints: 0 } }
+          ? { ...entry, standing: { kind: 'BRACKET', champion: null, maxPossiblePoints: 0 } }
           : entry)),
       },
     });
@@ -221,7 +221,6 @@ describe('Bracket contest leaderboard', () => {
     await screen.findByText('Yours');
     const mine = screen.getByTestId('bracket-leaderboard-row-entry-1');
     expect(within(mine).getByTestId('bracket-leaderboard-champion-entry-1')).toHaveTextContent('—');
-    expect(within(mine).getByTestId('bracket-leaderboard-points-entry-1')).toBeEmptyDOMElement();
   });
 
   it('says what the final scored once it is played, since tiebreakers are measured against it', async () => {

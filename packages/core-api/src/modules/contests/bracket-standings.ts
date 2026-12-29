@@ -196,7 +196,6 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: 
         position,
         displayPosition,
         points: totalScore,
-        correctPickCount,
         champion: pick === undefined || team?.name === undefined ? null : { sportEventParticipantId: pick.sportEventParticipantId, name: team.name, seedNumber: team.seedNumber, outcome: pick.result },
       };
     }),

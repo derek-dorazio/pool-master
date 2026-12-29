@@ -14,6 +14,7 @@ import {
   getSurvivorLeaderboardQueryKey,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { leaderboardRefusalOf } from './contest-leaderboard';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { nextCheckIn, useContestStatusOfBoard } from './use-contest-query';
 
@@ -119,7 +120,8 @@ export function useBracketLeaderboardQuery(
   const board = useQuery({
     ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
     enabled: Boolean(contestId) && options.enabled !== false,
-    retry: false,
+    // With no answer there is no time to ask again at, so a read that fails is asked again now.
+    retry: (failures, error) => failures < 3 && leaderboardRefusalOf(error) === undefined,
     refetchInterval: (read) => nextCheckIn(read.state.data),
     ...(options.mine ? { placeholderData: keepPreviousData } : {}),
   });

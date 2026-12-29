@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ContestType, LeaderboardKind, PickOutcome } from '@poolmaster/contract';
 import { Navigate } from 'react-router';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestBracketPath } from '@/features/leagues/league-routing';
 import { LinkButton, TeamLine } from '@/features/shared/ui';
 import { contestScoreUnit } from './contest-sport';
@@ -15,7 +15,7 @@ import { useBracketLeaderboardQuery } from './use-contest-leaderboard';
 import { useLinkedEntry } from './use-linked-entry';
 import { useMyEntriesFilter } from './use-my-entries-filter';
 
-type BracketBoardRow = ReturnType<typeof toBoardRow>;
+type BracketBoardRow = ReturnType<typeof toBracketRows>[number];
 
 /** The prefix of the board's test ids. */
 const TEST_ID = 'bracket-leaderboard';
@@ -24,9 +24,11 @@ const BracketIcon = CONTEST_TYPE_ICONS[ContestType.BRACKET];
 
 const NOTHING_YET = '—';
 
-/** What a bracket's row says beside its total. The API answers a bracket contest's rows with the bracket arm alone. */
-function bracketStandingOf({ standing }: BracketBoardRow) {
-  return standing.kind === LeaderboardKind.BRACKET ? standing : null;
+/** The board's rows, each with what a bracket's shows beside its total: the API answers a bracket contest's rows with the bracket arm alone. */
+function toBracketRows(entries: readonly ContestEntryStandingSummaryDto[]) {
+  return entries.flatMap((entry) => (entry.standing.kind === LeaderboardKind.BRACKET
+    ? [{ ...toBoardRow(entry), champion: entry.standing.champion, maxPossiblePoints: entry.standing.maxPossiblePoints, points: entry.totalText ?? '' }]
+    : []));
 }
 
 /**
@@ -76,10 +78,9 @@ function bracketColumns({
     {
       id: 'champion',
       header: displayString('page.contests.boardChampion'),
-      accessorFn: (row) => bracketStandingOf(row)?.champion?.name ?? '',
+      accessorFn: (row) => row.champion?.name,
       cell: ({ row }) => {
-        const { entryId } = row.original;
-        const champion = bracketStandingOf(row.original)?.champion ?? null;
+        const { champion, entryId } = row.original;
         return champion ? (
           <span className="block w-36">
             <TeamLine
@@ -92,12 +93,12 @@ function bracketColumns({
         ) : <span data-testid={`${TEST_ID}-champion-${entryId}`}>{NOTHING_YET}</span>;
       },
     },
-    totalColumn<BracketBoardRow, string>(TEST_ID, { header: displayString('page.contests.boardPts'), id: 'points', value: (row) => row.totalText ?? '' }),
+    totalColumn<BracketBoardRow, string>(TEST_ID, { header: displayString('page.contests.boardPts'), id: 'points', value: (row) => row.points }),
     {
       id: 'max',
       header: displayString('page.contests.boardMax'),
-      accessorFn: (row) => bracketStandingOf(row)?.maxPossiblePoints,
-      cell: ({ row }) => <span data-testid={`${TEST_ID}-max-${row.original.entryId}`}>{bracketStandingOf(row.original)?.maxPossiblePoints ?? NOTHING_YET}</span>,
+      accessorFn: (row) => row.maxPossiblePoints,
+      cell: ({ row }) => <span data-testid={`${TEST_ID}-max-${row.original.entryId}`}>{row.original.maxPossiblePoints}</span>,
     },
   ];
 }
@@ -125,10 +126,10 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
   }
 
   const board = leaderboardQuery.data;
-  const entries = board.entries.map(toBoardRow);
+  const entries = toBracketRows(board.entries);
   const mySquadId = viewer.mySquadId;
   // #1762: an entry a link names opens on its page, once the board shows it.
-  const shownEntries = shownQuery.data.entries.map(toBoardRow);
+  const shownEntries = toBracketRows(shownQuery.data.entries);
   const linkedRow = shownEntries.find((entry) => entry.entryId === linkedEntry.entryId);
   if (linkedRow) {
     return <Navigate replace to={buildLeagueContestBracketPath(leagueCode, contestId, linkedRow.entryId)} />;
@@ -143,7 +144,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
         entryName: entry.entryName,
         isMine: isMySquadsEntry(mySquadId)(entry),
         position: entry.position,
-        score: entry.totalText ?? '',
+        score: entry.points,
       }))}
       leagueCode={leagueCode}
       notes={(
@@ -161,7 +162,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
       settledNote={board.eventCancelled ? null : settledNote()}
     >
       <ScoreboardGrid
-        trailing={<YourBestNote entries={entries} mySquadId={mySquadId} testId="bracket-leaderboard-my-best" total={(entry) => entry.totalText ?? ''} />}
+        trailing={<YourBestNote entries={entries} mySquadId={mySquadId} testId="bracket-leaderboard-my-best" total={(entry) => entry.points} />}
         columns={bracketColumns({ contestId, leagueCode, leagueId: contest.leagueId, mySquadId })}
         data={shownEntries}
         hasMine={entries.some(isMySquadsEntry(mySquadId))}
