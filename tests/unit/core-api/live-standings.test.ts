@@ -299,6 +299,8 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           if (contest.id === failingContestId) throw failure;
           return {
             contestId: contest.id,
+            contestStatus: contest.status,
+            events: [],
             sportEventId: sportEventId ?? '',
             sport: 'GOLF',
             ...sportPlay(Sport.GOLF),
@@ -327,7 +329,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           const board = bracketBoards.get(contest.id);
           if (!board) throw new Error('no bracket board');
           return {
-            leaderboard: { contestId: contest.id, sportEventId: contest.sportEventIds[0] ?? '', eventCancelled: false, gameCount: 63, finalTotalPoints: null, entries: board.entries },
+            leaderboard: { contestId: contest.id, contestStatus: contest.status, sportEventId: contest.sportEventIds[0] ?? '', eventCancelled: false, gameCount: 63, finalTotalPoints: null, entries: board.entries },
           };
         },
       },
@@ -688,6 +690,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   function pickEmBoard(contestId: string, weekIds: string[], entries: Array<{ entryId: string; squad: { id: string; name: string }; position: number; total: number; week1: { position: number; points: number; display?: string } | null }>): PickEmLeaderboardModel {
     return {
       contestId,
+      contestStatus: ContestStatus.ACTIVE,
       currentWeekId: weekIds[0] ?? null,
       currentWeekLive: true,
       mode: 'STRAIGHT_UP',
@@ -973,6 +976,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   function survivorBoard(contestId: string, weekIds: string[], entries: Array<{ entryId: string; squad: { id: string; name: string }; position: number; displayPosition?: string; weeksSurvived: number; outInWeek1?: { team: string | null }; lifeLostInWeek1?: { team: string } }>): SurvivorLeaderboardModel {
     return {
       contestId,
+      contestStatus: ContestStatus.ACTIVE,
       rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       currentWeekId: weekIds.length === 0 ? null : slotOf(world, contestId, expectDefined(weekIds[0])),
       currentWeekLive: false,

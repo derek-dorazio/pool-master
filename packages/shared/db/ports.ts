@@ -43,6 +43,7 @@ import type {
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
+  ContestStatusSource,
   EnteredContest,
   OpenContestWindow,
   RunningContestShape,
@@ -1238,6 +1239,15 @@ export interface ContestRepository {
    * Don't use for: anything but answering a contest on its page (`findWithDrawById`).
    */
   findWithSportById(id: string): Promise<ContestWithSport | null>;
+  /**
+   * What the contest status check works out a contest's times from (#4095): its draw, and its covered
+   * slots' statuses and times in play order, which its lock is worked out from; null when there is
+   * none. One statement, joined. An open contest page asks it, about once a half minute near the lock.
+   * Don't use for: loading a contest (`findWithSportById`), its status or last change (`findRowById`), or
+   * whether it takes entries or picks (`findWithDrawById`).
+   * Returns: the contest's type, draw, squares Game and its covered slots' statuses and times; no event, no slot's name and no entry.
+   */
+  findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
    * The active teams of the contest's league with no entry in it that submitted an event (#3437),
    * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says

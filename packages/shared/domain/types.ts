@@ -379,6 +379,16 @@ export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus'
 export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
 
 /**
+ * What the contest status check works out and keeps a contest's times from (#4095): its draw, its
+ * covered slots' times and its squares Game. Its status and last change are its own row's
+ * (`ContestRow`), read for each request.
+ * Don't use for: showing a contest or one of its slots (`ContestWithSport`), or any other rule.
+ */
+export type ContestStatusSource = Pick<Contest, 'contestType' | 'sportEventIds' | 'drawnAt' | 'squaresGame'> & {
+  coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt'>[];
+};
+
+/**
  * What decides whether a contest takes entries now, and nothing more (#3978): its status, its
  * league's, its draw, its events, and what its window closes on, its covered slots' locks or a
  * squares grid's Game. Every deeper read holds it, so `ContestService.filterEntriesOpen` takes any.

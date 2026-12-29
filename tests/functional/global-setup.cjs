@@ -195,6 +195,8 @@ async function startDaemon(runId) {
       // #3114 — a board whose results moved is computed before it answers: the tests read a board
       // right after the write that changes it, so no earlier board is served while it computes.
       LEADERBOARD_CACHE_MAX_STALE_MS: process.env.LEADERBOARD_CACHE_MAX_STALE_MS || '0',
+      // #4095 — a contest's status check is not kept: the tests read it right after the write that changes it.
+      CONTEST_STATUS_CACHE_TTL_MS: process.env.CONTEST_STATUS_CACHE_TTL_MS || '0',
       // #847 — every suite calls from 127.0.0.1, so the per-address password reset limits
       // (5 and 10 a minute) would refuse the shared daemon's later suites. Their refusal is
       // covered in tests/unit/core-api/password-reset.test.ts.
