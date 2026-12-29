@@ -9,7 +9,7 @@
  *
  * The fill is the slot's start, a time of day (DATE_TIME), written by the slot's start writer with
  * an AdminOverride on the Season slot in the same unit of work; its locks follow as for any start
- * (`EventDerivations`, SLOTS_RESCHEDULED). The feed's first timed start replaces it and closes the
+ * (`EventDerivations.afterSlotStartEntered`). The feed's first timed start replaces it and closes the
  * override, flagged where it differs (`fedSlotStarts`); so does a placed Game's timed kickoff, the
  * slot's one source once it has one. A day only from either leaves the fill standing.
  *
@@ -39,7 +39,7 @@ import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type Admi
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { SportEventError } from './errors';
-import { EventWrite, type EventDerivations } from './event-derivations';
+import type { EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { slotLockWithStart } from './lock-time-service';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -78,7 +78,7 @@ export interface SeasonSlotStartServiceDeps {
   /** What follows the slot's dates moving (#3884): an event page shows its offer's slot's dates. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** What a new start moves in the slot's event (its locks, its tiebreaker games), in the write's unit of work (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite'>;
+  derivations: Pick<EventDerivations, 'afterSlotStartEntered'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -141,14 +141,14 @@ export class SeasonSlotStartService {
     await this.writeStart(target, value);
   }
 
-  /** The slot's start and end, and what they move in its event: a start no earlier than the end it keeps. */
+  /** The slot's start and end, and what they move, that slot's lock and the event's statuses: a start no earlier than the end it keeps. */
   private async writeStart(target: SeasonSlotStartTarget, start: StartWithPrecision | null): Promise<void> {
     const end = start === null || target.end === null || target.end.at.getTime() >= start.at.getTime() ? target.end : { at: start.at, precision: StartPrecision.DATE_TIME };
     // Each caller writes only a start that differs from the slot's: its dates moved (#3884).
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: [target.seasonSlotId] });
     await this.deps.seasons.writeSlotStart({ seasonSlotId: target.seasonSlotId, start, end, jobs: followUps.jobs });
     followUps.queued();
-    if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.SLOTS_RESCHEDULED]);
+    if (target.sportEventId !== null) await this.deps.derivations.afterSlotStartEntered({ sportEventId: target.sportEventId, seasonSlotId: target.seasonSlotId });
   }
 
   /** The slot, the entered start and the decision on it: refused by the one offer rule, then by the one decision of every admin entry. */

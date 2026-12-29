@@ -459,7 +459,7 @@ export function createSportEventServices(
   /** The feed's player field rows write (see createSportEventParticipantService). */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
   /** The event's derived facts, written in the unit of work of each write that moves them (#3111). */
-  derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>,
+  derivations: Pick<EventDerivations, 'afterWrite' | 'afterSlotStartEntered' | 'afterResults' | 'writeAndDerive'>,
   /** Whether this environment allows made-up test data (`allowsTestData`, #3282): a test slot is made only where it does. */
   allowsTestData: boolean,
   /**

@@ -285,3 +285,15 @@ describe('EventDerivations.afterAdminSlotSet', () => {
     expect(steps.some((step) => /^(rowLocks|locks|tiebreakers)\(/.test(step))).toBe(false);
   });
 });
+
+describe('EventDerivations.afterSlotStartEntered (#4124)', () => {
+  it('works out the entered slot\'s own lock and tiebreaker game and no other slot of the event, behind the event\'s row lock, then the statuses as any write does', async () => {
+    const { service, steps } = derivations();
+
+    await service.afterSlotStartEntered({ sportEventId: 'event-1', seasonSlotId: 'slot-1' });
+
+    expect(steps.slice(0, 3)).toEqual(['rowLocks(["event-1"])', 'slotLocks(event-1, slot-1)', 'slotTiebreaker(event-1, slot-1)']);
+    expect(steps.slice(3, 6)).toEqual(STATUSES);
+    expect(steps.some((step) => /^(dates|locks|tiebreakers)\(/.test(step))).toBe(false);
+  });
+});

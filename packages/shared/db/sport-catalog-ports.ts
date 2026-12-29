@@ -2743,12 +2743,20 @@ export interface SportLeagueSeasonRepository {
   /**
    * What one slot's lock and its Games' are worked out from: its event with that slot alone. A
    * slot's lock reads only its own Games, start and window, so the event's other slots are not
-   * needed. Null when the event does not play the slot. Called by: a test slot's start by hand
-   * (`LockTimeService.refreshHeldSlotLocks`), and what a root admin's entered start will do to the
-   * slot's lock (`SeasonSlotStartService`).
-   * Don't use for: a write that reaches the event's other slots (`findEventLocks`).
+   * needed. Null when the event does not play the slot. Called by: a root admin's move of one
+   * slot's start (`LockTimeService.refreshHeldSlotLocks`), what an entered start will do to the
+   * slot's lock (`SeasonSlotStartService`), and a root admin's lock on the slot (`LockTimeService`).
+   * Don't use for: a write that reaches the event's other slots (`findEventLocks`), or a lock on
+   * one Game (`findGameSlotLocks`).
    */
   findSlotLocks(sportEventId: string, seasonSlotId: string): Promise<EventLocks | null>;
+  /**
+   * The same for the slot this Game is played in, with all of that slot's Games: a Game's lock
+   * moves its slot's, which is the earliest of them. Null when the event has no such Game. Called
+   * by: a root admin's lock on one Game (`LockTimeService`).
+   * Don't use for: a slot the caller names (`findSlotLocks`).
+   */
+  findGameSlotLocks(sportEventId: string, gameId: string): Promise<EventLocks | null>;
   /**
    * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
    * change of its lock profile can move a lock of. One read.
@@ -2928,7 +2936,7 @@ export interface EventLockRule {
   profile: LockProfile;
 }
 
-/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077; `findSlotLocks` names one slot only). */
+/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077; `findSlotLocks` and `findGameSlotLocks` name one slot only). */
 export interface EventLocks extends EventLockRule {
   sportEventId: string;
   slots: readonly EventLockSlot[];
