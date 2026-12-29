@@ -734,6 +734,68 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    it('ContestEntrySlotStandingRepository.findOfContestInSlots answers the named slots\' standings best first, none of a slot not named, and nothing for a slot not settled or for no slot', async () => {
+      const w = world();
+      const league = await w.league();
+      const { contest } = await w.contest(league);
+      const squad = await w.squad(league);
+      const [a, b] = [await enter(w, contest, squad), await enter(w, contest, squad)];
+      const [first, second] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+      await w.slotStandings.upsertMany(contest.id, [first, second], [slotStanding(contest.id, a, 2, first), slotStanding(contest.id, b, 1, first), slotStanding(contest.id, a, 1, second)], []);
+      const { contest: unsettled } = await w.contest(league);
+
+      const rows = await w.slotStandings.findOfContestInSlots(contest.id, [first]);
+
+      expect(rows.map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.position])).toEqual([[b, first, 1], [a, first, 2]]);
+      expect((await w.slotStandings.findOfContestInSlots(contest.id, [first, second])).map((row) => row.contestEntryId).sort(byText)).toEqual([a, a, b].sort(byText));
+      expect(await w.slotStandings.findOfContestInSlots(unsettled.id, entrySlotIdsOf(unsettled).map((id) => expectDefined(id)))).toEqual([]);
+      expect(await w.slotStandings.findOfContestInSlots(contest.id, [])).toEqual([]);
+    });
+
+    describe('ContestEntrySlotStandingRepository.sumByEntryOfContest', () => {
+      it('answers each entry\'s named slots totalled in entry id order: scores and pick counts summed, the latest as-of time, and not a slot left unnamed or another contest\'s rows', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [a, b] = [await enter(w, contest, squad), await enter(w, contest, squad)];
+        const otherEntry = await enter(w, other, squad);
+        const [first, second] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        const otherSlot = expectDefined(entrySlotIdsOf(other)[0]);
+        const [early, late] = [new Date('2031-05-01T12:00:00.000Z'), new Date('2031-05-08T12:00:00.000Z')];
+        const scored = (slotId: string, entryId: string, facts: { totalScore: number | null; scoredPickCount: number; correctPickCount: number | null; asOf: Date | null }, contestId = contest.id) =>
+          ({ ...slotStanding(contestId, entryId, 1, slotId), ...facts });
+        await w.slotStandings.upsertMany(contest.id, [first, second], [
+          scored(first, a, { totalScore: 7, scoredPickCount: 10, correctPickCount: 7, asOf: late }),
+          scored(second, a, { totalScore: 5, scoredPickCount: 9, correctPickCount: 5, asOf: early }),
+          scored(first, b, { totalScore: 3, scoredPickCount: 4, correctPickCount: null, asOf: null }),
+        ], []);
+        await w.slotStandings.upsertMany(other.id, [otherSlot], [scored(otherSlot, otherEntry, { totalScore: 99, scoredPickCount: 1, correctPickCount: 1, asOf: late }, other.id)], []);
+
+        expect((await w.slotStandings.sumByEntryOfContest(contest.id, [second])).map((total) => [total.contestEntryId, total.totalScore])).toEqual([[a, 5]]);
+        expect(await w.slotStandings.sumByEntryOfContest(contest.id, [first, second, otherSlot])).toEqual([
+          { contestEntryId: a, totalScore: 12, scoredPickCount: 19, correctPickCount: 12, asOf: late },
+          { contestEntryId: b, totalScore: 3, scoredPickCount: 4, correctPickCount: null, asOf: null },
+        ].sort((left, right) => byText(left.contestEntryId, right.contestEntryId)));
+      });
+
+      it('answers null for an entry no settled slot scored, counts none of its picks correct where no slot counts any, and nothing for a contest with no settled slot or when no slot is named', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: unsettled } = await w.contest(league);
+        const squad = await w.squad(league);
+        const entry = await enter(w, contest, squad);
+        const slots = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        await w.slotStandings.upsertMany(contest.id, slots, slots.map((slotId) => slotStanding(contest.id, entry, null, slotId)), []);
+
+        expect(await w.slotStandings.sumByEntryOfContest(contest.id, [])).toEqual([]);
+        expect(await w.slotStandings.sumByEntryOfContest(contest.id, slots)).toEqual([{ contestEntryId: entry, totalScore: null, scoredPickCount: 0, correctPickCount: null, asOf: null }]);
+        expect(await w.slotStandings.sumByEntryOfContest(unsettled.id, entrySlotIdsOf(unsettled).map((id) => expectDefined(id)))).toEqual([]);
+      });
+    });
+
     describe('ContestEntrySlotStandingRepository.upsertMany', () => {
       it('[leaves-others] rewrites only the slots it is given, dropping an entry left out of one, and leaves the contest\'s other slot and another contest\'s standings as they were', async () => {
         const w = world();

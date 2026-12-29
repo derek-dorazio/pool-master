@@ -9,6 +9,7 @@ import type {
   BackgroundJobRepository,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
+  ContestEntrySlotTotal,
   ContestEntrySlotStandingWrite,
   ContestEntryStandingRepository,
   ContestEntryStandingResult,
@@ -150,6 +151,33 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return rows.map((row) => ({ ...toStandingResult(row), contestSeasonSlotId: row.contestSeasonSlotId }));
   }
 
+  async sumByEntryOfContest(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotTotal[]> {
+    if (contestSeasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.contestEntrySlotStanding.groupBy({
+      by: ['contestEntryId'],
+      where: { contestId, contestSeasonSlotId: { in: [...new Set(contestSeasonSlotIds)] } },
+      _sum: { totalScore: true, scoredPickCount: true, correctPickCount: true },
+      _max: { asOf: true },
+      orderBy: { contestEntryId: 'asc' },
+    });
+    return rows.map((row) => ({
+      contestEntryId: row.contestEntryId,
+      totalScore: row._sum.totalScore,
+      scoredPickCount: row._sum.scoredPickCount ?? 0,
+      correctPickCount: row._sum.correctPickCount,
+      asOf: row._max.asOf,
+    }));
+  }
+
+  async findOfContestInSlots(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]> {
+    if (contestSeasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.contestEntrySlotStanding.findMany({
+      where: { contestId, contestSeasonSlotId: { in: [...new Set(contestSeasonSlotIds)] } },
+      orderBy: [{ contestSeasonSlotId: 'asc' }, { position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
+    });
+    return rows.map((row) => ({ ...toStandingResult(row), contestSeasonSlotId: row.contestSeasonSlotId }));
+  }
+
   async findOfEntryInSlot(contestEntryId: string, contestSeasonSlotId: string): Promise<ContestEntrySlotStandingResult | null> {
     const row = await this.prisma.contestEntrySlotStanding.findUnique({ where: { contestEntryId_contestSeasonSlotId: { contestEntryId, contestSeasonSlotId } } });
     return row === null ? null : { ...toStandingResult(row), contestSeasonSlotId: row.contestSeasonSlotId };
@@ -180,7 +208,9 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
 
   async findSettledSurvivorWeeks(contestEntryIds: readonly string[]): Promise<EntrySettledSurvivorWeek[]> {
     if (contestEntryIds.length === 0) return [];
+    // One joined statement (#4098): the board reads every settled week's rows, once per settle.
     const rows = await this.prisma.contestEntrySlotSurvivorStanding.findMany({
+      relationLoadStrategy: 'join',
       where: { slotStanding: { contestEntryId: { in: [...new Set(contestEntryIds)] } } },
       select: { outcome: true, cause: true, slotStanding: { select: { contestEntryId: true, contestSeasonSlotId: true } } },
       orderBy: [{ slotStanding: { contestEntryId: 'asc' } }, { slotStanding: { contestSeasonSlotId: 'asc' } }],

@@ -650,6 +650,22 @@ export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
 }
 
 /**
+ * An entry's settled results over its contest's covered slots, totalled (#4098): the running total
+ * of a contest still being played, and the final total its last settle saves.
+ */
+export interface ContestEntrySlotTotal {
+  contestEntryId: string;
+  /** The entry's slot totals summed; null when no settled slot gave it a score. */
+  totalScore: number | null;
+  /** Its decided picks over the settled slots. */
+  scoredPickCount: number;
+  /** Its correct picks over the settled slots; null in a format whose picks are never right or wrong. */
+  correctPickCount: number | null;
+  /** The latest time any of its settled slots was scored as of; null when none says. */
+  asOf: Date | null;
+}
+
+/**
  * An entry's settled roster picks in one event (#3970): every pick it holds there, each with its
  * result. `pool` says which table the pick ids are of (`rosterPickPoolOf`), and so where the
  * results are kept.
@@ -704,6 +720,26 @@ export interface ContestEntrySlotStandingRepository {
    * Don't use for: one contest (`findByContest`).
    */
   findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
+  /**
+   * Each entry's saved results in the named covered slots of the contest totalled (#4098), one row
+   * an entry that has one, in entry id order: the running total of a contest over several slots, and
+   * what its final settle ranks. The caller names the slots it takes as settled, from the contest it
+   * read, so a slot is in the total exactly when the caller does not score it live. A grouped sum in
+   * one statement over the slot standings alone: no pick, game or prediction is read, however many
+   * slots are named; none named reads nothing.
+   * Don't use for: a finished contest's standings (`ContestEntryStandingRepository.findByContest`,
+   * the saved final row); one slot's places (`findByContest`); a contest covering one slot, whose
+   * total is that slot's standing with its own places.
+   */
+  sumByEntryOfContest(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotTotal[]>;
+  /**
+   * The standings of the named covered slots of the contest, by slot, best first within each
+   * (#4098): the settled weeks a read names, in one statement. No other slot's row is read, however
+   * many have settled; no slot named reads nothing.
+   * Don't use for: every slot of the contest (`findByContest`); the contest's running total
+   * (`sumByEntryOfContest`); one entry's place in a slot (`findOfEntryInSlot`).
+   */
+  findOfContestInSlots(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
   /**
    * One entry's settled result in one covered slot (#4096), for the slot its opened leaderboard row
    * shows. Null when the slot has not settled, or its settle ranked the entry nowhere.
