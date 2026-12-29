@@ -3,14 +3,30 @@
  * second-chance bracket's first round is a later one, still named for where it falls), and
  * within a round by region in the order the bracket lists them. The later rounds, where the
  * regions meet (a Final Four, a Super Bowl), carry no region, so they read as one group after the
- * regional rounds. Everything here is derived from the game-pick read; nothing is stored.
+ * regional rounds. Everything here is derived from the entry's games as the API sends them; nothing is stored.
  */
 import { PickOutcome } from '@poolmaster/contract';
 import { enumLabel, roundLabels, displayString } from '@poolmaster/contract/display-strings';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { PickEmGame } from './pick-em-week';
 
-export type BracketGame = PickEmGame;
+/** A team as a bracket line shows it. */
+type BracketGameTeam = Pick<NonNullable<PickEmGame['sides'][number]['team']>, 'sportEventParticipantId' | 'name' | 'seedNumber'>;
+
+/**
+ * A bracket game as it is drawn: an entry's from the pick sheet's read, or one opened from the
+ * leaderboard (`getContestEntryStanding`), which has no lock since nothing is picked there.
+ */
+export type BracketGame = Pick<PickEmGame, 'sportEventRoundMatchId' | 'roundNumber' | 'matchNumber' | 'slot' | 'isFinal' | 'seedGroupId' | 'seedGroupName' | 'status'> & {
+  pick: Pick<NonNullable<PickEmGame['pick']>, 'sportEventParticipantId' | 'fedSeasonSeatId' | 'outcome' | 'points'> | null;
+  sides: Array<{
+    team: BracketGameTeam | null;
+    predictedTeam: BracketGameTeam | null;
+    predictedFedSeat: { seasonSeatId: string; seedNumber: number | null; candidates: Array<{ name: string }> } | null;
+  }>;
+  /** Whether the pick sheet still takes a pick of the game; absent where nothing is picked. */
+  locked?: boolean;
+};
 type BracketSide = BracketGame['sides'][number];
 type BracketPick = NonNullable<BracketGame['pick']>;
 

@@ -11,7 +11,7 @@ const shown = (scored: Partial<ScoredPick>, who: Partial<PickedParticipant> = {}
 describe('a pick of an opened lineup row', () => {
   it('shows a runner\'s points with its finish, unofficial and with no place until a result is in', () => {
     const race = { points: 5, pointsText: '5' };
-    expect(shown({ race }, { race: { finishPosition: 1, resultStatus: GameSideStatus.FINISHED, isOfficial: true} })).toMatchObject({ totalText: '5', race: { finishPosition: 1, resultStatus: GameSideStatus.FINISHED, isOfficial: true }, golf: null, knockout: null, composite: null });
+    expect(shown({ race }, { race: { finishPosition: 1, startPosition: 3, resultStatus: GameSideStatus.FINISHED, isOfficial: true} })).toMatchObject({ totalText: '5', race: { finishPosition: 1, resultStatus: GameSideStatus.FINISHED, isOfficial: true }, golf: null, knockout: null, composite: null });
     expect(shown({ race }).race).toEqual({ finishPosition: null, resultStatus: null, isOfficial: false });
   });
 

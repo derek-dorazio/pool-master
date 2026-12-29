@@ -28,7 +28,7 @@ describe('an entry\'s bracket sheet', () => {
     const fed: BracketGames = { ...bracket, fedSeats: [{ seasonSeatId: 'seat-8', sportEventRoundMatchId: 'm1', sideNumber: AWAY_SIDE, seed: 8, seedGroupId: null, candidateParticipantIds: ['p-T8', 'p-T7', 'p-unknown'] }] };
     const sheet = bracketSheetOf(fed, [{ ...bracketSeatPick(1, 'seat-8'), ...pending }]);
 
-    expect(sheet[0]?.sides.map((side) => [side.sideNumber, side.predictedFedSeat])).toEqual([[AWAY_SIDE, { seasonSeatId: 'seat-8', seedNumber: 8, candidateNames: ['Team T8', 'Team T7'] }], [HOME_SIDE, null]]);
+    expect(sheet[0]?.sides.map((side) => [side.sideNumber, side.predictedFedSeat])).toEqual([[AWAY_SIDE, { seasonSeatId: 'seat-8', seedNumber: 8, candidates: [{ name: 'Team T8' }, { name: 'Team T7' }] }], [HOME_SIDE, null]]);
     expect(sheet[0]?.pick?.fedSeasonSeatId).toBe('seat-8');
   });
 });

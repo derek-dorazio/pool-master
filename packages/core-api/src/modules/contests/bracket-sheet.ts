@@ -26,7 +26,7 @@ export interface BracketSheetSide {
   team: BracketTeam | null;
   predictedTeam: BracketTeam | null;
   /** The play-in-fed seat the picks put there, with the teams that may come through it; null on every other side. */
-  predictedFedSeat: { seasonSeatId: string; seedNumber: number | null; candidateNames: string[] } | null;
+  predictedFedSeat: { seasonSeatId: string; seedNumber: number | null; candidates: Array<{ name: string }> } | null;
 }
 
 /** One game of the sheet. */
@@ -62,7 +62,7 @@ export function bracketSheetOf(bracket: BracketGames, picks: readonly ShownBrack
           predictedFedSeat: fedSeat === undefined ? null : {
             seasonSeatId: fedSeat.seasonSeatId,
             seedNumber: fedSeat.seed,
-            candidateNames: fedSeat.candidateParticipantIds.flatMap((participantId) => nameOfParticipant.get(participantId) ?? []),
+            candidates: fedSeat.candidateParticipantIds.flatMap((participantId) => { const name = nameOfParticipant.get(participantId); return name === undefined ? [] : [{ name }]; }),
           },
         };
       }),

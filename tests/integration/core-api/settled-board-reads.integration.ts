@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
 } from '@poolmaster/shared/domain';
-import { ContestEntryStandingDetailDtoSchema, GamePicksResponseSchema } from '@poolmaster/shared/dto';
+import { type ContestEntryStandingDetailDto, GamePicksResponseSchema } from '@poolmaster/shared/dto';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -94,7 +94,7 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
       method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entries[entryNumber - 1]).id}?contestSeasonSlotId=${contestSeasonSlotId}`, headers: commissioner.headers,
     });
     expect(response.statusCode).toBe(200);
-    return ContestEntryStandingDetailDtoSchema.parse(response.json());
+    return response.json<ContestEntryStandingDetailDto>();
   };
   /** Expects the statements to read this entry's rows and no other's. */
   const expectOneEntryRead = async (statements: readonly RecordedStatement[], entryNumber: number) => {

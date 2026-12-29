@@ -45,7 +45,7 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
   }).describe('A survivor contest.'),
 ]).describe('What only the contest\'s type of leaderboard shows of an entry, by `kind`.');
 
-export const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
+const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
   id: z.string().describe('The entry\'s id.'),
   name: z.string().describe('The entry\'s name, as its team gave it.'),
   squad: namedRef('The team that made the entry.'),
@@ -67,7 +67,6 @@ export const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryS
   leavesOut: 'picks, results or places in one covered slot',
   detail: 'ContestEntryStandingDetailDto',
 });
-export type ContestEntryStandingSummaryDto = z.infer<typeof ContestEntryStandingSummaryDtoSchema>;
 
 // --- A lineup's picks in the shown slot ---
 
@@ -198,7 +197,7 @@ const BracketStandingGameDtoSchema = z.object({
     predictedFedSeat: z.object({
       seasonSeatId: z.uuid(),
       seedNumber: z.number().int().nullable(),
-      candidateNames: z.array(z.string()).describe('The teams that may come through the play-in: "Howard / Wagner".'),
+      candidates: z.array(z.object({ name: z.string() })).describe('The teams that may come through the play-in: "Howard / Wagner".'),
     }).nullable().describe('The play-in-fed seat the entry\'s picks put on this side; null on every other side.'),
   })).describe('The game\'s two sides, side 1 then side 2.'),
   pick: z.object({
@@ -220,7 +219,8 @@ const PicksByTypeDtoSchema = z.discriminatedUnion('kind', [RosterPicksDtoSchema,
   .describe('The entry\'s picks in the shown slot, as the viewer may see them, by the same `kind` as `standing`.');
 export type ContestEntryStandingPicksDto = z.infer<typeof PicksByTypeDtoSchema>;
 
-export const ContestEntryStandingDetailDtoSchema = detailSchema('ContestEntryStandingDetailDto', ContestEntryStandingSummaryDtoSchema, {
+/** Builds and registers the Detail's schema, which the route names by its registered name. */
+const registerContestEntryStandingDetail = () => detailSchema('ContestEntryStandingDetailDto', ContestEntryStandingSummaryDtoSchema, {
   contestSeasonSlotId: z.string().describe('The covered slot shown: the one asked for.'),
   slotResult: z.object({
     displayPosition: z.string().nullable().describe('The entry\'s place in the shown slot alone, "T2" when shared; null while it has none.'),
@@ -231,12 +231,13 @@ export const ContestEntryStandingDetailDtoSchema = detailSchema('ContestEntrySta
   adds: 'the entry\'s place, total and scored picks in one covered slot, with the names they show',
   returnedBy: ['getContestEntryStanding'],
 });
-export type ContestEntryStandingDetailDto = z.infer<typeof ContestEntryStandingDetailDtoSchema>;
+export type ContestEntryStandingDetailDto = z.infer<ReturnType<typeof registerContestEntryStandingDetail>>;
 
 /** `contestSeasonSlotId` chooses which slot's picks are answered, never what the answer holds. */
-export const ContestEntryStandingQuerySchema = z.object({
+const ContestEntryStandingQuerySchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The contest\'s covered slot whose picks are shown: the one the leaderboard on screen shows.'),
 }).describe('Which covered slot of the contest an entry\'s standing is opened on.');
 export type ContestEntryStandingQuery = z.infer<typeof ContestEntryStandingQuerySchema>;
 
+registerContestEntryStandingDetail();
 registerSchema('ContestEntryStandingQuery', ContestEntryStandingQuerySchema);

@@ -24,7 +24,6 @@ import {
   ContestConfigTemplateListResponseSchema,
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
-  ContestEntryStandingDetailDtoSchema,
   ContestExpansionResponseSchema,
   ContestFinishedYearsResponseSchema,
   ContestLeaderboardResponseSchema,
@@ -44,7 +43,7 @@ import {
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
-import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceListResponse, ContestEntryStandingDetailDto, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
@@ -1374,6 +1373,12 @@ describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
 });
 
 describe("One entry's opened leaderboard row (#4096)", () => {
+  /** The opened row a 200 answers. */
+  const openedRow = (response: Parameters<typeof okBody>[0]) => {
+    expect(response.statusCode).toBe(200);
+    return response.json<ContestEntryStandingDetailDto>();
+  };
+
   /** The contest's covered slots, first to last. */
   const slotsOf = async (contestId: string) => expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(contestId)).coveredSlots.map((slot) => slot.contestSeasonSlotId);
 
@@ -1384,7 +1389,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     const entryId = expectDefined(entries[0]).id;
     const slotId = expectDefined((await slotsOf(contest.id)).at(slotIndex));
     const { result, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/leaderboard/entries/${entryId}?contestSeasonSlotId=${slotId}`, commissioner));
-    return { board, entryId, slotId, detail: okBody(result, ContestEntryStandingDetailDtoSchema), statements };
+    return { board, entryId, slotId, detail: openedRow(result), statements };
   }
 
   const KINDS = [
@@ -1408,6 +1413,25 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     expect(beyond.filter((statement) => !statementParams(statement).includes(twenty.slotId))).toEqual([]);
     const boardRow = expectDefined(twenty.board.entries.find((entry) => entry.entryId === twenty.entryId));
     expect([twenty.detail.id, twenty.detail.position, twenty.detail.tied, twenty.detail.displayPosition]).toEqual([twenty.entryId, boardRow.position, boardRow.tied, boardRow.displayPosition]);
+  });
+
+  it.each([
+    ["pick'em entry in a settled week", (games: number) => seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 2, games })],
+    ['team lineup in a live week', (games: number) => seedTeamRosterContest({ games })],
+  ] as const)('GET the row of a %s: the same statements for a week of 2 games as for one of 20', async (_kind, seedContest) => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/leaderboard/entries/{entryId}',
+      seed: async (games) => {
+        const { contest, commissioner } = await seedContest(games);
+        const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: contest.id } });
+        return { contest, commissioner, entry, slotId: expectDefined((await slotsOf(contest.id))[0]) };
+      },
+      call: ({ contest, commissioner, entry, slotId }) => get(`/api/v1/contests/${contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${slotId}`, commissioner),
+      rowsShown: (response) => {
+        const { picks } = openedRow(response);
+        return picks.kind === 'PICK_EM' || picks.kind === 'ROSTER' ? picks.picks.length : 0;
+      },
+    });
   });
 
   it("shows a lineup's picks in a live event with the names, scores and tiers its board has, and the entry's total there beside the contest's", async () => {
@@ -1449,7 +1473,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     const own = await getApp().inject({ method: 'GET', url, headers: authHeaders(ownerId, `test-${ownerId}@integration.test`) });
 
     const picksOf = (response: Parameters<typeof okBody>[0]) => {
-      const { picks } = okBody(response, ContestEntryStandingDetailDtoSchema);
+      const { picks } = openedRow(response);
       if (picks.kind !== 'PICK_EM') throw new Error("expected a pick'em week");
       return picks.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome]);
     };

@@ -124,7 +124,7 @@ export type SurvivorPicks = PicksOf<typeof LeaderboardKind.SURVIVOR>;
 export type LineupTotals = { lineupValue: LineupValue | null; spend: RosterPicks['spend'] };
 
 /** A pick'em game as its board shows it. */
-export function toPickEmBoardGame(game: PickEmBoardGameRow): PickEmBoardGameDto {
+function toPickEmBoardGame(game: PickEmBoardGameRow): PickEmBoardGameDto {
   return {
     ...game,
     kickoff: game.kickoff.toISOString(),

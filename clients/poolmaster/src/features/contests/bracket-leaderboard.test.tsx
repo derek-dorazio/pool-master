@@ -8,8 +8,6 @@ import {
   bracketContestFixture,
   bracketLeaderboardFixture,
   bracketLeagueContextFixture,
-  filledBracketGames,
-  gamePicksFixture,
 } from './test/bracket-fixtures';
 
 const {
@@ -71,9 +69,9 @@ vi.mock('@/lib/logger', () => ({
   getLogger: () => mockLogger,
 }));
 
-function EntryDestination() {
+function Destination({ testId }: { testId: string }) {
   const { entryId } = useParams<{ entryId: string }>();
-  return <div data-testid="entry-destination">{entryId}</div>;
+  return <div data-testid={testId}>{entryId}</div>;
 }
 
 /** The page's address and how it last moved, so a test can tell a replace from a push. */
@@ -89,7 +87,8 @@ function renderLeaderboard(search = '') {
       <MemoryRouter initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1/leaderboard', search }]}>
         <Routes>
           <Route element={<><ContestLeaderboardPage /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId/leaderboard" />
-          <Route element={<EntryDestination />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
+          <Route element={<><Destination testId="bracket-destination" /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId/leaderboard/:entryId" />
+          <Route element={<Destination testId="entry-destination" />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -120,7 +119,7 @@ describe('Bracket contest leaderboard', () => {
     expect(leader).toHaveTextContent('Chalk All The Way');
     expect(leader).not.toHaveTextContent('Derek’s Great Golf Guys');
     expect(within(leader).getByRole('button', { name: 'About Chalk All The Way' })).toBeInTheDocument();
-    expect(within(leader).getByRole('button', { name: 'View bracket: Chalk All The Way' })).toHaveAttribute('title', 'View bracket');
+    expect(within(leader).getByRole('link', { name: 'View bracket: Chalk All The Way' })).toHaveAttribute('title', 'View bracket');
     expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveTextContent('1Duke');
     expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveAttribute('data-mark', 'none');
     expect(within(leader).getByTestId('bracket-leaderboard-points-entry-2')).toHaveTextContent('12');
@@ -161,53 +160,28 @@ describe('Bracket contest leaderboard', () => {
     expect(name).toHaveAttribute('title', 'Chalk All The Way');
   });
 
-  it('opens an entry\'s whole bracket read-only in a dialog from its bracket icon, titled with the entry and its standing, and closes it from Close', async () => {
+  it('opens an entry\'s bracket on its own page from its bracket icon, reading no picks on the board', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
-    getGamePicksMock.mockResolvedValue({
-      data: gamePicksFixture({ entryId: 'entry-2', entryName: 'Chalk All The Way', ownEntry: false, status: 'SUBMITTED', tiebreakerValue: 141, games: filledBracketGames().map((game) => ({ ...game, locked: true, revealed: true })) }),
-    });
     renderLeaderboard();
 
     await screen.findByText('Yours');
-    fireEvent.click(screen.getByTestId('bracket-leaderboard-open-entry-2'));
+    fireEvent.click(screen.getByRole('link', { name: 'View bracket: Chalk All The Way' }));
 
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
-    expect(within(dialog).queryByText('Yours')).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId('bracket-dialog-standing')).toHaveTextContent('1st · 12 pts · 5 right · 20 max · Champion: Duke');
-    expect(await within(dialog).findByTestId('bracket-board')).toBeInTheDocument();
-    expect(getGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-2', contestSeasonSlotId: 'contest-slot-event-1' } });
-    expect(within(dialog).queryByRole('button', { pressed: false })).not.toBeInTheDocument();
-
-    // Radix tabs switch on the press, as a tap does.
-    fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'National Championship' }));
-    expect(within(dialog).getByTestId('bracket-champion')).toHaveTextContent('Duke');
-    expect(within(dialog).getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('bracket-destination')).toHaveTextContent('entry-2');
+    expect(getGamePicksMock).not.toHaveBeenCalled();
   });
 
-  it('opens the bracket of the entry a link names (?entry=) in its dialog, and drops ?entry= by replace when it closes', async () => {
+  it('goes on to the bracket page of the entry a link names (?entry=), by replace, so Back leaves the contest', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
-    getGamePicksMock.mockResolvedValue({
-      data: gamePicksFixture({ entryId: 'entry-2', entryName: 'Chalk All The Way', ownEntry: false, status: 'SUBMITTED', games: filledBracketGames().map((game) => ({ ...game, locked: true, revealed: true })) }),
-    });
     renderLeaderboard('?entry=entry-2');
 
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
-    expect(screen.getByTestId('bracket-leaderboard-row-entry-2')).toHaveAttribute('aria-current', 'true');
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('bracket-destination')).toHaveTextContent('entry-2');
     expect(screen.getByTestId('address')).toHaveTextContent(/^\|REPLACE$/);
   });
 
-  it('asks the API for the viewer\'s entries with My entries on, shows the rows it answers, and opens no dialog for a linked entry they leave out', async () => {
+  it('asks the API for the viewer\'s entries with My entries on, shows the rows it answers, and stays on the board for a linked entry they leave out', async () => {
     primeMocks();
     const board = bracketLeaderboardFixture();
     // The API's answer to My entries (#3173): the viewer's entry-1 alone; its narrowing has its own tests.
@@ -220,47 +194,7 @@ describe('Bracket contest leaderboard', () => {
     expect(await screen.findByTestId('bracket-leaderboard-row-entry-1')).toBeInTheDocument();
     expect(screen.queryByTestId('bracket-leaderboard-row-entry-2')).not.toBeInTheDocument();
     expect(JSON.stringify(getBracketLeaderboardMock.mock.calls)).toContain('"mine":"true"');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(getGamePicksMock).not.toHaveBeenCalled();
-  });
-
-  it('marks the viewer\'s own bracket as theirs in the dialog\'s title, with its champion as their champion', async () => {
-    primeMocks();
-    getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
-    getGamePicksMock.mockResolvedValue({ data: gamePicksFixture({ status: 'SUBMITTED', games: filledBracketGames().map((game) => ({ ...game, locked: true, revealed: true })) }) });
-    renderLeaderboard();
-
-    await screen.findByText('Yours');
-    fireEvent.click(screen.getByTestId('bracket-leaderboard-open-entry-1'));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: /Derek’s Bracket/ })).toHaveTextContent('Yours');
-    expect(within(dialog).getByTestId('bracket-dialog-standing')).toHaveTextContent('2nd · 8 pts · 4 right · 16 max · Champion: Houston');
-  });
-
-  it('says so in the dialog when the bracket cannot be read, with a retry', async () => {
-    primeMocks();
-    getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
-    getGamePicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'Boom.' } }, status: 500 });
-    renderLeaderboard();
-
-    await screen.findByText('Yours');
-    fireEvent.click(screen.getByTestId('bracket-leaderboard-open-entry-2'));
-
-    expect(await screen.findByTestId('bracket-dialog-error')).toBeInTheDocument();
-  });
-
-  it('asks for no picks and keeps the dialog loading when the contest names no entry slot for the board\'s event', async () => {
-    primeMocks();
-    const contest = bracketContestFixture({ status: 'ACTIVE' });
-    getContestMock.mockResolvedValue({ data: { contest: { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, sportEventId: null })) } } });
-    getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
-    renderLeaderboard();
-
-    await screen.findByText('Yours');
-    fireEvent.click(screen.getByTestId('bracket-leaderboard-open-entry-2'));
-
-    expect(await screen.findByTestId('bracket-dialog-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('bracket-destination')).not.toBeInTheDocument();
     expect(getGamePicksMock).not.toHaveBeenCalled();
   });
 

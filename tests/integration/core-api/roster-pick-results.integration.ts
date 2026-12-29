@@ -10,7 +10,7 @@ import { expect } from '@jest/globals';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestEntryStatus, ContestStatus, ContestType, RosterPickResult, SeasonSlotStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import { ContestEntryStandingDetailDtoSchema } from '@poolmaster/shared/dto';
+import type { ContestEntryStandingDetailDto } from '@poolmaster/shared/dto';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { moveEventStart } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -255,7 +255,7 @@ describe('one entry\'s opened row on a settled event\'s roster board (#4096)', (
         method: 'GET', url: `/api/v1/contests/${roster.contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${slotId}`, headers: authHeaders(roster.viewerId, `test-${roster.viewerId}@integration.test`),
       });
       expect(response.statusCode).toBe(200);
-      const row = ContestEntryStandingDetailDtoSchema.parse(response.json());
+      const row = response.json<ContestEntryStandingDetailDto>();
       if (row.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
       const picks = [...row.picks.picks].sort((left, right) => golferOf(left.sportEventParticipantId) - golferOf(right.sportEventParticipantId));
       return { place: [row.displayPosition, row.tied, row.totalText], slotResult: row.slotResult, picks: picks.map((pick) => [pick.isDropped, pick.totalText]) };
