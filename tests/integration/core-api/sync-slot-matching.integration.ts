@@ -4,7 +4,7 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { holdContestLocks, waitsBehind } from '../contest-lock';
-import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
+import { linkUndatedSyncedSlot, testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
@@ -494,6 +494,22 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       expect(both.result).toHaveLength(2);
       expect(both.statements.length).toBe(statements.length);
       await expect(seasons.findEventLocks([randomUUID()])).resolves.toEqual([]);
+    });
+
+    it('PrismaSportLeagueSeasonRepository.findSlotLocks answers one slot\'s lock facts as the event\'s read does, without the event\'s other slots, and null for a slot the event does not play', async () => {
+      const { slotId, sportEventId } = await weekWithGame('2027-10-07T00:15:00Z');
+      const other = await weekWithGame('2027-10-14T00:15:00Z');
+      const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { id: true, sportLeagueSeasonId: true } });
+      await linkUndatedSyncedSlot(getPrisma(), event);
+      const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+      const found = await seasons.findSlotLocks(sportEventId, slotId);
+
+      const [whole] = await seasons.findEventLocks([sportEventId]);
+      expect(whole.slots).toHaveLength(2);
+      expect(found).toEqual({ ...whole, slots: whole.slots.filter((slot) => slot.seasonSlotId === slotId) });
+      expect(found?.slots[0]?.games).toHaveLength(1);
+      await expect(seasons.findSlotLocks(sportEventId, other.slotId)).resolves.toBeNull();
     });
 
     it('[late-data] locks a series slot at its earliest Game still to be played: each Game follows its own kickoff, and a Game cancelled before its lock hands the slot to the next one', async () => {

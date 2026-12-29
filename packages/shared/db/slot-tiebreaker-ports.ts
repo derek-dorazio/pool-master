@@ -93,13 +93,22 @@ export interface SlotTiebreakerRepository {
    * slot. A fixed number of statements however many events (#3117). For the rule, which weighs each
    * Game's round and the slot's poll.
    * Don't use for: a root admin's choice in one slot (`findChoice`) or every slot's Games as
-   * they stand (`findChoicesByEvent`), or which Game each slot names now (`findTiebreakerGameIds`).
+   * they stand (`findChoicesByEvent`), which Game each slot names now (`findTiebreakerGameIds`), or
+   * the rule over one slot alone (`findRuleSlot`).
    */
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
   /**
+   * One slot of the event with its Games, each Game's round and the slot's poll: what the rule
+   * weighs when only that slot moved. Null when the event does not cover it. Called by: a test
+   * slot's start by hand (`SlotTiebreakerService.refreshHeldSlot`).
+   * Don't use for: a write that reaches the event's other slots (`findBySportEvents`), or a root
+   * admin's choice (`findChoice`).
+   */
+  findRuleSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerState | null>;
+  /**
    * One slot of the event with its Games: what a root admin's choice of its tiebreaker game is
    * decided on and answers with. Null when the event does not cover it.
-   * Don't use for: the rule (`findBySportEvents`), every slot of the event (`findChoicesByEvent`), or
+   * Don't use for: the rule (`findBySportEvents`, `findRuleSlot`), every slot of the event (`findChoicesByEvent`), or
    * the game the slot holds now (`findTiebreakerGame`).
    */
   findChoice(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerChoice | null>;

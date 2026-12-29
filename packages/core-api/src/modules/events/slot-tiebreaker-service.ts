@@ -124,10 +124,27 @@ export class SlotTiebreakerService {
    * `refresh` for a caller that already holds the events' row locks in its unit of work: the event
    * derivation, which takes them once for every step that needs them (#3080), and records the
    * changed events' results itself (`recordsResults` false, #3113).
+   * Don't use for: a change to one slot's own Games (`refreshHeldSlot`).
    */
   async refreshHeld(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
+    return this.applyRule(await this.deps.slots.findBySportEvents(sportEventIds), recordsResults);
+  }
+
+  /**
+   * Runs the rule for one slot of an event, once that slot's own Games moved: a test slot a root
+   * admin started by hand (`EventDerivations.afterAdminSlotSet`). The rule weighs only the slot's
+   * own Games, poll and lock, so the event's other slots are neither read nor written. The caller
+   * holds the event's row lock and records the event's results itself (#3113).
+   * Don't use for: a write that reaches several slots of the event (`refreshHeld`).
+   */
+  async refreshHeldSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerRefresh> {
+    const slot = await this.deps.slots.findRuleSlot(sportEventId, seasonSlotId);
+    return this.applyRule(slot === null ? [] : [slot], false);
+  }
+
+  /** The rule over the slots as read: writes the games that change, logs them and raises the findings of those replaced. */
+  private async applyRule(slots: readonly SlotTiebreakerState[], recordsResults: boolean): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
-    const slots = await this.deps.slots.findBySportEvents(sportEventIds);
     const writes: RuleWrite[] = [];
     for (const slot of slots) {
       const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;

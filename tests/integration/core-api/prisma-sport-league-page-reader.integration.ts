@@ -6,16 +6,17 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestType, eventDatesFromSlots, ParticipantType, ProviderSyncKind, ProviderSyncRunStatus, ReleaseCheckKey, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot, withCurrentSeason } from '../../support/event-edition';
-import { deleteTestSportLeagues } from '../../support/test-slots';
+import { deleteTestSportLeagues, linkTestSlot } from '../../support/test-slots';
 import { copyContestSetups } from '../../support/contest-setups';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 
@@ -127,6 +128,39 @@ describe('PrismaSportLeaguePageReader.readEventFacts', () => {
     expect(facts?.fieldSizes.has(later.id)).toBe(false);
     expect(facts?.latestRunsByEvent.get(earlier.id)?.map((latest) => latest.id)).toEqual([latestScores.id]);
     expect(facts?.latestRunsByEvent.has(later.id)).toBe(false);
+  });
+
+  it('answers the syncs each event takes and its release check: every kind its league syncs for a synced event, none for a test event made by hand, and a held draft\'s failed checks', async () => {
+    const prisma = getPrisma();
+    const league = await sportLeague({ synced: true });
+    const syncedEvent = await event(league.id, at('2026-05-01T00:00:00Z'));
+    const testEvent = await event(league.id, at('2026-05-02T00:00:00Z'));
+    await linkTestSlot(prisma, testEvent);
+    await prisma.sportEvent.update({ where: { id: syncedEvent.id }, data: { autoReleaseCheckedAt: at('2026-04-20T00:00:00Z'), autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, autoReleaseFailedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] } });
+    const leagueKinds = (await prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId: league.id }, select: { syncKind: true } })).map((row) => row.syncKind).sort();
+
+    const facts = await reader().readEventFacts(league.id);
+
+    expect(leagueKinds).toContain(ProviderSyncKind.EVENTS);
+    expect(facts?.events.map((row) => ({ id: row.id, isTestData: row.isTestData, kinds: row.kindSyncProviders.map((each) => each.syncKind).sort(), lastReleaseCheck: row.lastReleaseCheck }))).toEqual([
+      { id: syncedEvent.id, isTestData: false, kinds: leagueKinds, lastReleaseCheck: { checkedAt: at('2026-04-20T00:00:00Z'), outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] } },
+      { id: testEvent.id, isTestData: true, kinds: [], lastReleaseCheck: null },
+    ]);
+    // The Event page's read answers each event alike.
+    for (const row of facts?.events ?? []) expect((await reader().readEventPageFacts(row.id))?.event).toEqual(row);
+  });
+
+  it('the events grid reads the league\'s sync providers once however many events the league has', async () => {
+    const league = await sportLeague({ synced: true });
+    const syncProviderReads = async () => {
+      const { result, statements } = await recordStatements(() => reader().readEventFacts(league.id));
+      return { events: result?.events.length, reads: statements.filter(({ sql }) => sql.includes('"sport_league_sync_providers"')).length };
+    };
+    await event(league.id, at('2026-05-01T00:00:00Z'));
+    const one = await syncProviderReads();
+    for (const day of ['02', '03', '04']) await event(league.id, at(`2026-05-${day}T00:00:00Z`));
+
+    expect([one, await syncProviderReads()]).toEqual([{ events: 1, reads: 1 }, { events: 4, reads: 1 }]);
   });
 });
 

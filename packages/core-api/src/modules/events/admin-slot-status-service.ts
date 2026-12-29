@@ -11,7 +11,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, SeasonSlotStatusState, ScopeLocks, SlotStatusRepository, SlotStatusState, SportEventRepository, SportEventPlay } from '@poolmaster/shared/db';
+import type { ContestRepository, EventSlotState, SeasonSlotStatusState, ScopeLocks, SlotStatusRepository, SportEventRepository, SportEventPlay } from '@poolmaster/shared/db';
 import {
   AdminOverrideLockScope,
   adminSlotStatusMoves,
@@ -41,7 +41,7 @@ import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championshi
 export interface AdminSlotStatusServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  slots: Pick<SlotStatusRepository, 'findBySportEvents' | 'findSeasonSlot' | 'moveStatus'>;
+  slots: Pick<SlotStatusRepository, 'findEventSlots' | 'findMatchStatuses' | 'findSeasonSlot' | 'moveStatus'>;
   sportEvents: Pick<SportEventRepository, 'findPlay'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** The contests a slot's move reaches, counted for its consequence (#3300). */
@@ -64,15 +64,15 @@ export interface SlotStatusSetResult extends StatusRefreshResult {
 /** One slot of an event as a root admin's move reads it: the event, its slots as they stand, and the slot. */
 interface EventSlot {
   event: SportEventPlay;
-  slots: readonly SlotStatusState[];
-  slot: SlotStatusState;
+  slots: readonly EventSlotState[];
+  slot: EventSlotState;
 }
 
 /**
  * Whether a root admin's move of the slot is its start (#3078): a test slot still to start has no
  * feed, so starting it, or completing it before it started, moves its posted start to now.
  */
-function startsTestSlotNow(slot: SlotStatusState, toStatus: AdminSlotStatusTarget): boolean {
+function startsTestSlotNow(slot: EventSlotState, toStatus: AdminSlotStatusTarget): boolean {
   return slot.isTestData && slot.status === SeasonSlotStatus.SCHEDULED
     && (toStatus === SeasonSlotStatus.IN_PROGRESS || toStatus === SeasonSlotStatus.COMPLETED);
 }
@@ -141,8 +141,8 @@ export class AdminSlotStatusService {
       { action: 'events.slotStatus.setByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.status, to: toStatus } },
       'A root admin set a slot\'s status',
     );
-    // What the move moves, through the one derivation (#3389): a test slot started now is a
-    // reschedule (its locks and tiebreaker games), the slot stays as set, the event follows its
+    // What the move moves, through the one derivation (#3389): a test slot started now has its own
+    // locks and tiebreaker game worked out again, the slot stays as set, the event follows its
     // slots as the admin's move, and the slot's competition follows it.
     await this.deps.derivations.afterAdminSlotSet(
       { sportEventId, seasonSlotId, slots: slots.map((each) => (each.seasonSlotId === seasonSlotId ? { ...each, status: toStatus } : each)) },
@@ -264,13 +264,13 @@ export class AdminSlotStatusService {
     });
   }
 
-  /** The event, its slots and the one named, as a root admin's move reads them. */
+  /** The event, its slots as they stand and the one named, as a root admin's move reads them: no Matches, which only a move that completes the slot weighs (`consequencesOf`). */
   private async eventSlot(sportEventId: string, seasonSlotId: string): Promise<EventSlot> {
     const event = await this.deps.sportEvents.findPlay(sportEventId);
     if (event === null) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }
-    const slots = await this.deps.slots.findBySportEvents([sportEventId]);
+    const slots = await this.deps.slots.findEventSlots(sportEventId);
     const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
     if (slot === undefined) {
       throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
@@ -282,15 +282,17 @@ export class AdminSlotStatusService {
    * What each of these moves of the slot does (#3300), from the slot as it was read: the one
    * function behind the read that offers the moves and the answer of the move itself. The
    * contests a finish reaches are counted once for both finishing moves, and those a start takes
-   * live only for a test slot's start, since a real slot's contests lock at the feed's starts.
+   * live only for a test slot's start, since a real slot's contests lock at the feed's starts. The
+   * slot's Matches are read only for a move that completes it, the one that weighs them.
    */
   private async consequencesOf({ event, slots, slot }: EventSlot, targets: readonly AdminSlotStatusTarget[]): Promise<SlotStatusMoveConsequence[]> {
-    const { seasonSlotId } = slot;
-    const [finish, goesLive] = await Promise.all([
+    const { sportEventId, seasonSlotId } = slot;
+    const [finish, goesLive, matchStatuses] = await Promise.all([
       targets.some(isSlotStatusSettled) ? this.deps.contests.countFinishingWithSeasonSlot(slot, CONTEST_SETTLES_FROM) : null,
       targets.includes(SeasonSlotStatus.IN_PROGRESS) && startsTestSlotNow(slot, SeasonSlotStatus.IN_PROGRESS)
         ? this.deps.contests.countCoveringSeasonSlot(slot, CONTEST_GOES_LIVE_FROM)
         : NO_CONTEST_REACH,
+      targets.includes(SeasonSlotStatus.COMPLETED) ? this.deps.slots.findMatchStatuses({ sportEventId, seasonSlotId }) : [],
     ]);
     // The event plays it, so no other event is made for it.
     const finishReach = { ...(finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH }), eventMayStillBeMade: false };
@@ -306,9 +308,9 @@ export class AdminSlotStatusService {
         case SeasonSlotStatus.COMPLETED:
           return {
             toStatus,
-            resultsFinal: isSlotPlayComplete(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal }),
-            matches: slot.matchStatuses.length,
-            matchesNotDecided: slot.matchStatuses.filter((status) => !isMatchDecided(status)).length,
+            resultsFinal: isSlotPlayComplete(event.scoringFamily, { current: slot.status, matchStatuses, feedFinal: slot.feedFinal }),
+            matches: matchStatuses.length,
+            matchesNotDecided: matchStatuses.filter((status) => !isMatchDecided(status)).length,
             ...finishReach,
             eventBecomes: eventBecomes(toStatus),
             undoable,

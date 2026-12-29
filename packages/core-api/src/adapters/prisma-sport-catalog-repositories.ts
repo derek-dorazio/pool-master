@@ -314,6 +314,34 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return rows.flatMap(toEventSyncedLeague);
   }
 
+  async countSyncedByProvider(): Promise<ReadonlyMap<ProviderCode, number>> {
+    // One row per league and provider mapping any of its kinds reads: a league may read two of one
+    // provider's leagues, so each provider's leagues are told apart by id.
+    const rows = await this.prisma.sportLeagueProviderMapping.findMany({
+      relationLoadStrategy: 'join',
+      where: { syncKinds: { some: {} }, sportLeague: SYNCED_LEAGUE },
+      select: { sportLeagueId: true, providerLeague: { select: { provider: { select: { code: true } } } } },
+    });
+    const leaguesByProvider = new Map<ProviderCode, Set<string>>();
+    for (const { sportLeagueId, providerLeague: { provider: { code } } } of rows) {
+      leaguesByProvider.set(code, (leaguesByProvider.get(code) ?? new Set()).add(sportLeagueId));
+    }
+    return new Map([...leaguesByProvider].map(([code, leagueIds]) => [code, leagueIds.size]));
+  }
+
+  async findEventsProviderCodes(ids: readonly string[]): Promise<ReadonlyMap<string, ProviderCode>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.sportLeague.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...ids] }, ...SYNCED_LEAGUE },
+      select: { id: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeague: { select: { provider: { select: { code: true } } } } }) },
+    });
+    return new Map(rows.flatMap((row) => {
+      const mapping = kindMappingOf(row.syncProviders);
+      return mapping === null ? [] : [[row.id, mapping.providerLeague.provider.code] as const];
+    }));
+  }
+
   async edit(id: string, updates: SportLeagueEdit, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportLeague> {
     const jobs = options.jobs ?? [];
     const data = {
