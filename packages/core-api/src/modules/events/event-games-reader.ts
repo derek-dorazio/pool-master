@@ -162,15 +162,15 @@ export interface EventGamesReads {
    */
   providerIdsHeldElsewhere(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ReadonlySet<string>>;
   /**
-   * When the last game a weekly pick can stand on locks in each of these events' named Season
-   * slots, by slot (#4110); a slot with none is left out. One statement however many events and
-   * slots. Called by the contests module, for whether a slot whose games lock one by one still
-   * takes a pick: on an entry's slots, and for whether a contest's picking is over.
+   * Which of these events' named Season slots still have a game a weekly pick can stand on to lock
+   * after `now` (#4110), by the slot's id. One statement however many events and slots. Called by
+   * the contests module, for whether a slot whose games lock one by one still takes a pick: on an
+   * entry's slots, and for whether a contest's picking is over.
    *
    * Don't use for: when a slot starts to lock (its own `locksAt`); one Game's lock (use
    * `gameLocks`); the slot's games (use `slotSchedules`).
    */
-  lastPickLocks(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, Date>>;
+  slotsStillToLock(sportEventIds: readonly string[], seasonSlotIds: readonly string[], now: Date): Promise<ReadonlySet<string>>;
   /**
    * When each of the named Games locks, and whose Game it is; a Game that is not found is left out.
    * The ids come from the caller's own rows. Called by the contests module's `readCutoffLocks`, with
@@ -286,7 +286,7 @@ export interface EventGamesReads {
 export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findLastPickLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -329,8 +329,8 @@ export class EventGamesReader implements EventGamesReads {
     return new Map((await this.deps.matches.findNextSquaresLocks(sportEventIds, now)).map((next) => [next.sportEventId, next.locksAt]));
   }
 
-  async lastPickLocks(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<Map<string, Date>> {
-    return new Map((await this.deps.matches.findLastPickLocks(sportEventIds, seasonSlotIds)).map((last) => [last.seasonSlotId, last.locksAt]));
+  async slotsStillToLock(sportEventIds: readonly string[], seasonSlotIds: readonly string[], now: Date): Promise<Set<string>> {
+    return new Set(await this.deps.matches.findSlotsStillToLock(sportEventIds, seasonSlotIds, now));
   }
 
   async roundCompletedAt(sportEventId: string, roundNumber: number): Promise<Date | null> {

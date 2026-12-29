@@ -16,13 +16,13 @@ import {
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { readEventsOnce } from '../events/event-reads';
-import { getPredictionEngine } from '../selections/prediction-engines/registry';
-import { contestCutoff, cutoffTiming, lastGameLocksAt, PickWindow, slotPicksClosed, slotPicksRefusal, type EventTiming, type SlotPicksClose, type SlotPicksEntry } from './entry-window';
+import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
+import { contestCutoff, cutoffTiming, lockedOnlyPick, PickWindow, slotPicksRefusal, type EventTiming, type SlotPicksClose, type SlotPicksEntry } from './entry-window';
 import { loadSurvivorRecords, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
 
 export interface EntrySlotEditsDeps extends SurvivorRecordsReadDeps {
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
-  eventGames: Pick<EventGamesReads, 'lastPickLocks' | 'slotSchedules'>;
+  eventGames: Pick<EventGamesReads, 'slotsStillToLock' | 'slotSchedules'>;
 }
 
 /** An entry slot with what its picks close on: one window for each event they are picked on. */
@@ -40,9 +40,9 @@ const STILL_IN: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'> = { out: false, o
  * pick saves refuse by. Called by the entry's Detail. None for another team's entry, with nothing
  * read. A squares entry has none either: it claims boxes and holds no picks.
  *
- * Reads the contest's events; where games lock one by one, the last lock of each slot not finished;
- * and for a survivor entry with a slot still open, the entry's run. The same statements however
- * many slots.
+ * Reads the contest's events; where games lock one by one, which of the slots not finished have a
+ * game still to lock; and for a survivor entry with a slot still open, the entry's run. The same
+ * statements however many slots.
  *
  * Don't use for: a contest's boxes (`SquaresBoard.claimsOpen`), or whether an entry can be renamed
  * or withdrawn (`areContestEntriesOpen`).
@@ -76,16 +76,14 @@ export async function editableEntrySlots(
   const scopes = entry.slots.flatMap(({ contestSeasonSlotId }) => {
     const scope = entrySlotScope(contest, contestSeasonSlotId);
     const seasonSlotId = scope?.coveredSlots.at(0)?.seasonSlotId;
-    return scope === null || seasonSlotId === undefined ? [] : [{ contestSeasonSlotId, seasonSlotId, sportEventId: scope.sportEventId, windows: windowOn(scope.sportEventId, scope.coveredSlots) }];
+    return scope === null || seasonSlotId === undefined ? [] : [{ contestSeasonSlotId, seasonSlotId, sportEventId: scope.sportEventId, coverage: scope.coverage, windows: windowOn(scope.sportEventId, scope.coveredSlots) }];
   });
-  // Asked as if its last game never locks: what else already closes a slot needs no lock read.
-  const unlocked: SlotPicksClose = { pickWindow: PickWindow.UNTIL_MATCH_START, lastGameLocksAt: new Date(now.getTime() + 1) };
-  const asked = scopes.filter((scope) => isOpen({ ...scope, close: unlocked }, STILL_IN));
+  // Asked as if a game is still to lock: a slot closed for any other reason needs no lock read.
+  const close: SlotPicksClose = { pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock: true };
+  const asked = scopes.map((scope) => ({ ...scope, close })).filter((slot) => isOpen(slot, STILL_IN));
   if (asked.length === 0) return new Set();
-  const locks = await deps.eventGames.lastPickLocks([...new Set(asked.map((scope) => scope.sportEventId))], asked.map((scope) => scope.seasonSlotId));
-  const open = asked
-    .map((scope) => ({ ...scope, close: { pickWindow: PickWindow.UNTIL_MATCH_START, lastGameLocksAt: locks.get(scope.seasonSlotId) ?? null } satisfies SlotPicksClose }))
-    .filter((slot) => isOpen(slot, STILL_IN));
+  const toLock = await deps.eventGames.slotsStillToLock([...new Set(asked.map((slot) => slot.sportEventId))], asked.map((slot) => slot.seasonSlotId), now);
+  const open = asked.filter((slot) => isOpen({ ...slot, close: { ...close, gameToLock: toLock.has(slot.seasonSlotId) } }, STILL_IN));
   if (open.length === 0 || !engine.readsEarlierWeeks) return new Set(open.map((slot) => slot.contestSeasonSlotId));
 
   // Survivor: whether the entry went out in an earlier week, and whether a week's one pick has locked.
@@ -96,15 +94,17 @@ export async function editableEntrySlots(
     deps.configurations.findRulesByContest(contest.id),
   ]);
   if (rules?.contestType !== ContestType.SURVIVOR) return new Set();
+  const { contestType } = rules;
   const { eliminatedAt } = survivorRunOf(entry, records, survivorLivesOf(rules));
   const picks = records.picksByEntry.get(entry.id);
   return new Set(open.filter((slot) => {
     const weekIndex = records.weeks.findIndex((week) => week.contestSeasonSlotId === slot.contestSeasonSlotId);
     const pick = picks?.get(slot.contestSeasonSlotId);
-    const picked = pick === undefined || pick.void !== null ? undefined : records.weeks.at(weekIndex)?.games.find((game) => game.id === pick.sportEventRoundMatchId);
+    const games = contestPickedGames(contestType, records.weeks.at(weekIndex)?.games ?? [], slot.coverage);
+    const standing = pick === undefined || pick.void !== null ? [] : [pick];
     return isOpen(slot, {
       out: eliminatedAt !== null && eliminatedAt < weekIndex,
-      onlyPickLocked: picked !== undefined && slot.windows.some((window) => slotPicksClosed(window, { pickWindow: PickWindow.UNTIL_MATCH_START, lastGameLocksAt: lastGameLocksAt([picked]) }, now) !== null),
+      onlyPickLocked: slot.windows.some((window) => lockedOnlyPick(contest, window, games, standing, now) !== null),
     });
   }).map((slot) => slot.contestSeasonSlotId));
 }

@@ -37,7 +37,6 @@ import type {
   GameLock,
   GameTimes,
   NextSquaresLock,
-  SlotLastPickLock,
   PostponedOrMovedMatch,
   SlotGamesPlayed,
   FeedBracketWrite,
@@ -318,30 +317,28 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.flatMap(({ sportEventId, _min: { locksAt } }) => (locksAt === null ? [] : [{ sportEventId, locksAt }]));
   }
 
-  async findLastPickLocks(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotLastPickLock[]> {
+  async findSlotsStillToLock(sportEventIds: readonly string[], seasonSlotIds: readonly string[], now: Date): Promise<string[]> {
     if (sportEventIds.length === 0 || seasonSlotIds.length === 0) return [];
-    // A Game holds no slot of its own to group by, so each lock comes with its slot, earliest first.
-    const games = await this.prisma.sportEventRoundMatchGame.findMany({
-      relationLoadStrategy: 'join',
+    const slots = await this.prisma.sportEventSlot.findMany({
       where: {
         sportEventId: { in: [...new Set(sportEventIds)] },
-        gameNumber: 1,
-        locksAt: { not: null },
-        match: {
-          status: { notIn: [MatchStatus.CANCELLED, MatchStatus.POSTPONED] },
-          games: { some: { movedToGameId: null } },
-          sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } } },
-          NOT: FIELD_MATCH_WHERE,
+        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] },
+        games: {
+          some: {
+            gameNumber: 1,
+            locksAt: { gt: now },
+            match: {
+              status: { notIn: [MatchStatus.CANCELLED, MatchStatus.POSTPONED] },
+              games: { some: { movedToGameId: null } },
+              NOT: FIELD_MATCH_WHERE,
+            },
+          },
         },
       },
-      select: { sportEventId: true, locksAt: true, match: { select: { sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } } },
-      orderBy: { locksAt: 'asc' },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      orderBy: { sportLeagueSeasonCompetitionSlotId: 'asc' },
     });
-    const last = new Map(games.flatMap(({ sportEventId, locksAt, match }) => {
-      const seasonSlotId = match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId;
-      return locksAt === null ? [] : [[`${sportEventId} ${seasonSlotId}`, { sportEventId, seasonSlotId, locksAt }] as const];
-    }));
-    return [...last].sort(([left], [right]) => (left < right ? -1 : 1)).map(([, lock]) => lock);
+    return slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
   }
 
   async findRoundCompletedAt(sportEventId: string, roundNumber: number): Promise<Date | null> {

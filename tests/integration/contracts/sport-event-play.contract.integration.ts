@@ -632,23 +632,22 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.findLastPickLocks', () => {
-      it('answers the latest Game 1 lock of each named slot of each named event, a played game\'s counted and one moved to another slot not, by event, and nothing for a slot the event does not play, for no events or for no slots', async () => {
+    describe('SportEventRoundMatchRepository.findSlotsStillToLock', () => {
+      it('names each named slot of each named event with a Game 1 still to lock, one moved to another slot not counted, and none for a slot the event does not play, for no events or for no slots', async () => {
         const { w, mine, theirs, open, final } = await squaresWorld();
         const [mySlot, theirSlot] = [(await matchOf(w, mine.event, final)).slot.seasonSlotId, (await w.matches.findResultsBySportEvent(theirs.event))[0].slot.seasonSlotId];
-        const theirLock = { sportEventId: theirs.event, seasonSlotId: theirSlot, locksAt: at(30) };
 
-        expect(await w.matches.findLastPickLocks([theirs.event, mine.event, mine.event], [mySlot, theirSlot])).toEqual(
-          [{ sportEventId: mine.event, seasonSlotId: mySlot, locksAt: at(14) }, theirLock].sort((left, right) => byText(left.sportEventId, right.sportEventId)),
-        );
-        expect(await w.matches.findLastPickLocks([mine.event], [theirSlot])).toEqual([]);
-        expect(await w.matches.findLastPickLocks([], [mySlot])).toEqual([]);
-        expect(await w.matches.findLastPickLocks([mine.event], [])).toEqual([]);
+        expect(await w.matches.findSlotsStillToLock([theirs.event, mine.event, mine.event], [mySlot, theirSlot], at(13))).toEqual([mySlot, theirSlot].sort(byText));
+        expect(await w.matches.findSlotsStillToLock([theirs.event, mine.event], [mySlot, theirSlot], at(14))).toEqual([theirSlot]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [theirSlot], at(13))).toEqual([]);
+        expect(await w.matches.findSlotsStillToLock([], [mySlot], at(13))).toEqual([]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [], at(13))).toEqual([]);
 
         const gameOf = async (id: string) => (await matchOf(w, mine.event, id)).games[0].id;
         await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [{ id: await gameOf(final), movedToGameId: await gameOf(open) }], rescheduled: [], scores: [], periods: [] });
 
-        expect(await w.matches.findLastPickLocks([mine.event], [mySlot])).toEqual([{ sportEventId: mine.event, seasonSlotId: mySlot, locksAt: at(9) }]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [mySlot], at(8))).toEqual([mySlot]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [mySlot], at(13))).toEqual([]);
       });
     });
 

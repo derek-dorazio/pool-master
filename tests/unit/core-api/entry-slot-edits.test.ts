@@ -33,7 +33,7 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
   };
   const read = expectDefined(await world.contestRepo().findWithDrawById(contest.id));
   const readers = games.gameReaders();
-  const locksRead = jest.spyOn(readers.eventGames, 'lastPickLocks');
+  const locksRead = jest.spyOn(readers.eventGames, 'slotsStillToLock');
   const sportEvents = world.sportEventRepo();
   const eventsRead = jest.spyOn(sportEvents, 'findContestEvents');
   const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), ...readers }), sportEvents, eventGames: readers.eventGames };
@@ -62,7 +62,7 @@ describe('editableEntrySlots', () => {
     expect(locksRead.mock.calls.map(([sportEventIds]) => sportEventIds)).toEqual([[weekIds[0]]]);
   });
 
-  it('asks the last lock of the weeks still open alone, in one read', async () => {
+  it('asks which weeks have a game still to lock of the weeks still open alone, in one read', async () => {
     const { editable, locksRead } = await setup(ContestType.PICK_EM, PICK_EM);
 
     await editable(1);

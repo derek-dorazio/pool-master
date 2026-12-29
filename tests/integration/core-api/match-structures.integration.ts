@@ -526,7 +526,7 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     }
   });
 
-  it('findLastPickLocks reads each slot\'s last lock in one statement however many weeks, naming no score, and passes over a cancelled or postponed game, one with no lock and a golf round\'s FIELD Game', async () => {
+  it('findSlotsStillToLock names each slot with a game still to lock in one statement that answers one row a slot, however many weeks and games, and passes over a cancelled or postponed game, one with no lock and a golf round\'s FIELD Game', async () => {
     const prisma = getPrisma();
     const { eventIds } = await seedWeeks(10);
     const golf = await seedGolfRound();
@@ -540,13 +540,15 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: postponed, status: MatchStatus.SCHEDULED }, data: { status: MatchStatus.POSTPONED } });
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: untimed }, data: { locksAt: null, lockSource: null } });
 
-    const two = await recordStatements(() => repository().findLastPickLocks(eventIds.slice(0, 2), slotIds));
-    const ten = await recordStatements(() => repository().findLastPickLocks([...eventIds, golf], slotIds));
+    const now = new Date();
+    const two = await recordStatements(() => repository().findSlotsStillToLock(eventIds.slice(0, 2), slotIds, now));
+    const ten = await recordStatements(() => repository().findSlotsStillToLock([...eventIds, golf], slotIds, now));
+    const stillToLock = await slotsOf(eventIds.filter((id) => id !== cancelled && id !== postponed && id !== untimed));
 
-    expect(new Map(two.result.map((lock) => [lock.sportEventId, lock.locksAt]))).toEqual(new Map([[cancelled, early], [postponed, early]]));
-    expect(new Map(ten.result.map((lock) => [lock.sportEventId, lock.locksAt]))).toEqual(
-      new Map(eventIds.filter((id) => id !== untimed).map((id) => [id, id === cancelled || id === postponed ? early : late])),
-    );
+    expect(two.result).toEqual([]);
+    expect(ten.result).toEqual([...stillToLock].sort());
+    // Before the games already locked did, every week but the one with no lock had one to come.
+    expect(await repository().findSlotsStillToLock([...eventIds, golf], slotIds, new Date(early.getTime() - 1))).toHaveLength(eventIds.length - 1);
     expect(two.statements).toHaveLength(1);
     expect(ten.statements).toHaveLength(1);
     expect(statementsNamingScores(ten.statements)).toEqual([]);

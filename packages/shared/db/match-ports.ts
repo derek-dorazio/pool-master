@@ -306,13 +306,6 @@ export interface NextSquaresLock {
   locksAt: Date;
 }
 
-/** When the last pickable game of a Season slot locks on one event (#4110). */
-export interface SlotLastPickLock {
-  sportEventId: string;
-  seasonSlotId: string;
-  locksAt: Date;
-}
-
 export interface SportEventRoundMatchRepository {
   /**
    * How many head-to-head matches each of these events has (#3964), counted by the database: one
@@ -375,16 +368,17 @@ export interface SportEventRoundMatchRepository {
    */
   findNextSquaresLocks(sportEventIds: readonly string[], now: Date): Promise<NextSquaresLock[]>;
   /**
-   * When the last game of each of these events' named Season slots locks (#4110), by event then
-   * slot: the latest Game 1 lock among the slot's head-to-head matches a weekly pick can stand on,
-   * so no cancelled or postponed one, nor one whose every Game moved to another slot
-   * (`gamePickVoidReasonOf`). A slot with no such lock leaves nothing. For the event games reader's
-   * `lastPickLocks`. One statement however many events and slots, reading no more than each lock.
+   * Which of these events' named Season slots still have a game to lock (#4110), by Season slot id,
+   * in id order: a slot holding a Game 1 whose lock is after `now`, of a head-to-head match a weekly
+   * pick can stand on, so no cancelled or postponed one, nor one whose every Game moved to another
+   * slot (`gamePickVoidReasonOf`). For the event games reader's `slotsStillToLock`. One statement
+   * however many events and slots, reading one row for each slot and no game.
+   * Due: a Game's lock passes: the lock is a time no status holds, and its slot has one fewer game to lock from then.
    *
    * Don't use for: when a slot starts to lock (the slot's own `locksAt`); one Game's lock (use
    * `findGameLocks`); the games themselves (use `findSchedulesInSeasonSlots`).
    */
-  findLastPickLocks(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotLastPickLock[]>;
+  findSlotsStillToLock(sportEventIds: readonly string[], seasonSlotIds: readonly string[], now: Date): Promise<string[]>;
   /**
    * When the last result of one round of the event went in (#4064): the latest completion time
    * among the Games of its completed head-to-head matches, worked out by the database, or null when

@@ -101,7 +101,7 @@ import type {
   ScopeLocks,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
-import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, lastGameLocksAt, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
+import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { holderIdOf, holderOf, PickHolderKind, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
@@ -1039,7 +1039,7 @@ export class PredictionService {
       contest,
       window,
       engine.pickWindow === PickWindow.UNTIL_MATCH_START
-        ? { pickWindow: engine.pickWindow, lastGameLocksAt: lastGameLocksAt(weekGames) }
+        ? { pickWindow: engine.pickWindow, gameToLock: hasGameToLock(weekGames, now) }
         : { pickWindow: engine.pickWindow },
       {
         own: context.ownEntry,
@@ -1053,9 +1053,7 @@ export class PredictionService {
 
   /** The week's one pick once its game has locked; null while it can change, and in a pool that picks every game. */
   private lockedOnlyPick({ engine, contest, window, weekGames, predictions, now }: WeekContext): WeekPrediction | null {
-    if (!engine.onePickPerRound) return null;
-    const locked = new Set(weekGames.filter((game) => !areMatchPicksOpen(engine.pickWindow, contest, window, game, now)).map((game) => game.id));
-    return predictions.find((prediction) => locked.has(prediction.sportEventRoundMatchId)) ?? null;
+    return engine.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
   }
 
   /**

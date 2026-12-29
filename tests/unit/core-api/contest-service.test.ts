@@ -661,7 +661,7 @@ describe('ContestService', () => {
       expect(isPickingOver).toBe(false);
     });
 
-    it('says picking is not over in the last week while a later game of it can still be picked, then over once that game locks, asking for the last lock of the week under way alone (#4110)', async () => {
+    it('says picking is not over in the last week while a later game of it can still be picked, then over once that game locks, asking of the week under way alone (#4110)', async () => {
       const [week14Lock, week15Lock, lastGame] = ['2026-12-06T18:00:00.000Z', '2026-12-13T18:00:00.000Z', '2026-12-14T01:20:00.000Z'].map((at) => new Date(at));
       const weeks = [
         buildCoveredSlot({ seasonSlotId: 'week-14', slotDefinitionId: 'def-14', sportEventId: 'event-14', startsAt: week14Lock, status: SharedDomainEnums.SeasonSlotStatus.COMPLETED }),
@@ -675,15 +675,16 @@ describe('ContestService', () => {
         ['event-14', eventOf('event-14', week14Lock, 'def-14', SharedDomainEnums.SportEventStatus.COMPLETED)],
         ['event-15', eventOf('event-15', week15Lock, 'def-15', SharedDomainEnums.SportEventStatus.IN_PROGRESS)],
       ]);
-      const lastPickLocks = jest.fn().mockResolvedValue(new Map([['week-15', lastGame]]));
+      const slotsStillToLock = jest.fn(async (_events: readonly string[], _slots: readonly string[], now: Date) => new Set(now < lastGame ? ['week-15'] : []));
       const contest = buildContest({ id: 'pickem', contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, sportEventIds: ['event-14', 'event-15'], coveredSlots: weeks });
       const pickingOverAt = async (now: Date) => (await buildService({
-        eventGames: stubInstance(EventGamesReader, { slotShapes: jest.fn().mockResolvedValue([]), gameLocks: jest.fn(), lastPickLocks }), now: () => now,
+        eventGames: stubInstance(EventGamesReader, { slotShapes: jest.fn().mockResolvedValue([]), gameLocks: jest.fn(), slotsStillToLock }), now: () => now,
       }).findSlotPickWindows(contest, eventsById)).isPickingOver;
 
-      expect(await pickingOverAt(new Date(lastGame.getTime() - 60_000))).toBe(false);
+      const before = new Date(lastGame.getTime() - 60_000);
+      expect(await pickingOverAt(before)).toBe(false);
       expect(await pickingOverAt(lastGame)).toBe(true);
-      expect(lastPickLocks.mock.calls).toEqual([[['event-15'], ['week-15']], [['event-15'], ['week-15']]]);
+      expect(slotsStillToLock.mock.calls).toEqual([[['event-15'], ['week-15'], before], [['event-15'], ['week-15'], lastGame]]);
     });
 
     it('gives every round of a four-round bracket the contest\'s one window: open on the first round\'s matchups at Open, closed everywhere once the first game kicks off', async () => {

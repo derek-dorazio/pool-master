@@ -266,7 +266,7 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'lastPickLocks' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotsStillToLock' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -617,7 +617,7 @@ export class ContestService {
 
   /**
    * Whether each covered slot's picks have all locked (`slotPicksClosed`). Where games lock one by
-   * one, a slot past its first lock is asked for its last game's, in one read; any other slot, and
+   * one, a slot past its first lock is asked whether a game of it is still to lock, in one read; any other slot, and
    * one whose event has finished, needs none.
    */
   private async findLockedSlots(
@@ -634,13 +634,13 @@ export class ContestService {
     }));
     const underWay = !gameByGame ? [] : slots.flatMap(({ slot, sportEvent, window }) => (
       window?.hasClosed === true && sportEvent !== undefined && !isSportEventStatusFinished(sportEvent.status) ? [{ sportEventId: sportEvent.id, seasonSlotId: slot.seasonSlotId }] : []));
-    const locks = underWay.length === 0
-      ? new Map<string, Date>()
-      : await this.deps.eventGames.lastPickLocks([...new Set(underWay.map((slot) => slot.sportEventId))], underWay.map((slot) => slot.seasonSlotId));
+    const toLock: ReadonlySet<string> = underWay.length === 0
+      ? new Set()
+      : await this.deps.eventGames.slotsStillToLock([...new Set(underWay.map((slot) => slot.sportEventId))], underWay.map((slot) => slot.seasonSlotId), now);
     return slots.map(({ slot, sportEvent, window }) => ({
       allLocked: window?.hasClosed === true && (!gameByGame || sportEvent === undefined || slotPicksClosed(
         { status: sportEvent.status, startDate: window.closesAt },
-        { pickWindow: PickWindow.UNTIL_MATCH_START, lastGameLocksAt: locks.get(slot.seasonSlotId) ?? null },
+        { pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock: toLock.has(slot.seasonSlotId) },
         now,
       ) === SlotPicksRefusal.LOCKED),
     }));

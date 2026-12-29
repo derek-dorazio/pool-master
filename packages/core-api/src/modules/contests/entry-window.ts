@@ -388,7 +388,7 @@ export type SlotPicksRefusal = (typeof SlotPicksRefusal)[keyof typeof SlotPicksR
 /** When a slot's picks close, by the engine's pick window: all together at the window's lock, or each at its own game's, so the last game's closes the slot. */
 export type SlotPicksClose =
   | { pickWindow: typeof PickWindow.UNTIL_EVENT_START }
-  | { pickWindow: typeof PickWindow.UNTIL_MATCH_START; lastGameLocksAt: Date | null };
+  | { pickWindow: typeof PickWindow.UNTIL_MATCH_START; gameToLock: boolean };
 
 /** One entry on the slot, as the viewer asking about it stands to it. */
 export interface SlotPicksEntry {
@@ -441,19 +441,36 @@ export function slotPicksClosed(window: EventTiming, close: SlotPicksClose, now:
       if (windowStarted) return SlotPicksRefusal.LOCKED;
       return hasWindowLock(window) ? null : SlotPicksRefusal.NO_LOCK_YET;
     case PickWindow.UNTIL_MATCH_START:
-      if (isSportEventStatusFinished(window.status) || isLocked({ locksAt: close.lastGameLocksAt }, now)) return SlotPicksRefusal.LOCKED;
-      if (close.lastGameLocksAt !== null) return null;
-      // No game of it can lock: they are not timed yet, or its lock passed and none is left to play.
+      if (isSportEventStatusFinished(window.status)) return SlotPicksRefusal.LOCKED;
+      if (close.gameToLock) return null;
+      // No game of it is still to lock: its games are not timed yet, or its lock has passed and so have theirs.
       return windowStarted ? SlotPicksRefusal.LOCKED : SlotPicksRefusal.NO_LOCK_YET;
   }
 }
 
-/** When the last of these games' picks locks; null while none has a lock. */
-export function lastGameLocksAt(matches: readonly MatchLock[]): Date | null {
-  return matches.reduce<Date | null>((last, match) => {
-    const locksAt = matchLocksAt(match);
-    return locksAt !== null && (last === null || locksAt.getTime() > last.getTime()) ? locksAt : last;
-  }, null);
+/** Whether a game of these is still to lock at `now`; one with no lock yet is not (#3078). */
+export function hasGameToLock(matches: readonly MatchLock[], now: Date): boolean {
+  return matches.some((match) => matchLocksAt(match) !== null && !isMatchLocked(match, now));
+}
+
+/**
+ * An entry's one pick of a slot once its game has locked, so it can no longer change (#4110), or
+ * null while it can: `SlotPicksEntry.onlyPickLocked` for a contest that takes one pick a slot
+ * (survivor). `games` are the slot's games as `contestPickedGames` gives them, so a pick on a
+ * cancelled, postponed or moved game holds no lock and the entry picks again, voided yet or not.
+ * `picks` are the entry's standing picks of the slot.
+ *
+ * Don't use for: one game's pick (`areMatchPicksOpen`), or a contest that takes a pick on every game.
+ */
+export function lockedOnlyPick<Picked extends { sportEventRoundMatchId: string }>(
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
+  window: EventTiming,
+  games: readonly (MatchLock & { id: string })[],
+  picks: readonly Picked[],
+  now: Date,
+): Picked | null {
+  const locked = new Set(games.filter((game) => !areMatchPicksOpen(PickWindow.UNTIL_MATCH_START, contest, window, game, now)).map((game) => game.id));
+  return picks.find((pick) => locked.has(pick.sportEventRoundMatchId)) ?? null;
 }
 
 /**
@@ -485,9 +502,8 @@ export function areMatchPicksRevealed(
  * One covered slot's pick window (#2016): when its picks close, and whether they are open now and
  * revealed. A slot's picks open once its matchups are known (every side of its games decided; a
  * slot played as a field at once) and close at its first Game, the contest's cutoff on that slot alone; they
- * are revealed from then. `hasClosed` is whether that cutoff has
- * passed, which is not whether its later games still take picks (`slotPicksClosed`). A slot no event plays yet
- * has no window so far. There is no opening time: matchups becoming known is a state, not a time.
+ * are revealed from then. `hasClosed` is whether that cutoff has passed, which is not whether its
+ * later games still take picks (`slotPicksClosed`). A slot no event plays yet has no window so far. There is no opening time: matchups becoming known is a state, not a time.
  */
 export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isRevealed: boolean; hasClosed: boolean };
 

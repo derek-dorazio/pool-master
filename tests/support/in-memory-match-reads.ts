@@ -18,7 +18,7 @@ export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
-  | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findLastPickLocks' | 'findRoundCompletedAt'
+  | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds'
@@ -65,17 +65,10 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
         locksAt: new Date(Math.min(...games.flatMap((game) => (game.sportEventId === sportEventId && game.locksAt !== null ? [game.locksAt.getTime()] : [])))),
       }));
     },
-    findLastPickLocks: async (sportEventIds, seasonSlotIds) => {
-      const last = new Map<string, { sportEventId: string; seasonSlotId: string; locksAt: Date }>();
-      for (const match of await inSlots(sportEventIds, seasonSlotIds)) {
-        const locksAt = match.games.find((game) => game.gameNumber === 1)?.locksAt ?? null;
-        if (locksAt === null || match.status === MatchStatus.CANCELLED || gamePickVoidReasonOf(match) !== null) continue;
-        const key = `${match.sportEventId} ${match.slot.seasonSlotId}`;
-        const kept = last.get(key);
-        if (kept === undefined || locksAt > kept.locksAt) last.set(key, { sportEventId: match.sportEventId, seasonSlotId: match.slot.seasonSlotId, locksAt });
-      }
-      return [...last].sort(([left], [right]) => (left < right ? -1 : 1)).map(([, lock]) => lock);
-    },
+    findSlotsStillToLock: async (sportEventIds, seasonSlotIds, now) => [...new Set((await inSlots(sportEventIds, seasonSlotIds)).flatMap((match) => {
+      const locksAt = match.games.find((game) => game.gameNumber === 1)?.locksAt ?? null;
+      return locksAt === null || locksAt <= now || match.status === MatchStatus.CANCELLED || gamePickVoidReasonOf(match) !== null ? [] : [match.slot.seasonSlotId];
+    }))].sort(),
     findRoundCompletedAt: async (sportEventId, roundNumber) => {
       const times = (await ofEvents([sportEventId])).filter((match) => match.roundNumber === roundNumber && match.status === MatchStatus.COMPLETED)
         .flatMap((match) => match.games.flatMap((game) => (game.completedAt === null ? [] : [game.completedAt.getTime()])));

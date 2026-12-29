@@ -10,6 +10,7 @@ import {
   ContestStatus,
   ContestType,
   LeagueStatus,
+  MatchStatus,
   PickEmMode,
   SportEventStatus,
   type ContestRules,
@@ -56,6 +57,8 @@ interface GamePickState {
   leagueStatus?: LeagueStatus;
   /** Whether its slots and games have no lock yet, as a round not dated has none. */
   noLockYet?: boolean;
+  /** What became of the first week's first game after its picks were in, its picks not yet voided. */
+  firstGame?: typeof MatchStatus.CANCELLED | typeof MatchStatus.POSTPONED;
   /** Whether another team of the league asks. */
   asOther?: boolean;
 }
@@ -129,6 +132,11 @@ async function seedGamePicks(state: GamePickState) {
   }
   if (submitted !== undefined && contestType !== ContestType.SURVIVOR) await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: entry.id }, data: { tiebreakerValue: 41 } });
   if (state.noLockYet === true) await clearLocks(season.map(({ event }) => event.id));
+  if (state.firstGame !== undefined) {
+    const called = expectDefined(season[0]?.games[0]).id;
+    await prisma.sportEventRoundMatch.update({ where: { id: called }, data: { status: state.firstGame } });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: called }, data: { status: state.firstGame } });
+  }
   if (state.leagueStatus !== undefined) await prisma.league.update({ where: { id: seeded.league.id }, data: { status: state.leagueStatus } });
   const viewer = await viewerOn(expectDefined(state.asOther === true ? otherSquad : squad), contest.status);
   const headers = authHeaders(viewer.id, viewer.email);
@@ -168,6 +176,8 @@ describe('an entry\'s slot says its picks can change exactly when the game pick 
     ['a week whose games have no lock yet', { contestType: PICK_EM, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }], noLockYet: true }, 0, refused('PREDICTION_GAME_STARTED'), false],
     ['a contest of an inactive league', { contestType: PICK_EM, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }], leagueStatus: LeagueStatus.INACTIVE }, 0, refused('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE'), false],
     ['a survivor week whose one pick is on a game that has locked', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE } }, 0, refused('PREDICTION_GAME_STARTED'), false],
+    ['a survivor week whose one pick is on a game that locked and was then cancelled', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, firstGame: MatchStatus.CANCELLED }, 0, CAN_EDIT, false],
+    ['a survivor week whose one pick is on a game that locked and was then postponed, the pick not yet voided', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, firstGame: MatchStatus.POSTPONED }, 0, CAN_EDIT, false],
     ['a survivor week after the one that put the entry out, before that week settles', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES, played: 1 }, { startsIn: AHEAD }], submitted: { side: AWAY_SIDE } }, 1, refused('PREDICTION_ENTRY_ELIMINATED'), false],
     ['a survivor week after one the entry survived', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES, played: 1 }, { startsIn: AHEAD }], submitted: { side: HOME_SIDE } }, 1, CAN_EDIT, false],
     ['a bracket still to start', { contestType: BRACKET, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }] }, 0, CAN_EDIT, false],
