@@ -1,6 +1,6 @@
 /**
  * #1248 — the sport catalog's list reads cost the same SQL statements for 2 rows as for 20: the
- * sport leagues, one sport league with its affiliations, the events and one event's field, rounds,
+ * sport leagues, the events and one event's field, rounds,
  * tiers and bracket, and the matchups proposed for a reseeded bracket round. The sports, a list
  * the platform fixes, cost the same pinned count.
  *
@@ -22,7 +22,7 @@ import {
   SportEventTierListResponseSchema,
   SportLeagueListResponseSchema,
   SportListResponseSchema,
-  SportLeagueResponseSchema,
+  SportLeagueSettingsResponseSchema,
   SquaresGameChoicesResponseSchema,
 } from '@poolmaster/shared/dto';
 import {
@@ -186,13 +186,14 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it('GET a sport league: the same statements for 2 of its golfers as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/sport-leagues/{sportLeagueId}',
-      seed: async (participants) => ({ sportLeague: await seedSportLeague(participants), rootAdmin: await createTestUser({ isRootAdmin: true }) }),
-      call: ({ sportLeague, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeague.id}`, rootAdmin),
-      rowsShown: (response) => okBody(response, SportLeagueResponseSchema).sportLeague.participantCount,
-    });
+  it('GET a sport league\'s settings reads the league\'s own row alone: no participant or event is counted and no contest template read, for a league with golfers (#4022)', async () => {
+    const sportLeague = await seedSportLeague(2);
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/sport-leagues/${sportLeague.id}/settings`, rootAdmin));
+
+    expect(okBody(result, SportLeagueSettingsResponseSchema).sportLeague).toMatchObject({ id: sportLeague.id, isActive: true });
+    expect(statementCounts(statements)).toEqual([['SELECT sport_leagues', 1]]);
   });
 
   it("GET a sport league's participants: the same statements for 2 of its golfers as for 20 (#1853)", async () => {

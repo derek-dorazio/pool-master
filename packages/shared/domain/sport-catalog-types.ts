@@ -399,7 +399,7 @@ export interface SportEventRoundMatchStructure extends DomainEntity {
  *
  * Don't use for: a score, or anything worked out from one (take a `SportEventRoundMatchResults`,
  * from the results reads); a check that reads no Game (take a `SportEventRoundMatchStructure`); a
- * pick window (its slots' shapes and its Game's lock, `EventGamesReader.slotShapes` and `gameLocks`).
+ * pick window (which slots' matchups are known and its Game's lock, `EventGamesReader.slotsWithMatchupsKnown` and `gameLocks`).
  */
 export interface SportEventRoundMatchSchedule extends SportEventRoundMatchStructure {
   games: readonly SportEventRoundMatchScheduledGame[];

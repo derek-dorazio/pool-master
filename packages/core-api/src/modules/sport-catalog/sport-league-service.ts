@@ -58,7 +58,6 @@ import {
   type SportLeagueSeasonSlot,
   providerRowOf,
   type ProviderRowRef,
-  onlyOne,
   CLUTCH_CARD_PROFILE_COLUMNS,
   changeTakesClutchCardAway,
   CLUTCH_CARD_SYNCS,
@@ -76,7 +75,7 @@ import { adminOverrideFactsWrittenBy, syncSwitchOutcomeOf } from '../admin-overr
 import type { AdminOverridePlaces } from '../admin-overrides/admin-override-places';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
-/** A sport league with its sport and the two counts its list is read for. */
+/** A row of the sport league list: the league with its sport, its syncs' providers, its two counts and its contest types. */
 export interface SportLeagueSummary extends SportLeague, Pick<SportLeagueSyncProviders, 'syncProviders'> {
   sport: Sport;
   /** Its sport's stored URL segment and display order (#2042), read from the sport row. */
@@ -126,7 +125,7 @@ export interface SyncableProviderLeague {
 
 /** A save of a sport league's settings: the league as it leaves it, and what a new lock profile moves (#3080). */
 export interface SportLeagueUpdated {
-  sportLeague: SportLeagueSummary;
+  sportLeague: SportLeague;
   /** Null unless the save named another lock profile. */
   lockProfileChange: LockProfileChangeConsequence | null;
 }
@@ -266,7 +265,7 @@ export class SportLeagueService {
    * Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5).
    * In the platform's sport league order, as the repository reads them (#3140, #3222), so no
    * client re-sorts it.
-   * Don't use for: one sport league. Use `getSportLeague`; for how the leagues are doing,
+   * Don't use for: one sport league's settings. Use `getSportLeagueSettings`; for how the leagues are doing,
    * `SportLeagueOverviewService.listOverviews`.
    */
   async listSportLeagues(filters: { sport?: Sport } = {}): Promise<SportLeagueSummary[]> {
@@ -275,16 +274,14 @@ export class SportLeagueService {
   }
 
   /**
-   * One sport league's settings, for the root admin dialogs that open on one league: its settings
-   * dialog, the price auto-assign (its pricing profile) and the upcoming start dialog (its time
-   * zone). Null when there is none.
-   * Being split: it also loads participant and event counts and contest types that none of them
-   * reads (#4022). Takes no new caller.
-   * Don't use for: several sport leagues. Use `listSportLeagues`.
+   * One sport league's settings, on or off, as a root admin reads and edits them. Null when there is
+   * none. Its own row alone (#4022): no count, no sport and no contest type.
+   * Called by: the sport league settings dialog, through `getSportLeagueSettings`.
+   * Don't use for: several sport leagues (`listSportLeagues`), the provider its syncs read
+   * (`selectSyncProviders` and the league's Syncs card), or one fact another read of the page can carry.
    */
-  async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
-    const sportLeague = await this.deps.sportLeagues.findSettings(sportLeagueId);
-    return sportLeague ? onlyOne(await this.summarize([sportLeague]), 'sport league summary') : null;
+  async getSportLeagueSettings(sportLeagueId: string): Promise<SportLeague | null> {
+    return this.deps.sportLeagues.findSettings(sportLeagueId);
   }
 
   /**
@@ -423,7 +420,7 @@ export class SportLeagueService {
     if (updates.autoReleaseDaysBeforeStart !== undefined && updates.autoReleaseDaysBeforeStart !== sportLeague.autoReleaseDaysBeforeStart) {
       this.deps.logger?.info({ sportLeagueId, autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }, 'Set sport league automatic release window');
     }
-    return { sportLeague: onlyOne(await this.summarize([updated]), 'sport league summary'), lockProfileChange: lockChange?.consequence ?? null };
+    return { sportLeague: updated, lockProfileChange: lockChange?.consequence ?? null };
   }
 
   /**

@@ -33,7 +33,7 @@ import {
   SportEventRoundListResponseSchema,
   SportEventTierListResponseSchema,
   SportLeagueListResponseSchema,
-  SportLeagueResponseSchema,
+  SportLeagueSettingsResponseSchema,
   SportLeagueOverviewListResponseSchema,
   SportLeagueSyncListResponseSchema,
   SportLeagueEventOverviewListResponseSchema,
@@ -1214,10 +1214,12 @@ describe('Contract verification (root admin)', () => {
       // The sport leagues alone: the contest types pages read the catalog (#3977, #3982).
       expect(leagueListRes.json()).not.toHaveProperty('sports');
 
-      // --- getSportLeague (200: { sportLeague }) ----------------------------------
-      const leagueRes = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}`, headers: rootAdmin.headers });
+      // --- getSportLeagueSettings (200: { sportLeague }) --------------------------
+      const leagueRes = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}/settings`, headers: rootAdmin.headers });
       expect(leagueRes.statusCode).toBe(200);
-      expect(SportLeagueResponseSchema.safeParse(leagueRes.json()).success).toBe(true);
+      expect(SportLeagueSettingsResponseSchema.safeParse(leagueRes.json()).success).toBe(true);
+      // The league's whole read is gone: each screen asks for its own part of it (#4022).
+      expect((await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}`, headers: rootAdmin.headers })).statusCode).toBe(404);
 
       // --- listSports (200) ------------------------------------------------------
       const sportListRes = await getApp().inject({ method: 'GET', url: '/api/v1/sports', headers: rootAdmin.headers });

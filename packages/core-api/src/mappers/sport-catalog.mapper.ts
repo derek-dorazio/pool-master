@@ -11,6 +11,7 @@ import {
   getSportDefinition,
   type SlotWindow,
   type SportConfig,
+  type SportLeague,
   type SportEventOverview,
   type SportLeagueEventOverview,
   type SportLeagueIssue,
@@ -36,6 +37,7 @@ import type { ClutchCardsRunningDetails, ProviderSwitchNotReadyDetails } from '@
 import type {
   SportDto,
   SportLeagueDto,
+  SportLeagueSettingsDto,
   SportLeagueProviderMappingDto,
   SportLeagueSetupCheckListResponse,
   SportLeagueSyncListResponse,
@@ -118,6 +120,21 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     sportEventCount: sportLeague.sportEventCount,
     createdAt: sportLeague.createdAt.toISOString(),
     updatedAt: sportLeague.updatedAt.toISOString(),
+  };
+}
+
+/** A sport league's settings, as its settings dialog reads and saves them (#4022). */
+export function toSportLeagueSettingsDto(sportLeague: SportLeague): SportLeagueSettingsDto {
+  return {
+    id: sportLeague.id,
+    name: sportLeague.name,
+    isActive: sportLeague.isActive,
+    autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
+    autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
+    platformTierProfileId: sportLeague.platformTierProfileId,
+    platformPricingProfileId: sportLeague.platformPricingProfileId,
+    platformScoringProfileId: sportLeague.platformScoringProfileId,
+    platformRatingProfileId: sportLeague.platformRatingProfileId,
   };
 }
 

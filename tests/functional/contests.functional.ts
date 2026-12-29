@@ -5,7 +5,7 @@ import {
   getContest,
   getContestEntry,
   getContestConfiguration,
-  getSportLeague,
+  getSportLeagueSettings,
   withdrawContestEntry,
   listContestEntries,
   getContestTypesCatalog,
@@ -367,9 +367,9 @@ describe('SDK Functional: Contests and Entries', () => {
     }
   });
 
-  it('still refuses a signed-out visitor one sport league\'s own read with 401', async () => {
+  it('still refuses a signed-out visitor one sport league\'s settings with 401', async () => {
     const list = expectDefined((await listSportLeagues({ client: getSdkClient() })).data).sportLeagues;
-    const response = await getSportLeague({ throwOnError: false, client: getSdkClient(), path: { sportLeagueId: expectDefined(list[0]).id } });
+    const response = await getSportLeagueSettings({ throwOnError: false, client: getSdkClient(), path: { sportLeagueId: expectDefined(list[0]).id } });
 
     expect(response.response?.status).toBe(401);
   });

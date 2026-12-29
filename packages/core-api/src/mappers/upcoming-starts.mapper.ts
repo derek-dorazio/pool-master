@@ -17,7 +17,7 @@ export function toUpcomingStartsResponse(starts: UpcomingStarts): UpcomingStarts
 function toUpcomingStartSlotDto(slot: UpcomingStartSlot): SlotDto {
   return {
     seasonSlotId: slot.seasonSlotId,
-    sportLeague: { id: slot.sportLeague.id, name: slot.sportLeague.name, sport: slot.sportLeague.sport, sportUrlSegment: slot.sportLeague.sportUrlSegment },
+    sportLeague: { id: slot.sportLeague.id, name: slot.sportLeague.name, sport: slot.sportLeague.sport, sportUrlSegment: slot.sportLeague.sportUrlSegment, timeZone: slot.sportLeague.timeZone },
     name: slot.name,
     slotKind: slot.slotKind,
     weekNumber: slot.weekNumber,
