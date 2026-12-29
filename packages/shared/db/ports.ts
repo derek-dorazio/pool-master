@@ -644,7 +644,8 @@ export interface SquadRepository {
   findByIds(ids: readonly string[]): Promise<Squad[]>;
   /**
    * Every squad of the league, inactive ones too, oldest first: what the championship, the cups
-   * and the history name a stored squad id by, since a squad that has gone inactive keeps its places.
+   * and the history name a stored squad id by, and what a team picker offers, since a squad that has
+   * gone inactive keeps its places.
    * Don't use for: how many squads are active (`countActiveByLeague`), the squads with their owners
    * (`findDetailsByLeague`), one squad (`findById`), or the few squads a list
    * names (`findByIds`).

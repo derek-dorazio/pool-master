@@ -118,12 +118,11 @@ export class ChampionshipService {
   }
 
   /**
-   * What one open year is worked out from: a year still running on a squad's page.
+   * What one open year is worked out from: a year still running on a team's history page, handed to every read on it.
    * Don't use for: every open year (`loadOpenYears`).
    */
-  async loadOpenYear(leagueId: string, year: number): Promise<OpenYears> {
-    const [league, leagueSquads] = await Promise.all([this.requireLeague(leagueId, year), this.deps.squads.findAllOfLeague(leagueId)]);
-    return this.deps.open.loadYear(league, year, leagueSquads);
+  async loadOpenYear(leagueId: string, year: number, leagueSquads: readonly Squad[]): Promise<OpenYears> {
+    return this.deps.open.loadYear(await this.requireLeague(leagueId, year), year, leagueSquads);
   }
 
   /** One open year, from what was read of it: its standings, medal tiles and progress. */

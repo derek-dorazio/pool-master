@@ -35,6 +35,18 @@ export function createSquadHandlers(service: SquadService) {
       }
     },
 
+    listSquadNames: async (
+      request: FastifyRequest<{ Params: { id: string } }>,
+      reply: FastifyReply,
+    ) => {
+      try {
+        return { squads: await service.listSquadNames(request.params.id) };
+      } catch (error) {
+        logHandledSquadError(request.contextLogger, 'squadRoute.listNames', request.params.id, error);
+        return handleSquadError(reply, error);
+      }
+    },
+
     getSquad: async (
       request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
       reply: FastifyReply,

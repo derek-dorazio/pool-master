@@ -48,7 +48,7 @@ export function CupStandingsGrid({
   squadPath,
 }: {
   focusSquadId: string | null;
-  /** Each squad's projected standing, by squad id, while a contest is live. */
+  /** Each squad's projected standing, by squad id, once the viewer has asked for it. */
   projection?: ReadonlyMap<string, CupProjectedStandingDto>;
   rows: CupStandingRowDto[];
   showMovement?: boolean;

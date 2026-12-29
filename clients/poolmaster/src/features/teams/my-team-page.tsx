@@ -6,7 +6,6 @@ import { buildLeagueTeamEditPath, buildLeagueTeamsPath } from '@/features/league
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { LeaveLeagueSection } from '@/features/leagues/leave-league-section';
-import { SquadHistorySection } from '@/features/championships/squad-history-section';
 import {
   Notice,
   EmptyState,
@@ -22,6 +21,7 @@ import { CreateTeamForm } from './create-team-form';
 import { PastContestsSection } from './past-contests-section';
 import { YourEntriesSection } from './your-entries-section';
 import { TeamAvatar } from './team-avatar';
+import { TeamHistoryLink } from './team-history-link';
 import { teamPageFallbackError } from './my-team-shared';
 import { formatOwnerCount } from './team-directory';
 import { TeamOwnersSection } from './team-owners-section';
@@ -30,8 +30,8 @@ import { useMyTeamOwners } from './use-my-team-owners';
 
 /**
  * Yours: the viewer's own team in this league, and nothing else: its name and icon with Edit team,
- * then its entries in the current contests and the contests it has finished (#1763), then its
- * year in the championship and cups (#872), then its owners, and Leave league as the member's one
+ * then its entries in the current contests and the contests it has finished (#1763), then the way
+ * to its trophies and history under Championships (#4122), then its owners, and Leave league as the member's one
  * danger action. The league's all-years view lives on Championships, not here (#1544); every
  * current contest, entered or not, is on League Home. A member with no team yet creates one here.
  */
@@ -132,7 +132,7 @@ export function MyTeamPage() {
 
       <PastContestsSection leagueCode={leagueCode} leagueId={leagueId} squadId={myTeam.id} />
 
-      <SquadHistorySection leagueCode={leagueCode} leagueId={leagueId} squad={myTeam} />
+      <TeamHistoryLink leagueCode={leagueCode} teamId={myTeam.id} />
 
       <TeamOwnersSection
         canManageAnyTeam={viewer.managesLeague}

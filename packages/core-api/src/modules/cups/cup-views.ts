@@ -85,6 +85,8 @@ export interface CupView {
   expectedCrowning: CupExpectedCrowning | null;
   /** Crowned within the last few days (`isCupRecentlyCrowned`): screens say who won it. */
   isRecentlyCrowned: boolean;
+  /** Whether its standings can be projected now (`CupService.getProjection`): it is open and a contest it counts is live. */
+  isProjectionOffered: boolean;
 }
 
 /** A cup with its champions, or an open one with its leaders. */
@@ -150,6 +152,8 @@ export interface CupProjectedStandingView {
 /** A cup's standings if every live contest it counts ended now. */
 export interface CupProjectionView {
   cup: Cup;
+  /** When it was worked out. */
+  asOf: Date;
   /** The live contests the projection counts. */
   contests: OpenCupContest[];
   standings: CupProjectedStandingView[];

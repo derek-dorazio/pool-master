@@ -1,6 +1,6 @@
 import type { SquadDetails } from '@poolmaster/shared/db';
-import { isActiveSquadMembership, type SquadMembership, type User } from '@poolmaster/shared/domain';
-import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
+import { isActiveSquadMembership, type Squad, type SquadMembership, type User } from '@poolmaster/shared/domain';
+import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 import { leagueRoleChanges } from '../modules/leagues/league-manager';
 
@@ -48,4 +48,9 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
       ...leagueRoleChanges(leagueRole === null || leagueMembershipStatus === null ? null : { role: leagueRole, status: leagueMembershipStatus }),
     })),
   };
+}
+
+/** A squad as a list to pick from names it: its id and name, without its owners. */
+export function toSquadSummary(squad: Squad): SquadSummaryDto {
+  return { id: squad.id, name: squad.name };
 }
