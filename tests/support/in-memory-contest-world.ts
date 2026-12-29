@@ -904,13 +904,15 @@ export class InMemoryContestWorld {
   rosterPickReads(): RosterPickReads & Pick<ContestEntryPickRepository, 'countByEntriesInEvent'> {
     const ordered = () => [...this.picks.values()].sort((left, right) =>
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
+    const inEvent = async (entryIds: readonly string[], sportEventId: string, pool: RosterPickPool) => {
+      if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('RosterPicks.findByEntriesInEvent season-teams')();
+      return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
+    };
     return {
       findByEntriesAndEvents: unexercised('RosterPicks.findByEntriesAndEvents'),
       findByEntriesWithParticipant: async (entryIds) => ordered().filter((pick) => entryIds.includes(pick.entryId)),
-      findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
-        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('RosterPicks.findByEntriesInEvent season-teams')();
-        return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
-      },
+      findByEntriesInEvent: inEvent,
+      findInRoom: inEvent,
       countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
         if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.countByEntriesInEvent season-teams')();
         const counts = new Map<string, number>();
@@ -961,6 +963,10 @@ export class InMemoryContestWorld {
       findByIds: unexercised('SquadRepository.findByIds'),
       findNames: async (ids) => new Map([...this.squads.values()].filter((squad) => ids.includes(squad.id)).map((squad) => [squad.id, squad.name])),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
+      findNameWithOwners: async (id) => {
+        const squad = this.squads.get(id);
+        return squad === undefined ? null : { name: squad.name, owners: await this.squadMembershipRepo().findBySquad(id) };
+      },
       findWithSeatsById: unexercised('SquadRepository.findWithSeatsById'),
       findAllWithSeatsOfLeague: unexercised('SquadRepository.findAllWithSeatsOfLeague'),
       countCreatedBy: unexercised('SquadRepository.countCreatedBy'),

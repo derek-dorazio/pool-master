@@ -11,9 +11,19 @@ export class PrismaPickedPlayReader implements PickedPlayReader {
     const matches = await this.prisma.sportEventRoundMatch.findMany({
       relationLoadStrategy: 'join',
       where: { id: { in: [...new Set(sportEventRoundMatchIds)] } },
-      select: { id: true, sportEventId: true, sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } },
+      select: {
+        id: true,
+        sportEventId: true,
+        sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } },
+        sides: { select: { sportEventParticipant: { select: { id: true, sportEventId: true, participantId: true } } } },
+      },
     });
-    return matches.map(({ id, sportEventId, sportEventRound }) => ({ sportEventRoundMatchId: id, sportEventId, seasonSlotId: sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId }));
+    return matches.map(({ id, sportEventId, sportEventRound, sides }) => ({
+      sportEventRoundMatchId: id,
+      sportEventId,
+      seasonSlotId: sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId,
+      fieldRows: sides.flatMap((side) => side.sportEventParticipant ?? []),
+    }));
   }
 
   async findMatchSides(sportEventRoundMatchIds: readonly string[]): Promise<PickedMatchSides[]> {

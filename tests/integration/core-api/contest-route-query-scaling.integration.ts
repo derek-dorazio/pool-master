@@ -1566,7 +1566,9 @@ describe('game pick actions read what each one checks (#3989)', () => {
 
     expect(week.status).toBe(ContestEntryStatus.SUBMITTED);
     // Not every statement: the outbox's sender wakes on the receipt and reads it at its own time.
-    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(1);
+    // The team's name for the receipt and its owners are one statement on the team.
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squads')).toHaveLength(1);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(0);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contests')).toHaveLength(2);
   });
 });

@@ -69,18 +69,18 @@ export class GamePicks {
    * either inserts, hitting the (entry, game) unique index (#1254), or a submit could pass picks a
    * clear was removing.
    */
-  async save({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
-    const inSeason = seasonSportEventIds !== undefined;
+  async save({ contestEntryId, sportEventId, contestSeasonSlotId, season: seasonRead, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
+    const inSeason = seasonRead !== undefined;
     const locked = await this.deps.picks.lockForChange({
       contestEntryId,
-      sportEventIds: inSeason ? [sportEventId, ...seasonSportEventIds] : [sportEventId],
+      sportEventIds: inSeason ? [sportEventId, ...seasonRead.sportEventIds] : [sportEventId],
       contestSeasonSlotId: inSeason ? null : contestSeasonSlotId,
       at,
     });
     // A survivor week also reads the entry's other weeks under the lock (#1326).
-    const season = inSeason ? { slots: locked.slots, predictions: await this.withPlay(locked.predictions) } : null;
+    const season = inSeason ? { slots: locked.slots, predictions: await this.withPlay(locked.predictions, seasonRead.picksRead) } : null;
     const before: LockedPredictionWeek = {
-      predictions: season === null ? locked.predictions : ofEvent(season.predictions, sportEventId),
+      predictions: season === null ? locked.predictions : picksOfEvent(season.predictions, sportEventId),
       // At most one row for the slot: (entry, slot) is unique.
       slot: locked.slots.find((row) => row.contestSeasonSlotId === contestSeasonSlotId) ?? null,
       season,
@@ -112,14 +112,22 @@ export class GamePicks {
     };
   }
 
-  /** The picks with their games' event and week and their teams' participants: a match or row deleted between the reads took its pick with it. */
-  private async withPlay<Pick extends { sportEventRoundMatchId: string; sportEventParticipantId: string | null }>(picks: readonly Pick[]): Promise<(Pick & { sportEventId: string; seasonSlotId: string; participantId: string | null })[]> {
-    const [weeks, rows] = await Promise.all([
-      this.deps.play.findMatchWeeks(picks.map((pick) => pick.sportEventRoundMatchId)),
-      this.deps.play.findFieldRows(picks.flatMap((pick) => pick.sportEventParticipantId ?? [])),
-    ]);
-    const weekOf = new Map(weeks.map((week) => [week.sportEventRoundMatchId, week]));
-    const participantOf = new Map(rows.map((row) => [row.id, row.participantId]));
+  /**
+   * The picks with their games' event and week and their teams' participants: a match or row deleted
+   * between the reads took its pick with it. `joined` are picks the caller has read this way
+   * already, so only a game or team not among them is asked for. A pick's team is on its game's
+   * side unless the side has changed since; only then is its row asked for by itself.
+   */
+  private async withPlay<Pick extends { sportEventRoundMatchId: string; sportEventParticipantId: string | null }>(picks: readonly Pick[], joined: readonly ContestEntrySeasonPrediction[] = []): Promise<(Pick & { sportEventId: string; seasonSlotId: string; participantId: string | null })[]> {
+    const weekOf = new Map<string, { sportEventId: string; seasonSlotId: string }>(joined.map((pick) => [pick.sportEventRoundMatchId, pick]));
+    const participantOf = new Map(joined.flatMap((pick) => (pick.sportEventParticipantId === null || pick.participantId === null ? [] : [[pick.sportEventParticipantId, pick.participantId] as const])));
+    for (const week of await this.deps.play.findMatchWeeks(picks.map((pick) => pick.sportEventRoundMatchId).filter((id) => !weekOf.has(id)))) {
+      weekOf.set(week.sportEventRoundMatchId, week);
+      for (const row of week.fieldRows) participantOf.set(row.id, row.participantId);
+    }
+    for (const row of await this.deps.play.findFieldRows(picks.flatMap((pick) => pick.sportEventParticipantId ?? []).filter((id) => !participantOf.has(id)))) {
+      participantOf.set(row.id, row.participantId);
+    }
     return picks.flatMap((pick) => {
       const week = weekOf.get(pick.sportEventRoundMatchId);
       const participantId = pick.sportEventParticipantId === null ? null : participantOf.get(pick.sportEventParticipantId);
@@ -136,7 +144,8 @@ export class GamePicks {
 /** What a reader of joined game picks takes. */
 export type GamePickReads = Pick<GamePicks, 'findByEntriesAndEvents' | 'findInSeasonSlots' | 'findMissedInSettledSlots'>;
 
-function ofEvent(picks: readonly ContestEntrySeasonPrediction[], sportEventId: string): ContestEntryRoundMatchPrediction[] {
+/** The picks on one event's games, of several events' as joined. */
+export function picksOfEvent(picks: readonly ContestEntrySeasonPrediction[], sportEventId: string): ContestEntryRoundMatchPrediction[] {
   return picks
     .filter((pick) => pick.sportEventId === sportEventId)
     .map(({ sportEventId: _sportEventId, seasonSlotId: _seasonSlotId, participantId: _participantId, ...pick }) => pick);

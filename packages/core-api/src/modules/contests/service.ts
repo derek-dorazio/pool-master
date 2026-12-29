@@ -1243,7 +1243,7 @@ export class ContestService {
     const contestEntries = await this.deps.entriesWithSquads.findOnRosterBoard(contestId);
     const scoredLive = revealed.filter((event) => event.id === shownEvent.id
       || (!completed && !settledByEvent.has(event.id) && event.status !== SportEventStatus.CANCELLED));
-    const picks = await loadEventPicks(this.deps, contestEntries.map((entry) => entry.id), scoredLive.map((event) => event.id));
+    const picks = await loadEventPicks(this.deps, contestEntries.map((entry) => entry.id), scoredLive.map((event) => event.id), scoring.rosterPickPool);
 
     // Each revealed event's standings: frozen once it settled, else computed from its field. The
     // shown event's field is always scored, for how each pick's participant did; a settled one's

@@ -1,5 +1,5 @@
 import type { Prisma, Squad as PrismaSquad } from '@prisma/client';
-import type { SquadDetailsEdit, SquadRepository, SquadWithSeats } from '@poolmaster/shared/db';
+import type { SquadDetailsEdit, SquadNameWithOwners, SquadRepository, SquadWithSeats } from '@poolmaster/shared/db';
 import { SQUAD_INITIAL_STATUS, SquadMembershipStatus, SquadStatus, type Squad, type SquadStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
@@ -44,6 +44,15 @@ export class PrismaSquadRepository implements SquadRepository {
   async findAllOfLeague(leagueId: string): Promise<Squad[]> {
     const rows = await this.prisma.squad.findMany({ where: { leagueId }, orderBy: { createdAt: 'asc' } });
     return rows.map(mapToSquad);
+  }
+
+  async findNameWithOwners(id: string): Promise<SquadNameWithOwners | null> {
+    const row = await this.prisma.squad.findUnique({
+      where: { id },
+      relationLoadStrategy: 'join',
+      select: { name: true, memberships: { where: { status: SquadMembershipStatus.ACTIVE }, orderBy: { joinedAt: 'asc' } } },
+    });
+    return row ? { name: row.name, owners: row.memberships.map(mapToSquadMembership) } : null;
   }
 
   async findWithSeatsById(id: string): Promise<SquadWithSeats | null> {

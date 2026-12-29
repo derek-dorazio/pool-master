@@ -164,8 +164,8 @@ describe('RosterPicks over both pick tables (#2971)', () => {
     const [groupStage, knockout] = fixture.eventIds;
     await drawSeasonTeams(fixture);
 
-    const both = await picks().findByEntriesAndEvents(fixture.entryIds, fixture.eventIds);
-    const knockoutAlone = await picks().findByEntriesAndEvents(fixture.entryIds, [knockout]);
+    const both = await picks().findByEntriesAndEvents(fixture.entryIds, fixture.eventIds, RosterPickPool.SEASON_TEAMS);
+    const knockoutAlone = await picks().findByEntriesAndEvents(fixture.entryIds, [knockout], RosterPickPool.SEASON_TEAMS);
 
     expect(sorted(both.map((pick) => [pick.entryId, pick.sportEventId, pick.sportEventParticipantId]))).toEqual(sorted([
       [first, groupStage, fixture.fieldRowOf(groupStage, inBoth)],
@@ -189,8 +189,8 @@ describe('RosterPicks over both pick tables (#2971)', () => {
 
     // The second entry's team is not in the knockout's field, so its name is read by itself, once
     // however many teams are out.
-    const oneInEvents = await recordStatements(() => picks().findByEntriesAndEvents([second], [knockout]));
-    const manyInEvents = await recordStatements(() => picks().findByEntriesAndEvents(fixture.entryIds, fixture.eventIds));
+    const oneInEvents = await recordStatements(() => picks().findByEntriesAndEvents([second], [knockout], RosterPickPool.SEASON_TEAMS));
+    const manyInEvents = await recordStatements(() => picks().findByEntriesAndEvents(fixture.entryIds, fixture.eventIds, RosterPickPool.SEASON_TEAMS));
     const oneWithParticipant = await recordStatements(() => picks().findByEntriesWithParticipant([first], fixture.eventIds));
     const manyWithParticipant = await recordStatements(() => picks().findByEntriesWithParticipant(fixture.entryIds, fixture.eventIds));
 
@@ -229,7 +229,7 @@ describe('RosterPicks over both pick tables (#2971)', () => {
       entries: [{ entryId: event.entryIds[0], dealtIds: [rows[0], rows[2]] }, { entryId: event.entryIds[1], dealtIds: [rows[1]] }],
     });
 
-    const fieldPicks = await picks().findByEntriesAndEvents(event.entryIds, event.eventIds);
+    const fieldPicks = await picks().findByEntriesAndEvents(event.entryIds, event.eventIds, RosterPickPool.EVENT_FIELD);
 
     expect(sorted(fieldPicks.map((pick) => [pick.entryId, pick.sportEventId, pick.sportEventParticipantId])))
       .toEqual(sorted([[event.entryIds[0], groupStage, rows[0]], [event.entryIds[0], groupStage, rows[2]], [event.entryIds[1], groupStage, rows[1]]]));

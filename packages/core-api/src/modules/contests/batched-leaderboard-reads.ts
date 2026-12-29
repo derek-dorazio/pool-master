@@ -11,6 +11,7 @@
  * Every read answers exactly what the port's own read would. Build the deps for one fan-out and
  * let them go with it: they remember nothing between batches.
  */
+import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestEntryStatus, contestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestServiceDeps } from './service';
@@ -77,7 +78,9 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const settledSeasonTeamPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledSeasonTeamPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const entries = batchedByKey((contestIds) => deps.entriesWithSquads.findOnRosterBoards(contestIds), (entry) => entry.contestId);
   const submittedEntries = batchedByKey((contestIds) => deps.entriesWithSquads.findSubmittedByContestsWithSquad(contestIds), (entry) => entry.contestId);
-  const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
+  // A contest's picks are of its one pool, so each pool's contests are a batch of their own.
+  const picksOf = (pool: RosterPickPool) => batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds, pool), (pick) => pick);
+  const picks = { [RosterPickPool.EVENT_FIELD]: picksOf(RosterPickPool.EVENT_FIELD), [RosterPickPool.SEASON_TEAMS]: picksOf(RosterPickPool.SEASON_TEAMS) };
   const sportEvents = batchedByIds((ids) => deps.sportEvents.findContestEvents(ids), (event) => event.id);
   const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
   const predictions = batchedByEntriesAndEvents(
@@ -114,7 +117,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findSubmittedForSlot: async (contestId, contestSeasonSlotId) =>
         (await submittedEntries.load(contestId)).filter((entry) => contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED),
     }),
-    picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds) => picks.load({ entryIds, sportEventIds }) }),
+    picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds, pool) => picks[pool].load({ entryIds, sportEventIds }) }),
     sportEvents: withReads(deps.sportEvents, { findContestEvents: (ids) => sportEvents.load(ids) }),
     fieldGames: {
       // By event, as the port's read orders them.

@@ -185,12 +185,12 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     const rows = await prisma.contestEntryPick.findMany({ where: { entry: { contestId: fixture.contestId } } });
     expect(rows.map((row) => row.pickSequence)).toEqual([null, null]);
     // Listed in the order they were made.
-    const listed = await integrationAdapters().rosterPicks.findByEntriesAndEvents([rival.id, fixture.entryId], [fixture.sportEventId]);
+    const listed = await integrationAdapters().rosterPicks.findByEntriesAndEvents([rival.id, fixture.entryId], [fixture.sportEventId], RosterPickPool.EVENT_FIELD);
     expect(listed.map((pick) => pick.entryId)).toEqual([rival.id, fixture.entryId]);
     // Only the asked entry's picks, and only in the asked events.
-    const own = await integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryId], [fixture.sportEventId]);
+    const own = await integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryId], [fixture.sportEventId], RosterPickPool.EVENT_FIELD);
     expect(own.map((pick) => pick.entryId)).toEqual([fixture.entryId]);
-    await expect(integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryId], [randomUUID()])).resolves.toEqual([]);
+    await expect(integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryId], [randomUUID()], RosterPickPool.EVENT_FIELD)).resolves.toEqual([]);
   });
 
   it('hands decide the entry\'s picks in the event, and swaps one out for another in one change', async () => {

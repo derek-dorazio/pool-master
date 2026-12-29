@@ -1,6 +1,6 @@
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
-import type { LockedPredictionWeek } from '@poolmaster/shared/db';
+import type { ContestEntrySeasonPrediction, LockedPredictionWeek } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { Contest, SettledPickResult, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
@@ -330,7 +330,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     const seen: LockedPredictionWeek[] = [];
 
     const { week: after } = await repos().gamePicks.save({
-      contestEntryId: entry.id, sportEventId: week1.event.id, contestSeasonSlotId: slotOf(week1.event.id), seasonSportEventIds: [week1.event.id, week2.event.id], at: LATER,
+      contestEntryId: entry.id, sportEventId: week1.event.id, contestSeasonSlotId: slotOf(week1.event.id), season: { sportEventIds: [week1.event.id, week2.event.id], picksRead: [] }, at: LATER,
       decide: (week) => {
         seen.push(week);
         return null;
@@ -342,6 +342,32 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     expect(seen.map((week) => byId(week.season?.predictions))).toEqual([byId(seasonRead)]);
     expect(after.season?.slots.map((slot) => slot.contestSeasonSlotId).sort()).toEqual([slotOf(week1.event.id), slotOf(week2.event.id)].sort());
     expect(after.predictions.map((pick) => pick.sportEventRoundMatchId)).toEqual([week1.game(1).id]);
+  });
+
+  it('joins the season under the lock from the picks the caller read before it, and asks only for the game and team of a pick saved since', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', new Date(AT.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const { entry } = await createPickEmEntry([week1.event.id, week2.event.id], 'SURVIVOR');
+    const sportEventIds = [week1.event.id, week2.event.id];
+    const pickOn = (week: typeof week1) => writePicks(repos().gamePicks, {
+      contestEntryId: entry.id, sportEventId: week.event.id, clearedMatchIds: [], slotStatus: null, at: AT,
+      saves: [{ sportEventRoundMatchId: week.game(1).id, sportEventParticipantId: expectDefined(sideParticipantId(week.game(1), 2)), fedSeasonSeatId: null, sideNumber: 2, confidence: null }],
+    });
+    const lockedSeason = (picksRead: readonly ContestEntrySeasonPrediction[]) => recordStatements(() => repos().gamePicks.save({
+      contestEntryId: entry.id, sportEventId: week1.event.id, contestSeasonSlotId: slotOf(week1.event.id),
+      season: { sportEventIds, picksRead }, at: LATER, decide: () => null,
+    }));
+    await pickOn(week1);
+    const read = await repos().gamePicks.findByEntriesAndEvents([entry.id], sportEventIds);
+
+    const known = await lockedSeason(read);
+    await pickOn(week2);
+    const since = await lockedSeason(read);
+
+    expect(known.result.week.season?.predictions).toEqual(read);
+    expect(since.result.week.season?.predictions).toEqual(await repos().gamePicks.findByEntriesAndEvents([entry.id], sportEventIds));
+    expect(since.result.week.season?.predictions).toHaveLength(2);
+    expect(since.statements.length - known.statements.length).toBe(1);
   });
 
   it('writes none of a change when decide refuses it, the entry\'s update time included (#1268)', async () => {

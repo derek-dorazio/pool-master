@@ -92,6 +92,7 @@ import type {
   ContestEntryRepository,
   ContestEntryWithSquad,
   ContestRepository,
+  ContestEntryRoundMatchPredictionSave,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
   SportLeagueParticipantRepository,
@@ -100,9 +101,9 @@ import type {
   SportEventRepository,
   SportEventRow,
   SquadMembershipRepository,
+  SquadRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
-import type { EntryWithSquadReads } from '../contest-entries';
 import type { EventResults } from '../events/event-derivations';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
@@ -130,16 +131,16 @@ import type { GameResultsReads } from '../events/game-results-reader';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import type { GamePicks } from '../contest-entry-picks/game-picks';
+import { picksOfEvent, type GamePicks } from '../contest-entry-picks/game-picks';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest' | 'findGamePickRulesByContest'>;
   entries: Pick<ContestEntryRepository, 'findById'>;
-  /** What a submit's receipt names the entry's team by. */
-  entriesWithSquads: Pick<EntryWithSquadReads, 'findByIdWithSquad'>;
-  /** Whether the viewer owns the entry's team; every owner of it only for a submit, whose receipt goes to them all. */
-  squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser'>;
+  /** The team of the entry a submit's receipt names, with its every owner, whom it goes to. */
+  squads: Pick<SquadRepository, 'findNameWithOwners'>;
+  /** Whether the viewer owns the entry's team. */
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById'>;
   /**
    * The games a pick screen lists, with their kickoffs and locks and who won: a week's, a whole
@@ -432,6 +433,8 @@ interface SeasonFrame {
   lives: number;
   teamCount: number | null;
   sportEventIds: readonly string[];
+  /** The entry's picks on those events as read before the lock, whose games and teams the lock's read need not ask for. */
+  picksRead: readonly ContestEntrySeasonPrediction[];
 }
 
 /**
@@ -979,8 +982,8 @@ export class PredictionService {
   }
 
   /** A survivor week's season events, for the lock to read its other weeks too (#1326); none in the other pools. */
-  private lockedSeason(context: Pick<WeekToWrite, 'seasonFrame'>): { seasonSportEventIds?: readonly string[] } {
-    return context.seasonFrame === null ? {} : { seasonSportEventIds: context.seasonFrame.sportEventIds };
+  private lockedSeason(context: Pick<WeekToWrite, 'seasonFrame'>): Pick<ContestEntryRoundMatchPredictionSave, 'season'> {
+    return context.seasonFrame === null ? {} : { season: context.seasonFrame };
   }
 
   /** The week loaded, with the entry's picks and its row for the slot as read under its lock. */
@@ -1217,9 +1220,11 @@ export class PredictionService {
    */
   private async weekForSubmit(input: GamePicksInput): Promise<SubmitWeek> {
     const week = await this.addressedWeekOf(input);
-    const entry = this.entryOfContest(await this.deps.entriesWithSquads.findByIdWithSquad(input.entryId), input);
-    const [shown, squadMemberships] = await Promise.all([this.shownWeekOf(week, entry), this.deps.squadMemberships.findBySquad(entry.squadId)]);
-    return { ...shown, entry, squadMemberships, ownEntry: squadMemberships.some((membership) => membership.userId === input.actorUserId) };
+    const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
+    const [shown, squad] = await Promise.all([this.shownWeekOf(week, entry), this.deps.squads.findNameWithOwners(entry.squadId)]);
+    if (squad === null) throw selectionErrors.entryNotFound(input.entryId, input.contestId);
+    const squadMemberships = squad.owners;
+    return { ...shown, entry: { ...entry, squadName: squad.name }, squadMemberships, ownEntry: squadMemberships.some((membership) => membership.userId === input.actorUserId) };
   }
 
   /**
@@ -1311,11 +1316,13 @@ export class PredictionService {
   private async shownWeekOf({ contest, slot: { contestType, scope, coveredSlot } }: AddressedWeek, entry: ContestEntry): Promise<Omit<SubmitWeek, 'entry' | 'ownEntry' | 'squadMemberships'>> {
     const { sportEventId } = scope;
     const { contestSeasonSlotId } = coveredSlot;
-    const [sportEvent, configuration, matches, predictions, field, fedPlaces] = await Promise.all([
+    // A survivor week's own picks are among its season's, read below.
+    const inSeason = getPredictionEngine(contestType).readsEarlierWeeks;
+    const [sportEvent, configuration, matches, weekPredictions, field, fedPlaces] = await Promise.all([
       this.contestEventOf(contest.id, sportEventId),
       this.deps.configurations.findScoringSetupByContest(contest.id),
       this.weekSchedules(contestType, scope),
-      this.deps.predictions.findByEntryAndEvent(entry.id, sportEventId),
+      inSeason ? [] : this.deps.predictions.findByEntryAndEvent(entry.id, sportEventId),
       this.deps.field.findBySportEvent(sportEventId),
       this.fedPlacesFor(contestType, sportEventId),
     ]);
@@ -1323,9 +1330,10 @@ export class PredictionService {
     const setup = this.weekSetup(rules, weekPickBasis(contest.id, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces, await this.pollsFor(rules, sportEventId));
     const now = this.now();
     const weekMatchIds = weekMatchIdsOf(scope, matches);
-    const loaded = setup.engine.readsEarlierWeeks
+    const loaded = inSeason
       ? await this.loadSeason(contest, entry, contestSeasonSlotId, { sportEvent, matches }, field, rules, now)
       : null;
+    const predictions = loaded === null ? weekPredictions : picksOfEvent(loaded.frame.picksRead, sportEventId);
     return {
       ...setup,
       sportEvent,
@@ -1464,7 +1472,7 @@ export class PredictionService {
       loadSurvivorRecords(this.deps, contest, [entry.id], now, readOpenGames, { sportEvent: week.sportEvent }),
       reuseTeamsOnceAllUsed ? this.deps.field.countDistinctParticipants(contest.sportEventIds) : Promise.resolve(null),
     ]);
-    const frame: SeasonFrame = { weeks: records.weeks, savedByEntry: records.savedByEntry, contestSeasonSlotId, field, lives, teamCount, sportEventIds: contest.sportEventIds };
+    const frame: SeasonFrame = { weeks: records.weeks, savedByEntry: records.savedByEntry, contestSeasonSlotId, field, lives, teamCount, sportEventIds: contest.sportEventIds, picksRead: records.predictions };
     return { frame, season: seasonOf(frame, entry, records.predictions) };
   }
 

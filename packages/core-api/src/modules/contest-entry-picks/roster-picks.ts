@@ -34,6 +34,11 @@ interface FieldRowPick {
   row: PickedFieldRowFacts;
 }
 
+/** A field row as a room holds it: with the participant's name. */
+export interface RoomFieldRow extends PickedFieldRowFacts {
+  participantName: string;
+}
+
 /** A Season-team pick with its team and the team's rows in the events asked for, by event. */
 interface SeasonTeamPickInEvents {
   pick: SeasonTeamPick;
@@ -48,19 +53,21 @@ export class RosterPicks {
    * The entries' picks in the events asked for alone (#1162), each with its event: a leaderboard
    * reads only the events it scores, not every pick the entries made across the contest. A
    * Season-team pick is answered in each asked event: as its team's field row there, or as the team
-   * itself where the event's field holds no row for it. The events are the entries' contest's own.
+   * itself where the event's field holds no row for it. The events are the entries' contests' own,
+   * and only the table of those contests' pick pool (`rosterPickPoolOf`) is read.
    * Don't use for: one event's lineup or room (`findByEntriesInEvent`).
    */
-  async findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickInEvent[]> {
-    const [fieldPicks, seasonTeamPicks] = await Promise.all([
-      this.deps.picks.findFieldPicksInEvents(entryIds, sportEventIds).then((picks) => this.withRows(picks)),
-      this.ofSeasonTeams(entryIds, sportEventIds),
-    ]);
+  async findByEntriesAndEvents(entryIds: readonly string[], sportEventIds: readonly string[], pool: RosterPickPool): Promise<ContestEntryPickInEvent[]> {
+    if (pool === RosterPickPool.EVENT_FIELD) {
+      const picks = await this.withRows(await this.deps.picks.findFieldPicksInEvents(entryIds, sportEventIds));
+      return picks.sort(comparePicks).map(({ pick, row }) => ({ ...pick, sportEventId: row.sportEventId }));
+    }
+    const seasonTeamPicks = await this.ofSeasonTeams(entryIds, sportEventIds);
     const outsideField = seasonTeamPicks.flatMap(({ pick, participantId, rows }) => (
       sportEventIds.filter((sportEventId) => !rows.has(sportEventId)).map((sportEventId) => ({ pick, participantId, sportEventId }))));
     const names = await this.namesOf(outsideField.map(({ participantId }) => participantId));
     return [
-      ...[...fieldPicks, ...seasonTeamPicks.flatMap(({ pick, rows }) => [...rows.values()].map((row) => asFieldRowPick(pick, row)))]
+      ...seasonTeamPicks.flatMap(({ pick, rows }) => [...rows.values()].map((row) => asFieldRowPick(pick, row)))
         .sort(comparePicks)
         .map(({ pick, row }) => ({ ...pick, sportEventId: row.sportEventId })),
       ...outsideField.map(({ pick, participantId, sportEventId }) => ({
@@ -107,6 +114,16 @@ export class RosterPicks {
   }
 
   /**
+   * `findByEntriesInEvent` for a room, which has read the event's whole field with its names: the
+   * picks are joined with the rows it holds, and only one of a row it does not hold is asked of its owner.
+   * Called by: `SelectionService`, for the room it answers.
+   * Don't use for: a caller that has not read the field for its own answer (`findByEntriesInEvent`).
+   */
+  async findInRoom(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool, room: readonly RoomFieldRow[]): Promise<ContestEntryPickWithParticipant[]> {
+    return this.withNames(await this.inEvent(entryIds, sportEventId, pool, room), room);
+  }
+
+  /**
    * One entry's picks in one event, oldest first, as a pick change or a submit judges them under the
    * entry's lock (#1259, #3075); no names.
    * Called by: `ContestEntryPickService`.
@@ -121,29 +138,33 @@ export class RosterPicks {
     }));
   }
 
-  private async inEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool): Promise<FieldRowPick[]> {
+  private async inEvent(entryIds: readonly string[], sportEventId: string, pool: RosterPickPool, held: readonly PickedFieldRowFacts[] = []): Promise<FieldRowPick[]> {
     const picks = pool === RosterPickPool.SEASON_TEAMS
-      ? (await this.ofSeasonTeams(entryIds, [sportEventId])).flatMap(({ pick, rows }) => [...rows.values()].map((row) => asFieldRowPick(pick, row)))
-      : await this.withRows(await this.deps.picks.findFieldPicksInEvents(entryIds, [sportEventId]));
+      ? (await this.ofSeasonTeams(entryIds, [sportEventId], held)).flatMap(({ pick, rows }) => [...rows.values()].map((row) => asFieldRowPick(pick, row)))
+      : await this.withRows(await this.deps.picks.findFieldPicksInEvents(entryIds, [sportEventId]), held);
     return picks.sort(comparePicks);
   }
 
   /** The picks with the rows they name: a row deleted between the reads took its picks with it. */
-  private async withRows(picks: readonly ContestEntryPick[]): Promise<FieldRowPick[]> {
-    const rows = await this.deps.play.findFieldRows(picks.map((pick) => pick.sportEventParticipantId));
-    const rowOf = new Map(rows.map((row) => [row.id, row]));
+  private async withRows(picks: readonly ContestEntryPick[], held: readonly PickedFieldRowFacts[] = []): Promise<FieldRowPick[]> {
+    const rowOf = new Map(held.map((row) => [row.id, row]));
+    const rows = await this.deps.play.findFieldRows(picks.map((pick) => pick.sportEventParticipantId).filter((id) => !rowOf.has(id)));
+    for (const row of rows) rowOf.set(row.id, row);
     return picks.flatMap((pick) => {
       const row = rowOf.get(pick.sportEventParticipantId);
       return row === undefined ? [] : [{ pick, row }];
     });
   }
 
-  private async ofSeasonTeams(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<SeasonTeamPickInEvents[]> {
+  /** `held`: rows of these events' fields the caller has read, asked of no owner. */
+  private async ofSeasonTeams(entryIds: readonly string[], sportEventIds: readonly string[], held: readonly PickedFieldRowFacts[] = []): Promise<SeasonTeamPickInEvents[]> {
     const picks = await this.deps.picks.findSeasonTeamPicks(entryIds);
     if (picks.length === 0) return [];
     const participantIds = await this.deps.seasonTeams.findParticipantIdsOfTeams([...new Set(picks.map((pick) => pick.sportLeagueSeasonTeamId))]);
     const rowsOf = new Map<string, Map<string, PickedFieldRowFacts>>();
-    for (const row of await this.deps.play.findFieldRowsOf([...participantIds.values()], sportEventIds)) {
+    const heldOf = new Set(held.map((row) => row.participantId));
+    const asked = await this.deps.play.findFieldRowsOf([...participantIds.values()].filter((id) => !heldOf.has(id)), sportEventIds);
+    for (const row of [...held, ...asked]) {
       const rows = rowsOf.get(row.participantId) ?? new Map<string, PickedFieldRowFacts>();
       rowsOf.set(row.participantId, rows.set(row.sportEventId, row));
     }
@@ -153,8 +174,9 @@ export class RosterPicks {
     });
   }
 
-  private async withNames(picks: readonly FieldRowPick[]): Promise<ContestEntryPickWithParticipant[]> {
-    const names = await this.namesOf(picks.map(({ row }) => row.participantId));
+  private async withNames(picks: readonly FieldRowPick[], held: readonly RoomFieldRow[] = []): Promise<ContestEntryPickWithParticipant[]> {
+    const heldNames = new Map(held.map((row) => [row.participantId, row.participantName]));
+    const names = new Map([...heldNames, ...await this.namesOf(picks.map(({ row }) => row.participantId).filter((id) => !heldNames.has(id)))]);
     return picks.map(({ pick, row: { sportEventId, participantId } }) => ({
       ...pick,
       sportEventId,
@@ -169,7 +191,7 @@ export class RosterPicks {
 }
 
 /** What a reader of rooms, boards and entries takes. */
-export type RosterPickReads = Pick<RosterPicks, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant' | 'findByEntriesInEvent'>;
+export type RosterPickReads = Pick<RosterPicks, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant' | 'findByEntriesInEvent' | 'findInRoom'>;
 
 function asFieldRowPick({ sportLeagueSeasonTeamId: _sportLeagueSeasonTeamId, ...pick }: SeasonTeamPick, row: PickedFieldRowFacts): FieldRowPick {
   return { pick: { ...pick, sportEventParticipantId: row.id }, row };

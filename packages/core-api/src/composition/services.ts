@@ -95,7 +95,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'entriesWithSquads' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'gamePicks' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squads' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'gamePicks' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -104,7 +104,7 @@ export function buildPredictionService(adapters: ModulePorts, deps: Omit<Predict
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
     entries: adapters.contestEntries,
-    entriesWithSquads: adapters.entriesWithSquads,
+    squads: adapters.squads,
     squadMemberships: adapters.squadMemberships,
     sportEvents: adapters.sportEvents,
     eventGames: createEventGamesReader(adapters),

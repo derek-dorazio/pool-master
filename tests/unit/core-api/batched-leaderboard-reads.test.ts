@@ -1,4 +1,5 @@
 import { ContestEntryStatus, RosterPickResult, SurvivorWeekCause, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { RosterPickPool } from '@poolmaster/shared/db';
 import type {
   ContestEntryEventPick,
   ContestEntrySeasonPrediction,
@@ -133,15 +134,15 @@ describe('batchedLeaderboardDeps', () => {
     const { reads, deps } = ports();
 
     const [picksOne, picksTwo, gameOne, gameTwo] = await Promise.all([
-      deps.picks.findByEntriesAndEvents(['e1'], ['week-1']),
-      deps.picks.findByEntriesAndEvents(['e3'], ['week-1']),
+      deps.picks.findByEntriesAndEvents(['e1'], ['week-1'], RosterPickPool.EVENT_FIELD),
+      deps.picks.findByEntriesAndEvents(['e3'], ['week-1'], RosterPickPool.EVENT_FIELD),
       deps.predictions.findByEntriesAndEvent(['e1', 'e3'], 'week-1'),
       deps.gamePicks.findByEntriesAndEvents(['e3'], ['week-2']),
     ]);
 
     expect([picksOne, picksTwo].map((rows) => rows.map((row) => row.id))).toEqual([['p1'], []]);
     expect([gameOne, gameTwo].map((rows) => rows.map((row) => row.id))).toEqual([['g1'], ['g2']]);
-    expect(reads.picks.findByEntriesAndEvents).toHaveBeenCalledWith(['e1', 'e3'], ['week-1']);
+    expect(reads.picks.findByEntriesAndEvents).toHaveBeenCalledWith(['e1', 'e3'], ['week-1'], RosterPickPool.EVENT_FIELD);
     expect(reads.gamePicks.findByEntriesAndEvents).toHaveBeenCalledTimes(1);
   });
 

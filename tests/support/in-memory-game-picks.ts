@@ -318,13 +318,19 @@ export class InMemoryGamePicks {
 
   /** The matches and field rows picks name, as the events owner answers them. */
   private playRepo(): PickedPlayReader {
+    const rowOf = (rowId: string) => {
+      const row = this.field.get(rowId);
+      return row === undefined ? [] : [{ id: row.id, sportEventId: row.sportEventId, participantId: row.participantId }];
+    };
     const matchesOf = (ids: readonly string[]) => [...new Set(ids)].flatMap((id) => this.matches.get(id) ?? []);
     return {
-      findMatchWeeks: async (ids) => matchesOf(ids).map(({ id, sportEventId, slot }) => ({ sportEventRoundMatchId: id, sportEventId, seasonSlotId: slot.seasonSlotId })),
+      findMatchWeeks: async (ids) => matchesOf(ids).map((match) => ({
+        sportEventRoundMatchId: match.id, sportEventId: match.sportEventId, seasonSlotId: match.slot.seasonSlotId, fieldRows: matchParticipantIds(match).flatMap(rowOf),
+      })),
       findMatchSides: async (ids) => matchesOf(ids).map(({ id, roundNumber, matchNumber, sides }) => ({
         sportEventRoundMatchId: id, roundNumber, matchNumber, sides: sides.map((side) => ({ id: side.id, sideNumber: side.sideNumber })),
       })),
-      findFieldRows: async (ids) => [...new Set(ids)].flatMap((id) => this.field.get(id) ?? []).map(({ id, sportEventId, participantId }) => ({ id, sportEventId, participantId })),
+      findFieldRows: async (ids) => [...new Set(ids)].flatMap(rowOf),
       findFieldRowsOf: unexercised('PickedPlayReader.findFieldRowsOf'),
     };
   }

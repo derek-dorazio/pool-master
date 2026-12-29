@@ -638,7 +638,7 @@ export class ContestSettlementService {
       // The entries and their picks in the events to freeze are read once, however many events.
       const entrySlotId = onlyEntrySlotOf(contest);
       const entries = await this.deps.entries.findSubmittedOfSlot(contest.id, entrySlotId);
-      const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds);
+      const picks = await loadEventPicks(this.deps, entries.map((entry) => entry.id), finishedEventIds, scoring.rosterPickPool);
       const frozen: Parameters<ContestEntrySlotStandingRepository['upsertMany']>[2][number][] = [];
       const settledSlots: SettledSlot[] = [];
       for (const sportEventId of finishedEventIds) {

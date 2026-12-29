@@ -13,7 +13,7 @@ const ROWS: PickedFieldRowFacts[] = [
   { id: 'bears-2', sportEventId: 'week-2', participantId: 'bears' },
 ];
 
-function rosterPicks(held: { field?: ContestEntryPick[]; seasonTeams?: SeasonTeamPick[] }, stored: { names?: string[]; teams?: string[] } = {}) {
+function rosterPicks(held: { field?: ContestEntryPick[]; seasonTeams?: SeasonTeamPick[] }, stored: { names?: string[]; teams?: string[] } = {}, asked: string[][] = []) {
   const teams = stored.teams ?? ['lions', 'bears'];
   const deps: RosterPicksDeps = {
     picks: {
@@ -25,18 +25,27 @@ function rosterPicks(held: { field?: ContestEntryPick[]; seasonTeams?: SeasonTea
       findSeasonTeamPicks: async () => held.seasonTeams ?? [],
     },
     play: {
-      findFieldRows: async (ids) => ROWS.filter((row) => ids.includes(row.id)),
-      findFieldRowsOf: async (participantIds, sportEventIds) => ROWS.filter((row) => participantIds.includes(row.participantId) && sportEventIds.includes(row.sportEventId)),
+      findFieldRows: async (ids) => {
+        asked.push([...ids]);
+        return ROWS.filter((row) => ids.includes(row.id));
+      },
+      findFieldRowsOf: async (participantIds, sportEventIds) => {
+        asked.push([...participantIds]);
+        return ROWS.filter((row) => participantIds.includes(row.participantId) && sportEventIds.includes(row.sportEventId));
+      },
     },
     seasonTeams: { findParticipantIdsOfTeams: async (ids) => new Map(ids.flatMap((id) => (teams.includes(id.replace('team-', '')) ? [[id, id.replace('team-', '')] as const] : []))) },
-    participants: { findNamesInOrder: async (ids) => ids.filter((id) => (stored.names ?? ['lions', 'bears']).includes(id)).map((id) => ({ id, name: `The ${id}` })) },
+    participants: { findNamesInOrder: async (ids) => {
+      asked.push([...ids]);
+      return ids.filter((id) => (stored.names ?? ['lions', 'bears']).includes(id)).map((id) => ({ id, name: `The ${id}` }));
+    } },
   };
   return new RosterPicks(deps);
 }
 
 describe('RosterPicks', () => {
   it('findByEntriesAndEvents answers a Season team as its row in each event whose field holds it, and as the named team itself in one that does not', async () => {
-    const answered = await rosterPicks({ seasonTeams: [teamPick('p-bears', 'team-bears', 1), teamPick('p-lions', 'team-lions', 0)] }).findByEntriesAndEvents(['entry-1'], ['week-1', 'week-2']);
+    const answered = await rosterPicks({ seasonTeams: [teamPick('p-bears', 'team-bears', 1), teamPick('p-lions', 'team-lions', 0)] }).findByEntriesAndEvents(['entry-1'], ['week-1', 'week-2'], RosterPickPool.SEASON_TEAMS);
 
     expect(answered.map((pick) => [pick.id, pick.sportEventId, pick.sportEventParticipantId])).toEqual([
       ['p-lions', 'week-1', 'lions-1'],
@@ -77,6 +86,23 @@ describe('RosterPicks', () => {
 
     await expect(picks.findOfEntryInEvent('entry-1', 'week-1', RosterPickPool.EVENT_FIELD)).resolves
       .toEqual([{ id: 'p1', sportEventParticipantId: 'lions-1', participantId: 'lions', lineupSlot: null }]);
+  });
+
+  it('findInRoom joins the picks with the field the room holds, of either pool, and asks for a row or a name only where the room holds none', async () => {
+    const lions = { id: 'lions-2', sportEventId: 'week-2', participantId: 'lions', participantName: 'Lions as the room shows them' };
+    const asked: string[][] = [];
+    const picks = rosterPicks({
+      field: [fieldPick('p-lions', 'lions-2', 0), fieldPick('p-bears', 'bears-2', 1)],
+      seasonTeams: [teamPick('t-lions', 'team-lions', 0), teamPick('t-bears', 'team-bears', 1)],
+    }, {}, asked);
+
+    const fieldPicks = await picks.findInRoom(['entry-1'], 'week-2', RosterPickPool.EVENT_FIELD, [lions]);
+    const teamPicks = await picks.findInRoom(['entry-1'], 'week-2', RosterPickPool.SEASON_TEAMS, [lions]);
+
+    const named = [['lions-2', 'Lions as the room shows them'], ['bears-2', 'The bears']];
+    expect(fieldPicks.map((pick) => [pick.sportEventParticipantId, pick.participant.participantName])).toEqual(named);
+    expect(teamPicks.map((pick) => [pick.sportEventParticipantId, pick.participant.participantName])).toEqual(named);
+    expect(asked).toEqual([['bears-2'], ['bears'], ['bears'], ['bears']]);
   });
 
   it('throws for a picked participant with no stored name rather than showing none', async () => {

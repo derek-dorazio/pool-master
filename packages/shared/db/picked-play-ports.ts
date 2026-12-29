@@ -3,11 +3,13 @@
  * and the field row picked. A pick keeps the ids; the contests owner's services ask here by them.
  */
 
-/** The event a match is in and the Season slot it is played in: the week a pick on it is of. */
+/** The event a match is in, the Season slot it is played in (the week a pick on it is of), and the field rows on its sides. */
 export interface PickedMatchWeek {
   sportEventRoundMatchId: string;
   sportEventId: string;
   seasonSlotId: string;
+  /** The rows on its sides now, a side not filled yet left out: nearly every row a pick on it names. */
+  fieldRows: PickedFieldRowFacts[];
 }
 
 /** A match's place in its event, and the sides a pick on it can name. */
@@ -27,9 +29,9 @@ export interface PickedFieldRowFacts {
 
 export interface PickedPlayReader {
   /**
-   * The event and Season slot of each match, in no particular order. One read however many; none
+   * The event and Season slot of each match, with who is on its sides, in no particular order. One read however many; none
    * for no ids. Called by: `GamePicks`, for picks read across several weeks.
-   * Don't use for: a match's teams, kickoff or status (`EventGamesReader.matchSchedules`).
+   * Don't use for: a match's kickoff, status or side places (`EventGamesReader.matchSchedules`).
    */
   findMatchWeeks(sportEventRoundMatchIds: readonly string[]): Promise<PickedMatchWeek[]>;
   /**

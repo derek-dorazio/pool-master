@@ -261,7 +261,7 @@ export class ContestEntryStandingService {
     if (countingRule === null) throw new Error(`Roster contest ${contest.id} has no counting rule.`);
     const [event, picks, settledPicks] = await Promise.all([
       this.readEvent(sportEventId),
-      loadEventPicks(this.deps, [entry.id], [sportEventId]),
+      loadEventPicks(this.deps, [entry.id], [sportEventId], scoring.rosterPickPool),
       slotStanding === null ? [] : this.settledPicksOf(scoring.rosterPickPool, entry.id, eventSlotId),
     ]);
     const submitted = submittedLeaderboardEntries([entry], { sportEventId, entrySlotId: entryOnlySlotOf(contest) }, picks.inField);

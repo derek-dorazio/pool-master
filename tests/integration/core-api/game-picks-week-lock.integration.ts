@@ -72,7 +72,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
     entries: integrationAdapters().contestEntries,
-    entriesWithSquads: integrationAdapters().entriesWithSquads,
+    squads: integrationAdapters().squads,
     squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),

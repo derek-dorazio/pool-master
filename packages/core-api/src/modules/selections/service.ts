@@ -134,7 +134,7 @@ export interface SelectionServiceDeps {
   field: SportEventParticipantRepository;
   participants: SportLeagueParticipantRepository;
   /** Read-only by design (#247); the two pick writes below go through `pickWrites`. */
-  picks: Pick<RosterPicks, 'findByEntriesInEvent'>;
+  picks: Pick<RosterPicks, 'findByEntriesInEvent' | 'findInRoom'>;
   /** How many picks each team holds, while its room hides them. */
   pickCounts: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /**
@@ -599,15 +599,20 @@ export class SelectionService {
    * other teams' picks it hides.
    */
   private async readRoomPicks(
-    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool'>,
+    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
+    // The room has read its field with every name, so its picks ask for neither again.
+    const room = context.selectionParticipants.map(({ sportEventParticipantId, participantId, participantName }) => ({
+      id: sportEventParticipantId, sportEventId: context.sportEvent.id, participantId, participantName,
+    }));
+    const picksOf = (entryIds: readonly string[]) => this.deps.picks.findInRoom(entryIds, context.sportEvent.id, context.pool, room);
     if (context.picksRevealed) {
-      const picks = await this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, context.entries.map((entry) => entry.id));
+      const picks = await picksOf(context.entries.map((entry) => entry.id));
       return { picks, pickCounts: countPicks(picks) };
     }
     const [picks, pickCounts] = await Promise.all([
-      actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, [...actorEntryIds]),
+      actorEntryIds.size === 0 ? Promise.resolve([]) : picksOf([...actorEntryIds]),
       this.deps.pickCounts.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
     ]);
     return { picks, pickCounts };

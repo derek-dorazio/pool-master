@@ -679,6 +679,12 @@ export interface SquadMembershipWithSquadName extends SquadMembership {
   squadName: string;
 }
 
+/** A squad's name and its active memberships, in join order. */
+export interface SquadNameWithOwners {
+  name: string;
+  owners: SquadMembership[];
+}
+
 export interface SquadRepository {
   /**
    * One squad's own row, flat: no relation, no computed field. For its league (a scope check), its
@@ -711,6 +717,15 @@ export interface SquadRepository {
    * names (`findByIds`).
    */
   findAllOfLeague(leagueId: string): Promise<Squad[]>;
+  /**
+   * What one squad is called and its active seats in join order, in one read: who an entry's receipt
+   * names and goes to.
+   * Called by: `PredictionService`, for a submit.
+   * Don't use for: the squad's page (`findWithSeatsById`), one user's seat
+   * (`SquadMembershipRepository.findBySquadAndUser`), or its owners alone
+   * (`SquadMembershipRepository.findBySquad`).
+   */
+  findNameWithOwners(id: string): Promise<SquadNameWithOwners | null>;
   /**
    * One squad with every seat on it, for the squad's page.
    * Returns: the squad's own columns and its seats, any status, in join order.
@@ -2134,7 +2149,7 @@ export interface LockedPredictionWeek {
   slot: ContestEntrySlotStatus | null;
   /**
    * The entry's other weeks as they stand under its lock (#1326), when the save asked for them
-   * (`seasonSportEventIds`): every row of its slots, and its picks on the season's events, so a
+   * (`season`): every row of its slots, and its picks on the season's events, so a
    * survivor week is judged against the teams its other weeks used as they are now. Null when not
    * asked for.
    */
@@ -2173,10 +2188,11 @@ export interface ContestEntryRoundMatchPredictionSave {
   /** The covered slot whose entry row holds the status and tiebreaker (#2016). */
   contestSeasonSlotId: string;
   /**
-   * The events of the entry's season, for a week judged against its other weeks (survivor,
-   * #1326): their picks and the entry's slots are read under the lock too. Left out, none are.
+   * For a week judged against its other weeks (survivor, #1326): the events of the entry's season,
+   * whose picks and the entry's slots are read under the lock too, and its picks there as the caller
+   * read them before, whose games and teams are not asked for again. Left out, none are read.
    */
-  seasonSportEventIds?: readonly string[];
+  season?: { sportEventIds: readonly string[]; picksRead: readonly ContestEntrySeasonPrediction[] };
   at: Date;
   decide: (week: LockedPredictionWeek) => ContestEntryRoundMatchPredictionChange | null;
 }

@@ -126,6 +126,7 @@ export type {
   SportLeagueParticipantRepository,
   CustomerAccount,
   MemberLeague,
+  SquadNameWithOwners,
   SquadWithSeats,
   LeagueUser,
   SquadMembershipWithSquadName,

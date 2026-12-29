@@ -2523,7 +2523,7 @@ describe('ContestEntryPickRepository — read-only', () => {
       },
     });
 
-    const picks = await repos().rosterPicks.findByEntriesAndEvents([picked.id, empty.id], [event.id]);
+    const picks = await repos().rosterPicks.findByEntriesAndEvents([picked.id, empty.id], [event.id], RosterPickPool.EVENT_FIELD);
     const withParticipant = await repos().rosterPicks.findByEntriesWithParticipant([picked.id], [event.id]);
 
     expect(picks.map((pick) => [pick.id, pick.sportEventId])).toEqual([
@@ -2531,7 +2531,7 @@ describe('ContestEntryPickRepository — read-only', () => {
       [later.id, event.id],
     ]);
     // Only the events asked for (#1162): the entry's picks are all in `event`, so another reads none.
-    await expect(repos().rosterPicks.findByEntriesAndEvents([picked.id], [randomUUID()])).resolves.toEqual([]);
+    await expect(repos().rosterPicks.findByEntriesAndEvents([picked.id], [randomUUID()], RosterPickPool.EVENT_FIELD)).resolves.toEqual([]);
     expect(withParticipant.map((pick) => pick.participant)).toEqual([
       {
         participantId: field[0].participantId,
@@ -2544,7 +2544,7 @@ describe('ContestEntryPickRepository — read-only', () => {
     ]);
     // Each pick names the event its field row belongs to (#713).
     expect(withParticipant.map((pick) => pick.sportEventId)).toEqual([event.id, event.id]);
-    await expect(repos().rosterPicks.findByEntriesAndEvents([], [event.id])).resolves.toEqual([]);
+    await expect(repos().rosterPicks.findByEntriesAndEvents([], [event.id], RosterPickPool.EVENT_FIELD)).resolves.toEqual([]);
   });
 
   /** One entry of a two-event contest, with a pick in each event. */

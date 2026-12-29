@@ -314,6 +314,7 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findByIds: many(),
     findNames: jest.fn().mockResolvedValue(new Map()),
     findAllOfLeague: many(),
+    findNameWithOwners: one(),
     findWithSeatsById: one(),
     findAllWithSeatsOfLeague: many(),
     countCreatedBy: jest.fn().mockResolvedValue(0),
@@ -824,6 +825,8 @@ export function fakeRosterPicks(
     findByEntriesAndEvents: many(),
     findByEntriesWithParticipant: many(),
     findByEntriesInEvent: many(),
+    // A room's picks are one event's, whoever reads the rows they name.
+    findInRoom: (entryIds, sportEventId, pool) => repo.findByEntriesInEvent(entryIds, sportEventId, pool),
     ...overrides,
   };
   // One event's counts, by default those of the picks the fake's own pick read answers there,

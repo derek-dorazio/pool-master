@@ -57,7 +57,7 @@ interface EntriesWorld {
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquads' | 'findBySquadAndUser' | 'findByLeagueAndUser'>;
-  squads: Pick<SquadRepository, 'countActiveByLeague' | 'findNames'>;
+  squads: Pick<SquadRepository, 'countActiveByLeague' | 'findNames' | 'findNameWithOwners'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
   users: Pick<UserRepository, 'findByIds' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
@@ -901,6 +901,22 @@ describeRepositoryContract<EntriesWorld>(
         await w.seat(squad, league, await w.user(), { status: SquadMembershipStatus.INACTIVE });
         await w.seat(await w.squad(league), league, await w.user());
         expect(ids(await w.squadMemberships.findBySquad(squad))).toEqual([first, later]);
+      });
+    });
+
+    describe('SquadRepository.findNameWithOwners', () => {
+      it('answers the one squad\'s name with its active seats by join date, not a left seat or another squad\'s, and null for no squad', async () => {
+        const w = world();
+        const league = await w.league();
+        const squad = await w.squad(league);
+        const later = await w.seat(squad, league, await w.user(), { joinedAt: day(2) });
+        const first = await w.seat(squad, league, await w.user(), { joinedAt: day(1) });
+        await w.seat(squad, league, await w.user(), { status: SquadMembershipStatus.INACTIVE });
+        await w.seat(await w.squad(league), league, await w.user());
+        const read = await w.squads.findNameWithOwners(squad);
+        expect(read?.name).toBe((await w.squads.findNames([squad])).get(squad));
+        expect(ids(read?.owners ?? [])).toEqual([first, later]);
+        expect(await w.squads.findNameWithOwners(randomUUID())).toBeNull();
       });
     });
 

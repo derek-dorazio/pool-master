@@ -90,7 +90,7 @@ describe('contest leaderboard reads', () => {
           { id: 'pick-2', entryId: 'entry-1', sportEventId: 'event-2', sportEventParticipantId: 'sep-9', pickedAt },
         ]),
       }),
-    }, ['entry-1', 'entry-2', 'entry-3'], ['event-1', 'event-2']);
+    }, ['entry-1', 'entry-2', 'entry-3'], ['event-1', 'event-2'], RosterPickPool.EVENT_FIELD);
 
     const rows = submittedLeaderboardEntries(
       [entry('entry-1', 'Squad One', ContestEntryStatus.SUBMITTED), entry('entry-2', 'Squad Two', ContestEntryStatus.SUBMITTED), entry('entry-3', 'Squad Three', ContestEntryStatus.DRAFT)],
@@ -111,7 +111,7 @@ describe('contest leaderboard reads', () => {
       picks: fakeRosterPicks({
         findByEntriesAndEvents: jest.fn().mockResolvedValue([{ id: 'pick-9', entryId: 'entry-1', sportEventId: 'event-1', sportEventParticipantId: 'sep-1', pickedAt }, outside]),
       }),
-    }, ['entry-1'], ['event-1', 'event-2']);
+    }, ['entry-1'], ['event-1', 'event-2'], RosterPickPool.EVENT_FIELD);
 
     expect(picks.inField.get('event-1')?.get('entry-1')).toEqual([{ id: 'pick-9', sportEventParticipantId: 'sep-1', pickedAt }]);
     expect(picks.inField.get('event-2')?.get('entry-1')).toBeUndefined();

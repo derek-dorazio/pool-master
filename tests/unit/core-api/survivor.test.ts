@@ -175,7 +175,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),
-    entriesWithSquads: world.entriesWithSquads(),
+    squads: world.squadRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: seasonReads.sportEvents,
     ...seasonReaders,

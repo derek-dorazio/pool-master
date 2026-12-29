@@ -221,7 +221,7 @@ describe('RosterPicks over a roster of several Season teams (#3075)', () => {
     const [first, second, groupOnly] = fixture.seasonTeamIds;
     for (const [index, seasonTeamId] of fixture.seasonTeamIds.entries()) await addSeasonPick(fixture.entryIds[0], fixture.fieldRowOf(matchday, seasonTeamId), index + 1);
 
-    const read = await integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryIds[0]], fixture.eventIds);
+    const read = await integrationAdapters().rosterPicks.findByEntriesAndEvents([fixture.entryIds[0]], fixture.eventIds, RosterPickPool.SEASON_TEAMS);
 
     expect(read.map((pick) => [pick.sportEventId, pick.sportEventParticipantId]).sort((a, b) => a.join().localeCompare(b.join()))).toEqual([
       [matchday, fixture.fieldRowOf(matchday, first)],
