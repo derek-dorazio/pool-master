@@ -400,7 +400,7 @@ export function lineupSpent(prices: readonly (number | null | undefined)[]): num
 /**
  * Whether a team holding `entryCount` entries may start another under the contest's most entries
  * per team (null: no limit). The one rule the entry create applies under the contest's lock and
- * the contest reads answer as `canEnter` (#2633).
+ * the contest reads answer as `entryRefusal` (#2633).
  */
 export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
   return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
@@ -409,7 +409,7 @@ export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number
 /**
  * Whether a contest holding `allEntryCount` entries, every team's drafts included, takes another
  * under its cap (`entriesPerContest`, null: no limit; #947, #987). The one rule the entry create
- * applies under the contest's lock, `canEnter` starts from, and the contest reads answer as
+ * applies under the contest's lock, `entryRefusal` starts from, and the contest reads answer as
  * `isFull` (#3133).
  */
 export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: number | null): boolean {

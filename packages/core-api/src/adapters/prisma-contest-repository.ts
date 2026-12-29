@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -215,6 +215,29 @@ const CONTEST_WITH_SPORT_SELECT = {
   sportLeagueSeason: { select: { name: true, sportLeague: { select: { name: true, ...SPORT_LEAGUE_SPORT_SELECT } } } },
   configuration: { select: { template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } },
 } as const satisfies Prisma.ContestSelect;
+
+/** A listed contest without its slots, which `findCurrentByLeague` reads apart (`ListedContest`). */
+const LISTED_CONTEST_SELECT = {
+  id: true,
+  leagueId: true,
+  name: true,
+  status: true,
+  contestType: true,
+  championshipYear: true,
+  league: CONTEST_WITH_DRAW_SELECT.league,
+  draw: CONTEST_WITH_DRAW_SELECT.draw,
+  squaresGame: CONTEST_WITH_DRAW_SELECT.squaresGame,
+  squaresDraw: CONTEST_WITH_DRAW_SELECT.squaresDraw,
+  sportLeagueSeason: CONTEST_WITH_SPORT_SELECT.sportLeagueSeason,
+  configuration: CONTEST_WITH_SPORT_SELECT.configuration,
+} as const satisfies Prisma.ContestSelect;
+
+/** What a listed contest reads of a slot it covers: what orders the slots, and their status and lock. */
+const LISTED_SLOT_SELECT = {
+  ...COVERED_SLOT_PLAY_ORDER_SELECT,
+  status: true,
+  locksAt: true,
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 /**
  * What the contest status check reads (#4095, `ContestStatusSource`): the contest's type,
@@ -425,13 +448,30 @@ export class PrismaContestRepository implements ContestRepository {
     return await this.prisma.contest.findFirst({ where: { leagueId }, select: { id: true } }) !== null;
   }
 
-  async findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithSport[]> {
+  async findCurrentByLeague(leagueId: string, now: Date): Promise<ListedContest[]> {
     const rows = await this.prisma.contest.findMany({
       where: currentOfLeagueWhere(leagueId, now),
       orderBy: { createdAt: 'desc' },
-      select: CONTEST_WITH_SPORT_SELECT,
+      select: LISTED_CONTEST_SELECT,
     });
-    return rows.map(toContestWithSport);
+    if (rows.length === 0) return [];
+    // A league's contests cover the same weeks many times over (#4146). Which slots each covers is
+    // read as ids and each Season slot once, not a copy of the slot nested in every contest.
+    const covered = await this.prisma.contestSeasonSlot.findMany({
+      where: { contestId: { in: rows.map(({ id }) => id) } },
+      select: { contestId: true, sportLeagueSeasonCompetitionSlotId: true },
+    });
+    const seasonSlots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: [...new Set(covered.map((link) => link.sportLeagueSeasonCompetitionSlotId))] } },
+      select: LISTED_SLOT_SELECT,
+    });
+    const slotsById = new Map(seasonSlots.map((seasonSlot) => [seasonSlot.id, { seasonSlot }]));
+    const slotsOf = new Map<string, ListedSlotRow[]>(rows.map(({ id }) => [id, []]));
+    for (const { contestId, sportLeagueSeasonCompetitionSlotId } of covered) {
+      const slot = slotsById.get(sportLeagueSeasonCompetitionSlotId);
+      if (slot !== undefined) slotsOf.get(contestId)?.push(slot);
+    }
+    return rows.map((row) => toListedContest(row, slotsOf.get(row.id) ?? []));
   }
 
   async findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]> {
@@ -1087,6 +1127,35 @@ function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN
   };
 }
 
+/** A slot a listed contest covers, as `inPlayOrder` takes it. */
+type ListedSlotRow = { seasonSlot: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof LISTED_SLOT_SELECT }> };
+
+function toListedContest(row: Prisma.ContestGetPayload<{ select: typeof LISTED_CONTEST_SELECT }>, covered: readonly ListedSlotRow[]): ListedContest {
+  const seasonSlots = inPlayOrder(covered);
+  return {
+    id: row.id,
+    leagueId: row.leagueId,
+    name: row.name,
+    status: row.status,
+    contestType: row.contestType,
+    championshipYear: row.championshipYear,
+    leagueStatus: row.league.status,
+    drawnAt: drawnAtOf(row),
+    squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
+    ...sportAndSeasonOf(row),
+    sportEventIds: eventIdsInPlayOrder(seasonSlots),
+    coveredSlots: seasonSlots.map(({ seasonSlot }) => ({
+      seasonSlotId: seasonSlot.id,
+      sportEventId: seasonSlot.eventSlot?.sportEventId ?? null,
+      status: seasonSlot.status,
+      startsAt: seasonSlot.startsAt,
+      locksAt: seasonSlot.locksAt,
+      slotKind: seasonSlot.definition.slotKind,
+      weekNumber: seasonSlot.definition.weekNumber,
+    })),
+  };
+}
+
 function toContestWithDraw(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_DRAW_SELECT }>): ContestWithDraw {
   return {
     ...toContestWithCoverage(row),
@@ -1113,9 +1182,14 @@ function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CO
   };
 }
 
-function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>): ContestWithSport {
+/** A contest's sport, its Season's and sport league's names, and how it covers the Season. */
+function sportAndSeasonOf(row: Pick<Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>, 'sportLeagueSeason' | 'configuration'>) {
   const { name: seasonName, sportLeague } = row.sportLeagueSeason;
-  return { ...toContestWithDraw(row), sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment, seasonName, sportLeagueName: sportLeague.name, coverageMode: row.configuration?.template.coverageMode ?? null };
+  return { sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment, seasonName, sportLeagueName: sportLeague.name, coverageMode: row.configuration?.template.coverageMode ?? null };
+}
+
+function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>): ContestWithSport {
+  return { ...toContestWithDraw(row), ...sportAndSeasonOf(row) };
 }
 
 /** The different sports leagues of the league's contests in one season (#947), drafts included. */

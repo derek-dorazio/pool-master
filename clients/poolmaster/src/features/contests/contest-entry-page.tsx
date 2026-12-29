@@ -20,7 +20,7 @@ import { useLiveContestQuery } from './use-contest-query';
 
 /**
  * An entry's one page (#4105), at one address in every state. For the slot shown, a viewer the API
- * says can still change its picks (`canEdit` on the entry's slot) gets the pick screen: a bracket
+ * says can still change its picks (no `editRefusal` on the entry's slot) gets the pick screen: a bracket
  * to fill in (#721), a week's games (#718, #719), or a lineup built in the selection room. Anyone
  * else, and everyone once the slot has locked, gets how the entry is doing there, live and settled.
  *
@@ -66,13 +66,15 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
   const shownSlotId = requestedSlotId ?? entry.shownSlotId;
   const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === shownSlotId) ?? null;
   // Whether the slot's picks can still change is the API's answer, for this viewer (#4110).
-  const canEdit = entry.slots.find((row) => row.contestSeasonSlotId === slot?.entrySlotId)?.canEdit ?? false;
+  const slotRow = entry.slots.find((row) => row.contestSeasonSlotId === slot?.entrySlotId);
+  const editRefusal = slotRow?.editRefusal ?? null;
+  const canEdit = slotRow !== undefined && editRefusal === null;
 
   if (contest.contestType === ContestType.PICK_EM || contest.contestType === ContestType.SURVIVOR) {
     const switcher = <WeekSwitcher contest={contest} entry={entry} onChange={setRequestedSlotId} slot={slot} />;
     return canEdit && slot !== null
       ? <PickEmEntryPage contest={contest} entry={entry} key={slot.contestSeasonSlotId} slot={slot} switcher={switcher} />
-      : <EntryResultPage contest={contest} entry={entry} slot={slot} switcher={switcher} />;
+      : <EntryResultPage contest={contest} editRefusal={editRefusal} entry={entry} slot={slot} switcher={switcher} />;
   }
   if (canEdit) {
     return contest.contestType === ContestType.BRACKET
@@ -82,6 +84,7 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
   return (
     <EntryResultPage
       contest={contest}
+      editRefusal={editRefusal}
       entry={entry}
       slot={slot}
       switcher={contest.contestFormat === ContestFormat.ROSTER ? <PlayedEventSwitcher contest={contest} onChange={setRequestedSlotId} slot={slot} /> : null}

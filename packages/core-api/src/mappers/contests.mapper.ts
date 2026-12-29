@@ -19,7 +19,8 @@ import type {
   ContestStatusResponse,
   MyContestEntryListResponse,
 } from '@poolmaster/shared/dto';
-import type { EventWeekName,
+import type {
+  SlotPicksRefusal, EventWeekName,
   ParticipantType,
   Sport,
   Contest,
@@ -291,7 +292,6 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
     picksPlayers: picksPlayers(contest.contestType),
     entriesPerContest: detail.entriesPerContest,
     isFull: detail.isFull,
-    canEnter: detail.entryRefusal === null,
     entryRefusal: detail.entryRefusal,
     canWithdraw: detail.canWithdraw,
     canManage: detail.canManage,
@@ -356,17 +356,33 @@ function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySumma
   };
 }
 
+/** An entry's slots as its page needs them for one viewer (`modules/contests/entry-slot-edits.ts`). */
+export interface EntrySlotsShown {
+  /** Why the viewer may not change each slot's picks, null while they may (`entrySlotRefusals`). */
+  refusals: ReadonlyMap<string, SlotPicksRefusal | null>;
+  /** The slot the page opens on (`entryPageSlot`). */
+  shownSlotId: string | null;
+  /** The slots the page offers results for (`entryResultSlots`). */
+  resultSlotIds: readonly string[];
+}
+
+function refusalOfSlot(refusals: EntrySlotsShown['refusals'], contestSeasonSlotId: string): SlotPicksRefusal | null {
+  const refusal = refusals.get(contestSeasonSlotId);
+  // Never read as "may edit": every slot of the entry is answered.
+  if (refusal === undefined) throw new Error(`No answer for whether slot ${contestSeasonSlotId} of the entry takes picks.`);
+  return refusal;
+}
+
 /**
  * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
  * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup), and
- * which slots' picks the viewer may still change (`editableEntrySlots`) and which slot its page
- * opens on (`entryPageSlot`).
+ * for this viewer what may be done on its slots (`EntrySlotsShown`).
  * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
   entry: ContestEntryRow & { squadName: string },
   lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
-  { editableSlotIds, shownSlotId }: { editableSlotIds: ReadonlySet<string>; shownSlotId: string | null },
+  { refusals, shownSlotId, resultSlotIds }: EntrySlotsShown,
 ): ContestEntryDetailDto {
   return {
     ...toContestEntrySummary(entry),
@@ -374,9 +390,10 @@ export function toContestEntryDetail(
     slots: entry.slots.map((slot) => ({
       contestSeasonSlotId: slot.contestSeasonSlotId,
       status: slot.status,
-      canEdit: editableSlotIds.has(slot.contestSeasonSlotId),
+      editRefusal: refusalOfSlot(refusals, slot.contestSeasonSlotId),
     })),
     shownSlotId,
+    resultSlotIds: [...resultSlotIds],
     tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),

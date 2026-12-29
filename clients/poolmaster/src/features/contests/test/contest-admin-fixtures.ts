@@ -201,7 +201,6 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
   // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
   // a contest whose start has passed says so with `entriesOpen: false`, as the API would.
   const entriesOpen = overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt);
-  const canEnter = overrides.canEnter ?? false;
   return withCoverage({
     membersPick: true,
     picksPlayers: false,
@@ -231,9 +230,8 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     updatedAt: '2026-04-01T00:00:00.000Z',
     ...overrides,
     entriesOpen,
-    canEnter,
-    // Why the viewer cannot enter, as the API pairs it with `canEnter`: none when they can.
-    entryRefusal: overrides.entryRefusal ?? (canEnter ? null : entriesOpen ? 'CONTEST_FULL' : 'ENTRIES_CLOSED'),
+    // The viewer cannot enter unless the test gives `entryRefusal: null`.
+    entryRefusal: 'entryRefusal' in overrides ? overrides.entryRefusal ?? null : entriesOpen ? 'CONTEST_FULL' : 'ENTRIES_CLOSED',
   });
 }
 
@@ -303,8 +301,9 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     contestId: 'contest-1',
     squad: { id: 'team-1', name: 'Team One' },
     name: 'Entry 1',
-    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }],
+    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'LOCKED' as const }],
     shownSlotId: 'contest-slot-event-1',
+    resultSlotIds: [],
     tiebreakerValue: null,
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',

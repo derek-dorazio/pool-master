@@ -54,6 +54,8 @@ export type SharedEnums = {
   MatchEnding: Enums.MatchEnding;
   MatchSideOutcome: Enums.MatchSideOutcome;
   LineupValue: Enums.LineupValue;
+  SlotPicksRefusal: Enums.SlotPicksRefusal;
+  ContestEntryRefusal: Enums.ContestEntryRefusal;
   HomeAway: Enums.HomeAway;
   PeriodKind: Enums.PeriodKind;
   SportLeagueNoun: Enums.SportLeagueNoun;
