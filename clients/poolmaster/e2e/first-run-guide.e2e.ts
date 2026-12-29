@@ -106,12 +106,16 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await expect(page.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toContainText('Favorites chosen');
   });
 
-  await test.step('flipping a switch in Championship and cups ticks the championships step', async () => {
+  await test.step('turning cups off and on again on Championship settings ticks the championships step', async () => {
+    const save = () => submitAndRead(page, 'edit-championships-save', 'PUT', `/api/v1/leagues/${leagueId}/championship-settings`);
     await page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go').click();
-    await expect(page.getByTestId('league-settings-switch-cups')).toHaveAttribute('aria-checked', 'true');
-    await submitAndRead(page, 'league-settings-switch-cups', 'PUT', `/api/v1/leagues/${leagueId}/feature-switches`);
-    await expect(page.getByTestId('league-settings-switch-cups')).toHaveAttribute('aria-checked', 'false');
-    await submitAndRead(page, 'league-settings-switch-cups', 'PUT', `/api/v1/leagues/${leagueId}/feature-switches`);
+    await expect(page.getByTestId('edit-championships-cups')).toBeChecked();
+    await page.getByTestId('edit-championships-cups').uncheck();
+    await save();
+    await page.getByTestId('league-settings-championships-edit').click();
+    await expect(page.getByTestId('edit-championships-cups')).not.toBeChecked();
+    await page.getByTestId('edit-championships-cups').check();
+    await save();
 
     await page.goto(`/league/${run.leagueCode}`);
     await expect(page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-done')).toBeVisible();

@@ -424,7 +424,7 @@ test.describe('the member journey, acts 1-3', () => {
     });
 
     await test.step('set the championship points table to Top ten', async () => {
-      // League settings › Championships holds the points profile every cup and the championship score on.
+      // The Championship settings page holds the points profile every cup and the championship score on.
       await page.goto(`/league/${run.leagueCode}/admin`);
       await page.getByTestId('league-settings-championships-edit').click();
       await page.getByTestId('edit-championships-points-TOP_TEN').click();
@@ -433,10 +433,11 @@ test.describe('the member journey, acts 1-3', () => {
         page,
         'edit-championships-save',
         'PUT',
-        `/api/v1/leagues/${state.leagueId}/cup-settings`,
+        `/api/v1/leagues/${state.leagueId}/championship-settings`,
       );
       expect(settings.league.platformPointsProfileId).toEqual(expect.any(String));
-      await expect(page.getByTestId('league-settings-points-table')).toContainText('Top ten');
+      await page.getByTestId('league-settings-championships-edit').click();
+      await expect(page.getByTestId('edit-championships-points-TOP_TEN')).toHaveAttribute('aria-checked', 'true');
     });
 
     await test.step('generate the join URL in Commissioner tools › Invites, and see it pending', async () => {

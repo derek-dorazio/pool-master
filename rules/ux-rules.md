@@ -623,7 +623,7 @@ administration area (root admin included), reusing the same shared components.
     The same holds for anything smaller (the owner, 2026-12-28 and 12-29):
     **what the plan leaves out is shown greyed with the plan note, never
     hidden.** One setting inside a form is its usual control, disabled, with the
-    note beside it. One row stays in its list with the note as its fact. One
+    note beside it (`PlanNote`). One row stays in its list with the note as its fact. One
     choice in a picker stays in the picker, and choosing it shows the note in
     place of the content: a year picker lists every year of the league's, the
     ones the plan can't show included (#4114). A commissioner's note names the

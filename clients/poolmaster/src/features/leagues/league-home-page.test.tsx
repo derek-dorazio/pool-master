@@ -731,7 +731,7 @@ describe('League Home setup guide (issue 2705)', () => {
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Pick your favorite sports');
     expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Turn on your championship and cups');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/championships/edit');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
     expect(screen.queryByTestId('league-home-more-contests')).not.toBeInTheDocument();

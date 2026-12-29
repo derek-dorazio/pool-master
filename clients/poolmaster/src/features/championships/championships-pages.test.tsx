@@ -1151,7 +1151,7 @@ describe('Championships › on a plan without them', () => {
     const notice = await screen.findByTestId('plan-locked-CHAMPIONSHIP');
     expect(notice).toHaveTextContent('Your league has this turned off.');
     expect(notice).not.toHaveTextContent(/plan/i);
-    expect(screen.getByTestId('plan-locked-CHAMPIONSHIP-settings')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
+    expect(screen.getByTestId('plan-locked-CHAMPIONSHIP-settings')).toHaveAttribute('href', '/league/BIGDAWGS/admin/championships/edit');
     expect(screen.queryByTestId('plan-locked-CHAMPIONSHIP-change')).not.toBeInTheDocument();
     expect(getChampionshipMock).not.toHaveBeenCalled();
   });

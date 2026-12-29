@@ -11,6 +11,14 @@ export function hasPlanFeature(league: Pick<LeagueDto, 'planEntitlements'> | und
 }
 
 /**
+ * Whether the league's plan has `feature` at all, on or switched off by its commissioners (#2667):
+ * what a settings page asks before it greys a setting. Not what shows now: ask `hasPlanFeature`.
+ */
+export function isFeatureInPlan(league: Pick<LeagueDto, 'planEntitlements'>, feature: PlanFeature): boolean {
+  return hasPlanFeature(league, feature) || league.planEntitlements.switchedOff.includes(feature);
+}
+
+/**
  * The lowest plan that includes any of `features`, for a locked section's "Included with …" line.
  * `plans` comes lowest first, as the plan list answers; null when no plan includes them.
  */
