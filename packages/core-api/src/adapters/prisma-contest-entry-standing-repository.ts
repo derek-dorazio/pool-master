@@ -196,17 +196,6 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return week?.outcome ?? null;
   }
 
-  async findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {
-    if (contestSeasonSlotIds.length === 0) return [];
-    // Through the covered slot, so its (contest, slot) pair reaches the standings' index.
-    const rows = await this.prisma.contestEntryPickResult.findMany({
-      where: { slotStanding: { contestSeasonSlot: { id: { in: [...new Set(contestSeasonSlotIds)] } } } },
-      select: { contestEntryPickId: true, result: true, scoredValue: true, slotStanding: { select: { contestSeasonSlotId: true } } },
-      orderBy: { contestEntryPickId: 'asc' },
-    });
-    return rows.map(({ contestEntryPickId, slotStanding, ...settled }) => ({ pickId: contestEntryPickId, contestSeasonSlotId: slotStanding.contestSeasonSlotId, ...toSettledRosterPick(settled) }));
-  }
-
   async findSettledPicksOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSlotPick[]> {
     const rows = await this.prisma.contestEntryPickResult.findMany({
       where: { slotStanding: { contestEntryId, contestSeasonSlotId } },
@@ -223,16 +212,6 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       orderBy: { contestEntrySeasonTeamPickId: 'asc' },
     });
     return rows.map(({ contestEntrySeasonTeamPickId, ...settled }) => ({ pickId: contestEntrySeasonTeamPickId, contestSeasonSlotId, ...toSettledRosterPick(settled) }));
-  }
-
-  async findSettledSeasonTeamPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {
-    if (contestSeasonSlotIds.length === 0) return [];
-    const rows = await this.prisma.contestEntrySeasonTeamPickResult.findMany({
-      where: { slotStanding: { contestSeasonSlot: { id: { in: [...new Set(contestSeasonSlotIds)] } } } },
-      select: { contestEntrySeasonTeamPickId: true, result: true, scoredValue: true, slotStanding: { select: { contestSeasonSlotId: true } } },
-      orderBy: [{ contestEntrySeasonTeamPickId: 'asc' }, { contestEntrySlotStandingId: 'asc' }],
-    });
-    return rows.map(({ contestEntrySeasonTeamPickId, slotStanding, ...settled }) => ({ pickId: contestEntrySeasonTeamPickId, contestSeasonSlotId: slotStanding.contestSeasonSlotId, ...toSettledRosterPick(settled) }));
   }
 
   async upsertMany(contestId: string, contestSeasonSlotIds: readonly string[], writes: readonly ContestEntrySlotStandingWrite[], jobs: readonly BackgroundJobRequest[]): Promise<void> {

@@ -32,7 +32,7 @@ const ContestLeaderboardResponseSchema = z.object({
   currentRound: z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
     isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),
-  }).nullable().describe('The round the shown event\'s field is on, for the leaderboard header. Null before a single round is scored, and for an event scored by match or by finish, which has no rounds.'),
+  }).nullable().describe('The round the shown event\'s field is on, for the leaderboard header. Null before a single round is scored, once the event has settled, and for an event scored by match or by finish, which has no rounds.'),
   entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one revealed event, best total first. A board that stands level shows each at the level score ("E" to par, "0" points).'),
 }).describe('The leaderboard of a contest that picks a lineup (tiered, budget, random draw, Clutch Card). While the contest is live its totals are worked out from its events\' standings; a finished event counts as its settlement saved it, and a COMPLETED contest\'s totals are the ones saved at its own.');
 export type ContestLeaderboardResponse = z.infer<typeof ContestLeaderboardResponseSchema>;

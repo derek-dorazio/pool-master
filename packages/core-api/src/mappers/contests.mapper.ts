@@ -184,7 +184,6 @@ export interface ContestLeaderboardModel {
    * level score. A final board with nothing scored keeps its entries unplaced instead.
    */
   standsLevel: boolean;
-  asOf: Date | null;
 }
 
 /** What a contest read shows of each of its events. */
