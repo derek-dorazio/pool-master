@@ -47,6 +47,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
+import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
 import {
   asJobUnit,
   asWriteRouteCalls,
@@ -58,6 +59,7 @@ import {
   getPrisma,
   integrationAdapters,
   integrationSettlementWiring,
+  requestQueryCount,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
@@ -271,9 +273,8 @@ async function seedMyEntries({ contests, events, contestType = ContestType.TIERE
 
 /**
  * The time a case seeded by `seedMyLiveEntries` may take. Its seed is most of it: 22 live contests
- * over 44 events of their own, each with tiers, entries, picks and frozen standings, and 22 boards
- * built through the leaderboard route for 'kept'. Measured: about 7 s a case locally
- * (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
+ * over 44 events of their own, each with tiers, entries, picks and frozen standings. Measured: about
+ * 7 s a case locally (the measured requests well under 1 s of it), the whole file 90 to 125 s on a CI shard, where
  * one such run passed Jest's 30 s default (#3399). The seed keeps every contest on events of its
  * own, so a read per event still shows as growth. 90 s is about 12 times the local time, three
  * times what the shard that timed out needed.
@@ -283,20 +284,15 @@ const LIVE_ENTRIES_CASE_TIMEOUT_MS = 90_000;
 /**
  * A league whose commissioner's team has a submitted entry in each of `contests` ACTIVE golf
  * contests, each over a major of its own that is played, its standings frozen, and one under way,
- * with a rival team's entry beside it, so every contest's leaderboard ranks the viewer's entry.
- * With `boards` 'kept', each contest's leaderboard has been read once, so this task keeps its board
- * (#3114); with 'computed', none is kept. A late board answers as a kept one does and is computed
- * behind the read as a cold one is, so the two cases cover it; measuring it here would count
- * whatever part of the background computation lands inside the window.
+ * with a rival team's entry beside it: every contest has a leaderboard to rank.
  */
-async function seedMyLiveEntries({ contests, boards }: { contests: number; boards: 'computed' | 'kept' }) {
+async function seedMyLiveEntries(contests: number) {
   const prisma = getPrisma();
   const seeded = await seedMyEntries({ contests: 0, events: 0 });
   const mySquad = await prisma.squad.findFirstOrThrow({ where: { leagueId: seeded.league.id } });
   const rival = await createTestUser({ displayName: `Scaling Rival ${seeded.suffix}` });
   await prisma.leagueMembership.create({ data: { leagueId: seeded.league.id, userId: rival.user.id, role: 'MEMBER', status: 'ACTIVE' } });
   const rivalSquad = await prisma.squad.create({ data: { leagueId: seeded.league.id, createdBy: rival.user.id, name: `Rivals ${seeded.suffix}` } });
-  const contestIds = [];
   for (let index = 0; index < contests; index += 1) {
     const played = await seedEventWithField(2, { startsInDays: -8, status: SportEventStatus.COMPLETED });
     const live = await seedEventWithField(2, { startsInDays: -1, status: SportEventStatus.IN_PROGRESS });
@@ -340,10 +336,6 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
     }
     // Frozen standings at set places are the leaderboard read's input, not its subject.
     await writeSettledSlotStandings(prisma, contest.id, await standingSlotOfEventRow(prisma, contest.id, played.event.id), frozen);
-    contestIds.push(contest.id);
-  }
-  if (boards !== 'computed') {
-    for (const contestId of contestIds) await get(`/api/v1/contests/${contestId}/leaderboard`, seeded.viewer);
   }
   return seeded;
 }
@@ -352,8 +344,8 @@ async function seedMyLiveEntries({ contests, boards }: { contests: number; board
 const FINISHED = [-4 * DAY, -3 * DAY] as const;
 const ALL_AHEAD = [4 * DAY, 8 * DAY] as const;
 const UNDER_WAY = [-HOUR / 2, 4 * DAY] as const;
-/** What the viewer's own entries read for one live weekly contest whose board is kept, before asking for its open week. */
-const MY_WEEKLY_ENTRY_STATEMENTS = 16;
+/** What the viewer's own entries read for one live weekly contest, before asking for its open week. */
+const MY_WEEKLY_ENTRY_STATEMENTS = 15;
 
 const WEEKLY_RULES = {
   PICK_EM: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
@@ -972,46 +964,50 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_configurations')).toEqual([]);
   });
 
-  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards computed (#1565)", async () => {
+  it("GET my entries in a league's current contests: the same statements for my entries in 2 live roster contests as in 20, reading no entry's picks or standings, since the list works out no leaderboard (#4166)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (contests) => seedMyLiveEntries({ contests, boards: 'computed' }),
-      call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.filter(({ place }) => place !== null).length,
-    });
-  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
-
-  it("GET my entries in a league's current contests: the same statements for my places in 2 live contests as in 20, their boards kept (#1565, #3114)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: (contests) => seedMyLiveEntries({ contests, boards: 'kept' }),
-      call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
-      rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.filter(({ place }) => place !== null).length,
-    });
-  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
-
-  it("GET my entries in a league's current contests: the same statements for my entries in 6 live weekly contests as in 60, a week of each under way and its picks still changing, their boards kept (#4148)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/contests/my-entries',
-      seed: async (sets) => {
-        const seeded = await seedMyWeeklyEntries({ sets, startsIn: UNDER_WAY });
-        await get(`/api/v1/leagues/${seeded.league.id}/contests/my-entries`, seeded.viewer);
-        return seeded;
+      seed: (contests) => seedMyLiveEntries(contests),
+      call: ({ league, viewer }) => recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer)),
+      rowsShown: ({ result, statements }) => {
+        expect(['contest_entry_picks', 'contest_entry_slot_standings'].flatMap((table) => statementsOn(statements, StatementVerb.SELECT, table))).toEqual([]);
+        return okBody(result, MyContestEntryListResponseSchema).entries.length;
       },
+    });
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
+
+  it("GET my entries in a league's current contests: the same statements for my entries in 6 live weekly contests as in 60, a week of each under way and its picks still changing (#4148)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contests/my-entries',
+      seed: (sets) => seedMyWeeklyEntries({ sets, startsIn: UNDER_WAY }),
       call: ({ league, viewer }) => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer),
       rowsShown: (response) => okBody(response, MyContestEntryListResponseSchema).entries.filter(({ openPickSlot }) => openPickSlot?.status === 'SUBMITTED').length / 3,
     });
   }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
 
+  it("GET my entries in a league's current contests: the first request stays inside the request's query budget with a pick'em, a ranked pick'em and a survivor under way, at the same count for 6 contests as for 60 (#4166)", async () => {
+    const firstRead = async (sets: number) => {
+      const { league, viewer } = await seedMyWeeklyEntries({ sets, startsIn: UNDER_WAY });
+      const { result, queries } = await requestQueryCount(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer));
+      expect(okBody(result, MyContestEntryListResponseSchema).entries).toHaveLength(3 * sets);
+      return queries;
+    };
+
+    const [few, many] = [await firstRead(2), await firstRead(20)];
+
+    expect(few).toBeLessThanOrEqual(REQUEST_QUERY_BUDGET);
+    expect(many).toBe(few);
+  }, LIVE_ENTRIES_CASE_TIMEOUT_MS);
+
   it.each([
     ["a pick'em: whether its weeks' matchups are known, whether each has a game to lock, and its rules", WEEKLY_RULES.PICK_EM, 3, 3],
     ["a ranked pick'em: those, its tiebreaker, its weeks' polls and their games", WEEKLY_RULES.RANKED_PICK_EM, 9, 9],
-    ["a survivor: its matchups and games to lock, and while a week is under way its picks there and their games", WEEKLY_RULES.SURVIVOR, 2, 4],
+    ["a survivor: its matchups and games to lock, and once a week has locked, its rules, the entry's own picks and the open week's games", WEEKLY_RULES.SURVIVOR, 2, 6],
   ])("GET my entries in a league's current contests: what naming the open week adds, and nothing once every week is finished, for %s (#4148)", async (_kind, rules, ahead, underWay) => {
     const read = async (startsIn: readonly [number, number]) => {
       const { league, viewer } = await seedMyWeeklyEntries({ sets: 1, startsIn, kinds: [rules] });
       const url = `/api/v1/leagues/${league.id}/contests/my-entries`;
-      await get(url, viewer); // The viewer's membership and the board are kept from here.
+      await get(url, viewer); // The viewer's membership is kept from here.
       const { result, statements } = await recordStatements(() => get(url, viewer));
       return { named: okBody(result, MyContestEntryListResponseSchema).entries.map(({ openPickSlot }) => openPickSlot?.status ?? null), statements: statements.length };
     };

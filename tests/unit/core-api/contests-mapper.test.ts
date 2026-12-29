@@ -270,10 +270,9 @@ describe('contest entry mappers', () => {
   });
 
   it('answers the viewer\'s entries as the one list of rows the service gives, in its order, and nothing else', () => {
-    const place = { entryId: row.id, position: 2, tied: false, displayPosition: '2', isOut: false };
     const mine = [
-      { id: row.id, name: row.name, contestId: row.contestId, status: ContestEntryStatus.SUBMITTED, openPickSlot: { contestSeasonSlotId: 'contest-slot-2', weekNumber: 2, status: ContestEntryStatus.DRAFT }, canAddEntry: false, place, isContestBest: true },
-      { id: 'entry-2', name: 'Second', contestId: row.contestId, status: ContestEntryStatus.DRAFT, openPickSlot: null, canAddEntry: false, place: null, isContestBest: false },
+      { id: row.id, name: row.name, contestId: row.contestId, status: ContestEntryStatus.SUBMITTED, openPickSlot: { contestSeasonSlotId: 'contest-slot-2', weekNumber: 2, status: ContestEntryStatus.DRAFT }, canAddEntry: false },
+      { id: 'entry-2', name: 'Second', contestId: row.contestId, status: ContestEntryStatus.DRAFT, openPickSlot: null, canAddEntry: false },
     ];
 
     expect(toMyContestEntryListResponse(mine)).toEqual({ entries: mine });

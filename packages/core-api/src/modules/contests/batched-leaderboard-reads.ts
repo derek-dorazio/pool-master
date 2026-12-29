@@ -8,11 +8,12 @@
  * contest's board this way: the same leaderboard code, in the same statements for 2 contests as
  * for 20.
  *
- * Every read answers exactly what the port's own read would. Build the deps for one fan-out and
- * let them go with it: they remember nothing between batches.
+ * Every read answers exactly what the port's own read would, but the polls, which answer for every
+ * board's weeks together (#4166). Build the deps for one fan-out and let them go with it: they
+ * remember nothing between batches.
  */
 import { RosterPickPool } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntrySlotStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntrySlotStatus, type SeasonSlotPoll } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestServiceDeps } from './service';
 
@@ -89,6 +90,12 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     (entryIds, seasonSlotIds) => deps.gamePicks.findInSeasonSlots(entryIds, seasonSlotIds),
     (prediction) => ({ entryId: prediction.contestEntryId, slotId: prediction.seasonSlotId }),
   );
+  // For ranked pick'em boards worked out together, a cup's projection (`livePositionsOfMany`): one read of
+  // every board's weeks. A poll names its Season slot, which each board finds its own by.
+  const polls = new BatchedRead<readonly string[], SeasonSlotPoll[]>(async (asks) => {
+    const read = await deps.polls.findForEvents([...new Set(asks.flat())]);
+    return asks.map(() => read);
+  });
   const tierCounts = new BatchedRead((asks: Parameters<ContestServiceDeps['tiers']['countTiersOfSets']>[0]) => deps.tiers.countTiersOfSets(asks));
   const participants = batchedByIds((ids) => deps.participants.findByIds(ids), (participant) => participant.id);
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
@@ -126,6 +133,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findByEntriesAndEvents: (entryIds, sportEventIds) => predictions.load({ entryIds, sportEventIds }),
       findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),
     },
+    polls: { findForEvents: (sportEventIds) => polls.load(sportEventIds) },
     tiers: withReads(deps.tiers, { countTiersOfSet: (sportEventId, choice) => tierCounts.load({ sportEventId, choice }) }),
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },

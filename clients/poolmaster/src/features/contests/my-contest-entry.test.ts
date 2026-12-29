@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestEntryPlaceDto, ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
+import type { ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
 import { buildContest, buildContestSportEvent, myContestEntriesData } from './test/contest-admin-fixtures';
 import { describeContestNextStep } from './my-contest-entry';
 
@@ -19,15 +19,15 @@ function entry(id: string, status: ContestEntryStatus, overrides: Partial<MyCont
 
 type StepInput = Parameters<typeof describeContestNextStep>[0];
 
-/** The step for the team's entries and their places, given as the API's my-entries rows (#3317). */
-function nextStep({ myEntries = [], places = [], ...overrides }: Partial<Omit<StepInput, 'mine'>> & { myEntries?: MyEntryFixture[]; places?: ContestEntryPlaceDto[] } = {}) {
+/** The step for the team's entries, given as the API's my-entries rows (#3317). */
+function nextStep({ myEntries = [], ...overrides }: Partial<Omit<StepInput, 'mine'>> & { myEntries?: MyEntryFixture[] } = {}) {
   return describeContestNextStep({
     contest: open,
     entriesState: 'ready',
     hasTeam: true,
     leagueCode: 'BIGDAWGS',
     ...overrides,
-    mine: myContestEntriesData(myEntries, places).entries,
+    mine: myContestEntriesData(myEntries).entries,
   });
 }
 
@@ -67,13 +67,11 @@ describe('describeContestNextStep', () => {
     expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED, { canAddEntry: false })] })).toMatchObject({ kind: 'entered', canAddEntry: false });
   });
 
-  it('gives a live contest the place of the entry the API marks as its best, or none when the team is not in it', () => {
+  it('offers nothing but its page on a live contest with no week to pick, whether or not the team is in it', () => {
     const live = { ...open, status: ContestStatus.ACTIVE };
-    const place: ContestEntryPlaceDto = { entryId: 'entry-1', position: 3, tied: false, displayPosition: '3', isOut: false };
-    const worse: ContestEntryPlaceDto = { entryId: 'entry-2', position: 9, tied: false, displayPosition: '9', isOut: false };
 
-    expect(nextStep({ contest: live, myEntries: [entry('entry-2', ContestEntryStatus.SUBMITTED), entry('entry-1', ContestEntryStatus.SUBMITTED)], places: [worse, place] })).toEqual({ kind: 'standing', place, picks: null });
-    expect(nextStep({ contest: live })).toEqual({ kind: 'standing', place: null, picks: null });
+    expect(nextStep({ contest: live, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toEqual({ kind: 'live', picks: null });
+    expect(nextStep({ contest: live })).toEqual({ kind: 'live', picks: null });
   });
 
   describe('a live contest picked week by week', () => {
@@ -81,10 +79,9 @@ describe('describeContestNextStep', () => {
     const week2 = (status: ContestEntryStatus): MyContestEntrySummaryDto['openPickSlot'] => ({ contestSeasonSlotId: 'contest-slot-week-2', weekNumber: 2, status });
     const onWeek2 = (id: string, status: ContestEntryStatus): MyEntryFixture => ({ ...entry(id, ContestEntryStatus.SUBMITTED), contestId: 'survivor', openPickSlot: week2(status) });
 
-    it('offers Make week 2 picks beside the standing once the API names week 2 as taking the entry\'s picks, for an entry with none on it', () => {
+    it('offers Make week 2 picks once the API names week 2 as taking the entry\'s picks, for an entry with none on it', () => {
       expect(nextStep({ contest: survivor, myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toEqual({
-        kind: 'standing',
-        place: null,
+        kind: 'live',
         picks: { label: 'Make week 2 picks', to: '/league/BIGDAWGS/contests/survivor/entries/entry-1' },
       });
     });
@@ -107,7 +104,7 @@ describe('describeContestNextStep', () => {
     it('offers no picks while the API names no open slot on any entry, to a team with no entry, or while its entries are unknown', () => {
       expect(nextStep({ contest: survivor, myEntries: [{ ...onWeek2('entry-1', ContestEntryStatus.DRAFT), openPickSlot: null }] })).toMatchObject({ picks: null });
       expect(nextStep({ contest: survivor })).toMatchObject({ picks: null });
-      expect(nextStep({ contest: survivor, entriesState: 'loading', myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toMatchObject({ kind: 'standing', picks: null });
+      expect(nextStep({ contest: survivor, entriesState: 'loading', myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toMatchObject({ kind: 'live', picks: null });
     });
   });
 

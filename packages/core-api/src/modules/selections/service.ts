@@ -118,7 +118,7 @@ import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
-import type { RosterPicks } from '../contest-entry-picks/roster-picks';
+import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
@@ -365,6 +365,7 @@ export class SelectionService {
       pool: context.pool,
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
+      field: roomFieldOf(context),
       at: this.now(),
       jobs: followUps.jobs,
       settle: ({ picks: lineup, status }) => {
@@ -602,10 +603,7 @@ export class SelectionService {
     context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
-    // The room has read its field with every name, so its picks ask for neither again.
-    const room = context.selectionParticipants.map(({ sportEventParticipantId, participantId, participantName }) => ({
-      id: sportEventParticipantId, sportEventId: context.sportEvent.id, participantId, participantName,
-    }));
+    const room = roomFieldOf(context);
     const picksOf = (entryIds: readonly string[]) => this.deps.picks.findInRoom(entryIds, context.sportEvent.id, context.pool, room);
     if (context.picksRevealed) {
       const picks = await picksOf(context.entries.map((entry) => entry.id));
@@ -989,6 +987,13 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
 }
 
 /** Each entry's number of picks among `picks`, for a room that read every entry's picks. */
+/** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */
+function roomFieldOf(context: Pick<SelectionContext, 'sportEvent' | 'selectionParticipants'>): RoomFieldRow[] {
+  return context.selectionParticipants.map(({ sportEventParticipantId, participantId, participantName }) => ({
+    id: sportEventParticipantId, sportEventId: context.sportEvent.id, participantId, participantName,
+  }));
+}
+
 function countPicks(picks: readonly ContestEntryPickWithParticipant[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const pick of picks) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);

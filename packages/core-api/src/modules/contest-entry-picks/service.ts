@@ -7,7 +7,7 @@
  */
 
 import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
-import { RosterPickPool, type BracketSeatRepository, type ContestEntryPickWriter } from '@poolmaster/shared/db';
+import { RosterPickPool, type BracketSeatRepository, type ContestEntryPickWriter, type PickedFieldRowFacts } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -84,7 +84,7 @@ export class ContestEntryPickService {
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
     const { entryId, pool, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
-    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool, field: [] });
     const write = await decide(locked.picks);
     // The lineup the write leaves, built from the locked read rather than read again.
     let picks = locked.picks;
@@ -133,8 +133,8 @@ export class ContestEntryPickService {
    * flight finishes first and its lineup is the one judged.
    */
   async settleEntryEvent(input: EntryEventSettleInput): Promise<EntryChangeResult> {
-    const { entryId, pool, sportEventId, contestSeasonSlotId, at, settle, jobs = [] } = input;
-    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool });
+    const { entryId, pool, sportEventId, contestSeasonSlotId, field, at, settle, jobs = [] } = input;
+    const locked = await this.readLockedEntry(entryId, { sportEventId, contestSeasonSlotId, pool, field });
     const settled = await this.settleStatus(locked, settle({ picks: locked.picks, status: locked.status }), at, jobs);
     return { ...settled, picksChanged: false };
   }
@@ -207,7 +207,7 @@ export class ContestEntryPickService {
   /** Locks the entry's row, then reads its contest, its status on its row for the slot and its picks in the event. */
   private async readLockedEntry(
     entryId: string,
-    at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool },
+    at: { sportEventId: string; contestSeasonSlotId: string; pool: RosterPickPool; field: readonly PickedFieldRowFacts[] },
   ): Promise<LockedEntry> {
     await this.writer.lockEntry(entryId);
     const entry = await this.writer.findEntrySlot(entryId, at.contestSeasonSlotId);
@@ -219,7 +219,7 @@ export class ContestEntryPickService {
       // An entry with no row for the slot stands in the initial status, a draft.
       status: entry.slot?.status ?? ContestEntryStatus.DRAFT,
       submittedAt: entry.slot?.submittedAt ?? null,
-      picks: await this.reads.rosterPicks.findOfEntryInEvent(entryId, at.sportEventId, at.pool),
+      picks: await this.reads.rosterPicks.findOfEntryInEvent(entryId, at.sportEventId, at.pool, at.field),
       holdsSeasonTeamPicks: entry.holdsSeasonTeamPicks,
     };
   }

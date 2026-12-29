@@ -4,7 +4,6 @@ import { RosterPickPool } from '@poolmaster/shared/db';
  * who may enter, rename, set a tiebreaker on and leave a contest, in which contest statuses,
  * and what the reads show to whom. Tests assert the stored rows, not the calls made.
  */
-import { CORRECT_PICK_SCORING } from '../../support/scoring-fixtures';
 import {
   ContestService,
   ContestEntryNotFoundError,
@@ -30,7 +29,6 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
-import { flatMyEntries } from '../../support/my-entries';
 import { buildCoveredSlot } from '../../factories';
 
 function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
@@ -774,27 +772,14 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
     world.contests.set(finished.id, { ...finished, status: ContestStatus.COMPLETED });
 
-    const { entries } = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
+    const entries = await service.listMyLeagueEntries(league.id, owner.id);
 
     expect(entries.map((entry) => entry.id).sort()).toEqual([mineOpen.id, mineLive.id].sort());
     expect(entries.find((entry) => entry.id === mineOpen.id)).toMatchObject({ contestId: contest.id, name: mineOpen.name });
     expect(await service.listMyLeagueEntries(league.id, commissioner.id)).toEqual([]);
   });
 
-  it('gives no place to the viewer\'s entry in a live squares contest, whose grid has no places until it settles', async () => {
-    const { world, league, owner, service } = setup();
-    const live = world.addContest(league.id, { status: ContestStatus.OPEN });
-    world.addConfiguration(live.id);
-    const mine = await service.createEntry(live.id, owner.id);
-    world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE, contestType: ContestType.SQUARES });
-
-    const result = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
-
-    expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
-    expect(result.places).toEqual([]);
-  });
-
-  it('lists the viewer\'s live entry with no place, and still lists it, when its contest\'s leaderboard cannot be shown yet', async () => {
+  it('lists the viewer\'s entry in a live contest whose leaderboard cannot be shown, since the list works out no leaderboard (#4166)', async () => {
     const { world, league, owner, contest, service } = setup();
     // A live contest whose one event has not started hides its picks: CONTEST_LEADERBOARD_PICKS_HIDDEN.
     const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents(contest.sportEventIds) });
@@ -802,26 +787,7 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
     const mine = await service.createEntry(live.id, owner.id);
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
 
-    const result = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
-
-    expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
-    expect(result.places).toEqual([]);
-  });
-  it('lists the viewer\'s live entry with no place, and still lists it, when its contest\'s scoring is one the leaderboard cannot rank', async () => {
-    const { world, league, owner, service } = setup();
-    // The event has started, so picks are revealed; a correct-pick scoring ranks no roster lineup:
-    // CONTEST_LEADERBOARD_SCORING_MISMATCH, logged, and the entry has no place.
-    const event = world.addSportEvent({ startDate: new Date(Date.now() + 60 * 60 * 1000) });
-    const live = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([event.id]) });
-    world.addConfiguration(live.id, { scoring: CORRECT_PICK_SCORING });
-    const mine = await service.createEntry(live.id, owner.id);
-    world.sportEvents.set(event.id, { ...event, startDate: new Date(Date.now() - 60 * 60 * 1000) });
-    world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
-
-    const result = flatMyEntries(await service.listMyLeagueEntries(league.id, owner.id));
-
-    expect(result.entries.map((entry) => entry.id)).toEqual([mine.id]);
-    expect(result.places).toEqual([]);
+    expect((await service.listMyLeagueEntries(league.id, owner.id)).map((entry) => entry.id)).toEqual([mine.id]);
   });
 });
 

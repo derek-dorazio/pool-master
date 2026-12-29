@@ -1,4 +1,4 @@
-import { ContestEntryStatus, SurvivorWeekCause, SurvivorWeekOutcome, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, SurvivorWeekCause, SurvivorWeekOutcome, TierSetKind, type SeasonSlotPoll } from '@poolmaster/shared/domain';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import type {
   ContestEntryEventPick,
@@ -66,10 +66,11 @@ function ports() {
       findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
     picks: { ...world.rosterPickReads(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
-    predictions: { findByEntriesAndEvent: async () => [], findPicksInSeasonSlots: async () => [] },
+    predictions: { findByEntriesAndEvent: async () => [] },
     gamePicks: { findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
     },
+    polls: { findForEvents: jest.fn(async (ids: readonly string[]): Promise<SeasonSlotPoll[]> => ids.map((id) => ({ seasonSlotId: `season-${id}`, setAt: T, ranks: new Map([[`team-of-${id}`, 1]]) }))) },
     participants: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildParticipant({ id }))) },
     tiers: { ...world.contestServiceDeps().tiers, countTiersOfSets: jest.fn(async (asks: Parameters<ContestServiceDeps['tiers']['countTiersOfSets']>[0]) => asks.map((ask) => (ask.sportEventId === 'week-1' ? 6 : 4))) },
     eventField: { ...fieldReads(async () => []), batchedForLeaderboards: () => batchedFields },
@@ -78,6 +79,16 @@ function ports() {
 }
 
 describe('batchedLeaderboardDeps', () => {
+  it('reads the polls that several ranked pick\'em boards ask for together once, each board finding its own week\'s poll in the answer (#4166)', async () => {
+    const { reads, deps } = ports();
+
+    const [one, other] = await Promise.all([deps.polls.findForEvents(['week-1']), deps.polls.findForEvents(['week-1', 'week-2'])]);
+
+    expect(reads.polls.findForEvents.mock.calls).toEqual([[['week-1', 'week-2']]]);
+    expect(one.find((poll) => poll.seasonSlotId === 'season-week-1')?.ranks).toEqual(new Map([['team-of-week-1', 1]]));
+    expect(other.map((poll) => poll.seasonSlotId)).toEqual(['season-week-1', 'season-week-2']);
+  });
+
   it('reads the contests, scoring setups, rules and standings asked for together once each, and answers a contest, scoring setup or rules not found with null', async () => {
     const { reads, deps } = ports();
 

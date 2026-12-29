@@ -71,6 +71,16 @@ describe('RosterPicks', () => {
     expect((await picks.findByEntriesWithParticipant(['entry-1'], [])).map((pick) => pick.id)).toEqual(['first', 'second', 'a', 'b', 'later']);
   });
 
+  it('findOfEntryInEvent asks for no row the caller has read, and only for one it has not', async () => {
+    const asked: string[][] = [];
+    const picks = rosterPicks({ field: [fieldPick('p-lions', 'lions-2', 0), fieldPick('p-bears', 'bears-2', 1)] }, {}, asked);
+
+    const judged = await picks.findOfEntryInEvent('entry-1', 'week-2', RosterPickPool.EVENT_FIELD, [{ id: 'lions-2', sportEventId: 'week-2', participantId: 'lions' }]);
+
+    expect(judged.map((pick) => pick.participantId)).toEqual(['lions', 'bears']);
+    expect(asked).toEqual([['bears-2']]);
+  });
+
   it('findByEntriesInEvent answers the picks of the contest\'s pool alone, in the one event, and leaves out a pick whose row or team is gone', async () => {
     const picks = rosterPicks({
       field: [fieldPick('field-lions', 'lions-1', 0), fieldPick('field-gone', 'gone', 1), fieldPick('field-bears', 'bears-2', 2)],
