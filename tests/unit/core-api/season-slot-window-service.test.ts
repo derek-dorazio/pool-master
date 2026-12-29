@@ -15,10 +15,13 @@ import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 const WINDOW: SlotWindow = { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-21T12:00:00Z'), status: SlotWindowStatus.CONFIRMED };
 
 const targetOf = (overrides: Partial<SeasonSlotWindowTarget> = {}): SeasonSlotWindowTarget => ({
-  seasonSlotId: 'first-round', placedByWindow: true, status: SeasonSlotStatus.SCHEDULED, sportEventId: null, otherWindows: [], ...overrides,
+  seasonSlotId: 'first-round', slotDefinitionId: 'first-round-definition', status: SeasonSlotStatus.SCHEDULED, eventsMappingId: 'mapping', otherWindows: [], ...overrides,
 });
 
-function serviceOver(target: SeasonSlotWindowTarget | null) {
+/** The slot definitions the provider places by date window: every one but a bowl's, which it places by confirmed games. */
+const notByWindow = new Set(['bowl-definition']);
+
+function serviceOver(target: SeasonSlotWindowTarget | null, sportEventId: string | null = null) {
   const writes: Array<[string, SlotWindow]> = [];
   const derivations = recordingDerivations();
   const domainEvents = new RecordingDomainEvents();
@@ -28,6 +31,8 @@ function serviceOver(target: SeasonSlotWindowTarget | null) {
     years: OPEN_CHAMPIONSHIP_YEARS,
     derivations,
     domainEvents,
+    placements: { findPlacedByWindow: async (_mappingId, slotDefinitionIds) => new Set(slotDefinitionIds.filter((id) => !notByWindow.has(id))) },
+    slotPlays: { findEventIdOnSlot: async () => sportEventId },
     seasons: {
       findSlotWindowTarget: async () => target,
       setSlotWindow: async (seasonSlotId, window, written) => {
@@ -48,7 +53,7 @@ describe('SeasonSlotWindowService', () => {
   });
 
   it('derives the slot\'s event after the window is written, reporting the window set, since a slot with no Game lock or start locks by its window, and nothing for a slot no event plays yet (#3111)', async () => {
-    const played = serviceOver(targetOf({ sportEventId: 'cfp-2027' }));
+    const played = serviceOver(targetOf(), 'cfp-2027');
     await played.service.setWindow('first-round', WINDOW, 'admin');
     expect(played.derivations.calls).toEqual([{ sportEventId: 'cfp-2027', wrote: [EventWrite.SLOT_WINDOW_SET] }]);
 
@@ -63,16 +68,32 @@ describe('SeasonSlotWindowService', () => {
     expect(domainEvents.committed).toEqual([{ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: ['first-round'] }]);
     expect(jobs.map((written) => written.map((job) => job.type))).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
 
-    const refused = serviceOver(targetOf({ seasonSlotId: 'bowl', placedByWindow: false }));
+    const refused = serviceOver(targetOf({ seasonSlotId: 'bowl', slotDefinitionId: 'bowl-definition' }));
     await expect(refused.service.setWindow('bowl', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
     expect(refused.domainEvents.collected).toEqual([]);
   });
 
   it('refuses a window on a slot its provider does not place by date window with 409 and writes nothing', async () => {
-    const { service, writes } = serviceOver(targetOf({ seasonSlotId: 'bowl', placedByWindow: false }));
+    const { service, writes } = serviceOver(targetOf({ seasonSlotId: 'bowl', slotDefinitionId: 'bowl-definition' }));
 
     await expect(service.setWindow('bowl', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW', statusCode: 409 });
     expect(writes).toEqual([]);
+  });
+
+  it('refuses a window on a slot of a league with no events sync with 409, since no provider places its games', async () => {
+    const { service, writes } = serviceOver(targetOf({ eventsMappingId: null }));
+
+    await expect(service.setWindow('first-round', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW', statusCode: 409 });
+    expect(writes).toEqual([]);
+  });
+
+  it('takes a window over that of another slot its provider places another way, which the sync places no game by', async () => {
+    const bowl = { seasonSlotId: 'bowl', slotDefinitionId: 'bowl-definition', key: 'BOWL', startsAt: WINDOW.startsAt, endsAt: WINDOW.endsAt };
+    const { service, writes } = serviceOver(targetOf({ otherWindows: [bowl] }));
+
+    await service.setWindow('first-round', WINDOW, 'admin');
+
+    expect(writes).toHaveLength(1);
   });
 
   it('refuses a window that ends at or before its start with 422 before reading the slot', async () => {
@@ -90,7 +111,7 @@ describe('SeasonSlotWindowService', () => {
   });
 
   it('refuses a window overlapping another window of the competition with 422, and accepts one that ends as the next starts', async () => {
-    const quarterfinal = { seasonSlotId: 'quarterfinal', key: 'QUARTERFINAL', startsAt: new Date('2027-12-30T00:00:00Z'), endsAt: new Date('2028-01-02T00:00:00Z') };
+    const quarterfinal = { seasonSlotId: 'quarterfinal', slotDefinitionId: 'quarterfinal-definition', key: 'QUARTERFINAL', startsAt: new Date('2027-12-30T00:00:00Z'), endsAt: new Date('2028-01-02T00:00:00Z') };
     const { service, writes } = serviceOver(targetOf({ otherWindows: [quarterfinal] }));
 
     await expect(service.setWindow('first-round', { ...WINDOW, endsAt: new Date('2027-12-31T00:00:00Z') }, 'admin'))

@@ -10,7 +10,6 @@ import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import { ProviderSyncFindingListResponseSchema, type RaceSessionUpdate } from '@poolmaster/shared/dto';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -112,7 +111,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     seasonTeams: integrationSeasonTeams(prisma),
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    seasons: integrationAdapters(prisma).sportLeagueSeasons,
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     runLedger,

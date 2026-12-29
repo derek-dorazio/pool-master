@@ -16,8 +16,9 @@
  * The fact's lock is its Season's row (its policy's `lockScope`): the events sync writes a Season's
  * polls together, so the entry waits for it, or it for the entry.
  */
+import type { SeasonSlotStartTarget, SlotStartTargetsReads } from './slot-start-targets-reader';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ContestRepository, SportLeagueParticipantRepository, WeekPollReader, WeekPollWriter, ScopeLocks, SeasonSlotStartTarget, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestRepository, SportLeagueParticipantRepository, WeekPollReader, WeekPollWriter, ScopeLocks, SportEventRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideLockScope,
@@ -59,7 +60,7 @@ export interface WeekPollFillEntry {
 export interface WeekPollFillServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
+  slotTargets: Pick<SlotStartTargetsReads, 'findTarget'>;
   /** How many teams the week's league's poll ranks: what a fill must rank. */
   pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
   polls: Pick<WeekPollReader, 'findWeekPolls'>;
@@ -226,8 +227,8 @@ export class WeekPollFillService {
   }
 
   private async require(seasonSlotId: string): Promise<SeasonSlotStartTarget> {
-    const [target] = await this.deps.seasons.findSlotStartTargets([seasonSlotId]);
-    if (target === undefined) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    const target = await this.deps.slotTargets.findTarget(seasonSlotId);
+    if (target === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
     return target;
   }
 }

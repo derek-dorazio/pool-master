@@ -5,7 +5,6 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
@@ -130,7 +129,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     seasonTeams: integrationSeasonTeams(prisma),
     scopeLocks: integrationAdapters(prisma).scopeLocks,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
-    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    seasons: integrationAdapters(prisma).sportLeagueSeasons,
     findings,
     sportEvents,
     runLedger,

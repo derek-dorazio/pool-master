@@ -4,17 +4,16 @@
  * rule A1): the catalog is reference data, narrowed by filters, never paged (§16).
  */
 
-import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
+import type { SportLeagueRatingSettings } from './player-rating-ports';
+import type { EventWeekName } from '@poolmaster/contract';
 import type { ProviderLeaguePace, ProviderOfLeague } from './provider-ports';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   SportEventSyncDetail,
   SportEventWithRoundCount,
   EventPageNextSlot,
-  PlayedSessions,
   SportEventSlotDefinition,
   ContestStatus,
-  LockProfile,
   PlatformLockProfile,
   LockTime,
   StartPrecision,
@@ -90,7 +89,6 @@ import type {
   SlotKind,
   CurrentSeasonCandidate,
   ProviderDateSpan,
-  ProviderSeasonType,
   ProviderSettings,
   SeasonPoolSet,
   ClutchCardProfiles,
@@ -123,6 +121,12 @@ export interface PlatformLockProfileRepository {
   findAll(): Promise<PlatformLockProfile[]>;
   /** The lock profile with this id, or null when none has it. */
   findById(id: string): Promise<PlatformLockProfile | null>;
+  /**
+   * These lock profiles, by id, in one read. Called by: `LockRuleReader` and
+   * `EventLocksReader`, for the leagues that name them; remembered for the request.
+   * Don't use for: the one a root admin edits or picks (`findById`), or the list (`findAll`).
+   */
+  findByIds(ids: readonly string[]): Promise<ReadonlyMap<string, PlatformLockProfile>>;
 }
 
 export interface SportLeagueFilters {
@@ -260,6 +264,13 @@ export interface SportLeagueRepository {
    */
   findReleaseSettings(id: string): Promise<SportLeagueReleaseSettings | null>;
   /**
+   * What a league's locks are worked out by (#3077): its time zone and the lock profile it names;
+   * null for no such league. One read. Called by: `LockRuleReader`, which adds the profile's own numbers.
+   * Don't use for: the lock of a slot already stored (`SportLeagueSeasonRepository.findSlotLockFacts`),
+   * or the league's other settings (`findSettings`).
+   */
+  findLockSettings(id: string): Promise<SportLeagueLockSettings | null>;
+  /**
    * What an event made in the league starts with (#3981). Null for an unknown league.
    * Called by: `SportEventService`, for the import of a Season's events.
    * Don't use for: the profile's tiers (`PlatformTierProfileRepository.findBySportLeague`).
@@ -336,6 +347,18 @@ export interface SportLeagueRepository {
    * absent. One grouped read each, one per kind of profile, for the profile lists and for what a
    * refused delete says (#3999): the profiles' owner holds no sport league.
    */
+  /**
+   * What one sport league's ratings are worked out by (#2028): its current Season and the profiles
+   * it names, by id. Null for an unknown league. One read. Called by: `RatingFactsReader`.
+   * Don't use for: its settings page (`findSettings`).
+   */
+  findRatingSettings(id: string): Promise<SportLeagueRatingSettings | null>;
+  /**
+   * The league's positions a field picks from (#3715), each by its id with the baseline a player
+   * with a short history is rated at. One read. Called by: `RatingFactsReader`.
+   * Don't use for: a feed's position codes (`ProviderDefinitionMappingRepository.findPositionCodes`).
+   */
+  findRatedPositions(id: string): Promise<ReadonlyMap<string, number>>;
   /**
    * How many sport leagues name each of these tier profiles for their team tiers.
    * Called by: `ProfileService` (the root admin's tier profile list and refused delete).
@@ -427,18 +450,21 @@ export interface SportLeagueRepository {
    */
   findDefinitions(sportLeagueId: string): Promise<SportLeagueDefinitions | null>;
   /**
-   * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
-   * it first, so nothing can start using it between the count and the delete. Every league that
-   * muted its event emails forgets it. Returns what uses it, counted under the lock: all zero means it was deleted. Null when no
-   * such sport league exists.
+   * Locks a sport league about to be deleted (#1400); false when there is none. A cup, setup, event
+   * page, event or participant made for it meanwhile either committed first, and is counted after
+   * this, or waits and then fails once the league is gone. In the caller's unit of work.
+   * Called by: `SportLeagueService.deleteSportLeague`.
+   * Don't use for: an edit of the league, which its own write locks (`edit`).
    */
-  deleteUnlessUsed(id: string): Promise<SportLeagueUses | null>;
+  lockForDelete(id: string): Promise<boolean>;
   /**
-   * What one Season's slate is asked for by at the league mapping's provider (#2442, #2155): the
-   * season types its SEASON_PLACE slot mappings name, in the order a season plays them, and the span
-   * of the Season's real slots' windows a date-window slot mapping places; null while none has one.
+   * Deletes a sport league nothing uses (#1400), its Seasons and their slots with it, and every
+   * league's favorite of it. The caller holds its lock (`lockForDelete`), has counted what uses it
+   * and has removed its overrides (`AdminOverrideRepository.deleteOfSportLeague`), whose keys refuse
+   * the delete otherwise. Called by: `SportLeagueService.deleteSportLeague`.
+   * Don't use for: turning a league off (`setActive`).
    */
-  findSeasonSlateScope(sportLeagueProviderMappingId: string, providerSeasonId: string): Promise<SeasonSlateScope>;
+  delete(id: string): Promise<void>;
   /**
    * Which of these ids are sport leagues (#3982): the ids alone, for a save that names sport leagues
    * and refuses an unknown one (a league's favorites). An unknown id is left out; none for no ids. One read.
@@ -466,12 +492,6 @@ export interface SportLeagueFeedSource {
    * the sync's provider calls work for (#3383). Read through `syncProviderOf`.
    */
   syncProviders: readonly SportLeagueSyncKindProvider<SportLeagueFeedMapping>[];
-}
-
-/** What one Season's slate is asked for by (`SportLeagueRepository.findSeasonSlateScope`). */
-export interface SeasonSlateScope {
-  seasonTypes: ProviderSeasonType[];
-  dateWindow: ProviderDateSpan | null;
 }
 
 export interface ParticipantRanking {
@@ -2564,16 +2584,21 @@ export interface SeasonScheduleStateWrite {
 
 export interface SportLeagueSeasonRepository {
   /**
+   * The span of a Season's date windows its league mapping places games by (#2155): from the earliest
+   * start to the latest end of the windows of the Season's real slots a date-window mapping of that
+   * league mapping places; null while none has a window. The Season is named by the provider's own id
+   * for it. One read. Called by: `ProviderSeasonScheduleReader`, asking a provider whose feed names no
+   * place for those games for the Season's slate.
+   * Don't use for: one slot's window (`findSlotWindowTarget`).
+   */
+  findDateWindowSpan(sportLeagueProviderMappingId: string, providerSeasonId: string): Promise<ProviderDateSpan | null>;
+  /**
    * The provider league the events sync of the Season's sport league reads (#3288); null when the
    * league's events are not synced or there is no such Season. One read.
    * Called by: `LeaguePollSizes.ofSeason`, for a caller that holds a Season and not its league.
    * Don't use for: several leagues at once (`SportLeagueRepository.findEventsProviderLeagueIds`).
    */
   findEventsProviderLeagueIdOfSeason(sportLeagueSeasonId: string): Promise<string | null>;
-  /**
-   * The league's Seasons, each with its id at the given provider mapping (null where the Season
-   * has none), in date order. One read.
-   */
   /**
    * A Season's schedule state and its unfinished real slots (#2644); null for an unknown league.
    * A fixed number of reads.
@@ -2583,7 +2608,8 @@ export interface SportLeagueSeasonRepository {
   findScheduleStates(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonScheduleState | null>>;
   /**
    * The one write of a Season's schedule state (#2644): the column, the override effects of a feed's
-   * write, and `jobs`, in one transaction.
+   * write, the Season's open SEASON_SCHEDULE_NOT_COMPLETE finding once it is complete, and `jobs`,
+   * in the caller's unit of work. Called by: `SeasonScheduleStateService`.
    */
   writeScheduleState(write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
@@ -2628,10 +2654,12 @@ export interface SportLeagueSeasonRepository {
    * What a root admin's next Season (#1995) is checked and proposed from: the league's selected
    * provider mapping and its Seasons, latest first, each with its id at that mapping. Null for an
    * unknown league. A fixed number of reads.
+   * Called by: `SeasonAdminService`, which asks the mapping's provider how its syncs start.
+   * Don't use for: which Season is current (`findCurrentSeasonFactsOfLeague`).
    */
   findNextSeasonFacts(sportLeagueId: string): Promise<NextSeasonFacts | null>;
   /**
-   * Adds a league's next Season (#1995) in one transaction: the Season, its id at the selected
+   * Adds a league's next Season (#1995) in the caller's unit of work: the Season, its id at the selected
    * provider mapping, a phase per phase definition, a competition per competition definition, a
    * Season slot per slot definition the mapping does not place by NAME_PATTERN (the sync makes
    * those on a name match), their bracket seats and play-in links, the league's new current
@@ -2736,7 +2764,8 @@ export interface SportLeagueSeasonRepository {
    * When each of these Season slots locks, by slot id, null while it has no lock yet; an unknown id
    * is left out. One read, no joins, and no ids read nothing.
    * Returns: one time a slot.
-   * Called by: `SlotTiebreakerReader`, for the tiebreaker games a root admin chooses among.
+   * Called by: `SlotTiebreakerReader`, for the tiebreaker games a root admin chooses among;
+   * `SeasonSlotStartService`, for the lock an entered start left the slot with.
    * Don't use for: a slot's kind or league (`findSlotLockKinds`), or how its lock is worked out
    * (`findSlotLocks`).
    */
@@ -2793,23 +2822,23 @@ export interface SportLeagueSeasonRepository {
    */
   findWeekPollSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<WeekPollSlotRow[]>;
   /**
-   * Which sessions a league's provider mapping plays as Rounds (`playedSessionsOf`, #2045, #3290):
-   * every session for a provider that names our own keys, otherwise the session types its mapping
-   * rows name (BALLDONTLIE F1's `Race`). One read.
-   * Don't use for: an event whose provider mapping is not known (`findEventPlayedSessions`).
+   * The session types a league's provider mapping plays as Rounds (#2045), with the provider league
+   * it names; null for no such mapping. One read. Called by: `PlayedSessionsReader`, which adds
+   * whether its provider names our own keys.
+   * Don't use for: a league whose mapping is not known (`findScoresSessionTypes`).
    */
-  findPlayedSessions(sportLeagueProviderMappingId: string): Promise<PlayedSessions>;
+  findSessionTypes(sportLeagueProviderMappingId: string): Promise<MappingSessionTypes | null>;
   /**
    * The competition formats a league's provider mapping scores (#2430): PGA TOUR's BALLDONTLIE
    * mapping's individual stroke play. Empty for a mapping that states none. One read.
    */
   findScoredFormats(sportLeagueProviderMappingId: string): Promise<CompetitionFormat[]>;
   /**
-   * Which sessions the event's league plays as Rounds, by the provider mapping its scores sync reads
-   * (`playedSessionsOf`, #2045, #3290); none when its scores sync reads no provider. One read.
-   * Don't use for: a sync that already holds its provider mapping (`findPlayedSessions`).
+   * The same, of the provider mapping the league's scores sync reads (#3288); null when its scores
+   * are not synced. One read. Called by: `PlayedSessionsReader`.
+   * Don't use for: a sync that already holds its provider mapping (`findSessionTypes`).
    */
-  findEventPlayedSessions(sportEventId: string): Promise<PlayedSessions>;
+  findScoresSessionTypes(sportLeagueId: string): Promise<MappingSessionTypes | null>;
   /**
    * The tournaments the events sync placed by name (#2011), in one transaction: an existing Season
    * slot linked to its tournament's code, or a new Season slot of the definition, in the Season's
@@ -2819,66 +2848,43 @@ export interface SportLeagueSeasonRepository {
    */
   linkNameMatchedSlots(input: NameMatchedSlotsRecord): Promise<{ competitionMissing: string[] }>;
   /**
-   * What the events sync learned of a Season's slots (#2005), in one transaction: the slots already
-   * synced events now play (a slot that has an event already keeps it), and each slot's dates from
-   * its games. A slot's dates are written only where its start is still the one the writer read
-   * (#3909): a root admin's start entered since stands, the slot is answered as skipped, and the
-   * fill effects decided for it are not written, so the next run decides it with the fill in view.
+   * What the events sync or their Games learned of Season slots (#2005), in one unit of work: each
+   * slot's dates, and the windows its feed confirmed. A slot's dates are written only where its
+   * start is still the one the writer read (#3909): a root admin's start entered since stands, the
+   * slot is answered as skipped, and the fill effects decided for it are not written, so the next
+   * run decides it with the fill in view. Called by: `SeasonSlotDatesService`.
+   * Don't use for: the event taking a slot (`SlotPlayWriter.takeSlots`), or a start a root admin enters (`writeSlotStart`).
    */
   recordSyncedSlots(input: SyncedSlotsRecord): Promise<SyncedSlotsWritten>;
   /**
-   * Each synced Season slot the events play, with its event, its dates and status and its placed
-   * Games' kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left
-   * out: its dates are a root admin's. One read however many events (#3117).
+   * The dates each of these Season slots holds, with its status, by the slot's id. One read however
+   * many. Called by: `SeasonSlotDatesService`, which compares them with its Games' kickoffs.
+   * Don't use for: the starts alone (`findSlotStarts`), or what its lock reads (`findSlotLockFacts`).
    */
-  findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]>;
-  /** The event's lock rule, in one statement: what a writer of new Games works their locks out by (#3376). */
-  findEventLockRule(sportEventId: string): Promise<EventLockRule>;
+  findSlotDates(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotDates>>;
   /**
-   * What the lock times of the events' Season slots and Games are worked out from (#3077), one entry
-   * per event found: its sport league's time zone and lock profile, and each slot it plays (test
-   * slots too) with its status, posted start, window and lock, and its Games with their status,
-   * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
-   * fixed number of reads however many events (#3117).
-   * Don't use for: a lock profile change, which moves every unfinished event of the league
-   * (`findUnfinishedEventLocks`), or the lock of one slot alone (`findSlotLocks`) or of one Game
-   * (`findGameSlotLocks`).
+   * What each of these Season slots' own locks is worked out from (#3077), by the slot's id: its
+   * status, posted start, window and lock, with its league's time zone and the lock profile the
+   * league names. One read however many. Called by: `EventLocksReader`, which adds the slot's Games,
+   * from the event that plays it, and the profile's numbers.
+   * Don't use for: a slot's dates alone (`findSlotStarts`), or where it stands (`SlotStatusRepository`).
    */
-  findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
+  findSlotLockFacts(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SlotLockFacts>>;
   /**
-   * What one slot's lock and its Games' are worked out from: its event with that slot alone. A
-   * slot's lock reads only its own Games, start and window, so the event's other slots are not
-   * needed. Null when the event does not play the slot. Called by: a root admin's move of one
-   * slot's start (`LockTimeService.refreshHeldSlotLocks`), what an entered start will do to the
-   * slot's lock (`SeasonSlotStartService`), and a root admin's lock on the slot (`LockTimeService`).
-   * Don't use for: a write that reaches the event's other slots (`findEventLocks`), or a lock on
-   * one Game (`findGameSlotLocks`).
+   * Writes the slots' new lock times (#3077), each only while the slot's lock has not passed at
+   * `now`: a lock that has passed is never rewritten, whoever asks. With the follow-up jobs of the
+   * move (`CONTEST_LOCKS_MOVED`, #3078). Called by: `LockTimeService`, in the unit of work that
+   * writes the Games' locks with them.
+   * Don't use for: a Game's lock (`SlotPlayWriter.writeGameLocks`).
    */
-  findSlotLocks(sportEventId: string, seasonSlotId: string): Promise<EventLocks | null>;
-  /**
-   * The same for the slot this Game is played in, with all of that slot's Games: a Game's lock
-   * moves its slot's, which is the earliest of them. Null when the event has no such Game. Called
-   * by: a root admin's lock on one Game (`LockTimeService`).
-   * Don't use for: a slot the caller names (`findSlotLocks`).
-   */
-  findGameSlotLocks(sportEventId: string, gameId: string): Promise<EventLocks | null>;
-  /**
-   * The same, for every event of the sport league not yet completed or cancelled (#3080): what a
-   * change of its lock profile can move a lock of. One read.
-   * Don't use for: events known by id (`findEventLocks`).
-   */
-  findUnfinishedEventLocks(sportLeagueId: string): Promise<EventLocks[]>;
-  /**
-   * Writes new lock times (#3077), each only while the row's lock has not passed at `now`: a lock
-   * that has passed is never rewritten, whoever asks, with the follow-up jobs of the move
-   * (`CONTEST_LOCKS_MOVED`, #3078). One transaction.
-   */
-  writeLocks(input: LockWrites): Promise<void>;
+  writeSlotLocks(input: SlotLockWrites): Promise<void>;
   /**
    * What a root admin confirms a Season slot's games from (#2349), in a fixed number of reads: the
-   * slot, whether its league's selected provider mapping places it by confirmation, the provider's id
-   * for its Season, the games confirmed on the Season's slots and the Season's teams' feed ids. Null
-   * for an unknown slot.
+   * slot with its window, its league's selected provider mapping with the provider's id for its
+   * Season, and the games confirmed on the Season's slots. Null for an unknown slot. Called by:
+   * `SeasonSlotGamesService`, which asks how the mapping places the slot, the event on it and the
+   * teams' names of their owners.
+   * Don't use for: a slot's window alone (`findSlotWindowTarget`).
    */
   findSlotGameChoices(seasonSlotId: string): Promise<SeasonSlotGameChoices | null>;
   /**
@@ -2893,9 +2899,11 @@ export interface SportLeagueSeasonRepository {
     externalIds: readonly string[];
   }): Promise<void>;
   /**
-   * A Season slot as a root admin sets its date window (#2149), in one read: whether its league's
-   * selected provider mapping places it by window, its status, and the windows already set on the
-   * other slots of its Season competition that mapping places by window. Null for an unknown slot.
+   * A Season slot as a root admin sets its date window (#2149), in one read: its status, the
+   * mapping its league's events sync reads, and the windows already set on the other slots of its
+   * Season competition. Null for an unknown slot. Called by: `SeasonSlotWindowService`, which asks
+   * which of them that mapping places by window.
+   * Don't use for: the window a slot's lock reads (`findSlotLockFacts`).
    */
   findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null>;
   /**
@@ -2905,17 +2913,45 @@ export interface SportLeagueSeasonRepository {
    */
   setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * The Season slots as a root admin's start entry reads them (#3498): each with its league, Season,
-   * start and end, status, event and whether a Game is placed on it. Slots not found are left out.
-   * One read however many. Called by: a root admin's start entry, its offer on a finding, and a week
-   * poll's fill. Don't use for: the start alone (`findSlotStarts`).
+   * What the Season slots themselves say to a root admin's start entry (#3498): each with its
+   * league, Season, start and end, status and whether it is a test slot. Slots not found are left
+   * out. One read however many. Called by: `SlotStartTargetsReader`, which adds the event on each
+   * and whether a feed dates it; `SeasonSlotStartService`, for the Season it locks first.
+   * Don't use for: the start alone (`findSlotStarts`).
    */
-  findSlotStartTargets(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartTarget[]>;
+  findSlotStartFacts(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartFacts[]>;
+  /**
+   * The league's latest COMPLETED Season slot that is not test data, by its start; null before any.
+   * One read. Called by: `RatingFactsReader`, for the slot a run's ratings are as of.
+   * Don't use for: the slots a rating window reads (`findRatingWindowSlotIds`).
+   */
+  findLatestCompletedSlotId(sportLeagueId: string): Promise<string | null>;
+  /**
+   * The COMPLETED slots, not test data, of a Season and the one before it, by id, newest start
+   * first: what a rating window reaches (`ratingWindowSeasonIds`). None for a Season that is not the
+   * league's. Two reads. Called by: `RatingFactsReader`, which asks the events owner for their Games.
+   * Don't use for: slots a window still waits for (`findOpenWeekSlots`).
+   */
+  findRatingWindowSlotIds(sportLeagueId: string, sportLeagueSeasonId: string): Promise<string[]>;
+  /**
+   * The slots of these definitions, not test data and still SCHEDULED or IN_PROGRESS, of a Season
+   * and the one before it, each with its rule week (`calendarWeek`) once its competition's first
+   * game is read; one with no week yet is left out. Two reads; none for no definitions.
+   * Called by: `RatingFactsReader`, for the definitions the events feed places by calendar week.
+   * Don't use for: slots already COMPLETED (`findRatingWindowSlotIds`).
+   */
+  findOpenWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<OpenWeekSlot[]>;
+  /**
+   * The team each of a Season's team rows is, by the row's id. One read.
+   * Called by: `RatingFactsReader`, for the team each rostered player is on.
+   * Don't use for: a team's name, which is the participants owner's.
+   */
+  findTeamsOfSeason(sportLeagueSeasonId: string): Promise<ReadonlyMap<string, string>>;
   /**
    * Each of these Season slots' start with its precision, null for one with none, by slot id, in one
    * read; an unknown id is left out, and no ids read nothing (#3994). Called by: the events sync and
    * the overrides, which compare a standing start fill with what is stored. Don't use for: whether
-   * the start may be entered (`findSlotStartTargets`).
+   * the start may be entered (`SlotStartTargetsReader`).
    */
   findSlotStarts(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, StartWithPrecision | null>>;
   /**
@@ -2925,22 +2961,32 @@ export interface SportLeagueSeasonRepository {
   writeSlotStart(write: SeasonSlotStartWrite): Promise<void>;
 }
 
-/** A Season slot as a root admin's start entry reads it (#3498): `findSlotStartTargets`. */
-export interface SeasonSlotStartTarget {
+/** What a Season slot says to a root admin's start entry (#3498): `findSlotStartFacts`. */
+export interface SeasonSlotStartFacts {
   seasonSlotId: string;
   sportLeagueId: string;
   sportLeagueSeasonId: string;
-  /** Its dates are a root admin's (`isSlotDatedByHand`): a test slot whose event no provider feeds the start of (#3706). */
-  datedByHand: boolean;
+  isTestData: boolean;
   status: SeasonSlotStatus;
   /** Its start with its precision; null with none. */
   start: StartWithPrecision | null;
   /** Its end with its precision; null with none. */
   end: StartWithPrecision | null;
-  /** The event playing the slot; null while none does. */
-  sportEventId: string | null;
-  /** Whether a Game of its event is placed on it (one not moved to another). */
-  hasPlacedGames: boolean;
+}
+
+/** The session types a provider mapping plays as Rounds (`findSessionTypes`). */
+export interface MappingSessionTypes {
+  /** The provider league the mapping names, whose provider says whether its documents name our own keys. */
+  providerLeagueId: string;
+  sessionTypes: string[];
+}
+
+/** A Season slot not over yet, with the week it plays (`SportLeagueSeasonRepository.findOpenWeekSlots`). */
+export interface OpenWeekSlot {
+  seasonSlotId: string;
+  sportLeagueSeasonId: string;
+  /** Its week by the one global calendar-week rule, from its competition's first game. */
+  week: CalendarWeek;
 }
 
 /** One Season slot's start and end as a root admin's fill writes them (#3498); a null start clears it. */
@@ -2999,42 +3045,33 @@ export interface NameMatchedSlotsRecord {
 /** A Season slot as a root admin sets its date window (#2149): `findSlotWindowTarget`. */
 export interface SeasonSlotWindowTarget {
   seasonSlotId: string;
-  /** Whether the league's selected provider mapping places the slot by date window. */
-  placedByWindow: boolean;
+  slotDefinitionId: string;
   status: SeasonSlotStatus;
-  /** The event playing the slot, whose locks the window can move; null while no event plays it. */
-  sportEventId: string | null;
+  /** The mapping the league's events sync reads, which says how a slot is placed; null with no events sync. */
+  eventsMappingId: string | null;
   /**
-   * The windows set on the other slots of the same Season competition that the mapping places by
-   * window: the sync places a game in the first window holding it, so these must not overlap.
+   * The windows set on the other slots of the same Season competition: the sync places a game in
+   * the first window holding it, so those the mapping places by window must not overlap.
    */
-  otherWindows: Array<{ seasonSlotId: string; key: string; startsAt: Date; endsAt: Date }>;
+  otherWindows: Array<{ seasonSlotId: string; slotDefinitionId: string; key: string; startsAt: Date; endsAt: Date }>;
 }
 
 /** A Season slot as a root admin confirms its games (#2349): `findSlotGameChoices`. */
 export interface SeasonSlotGameChoices {
   seasonSlotId: string;
+  slotDefinitionId: string;
   sportLeagueId: string;
+  sportLeagueSeasonId: string;
   /** The league's selected provider mapping and its id for the Season; null without a mapping. */
   provider: { sportLeagueProviderMappingId: string; providerSeasonId: string | null } | null;
-  /** Whether that mapping places the slot by confirmation (REST_OF_PHASE): only such a slot takes confirmed games. */
-  confirmable: boolean;
   /** The slot's window, which proposes games; null while it has none. */
   window: { startsAt: Date; endsAt: Date } | null;
-  /** The event playing the slot; null while none does. */
-  event: { id: string; isDraft: boolean } | null;
   /** Each game confirmed on a slot of the Season under the mapping, by the provider's game id: that slot. */
   confirmed: ReadonlyMap<string, string>;
-  /** The slots among `confirmed`'s whose event is released: their games are locked, so no confirmation moves one off them. */
-  lockedSlotIds: ReadonlySet<string>;
-  /** The Season's teams' names, by the provider's feed id. */
-  teamNames: ReadonlyMap<string, string>;
 }
 
-/** A synced Season slot of an event with its placed Games' kickoffs, for `findEventSlotKickoffs`. */
-export interface EventSlotKickoffs {
-  sportEventId: string;
-  seasonSlotId: string;
+/** The dates a Season slot holds, and its status (`findSlotDates`). */
+export interface SeasonSlotDates {
   startsAt: Date | null;
   /** How precise `startsAt` is (#3097); null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
@@ -3042,25 +3079,13 @@ export interface EventSlotKickoffs {
   /** How precise `endsAt` is (#3570); null exactly when it is. */
   endsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
-  /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
-  kickoffs: readonly (StartWithPrecision | null)[];
 }
 
-/** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
-export interface EventLockRule {
-  /** The sport league's IANA time zone (never an office league's). */
-  timeZone: string;
-  profile: LockProfile;
-}
+/** What a sport league's locks are worked out by: its time zone, and the lock profile it names. */
+export type SportLeagueLockSettings = Pick<SportLeague, 'timeZone' | 'platformLockProfileId'>;
 
-/** One event's slots and Games as their locks are worked out from them (`findEventLocks`, #3077; `findSlotLocks` and `findGameSlotLocks` name one slot only). */
-export interface EventLocks extends EventLockRule {
-  sportEventId: string;
-  slots: readonly EventLockSlot[];
-}
-
-/** A Season slot an event plays, with what its lock reads. */
-export interface EventLockSlot {
+/** What a Season slot's own lock reads (`findSlotLockFacts`), beside its Games'. */
+export interface SlotLockFacts {
   seasonSlotId: string;
   status: SeasonSlotStatus;
   startsAt: Date | null;
@@ -3068,32 +3093,20 @@ export interface EventLockSlot {
   startsAtPrecision: StartPrecision | null;
   windowStartsAt: Date | null;
   lock: LockTime | null;
-  games: readonly EventLockGame[];
+  /** What its sport league's locks are worked out by. */
+  sportLeague: SportLeagueLockSettings;
 }
 
-/** A Game of a slot, with what its lock reads. */
-export interface EventLockGame {
-  gameId: string;
-  status: MatchStatus;
-  /** The Game was moved to another (`movedToGameId`): it takes no lock of its own. */
-  moved: boolean;
-  /** Its kickoff and how precise the feed sent it (`gameKickoffWithPrecisionOf`, #3068). */
-  kickoff: StartWithPrecision | null;
-  lock: LockTime | null;
-}
-
-/** New lock times to write (`writeLocks`), each only while the row's lock has not passed at `now`. */
-export interface LockWrites {
+/** New slot locks to write (`writeSlotLocks`), each only while the slot's lock has not passed at `now`. */
+export interface SlotLockWrites {
   slots: ReadonlyArray<{ seasonSlotId: string } & LockTime>;
-  games: ReadonlyArray<{ gameId: string } & LockTime>;
   now: Date;
-  /** Written in the same transaction: what follows the locks moving. */
+  /** Written with them: what follows the event's locks moving, its Games' too. */
   jobs: readonly BackgroundJobRequest[];
 }
 
-/** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
+/** Season slots' dates from the feed or their Games, and the windows it confirmed, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
-  eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
   /** Each slot's new dates, with the start the writer read them against (`read`): the write is a compare and set on it (#3909). */
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision; read: SlotStartRead }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
@@ -3142,13 +3155,8 @@ export interface NextSeasonFactsSeason {
 export interface NextSeasonFacts {
   sportLeagueId: string;
   sportLeagueName: string;
-  /** The mapping its events sync reads (#3288). Null for a league with no feed, which takes no Season. */
-  eventsMappingId: string | null;
-  /**
-   * What starts the events sync's provider's syncs (its Provider row's `syncStart`, #3393): a new
-   * Season's events sync is queued only when the clock does. Null with no events sync.
-   */
-  eventsSyncStart: ProviderSyncStart | null;
+  /** The mapping its events sync reads (#3288), and the provider league it names. Null for a league with no feed, which takes no Season. */
+  eventsMapping: { id: string; providerLeagueId: string } | null;
   /** Latest first, by start. */
   seasons: NextSeasonFactsSeason[];
 }

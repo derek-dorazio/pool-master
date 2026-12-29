@@ -1,3 +1,4 @@
+import { unexercised } from '../../support/unexercised';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobType, SportStat } from '@poolmaster/shared/domain';
 import type { GamePlayerScoreRepository, GamePlayerStatRepository } from '@poolmaster/shared/db';
@@ -13,6 +14,7 @@ function scoresRefusing(conflicts: number) {
   const writes: unknown[] = [];
   const scores: GamePlayerScoreRepository = {
     findCompositeTotals: async () => [],
+    findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
     findScoringGames: async () => [GAME],
     findGameScores: async () => [],
     findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
@@ -61,6 +63,7 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
     const writes: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
+      findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
     findScoringGames: async () => [{ ...GAME, sportLeagueId: 'league-2' }, { ...GAME, sportEventRoundMatchGameId: 'game-2', platformScoringProfileIds: [] }],
       findGameScores: async () => [],
       findProfileWeights: async () => new Map(),
@@ -76,6 +79,7 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
     let written: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
+      findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
     findScoringGames: async () => [
         { ...GAME, platformScoringProfileIds: ['profile-1', 'profile-empty'] },
         { ...GAME, sportEventRoundMatchGameId: 'game-quiet', platformScoringProfileIds: ['profile-1'] },
@@ -102,6 +106,7 @@ describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
     const eventResults = testEventResults();
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
+      findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
     findScoringGames: async () => [{ ...GAME, inRatingWindow, contestScored }],
       findGameScores: async () => [],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
@@ -132,6 +137,7 @@ describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read s
     const writes: Array<Parameters<GamePlayerScoreRepository['replaceGameScores']>[0]> = [];
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
+      findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
       findScoringGames: async () => [GAME],
       findGameScores: async () => [],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
@@ -148,6 +154,7 @@ describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read s
     const writes: Array<Parameters<GamePlayerScoreRepository['replaceGameScores']>[0]> = [];
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
+      findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
       findScoringGames: async () => [{ ...GAME, platformScoringProfileIds: [] }, { ...GAME, sportEventRoundMatchGameId: 'game-other', sportLeagueId: 'league-2' }],
       findGameScores: async () => [],
       findProfileWeights: async () => new Map(),
@@ -170,6 +177,7 @@ describe('GamePlayerScoreService.scoreGames over scores already stored', () => {
     const writes: Array<Parameters<GamePlayerScoreRepository['replaceGameScores']>[0]> = [];
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
+      findScoresUnder: unexercised('GamePlayerScoreRepository.findScoresUnder'),
       findScoringGames: async () => [game],
       findGameScores: async () => stored,
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),

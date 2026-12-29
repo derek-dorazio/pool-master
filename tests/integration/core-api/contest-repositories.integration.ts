@@ -39,7 +39,6 @@ import {
 } from '../helpers';
 import { createEventOnRoundSlots, fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { makeSeasonCurrent } from '../../support/current-season';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { mockFn } from '../../support/mock-fn';
 import { eventLocksAt } from '../../support/lock-rows';
 import { refreshEventLocks } from '../event-locks';
@@ -1637,7 +1636,7 @@ describe('ContestConfigTemplateRepository', () => {
     const slots = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueSeasonCompetitionId: true, definition: { select: { weekNumber: true } } } });
     const slotOfWeek = (weekNumber: number) => slots.find((slot) => slot.definition.weekNumber === weekNumber)?.id;
     const competitionIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
-    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const repository = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const first = await repository.findFirstSetUpWeekSlotIds(competitionIds);
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotOfWeek(2) }, data: { status: 'CANCELLED' } });

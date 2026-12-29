@@ -5,6 +5,7 @@
  * the same arrays: the Seasons and their real slots (`championshipSeasons`), the events on the slots
  * (`championshipEvents`), the contests (`cupContests`) and their settled finishes (`contestFinishes`).
  */
+import { unexercised } from './unexercised';
 import type { ChampionshipEventReader, ChampionshipSeasonReader, ContestFinishRepository, CountableCupContest, CupCountingRule, CupCrownResult, CupCrowningRecord, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, SeasonIdentity } from '@poolmaster/shared/db';
 import {
   ContestStatus,
@@ -27,7 +28,6 @@ import {
 import type { CupContests } from '../../packages/core-api/src/modules/cups/cup-contests';
 import { buildLeague } from '../factories';
 import { InMemoryCrownedCups } from './in-memory-crowned-cups';
-import { unexercised } from './unexercised';
 import { ALL_CONTESTS_PROFILE, InMemoryPointsProfiles, STANDARD_PROFILE } from './points-profiles';
 
 /** A Season by its sports league and year, which the tests name it by; `inMemorySeasonId` is its id. */
@@ -105,6 +105,8 @@ export class InMemoryCups implements CupRepository {
     this.pointsProfiles.leagueProfileIds.set(leagueId, profile.id);
     this.leagueRows.set(leagueId, buildLeague({ id: leagueId, cupName, platformPointsProfileId: profile.id, platformChampionshipProfileId: championshipProfile.id }));
   }
+
+  countOfSportLeague = unexercised('CupRepository.countOfSportLeague');
 
   async findDefinitions(ids: readonly string[]): Promise<CupDefinition[]> {
     return this.definitions.filter((definition) => ids.includes(definition.id));

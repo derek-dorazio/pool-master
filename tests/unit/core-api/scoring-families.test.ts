@@ -101,7 +101,7 @@ describe('finish position', () => {
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     const result = await writer.persist(
-      { ports: portsOver(asAppClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+      { ports: portsOver(asAppClient({ sportEvent: { findUnique: jest.fn().mockResolvedValue({ id: 'event-1', sportLeagueId: 'league-1' }) }, sportLeagueProviderMapping: { findFirst: findScoresMapping } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] },
     );
@@ -139,7 +139,7 @@ describe('a refused batch\'s count of results that differ (#3798)', () => {
     const findScoresMapping = jest.fn().mockResolvedValue(null);
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
-    await expect(writer.differsFromStored(deps(asAppClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), EVENT, { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] })).resolves.toBe(0);
+    await expect(writer.differsFromStored(deps(asAppClient({ sportEvent: { findUnique: jest.fn().mockResolvedValue({ id: 'event-1', sportLeagueId: 'league-1' }) }, sportLeagueProviderMapping: { findFirst: findScoresMapping } })), EVENT, { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] })).resolves.toBe(0);
     expect(findScoresMapping).toHaveBeenCalledTimes(1);
   });
 });

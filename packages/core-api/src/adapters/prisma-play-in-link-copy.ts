@@ -1,4 +1,5 @@
 import type { PrismaPlayInOutcome } from '@prisma/client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { RepositoryTransactionClient } from '../core/repository-client';
 
 /** A definition play-in link as a Season copy reads it. */
@@ -9,10 +10,10 @@ const DEFINITION_LINK_SELECT = { id: true, slotId: true, matchNumber: true, outc
  * the play-in slot a link starts from and, for a seat target, the main-round Season seat copied
  * from the definition seat it names. A link waits for whichever end is made second, so either slot
  * may be made first; a link already copied is skipped by its source key. A test slot's links are
- * its event's (`copyEventPlayInLinks`), never a real slot's.
+ * its event's (`copyTestPlayInLinks`), never a real slot's.
  */
 export async function copyPlayInLinks(
-  tx: RepositoryTransactionClient,
+  tx: TransactionClientFor<'sportCatalog'>,
   seasonSlots: ReadonlyArray<{ sportLeagueCompetitionSlotId: string; sportLeagueSeasonCompetitionId: string; isTestData: boolean }>,
 ): Promise<void> {
   const realSlots = seasonSlots.filter((slot) => !slot.isTestData);
@@ -79,7 +80,13 @@ interface EventLinkSlot {
  * nothing, the events' slots having been read with `EVENT_LINK_SEASON_SLOT_SELECT`.
  */
 export async function writeEventPlayInLinks(tx: RepositoryTransactionClient, events: ReadonlyArray<{ slots: ReadonlyArray<{ seasonSlot: EventLinkSlot }> }>): Promise<void> {
-  const data = events.flatMap((event) => {
+  const data = eventPlayInLinksOf(events);
+  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+}
+
+/** The play-in links between the test slots each event holds, from its slots as read. */
+function eventPlayInLinksOf(events: ReadonlyArray<{ slots: ReadonlyArray<{ seasonSlot: EventLinkSlot }> }>) {
+  return events.flatMap((event) => {
     const slots = event.slots.map(({ seasonSlot }) => seasonSlot).filter((slot) => slot.isTestData);
     const seats = slots.flatMap((slot) => slot.bracketSeats);
     return slots.flatMap((source) => source.definition.playInLinks.flatMap((link) => {
@@ -89,18 +96,20 @@ export async function writeEventPlayInLinks(tx: RepositoryTransactionClient, eve
       return toSeat === undefined ? [] : [seasonLinkOf(source, link, toSeat.id)];
     }));
   });
-  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
 }
 
-/** `writeEventPlayInLinks` for events whose slots are not read yet: one read of them first. */
-export async function copyEventPlayInLinks(tx: RepositoryTransactionClient, sportEventIds: readonly string[]): Promise<void> {
-  if (sportEventIds.length === 0) return;
-  const events = await tx.sportEvent.findMany({
-    relationLoadStrategy: 'join',
-    where: { id: { in: [...new Set(sportEventIds)] } },
-    select: { slots: { where: { seasonSlot: { isTestData: true } }, select: { seasonSlot: { select: EVENT_LINK_SEASON_SLOT_SELECT } } } },
-  });
-  await writeEventPlayInLinks(tx, events);
+/** `writeEventPlayInLinks` for the slots of each group, one test event's, not read yet: one read of them all first. */
+export async function copyTestPlayInLinks(db: ClientFor<'sportCatalog'>, groups: ReadonlyArray<readonly string[]>): Promise<void> {
+  if (groups.length === 0) return;
+  const rows = await db.sportLeagueSeasonCompetitionSlot.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(groups.flat())] }, isTestData: true }, select: EVENT_LINK_SEASON_SLOT_SELECT });
+  const slots = new Map(rows.map((row) => [row.id, row] as const));
+  const data = eventPlayInLinksOf(groups.map((ids) => ({
+    slots: ids.flatMap((id) => {
+      const seasonSlot = slots.get(id);
+      return seasonSlot === undefined ? [] : [{ seasonSlot }];
+    }),
+  })));
+  if (data.length > 0) await db.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
 }
 
 /** A Season play-in link row: the definition link copied from one Season slot, to its Season seat or a match side. */

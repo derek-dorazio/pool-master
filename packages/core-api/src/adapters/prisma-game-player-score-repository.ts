@@ -5,7 +5,7 @@
  */
 
 import { Prisma } from '@prisma/client';
-import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
+import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, RatingGameScores, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { updateGamesWhere } from './match-status';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -17,6 +17,20 @@ const SCORING_CONTEST_STATUSES = UNFINISHED_CONTEST_STATUSES;
 
 export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepository {
   constructor(private readonly prisma: RepositoryClient) {}
+
+  async findScoresUnder(platformScoringProfileId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<RatingGameScores> {
+    const scoreByGameAndPlayer = new Map<string, Map<string, number>>();
+    if (sportEventRoundMatchGameIds.length === 0) return { gameIdsScored: new Set(), scoreByGameAndPlayer };
+    const scores = await this.prisma.sportEventRoundMatchGamePlayerScore.findMany({
+      where: { sportEventRoundMatchGameId: { in: [...sportEventRoundMatchGameIds] }, platformScoringProfileId },
+      select: { sportEventRoundMatchGameId: true, participantId: true, value: true },
+    });
+    for (const score of scores) {
+      const players = scoreByGameAndPlayer.get(score.sportEventRoundMatchGameId) ?? new Map<string, number>();
+      scoreByGameAndPlayer.set(score.sportEventRoundMatchGameId, players.set(score.participantId, score.value));
+    }
+    return { gameIdsScored: new Set(scoreByGameAndPlayer.keys()), scoreByGameAndPlayer };
+  }
 
   async findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]> {
     if (input.participantIds.length === 0) return [];

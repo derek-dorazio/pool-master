@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { NAMED_PLACE_OWNERS } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
-import type { SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { SportLeagueRepository, SportLeagueSeasonRepository, SportLeagueUses } from '@poolmaster/shared/db';
 import type { UnfinishedPlayerPickContests } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
@@ -124,6 +124,8 @@ function buildService(overrides: {
   remapRuns?: { findLatestRemap: jest.Mock };
   /** The provider league's mapping names position codes and the league offers a player-pick contest, so it can be synced for everything. */
   offersEverySync?: boolean;
+  /** What still uses the league, of the kinds counted beside its events and participants. */
+  uses?: Partial<Pick<SportLeagueUses, 'contestTemplateCount' | 'eventPageCount' | 'cupCount'>>;
   polls?: { findPollRankCounts?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
   clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
@@ -146,7 +148,10 @@ function buildService(overrides: {
     sportEvents: fakeSportEventRepo(overrides.sportEvents),
     participants: fakeParticipantRepo(overrides.participants),
     // The provider league names no positions, and the league offers no player-pick contest, unless a test says so.
-    templates: { findOfferedContestTypes: jest.fn().mockResolvedValue(new Map()), offersPlayerPicks: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false) },
+    templates: { findOfferedContestTypes: jest.fn().mockResolvedValue(new Map()), offersPlayerPicks: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false), countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.contestTemplateCount ?? 0) },
+    // Nothing uses the league unless a test says so.
+    eventPages: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.eventPageCount ?? 0) },
+    cups: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.cupCount ?? 0) },
     definitionMappings: { namesPosition: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false) },
     seasons: { createTestSlot: jest.fn(), findTestSlotFacts: jest.fn().mockResolvedValue(null), ...overrides.seasons },
     slotPlays: { findEventIdOnSlot: jest.fn().mockResolvedValue(overrides.eventOnSlot ?? null) },
@@ -176,7 +181,7 @@ function buildService(overrides: {
     // No provider league sends a poll unless a test says so.
     providerPollSizes: { findPollRankCounts: overrides.polls?.findPollRankCounts ?? jest.fn().mockResolvedValue(new Map()) },
     // No admin override stands on the league's Games unless a test says so.
-    overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
+    overrides: { standingOverridesOfLeague: jest.fn().mockResolvedValue([]), deleteOfSportLeague: jest.fn().mockResolvedValue(undefined), ...overrides.overrides },
     overridePlaces: new AdminOverridePlaces(NAMED_PLACE_OWNERS),
     // No Clutch Card is set up, open or live, unless a test says so.
     clutchCards: {
@@ -909,17 +914,21 @@ describe('SportLeagueService — rankings come from the feed (#2008)', () => {
 });
 
 describe('SportLeagueService — deleting a sport league (#1400)', () => {
-  it('deletes a sport league nothing uses', async () => {
+  it('locks and deletes a sport league nothing uses, and the root admin overrides on its rows, whose keys would refuse the delete', async () => {
     const { service, deps } = buildService();
 
     await expect(service.deleteSportLeague('sl-pga')).resolves.toBeUndefined();
 
-    expect(deps.sportLeagues.deleteUnlessUsed).toHaveBeenCalledWith('sl-pga');
+    expect(deps.sportLeagues.lockForDelete).toHaveBeenCalledWith('sl-pga');
+    expect(deps.overrides.deleteOfSportLeague).toHaveBeenCalledWith('sl-pga');
+    expect(deps.sportLeagues.delete).toHaveBeenCalledWith('sl-pga');
   });
 
   it('refuses with 409 SPORT_LEAGUE_IN_USE naming every use the locked count found', async () => {
-    const { service } = buildService({
-      sportLeagues: { deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 3, contestTemplateCount: 1, eventPageCount: 2, cupCount: 1, participantCount: 144 }) },
+    const { service, deps } = buildService({
+      sportEvents: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 3]])) },
+      participants: { countBySportLeagues: jest.fn().mockResolvedValue(new Map([['sl-pga', 144]])) },
+      uses: { contestTemplateCount: 1, eventPageCount: 2, cupCount: 1 },
     });
 
     await expect(service.deleteSportLeague('sl-pga')).rejects.toMatchObject({
@@ -927,17 +936,19 @@ describe('SportLeagueService — deleting a sport league (#1400)', () => {
       statusCode: 409,
       message: 'PGA Tour still has 3 events, 1 contest setup, 2 event pages, 1 league cup, 144 participants, so it cannot be deleted.',
     });
+    expect(deps.overrides.deleteOfSportLeague).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.delete).not.toHaveBeenCalled();
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league and deletes nothing', async () => {
     const { service, deps } = buildService({ sportLeagues: leagueHeld() });
 
     await expect(service.deleteSportLeague('sl-missing')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
-    expect(deps.sportLeagues.deleteUnlessUsed).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.delete).not.toHaveBeenCalled();
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND when another delete took the sport league before the lock', async () => {
-    const { service } = buildService({ sportLeagues: { deleteUnlessUsed: jest.fn().mockResolvedValue(null) } });
+    const { service } = buildService({ sportLeagues: { lockForDelete: jest.fn().mockResolvedValue(false) } });
 
     await expect(service.deleteSportLeague('sl-pga')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });

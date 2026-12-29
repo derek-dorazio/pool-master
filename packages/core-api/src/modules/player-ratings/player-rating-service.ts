@@ -26,7 +26,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { PlayerRatingRepository, RatingGameScores, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
+import type { PlayerRatingRepository, RatingGameScores, RatingPlayerSide, RatingWrite } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -37,9 +37,12 @@ import {
 import { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { RatingFacts, RatingRosterRow, RatingWeekSlot, RatingWindowGame } from './rating-facts-reader';
 
 export interface PlayerRatingServiceDeps {
-  ratings: PlayerRatingRepository;
+  /** What a league's players are rated by. */
+  facts: RatingFacts;
+  ratings: Pick<PlayerRatingRepository, 'writeRatings'>;
   /** The ratings write's follow-ups: Games unscored under the composite are scored. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague'>;
@@ -72,7 +75,7 @@ export class PlayerRatingService {
    * Answers why it skipped a league it cannot rate.
    */
   async rateLeague(sportLeagueId: string): Promise<RateLeagueResult> {
-    const league = await this.deps.ratings.findLeague(sportLeagueId);
+    const league = await this.deps.facts.findLeague(sportLeagueId);
     if (league === null) return { ...NOTHING, skipped: 'NO_LEAGUE' };
     const { ratingProfile, currentSeasonId, platformScoringProfileId } = league;
     if (ratingProfile === null) return { ...NOTHING, skipped: 'NO_RATING_PROFILE' };
@@ -83,7 +86,7 @@ export class PlayerRatingService {
     }
 
     const [asOfSeasonSlotId, { rosterRows, windowByRow, gameIdsWithStats, scores }] = await Promise.all([
-      this.deps.ratings.findAsOfSeasonSlotId(sportLeagueId),
+      this.deps.facts.findAsOfSeasonSlotId(sportLeagueId),
       this.readWindows({ sportLeagueId, currentSeasonId, platformScoringProfileId, gamesCounted: ratingProfile.gamesCounted }),
     ]);
 
@@ -111,13 +114,14 @@ export class PlayerRatingService {
       if (ratingChanged(row, rating, asOfSeasonSlotId)) writes.push({ rosterRowId: row.rosterRowId, rating });
     }
     const ratedAt = this.now();
+    const boxScores = missingTeams.size === 0 ? null : await this.deps.facts.findBoxScoreProvider(sportLeagueId);
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.PLAYER_RATINGS_WRITTEN,
       sportLeagueId,
       unscoredGames: [...unscoredByEvent].map(([sportEventId, gameIds]) => ({ sportEventId, sportEventRoundMatchGameIds: [...gameIds] })),
       // A missing history is read from the league's provider only when the app starts its syncs: an
       // on-load provider's box scores come with its loaded documents (#3393).
-      missingHistoryProviderCode: missingTeams.size === 0 || league.providerSyncStart === null || !syncsOnSchedule(league.providerSyncStart) ? null : league.providerCode,
+      missingHistoryProviderCode: boxScores !== null && syncsOnSchedule(boxScores.syncStart) ? boxScores.providerCode : null,
       asOfSeasonSlotId,
       ratedAt,
     });
@@ -157,7 +161,7 @@ export class PlayerRatingService {
    * empty for a league it would skip.
    */
   async findMissingWindowGames(sportLeagueId: string): Promise<RatingWindowGame[]> {
-    const league = await this.deps.ratings.findLeague(sportLeagueId);
+    const league = await this.deps.facts.findLeague(sportLeagueId);
     if (league?.ratingProfile == null || league.currentSeasonId === null || league.platformScoringProfileId === null) return [];
     const { windowByRow, gameIdsWithStats } = await this.readWindows({
       sportLeagueId,
@@ -191,12 +195,12 @@ export class PlayerRatingService {
    * newest, and asks again on the next.
    */
   async windowSlotsNeeded(sportLeagueId: string): Promise<RatingWeekSlot[]> {
-    const league = await this.deps.ratings.findLeague(sportLeagueId);
+    const league = await this.deps.facts.findLeague(sportLeagueId);
     if (league?.ratingProfile == null || league.currentSeasonId === null || league.platformScoringProfileId === null) return [];
     const { gamesCounted } = league.ratingProfile;
     const [{ rosterRows, windowByRow }, slots] = await Promise.all([
       this.readWindows({ sportLeagueId, currentSeasonId: league.currentSeasonId, platformScoringProfileId: league.platformScoringProfileId, gamesCounted }),
-      this.deps.ratings.findUnfilledWeekSlots(sportLeagueId, league.currentSeasonId),
+      this.deps.facts.findUnfilledWeekSlots(sportLeagueId, league.currentSeasonId),
     ]);
     if (!rosterRows.some((row) => (windowByRow.get(row.rosterRowId)?.length ?? 0) < gamesCounted)) return [];
     const now = this.now();
@@ -208,8 +212,8 @@ export class PlayerRatingService {
   /** Each roster row's window of the current Season and the one before, by row, the Games with stat rows, and the window Games' scores. */
   private async readWindows(input: { sportLeagueId: string; currentSeasonId: string; platformScoringProfileId: string; gamesCounted: number }) {
     const [rosterRows, { games, playerSides }] = await Promise.all([
-      this.deps.ratings.findRosterRows(input.currentSeasonId),
-      this.deps.ratings.findWindowGames(input.sportLeagueId, input.currentSeasonId),
+      this.deps.facts.findRosterRows(input.sportLeagueId, input.currentSeasonId),
+      this.deps.facts.findWindowGames(input.sportLeagueId, input.currentSeasonId),
     ]);
     const teamByPlayerAndGame = playedTeams(games, playerSides);
     const gameIdsWithStats: ReadonlySet<string> = new Set(playerSides.map((row) => row.sportEventRoundMatchGameId));
@@ -220,7 +224,7 @@ export class PlayerRatingService {
     const windowGameIds = [...new Set([...windowByRow.values()].flatMap((window) => window.map(({ game }) => game.sportEventRoundMatchGameId)))];
     const scores: RatingGameScores = windowGameIds.length === 0
       ? { gameIdsScored: new Set<string>(), scoreByGameAndPlayer: new Map<string, Map<string, number>>() }
-      : await this.deps.ratings.findGameScores(windowGameIds, input.platformScoringProfileId);
+      : await this.deps.facts.findGameScores(windowGameIds, input.platformScoringProfileId);
     return { rosterRows, windowByRow, gameIdsWithStats, scores };
   }
 

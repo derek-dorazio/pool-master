@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
-import type { SeasonSlotStartTarget, WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
+import type { SeasonSlotStartTarget } from '../../../packages/core-api/src/modules/events/slot-start-targets-reader';
+import type { WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideKind,
@@ -70,7 +71,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
   const service = calledVia(new WeekPollFillService({
     years: OPEN_CHAMPIONSHIP_YEARS,
-    seasons: { findSlotStartTargets: async () => (slot === null ? [] : [slot]) },
+    slotTargets: { findTarget: async () => slot },
     pollSizes: seasonPollSizeOf(pollRankCount).pollSizes,
     polls: { findWeekPolls: async (ids: readonly string[]) => new Map(stored === null ? [] : ids.map((id) => [id, stored] as const)) },
     rankedContests: {

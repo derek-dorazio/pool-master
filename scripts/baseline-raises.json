@@ -4700,6 +4700,54 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findSeasonSlateScope",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SeasonSlateScope",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEventLockRule",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEventPlayedSessions",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findPlayedSessions",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEventSlotKickoffs",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSlotStartTargets",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "writeLocks",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findLeagueParticipantIds",
       "now": 0,
       "reason": "retired by #3993"

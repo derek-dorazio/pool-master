@@ -89,7 +89,7 @@ describe('SeasonSlotSeatsReader', () => {
         findSeatedPairs: async () => [{ seasonSlotId: 'slot-1', participantIds: ['team-a', 'team-b'] }],
       },
       slotPlays: {
-        findEventOnSlot: async () => ({ id: 'event-1', isDraft: true }),
+        findEventOnSlot: async () => ({ id: 'event-1', sportLeagueSeasonId: 'season', isDraft: true }),
         findPairedMatches: async () => [{ seasonSlotId: 'slot-2', participantIds: ['team-b', 'unmapped'] }, { seasonSlotId: 'slot-2', participantIds: ['team-b', 'team-a'] }],
       },
       participants: { findNamesInOrder: async (ids) => ['team-a', 'team-b'].filter((id) => ids.includes(id)).map((id) => ({ id, name: id.toUpperCase() })) },
@@ -122,7 +122,7 @@ describe('SeasonSlotSeatsReader', () => {
 
     expect(scopedTo).toEqual(['event-1']);
     expect(found).toMatchObject({
-      seasonSlotId: 'slot-1', event: { id: 'event-1', isDraft: true }, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', provider,
+      seasonSlotId: 'slot-1', event: { id: 'event-1', sportLeagueSeasonId: 'season', isDraft: true }, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', provider,
       teams: [{ participantId: 'team-a', name: 'TEAM-A', conferenceId: null, feedId: 'feed-team-a' }, { participantId: 'team-b', name: 'TEAM-B', conferenceId: 'east', feedId: 'feed-team-b' }],
     });
     expect(found?.providerGroupValues).toEqual(new Map([['A', 'group-1']]));

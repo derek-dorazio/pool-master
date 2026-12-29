@@ -1363,7 +1363,7 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportLeagueSeasonRepository.recordSyncedSlots', () => {
+    describe('SlotPlayWriter.takeSlots and SportLeagueSeasonRepository.recordSyncedSlots', () => {
       it('[leaves-others] gives an event the slots it now plays, leaving a slot another event holds, and writes slots\' new dates', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -1371,8 +1371,8 @@ describeRepositoryContract<PlayWorld>(
         const holder = await w.event(league, { startsAt: at(28) });
         const free = await w.slot(league, at(14));
         const [held] = (await w.events.findSlots([holder])).get(holder) ?? [];
+        await w.seasonSlots.takeSlots([{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }]);
         await w.seasonSlots.recordSyncedSlots({
-          eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }],
           slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME, read: { startsAt: at(14), startsAtPrecision: StartPrecision.DATE_TIME } }],
           confirmedWindows: [],
           startFills: { at: new Date(), effects: [] },
@@ -1391,8 +1391,8 @@ describeRepositoryContract<PlayWorld>(
         const event = await w.event(league, { startsAt: at(7) });
         const free = await w.slot(league, at(14));
         const day = new Date(Date.UTC(at(15).getUTCFullYear(), at(15).getUTCMonth(), at(15).getUTCDate()));
+        await w.seasonSlots.takeSlots([{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }]);
         await w.seasonSlots.recordSyncedSlots({
-          eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }],
           slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16), endsAtPrecision: StartPrecision.DATE, read: { startsAt: at(14), startsAtPrecision: StartPrecision.DATE_TIME } }],
           confirmedWindows: [],
           startFills: { at: new Date(), effects: [] },
@@ -1409,8 +1409,8 @@ describeRepositoryContract<PlayWorld>(
         const moved = await w.slot(league, at(14));
         const kept = await w.slot(league, at(21));
         const read = (startsAt: Date) => ({ startsAt, startsAtPrecision: StartPrecision.DATE_TIME });
+        await w.seasonSlots.takeSlots([{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: moved }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: kept }]);
         const written = await w.seasonSlots.recordSyncedSlots({
-          eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: moved }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: kept }],
           slotDates: [
             // Read before a root admin's start moved it from at(13).
             { seasonSlotId: moved, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME, read: read(at(13)) },

@@ -42,7 +42,7 @@ const { OPEN, RESOLVED } = ProviderSyncFindingStatus;
 
 /** The repository, each write run as a write route runs it (#3697). */
 const repository = () => eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncFindings, [
-  'raise', 'resolveOpenBelowError', 'resolveOpenOfCompetitionWithoutEventExceptValues', 'resolveOpenOfEvent', 'resolveOpenOfEventAtProviderExceptValues', 'resolveOpenOfEventValues', 'resolveOpenOfLeagueAtProvider', 'resolveOpenOfLeagueAtProviderNotSeenSince', 'resolveOpenOfLeagueExceptParticipants', 'resolveOpenOfLeagueExceptValues', 'resolveOpenOfLeagueSlots', 'resolveOpenOfLeagueValues', 'resolveOpenOfLeagueWithoutEventValues', 'resolveOpenOfLeaguesAtSyncKind', 'resolveOpenOfProviderEventsExceptSlots', 'resolveOpenOfProviderExceptLeagueSyncKinds', 'resolveOpenOfProviderExceptSeasons', 'resolveOpenOfProviderExceptSlots', 'resolveOpenOfProviderExceptValues', 'resolveOpenOfProviders', 'resolveOpenOfSeasonEventsExceptValues', 'resolveOpenOfSeasonSlots', 'resolveOpenOfSeasonSlotNotSeenSince', 'resolveOpenOfSeasonValueExceptSlots', 'resolveOpenOfSyncRun',
+  'raise', 'resolveOpenBelowError', 'resolveOpenOfCompetitionWithoutEventExceptValues', 'resolveOpenOfEvent', 'resolveOpenOfEventAtProviderExceptValues', 'resolveOpenOfEventValues', 'resolveOpenOfLeagueAtProvider', 'resolveOpenOfLeagueAtProviderNotSeenSince', 'resolveOpenOfLeagueExceptParticipants', 'resolveOpenOfLeagueExceptValues', 'resolveOpenOfLeagueSlots', 'resolveOpenOfLeagueValues', 'resolveOpenOfLeagueWithoutEventValues', 'resolveOpenOfLeaguesAtSyncKind', 'resolveOpenOfProviderEventsExceptSlots', 'resolveOpenOfProviderExceptLeagueSyncKinds', 'resolveOpenOfProviderExceptSeasons', 'resolveOpenOfProviderExceptSlots', 'resolveOpenOfProviderExceptValues', 'resolveOpenOfProviders', 'resolveOpenOfSeason', 'resolveOpenOfSeasonEventsExceptValues', 'resolveOpenOfSeasonSlots', 'resolveOpenOfSeasonSlotNotSeenSince', 'resolveOpenOfSeasonValueExceptSlots', 'resolveOpenOfSyncRun',
 ]);
 
 async function golfLeague(): Promise<string> {
@@ -222,6 +222,23 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeaguesAtSyncKind', (
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ scores: RESOLVED, 'scores-second-league': RESOLVED, field: OPEN, 'other-league': OPEN, 'other-kind': OPEN, 'no-provider': OPEN, 'resolved-scores': RESOLVED });
+  });
+});
+
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfSeason', () => {
+  it('[leaves-others] resolves the open finding of the kind about the Season, leaving another Season\'s and the league\'s of another kind', async () => {
+    const league = await golfLeague();
+    const [mine, other] = [await fixtureSeasonId(getPrisma(), league, 2026), await fixtureSeasonId(getPrisma(), league, 2027)];
+    const incomplete = { kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueId: league };
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('mine', { ...incomplete, sportLeagueSeasonId: mine }),
+      labelled('other-season', { ...incomplete, sportLeagueSeasonId: other }),
+      labelled('other-kind', { sportLeagueId: league }),
+    ], () => repository().resolveOpenOfSeason({ kind: incomplete.kind, sportLeagueSeasonId: mine }, LATER));
+
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ mine: RESOLVED, 'other-season': OPEN, 'other-kind': OPEN });
   });
 });
 

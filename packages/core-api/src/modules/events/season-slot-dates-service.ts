@@ -18,7 +18,7 @@
  * write stands, the slot is skipped with what this run decided for its fill, and the next
  * derivation decides it with the fill in view.
  */
-import type { AdminOverrideRepository, SportLeagueSeasonRepository, SyncedSlotsRecord, SyncedSlotsWritten } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, EventSlotKickoffs, EventSlotTake, SeasonSlotDates, SlotPlayReader, SlotPlayWriter, SportLeagueSeasonRepository, SyncedSlotsRecord, SyncedSlotsWritten } from '@poolmaster/shared/db';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { AdminOverrideFact, AdminOverrideSubject, slotDatesChange, slotDatesFromKickoffs, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
@@ -27,7 +27,12 @@ import { AutoWriteDecision } from '../admin-overrides/decide-auto-write';
 import { fedSlotStarts, fedSlotStartsWritten } from './season-slot-start-service';
 
 export interface SeasonSlotDatesServiceDeps {
-  seasons: Pick<SportLeagueSeasonRepository, 'findEventSlotKickoffs' | 'recordSyncedSlots'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotDates' | 'recordSyncedSlots'>;
+  /** The kickoffs that date the slots, and the slots an event plays. */
+  slotPlays: Pick<SlotPlayReader, 'findSlotKickoffs' | 'findSlotIdsOfEvents'>;
+  slotPlayWriter: Pick<SlotPlayWriter, 'takeSlots'>;
+  /** A test event's play-in links, copied as it takes its slots (#3693). */
+  bracketSeats: Pick<BracketSeatRepository, 'linkTestPlayInSlots'>;
   /** The root admins' start fills of the slots (#3498). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOn'>;
   /** What follows slots' dates moving (#3884): an event page shows its offer's slot's dates. */
@@ -37,6 +42,14 @@ export interface SeasonSlotDatesServiceDeps {
   now: () => Date;
   logger?: Pick<FastifyBaseLogger, 'info'>;
 }
+
+/** What a sync writes of Season slots: the slots its events now play, with the slots' dates, windows and start fills. */
+export interface SeasonSlotDatesWrite extends Omit<SyncedSlotsRecord, 'jobs'> {
+  eventSlots: readonly EventSlotTake[];
+}
+
+/** A slot an event plays, with its Games' kickoffs and the dates it holds. */
+type DatedEventSlot = EventSlotKickoffs & SeasonSlotDates;
 
 export class SeasonSlotDatesService {
   constructor(private readonly deps: SeasonSlotDatesServiceDeps) {}
@@ -48,22 +61,40 @@ export class SeasonSlotDatesService {
    * said with them, once for the write. Answers the slots whose start moved under the writer,
    * which it left alone (#3909).
    */
-  async record(input: Omit<SyncedSlotsRecord, 'jobs'>): Promise<SyncedSlotsWritten> {
+  async record({ eventSlots, ...input }: SeasonSlotDatesWrite): Promise<SyncedSlotsWritten> {
     const followUps = input.slotDates.length === 0 ? null : await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: input.slotDates.map(({ seasonSlotId }) => seasonSlotId) });
+    if (eventSlots.length > 0) await this.takeSlots(eventSlots);
     const written = await this.deps.seasons.recordSyncedSlots({ ...input, jobs: followUps?.jobs ?? [] });
     followUps?.queued();
     return written;
   }
 
+  /** The events take their slots, and a test event's play-in links join them (#3693). */
+  private async takeSlots(eventSlots: readonly EventSlotTake[]): Promise<void> {
+    await this.deps.slotPlayWriter.takeSlots(eventSlots);
+    const slotIds = await this.deps.slotPlays.findSlotIdsOfEvents(eventSlots.map(({ sportEventId }) => sportEventId));
+    await this.deps.bracketSeats.linkTestPlayInSlots([...slotIds.values()]);
+  }
+
+  /** Each fed slot the events play, with its Games' kickoffs and the dates it holds: two reads however many events. */
+  private async eventSlots(sportEventIds: readonly string[]): Promise<DatedEventSlot[]> {
+    const slots = await this.deps.slotPlays.findSlotKickoffs(sportEventIds);
+    const held = await this.deps.seasons.findSlotDates(slots.map(({ seasonSlotId }) => seasonSlotId));
+    return slots.flatMap((slot) => {
+      const dates = held.get(slot.seasonSlotId);
+      return dates === undefined ? [] : [{ ...slot, ...dates }];
+    });
+  }
+
   /**
    * Dates each synced slot of the events from its placed Games' kickoffs, earliest to latest, and
-   * writes the slots whose dates changed: one read and one transaction however many events
+   * writes the slots whose dates changed: two reads and one transaction however many events
    * (#3117). The derivation that runs it works out the moved slots' locks and tiebreaker games
    * itself, so the write raises nothing. Answers how many slots it moved. Run again, it moves
    * nothing.
    */
   async refreshFromGames(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
-    const slots = await this.deps.seasons.findEventSlotKickoffs(sportEventIds);
+    const slots = await this.eventSlots(sportEventIds);
     const dated = slots.flatMap((slot) => {
       const dates = slotDatesFromKickoffs(slot.kickoffs);
       return dates === null ? [] : [{ slot, dates }];

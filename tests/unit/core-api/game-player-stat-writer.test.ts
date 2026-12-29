@@ -99,6 +99,10 @@ class InMemoryStats implements GamePlayerStatRepository {
     return Promise.resolve(this.rows.filter((row) => row.sportEventRoundMatchGameId === gameId && row.participantId === participantId));
   }
 
+  findPlayerSides(): Promise<never> {
+    throw new Error('The writer never asks which side a player was on');
+  }
+
   findStats(): Promise<never> {
     throw new Error('The writer rewrites whole Games or one player\'s line');
   }

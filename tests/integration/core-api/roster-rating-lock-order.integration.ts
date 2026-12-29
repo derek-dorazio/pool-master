@@ -6,14 +6,12 @@ import { ProviderCode } from '@poolmaster/shared/domain';
  */
 import { randomUUID } from 'node:crypto';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
-import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests, asJobUnit } from '../helpers';
+import { integrationAdapters, cleanupTestData, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests, asJobUnit } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
-import { rowLocksOver } from '../../support/lock-code';
 
 /** A roster write that met no standing override of a player's name (#3285). */
 const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
@@ -93,7 +91,7 @@ describe('roster sync and player rating on one Season (#3302)', () => {
     }));
     await pause(500);
     // The rating job writes the higher row's rating first: one statement per distinct rating.
-    const ratingWrite = asJobUnit(() => new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).writeRatings({
+    const ratingWrite = asJobUnit(() => integrationAdapters().playerRatings.writeRatings({
       writes: [{ rosterRowId: high.id, rating: 1.5 }, { rosterRowId: low.id, rating: 2.5 }],
       ratingAsOfSeasonSlotId: null,
       ratedAt: new Date(),

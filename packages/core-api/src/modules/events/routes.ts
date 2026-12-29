@@ -898,6 +898,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/start', {
     ...write,
+    queryCeiling: {
+      statements: 27,
+      why: 'One slot\'s start is entered under the Season\'s and its event\'s locks, once its championship year still takes a change (#4017), with the override, its consequence, the slot\'s own lock and the statuses that follow, and asks the slot, the event on it and what feeds a test event of their owners apart (#3994): '
+        + 'a fixed number of statements, for the one slot; this number is a test slot whose dates were loaded as documents.',
+    },
     schema: {
       tags: TAGS,
       summary: 'Enter a Season slot\'s missing start',
@@ -1206,9 +1211,9 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.put('/:eventId/games/:gameId/status', {
     ...write,
     queryCeiling: {
-      statements: 41,
+      statements: 43,
       why: 'Calling off a synced week\'s last game asks how the event is fed, what its contests follow and what its slots follow, each on its own (#3981), the slots and what was played in them of their two owners (#3994), writes the Game, the match and its standings, then moves the Season slot, the event slot and the event in the same unit of work, '
-        + 'with the override, its findings and the follow-up jobs, the slot\'s and the event\'s status moves each writing theirs, the event pages\' clear among them (#3830, #3884), and reads the one Game named before and its one match after, each by id (#4052), and chooses the week another tiebreaker game, for which the slot\'s lock and the week\'s poll are asked of their owners apart (#3993): a fixed number of statements whatever the week\'s size, held by the scaling case; this number is the week the suite calls off.',
+        + 'with the override, its findings and the follow-up jobs, the slot\'s and the event\'s status moves each writing theirs, the event pages\' clear among them (#3830, #3884), and reads the one Game named before and its one match after, each by id (#4052), and chooses the week another tiebreaker game, for which the slot\'s lock and the week\'s poll are asked of their owners apart (#3993), and works out the slot\'s new lock from its Games, its own facts and the lock profile, each its owner\'s (#3994): a fixed number of statements whatever the week\'s size, held by the scaling case; this number is the week the suite calls off.',
     },
     schema: {
       tags: TAGS,

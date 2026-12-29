@@ -10,6 +10,7 @@ import type { Prisma } from '@prisma/client';
 import type { BackgroundJobRepository, BracketSeatRepository, BracketSeatTeam, ConferencePlace, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamRow, SeatedPair, SlotBrackets, SlotSeats } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderSyncKind, SlotKind, type BackgroundJobRequest, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { copyTestPlayInLinks } from './prisma-play-in-link-copy';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
@@ -307,6 +308,10 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       });
     }
     await this.jobQueue.enqueueAll(jobs);
+  }
+
+  async linkTestPlayInSlots(groups: ReadonlyArray<readonly string[]>): Promise<void> {
+    await copyTestPlayInLinks(this.prisma, groups);
   }
 }
 
