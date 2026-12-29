@@ -23,7 +23,7 @@
  *   round (the champion in the final), so it survives every round; the other picks a first-round
  *   loser and is out in week 1.
  */
-import { gameOneScores } from '../support/game-results';
+import { gameOneScores, gamesWonOf } from '../support/game-results';
 import {
   createContest,
   createTestDataProvider,
@@ -140,8 +140,9 @@ async function bracketOf(admin: Client, eventId: string): Promise<Match[]> {
   return expectMatchesSchema(SportEventScheduleResponseSchema, await must(getEventSchedule({ client: admin, path: { eventId } }), 'Read the bracket')).matches.map(withHomeAwayRead);
 }
 
-/** A single game's combined score, or null while it has none. */
+/** The total a final's tiebreaker asks for: a single game's combined score, null while it has none, or how many games a series was decided in. */
 async function totalOf(admin: Client, match: Match): Promise<number | null> {
+  if (match.games.length > 1) return [...(await gamesWonOf(admin, match)).values()].reduce((sum, won) => sum + won, 0);
   const { homeScore, awayScore } = await gameOneScores(admin, match);
   return homeScore === null || awayScore === null ? null : homeScore + awayScore;
 }

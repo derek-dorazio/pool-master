@@ -168,7 +168,6 @@ function primeMocks({
   role = 'MEMBER',
   features = Object.values(PlanFeature),
   description = null,
-  places = [],
   finals = [],
   setupGuide = { isShown: false, steps: [] },
 }: {
@@ -177,7 +176,6 @@ function primeMocks({
   description?: string | null;
   /** The championship year's finished contests, as the results read lists them. */
   finals?: ContestResultSummaryDto[];
-  places?: { entryId: string; position: number; displayPosition: string; isOut?: boolean }[];
   features?: PlanFeature[];
   contests?: ReturnType<typeof contest>[];
   cups?: CupDto[];
@@ -217,7 +215,7 @@ function primeMocks({
   // The API's own list of recent finals (#3135): its window, years and order.
   listRecentlyFinalContestsMock.mockResolvedValue(apiSuccess({ contests: finals }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
-  listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData(Object.values(entriesByContest).flat(), places)));
+  listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData(Object.values(entriesByContest).flat())));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
 }
 
@@ -442,12 +440,10 @@ describe('League Home', () => {
     expect(screen.queryByText('Full')).not.toBeInTheDocument();
   });
 
-  it('draws a live contest the team is in as a hero: its place in big type, the top three plus its own row, and Leaderboard', async () => {
+  it('draws a live contest the team is in as a hero: the top three plus its own row, and Leaderboard', async () => {
     primeMocks({
       contests: [contest('live-1', 'Masters Pick 6', 'ACTIVE', 'event-live-1', 7)],
-      // The entry the leaderboard ranks 7th is the team's own.
       entriesByContest: { 'live-1': [{ ...entry('live-1', 'team-1'), id: 'entry-team-1' }] },
-      places: [{ entryId: 'entry-team-1', position: 7, displayPosition: '7' }],
     });
     getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [
       standing(1, 'team-a', 'Bogey Men', -14),
@@ -466,7 +462,6 @@ describe('League Home', () => {
     expect(hero.queryByText(/Mulligans/)).not.toBeInTheDocument();
     expect(screen.getByTestId('league-home-hero-live-1-standing-entry-team-1')).toHaveTextContent('7 · Casey Crushers (you)');
     expect(screen.getByTestId('league-home-hero-live-1-standing-entry-team-1')).toHaveAttribute('data-mine', 'true');
-    expect(screen.getByTestId('league-home-hero-live-1-place')).toHaveTextContent(/^7th-5$/);
     expect(hero.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1');
   });
 
@@ -477,7 +472,6 @@ describe('League Home', () => {
       contests: [survivor],
       // The API names the week taking picks on the entry it asks for them.
       entriesByContest: { 'live-1': [{ ...entry('live-1', 'team-1', 'DRAFT'), id: 'entry-team-1', openPickSlot: { contestSeasonSlotId: 'contest-slot-event-live-1', weekNumber: 3, status: 'DRAFT' as const } }] },
-      places: [{ entryId: 'entry-team-1', position: 7, displayPosition: '7' }],
     });
     getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(7, 'team-1', 'Casey Crushers', -5)])));
 
@@ -495,7 +489,6 @@ describe('League Home', () => {
       contests: [survivor],
       // An entry that is out is asked for no picks: the API names no open slot on it.
       entriesByContest: { 'live-1': [{ ...entry('live-1', 'team-1', 'DRAFT'), id: 'entry-team-1', openPickSlot: null }] },
-      places: [{ entryId: 'entry-team-1', position: 7, displayPosition: '7', isOut: true }],
     });
     getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(7, 'team-1', 'Casey Crushers', -5)])));
 
@@ -506,7 +499,7 @@ describe('League Home', () => {
     expect(hero.queryByRole('link', { name: 'Make week 3 picks' })).not.toBeInTheDocument();
   });
 
-  it('draws a live contest the team is not in with the top three and Watch, no place and no row of its own', async () => {
+  it('draws a live contest the team is not in with the top three and Watch, and no row of its own', async () => {
     primeMocks({ contests: [contest('live-1', 'Masters Pick 6', 'ACTIVE')] });
     getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(1, 'team-a', 'Bogey Men', -14)])));
 
@@ -514,7 +507,6 @@ describe('League Home', () => {
 
     const hero = within(await screen.findByTestId('league-home-hero-live-1'));
     expect(await hero.findByText('1 · Bogey Men')).toBeInTheDocument();
-    expect(screen.queryByTestId('league-home-hero-live-1-place')).not.toBeInTheDocument();
     expect(hero.queryByText(/\(you\)/)).not.toBeInTheDocument();
     expect(hero.getByRole('link', { name: 'Watch' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1');
   });

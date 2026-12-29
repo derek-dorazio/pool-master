@@ -4844,6 +4844,36 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "ContestEntryPlaceDto",
+      "now": 0,
+      "reason": "retired by #4166"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryPlaceDtoSchema",
+      "now": 0,
+      "reason": "retired by #4166"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isContestBest",
+      "now": 0,
+      "reason": "retired by #4166"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "placesOfEntries",
+      "now": 0,
+      "reason": "retired by #4166"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "survivorRunWithNoWeekSubmitted",
+      "now": 0,
+      "reason": "retired by #4166"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "getEventBracket",
       "now": 0,
       "reason": "retired by #4177"

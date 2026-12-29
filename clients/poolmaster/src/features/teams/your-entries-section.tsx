@@ -16,14 +16,13 @@ import {
   SectionEmpty,
   SectionRow,
   SectionRows,
-  formatPlace,
 } from '@/features/shared/ui';
 
 /**
  * My team's Your entries (#1763): one row per entry the team has in a current contest, "Sharks 1 ·
  * CFP Championship Stars", in Home's order (open soonest closing, then live). A row says where the
- * entry stands, Submitted or Draft and when entries close, or its live place, and offers Edit
- * picks while entries are open. The row opens the contest page. It reads the same two queries as
+ * entry stands, Submitted or Draft and when entries close, or Live, and offers Edit picks while
+ * entries are open; a live entry's place is on its contest's page (#4166). The row opens the contest page. It reads the same two queries as
  * League Home, so moving between them reads nothing again.
  */
 export function YourEntriesSection({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }) {
@@ -55,7 +54,7 @@ function EntryRows({
 }: {
   contests: readonly ContestSummaryDto[];
   leagueCode: string;
-  /** The team's entries, each with its status, its place and the slot waiting for its picks, as the API answers them (#3317). */
+  /** The team's entries, each with its status and the slot waiting for its picks, as the API answers them (#3317). */
   mine: readonly MyContestEntrySummaryDto[];
 }) {
   const rows = contests.flatMap((contest) => myContestEntriesOf(mine, contest.id).map((entry) => ({ contest, entry })));
@@ -66,13 +65,13 @@ function EntryRows({
   return (
     <SectionRows>
       {rows.map(({ contest, entry }) => {
-        const { place, status } = entry;
+        const { status } = entry;
         const testId = `my-team-entry-${entry.id}`;
         // Whether the entry can still change is the API's answer (#2881).
         const isOpen = contest.entriesOpen;
         let facts: ReactNode;
         if (contest.status === ContestStatus.ACTIVE) {
-          facts = place ? displayString('page.teams.entriesLivePlace', { place: formatPlace(place) }) : displayString('page.teams.yourEntriesLive');
+          facts = displayString('page.teams.yourEntriesLive');
         } else if (isOpen && contest.locksAt) {
           facts = <>{enumLabel('ContestEntryStatus', status)} · {displayString('page.teams.entriesCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></>;
         } else {

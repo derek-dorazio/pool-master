@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
-import type { ContestEntryPlaceDto, ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
+import type { ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
 import {
   buildLeagueContestEntryPath,
   buildLeagueContestPath,
@@ -21,15 +21,15 @@ export type EntryEditStep = { label: string; to: string };
  * The viewer's next step in one current contest (#1763), as League Home's row offers it:
  * - `start`: not entered and open, Make your picks starts an entry on its pick screen (#1739)
  * - `entered`: in it and open, Edit picks (or Finish your picks), and Add entry while the team has entries left
- * - `standing`: live, the place of the viewer's best entry when they have one, and in a contest
- *   picked week by week, the pick screen of the week taking picks now (`openPickSlot`, #2641)
+ * - `live`: under way; in a contest picked week by week, the pick screen of the week taking picks
+ *   now (`openPickSlot`, #2641). Its places are on its own leaderboard (#4166)
  * - `none`: set up, or closed and not yet live, so nothing to do here
  * - `note`: the viewer can't act yet: no team, or their entries are still loading or failed
  */
 export type ContestNextStep =
   | { kind: 'start' }
   | { kind: 'entered'; canAddEntry: boolean; edit: EntryEditStep }
-  | { kind: 'standing'; place: ContestEntryPlaceDto | null; picks: EntryEditStep | null }
+  | { kind: 'live'; picks: EntryEditStep | null }
   | { kind: 'none' }
   | { kind: 'note'; note: string };
 
@@ -85,14 +85,13 @@ export function describeContestNextStep({
   entriesState: MyEntriesState;
   hasTeam: boolean;
   leagueCode: string;
-  /** The team's entries in the contest, each with its place, as the API answers them (#3317). */
+  /** The team's entries in the contest, as the API answers them (#3317). */
   mine: readonly MyContestEntrySummaryDto[];
 }): ContestNextStep {
   if (contest.status === ContestStatus.ACTIVE) {
     // Until the entries are known, a pick prompt could point at the wrong entry.
     const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest.id, mine) : null;
-    // Which entry's place the contest's row shows is the API's answer (`isContestBest`, #3317).
-    return { kind: 'standing', place: mine.find((entry) => entry.isContestBest)?.place ?? null, picks };
+    return { kind: 'live', picks };
   }
   // Whether the contest takes entries now is the API's answer (#2881).
   if (!contest.entriesOpen) {

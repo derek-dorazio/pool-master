@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ContestStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import type { ContestEntryPlaceDto, ContestSummaryDto } from '@/lib/api';
+import type { ContestSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
   DateDisplay,
@@ -10,7 +10,6 @@ import {
   SectionRow,
   SectionRows,
   formatNumber,
-  formatPlace,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { describeContestNextStep, type ContestNextStep } from './my-contest-entry';
@@ -90,7 +89,7 @@ function renderActions(step: ContestNextStep, contest: ContestSummaryDto, league
           ) : null}
         </>
       );
-    case 'standing':
+    case 'live':
       // A live contest picked week by week still asks for the week taking picks now (#2641).
       return step.picks ? <LinkButton data-action="week-picks" data-testid={`${testId}-week-picks`} size="sm" to={step.picks.to}>{step.picks.label}</LinkButton> : undefined;
     case 'none':
@@ -101,9 +100,8 @@ function renderActions(step: ContestNextStep, contest: ContestSummaryDto, league
 
 /**
  * The muted line under a contest's name: its status, then what matters at that status. Open:
- * when it closes. Live: the viewer's place when they are in it. Set up: when it starts. "Your 2
- * entries" when they have more than one. How many have entered is on the contest's own page,
- * which lists them (#3980).
+ * when it closes. Set up: when it starts. "Your 2 entries" when they have more than one. How many
+ * have entered, and a live contest's places, are on the contest's own page (#3980, #4166).
  */
 function ContestStatusLine({
   contest,
@@ -122,11 +120,7 @@ function ContestStatusLine({
     if (contest.locksAt && step.kind !== 'none') {
       parts.push({ key: 'closes', node: <>{displayString('page.contests.currentCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></> });
     }
-  } else if (contest.status === ContestStatus.ACTIVE) {
-    if (step.kind === 'standing' && step.place) {
-      parts.push({ key: 'place', node: describePlace(step.place) });
-    }
-  } else if (contest.startsAt) {
+  } else if (contest.status !== ContestStatus.ACTIVE && contest.startsAt) {
     parts.push({ key: 'starts', node: <>{displayString('page.contests.currentStarts')} <DateDisplay timeStyle={null} tone="inherit" value={contest.startsAt} /></> });
   }
   if (myEntryCount > 1) {
@@ -143,9 +137,4 @@ function ContestStatusLine({
       ))}
     </span>
   );
-}
-
-/** "you're 3rd": the place of the viewer's best entry, as the contest's leaderboard stands. */
-function describePlace(place: ContestEntryPlaceDto): string {
-  return displayString('page.contests.currentPlace', { place: formatPlace(place) });
 }
