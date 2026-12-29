@@ -8,6 +8,7 @@ import { ContestEntryPage } from './contest-entry-page';
 import { bracketContestFixture, bracketEntryFixture, bracketLeagueContextFixture, bracketStandingFixture } from './test/bracket-fixtures';
 import { pickEmContestFixture, pickEmEntryFixture, pickEmWeekFixture } from './test/pick-em-fixtures';
 import { pickEmPicks, rosterPicks, standingPick, standingWith, survivorPicks } from './test/entry-standing-fixtures';
+import { TOURNAMENT_ROUND_SLOTS, eventRoundsResponse } from './test/round-slots';
 import { squaresContestFixture } from './test/squares-fixtures';
 
 // #4105: an entry has one page. While the API says its viewer can change the shown slot's picks it
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   getGamePicks: vi.fn(),
   getLeague: vi.fn(),
   getSelectionState: vi.fn(),
+  listEventRounds: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -75,6 +77,11 @@ afterEach(() => {
 });
 
 describe('An entry\'s page once its picks have closed', () => {
+  const liveLineup = (overrides: Partial<ContestDto> = {}) => bracketContestFixture({
+    sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER',
+    sportEvents: [event('event-1', { ...REVEALED, participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' })],
+    ...overrides,
+  });
   const liveBracket = () => bracketContestFixture({ status: 'ACTIVE', sportEvents: [event('event-1', REVEALED)] });
 
   it('shows whose bracket it is, where it stands and every pick read-only, from the one standing read and no pick sheet', async () => {
@@ -137,6 +144,49 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(screen.getByTestId('entry-result-total')).toHaveTextContent('-12');
     expect(screen.getByTestId('entry-standing-spend')).toHaveTextContent('Spent $48,500 of $50,000');
     expect(screen.getByTestId('contest-leaderboard-dropped-note')).toBeInTheDocument();
+  });
+
+  it('says what a lineup spent alone where its contest has no cap, and what an unplayed round counts', async () => {
+    const rounds = [1, 2].map((roundNumber) => ({ roundNumber, status: 'FINISHED' as const, periodsCompleted: 18, scoreText: '68' }));
+    renderEntry({
+      contest: liveLineup({ contestType: 'BUDGET_PICK' }),
+      standing: standingWith(rosterPicks({
+        spend: { spent: 48500, salaryCap: null },
+        picks: [standingPick({ golf: { rounds, unplayedRoundNumbers: [3] } })],
+      })),
+    });
+
+    expect(await screen.findByTestId('entry-standing-spend')).toHaveTextContent(/^Spent \$48,500$/);
+    expect(screen.getByTestId('entry-result-picks')).toHaveTextContent('+8');
+  });
+
+  it('says a lineup with no scored pick has none yet, in place of an empty table', async () => {
+    renderEntry({ contest: liveLineup(), standing: standingWith(rosterPicks({ picks: [] })) });
+
+    expect(await screen.findByTestId('entry-standing-no-picks')).toHaveTextContent('This entry has no scored picks yet.');
+    expect(screen.queryByTestId('entry-standing-lineup')).not.toBeInTheDocument();
+  });
+
+  it('tells a lineup of teams by the names of the rounds they played, never by number while those are still loading', async () => {
+    let answerRounds: (answer: unknown) => void = () => undefined;
+    mocks.listEventRounds.mockReturnValue(new Promise((resolve) => { answerRounds = resolve; }));
+    renderEntry({
+      contest: liveLineup({ picksPlayers: false, sport: 'BASKETBALL', sportEvents: [event('event-1', REVEALED)] }),
+      standing: standingWith(rosterPicks({
+        picks: [standingPick({
+          participantName: 'Duke',
+          golf: null,
+          knockout: { wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 3, games: [{ roundNumber: 3, opponent: { name: 'Texas', shortName: 'TEX' }, outcome: 'LOST' }], nextGame: null },
+        })],
+      })),
+    });
+
+    await waitFor(() => expect(mocks.listEventRounds).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId('entry-result-picks')).not.toHaveTextContent('Round 3');
+    answerRounds(eventRoundsResponse('event-1', TOURNAMENT_ROUND_SLOTS));
+
+    expect(await screen.findByTestId('contest-leaderboard-pick-status-entry-2-pick-1')).toHaveTextContent('Out · Sweet 16');
+    expect(mocks.listEventRounds).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1' } }));
   });
 
   it.each([['Player', true], ['Team', false]])('heads the picks %s when picksPlayers is %s, in the one sport whose competitors are teams', async (heading, picksPlayers) => {
@@ -278,6 +328,28 @@ describe('A weekly entry\'s page', () => {
     expect(screen.getByText('Confidence 16')).toBeInTheDocument();
   });
 
+  it('shows a dash for the points of a pick whose game is not over', async () => {
+    const [won, playing] = pickEmPicks().picks;
+    renderEntry({
+      contest: pickEmContestFixture(weeks),
+      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
+      standing: standingWith(pickEmPicks({ picks: [won, { ...playing, outcome: 'PENDING', points: null }] })),
+    });
+
+    expect(await screen.findByTestId('entry-standing-game-week2-game-1-points')).toHaveTextContent('1');
+    expect(screen.getByTestId('entry-standing-game-week2-game-2-points')).toHaveTextContent('—');
+  });
+
+  it('says a submitted week has no picks to show while every one still waits for its game to start', async () => {
+    renderEntry({
+      contest: pickEmContestFixture(weeks),
+      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
+      standing: standingWith(pickEmPicks({ picks: [] })),
+    });
+
+    expect(await screen.findByTestId('entry-standing-no-picks')).toHaveTextContent('No picks to show here yet.');
+  });
+
   it('says a week closed before the entry submitted it scores nothing', async () => {
     renderEntry({
       contest: pickEmContestFixture(weeks),
@@ -312,6 +384,18 @@ describe('A weekly entry\'s page', () => {
     });
 
     expect(await screen.findByTestId('entry-standing-no-picks')).toHaveTextContent('No pick');
+  });
+
+  it('says another member\'s survivor pick is hidden until its game kicks off, and says it once', async () => {
+    renderEntry({
+      contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
+      entry: weeklyEntry({ id: 'entry-2', shownSlotId: 'contest-slot-week-1' }),
+      standing: standingWith(survivorPicks({ outcome: 'PENDING', pick: null })),
+    });
+
+    const week = await screen.findByTestId('entry-standing-survivor');
+    expect(week).toHaveTextContent(/^Hidden until kickoff$/);
+    expect(within(week).queryByTestId('entry-standing-survivor-result')).not.toBeInTheDocument();
   });
 
   it('turns a two-event lineup to the event already played, leaving out one still to start', async () => {
