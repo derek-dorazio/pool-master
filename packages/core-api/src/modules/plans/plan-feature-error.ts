@@ -1,7 +1,7 @@
 /**
- * The error a write the league's plan does not allow throws (#948). Routes send it as 403
- * PLAN_FEATURE_NOT_INCLUDED with the feature in `details` (`sendPlanFeatureNotIncluded`, or the
- * global error handler for one thrown past its route).
+ * The error a write the league's plan does not allow throws (#948). It answers 403
+ * PLAN_FEATURE_NOT_INCLUDED with the feature in `details`: the plan feature gate sends it, and the
+ * global error handler answers one a service throws.
  */
 
 import type { ApiErrorDetails } from '@poolmaster/contract';
