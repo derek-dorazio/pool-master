@@ -8,6 +8,7 @@
  */
 
 import type {
+  TemplateCoverageMode,
   AuthProvider,
   ProviderCode,
   UserStatus,
@@ -264,11 +265,14 @@ export interface SportLeagueParticipantProviderMapping extends DomainEntity {
   participantType: ParticipantType;
   /** The Provider row's id. */
   providerId: string;
-  /** That Provider's name, read with the mapping. */
-  providerName: string;
   /** The provider's own id for the participant, never prefixed. */
   externalId: string;
   mappedAt: Date;
+}
+
+/** A participant's id at a provider with that provider's name, as a root admin reads it. */
+export interface NamedParticipantProviderMapping extends SportLeagueParticipantProviderMapping {
+  providerName: string;
 }
 
 // --- Contest ---
@@ -300,6 +304,8 @@ export interface Contest extends DomainEntity {
   /** Its Season's name ("2025-26") and its sport league's ("NFL"): what names what it is played on (`contestEventName`, #3980). */
   seasonName: string;
   sportLeagueName: string;
+  /** How the contest covers its Season's slots: its template's coverage mode, read through its configuration (#2010). Null for a contest with no configuration. */
+  coverageMode: TemplateCoverageMode | null;
 
   // Timing
   /**
@@ -377,7 +383,7 @@ export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus'
  * name what it is played on (#3980).
  * Don't use for: a rule or a job, which reads its events' sport (`ContestWithDraw`).
  */
-export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName'>;
+export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>;
 
 /**
  * What the contest status check works out and keeps a contest's times from (#4095): its draw, its

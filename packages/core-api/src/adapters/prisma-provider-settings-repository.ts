@@ -172,6 +172,12 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
     }
   }
 
+  async findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.provider.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } });
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async findIdsByCodes(codes: readonly ProviderCode[]): Promise<Map<ProviderCode, string>> {
     if (codes.length === 0) return new Map();
     const rows = await this.prisma.provider.findMany({ where: { code: { in: [...new Set(codes)] } }, select: { id: true, code: true } });

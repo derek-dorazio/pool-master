@@ -16,6 +16,7 @@ import { LeagueStatus, PlanCap,
   ContestEntryStatus,
   ContestStatus,
   SeasonSlotStatus,
+  TemplateCoverageMode,
   type Contest,
   LeagueMembershipStatus,
   LeagueRole,
@@ -30,6 +31,7 @@ import { deliverQueuedEmail, emailServiceOver } from '../../support/email-servic
 import { expectDefined } from '../../support/expect-defined';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { flatMyEntries } from '../../support/my-entries';
+import { buildCoveredSlot } from '../../factories';
 
 function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   const world = new InMemoryContestWorld();
@@ -80,7 +82,7 @@ describe('ContestService entries — entering a contest', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ entryNumber: 1, name: 'Birdie Brigade 1' });
     expect(stored[0].slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
-    expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
+    expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT', canEdit: true }]);
     expect(dto).toMatchObject({ id: stored[0].id, squad: { id: squad.id, name: 'Birdie Brigade' }, picksCount: 0, participants: [], spends: [] });
   });
 
@@ -904,6 +906,27 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     expect(nameOf(one.id)).toEqual({ name: 'The Open', weekName: null });
     expect(nameOf(several.id)).toEqual({ name: '2026-27', weekName: null });
     expect(nameOf(none.id)).toBeNull();
+  });
+
+  it('names a contest by how its template covers the Season, not by the events made so far: a whole-Season contest with one event made by its Season, and one covering several slots of one event by that event (#3980)', async () => {
+    const { world, league, commissioner, service } = setup();
+    const event = world.addSportEvent({ startDate: inDays(1), name: 'Week 1' });
+    const rounds = world.addSportEvent({ startDate: inDays(2), name: 'The Playoffs' });
+    [3, 4].forEach((days) => world.addSeasonSlot(rounds.id, { startsAt: inDays(days), status: SeasonSlotStatus.SCHEDULED }));
+    const add = (coverageMode: TemplateCoverageMode | null, sportEventId: string) => world.addContest(league.id, { status: ContestStatus.OPEN, seasonName: '2026-27', coverageMode, ...world.coverageOfEvents([sportEventId]) });
+    const season = add(TemplateCoverageMode.SEASON, event.id);
+    const oneWeek = add(TemplateCoverageMode.ONE_SLOT, event.id);
+    const allRounds = add(TemplateCoverageMode.ALL_LISTED, rounds.id);
+    const fromRound = add(TemplateCoverageMode.FROM_SLOT, rounds.id);
+    // From a week on, with a later week no event plays yet: several events, though one is made.
+    const onward = add(TemplateCoverageMode.FROM_SLOT, event.id);
+    const later = buildCoveredSlot({ seasonSlotId: 'season-slot-later', sportEventId: null, startsAt: null });
+    world.contests.set(onward.id, { ...onward, coveredSlots: [...onward.coveredSlots, later] });
+
+    const rows = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+
+    const nameOf = (contestId: string) => expectDefined(rows.find((row) => row.contest.id === contestId), 'row').eventName?.name;
+    expect([season, oneWeek, allRounds, fromRound, onward].map((contest) => nameOf(contest.id))).toEqual(['2026-27', 'Week 1', 'The Playoffs', 'The Playoffs', '2026-27']);
   });
 });
 

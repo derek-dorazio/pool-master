@@ -304,6 +304,30 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.flatMap(({ sportEventId, _min: { locksAt } }) => (locksAt === null ? [] : [{ sportEventId, locksAt }]));
   }
 
+  async findSlotsStillToLock(sportEventIds: readonly string[], seasonSlotIds: readonly string[], now: Date): Promise<string[]> {
+    if (sportEventIds.length === 0 || seasonSlotIds.length === 0) return [];
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: {
+        sportEventId: { in: [...new Set(sportEventIds)] },
+        sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] },
+        games: {
+          some: {
+            gameNumber: 1,
+            locksAt: { gt: now },
+            match: {
+              status: { notIn: [MatchStatus.CANCELLED, MatchStatus.POSTPONED] },
+              games: { some: { movedToGameId: null } },
+              NOT: FIELD_MATCH_WHERE,
+            },
+          },
+        },
+      },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      orderBy: { sportLeagueSeasonCompetitionSlotId: 'asc' },
+    });
+    return slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
+  }
+
   async findRoundCompletedAt(sportEventId: string, roundNumber: number): Promise<Date | null> {
     const { _max } = await this.prisma.sportEventRoundMatchGame.aggregate({
       where: { sportEventId, match: { status: MatchStatus.COMPLETED, sportEventRound: { roundNumber }, NOT: FIELD_MATCH_WHERE } },

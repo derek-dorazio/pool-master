@@ -305,7 +305,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     contestId: 'contest-1',
     squad: { id: 'team-1', name: 'Team One' },
     name: 'Entry 1',
-    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED' }],
+    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }],
     tiebreakerValue: null,
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',

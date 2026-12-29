@@ -7,7 +7,7 @@
  * Scaffolding only: no assertions and no test-specific data here.
  */
 import type { EventGames, SlotGameCounts, SlotResultsBatchRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { gameKickoffOf, hasPeriodScores, type SportEventRoundMatchResults, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, isLocked, isMatchUnplayed, matchSpread, MatchStatus, openingRoundNumber, type SquaresGameChoice } from '@poolmaster/shared/domain';
+import { gameKickoffOf, gamePickVoidReasonOf, hasPeriodScores, type SportEventRoundMatchResults, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, isLocked, isMatchUnplayed, matchSpread, MatchStatus, openingRoundNumber, type SquaresGameChoice } from '@poolmaster/shared/domain';
 import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { GameResultsReader } from '../../packages/core-api/src/modules/events/game-results-reader';
 import { movedToSlotsOf } from './moved-to-slots';
@@ -18,7 +18,7 @@ export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
-  | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt'
+  | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds'
@@ -63,6 +63,10 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
         locksAt: new Date(Math.min(...games.flatMap((game) => (game.sportEventId === sportEventId && game.locksAt !== null ? [game.locksAt.getTime()] : [])))),
       }));
     },
+    findSlotsStillToLock: async (sportEventIds, seasonSlotIds, now) => [...new Set((await inSlots(sportEventIds, seasonSlotIds)).flatMap((match) => {
+      const locksAt = match.games.find((game) => game.gameNumber === 1)?.locksAt ?? null;
+      return locksAt === null || locksAt <= now || match.status === MatchStatus.CANCELLED || gamePickVoidReasonOf(match) !== null ? [] : [match.slot.seasonSlotId];
+    }))].sort(),
     findRoundCompletedAt: async (sportEventId, roundNumber) => {
       const times = (await ofEvents([sportEventId])).filter((match) => match.roundNumber === roundNumber && match.status === MatchStatus.COMPLETED)
         .flatMap((match) => match.games.flatMap((game) => (game.completedAt === null ? [] : [game.completedAt.getTime()])));

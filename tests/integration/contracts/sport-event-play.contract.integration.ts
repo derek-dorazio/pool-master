@@ -640,6 +640,25 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findSlotsStillToLock', () => {
+      it('names each named slot of each named event with a Game 1 still to lock, one moved to another slot not counted, and none for a slot the event does not play, for no events or for no slots', async () => {
+        const { w, mine, theirs, open, final } = await squaresWorld();
+        const [mySlot, theirSlot] = [(await matchOf(w, mine.event, final)).slot.seasonSlotId, (await w.matches.findResultsBySportEvent(theirs.event))[0].slot.seasonSlotId];
+
+        expect(await w.matches.findSlotsStillToLock([theirs.event, mine.event, mine.event], [mySlot, theirSlot], at(13))).toEqual([mySlot, theirSlot].sort(byText));
+        expect(await w.matches.findSlotsStillToLock([theirs.event, mine.event], [mySlot, theirSlot], at(14))).toEqual([theirSlot]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [theirSlot], at(13))).toEqual([]);
+        expect(await w.matches.findSlotsStillToLock([], [mySlot], at(13))).toEqual([]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [], at(13))).toEqual([]);
+
+        const gameOf = async (id: string) => (await matchOf(w, mine.event, id)).games[0].id;
+        await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [{ id: await gameOf(final), movedToGameId: await gameOf(open) }], rescheduled: [], scores: [], periods: [] });
+
+        expect(await w.matches.findSlotsStillToLock([mine.event], [mySlot], at(8))).toEqual([mySlot]);
+        expect(await w.matches.findSlotsStillToLock([mine.event], [mySlot], at(13))).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findGameTimes', () => {
       it('answers when each named Game locks and kicks off, each Game 1 at its match\'s kickoff, in id order, and leaves out an id with no Game', async () => {
         const w = world();

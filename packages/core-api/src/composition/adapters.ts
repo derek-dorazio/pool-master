@@ -28,9 +28,7 @@ import type {
   LeaguePaymentRepository,
   LeagueRepository,
   LeagueSetupGuideRepository,
-  SportLeagueParticipantProviderMappingRepository,
   PasswordResetTokenRepository,
-  SportLeagueParticipantRepository,
   PlayerRatingRepository,
   PlayerTierSetRepository,
   ProviderRemapRepository,
@@ -52,7 +50,6 @@ import type {
   SportLeagueOverviewReader,
   SportLeaguePageReader,
   SportLeagueRepository,
-  SportLeagueRosterRepository,
   SportLeagueSeasonRepository,
   SportRepository,
   SquadMembershipRepository,
@@ -91,8 +88,6 @@ import { PrismaLeaguePaymentRepository } from '../adapters/prisma-league-payment
 import { PrismaLeagueRepository } from '../adapters/prisma-league-repository';
 import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setup-guide-repository';
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
-import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
-import { PrismaSportLeagueParticipantRepository } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
@@ -105,7 +100,6 @@ import { PrismaSportRepository, PrismaSportLeagueRepository, PrismaSportEventRep
 import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueOverviewReader } from '../adapters/prisma-sport-league-overview-reader';
 import { PrismaSportLeaguePageReader } from '../adapters/prisma-sport-league-page-reader';
-import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
 import { PrismaSportLeagueSeasonRepository } from '../adapters/prisma-sport-league-season-repository';
 import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
 import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
@@ -167,12 +161,9 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(prisma, locks);
-  const participants: SportLeagueParticipantRepository = new PrismaSportLeagueParticipantRepository(prisma, locks);
-  const participantProviderMappings: SportLeagueParticipantProviderMappingRepository = new PrismaSportLeagueParticipantProviderMappingRepository(prisma);
   const sports: SportRepository = new PrismaSportRepository(prisma);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
   const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(prisma);
-  const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(prisma, locks);
   const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
   const sportLeaguePages: SportLeaguePageReader = new PrismaSportLeaguePageReader(prisma);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
@@ -230,12 +221,9 @@ export function buildAdapters(fullClient: AppDatabase, { leagueMembershipCache }
     playerTierSets,
     gamePlayerScores,
     gamePlayerStats,
-    participants,
-    participantProviderMappings,
     sports,
     sportLeagues,
     sportLeagueSeasons,
-    sportLeagueRosters,
     sportLeagueOverviews,
     sportLeaguePages,
     sportEvents,

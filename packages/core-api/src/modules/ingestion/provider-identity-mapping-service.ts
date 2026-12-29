@@ -53,7 +53,7 @@ export type ProviderIdentityMappingCounts = ProviderDefinitionMappingCounts & { 
 const NONE_ADDED: ProviderIdentityMappingCounts = { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 };
 
 export interface ProviderIdentityMappingServiceDeps {
-  mappings: ProviderDefinitionMappingRepository;
+  mappings: Pick<ProviderDefinitionMappingRepository, 'addMissing'>;
   /** The league's definitions, and the rows of ours a provider reads by an id, each read and written by its own owner in the caller's unit of work. */
   sportLeagues: Pick<SportLeagueRepository, 'findMappingDefinitions'>;
   seasons: Pick<SportLeagueSeasonRepository, 'addMissingProviderIds'>;

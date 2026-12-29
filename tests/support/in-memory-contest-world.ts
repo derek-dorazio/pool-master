@@ -333,6 +333,7 @@ export class InMemoryContestWorld {
       sportUrlSegment: sportRowKeys(Sport.GOLF).urlSegment,
       seasonName: '2026',
       sportLeagueName: 'PGA Tour',
+      coverageMode: null,
       drawnAt: undefined,
       squaresGame: undefined,
       createdAt: T0,
@@ -534,7 +535,7 @@ export class InMemoryContestWorld {
       findWithSportById: async (id) => {
         const contest = this.contests.get(id);
         const withDraw = withDrawOf(contest ?? null);
-        return contest === undefined || withDraw === null ? null : { ...withDraw, sport: contest.sport, sportUrlSegment: contest.sportUrlSegment, seasonName: contest.seasonName, sportLeagueName: contest.sportLeagueName };
+        return contest === undefined || withDraw === null ? null : { ...withDraw, sport: contest.sport, sportUrlSegment: contest.sportUrlSegment, seasonName: contest.seasonName, sportLeagueName: contest.sportLeagueName, coverageMode: contest.coverageMode };
       },
       findRowsByIds: async (ids) => ids.flatMap((id) => rowOf(this.contests.get(id) ?? null) ?? []),
       findWithDrawByIds: async (ids) => ids.flatMap((id) => withDrawOf(this.contests.get(id) ?? null) ?? []),

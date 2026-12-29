@@ -125,6 +125,7 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     sportUrlSegment: 'golf',
     seasonName: '2026',
     sportLeagueName: 'PGA Tour',
+    coverageMode: null,
     drawnAt: undefined,
     squaresGame: undefined,
     ...TIMESTAMPS,

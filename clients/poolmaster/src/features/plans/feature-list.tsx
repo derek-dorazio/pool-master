@@ -15,7 +15,7 @@ export function FeatureList({
   testId,
 }: {
   features: readonly string[];
-  /** The list's small-caps label, such as "Everything in Pro, plus" or "Hidden on Free". */
+  /** The list's small-caps label, such as "Everything in Pro, plus" or "Locked on Free". */
   label: string;
   /** One help icon beside the label, for what the list means. */
   labelAside?: ReactNode;

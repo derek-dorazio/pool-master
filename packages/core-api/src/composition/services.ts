@@ -87,7 +87,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: Adapters, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: ModulePorts, owners: Owners, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -109,7 +109,7 @@ export function buildPredictionService(adapters: Adapters, owners: Owners, deps:
   });
 }
 
-export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
+export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
   return new SquaresService({
     ...deps,
     contests: adapters.contests,
@@ -125,7 +125,7 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
   });
 }
 
-export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
@@ -340,7 +340,15 @@ export function buildAccountServices(adapters: Adapters, deps: {
 }
 
 export function buildParticipantService(adapters: ModulePorts, deps: { domainEvents: Pick<DomainEvents, 'collect'>; now: Clock; logger?: FastifyBaseLogger }): ParticipantService {
-  return new ParticipantService(adapters.participants, adapters.participantProviderMappings, deps.domainEvents, deps.now, buildParticipantFactEntries(adapters, deps.domainEvents, deps.now), deps.logger);
+  return new ParticipantService({
+    ...deps,
+    participants: adapters.participants,
+    mappings: adapters.participantProviderMappings,
+    providers: adapters.providerSettings,
+    fields: adapters.sportEventParticipants,
+    adminOverrides: adapters.adminOverrides,
+    factEntries: buildParticipantFactEntries(adapters, deps.domainEvents, deps.now),
+  });
 }
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
@@ -387,7 +395,7 @@ export function buildSeasonSlotGamesService(adapters: ModulePorts, deps: Omit<Se
 }
 
 /** A root admin's read of an event's unplaced provider games (#3737). */
-export function buildUnplacedGamesRead(adapters: Adapters, deps: Pick<UnplacedGamesReadDeps, 'registry' | 'providerGames'>): UnplacedGamesRead {
+export function buildUnplacedGamesRead(adapters: ModulePorts, deps: Pick<UnplacedGamesReadDeps, 'registry' | 'providerGames'>): UnplacedGamesRead {
   return new UnplacedGamesRead({
     ...deps,
     sportEvents: adapters.sportEvents,
@@ -440,7 +448,7 @@ function buildLeaguePollSizes(adapters: Adapters, owners: Owners): LeaguePollSiz
 
 /** What a list of standing overrides names each one's place by (#3975): joined from the events', the sport catalog's and the participants' owners. */
 function buildAdminOverridePlaces(adapters: Adapters, owners: Owners): AdminOverridePlaces {
-  return new AdminOverridePlaces({ events: owners.events.eventNames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, sportLeagues: adapters.sportLeagues });
+  return new AdminOverridePlaces({ events: owners.events.eventNames, seasons: adapters.sportLeagueSeasons, participants: owners.participants.participants, sportLeagues: adapters.sportLeagues });
 }
 
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
@@ -467,6 +475,7 @@ function buildTrophyContests(owners: Owners): TrophyContests {
 export function modulePorts(adapters: Adapters, owners: Owners) {
   return {
     ...adapters,
+    ...owners.participants,
     ...owners.events,
     ...owners.championship,
     ...owners.cups,

@@ -1,13 +1,13 @@
 import type { PlanFeature } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { buildLeagueAdminPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
+import { buildLeagueAdminChampionshipsEditPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { EmptyState, LinkButton } from '@/features/shared/ui';
 
 /**
  * What a view the league lacks shows instead (#948): its name and a short note. When the league's
  * commissioners switched it off (#2667, the API lists it in `planEntitlements.switchedOff`), it
- * says so and a commissioner gets League settings, where the switch is; otherwise it is the
+ * says so and a commissioner gets the Championship settings page, where the switch is; otherwise it is the
  * plan, and only a commissioner learns that and where to change it. A member never sees a plan
  * named. Nothing behind it is deleted, so turning it on or a higher plan shows it again as it stands.
  */
@@ -28,7 +28,7 @@ export function PlanLockedNotice({
     return (
       <EmptyState
         action={managesLeague ? (
-          <LinkButton data-testid={`plan-locked-${feature}-settings`} size="sm" to={buildLeagueAdminPath(leagueCode)} variant="secondary">
+          <LinkButton data-testid={`plan-locked-${feature}-settings`} size="sm" to={buildLeagueAdminChampionshipsEditPath(leagueCode)} variant="secondary">
             {displayString('page.plans.switchedOffNoticeSettings')}
           </LinkButton>
         ) : undefined}

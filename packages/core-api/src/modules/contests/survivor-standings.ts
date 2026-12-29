@@ -220,8 +220,8 @@ export interface SurvivorRecords<Game extends SportEventRoundMatchStructure = Sp
 
 /**
  * What the named entries' runs are read from (#4052): the contest's weeks, the entries' picks, and
- * what their settled weeks saved. For the pick sheet and the reminders, and for the season the
- * board and settlement rank (`loadSurvivorSeason`). `savedSlotIds`, given by settlement alone,
+ * what their settled weeks saved. For the pick sheet, the reminders and the entry's page
+ * (`editableEntrySlots`), and for the season the board and settlement rank (`loadSurvivorSeason`). `savedSlotIds`, given by settlement alone,
  * names the weeks to read as saved in place of every settled one, so the weeks it settles again are
  * worked out again.
  *

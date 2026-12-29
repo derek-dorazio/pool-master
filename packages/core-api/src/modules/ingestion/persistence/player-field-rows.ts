@@ -6,7 +6,7 @@
  * count, tier and price read the rows with no team row; these rows never enter them.
  */
 
-import type { ContestConfigTemplateRepository, SportEventParticipantRepository, SportLeagueRosterRepository } from '@poolmaster/shared/db';
+import type { BracketSeatRepository, ContestConfigTemplateRepository, SportEventParticipantRepository, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { PLAYER_PICK_CONTEST_TYPES, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../../domain-events/domain-event';
 import type { DomainEvents } from '../../domain-events/domain-events';
@@ -24,7 +24,9 @@ const NOTHING: PlayerFieldRowWrite = { created: 0, moved: 0, withdrawn: 0 };
 export interface PlayerFieldRowPorts {
   contestConfigTemplates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   sportEventParticipants: Pick<SportEventParticipantRepository, 'findRowLinks' | 'writePlayerRows'>;
-  sportLeagueRosters: Pick<SportLeagueRosterRepository, 'findPlayersOfTeams'>;
+  sportLeagueRosters: Pick<SportLeagueRosterRepository, 'findFieldPlayersOfSeasonTeams'>;
+  /** The field teams' rows in the Season's team list, which the roster rows name. */
+  bracketSeats: Pick<BracketSeatRepository, 'findSeasonTeamIdsOf'>;
 }
 
 /**
@@ -39,8 +41,8 @@ async function leagueBuildsPlayerFieldRows(ports: PlayerFieldRowPorts, sportLeag
 
 /**
  * Writes a draft event's player rows from its Season's roster, in a fixed number of statements
- * whatever the size of the field: the event's rows in one read, the roster rows of its field teams
- * (those not withdrawn) in one, and the writes in the caller's unit of work. A rostered player with no row
+ * whatever the size of the field: the event's rows in one read, its field teams' Season team rows
+ * (those not withdrawn) in one, their roster rows in one, and the writes in the caller's unit of work. A rostered player with no row
  * gets one on their team's row; a player whose roster team changed, or whose withdrawn row is back
  * on a field team's roster, moves to that team's row and is active; a player on no field team's
  * roster any more is withdrawn. Nothing is deleted, as for team rows. Roster rows hold only the
@@ -60,8 +62,13 @@ export async function writePlayerFieldRows(
     .filter((row) => row.teamSportEventParticipantId === null && row.status !== SportEventParticipantStatus.WITHDRAWN)
     .map((row) => [row.participantId, row.id]));
   const playerRows = rows.filter((row) => row.teamSportEventParticipantId !== null);
-  const roster = await ports.sportLeagueRosters.findPlayersOfTeams({ sportLeagueId, sportLeagueSeasonId, teamIds: [...teamRowIdByParticipantId.keys()] });
-  const teamRowIdByPlayerId = new Map(roster.map((row) => [row.playerParticipantId, teamRowIdByParticipantId.get(row.teamId) as string]));
+  const seasonTeamIds = await ports.bracketSeats.findSeasonTeamIdsOf(sportLeagueSeasonId, [...teamRowIdByParticipantId.keys()]);
+  const teamRowIdBySeasonTeamId = new Map([...teamRowIdByParticipantId].flatMap(([participantId, teamRowId]) => {
+    const seasonTeamId = seasonTeamIds.get(participantId);
+    return seasonTeamId === undefined ? [] : [[seasonTeamId, teamRowId] as const];
+  }));
+  const roster = await ports.sportLeagueRosters.findFieldPlayersOfSeasonTeams(sportLeagueSeasonId, [...teamRowIdBySeasonTeamId.keys()]);
+  const teamRowIdByPlayerId = new Map(roster.map((row) => [row.playerParticipantId, teamRowIdBySeasonTeamId.get(row.seasonTeamId) as string]));
   const playerRowByPlayerId = new Map(playerRows.map((row) => [row.participantId, row]));
 
   const toCreate = [...teamRowIdByPlayerId].filter(([playerId]) => !playerRowByPlayerId.has(playerId));

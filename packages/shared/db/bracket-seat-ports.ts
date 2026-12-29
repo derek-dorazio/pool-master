@@ -220,6 +220,14 @@ export interface BracketSeatRepository {
   addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<string[]>;
   /** The Season's teams, by their Season team ids (#2971): what a draw over a whole Season deals. One read. */
   findSeasonTeamIds(sportLeagueSeasonId: string): Promise<string[]>;
+  /**
+   * These teams' rows in the Season's team list (#2337), as Season team id by the team's
+   * participant id: a team the Season does not list is not in it. One read.
+   * Called by: the roster sync (`LeagueRosterSync`) and the player rows of an event's field
+   * (`writePlayerFieldRows`), which know the teams by participant.
+   * Don't use for: every team of the Season (`findSeasonTeamIds`).
+   */
+  findSeasonTeamIdsOf(sportLeagueSeasonId: string, participantIds: readonly string[]): Promise<Map<string, string>>;
   /** Whether the Season has any team row yet (#2907). */
   hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean>;
   /**

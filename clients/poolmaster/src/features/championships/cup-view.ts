@@ -67,7 +67,7 @@ export function cupsOnShow(cups: CupDto[]): CupDto[] {
   return cups.filter((cup) => cup.isShown);
 }
 
-/** The cups crowned in the last few days, as the API says: League Home and the Trophy case say who won each. */
+/** The cups crowned in the last few days, as the API says: the Trophy case says who won each. */
 export function recentlyCrownedCups(cups: CupDto[]): CupDto[] {
   return cups.filter((cup) => cup.isRecentlyCrowned);
 }

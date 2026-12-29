@@ -224,7 +224,8 @@ opened, and at most once when the viewer comes back to the tab. Where an open pa
 
 The fixed intervals still in the web app are not a pattern to copy, and no new one is added: the
 contest page's goes with #4095, the live boards' with #4097. The root
-admin counts (findings, starts, activity) keep theirs until those reads are next changed.
+admin pages (the Findings count, Starting soon, Activity) have none: they read by the first sentence
+of this section.
 
 ### OpenAPI Rules
 

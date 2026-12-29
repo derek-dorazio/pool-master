@@ -294,6 +294,7 @@ export function buildContest(overrides: Partial<Contest> = {}): Contest {
     sportUrlSegment: sportRowKeys(Sport.GOLF).urlSegment,
     seasonName: '2026',
     sportLeagueName: 'PGA Tour',
+    coverageMode: null,
     drawnAt: undefined,
     squaresGame: undefined,
     createdAt: new Date('2026-01-01'),
@@ -388,7 +389,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> =
 
 /** An entry's DRAFT status on one covered slot. */
 export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDetailDto['slots'][number] {
-  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT };
+  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, canEdit: false };
 }
 
 /** A golf contest's leaderboard with no field and no entries yet. */

@@ -165,7 +165,7 @@ const SportLeagueSettingsDtoSchema = SportLeagueDtoSchema.pick({
   platformPricingProfileId: true,
   platformScoringProfileId: true,
   platformRatingProfileId: true,
-}).describe('A sport league\'s settings, as a root admin reads and edits them: whether it is on, its automatic release window and the profiles it names.');
+}).describe('A sport league\'s settings, as a root admin reads and edits them: whether it is on, its automatic release window and its tier, pricing, scoring and rating profiles; its lock and player tier profiles are on listSportLeagues.');
 export type SportLeagueSettingsDto = z.infer<typeof SportLeagueSettingsDtoSchema>;
 
 export const SportLeagueSettingsResponseSchema = z.object({

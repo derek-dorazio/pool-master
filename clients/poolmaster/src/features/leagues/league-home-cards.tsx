@@ -3,10 +3,7 @@ import type { ContestSummaryDto, ContestResultSummaryDto } from '@/lib/api';
 import { CurrentContestList } from '@/features/contests/current-contest-list';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
 import { SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
-import { cupsOnShow, describeCupCrowning, describeCupStanding } from '@/features/championships/cup-view';
-import { CrownedCupBanners } from '@/features/championships/crowned-cup-banners';
-import { useSeasonCupsQuery } from '@/features/championships/use-cups-query';
-import { buildLeagueContestPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from './league-routing';
+import { buildLeagueContestPath } from './league-routing';
 import { describeRecentlyFinal } from './recently-final';
 
 /**
@@ -61,56 +58,6 @@ export function MoreContestsCard({
           ))}
         </SectionRows>
       ) : null}
-    </SectionCard>
-  );
-}
-
-const HOME_CUPS = 3;
-
-/**
- * The year's sports league cups (#841): who leads each and where the viewer stands, linking to its
- * Points race. Shown once a cup is on show in the Trophy case, which has them all.
- */
-export function CupsCard({
-  leagueCode,
-  leagueId,
-  mySquadId,
-  year,
-}: {
-  leagueCode: string;
-  leagueId: string;
-  mySquadId: string | null;
-  year: number;
-}) {
-  const cupsQuery = useSeasonCupsQuery(leagueId, year);
-  const displayPreferences = useDisplayPreferences();
-  const cups = cupsOnShow(cupsQuery.data ?? []);
-  if (!cups.length) {
-    return null;
-  }
-
-  return (
-    <SectionCard
-      footer={{ label: displayString('page.leagues.homeCardsTrophyCase'), testId: 'league-home-trophy-case', to: buildLeagueTrophyCasePath(leagueCode, year) }}
-      testId="league-home-cups"
-      title={displayString('page.leagues.homeCardsYearCups', { year: String(year) })}
-    >
-      <CrownedCupBanners cups={cups} />
-      <SectionRows>
-        {cups.slice(0, HOME_CUPS).map((cup) => {
-          const crowning = describeCupCrowning(cup, displayPreferences);
-          const standing = describeCupStanding(cup, { squadId: mySquadId, isViewer: true });
-          return (
-            <SectionRow
-              facts={crowning ? `${standing} · ${crowning}` : standing}
-              key={cup.id}
-              name={cup.name}
-              testId={`league-home-cup-${cup.id}`}
-              to={buildLeaguePointsRacePath(leagueCode, year, cup.id)}
-            />
-          );
-        })}
-      </SectionRows>
     </SectionCard>
   );
 }

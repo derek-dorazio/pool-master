@@ -11,14 +11,13 @@ import {
   SportEventStatus,
   ValuationSource, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import {
-  PrismaSportLeagueParticipantRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaFieldGameRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventSlotParticipantValuationRepository,
 } from '../../../packages/core-api/src/adapters';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectCountsWithin, recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
 import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
@@ -31,7 +30,6 @@ import { createMatchRow } from '../../support/match-rows';
 import { defineTiersByHand, tierSetSlot, valueByHand, type TierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 
 // The root-admin event tools' batch writes against real Postgres (#1252): each writes a whole
 // field in a fixed number of queries, however big the field, and leaves the rows as the
@@ -273,7 +271,7 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     await prisma.sportLeagueParticipant.update({ where: { id: dropped.id }, data: { ranking: 4 } });
     const before = new Map((await prisma.sportLeagueParticipant.findMany({ where: { id: { in: [kept.id, alsoKept.id] } } })).map((row) => [row.id, row.updatedAt]));
 
-    const { statements } = await recordStatements(() => new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
+    const { statements } = await recordStatements(() => integrationOwners().participants.participants.updateRankings(sportLeagueId, [
       { participantId: kept.id, ranking: 1 },
       { participantId: alsoKept.id, ranking: 2 },
       { participantId: moved.id, ranking: 3 },
@@ -295,14 +293,14 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     const prisma = getPrisma();
     await prisma.sportLeagueParticipant.updateMany({ where: { id: { in: [unnamed.id, elsewhere.id] } }, data: { ranking: 7 } });
 
-    await new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
+    await integrationOwners().participants.participants.updateRankings(sportLeagueId, [{ participantId: named.id, ranking: 7 }]);
 
     const rows = new Map((await prisma.sportLeagueParticipant.findMany({ where: { id: { in: [named.id, unnamed.id, elsewhere.id] } } })).map((row) => [row.id, row.ranking]));
     expect([rows.get(named.id), rows.get(unnamed.id), rows.get(elsewhere.id)]).toEqual([7, 7, 7]);
   });
 
   it('writes nothing for an empty rankings save', async () => {
-    const { statements } = await recordStatements(() => new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(randomUUID(), []));
+    const { statements } = await recordStatements(() => integrationOwners().participants.participants.updateRankings(randomUUID(), []));
 
     expect(statementCounts(statements)).toEqual([]);
   });
@@ -313,7 +311,7 @@ describe('Uploading a sport league\'s rankings (#1252)', () => {
     const [stranger] = await participants(await participantLeagueId(getPrisma(), sport.id), 1);
     await getPrisma().sportLeagueParticipant.update({ where: { id: expectDefined(ranked).id }, data: { ranking: 5 } });
 
-    await expect(new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).updateRankings(sportLeagueId, [
+    await expect(integrationOwners().participants.participants.updateRankings(sportLeagueId, [
       { participantId: expectDefined(ranked).id, ranking: 1 },
       { participantId: expectDefined(stranger).id, ranking: 2 },
     ])).rejects.toThrow(`Only 1 of the 2 participants to rank are in sport league ${sportLeagueId}.`);

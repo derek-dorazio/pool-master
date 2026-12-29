@@ -128,7 +128,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'Get a sport league\'s settings',
-      description: 'One sport league\'s settings, on or off, as a root admin reads and edits them in its settings dialog: whether it is on, its automatic release window and the profiles it names. No counts, no sport and no contest types. 404 SPORT_LEAGUE_NOT_FOUND. Root admin only. Don\'t use for: several sport leagues (listSportLeagues), the provider its syncs read (listSportLeagueSyncs), or one fact a page\'s own read can carry, as listUpcomingStarts carries each slot\'s league time zone.',
+      description: 'One sport league\'s settings, on or off, as a root admin reads and edits them in its settings dialog: whether it is on, its automatic release window and its tier, pricing, scoring and rating profiles; its lock and player tier profiles are on listSportLeagues. No counts, no sport and no contest types. 404 SPORT_LEAGUE_NOT_FOUND. Root admin only. Don\'t use for: several sport leagues (listSportLeagues), the provider its syncs read (listSportLeagueSyncs), or one fact a page\'s own read can carry, as listUpcomingStarts carries each slot\'s league time zone.',
       operationId: 'getSportLeagueSettings',
       params: SPORT_LEAGUE_PARAMS,
       response: { 200: schemaRef('SportLeagueSettingsResponse'), ...errors(401, 403, 404) },

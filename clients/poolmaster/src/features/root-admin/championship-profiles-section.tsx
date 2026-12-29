@@ -17,7 +17,7 @@ const columns = [
   columnHelper.accessor((profile) => platformChampionshipProfileWords(profile).name, {
     id: 'shownAs',
     header: 'Shown as',
-    meta: { info: 'What commissioners see in Edit championships: the name seeded for its code.', type: { kind: 'text' } },
+    meta: { info: 'What commissioners see in Championship settings: the name seeded for its code.', type: { kind: 'text' } },
   }),
   columnHelper.accessor((profile) => enumLabel('ChampionshipCounting', profile.counting), {
     id: 'counting',
@@ -29,7 +29,7 @@ const columns = [
 /**
  * The Profiles page's championship profiles (#2483): one grid, a row opening its view. A migration
  * seeds them and nothing edits one (#2364), so there is no New, Edit or Delete; a commissioner picks
- * one in Edit championships.
+ * one in Championship settings.
  */
 export function PlatformChampionshipProfilesSection() {
   const profilesQuery = usePlatformChampionshipProfilesQuery();

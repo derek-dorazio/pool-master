@@ -456,15 +456,16 @@ describe('contest entry mappers', () => {
       .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
   });
 
-  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown and each slot\'s status alone', () => {
-    const dto = toContestEntryDetail(row, noPicks);
+  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, and each slot\'s status and whether its picks can still change', () => {
+    const editable = row.slots[1].contestSeasonSlotId;
+    const dto = toContestEntryDetail(row, noPicks, new Set([editable]));
 
     expect(dto).toMatchObject(toContestEntrySummary(row));
     expect(dto.participants).toEqual([]);
     expect(dto.spends).toEqual([]);
     expect(dto.lineupValue).toBeNull();
     expect(dto.tiebreakerValue).toBeNull();
-    expect(dto.slots.map((slot) => Object.keys(slot).sort())).toEqual([['contestSeasonSlotId', 'status'], ['contestSeasonSlotId', 'status']]);
+    expect(dto.slots).toEqual(row.slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status, canEdit: contestSeasonSlotId === editable })));
   });
 
   it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
@@ -484,7 +485,7 @@ describe('contest entry mappers', () => {
         },
       ],
       spends: [{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }],
-    });
+    }, new Set());
 
     expect(dto.tiebreakerValue).toBe(140);
     expect(dto.participants.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
@@ -496,7 +497,7 @@ describe('contest entry mappers', () => {
   });
 
   it('wraps an entry for its write and detail responses, and a list of rows as the one list and nothing else', () => {
-    const entry = toContestEntryDetail(row, noPicks);
+    const entry = toContestEntryDetail(row, noPicks, new Set());
     const listed = toContestEntrySummary(row);
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
