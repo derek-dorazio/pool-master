@@ -18,26 +18,28 @@ type ChampionshipsHeaderProps = {
   /** A year-based tab, with the season picker alone at the tab row's right end. */
   | { tab: ChampionshipsYearTab; year: number; season: SeasonPicker }
   /**
-   * All years, where a season means nothing: no picker, and the other tabs open the league's
-   * current championship year from the API (#2021); before it is known, Championships opens it.
+   * All years and a team's All time page (#4122), where a season means nothing: no picker, and the
+   * other tabs open the league's current championship year from the API (#2021); before it is
+   * known, Championships opens it.
    */
-  | { tab: 'allYears'; currentYear: number | null; year?: never; season?: never }
+  | { tab: 'allYears' | 'teams'; currentYear: number | null; year?: never; season?: never }
 );
 
 /**
  * The one header over every Championships view (#1543): the title, then Championship, Trophy
- * case, Points race and All years as `PageTabs` (rules/ux-rules.md §12 rule 3). All years keeps
+ * case, Points race, Teams and All years as `PageTabs` (rules/ux-rules.md §12 rule 3). All years keeps
  * its own address, so each tab is a link.
  */
 export function ChampionshipsHeader(props: ChampionshipsHeaderProps) {
   const { leagueCode, tab, title } = props;
-  const year = props.tab === 'allYears' ? props.currentYear : props.year;
+  const year = props.season === undefined ? props.currentYear : props.year;
   const championships = buildLeagueChampionshipsPath(leagueCode);
-  const paths = year === null ? { championship: championships, trophies: championships, race: championships } : championshipsYearTabPaths(leagueCode, year);
+  const paths = year === null ? { championship: championships, trophies: championships, race: championships, teams: championships } : championshipsYearTabPaths(leagueCode, year);
   const items = [
     { label: displayString('page.championships.yearChampionship'), testId: 'championships-tab-championship', to: paths.championship, isActive: tab === 'championship' },
     { label: displayString('page.championships.historyTrophyCase'), testId: 'championships-tab-trophies', to: paths.trophies, isActive: tab === 'trophies' },
     { label: displayString('page.championships.championshipsHeaderPointsRace'), testId: 'championships-tab-race', to: paths.race, isActive: tab === 'race' },
+    { label: displayString('page.championships.teamHistoryTab'), testId: 'championships-tab-teams', to: paths.teams, isActive: tab === 'teams' },
     { label: displayString('page.championships.allYearsAllYears'), testId: 'championships-tab-all-years', to: buildLeagueHistoryPath(leagueCode), isActive: tab === 'allYears' },
   ];
 

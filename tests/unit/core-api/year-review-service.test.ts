@@ -147,7 +147,7 @@ describe('YearReviewService', () => {
     expect(email?.text).toContain('2025 NFL Season Cup: 1st of 12, 240 points · Champion');
     // A cup the squad has a 0-point row in is no place of its.
     expect(email?.text).not.toContain('PGA Tour');
-    expect(email?.text).toContain('See your 2025: https://app.example.test/league/OFFICE24/team?year=2025');
+    expect(email?.text).toContain(`See your 2025: https://app.example.test/league/OFFICE24/championships/2025/teams/${eagles.squad.id}`);
     // A squad that placed in nothing gets nothing; nor does an owner who left the league.
     expect(sentTo(idle.userId)).toBeUndefined();
     expect(sentTo(leaver.userId)).toBeUndefined();

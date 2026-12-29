@@ -1,5 +1,5 @@
 import { SquadStatus } from '@poolmaster/contract';
-import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupPlaceDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupPlaceDto, CupProjectionDto, CupStandingRowDto, SquadAllTimeHistoryDto, SquadChampionshipDto, SquadCupDto, SquadYearHistoryDto, SquadYearLineDto } from '@/lib/api';
 
 /** A squad's place in a cup; points in tenths. */
 function buildCupPlace(overrides: Partial<CupPlaceDto> = {}): CupPlaceDto {
@@ -60,6 +60,7 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
     expectedCrowningAt: '2026-08-30T23:00:00.000Z',
     expectedCrowningDay: null,
     expectedCrowningEvent: { name: 'Tour Championship', weekName: null },
+    isProjectionOffered: false,
     standings: [],
     contests: [],
     ...overrides,
@@ -72,6 +73,7 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
  */
 export function buildRunningCup(): CupDto {
   return buildCup({
+    isProjectionOffered: true,
     standings: [
       buildCupStanding({
         squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, displayPosition: '1',
@@ -108,6 +110,7 @@ export function buildRunningCup(): CupDto {
 export function buildRunningCupProjection(): CupProjectionDto {
   return {
     cupId: 'cup-pga',
+    asOf: '2026-08-29T18:00:00.000Z',
     contests: [{ contestId: 'contest-4', name: 'Tour Championship Tiers' }],
     standings: [
       { squadId: 'team-1', position: 1, tied: false, displayPosition: '1', points: 2650, movement: 1 },
@@ -195,7 +198,7 @@ export function buildContestResult(overrides: Partial<ContestResultSummaryDto> =
   };
 }
 
-/** A squad's place in the championship: Casey Crushers 2nd of 3, 6 points behind 1st. */
+/** A squad's place in the championship: Casey Crushers 2nd in an open year, 6 points behind 1st. */
 export function buildSquadChampionship(
   overrides: Partial<Omit<SquadChampionshipDto, 'standing'>> = {},
   standing: Partial<ChampionshipStandingRowDto> = {},
@@ -203,7 +206,7 @@ export function buildSquadChampionship(
   return {
     name: '2026 Derek\'s Pool Cup',
     isOver: false,
-    squadCount: 3,
+    squadCount: null,
     pointsBehindLeader: 60,
     contestsCounted: 3,
     contestsToGo: 1,
@@ -222,7 +225,7 @@ export function buildSquadChampionship(
   };
 }
 
-/** Casey Crushers' place in an open PGA Tour cup with three contests counted: 1st of 3. */
+/** Casey Crushers' place in an open PGA Tour cup with three contests counted: 1st. */
 export function buildSquadCup(
   overrides: Partial<Omit<SquadCupDto, 'standing'>> = {},
   standing: Partial<CupPlaceDto> = {},
@@ -233,42 +236,54 @@ export function buildSquadCup(
     name: '2026 PGA Tour Cup',
     status: 'OPEN',
     contestsCounted: 3,
-    squadCount: 3,
+    squadCount: null,
     standing: buildCupPlace({ points: 1600, contestsCounted: 2, ...standing }),
     ...overrides,
   };
 }
 
-export function buildSquadYear(overrides: Partial<SquadYearDto> = {}): SquadYearDto {
+/** Casey Crushers' open 2026: 2nd in the championship, 1st in the PGA Tour cup, no contest listed. */
+export function buildSquadYearHistory(overrides: Partial<SquadYearHistoryDto> = {}): SquadYearHistoryDto {
   return {
     squadId: 'team-1',
+    squadName: 'Casey Crushers',
     year: 2026,
     isOver: false,
-    championship: buildSquadChampionship(),
-    cups: [buildSquadCup()],
+    championship: { lockedBy: null, place: buildSquadChampionship() },
+    cups: { lockedBy: null, places: [buildSquadCup()] },
+    contests: { areCounted: true, results: [] },
     ...overrides,
   };
 }
 
-/** Casey Crushers' history: one contest win, a 2025 runner-up championship and a crowned NFL Cup. */
-export function buildSquadHistory(overrides: Partial<SquadHistoryDto> = {}): SquadHistoryDto {
+/** Casey Crushers' line for the closed 2025: 2nd of 12 and the NFL Cup's champion. */
+export function buildSquadYearLine(overrides: Partial<SquadYearLineDto> = {}): SquadYearLineDto {
+  return {
+    year: 2025,
+    isOver: true,
+    championship: { place: { position: 2, tied: false }, squadCount: 12 },
+    cups: [{ cupId: 'cup-nfl', name: '2025 NFL Cup', place: { position: 1, tied: false }, trophy: 'CHAMPION' }],
+    ...overrides,
+  };
+}
+
+/** Casey Crushers' history: four contest wins, a 2025 runner-up championship and a crowned NFL Cup, and no records. */
+export function buildSquadAllTimeHistory(overrides: Partial<SquadAllTimeHistoryDto> = {}): SquadAllTimeHistoryDto {
   return {
     squadId: 'team-1',
-    medals: { firsts: 4, seconds: 2, thirds: 1, topTens: 9 },
-    trophies: [
-      { kind: 'CHAMPIONSHIP', year: 2025, trophy: 'RUNNER_UP', name: '2025 Derek\'s Pool Cup', cupId: null, sportLeagueId: null },
-      { kind: 'CUP', year: 2025, trophy: 'CHAMPION', name: '2025 NFL Cup', cupId: 'cup-nfl', sportLeagueId: 'nfl' },
-    ],
-    years: [
-      buildSquadYear({ championship: buildSquadChampionship({}, { played: 0 }), cups: [] }),
-      buildSquadYear({
-        year: 2025,
-        isOver: true,
-        championship: buildSquadChampionship({ name: '2025 Derek\'s Pool Cup', isOver: true, squadCount: 12 }),
-        cups: [buildSquadCup({ cupId: 'cup-nfl', sportLeagueId: 'nfl', name: '2025 NFL Cup', status: 'CROWNED' }, { trophy: 'CHAMPION' })],
-      }),
-    ],
-    plates: [],
+    squadName: 'Casey Crushers',
+    trophyCase: {
+      lockedBy: null,
+      medals: { firsts: 4, seconds: 2, thirds: 1, topTens: 9 },
+      trophies: [
+        { kind: 'CHAMPIONSHIP', year: 2025, trophy: 'RUNNER_UP', name: '2025 Derek\'s Pool Cup', cupId: null, sportLeagueId: null },
+        { kind: 'CUP', year: 2025, trophy: 'CHAMPION', name: '2025 NFL Cup', cupId: 'cup-nfl', sportLeagueId: 'nfl' },
+      ],
+      plates: [],
+    },
+    recurringContests: { lockedBy: null, sportLeagues: [] },
+    records: { lockedBy: null, held: [] },
+    years: { lockedBy: null, placed: [buildSquadYearLine()] },
     ...overrides,
   };
 }

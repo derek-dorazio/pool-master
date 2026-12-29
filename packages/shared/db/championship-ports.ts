@@ -136,7 +136,7 @@ export interface ChampionshipRepository {
    * its perpetual trophy and its squads' finishes, squares aside, in the order they settled: the
    * open part of what the record book, alone, is worked out from. The closed part is
    * `ClosedYearReader.findHistoryContests`.
-   * Don't use for: who won each trophy (`findOpenTrophyRuns`), one squad's recurring contests
+   * Don't use for: who won each trophy (`findOpenTrophyRuns`), one squad's plates and recurring contests
    * (`findOpenSquadTrophyRuns`), a contest list (`findFinalContestsOfYear`), or a year's standings
    * (`findByLeagueYear`).
    */
@@ -144,17 +144,17 @@ export interface ChampionshipRepository {
   /**
    * The league's completed contests of every championship year but the closed ones named that are a
    * run of a perpetual trophy, each with who won it, in the order they settled: the open part of
-   * the trophies page and of a team's plates. The closed part is `ClosedYearReader.findTrophyRuns`.
+   * the trophies page. The closed part is `ClosedYearReader.findTrophyRuns`.
    * Don't use for: the record book, which reads every squad's finish (`findOpenHistoryContests`),
-   * or one squad's place in each run (`findOpenSquadTrophyRuns`).
+   * or one squad's plates and places (`findOpenSquadTrophyRuns`).
    */
   findOpenTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]>;
   /**
    * The league's completed contests of every championship year but the closed ones named that are a
-   * run of a perpetual trophy, each with the squad's finish in it and how many entries were ranked,
-   * in the order they settled: the open part of a squad's recurring contests. The closed part is
-   * `ClosedYearReader.findSquadTrophyRuns`.
-   * Don't use for: who won each trophy (`findOpenTrophyRuns`), or every squad's finish
+   * run of a perpetual trophy, each with who won it, the squad's finish in it and how many entries were
+   * ranked, in the order they settled: the open part of a squad's plates and recurring contests. The
+   * closed part is `ClosedYearReader.findSquadTrophyRuns`.
+   * Don't use for: the trophies page (`findOpenTrophyRuns`), or every squad's finish
    * (`findOpenHistoryContests`).
    */
   findOpenSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]>;

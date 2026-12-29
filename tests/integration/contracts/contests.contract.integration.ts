@@ -306,6 +306,24 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.findStatusSourceById', () => {
+      it('answers what the status check reads of the contest, as its fuller read has it, and null for none', async () => {
+        const w = world();
+        const league = await w.league();
+        const later = await w.event({ startDate: at(72) });
+        const event = await w.event({ startDate: at(48) });
+        const contestId = await w.contest(league, [later.id, event.id]);
+
+        const source = await w.contests.findStatusSourceById(contestId);
+        const contest = await w.contests.findWithDrawById(contestId);
+
+        expect(source && Object.keys(source).sort()).toEqual(['contestType', 'drawnAt', 'squaresGame', 'sportEventIds', 'coveredSlots'].sort());
+        expect(source).toMatchObject({ contestType: contest?.contestType, sportEventIds: contest?.sportEventIds });
+        expect(source?.coveredSlots).toEqual(contest?.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })));
+        expect(await w.contests.findStatusSourceById(randomUUID())).toBeNull();
+      });
+    });
+
     describe('ContestRepository.findLiveIdsOnEvent', () => {
       it('answers the ids of the event\'s ACTIVE contests of the types named, oldest first', async () => {
         const w = world();

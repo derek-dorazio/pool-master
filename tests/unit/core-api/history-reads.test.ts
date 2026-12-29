@@ -8,6 +8,7 @@ import {
   ContestStatus,
   CupContestCount,
   ContestType,
+  PlanFeature,
   SeasonSlotStatus,
   TeamIconKey,
   type Cup,
@@ -26,6 +27,7 @@ import { fakeLeagueRepo, fakeSportLeagueRepo, fakeSquadRepo } from '../../suppor
 const HISTORY_NOW = new Date('2026-04-10T12:00:00.000Z');
 
 const LEAGUE = 'league-1';
+const EVERY_FEATURE = new Set(Object.values(PlanFeature));
 const NOW = new Date('2026-08-01T12:00:00.000Z');
 const SPORT_LEAGUES = new Map([['pga', 'PGA Tour'], ['nfl', 'NFL'], ['nba', 'NBA']]);
 
@@ -185,7 +187,7 @@ describe('History reads (#1166)', () => {
   });
 
   it('reads a squad\'s whole history of a ten-season league in no more reads than a two-season one', async () => {
-    const squadHistory = (history: HistoryService) => history.getSquadHistory(LEAGUE, 'eagles');
+    const squadHistory = (history: HistoryService) => history.getSquadAllTimeHistory(LEAGUE, 'eagles', EVERY_FEATURE);
 
     const [twoSeasons, tenSeasons] = [await readsFor(2, squadHistory), await readsFor(10, squadHistory)];
 
@@ -228,13 +230,13 @@ describe('History reads (#1166)', () => {
     expect([quietCup.isShown, quietCup.contests.map((row) => row.count)]).toEqual([false, [CupContestCount.NO_RESULT]]);
   });
 
-  it('shows every year of a squad\'s history, tied, active or since gone, with the same championship and cup rows as that year\'s Championship tab and Cups page', async () => {
+  it('shows every year a squad placed in on its history, tied, active or since gone, with the same championship and cup rows as that year\'s Championship tab and Cups page', async () => {
     const { history, championship, cupService } = await leagueWithSeasons(3);
 
     for (const squadId of ['eagles', 'albatross']) {
-      const squadHistory = await history.getSquadHistory(LEAGUE, squadId);
+      const squadHistory = await history.getSquadAllTimeHistory(LEAGUE, squadId, EVERY_FEATURE);
 
-      for (const year of squadHistory.years) {
+      for (const year of squadHistory.years.placed) {
         const championshipYear = await championship.getYear(LEAGUE, year.year);
         const seasonCups = await cupService.listSeasonCups(LEAGUE, year.year);
         const standing = championshipYear.standings.find((row) => row.squad.id === squadId);
@@ -245,14 +247,14 @@ describe('History reads (#1166)', () => {
           .flatMap((view) => view.standings.filter((row) => row.squad.id === squadId).map(({ pointsAfter: _pointsAfter, ...row }) => row)));
       }
     }
-    const eagles = await history.getSquadHistory(LEAGUE, 'eagles');
-    const albatross = await history.getSquadHistory(LEAGUE, 'albatross');
-    expect(eagles.years.map((year) => [year.year, year.cups.length, year.championship?.standing.displayPosition])).toEqual([
-      [2026, 3, 'T1'], [2025, 3, 'T1'], [2024, 3, 'T1'], [2023, 0, 'T1'],
+    const eagles = await history.getSquadAllTimeHistory(LEAGUE, 'eagles', EVERY_FEATURE);
+    const albatross = await history.getSquadAllTimeHistory(LEAGUE, 'albatross', EVERY_FEATURE);
+    expect(eagles.years.placed.map((year) => [year.year, year.cups.length, year.championship?.standing.displayPosition])).toEqual([
+      [2026, 3, 'T1'], [2025, 3, 'T1'], [2024, 3, 'T1'],
     ]);
-    // Gone since 2024: no row in a year it never placed in, its 2024 rows kept.
-    expect(albatross.years.map((year) => [year.year, year.championship?.standing.played ?? null, year.cups.length])).toEqual([
-      [2026, null, 0], [2025, null, 0], [2024, 6, 3], [2023, null, 0],
+    // Gone since 2024: no line for a year it never placed in, its 2024 rows kept.
+    expect(albatross.years.placed.map((year) => [year.year, year.championship?.standing.played ?? null, year.cups.length])).toEqual([
+      [2024, 6, 3],
     ]);
   });
 });

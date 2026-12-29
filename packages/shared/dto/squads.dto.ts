@@ -44,7 +44,7 @@ export type SquadMembershipDto = z.infer<typeof SquadMembershipDtoSchema>;
  * squad's league (#1202), so a team page can name a commissioner owner without reading the
  * league's whole roster.
  */
-export const SquadOwnerDtoSchema = SquadMembershipDtoSchema.extend({
+const SquadOwnerDtoSchema = SquadMembershipDtoSchema.extend({
   leagueRole: z
     .enum([LeagueRole.COMMISSIONER, LeagueRole.MEMBER])
     .nullable()
@@ -91,6 +91,16 @@ export const SquadListResponseSchema = z.object({
 }).describe('Squad-list response.');
 export type SquadListResponse = z.infer<typeof SquadListResponseSchema>;
 
+const SquadSummaryDtoSchema = z.object({
+  id: z.uuid().describe('Squad identifier.'),
+  name: z.string().describe('The squad\'s current name.'),
+}).describe('One squad to pick from a list: its id and name.');
+export type SquadSummaryDto = z.infer<typeof SquadSummaryDtoSchema>;
+
+export const SquadNameListResponseSchema = z.object({
+  squads: z.array(SquadSummaryDtoSchema).describe('Every squad of the league, active and inactive, oldest first.'),
+}).describe('A league\'s squads by name.');
+
 export const SquadMembershipResponseSchema = z.object({
   membership: SquadMembershipDtoSchema,
 }).describe('Single squad-membership response.');
@@ -105,6 +115,8 @@ registerSchema('SquadOwnerDto', SquadOwnerDtoSchema);
 registerSchema('SquadDto', SquadDtoSchema);
 registerSchema('SquadResponse', SquadResponseSchema);
 registerSchema('SquadListResponse', SquadListResponseSchema);
+registerSchema('SquadSummaryDto', SquadSummaryDtoSchema);
+registerSchema('SquadNameListResponse', SquadNameListResponseSchema);
 registerSchema('SquadMembershipResponse', SquadMembershipResponseSchema);
 registerSchema('CreateSquadRequest', CreateSquadRequestSchema);
 registerSchema('UpdateSquadRequest', UpdateSquadRequestSchema);
