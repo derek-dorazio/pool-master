@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestEntryStatus, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -312,7 +312,7 @@ const RANKED_PICK_EM = { configuration: { is: { rulesConfiguration: { pickEm: { 
 export class PrismaContestRepository implements ContestRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
-  async findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]> {
+  async findLeaderboardInputVersions(contestIds: readonly string[], now: Date): Promise<ContestLeaderboardInputVersions[]> {
     if (contestIds.length === 0) return [];
     // One statement: joined, not one read per relation, so the key costs the same for every board.
     const rows = await this.prisma.contest.findMany({
@@ -321,16 +321,18 @@ export class PrismaContestRepository implements ContestRepository {
       select: {
         id: true,
         updatedAt: true,
-        _count: { select: { entries: true } },
+        // The entries a weekly board ranks: a team's first submission moves this count, a later one does not (#4179).
+        _count: { select: { entries: { where: { slots: { some: { status: ContestEntryStatus.SUBMITTED } } } } } },
         sportLeagueSeason: { select: { sportLeague: { select: { updatedAt: true } } } },
         league: { select: { squads: { where: { entries: { some: { contestId: { in: [...contestIds] } } } }, select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 } } },
         entries: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
         entryStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
         seasonSlots: {
           select: {
+            _count: { select: { entrySlots: true } },
             entrySlots: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
             entrySlotStandings: { select: { updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 1 },
-            seasonSlot: { select: { eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true, fieldVersion: true } } } } } },
+            seasonSlot: { select: { locksAt: true, eventSlot: { select: { sportEvent: { select: { id: true, resultsVersion: true, scheduleVersion: true, fieldVersion: true } } } } } },
           },
         },
       },
@@ -339,9 +341,11 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => ({
       contestId: row.id,
       contestUpdatedAt: row.updatedAt,
-      entryCount: row._count.entries,
+      submittedEntryCount: row._count.entries,
+      entrySlotCount: row.seasonSlots.reduce((total, { _count }) => total + _count.entrySlots, 0),
       latestEntryUpdatedAt: row.entries[0]?.updatedAt ?? null,
-      latestEntrySlotUpdatedAt: latest(row.seasonSlots.flatMap(({ entrySlots }) => entrySlots.map(({ updatedAt }) => updatedAt))),
+      latestEntrySlotUpdatedAt: latest(row.seasonSlots.flatMap(({ entrySlots, seasonSlot: { locksAt } }) => (
+        locksAt !== null && locksAt > now ? [] : entrySlots.map(({ updatedAt }) => updatedAt)))),
       latestTeamUpdatedAt: row.league.squads[0]?.updatedAt ?? null,
       sportLeagueUpdatedAt: row.sportLeagueSeason.sportLeague.updatedAt,
       latestStandingUpdatedAt: latest([

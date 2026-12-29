@@ -63,7 +63,7 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma, locks);
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
-  const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
+  const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma, locks);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
   const sportLeaguePages: SportLeaguePageReader = new PrismaSportLeaguePageReader(prisma);

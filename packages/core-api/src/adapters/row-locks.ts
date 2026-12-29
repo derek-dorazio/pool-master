@@ -83,7 +83,7 @@ export class RowLocks {
   }
 
   /**
-   * One entry's row (#1259). A roster pick change takes it before it reads the entry's picks, so
+   * One entry's row (#1259). A roster or game pick change takes it before it reads the entry's picks, so
    * two changes to one entry run one after the other and the second decides on what the first
    * wrote: a full roster is never overfilled, and a repeated pick of one golfer finds the first
    * instead of tripping the one-pick-per-golfer index.

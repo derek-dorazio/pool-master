@@ -108,6 +108,17 @@ export async function moveEntrySlotStatusOf(
   return (await moveSlotRows(tx, asked, move, at)).at(0) ?? null;
 }
 
+/**
+ * Records that one entry's picks for one slot changed at `at`, on its row for the slot; its status
+ * and tiebreaker do not move. A slot with no row yet is a draft no leaderboard ranks: nothing is written.
+ *
+ * Don't use beside `moveEntrySlotStatusOf` or `writeEntrySlotTiebreaker`: each writes the row, and
+ * so its time, itself.
+ */
+export async function markEntrySlotChanged(tx: EntrySlotTable, slot: Omit<EntrySlotKey, 'contestId'>, at: Date): Promise<void> {
+  await tx.contestEntrySlot.updateMany({ where: slot, data: { updatedAt: at } });
+}
+
 /** An entry's row for a slot to create, with the tiebreaker a roster contest keeps on it. */
 export interface EntrySlotCreate extends EntrySlotKey {
   tiebreakerValue?: number | null;

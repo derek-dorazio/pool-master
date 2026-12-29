@@ -60,7 +60,7 @@ import { LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
   contestEntrySlotTiebreaker,
-  type ContestEntryStatus,
+  ContestEntryStatus,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   ContestStatus,
   LeagueMembershipStatus,
@@ -555,11 +555,13 @@ export class InMemoryContestWorld {
       findLeaderboardInputVersions: async (contestIds) => contestIds.flatMap((contestId) => {
         const contest = this.contests.get(contestId);
         if (contest === undefined) return [];
-        const entryTimes = [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => entry.updatedAt.getTime());
+        const entries = [...this.entries.values()].filter((entry) => entry.contestId === contestId);
+        const entryTimes = entries.map((entry) => entry.updatedAt.getTime());
         return [{
           contestId,
           contestUpdatedAt: contest.updatedAt,
-          entryCount: entryTimes.length,
+          submittedEntryCount: entries.filter((entry) => entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length,
+          entrySlotCount: entries.reduce((total, entry) => total + entry.slots.length, 0),
           latestEntryUpdatedAt: entryTimes.length === 0 ? null : new Date(Math.max(...entryTimes)),
           // The world keeps entry slots on their entries.
           latestEntrySlotUpdatedAt: null,

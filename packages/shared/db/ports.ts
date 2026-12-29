@@ -1285,11 +1285,21 @@ export interface ContestSquadYetToEnter {
 export interface ContestLeaderboardInputVersions {
   contestId: string;
   contestUpdatedAt: Date;
-  /** How many entries it holds: a removed entry changes the board though no row's time moves. */
-  entryCount: number;
-  /** The latest `updatedAt` of the contest's entries; null while it has none. */
+  /**
+   * How many of its entries have submitted a slot: a team's first submission puts it on a weekly
+   * board, whichever week it is for, so the board is computed again at once (#4179).
+   */
+  submittedEntryCount: number;
+  /** How many slot rows its entries hold, one a covered slot each: a removed entry changes the board though no row's time moves. */
+  entrySlotCount: number;
+  /** The latest `updatedAt` of the contest's entries, which a rename moves and a pick does not (#4179); null while it has none. */
   latestEntryUpdatedAt: Date | null;
-  /** The latest `updatedAt` of its entries' slot rows (a week submitted or sent back to draft); null while none. */
+  /**
+   * The latest `updatedAt` of its entries' slot rows (its picks changed, submitted or
+   * sent back to draft), of the slots not still to lock; null while none. Picks for a slot still
+   * to lock score nothing and are not shown, so they leave a kept board as it is (#4179); its lock
+   * does not, and each board says when that is (`validUntil`).
+   */
   latestEntrySlotUpdatedAt: Date | null;
   /** The latest `updatedAt` of the standings settlement froze, by slot or for the contest; null while none. */
   latestStandingUpdatedAt: Date | null;
@@ -1387,11 +1397,11 @@ export interface ContestRepository {
   findWithDrawByIds(ids: readonly string[]): Promise<ContestWithDraw[]>;
   /**
    * What each contest's leaderboard is computed from, as versions (#3114): the contest's own
-   * `updatedAt`, its latest entry's, and each covered event with its results version
-   * (`SportEvent.resultsVersion`). One statement however many contests; a contest that is gone is
-   * left out. The leaderboard cache's key read, and nothing else.
+   * `updatedAt`, its entries, and each covered event with its results version
+   * (`SportEvent.resultsVersion`). `now` says which slots are still to lock, whose picks are left
+   * out (#4179). One statement however many contests; a contest that is gone is left out. The leaderboard cache's key read, and nothing else.
    */
-  findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]>;
+  findLeaderboardInputVersions(contestIds: readonly string[], now: Date): Promise<ContestLeaderboardInputVersions[]>;
   /**
    * The league's OPEN contests, newest first, each with its name and what decides whether it still
    * takes entries (#3978). Called by the plan usage (`ContestService.listOpenContestUsage`).

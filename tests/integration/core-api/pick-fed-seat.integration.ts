@@ -77,7 +77,7 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     const place = await seatPickBracket();
     const { fixture, entryId, semifinalId } = place;
     await getPrisma().contestEntryRoundMatchPrediction.create({ data: pickRow(place, { sportEventParticipantId: null, fedSeasonSeatId: fixture.seedSeat[4] }) });
-    const repository = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+    const repository = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     expect(await repository.findByEntryAndEvent(entryId, fixture.event.id)).toEqual([
       expect.objectContaining({ sportEventRoundMatchId: semifinalId, sportEventParticipantId: null, fedSeasonSeatId: fixture.seedSeat[4], void: null }),

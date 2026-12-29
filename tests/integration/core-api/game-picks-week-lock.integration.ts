@@ -56,7 +56,7 @@ function gate() {
 
 /** A prediction service on the real adapters whose predictions wait for `before` ahead of each write. */
 function predictionService(before: () => Promise<void> = async () => {}) {
-  const real = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+  const real = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const predictions: ContestEntryRoundMatchPredictionRepository = {
     findByEntryAndEvent: (...args) => real.findByEntryAndEvent(...args),
     findByEntriesAndEvent: (...args) => real.findByEntriesAndEvent(...args),

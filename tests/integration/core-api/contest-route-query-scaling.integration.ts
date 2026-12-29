@@ -392,7 +392,7 @@ async function seedMyWeeklyEntries({ sets, startsIn, kinds = Object.values(WEEKL
       const entry = await prisma.contestEntry.create({
         data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Mine ${set} ${kind}`, slots: await entrySlotsCreate(prisma, contest.id) },
       });
-      await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+      await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
         contestEntryId: entry.id, sportEventId: first.event.id, contestSeasonSlotId: expectDefined((await entrySlotIdsOfRow(prisma, contest.id))[0]),
         saves: [{ sportEventRoundMatchId: laterGame.id, sportEventParticipantId: picked.id, fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: null }],
         clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: new Date(Date.now() - DAY),
@@ -644,7 +644,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
     },
   });
   await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, RULES_OF[contestType])} });
-  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
   const covering = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
   const contestEntries = [];
@@ -714,7 +714,7 @@ async function seedBracketContest(entries: number) {
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.BRACKET }),
     },
   });
-  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+  const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
@@ -1619,14 +1619,14 @@ describe('game pick actions read what each one checks (#3989)', () => {
 
     expect(week).toMatchObject({ pickedCount: 2, canSubmit: true });
     expectCountsWithin(statementCounts(statements), [
-      // The entry by its address, then its lock; its picks as the screen shows them, then under the lock.
+      // The entry by its address, then its lock, then its week under the lock in one joined read; its picks as the screen shows them.
       ['DELETE contest_entry_round_match_predictions', 1],
       ['INSERT contest_entry_round_match_predictions', 1],
       ['INSERT contest_entry_slots', 1],
       ['SELECT contest_configurations', 1],
-      ['SELECT contest_entries', 2],
-      ['SELECT contest_entry_round_match_predictions', 2],
-      ['SELECT contest_entry_slots', 2],
+      ['SELECT contest_entries', 3],
+      ['SELECT contest_entry_round_match_predictions', 1],
+      ['SELECT contest_entry_slots', 1],
       ['SELECT contests', 2],
       ['SELECT league_memberships', 1],
       ['SELECT leagues', 1],
@@ -1639,7 +1639,6 @@ describe('game pick actions read what each one checks (#3989)', () => {
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT squad_memberships', 1],
       ['SELECT users', 1],
-      ['UPDATE contest_entries', 1],
     ]);
   });
 

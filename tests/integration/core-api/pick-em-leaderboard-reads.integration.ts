@@ -178,7 +178,7 @@ async function createPickEmContest(sportEventIds: string[]) {
 /** The entry's week submitted, picking the home team in every game. */
 async function submitHomePicks(entryId: string, sportEventId: string, games: readonly SportEventRoundMatchResults[], at: Date) {
   const { contestId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { contestId: true } });
-  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+  await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     contestEntryId: entryId,
     sportEventId,
     contestSeasonSlotId: await entrySlotOfEventRow(getPrisma(), contestId, sportEventId),
@@ -358,6 +358,31 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
     // The contest's own row (its league, for the access check) and the key read (one joined
     // statement): pinned however many weeks, games, entries and picks the season has.
     expect(statements).toHaveLength(2);
+  });
+
+  it('keeps the board when a team on it submits a week still to lock, and computes it again when a week under way changes, when a team submits its first week, whichever that is, and when an entry is removed (#4179)', async () => {
+    const { contest, entry, viewerId, liveWeek, nextWeek } = await midSeason();
+    const prisma = getPrisma();
+    const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const entriesRepo = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const lateSquad = await prisma.squad.create({ data: { leagueId: contest.leagueId, createdBy: viewerId, name: `Late ${randomUUID().slice(0, 8)}` } });
+    const late = await entriesRepo.create({ contestId: contest.id, squadId: lateSquad.id, nameOf: () => 'Late', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
+    if (late.status !== 'created') throw new Error(`seed: entry refused (${late.status})`);
+    /** Whether the read after `change` worked the board out again, which reads its entries, and who is on it. */
+    const after = async (change: () => Promise<unknown>) => {
+      await service.getPickEmLeaderboard(contest.id, viewerId);
+      await change();
+      const { result, statements } = await recordStatements(() => service.getPickEmLeaderboard(contest.id, viewerId));
+      return { computed: statementsOn(statements, StatementVerb.SELECT, 'contest_entry_round_match_predictions').length > 0, names: result.board.entries.map(({ name }) => name).sort() };
+    };
+
+    expect(await after(() => submitHomePicks(entry.id, nextWeek.event.id, nextWeek.games, new Date()))).toEqual({ computed: false, names: ['Pickers'] });
+    expect(await after(async () => writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+      contestEntryId: entry.id, sportEventId: liveWeek.event.id, contestSeasonSlotId: await entrySlotOfEventRow(prisma, contest.id, liveWeek.event.id),
+      saves: [], clearedMatchIds: [expectDefined(liveWeek.games[2]).id], slotStatus: null, at: new Date(),
+    }))).toEqual({ computed: true, names: ['Pickers'] });
+    expect(await after(() => submitHomePicks(late.entry.id, nextWeek.event.id, nextWeek.games, new Date()))).toEqual({ computed: true, names: ['Late', 'Pickers'] });
+    expect(await after(() => prisma.contestEntry.delete({ where: { id: late.entry.id } }))).toEqual({ computed: true, names: ['Pickers'] });
   });
 
   it('gives another API task the same ETag for the same board, so a poll carrying it is answered alike on every task', async () => {

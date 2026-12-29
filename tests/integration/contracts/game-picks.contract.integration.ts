@@ -114,7 +114,7 @@ async function postgresWorld(): Promise<PicksWorld> {
   return {
     matches: matchRepo,
     field,
-    predictions: asWriteRouteCalls(new PrismaContestEntryRoundMatchPredictionRepository(app)),
+    predictions: asWriteRouteCalls(new PrismaContestEntryRoundMatchPredictionRepository(app, rowLocksOver(app))),
     standings: asWriteRouteCalls(integrationOwners(app).contests.contestEntryStandings),
     week: async (startDate) => {
       const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(app)), {

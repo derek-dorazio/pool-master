@@ -153,7 +153,7 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('ContestRepository.findLeaderboardInputVersions', () => {
-      it('answers each named contest with its entry count and the events its slots are played in, once each, and leaves out a contest not named or gone', async () => {
+      it('answers each named contest with its entry counts and the events its slots are played in, once each, and leaves out a contest not named or gone', async () => {
         const w = world();
         const league = await w.league();
         const first = await w.event({ startDate: at(48) });
@@ -161,14 +161,15 @@ describeRepositoryContract<ContestsWorld>(
         const named = await w.contest(league, [first.id, second.id]);
         await w.contest(league, [first.id]);
 
-        const answered = await w.contests.findLeaderboardInputVersions([named, randomUUID()]);
+        const answered = await w.contests.findLeaderboardInputVersions([named, randomUUID()], new Date());
 
-        expect(answered.map(({ contestId, entryCount, latestEntryUpdatedAt, events }) => ({
+        expect(answered.map(({ contestId, submittedEntryCount, entrySlotCount, latestEntryUpdatedAt, events }) => ({
           contestId,
-          entryCount,
+          submittedEntryCount,
+          entrySlotCount,
           latestEntryUpdatedAt,
           events: events.map(({ sportEventId }) => sportEventId).sort(byText),
-        }))).toEqual([{ contestId: named, entryCount: 0, latestEntryUpdatedAt: null, events: [first.id, second.id].sort(byText) }]);
+        }))).toEqual([{ contestId: named, submittedEntryCount: 0, entrySlotCount: 0, latestEntryUpdatedAt: null, events: [first.id, second.id].sort(byText) }]);
       });
     });
 

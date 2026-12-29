@@ -19,6 +19,7 @@ import {
   type ContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestEntryDetailResponseSchema, ContestResponseSchema, GamePicksResponseSchema, MyContestEntryListResponseSchema, SelectionStateResponseSchema } from '@poolmaster/shared/dto';
+import { rowLocksOver } from '../../support/lock-code';
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { readLeaderboardCacheMaxStaleMs } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
@@ -161,7 +162,7 @@ async function seedGamePicks(state: GamePickState) {
   if (ranked !== undefined && ranked !== 'NO_POLL') await storePolls(season, ranked);
   if (submitted !== undefined) {
     for (const [index, week] of season.entries()) {
-      await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+      await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
         contestEntryId: entry.id, sportEventId: week.event.id, contestSeasonSlotId: expectDefined(slotIds[index]),
         saves: (contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games).map((game) => ({
           sportEventRoundMatchId: game.id, sportEventParticipantId: expectDefined(rowSideTeam(game, submitted.side)), fedSeasonSeatId: null, sideNumber: submitted.side, confidence: null,

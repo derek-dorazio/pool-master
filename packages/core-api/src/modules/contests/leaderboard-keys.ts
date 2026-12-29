@@ -2,9 +2,10 @@
  * The leaderboard cache's key read (#3114, epic #3089 §2): what each board is computed from, as
  * versions, in one statement however many boards (`ContestRepository.findLeaderboardInputVersions`).
  *
- * - **Structural** (a prior board is wrong): the contest's own row, its entries (how many, and the
- *   latest change to one or to a week it submitted), the latest change to a team entered in it (a
- *   board shows each entry's team name, #3910), the set of events its slots are played in, and
+ * - **Structural** (a prior board is wrong): the contest's own row, its entries (how many there
+ *   are and have submitted, the latest rename, and the latest change to a slot that is not still to
+ *   lock: picks for a later week score nothing yet, so they leave the board kept, #4179), the
+ *   latest change to a team entered in it (a board shows each entry's team name, #3910), the set of events its slots are played in, and
  *   the sum of their schedule versions: a kickoff, start or lock that moved can move when the board
  *   reveals picks, which its `validUntil` was worked out from. A change to the set is structural,
  *   so a sum of versions over another set is never compared. A participant's new name moves the
@@ -26,12 +27,13 @@
  */
 import type { ContestLeaderboardInputVersions, ContestRepository } from '@poolmaster/shared/db';
 import { createHash } from 'node:crypto';
+import type { Clock } from '../../core/clock';
 import type { BoardSubject, LeaderboardKey } from './leaderboard-cache';
 
 /** The key of each subject's board, read for all of them at once. A contest that is gone gets none. */
-export function leaderboardKeysOf(contests: Pick<ContestRepository, 'findLeaderboardInputVersions'>) {
+export function leaderboardKeysOf(contests: Pick<ContestRepository, 'findLeaderboardInputVersions'>, now: Clock) {
   return async <Subject extends BoardSubject>(subjects: readonly Subject[]): Promise<Map<Subject, LeaderboardKey>> => {
-    const versions = new Map((await contests.findLeaderboardInputVersions([...new Set(subjects.map((subject) => subject.contestId))]))
+    const versions = new Map((await contests.findLeaderboardInputVersions([...new Set(subjects.map((subject) => subject.contestId))], now()))
       .map((row) => [row.contestId, row]));
     return new Map(subjects.flatMap((subject) => {
       const row = versions.get(subject.contestId);
@@ -45,7 +47,8 @@ export function keyOf(row: ContestLeaderboardInputVersions): LeaderboardKey {
   const eventIds = row.events.map((event) => event.sportEventId).sort();
   const structural = JSON.stringify([
     timeOf(row.contestUpdatedAt),
-    row.entryCount,
+    row.submittedEntryCount,
+    row.entrySlotCount,
     timeOf(row.latestEntryUpdatedAt),
     timeOf(row.latestEntrySlotUpdatedAt),
     timeOf(row.latestTeamUpdatedAt),

@@ -13,6 +13,7 @@ import {
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
   moveEntrySlotStatus,
+  markEntrySlotChanged,
   moveEntrySlotStatusOf,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
@@ -46,7 +47,7 @@ function repos() {
   return {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    predictions: new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()),
+    predictions: new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   };
 }
 
@@ -203,7 +204,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { entry: oneGameEntry } = await createPickEmEntry([event.id]);
     const { entry: fullSlateEntry } = await createPickEmEntry([event.id]);
-    const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+    const predictions = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const saveOn = (contestEntryId: string, matchNumbers: readonly number[], at: Date) => writePicks(predictions, {
       contestEntryId,
       sportEventId: event.id,
@@ -243,7 +244,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
 
   it.each([
     ['that all write the entry\'s row for the week', [true, true, true, true, true]],
-    ['that all leave the entry\'s row for the week as it is', [false, false, false, false, false]],
+    ['that all leave the entry\'s status for the week as it is', [false, false, false, false, false]],
     ['of both kinds', [true, false, true, false, true]],
   ] as const)('runs overlapping saves to one entry\'s same games %s one after the other, each succeeding and one save\'s picks standing (#1254)', async (_, writesRow) => {
     const { event, game } = await createWeek('Week 1', AT);
@@ -1111,6 +1112,21 @@ describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSl
 
     expect((await rowsOf(entry.id)).map((row) => row.status)).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED]);
     expect(await rowsOf(other.id)).toEqual(otherBefore);
+  });
+
+  it('[leaves-others] markEntrySlotChanged moves the change time of the entry\'s row for the slot asked of, not its status, leaving its row for another slot and another entry\'s row as they were (#4179)', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', LATER);
+    const { entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
+    await createPickEmEntry([week1.event.id]);
+    const rows = () => getPrisma().contestEntrySlot.findMany({ orderBy: { id: 'asc' } });
+    const before = await rows();
+    const marked = { contestEntryId: entry.id, contestSeasonSlotId: slotOf(week1.event.id) };
+
+    await getPrisma().$transaction((tx) => markEntrySlotChanged(tx, marked, AT));
+
+    expect(before).toHaveLength(3);
+    expect(await rows()).toEqual(before.map((row) => (row.contestEntryId === marked.contestEntryId && row.contestSeasonSlotId === marked.contestSeasonSlotId ? { ...row, updatedAt: AT } : row)));
   });
 
   it('writes the row of an entry that has none for the slot before a move from the initial status, and moves it', async () => {

@@ -278,7 +278,7 @@ describe('a board\'s key when an event comes to hold a covered slot (#2971)', ()
     await getPrisma().contest.update({ where: { id: fixture.contestId }, data: { contestType } });
     const seasonSlotId = await coverSlotNoEventHolds(fixture);
     const eventsOf = async () => {
-      const [versions] = await integrationAdapters().contests.findLeaderboardInputVersions([fixture.contestId]);
+      const [versions] = await integrationAdapters().contests.findLeaderboardInputVersions([fixture.contestId], new Date());
       return sorted(expectDefined(versions).events.map(({ sportEventId }) => [sportEventId]));
     };
 

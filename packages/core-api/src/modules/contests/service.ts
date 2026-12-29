@@ -382,7 +382,7 @@ export class ContestService {
     this.now = deps.now;
     this.leaderboards = new LeaderboardCache({
       store: deps.leaderboardStore,
-      readKeys: leaderboardKeysOf(deps.contests),
+      readKeys: leaderboardKeysOf(deps.contests, deps.now),
       // Boards one getMany computes share reads batched across them (#1315), as a cup's projection does; a get reads its own.
       compute: (subject, batch) => (batch ?? this).computeBoardOf(subject),
       newBatch: () => new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now }),

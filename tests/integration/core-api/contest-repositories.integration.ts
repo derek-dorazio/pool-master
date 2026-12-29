@@ -1863,7 +1863,7 @@ describe('ContestRepository.findLeaderboardInputVersions — the teams in its ke
     await prisma.squad.update({ where: { id: entered.id }, data: { updatedAt: enteredAt } });
     await prisma.squad.update({ where: { id: idle.id }, data: { updatedAt: new Date('2026-06-07T21:00:00.000Z') } });
 
-    const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id]);
+    const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id], new Date());
 
     expect(versions.latestTeamUpdatedAt).toEqual(enteredAt);
   });
@@ -1886,7 +1886,7 @@ describe('ContestRepository.findLeaderboardInputVersions — the teams in its ke
       await prisma.squad.update({ where: { id: squadId }, data: { updatedAt } });
     }
 
-    const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id]);
+    const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id], new Date());
 
     expect([versions.latestEntryUpdatedAt, versions.latestTeamUpdatedAt]).toEqual([later, later]);
   });
@@ -1909,11 +1909,32 @@ describe('ContestRepository.findLeaderboardInputVersions — the teams in its ke
       await prisma.contestEntrySlotStanding.create({ data: { ...settled, id: slotStandingIds[index], contestId: slots.id, contestEntryId: slotsEntry.id, contestSeasonSlotId: slotId, updatedAt } });
     }
 
-    const versions = await repos().contests.findLeaderboardInputVersions([totals.id, slots.id]);
+    const versions = await repos().contests.findLeaderboardInputVersions([totals.id, slots.id], new Date());
     const of = (contestId: string) => expectDefined(versions.find((each) => each.contestId === contestId));
 
     expect(of(totals.id).latestStandingUpdatedAt).toEqual(later);
     expect([of(slots.id).latestEntrySlotUpdatedAt, of(slots.id).latestStandingUpdatedAt]).toEqual([later, later]);
+  });
+});
+
+describe('ContestRepository.findLeaderboardInputVersions — the entry slots in its key (#4179)', () => {
+  it('leaves out a slot row changed for a slot still to lock and reads it from the lock on, while the entry counts as submitted and holds its row throughout', async () => {
+    const prisma = getPrisma();
+    const { league, squads: [squad], event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Slot key');
+    const contestSeasonSlotId = await standingSlotOfEventRow(prisma, contest.id, event.id);
+    const changedAt = new Date('2026-06-01T20:00:00.000Z');
+    const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Keyed' } });
+    await prisma.contestEntrySlot.create({ data: { contestId: contest.id, contestEntryId: entry.id, contestSeasonSlotId, status: 'SUBMITTED', updatedAt: changedAt } });
+    const { seasonSlot } = await prisma.contestSeasonSlot.findUniqueOrThrow({ where: { id: contestSeasonSlotId }, select: { seasonSlot: { select: { locksAt: true } } } });
+    const lock = expectDefined(seasonSlot.locksAt ?? undefined);
+    const keyedAt = async (now: Date) => {
+      const [versions] = await repos().contests.findLeaderboardInputVersions([contest.id], now);
+      return [versions.submittedEntryCount, versions.entrySlotCount, versions.latestEntrySlotUpdatedAt];
+    };
+
+    expect(await keyedAt(new Date(lock.getTime() - 1))).toEqual([1, 1, null]);
+    expect(await keyedAt(lock)).toEqual([1, 1, changedAt]);
   });
 });
 

@@ -20,8 +20,9 @@ import {
   type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
-import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
+import { markEntrySlotChanged, moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
 import type { RepositoryClient } from '../core/repository-client';
+import type { RowLocks } from './row-locks';
 
 type PredictionRow = Awaited<ReturnType<RepositoryClient['contestEntryRoundMatchPrediction']['findMany']>>[number];
 
@@ -126,7 +127,7 @@ function settledGroupUpdate(
 
 /** A prediction contest entry's game picks (#716). */
 export class PrismaContestEntryRoundMatchPredictionRepository implements ContestEntryRoundMatchPredictionRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
 
   async findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]> {
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
@@ -254,16 +255,16 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
 
   async save({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
     return this.prisma.$transaction(async (tx) => {
-      // Touching the entry first takes its row lock, and the week is read under it, so two
-      // changes to one entry's picks run one after the other and each judges the week the other
-      // left (#1268). Otherwise both could delete a game's pick before either inserts, hitting
+      // The entry's row lock comes first and the week is read under it, so two changes to one
+      // entry's picks run one after the other and each judges the week the other left (#1268). Otherwise both could delete a game's pick before either inserts, hitting
       // the (entry, game) unique index (#1254), or a submit could pass picks a clear was removing.
       // A survivor week also reads the entry's other weeks under the lock (#1326): its slots and
-      // its picks on the season's events, in the same read.
+      // its picks on the season's events, in the same read, one joined statement.
       const seasonEventIds = seasonSportEventIds === undefined ? null : [...new Set([sportEventId, ...seasonSportEventIds])];
-      const locked = await tx.contestEntry.update({
+      await this.locks.contestEntry(contestEntryId);
+      const locked = await tx.contestEntry.findUniqueOrThrow({
+        relationLoadStrategy: 'join',
         where: { id: contestEntryId },
-        data: { updatedAt: at },
         select: {
           contestId: true,
           slots: { ...(seasonEventIds === null && { where: { contestSeasonSlotId } }), select: WEEK_SLOT },
@@ -332,6 +333,10 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
         const moved = await moveEntrySlotStatusOf(tx, { contestEntryId, contestId: locked.contestId, contestSeasonSlotId }, slotStatus, at);
         if (moved === null) throw new Error(`Entry ${contestEntryId} is not in a status its move to ${slotStatus.to} starts from.`);
         slot = { ...slot, contestSeasonSlotId, status: moved.status, submittedAt: moved.submittedAt ?? undefined };
+      } else if (tiebreakerValue === undefined) {
+        // Picks alone changed: the slot's row says when, which a kept leaderboard reads for a slot
+        // that has locked (#4179). A move or a tiebreaker has already written the row.
+        await markEntrySlotChanged(tx, { contestEntryId, contestSeasonSlotId }, at);
       }
       await insertBackgroundJobs(tx, jobs);
       return {

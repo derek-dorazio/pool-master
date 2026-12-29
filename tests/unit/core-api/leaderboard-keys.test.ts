@@ -9,7 +9,8 @@ function versions(overrides: Partial<ContestLeaderboardInputVersions> = {}): Con
   return {
     contestId: 'contest-1',
     contestUpdatedAt: new Date('2026-12-20T12:00:00.000Z'),
-    entryCount: 3,
+    submittedEntryCount: 3,
+    entrySlotCount: 6,
     latestEntryUpdatedAt: new Date('2026-12-20T13:00:00.000Z'),
     latestEntrySlotUpdatedAt: new Date('2026-12-20T14:00:00.000Z'),
     latestStandingUpdatedAt: null,
@@ -37,12 +38,13 @@ describe('keyOf', () => {
     }
   });
 
-  it('moves the structural part when the contest, its entries, a submitted week, an event\'s schedule or the set of its events changes', () => {
+  it('moves the structural part when the contest, its entries, how many have submitted, a submitted week, an event\'s schedule or the set of its events changes', () => {
     const before = keyOf(versions());
 
     for (const after of [
       keyOf(versions({ contestUpdatedAt: new Date('2026-12-20T12:00:01.000Z') })),
-      keyOf(versions({ entryCount: 2 })),
+      keyOf(versions({ submittedEntryCount: 4 })),
+      keyOf(versions({ entrySlotCount: 4 })),
       keyOf(versions({ latestEntryUpdatedAt: new Date('2026-12-20T13:00:01.000Z') })),
       keyOf(versions({ latestEntrySlotUpdatedAt: null })),
       // A kickoff, start or lock moved: the board's reveal moment may have moved with it.
@@ -71,7 +73,7 @@ describe('keyOf', () => {
   });
 
   it('keys a contest with no entries, no submitted week and no events', () => {
-    const empty = keyOf(versions({ entryCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null, latestTeamUpdatedAt: null, events: [] }));
+    const empty = keyOf(versions({ submittedEntryCount: 0, entrySlotCount: 0, latestEntryUpdatedAt: null, latestEntrySlotUpdatedAt: null, latestTeamUpdatedAt: null, events: [] }));
 
     expect(empty.results).toBe(JSON.stringify([0, null]));
     expect(empty.structural).not.toBe(keyOf(versions()).structural);
@@ -79,21 +81,22 @@ describe('keyOf', () => {
 });
 
 describe('leaderboardKeysOf', () => {
-  it('reads every subject\'s contest once, in one call, and gives a contest that is gone no key', async () => {
-    const reads: string[][] = [];
+  it('reads every subject\'s contest once, in one call as of its clock, and gives a contest that is gone no key', async () => {
+    const reads: { contestIds: string[]; now: Date }[] = [];
+    const now = new Date('2026-12-20T16:00:00.000Z');
     const keysOf = leaderboardKeysOf({
-      findLeaderboardInputVersions: async (contestIds) => {
-        reads.push([...contestIds]);
+      findLeaderboardInputVersions: async (contestIds, at) => {
+        reads.push({ contestIds: [...contestIds], now: at });
         return [versions()];
       },
-    });
+    }, () => now);
     const overall = { contestId: 'contest-1', kind: LeaderboardKind.PICK_EM, shownSlot: null };
     const week = { contestId: 'contest-1', kind: LeaderboardKind.PICK_EM, shownSlot: 'slot-1' };
     const gone = { contestId: 'contest-gone', kind: LeaderboardKind.ROSTER, shownSlot: null };
 
     const keys = await keysOf([overall, week, gone]);
 
-    expect(reads).toEqual([['contest-1', 'contest-gone']]);
+    expect(reads).toEqual([{ contestIds: ['contest-1', 'contest-gone'], now }]);
     expect([...keys.keys()]).toEqual([overall, week]);
     expect(keys.get(overall)).toEqual(keyOf(versions()));
     expect(keys.get(week)).toEqual(keyOf(versions()));
