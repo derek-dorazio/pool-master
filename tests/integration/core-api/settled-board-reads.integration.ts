@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
+  ContestEntryStatus, ContestStatus, ContestType, LeaderboardKind, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
 } from '@poolmaster/shared/domain';
 import { GamePicksResponseSchema } from '@poolmaster/shared/dto';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -160,10 +160,11 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
       return { entries, weeks: withoutStatus(weeks) };
     }, event.id, expectDefined(week2.games.at(-1)));
 
-    expect(board.weeks.map((week) => [week.settled, week.gameCount])).toEqual([[true, 2], [true, 2]]);
-    expect(board.entries.map((entry) => [entry.entryName, entry.position, entry.totalPoints, entry.weeks.map((week) => week.points)])).toEqual([
-      ['Entry 1', 1, 4, [2, 2]],
-      ['Entry 2', 2, 3, [2, 1]],
+    expect(board.weeks.map((week) => week.started)).toEqual([true, true]);
+    const right = (correctPickCount: number) => ({ kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: null });
+    expect(board.entries.map((entry) => [entry.name, entry.position, entry.totalText, entry.standing])).toEqual([
+      ['Entry 1', 1, '4', right(4)],
+      ['Entry 2', 2, '3', right(3)],
     ]);
   });
 
@@ -191,9 +192,9 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
     expect(corrected).toEqual(settled);
     const week1SlotNamed = statementsNamingScores(statements).filter((statement) => statement.params.includes(week1SlotId));
     expect(week1SlotNamed).toEqual([]);
-    expect(corrected.entries.map((entry) => [entry.entryName, entry.weeksSurvived, entry.weeks[0]?.outcome])).toEqual([
-      ['Entry 1', 1, SurvivorWeekOutcome.SURVIVED],
-      ['Entry 2', 0, SurvivorWeekOutcome.ELIMINATED],
+    expect(corrected.entries.map((entry) => [entry.name, entry.totalText, entry.standing])).toEqual([
+      ['Entry 1', '1', expect.objectContaining({ alive: true, eliminatedInSlotId: null })],
+      ['Entry 2', '0', expect.objectContaining({ alive: false, eliminatedInSlotId: expectDefined(contest.coveredSlots[0]).contestSeasonSlotId })],
     ]);
   });
 
@@ -304,7 +305,7 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
       return { ...opened, tiebreakerValue: picks.tiebreakerValue, picks: picks.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome, pick.points]) };
     }, event.id, expectDefined(week2.games.at(-1)));
 
-    expect([row.position, row.tied, row.displayPosition, row.totalText, row.standing]).toEqual([2, false, '2', '3', { kind: 'PICK_EM', correctPickCount: 3 }]);
+    expect([row.position, row.tied, row.displayPosition, row.totalText, row.standing]).toEqual([2, false, '2', '3', { kind: 'PICK_EM', correctPickCount: 3, winningInPlayPickCount: null }]);
     expect(row.slotResult).toEqual({ displayPosition: '2', totalText: '1' });
     expect(row.picks).toEqual(week2.games.map((game, index) => [game.id, index === 0 ? 'CORRECT' : 'BUSTED', index === 0 ? 1 : 0]));
     expect(row.tiebreakerValue).toBe(37);
@@ -324,7 +325,7 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
     await settle([week1SlotId]);
 
     const out = await openedRow(2, 1);
-    expect([out.totalText, out.standing, out.slotResult]).toEqual(['0', { kind: 'SURVIVOR', alive: false }, null]);
+    expect([out.totalText, out.standing, out.slotResult]).toEqual(['0', { kind: 'SURVIVOR', alive: false, eliminatedInSlotId: expectDefined(contest.coveredSlots[0]).contestSeasonSlotId, livesLeft: 0, currentWeekPick: null }, null]);
     if (out.picks.kind !== 'SURVIVOR') throw new Error('expected a survivor week');
     expect([out.picks.outcome, out.picks.pick?.game?.status, out.picks.pick?.game?.teamScore]).toEqual([SurvivorWeekOutcome.ELIMINATED, 'COMPLETED', null]);
     // The next week's pick is another team's until its game has kicked off.

@@ -76,7 +76,6 @@ export type {
   ContestEntrySeasonPrediction,
   SettledPicksWrite,
   GamePickVoid,
-  MissedPick,
   VoidedGamePick,
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRoundMatchPredictionSidedWrite,

@@ -47,7 +47,6 @@ import { ContestEntryStatus, ContestStatus, ContestType, LeaderboardKind, Scorin
 import {
   GamePicksResponseSchema,
   SportEventBracketResponseSchema,
-  SurvivorLeaderboardResponseSchema,
   type ContestDetailDto,
   type GamePicksResponse,
   type SportEventRoundMatchDto,
@@ -55,7 +54,7 @@ import {
 import { loadedOffsetOf, WEEK_MS, type PlayStep } from '@poolmaster/test-data-documents';
 import { PrismaClient } from '@prisma/client';
 import { expectDefined } from '../support/expect-defined';
-import { bracketLeaderboardSchema } from '../support/registered-schema';
+import { bracketLeaderboardSchema, survivorLeaderboardSchema } from '../support/registered-schema';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { scoreOfText } from '../support/score-text';
 import { type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
@@ -460,13 +459,13 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
           roundToPick: () => (rivalPicked ? nextRound : firstRound),
           expectBoard: async () => {
           // --- The survivor board --------------------------------------------------------------------
-          const survivorBoard = expectMatchesSchema(SurvivorLeaderboardResponseSchema, await must(getSurvivorLeaderboard({ client: southRival.client, path: { contestId: survivor.id } }), 'Read the survivor board'));
+          const survivorBoard = expectMatchesSchema(survivorLeaderboardSchema, await must(getSurvivorLeaderboard({ client: southRival.client, path: { contestId: survivor.id } }), 'Read the survivor board'));
           const weeksPlayed = rounds - firstRound + 1;
           expect(survivorBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(coveredSlots.map((slot) => slot.contestSeasonSlotId));
           expect(coveredSlots).toHaveLength(weeksPlayed);
-          expect(survivorBoard.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived])).toEqual([
-            [survivors.perfect.entryId, true, null, weeksPlayed],
-            [survivors.rival.entryId, false, survivorBoard.weeks.at(0)?.contestSeasonSlotId, 0],
+          expect(survivorBoard.entries.map((entry) => [entry.id, entry.totalText, entry.standing])).toEqual([
+            [survivors.perfect.entryId, String(weeksPlayed), expect.objectContaining({ alive: true, eliminatedInSlotId: null })],
+            [survivors.rival.entryId, '0', expect.objectContaining({ alive: false, eliminatedInSlotId: survivorBoard.weeks.at(0)?.contestSeasonSlotId })],
           ]);
           await expectSettled(survivor.id, southRival.client, [[survivors.perfect.entryId, weeksPlayed], [survivors.rival.entryId, 0]]);
           },

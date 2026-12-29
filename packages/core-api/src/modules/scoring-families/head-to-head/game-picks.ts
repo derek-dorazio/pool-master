@@ -27,6 +27,7 @@ import {
   MatchStatus,
   matchScoreOf,
   matchSpread,
+  leadingParticipantId,
   opposingSideOf,
   winnerParticipantId,
   GamePickBasis,
@@ -99,13 +100,20 @@ export interface GamePickScoring {
 }
 
 /**
- * The team a completed game's result says covered its spread (#720); null for a push, and for a
- * game without both scores and a spread to measure them by. The winner of a game ended early (#825).
+ * The team a completed game's result says covered its spread (#720): the winner of a game ended
+ * early (#825), else by its scores (`coveringTeamOf`); null for a push.
  * Its one caller asks only of a completed game.
  */
 function coverOf(game: SportEventRoundMatchResults): string | null {
   const winner = winnerParticipantId(game);
-  if (game.ending !== MatchEnding.PLAYED && winner !== null) return winner;
+  return game.ending !== MatchEnding.PLAYED && winner !== null ? winner : coveringTeamOf(game);
+}
+
+/**
+ * The team a game's scores put over its spread (#720), final or as they stand; null for a push, and
+ * for a game without both scores and a spread to measure them by.
+ */
+function coveringTeamOf(game: SportEventRoundMatchResults): string | null {
   const spread = matchSpread(game);
   const spreadSide = game.sides.find((side) => side.spread !== null);
   if (spread === null || spreadSide === undefined) return null;
@@ -116,6 +124,17 @@ function coverOf(game: SportEventRoundMatchResults): string | null {
   const margin = score + spread - otherScore;
   if (margin === 0) return null;
   return margin > 0 ? spreadSide.sportEventParticipantId : otherSide.sportEventParticipantId;
+}
+
+/**
+ * Whether a pick would come true if its game ended now (#4097): its team is ahead, or covering in a
+ * pool against the spread, by the scores that would decide it. Only a game being played is winning;
+ * a level game and a push are not.
+ */
+export function isPickWinningNow(game: SportEventRoundMatchResults, pick: Pick<TeamPick<GamePick>, 'sportEventParticipantId'>, { pickBasis }: Pick<GamePickScoring, 'pickBasis'>): boolean {
+  if (game.status !== MatchStatus.IN_PROGRESS) return false;
+  const ahead = pickBasis === GamePickBasis.AGAINST_THE_SPREAD ? coveringTeamOf(game) : leadingParticipantId(game);
+  return ahead === pick.sportEventParticipantId;
 }
 
 /** The completed game with its result, which a pool against the spread is scored by. */

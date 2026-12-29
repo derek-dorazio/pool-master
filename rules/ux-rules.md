@@ -476,13 +476,14 @@ administration area (root admin included), reusing the same shared components.
    ones outside the count struck through and in italics. A team-picks board's Status
    is a chip, "In" or "Out · <round>" with the round's full name; Wins is a `DetailsPeek` on every
    game played and, for a team still in, its next one; the Upset column shows only
-   when the contest has the bonus on, as "+3". Rows open and close with the shared `ExpandableRow`. **On a lineup's or a
-   bracket's leaderboard every row starts closed, the viewer's own too, and opening one makes
-   the one read of that entry's picks** (#4097): the list carries each entry's place and total
-   alone, so no control opens every row, and a contest of several events leads an opened row
-   with the entry's place and total in the event shown. In the entry list and a weekly pool's
-   leaderboard the viewer's own start open, and "Show all details" / "Hide all details" above the
-   list opens or closes every row that has details. The old `/leaderboard`
+   when the contest has the bonus on, as "+3". Rows open and close with the shared `ExpandableRow`. **On every
+   leaderboard each row starts closed, the viewer's own too, and opening one makes the one read
+   of that entry's picks** (#4097): the list carries each entry's place and total, a pick'em's
+   picks right and a survivor's status and shown pick, so no control opens every row. A contest
+   of several events leads an opened row with the entry's place and total in the event shown,
+   and a pick'em's or survivor's opens on the week shown, the latest under way until the viewer
+   turns to an earlier one. In the entry list the viewer's own start open, and "Show all details" /
+   "Hide all details" above the list opens or closes every row that has details. The old `/leaderboard`
    address redirects to it. **Buttons never land on the contest page**: Make
    your picks, Create another entry (the header's action while more entries are
    allowed, a full-contest notice in its place otherwise), Edit picks and ✎ open

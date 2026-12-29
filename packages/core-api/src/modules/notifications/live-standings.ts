@@ -657,8 +657,8 @@ export class LiveStandings {
     picksUrl: string,
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
-    const leaderboard = await this.deps.leaderboards.survivorLeaderboardOf(contest);
     const shownWeekNames = new Map(shownWeeks.map((week) => [week.slot.contestSeasonSlotId, week.name]));
+    const leaderboard = await this.deps.leaderboards.survivorLeaderboardOf(contest, new Set(shownWeekNames.keys()));
     const lastShownWeekId = shownWeeks.at(-1)?.slot.contestSeasonSlotId;
     const boardWeek = leaderboard.weeks.find((week) => week.contestSeasonSlotId === lastShownWeekId);
     const outInShownWeek = new Map<string, Omit<StandingsElimination, 'entryUrl'>>();

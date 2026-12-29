@@ -11,6 +11,7 @@ import {
   type ContestEntryStandingQuery,
   type ContestLeaderboardQuery,
   type PredictionLeaderboardQuery,
+  type WeeklyLeaderboardQuery,
   type MyContestEntryListResponse,
   type LeaguePlanUsageResponse,
 } from '@poolmaster/shared/dto';
@@ -26,8 +27,6 @@ import {
 } from '../../mappers/contests.mapper';
 import { sendLeaderboard } from './leaderboard-etag';
 import { toBoardReadResponse } from '../../mappers/contest-board.mapper';
-import { toPickEmLeaderboardReadResponse } from '../../mappers/pick-em-leaderboard.mapper';
-import { toSurvivorLeaderboardReadResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendError, sendValidationIssues } from '../../core/error-handler';
 import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
@@ -295,7 +294,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
   }
 
   async function getPickEmLeaderboard(
-    request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
+    request: FastifyRequest<{ Params: { contestId: string }; Querystring: WeeklyLeaderboardQuery }>,
     reply: FastifyReply,
   ) {
     const logger = createRequestContextLogger(request);
@@ -303,7 +302,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     logger.debug({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route start');
     let leaderboard: Awaited<ReturnType<typeof contestService.getPickEmLeaderboard>>;
     try {
-      leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
+      leaderboard = await contestService.getPickEmLeaderboard(request.params.contestId, userId, { mine: request.query.mine, search: request.query.search });
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route missing contest');
@@ -316,12 +315,12 @@ export function createContestHandlers(contestService: ContestService, entryRemin
       logger.error({ contestId: request.params.contestId, userId, err }, 'pick\'em leaderboard route failed');
       throw err;
     }
-    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'pick\'em leaderboard route completed');
-    return sendLeaderboard(request, reply, leaderboard, toPickEmLeaderboardReadResponse);
+    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'pick\'em leaderboard route completed');
+    return sendLeaderboard(request, reply, leaderboard, toBoardReadResponse);
   }
 
   async function getSurvivorLeaderboard(
-    request: FastifyRequest<{ Params: { contestId: string }; Querystring: PredictionLeaderboardQuery }>,
+    request: FastifyRequest<{ Params: { contestId: string }; Querystring: WeeklyLeaderboardQuery }>,
     reply: FastifyReply,
   ) {
     const logger = createRequestContextLogger(request);
@@ -329,7 +328,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     logger.debug({ contestId: request.params.contestId, userId }, 'survivor leaderboard route start');
     let leaderboard: Awaited<ReturnType<typeof contestService.getSurvivorLeaderboard>>;
     try {
-      leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine });
+      leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine, search: request.query.search });
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'survivor leaderboard route missing contest');
@@ -342,8 +341,8 @@ export function createContestHandlers(contestService: ContestService, entryRemin
       logger.error({ contestId: request.params.contestId, userId, err }, 'survivor leaderboard route failed');
       throw err;
     }
-    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length, weekCount: leaderboard.board.weeks.length }, 'survivor leaderboard route completed');
-    return sendLeaderboard(request, reply, leaderboard, toSurvivorLeaderboardReadResponse);
+    logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'survivor leaderboard route completed');
+    return sendLeaderboard(request, reply, leaderboard, toBoardReadResponse);
   }
 
   async function createMyEntry(

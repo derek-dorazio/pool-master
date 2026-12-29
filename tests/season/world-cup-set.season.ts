@@ -28,7 +28,7 @@
  * to be submitted again, and each team scores as the sweepstake's does in every event it plays,
  * every team counting in each event and the events summed.
  */
-import { getContest, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSelectionState, getSurvivorLeaderboard, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSelectionState, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
 import { ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
@@ -38,6 +38,7 @@ import { SeasonRun } from './run';
 import { expectDefined } from '../support/expect-defined';
 import { scoreOfText } from '../support/score-text';
 import { openedLineupBoard } from '../support/opened-lineups';
+import { openedPickEmBoard, openedSurvivorBoard } from '../support/opened-weekly-boards';
 
 const SET = 'soccer-2026-fifa-world-cup/world-cup';
 const MATCHDAY_ONE = 'fifa-world-cup-2026-matchday-1';
@@ -244,7 +245,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
 
   expect((await must(getContest({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
   const board = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em leaderboard');
-  expect(board.entries.map((entry) => entry.totalPoints)).toEqual([MATCHDAY_ONE_WON_BY_SIDE_ONE]);
+  expect(board.entries.map((entry) => entry.totalText)).toEqual([String(MATCHDAY_ONE_WON_BY_SIDE_ONE)]);
 
   // --- The knockout was played too, so the sweepstake settles ---------------------------------------
   expect((await must(getEvent({ client: a, path: { eventId: knockoutId } }), 'Read the knockout')).event.status).toBe('COMPLETED');
@@ -341,20 +342,20 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const outAt = won.includes(false) ? won.indexOf(false) : PICKED_WEEKS;
   const expectedRun = survivorWeeks.map((_, index) => (index < outAt ? S : index === outAt ? E : null));
   expect((await must(getContest({ client: member.client, path: { contestId: survivor.id } }), 'Read the survivor')).contest.status).toBe(ContestStatus.COMPLETED);
-  const survivorBoard = await must(getSurvivorLeaderboard({ client: member.client, path: { contestId: survivor.id } }), 'Read the survivor board');
+  const survivorBoard = await openedSurvivorBoard(member.client, survivor.id);
   expect(survivorBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(survivorWeeks.map((week) => week.contestSeasonSlotId));
-  const runOf = (entryId: string) => survivorBoard.entries.find((entry) => entry.entryId === entryId);
+  const runOf = (entryId: string) => survivorBoard.entries.find((entry) => entry.id === entryId);
   expect(runOf(memberSurvivor)?.weeks.map((week) => week.outcome)).toEqual(expectedRun);
-  expect([runOf(memberSurvivor)?.alive, runOf(memberSurvivor)?.weeksSurvived]).toEqual([false, outAt]);
+  expect([runOf(memberSurvivor)?.alive, runOf(memberSurvivor)?.totalText]).toEqual([false, String(outAt)]);
   expect(runOf(commissionerSurvivor)?.alive).toBe(false);
   expect(runOf(commissionerSurvivor)?.weeks.slice(2).every((week) => week.outcome === null)).toBe(true);
   // The member's pick'em: a point for each game side 1 won in the four weeks it picked, nothing after.
   const pickedWeekSlots = new Set(pickEmWeeks.slice(0, PICKED_WEEKS).map((week) => week.seasonSlotId));
   const sideOneWins = playedMatches.filter((match) => pickedWeekSlots.has(match.slot.seasonSlotId) && winnerOf.get(match.id)?.sideNumber === 1).length;
   expect((await must(getContest({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
-  const fullPickEmBoard = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em board');
-  expect(fullPickEmBoard.weeks.map((week) => week.settled)).toEqual(pickEmWeeks.map(() => true));
-  expect(fullPickEmBoard.entries.map((entry) => [entry.totalPoints, entry.weeks.map((week) => week.submitted)])).toEqual([[sideOneWins, pickEmWeeks.map((_, index) => index < PICKED_WEEKS)]]);
+  const fullPickEmBoard = await openedPickEmBoard(member.client, pickEmAll.id);
+  expect(fullPickEmBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(pickEmWeeks.map((week) => week.contestSeasonSlotId));
+  expect(fullPickEmBoard.entries.map((entry) => [entry.totalText, entry.weeks.map((week) => week.slotResult !== null)])).toEqual([[String(sideOneWins), pickEmWeeks.map((_, index) => index < PICKED_WEEKS)]]);
 
   // --- The knockout's tiered and budget contests: each entry's total is its counted picks' knockout points --
   for (const contest of knockoutRosters) {

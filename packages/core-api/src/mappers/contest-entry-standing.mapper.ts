@@ -16,6 +16,7 @@ import type {
 import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
 import type { LineupPickScore } from '../modules/contests/board-detail';
+import type { SurvivorLeaderboardEntryWeekRow } from './survivor-leaderboard.mapper';
 import type { PickEmBoardGameRow } from './pick-em-leaderboard.mapper';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 import { currentRoundNumberOf, raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
@@ -170,6 +171,12 @@ function toPickEmBoardGame(game: PickEmBoardGameRow): PickEmBoardGameDto {
 /** One pick'em pick with its game. */
 export function toPickEmStandingPick(pick: { sportEventParticipantId: string; confidence: number | null; outcome: PickOutcome; points: number | null }, game: PickEmBoardGameRow): PickEmPicks['picks'][number] {
   return { game: toPickEmBoardGame(game), sportEventParticipantId: pick.sportEventParticipantId, confidence: pick.confidence, outcome: pick.outcome, points: pick.points };
+}
+
+/** A survivor pick of a week that has not settled, as its board holds it: no team until its game has kicked off. */
+export function toLiveSurvivorPick({ team, teamShortName, game }: Pick<SurvivorLeaderboardEntryWeekRow, 'team' | 'teamShortName' | 'game'>): SurvivorPicks['pick'] {
+  if (team === null) return null;
+  return { team, teamShortName, game: game === null ? null : { ...game, scheduledDate: game.scheduledDate?.toISOString() ?? null } };
 }
 
 /** A survivor pick of a week whose scores are not shown: the picked team's side of its game, and the other. */

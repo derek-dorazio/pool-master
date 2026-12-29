@@ -24,7 +24,6 @@ import {
   MatchStatus,
   ParticipantStatus,
   PeriodUnit,
-  PickOutcome,
   type BackgroundJobRequest,
   type ContestEntryRoundMatchPrediction,
   type SportLeagueParticipant,
@@ -238,12 +237,6 @@ export class InMemoryGamePicks {
           || compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
       findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       findInSeasonSlots: async (contestEntryIds, seasonSlotIds) => predictionsOn(contestEntryIds, (match) => seasonSlotIds.includes(match.slot.seasonSlotId)),
-      // Mirrors the adapter: the picks saved as wrong of every entry of the contests, whatever the week.
-      findMissedInSettledSlots: async (contestIds) => {
-        const contestOf = new Map([...this.world.entries.values()].filter((entry) => contestIds.includes(entry.contestId)).map((entry) => [entry.id, entry.contestId]));
-        return predictionsOn([...contestOf.keys()], () => true).flatMap(({ settled, participantId, contestEntryId, seasonSlotId }) => (
-          settled?.result !== PickOutcome.BUSTED || participantId === null ? [] : [{ contestId: expectDefined(contestOf.get(contestEntryId)), contestEntryId, seasonSlotId, participantId }]));
-      },
       hasAnyOnMatch: unexercised('ContestEntryRoundMatchPredictionRepository.hasAnyOnMatch'),
       // Mirrors the adapter: every pick of the contest's entries on the games is written, one not named cleared.
       saveSettled: async ({ contestId, sportEventRoundMatchIds, picks }) => {

@@ -5,6 +5,9 @@ import {
   ContestEntryStatus,
   ContestStatus,
   HomeAway,
+  LeaderboardKind,
+  MatchSideOutcome,
+  MatchStatus,
   PickEmMode,
   TiebreakerKind,
   ContestType,
@@ -27,7 +30,7 @@ import {
   PrismaSportEventRoundRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import { PickEmLeaderboardResponseSchema } from '@poolmaster/shared/dto';
+import { pickEmLeaderboardSchema } from '../../support/registered-schema';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { sideLineBody } from '../../support/match-requests';
@@ -228,119 +231,52 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
     const short = await midSeason(1);
     const { statements: ofShort } = await recordStatements(() => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(short.contest.id, short.viewerId));
     expect(statementCounts(statements)).toEqual(statementCounts(ofShort));
-    expect(leaderboard.weeks.map((week) => [week.started, week.settled])).toEqual([
-      [true, true], [true, true], [true, true], [true, true], [true, false], [false, false],
-    ]);
+    expect(leaderboard.weeks.map((week) => week.started)).toEqual([true, true, true, true, true, false]);
   });
 
-  it('reports each settled week\'s game count as its settlement saved it, and the counts of the weeks still open from their games', async () => {
+  it('scores the week under way live into the entry\'s total and picks right, and counts no pick winning once its games are over or have no score', async () => {
     const season = await midSeason();
 
     const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
-    expect(leaderboard.weeks.map((week) => [week.settled, week.gameCount])).toEqual([[true, 3], [true, 3], [true, 3], [true, 3], [false, 3], [false, 3]]);
+    // Two home wins picked and played; the third game is still to finish.
+    expect(leaderboard.entries).toEqual([expect.objectContaining({
+      id: season.entry.id, position: 1, tied: false, totalText: '2', standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: null },
+    })]);
+    expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), season.contest.id, season.liveWeek.event.id));
   });
 
-  it('scores the week under way live and leaves the weeks the entry did not submit, and the week to come, empty', async () => {
+  it('counts a pick winning in a game being played from the scores the board already reads, in the same statements as when the game had none', async () => {
     const season = await midSeason();
+    const read = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId).then(({ board }) => board.entries.map((entry) => entry.standing));
+    const before = await recordStatements(read);
+    const third = expectDefined(season.liveWeek.games[2]);
+    await eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']).applyResults({
+      results: [{
+        ...singleGameResult(third, { winnerSideNumber: null, scores: [3, 7] }),
+        status: MatchStatus.IN_PROGRESS, completedAt: null, outcomes: [AWAY_SIDE, HOME_SIDE].map((sideNumber) => ({ sideNumber, outcome: MatchSideOutcome.PENDING })),
+      }],
+      sideFills: [],
+      standings: [],
+    });
 
-    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const during = await recordStatements(read);
 
-    const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
-    expect(row.weeks.map((week) => [week.submitted, week.points])).toEqual([
-      [false, null], [false, null], [false, null], [false, null],
-      // Two home wins picked and played; the third game is still to finish.
-      [true, 2],
-      [false, null],
-    ]);
-    expect(row.totalPoints).toBe(2);
-    expect(row.position).toBe(1);
+    expect(before.result).toEqual([{ kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: null }]);
+    expect(during.result).toEqual([{ kind: LeaderboardKind.PICK_EM, correctPickCount: 2, winningInPlayPickCount: 1 }]);
+    expect(statementCounts(during.statements)).toEqual(statementCounts(before.statements));
   });
 
-  it('counts a cancelled week for nothing: no games, and settled without a live load', async () => {
+  it('counts a cancelled week for nothing, reading none of its games or picks', async () => {
     const cancelled = await createWeek('Week 1', new Date(Date.now() - 7 * DAY), SportEventStatus.CANCELLED);
     const { contest, viewerId } = await createPickEmContest([cancelled.event.id]);
     const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(contest.id, viewerId).then((read) => read.board));
 
-    expect(leaderboard.weeks.map((week) => [week.settled, week.gameCount])).toEqual([[true, 0]]);
-    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(1);
+    expect(leaderboard.weeks.map((week) => week.status)).toEqual([SportEventStatus.CANCELLED]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(0);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_round_match_predictions')).toHaveLength(0);
-  });
-});
-
-describe('Pick\'em leaderboard week cells and the current week\'s picks (#1751)', () => {
-  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
-
-  /** A week whose first game kicked off half an hour ago and whose other two kick off later, the entry picking the home team in each. */
-  async function weekUnderWay() {
-    const now = Date.now();
-    const week = await createWeek('Week 1', new Date(now - 30 * 60 * 1000), SportEventStatus.IN_PROGRESS);
-    const { contest, entry, viewerId } = await createPickEmContest([week.event.id]);
-    await submitHomePicks(entry.id, week.event.id, week.games, new Date(now - HOUR));
-    return { week, contest, entry, viewerId };
-  }
-
-  it('counts the picks that came true and names the team of each pick that did not, by its name when it has no short name', async () => {
-    const season = await midSeason();
-    const [firstGame] = season.liveWeek.games;
-    // The live week's first game goes to the away team instead, busting the entry's home pick.
-    await eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']).applyResults({
-      results: [singleGameResult(expectDefined(firstGame), { winnerSideNumber: AWAY_SIDE, scores: [24, 10] })],
-      sideFills: [],
-      standings: [],
-    });
-    const homeTeam = await getPrisma().sportEventParticipant.findUniqueOrThrow({
-      where: { id: expectDefined(sideParticipantId(expectDefined(firstGame), HOME_SIDE)) },
-      include: { participant: true },
-    });
-
-    const leaderboard = (await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
-
-    const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
-    const liveWeek = expectDefined(row.weeks.find((week) => week.sportEventId === season.liveWeek.event.id));
-    expect(liveWeek.correctPickCount).toBe(1);
-    expect(liveWeek.missedPicks).toEqual([{ teamName: homeTeam.participant.name }]);
-    // The weeks the entry did not submit, and the week to come, count nothing and miss nothing.
-    expect(row.weeks.filter((week) => week.sportEventId !== season.liveWeek.event.id).map((week) => [week.correctPickCount, week.missedPicks]))
-      .toEqual(Array.from({ length: 5 }, () => [null, []]));
-  });
-
-  it('opens on the latest week that has started, says it is live while it plays, and carries each entry\'s picks on its games with how each stands', async () => {
-    const season = await midSeason();
-
-    const leaderboard = (await serviceOn().getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
-
-    expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), season.contest.id, season.liveWeek.event.id));
-    expect(leaderboard.currentWeekLive).toBe(true);
-    const row = expectDefined(leaderboard.entries.find((entry) => entry.entryId === season.entry.id));
-    expect(row.currentWeekPicks).toEqual(season.liveWeek.games.map((game, index) => ({
-      sportEventRoundMatchId: game.id,
-      sportEventParticipantId: sideParticipantId(game, HOME_SIDE),
-      // The first two games are played and picked right; the third has kicked off but is not finished.
-      outcome: index < 2 ? 'CORRECT' : 'PENDING',
-    })));
-  });
-
-  it('never carries a pick on a game that has not kicked off yet, so no entry can copy it', async () => {
-    const { week, contest, entry, viewerId } = await weekUnderWay();
-
-    const leaderboard = (await serviceOn().getPickEmLeaderboard(contest.id, viewerId)).board;
-
-    const row = expectDefined(leaderboard.entries.find((candidate) => candidate.entryId === entry.id));
-    expect(row.currentWeekPicks.map((pick) => pick.sportEventRoundMatchId)).toEqual([expectDefined(week.games[0]).id]);
-  });
-
-  it('opens on the first week, with no picks shown, before any week has started', async () => {
-    const week = await createWeek('Week 1', new Date(Date.now() + 7 * DAY), SportEventStatus.SCHEDULED);
-    const { contest, entry, viewerId } = await createPickEmContest([week.event.id]);
-    await submitHomePicks(entry.id, week.event.id, week.games, new Date());
-
-    const leaderboard = (await serviceOn().getPickEmLeaderboard(contest.id, viewerId)).board;
-
-    expect(leaderboard.currentWeekId).toBe(await entrySlotOfEventRow(getPrisma(), contest.id, week.event.id));
-    expect(leaderboard.entries.map((row) => [row.currentWeekPicks, row.weeks.map((cell) => cell.correctPickCount)])).toEqual([[[], [null]]]);
   });
 });
 
@@ -359,7 +295,7 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
     return season;
   }
   const service = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
-  const names = (entries: ReadonlyArray<{ entryName: string }>) => entries.map((entry) => entry.entryName).sort();
+  const names = (entries: ReadonlyArray<{ name: string }>) => entries.map((entry) => entry.name).sort();
 
   it('answers only the viewer\'s team\'s entries for My entries, through the route in the pick\'em contract', async () => {
     const season = await withRival(true);
@@ -369,9 +305,9 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
     const routed = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${season.contest.id}/pick-em-leaderboard?mine=true`, headers: season.viewerHeaders });
 
     expect(names(whole.entries)).toEqual(['Pickers', 'Rivals']);
-    expect(mine.entries).toEqual(whole.entries.filter((entry) => entry.entryName === 'Pickers'));
+    expect(mine.entries).toEqual(whole.entries.filter((entry) => entry.name === 'Pickers'));
     expect(routed.statusCode).toBe(200);
-    expect(names(PickEmLeaderboardResponseSchema.parse(routed.json()).entries)).toEqual(['Pickers']);
+    expect(names(pickEmLeaderboardSchema.parse(routed.json()).entries)).toEqual(['Pickers']);
   });
 
   it('answers the whole board for My entries when the viewer holds no team on it', async () => {
@@ -396,7 +332,7 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
 
 describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
   const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
-  const totalOf = (board: { entries: readonly { entryId: string; totalPoints: number | null }[] }, entryId: string) => expectDefined(board.entries.find((entry) => entry.entryId === entryId)).totalPoints;
+  const totalOf = (board: { entries: readonly { id: string; totalText: string | null }[] }, entryId: string) => expectDefined(board.entries.find((entry) => entry.id === entryId)).totalText;
 
   /** Reads the board on `service` until `done` holds of it: a board whose results moved is computed behind the read that found it so. */
   async function readUntil(service: ReturnType<typeof serviceOn>, contestId: string, viewerId: string, done: (read: Awaited<ReturnType<ContestService['getPickEmLeaderboard']>>) => boolean) {
@@ -415,7 +351,7 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
 
     const { result, statements } = await recordStatements(() => service.getPickEmLeaderboard(season.contest.id, season.viewerId));
 
-    expect(result).toEqual(first);
+    expect([result.etag, result.board]).toEqual([first.etag, first.board]);
     for (const table of ['contest_entries', 'contest_entry_round_match_predictions', 'sport_event_round_matches', 'contest_configurations']) {
       expect(statementsOn(statements, StatementVerb.SELECT, table)).toEqual([]);
     }
@@ -469,7 +405,7 @@ describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
 
     expect(saved.statusCode).toBe(200);
     // The busted home pick no longer scores.
-    const after = await readUntil(service, season.contest.id, season.viewerId, (read) => totalOf(read.board, season.entry.id) === 1);
+    const after = await readUntil(service, season.contest.id, season.viewerId, (read) => totalOf(read.board, season.entry.id) === '1');
     expect(after.etag).not.toBe(before.etag);
   });
 

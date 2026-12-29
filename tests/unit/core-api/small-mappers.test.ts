@@ -30,20 +30,20 @@ import {
   ContestType,
   EmailSkipReason,
   SportEventParticipantStatus,
+  SportEventStatus,
+  LeaderboardKind,
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
-import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildPickEmLeaderboard, buildProviderMapping, buildSportLeague, buildSurvivorLeaderboard, buildUser } from '../../factories';
+import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildProviderMapping, buildSportLeague, buildUser } from '../../factories';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
-import {
-} from '../../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import { toBoardReadResponse } from '../../../packages/core-api/src/mappers/contest-board.mapper';
 import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/email-test.mapper';
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
 import { toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
-import { toPickEmLeaderboardResponse, toPickEmLeaderboardReadResponse, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
+import { toPickEmBoard, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
   mapSportLeaguePositionToDto,
@@ -53,7 +53,7 @@ import {
 } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
 import { mapSportEventRoundMatchToDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
-import { toSurvivorLeaderboardResponse, toSurvivorLeaderboardReadResponse } from '../../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
+import { toLiveSurvivorPick } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import type { GamePickGame, GamePicksView, GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
@@ -166,22 +166,27 @@ describe('mapSportEventRoundMatchToDto', () => {
   });
 });
 
-describe('toPickEmLeaderboardResponse', () => {
-  function entry(entryId: string, position: number, weekPosition: number): PickEmLeaderboardEntryRow {
+describe('toPickEmBoard', () => {
+  function entry(entryId: string, position: number): PickEmLeaderboardEntryRow {
     return {
-      entryId, entryName: entryId, entryNumber: 1, squadId: `squad-${entryId}`, squadName: entryId, position, displayPosition: String(position), totalPoints: 10,
-      weeks: [{ contestSeasonSlotId: 'week-1', sportEventId: 'event-1', submitted: true, points: 5, position: weekPosition, displayPosition: String(weekPosition), weeklyWinner: weekPosition === 1, correctPickCount: 5, missedPicks: [] }],
-      currentWeekPicks: [],
+      entryId, entryName: entryId, entryNumber: 1, squadId: `squad-${entryId}`, squadName: `Team ${entryId}`, position, displayPosition: String(position), totalPoints: 10, correctPickCount: 7, winningInPlayPickCount: 2,
+      weeks: [{ contestSeasonSlotId: 'week-1', points: 5, position: 1, displayPosition: '1', correctPickCount: 5 }],
     };
   }
 
-  it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
-    const response = toPickEmLeaderboardResponse({
-      contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, currentWeekId: 'week-1', currentWeekLive: true, mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
-      entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)], currentWeekGames: [],
+  it('sends each entry\'s place, total and pick counts, tied where another entry shares its place, and no week or pick of it', () => {
+    const board = toPickEmBoard({
+      contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: false, currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null,
+      weeks: [{ contestSeasonSlotId: 'week-1', name: 'Week 1', status: SportEventStatus.IN_PROGRESS, started: true, winnerEntryIds: ['a'] }],
+      entries: [entry('a', 1), entry('b', 1), entry('c', 3)],
     });
 
-    expect(response.entries.map((row) => [row.entryId, row.tied, row.weeks[0]?.tied])).toEqual([['a', true, true], ['b', true, true], ['c', false, false]]);
+    expect(board.entries.map((row) => [row.id, row.tied])).toEqual([['a', true], ['b', true], ['c', false]]);
+    expect(board.entries[2]).toEqual({
+      id: 'c', name: 'c', squad: { id: 'squad-c', name: 'Team c' }, position: 3, tied: false, displayPosition: '3', totalText: '10',
+      standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: 7, winningInPlayPickCount: 2 },
+    });
+    expect(board.weeks).toEqual([{ contestSeasonSlotId: 'week-1', name: 'Week 1', status: SportEventStatus.IN_PROGRESS, started: true }]);
   });
 });
 
@@ -421,14 +426,6 @@ describe('sport catalog mappers', () => {
 });
 
 describe('the stored leaderboards answer with the board they hold', () => {
-  it('a pick\'em and survivor leaderboard read each answers with its board unchanged', () => {
-    const pickEm = buildPickEmLeaderboard();
-    const survivor = buildSurvivorLeaderboard();
-
-    expect(toPickEmLeaderboardReadResponse({ board: pickEm })).toBe(pickEm);
-    expect(toSurvivorLeaderboardReadResponse({ board: survivor })).toBe(survivor);
-  });
-
   it('a bracket leaderboard read answers with its board, when it was answered and when to ask again, or never for a final one', () => {
     const board = buildBracketLeaderboard();
     const soon = new Date(AT.getTime() + 30_000);
@@ -438,32 +435,18 @@ describe('the stored leaderboards answer with the board they hold', () => {
   });
 });
 
-describe('toSurvivorLeaderboardResponse', () => {
-  it('sends each shown pick\'s game with its kickoff as an ISO time, a game with no kickoff as null, and a week with no shown pick as no game', () => {
+describe('toLiveSurvivorPick', () => {
+  it('gives a shown pick its game with the kickoff as an ISO time, null for a game with no kickoff, and answers none for a week with no shown pick', () => {
     const game = {
       opponent: 'Raiders', opponentShortName: 'LV', sideNumber: HOME_SIDE, homeAway: HomeAway.HOME,
       status: 'SCHEDULED' as const, teamScore: null, opponentScore: null,
     };
-    const week = { contestSeasonSlotId: 'slot-e1', sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
-    const response = toSurvivorLeaderboardResponse({
-      contestId: 'c1',
-      contestStatus: ContestStatus.ACTIVE,
-      rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
-      currentWeekId: null,
-      currentWeekLive: false,
-      weeks: [],
-      entries: [{
-        entryId: 'n1', entryName: 'Sharks 1', entryNumber: 1, squadId: 's1', squadName: 'Sharks', alive: true,
-        eliminatedInSlotId: null, weeksSurvived: 0, livesLeft: 1, livesLost: 0, position: 1, displayPosition: '1',
-        weeks: [
-          { ...week, game: { ...game, scheduledDate: AT } },
-          { ...week, game: { ...game, scheduledDate: null } },
-          { ...week, team: null, teamShortName: null, game: null },
-        ],
-      }],
-    });
+    const team = { team: 'Chiefs', teamShortName: 'KC' };
 
-    expect(response.entries[0]?.weeks.map((shown) => (shown.game === null ? 'no game' : shown.game.scheduledDate))).toEqual([ISO, null, 'no game']);
+    expect(toLiveSurvivorPick({ ...team, game: { ...game, scheduledDate: AT } })).toEqual({ ...team, game: { ...game, scheduledDate: ISO } });
+    expect(toLiveSurvivorPick({ ...team, game: { ...game, scheduledDate: null } })?.game?.scheduledDate).toBeNull();
+    expect(toLiveSurvivorPick({ ...team, game: null })).toEqual({ ...team, game: null });
+    expect(toLiveSurvivorPick({ team: null, teamShortName: null, game: null })).toBeNull();
   });
 });
 
