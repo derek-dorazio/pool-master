@@ -67,7 +67,7 @@ import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT_FOUND', 'SPORT_LEAGUE_NOT_SYNCED', 'PROVIDER_LEAGUE_REFUSED', 'PROVIDER_LEAGUE_UNKNOWN']);
 
 export interface LeagueRosterSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
@@ -121,7 +121,7 @@ export class LeagueRosterSync {
    * findings and the run's COMPLETED, in the job's unit of work with its outcome.
    */
   async fetch(payload: SyncLeagueRosterJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<JobWrite> {
-    const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
+    const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.ROSTER);
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);

@@ -9,7 +9,7 @@ import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-wri
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, SyncWriteDisposition, SyncWriteSubject, type BackgroundJobRequest, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, SyncWriteDisposition, SyncWriteSubject, type BackgroundJobRequest, type SportLeagueProviderMapping, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
 import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -52,7 +52,7 @@ function backfill(input: {
   const queued: BackgroundJobRequest[] = [];
   const queue = testJobQueue();
   const service = calledVia(new RatingBoxScoreBackfill({
-    sportLeagues: { findById: async () => (input.league === 'gone' ? null : { id: 'league-1', name: 'NFL', syncProviders: syncedBy(input.mapping === undefined ? MAPPING : input.mapping) } as SportLeague) },
+    sportLeagues: { findSyncProvidersOf: async () => (input.league === 'gone' ? null : { id: 'league-1', name: 'NFL', syncProviders: syncedBy(input.mapping === undefined ? MAPPING : input.mapping) } as SportLeagueSyncProviders) },
     ratings: { findMissingWindowGames: async () => input.missing ?? [] },
     dueWork: {
       findPlayerPickLeagueIds: async () => new Set(input.offersPlayerPicks === false ? [] : ['league-1']),

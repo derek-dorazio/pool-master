@@ -32,7 +32,6 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { buildSportLeague } from '../../factories';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 
@@ -99,9 +98,9 @@ describe('ContestNotices', () => {
         },
       },
       sportLeagues: {
-        findById: async (id) => {
-          eventReads.push(`sportLeague:${id}`);
-          return buildSportLeague({ name: 'PGA Tour' });
+        findNames: async (ids) => {
+          eventReads.push(...ids.map((id) => `sportLeague:${id}`));
+          return new Map(ids.map((id) => [id, 'PGA Tour']));
         },
       },
       matches: {

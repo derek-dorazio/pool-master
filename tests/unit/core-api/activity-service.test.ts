@@ -1,7 +1,9 @@
 import { expect } from '@jest/globals';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { ACTIVITY_ATTENTION, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderCode, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import { ACTIVITY_ATTENTION, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, BACKGROUND_JOB_KINDS, type BackgroundJob } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
+import { buildSportEvent } from '../../factories';
+import { sportEventRowOf } from '../../support/sport-event-reads';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 
 // What Activity asks the job table for (#1819): the window a read gets when it names none, the
@@ -26,20 +28,23 @@ function build(jobs: BackgroundJob[] = []) {
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
   ]);
   const findEvents = jest.fn((ids: readonly string[]) => Promise.resolve(
-    [{ id: 'event-1', name: 'The Sentry', weekName: null, sportLeagueId: 'league-2', providerCode: ProviderCode.BALLDONTLIE }].filter((event) => ids.includes(event.id)),
+    [{ id: 'event-1', name: 'The Sentry', weekName: null, sportLeagueId: 'league-2' }].filter((event) => ids.includes(event.id)),
+  ));
+  const findEventRows = jest.fn((ids: readonly string[]) => Promise.resolve(
+    [sportEventRowOf(buildSportEvent({ id: 'event-1', sportLeagueId: 'league-2' }))].filter((event) => ids.includes(event.id)),
   ));
   const findLeagues = jest.fn((ids: readonly string[]) => Promise.resolve(
-    [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
+    new Map([['league-1', 'NBA'] as const, ['league-2', 'PGA Tour'] as const].filter(([id]) => ids.includes(id))),
   ));
   const findIdsOfSportLeague = jest.fn((sportLeagueId: string) => Promise.resolve(sportLeagueId === 'league-1' ? ['event-a', 'event-b'] : []));
   const service = new ActivityService({
     jobs: { findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
     syncRuns: { findByBackgroundJobIds },
-    sportEvents: { findLinks: findEvents, findIdsOfSportLeague },
-    sportLeagues: { findByIds: findLeagues },
+    sportEvents: { findNames: findEvents, findRowsByIds: findEventRows, findIdsOfSportLeague },
+    sportLeagues: { findNames: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findLeagues, findIdsOfSportLeague };
+  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
 }
 
 describe('ActivityService', () => {
@@ -199,7 +204,7 @@ describe('ActivityService', () => {
   });
 
   it('counts the open failures needing a root admin per sport league, a job on an event in its event\'s league and one about neither apart, without reading the jobs whole (#3309)', async () => {
-    const { service, countOpenFailedOfTypesByScope, findEvents, findByBackgroundJobIds } = build();
+    const { service, countOpenFailedOfTypesByScope, findEventRows, findByBackgroundJobIds } = build();
     countOpenFailedOfTypesByScope.mockResolvedValue([
       { sportLeagueId: 'league-1', sportEventId: null, count: 2 },
       { sportLeagueId: null, sportEventId: 'event-1', count: 1 },
@@ -210,7 +215,7 @@ describe('ActivityService', () => {
     const counts = await service.countOpenFailuresByLeague();
 
     expect(countOpenFailedOfTypesByScope).toHaveBeenCalledWith(backgroundJobTypesNeedingAdmin());
-    expect(findEvents).toHaveBeenCalledWith(['event-1']);
+    expect(findEventRows).toHaveBeenCalledWith(['event-1']);
     expect(findByBackgroundJobIds).not.toHaveBeenCalled();
     expect(counts).toEqual([{ sportLeagueId: 'league-1', count: 2 }, { sportLeagueId: 'league-2', count: 2 }, { sportLeagueId: null, count: 3 }]);
   });

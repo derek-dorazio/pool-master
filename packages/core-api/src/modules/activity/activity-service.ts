@@ -105,8 +105,8 @@ export class ActivityService {
   constructor(private readonly deps: {
     jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
-    sportEvents: Pick<SportEventRepository, 'findLinks' | 'findIdsOfSportLeague'>;
-    sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
+    sportEvents: Pick<SportEventRepository, 'findNames' | 'findRowsByIds' | 'findIdsOfSportLeague'>;
+    sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
     now: Clock;
   }) {}
 
@@ -141,7 +141,7 @@ export class ActivityService {
   async countOpenFailuresByLeague(): Promise<Array<{ sportLeagueId: string | null; count: number }>> {
     const scopes = await this.deps.jobs.countOpenFailedOfTypesByScope(backgroundJobTypesNeedingAdmin());
     const eventIds = unique(scopes.filter((scope) => scope.sportLeagueId === null).map((scope) => scope.sportEventId ?? undefined));
-    const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findLinks(eventIds);
+    const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     const leagueOfEvent = new Map(events.map((event) => [event.id, event.sportLeagueId]));
     const byLeague = new Map<string | null, number>();
     for (const scope of scopes) {
@@ -199,12 +199,11 @@ export class ActivityService {
     const eventIds = unique(jobs.map((job) => job.sportEventId));
     const [runs, events] = await Promise.all([
       this.deps.syncRuns.findByBackgroundJobIds(jobs.map((job) => job.id)),
-      eventIds.length === 0 ? [] : this.deps.sportEvents.findLinks(eventIds),
+      eventIds.length === 0 ? [] : this.deps.sportEvents.findNames(eventIds),
     ]);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const leagueIds = unique([...jobs.map((job) => job.sportLeagueId), ...events.map((event) => event.sportLeagueId)]);
-    const leagues = leagueIds.length === 0 ? [] : await this.deps.sportLeagues.findByIds(leagueIds);
-    const leaguesById = new Map(leagues.map((league) => [league.id, league]));
+    const leagueNames = leagueIds.length === 0 ? new Map<string, string>() : await this.deps.sportLeagues.findNames(leagueIds);
 
     const runIdsByJob = new Map<string, string[]>();
     for (const run of runs) {
@@ -216,11 +215,11 @@ export class ActivityService {
     return jobs.map((job) => {
       const event = job.sportEventId === undefined ? undefined : eventsById.get(job.sportEventId);
       const leagueId = job.sportLeagueId ?? event?.sportLeagueId;
-      const league = leagueId === undefined ? undefined : leaguesById.get(leagueId);
+      const leagueName = leagueId === undefined ? undefined : leagueNames.get(leagueId);
       return {
         job,
         syncRunIds: runIdsByJob.get(job.id) ?? [],
-        sportLeague: league ? { id: league.id, name: league.name } : null,
+        sportLeague: leagueId === undefined || leagueName === undefined ? null : { id: leagueId, name: leagueName },
         sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,
         canRetry: canRetryBackgroundJob(job.status),
         canClose: canCloseBackgroundJob(job.status),

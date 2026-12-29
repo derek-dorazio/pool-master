@@ -41,6 +41,7 @@ import { LeagueStatus, contestRulesLimits, contestScoringBounds, ProviderSyncKin
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import type { WholeSportEvent } from '../support/sport-event-reads';
+import { sportLeagueSyncProvidersOf, type WholeSportLeague } from '../support/sport-league-reads';
 import { sportRowKeys } from '../support/sport-rows';
 import {
   ParticipantType,
@@ -81,7 +82,6 @@ import {
   type ContestConfiguration,
   type SportEventParticipant,
   type SportEventSyncDetail,
-  type SportLeague,
   type SportLeagueProviderMapping,
 } from '@poolmaster/shared/domain';
 
@@ -129,7 +129,8 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
   };
 }
 
-export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
+/** A sport league with everything any league read answers; `sportLeagueReadsOf` cuts each named read from it. */
+export function buildSportLeague(overrides: Partial<WholeSportLeague> = {}): WholeSportLeague {
   const id = nextId();
   return {
     id,
@@ -176,12 +177,12 @@ export function buildProviderLeaguePace(overrides: Partial<ProviderLeaguePace> =
  * with that provider league's pace (#3384).
  */
 export function buildEventSyncedLeague(
-  overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {},
+  overrides: Partial<WholeSportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {},
   pace: Partial<ProviderLeaguePace> = {},
 ): EventSyncedLeague {
   const eventsMapping = overrides.eventsMapping ?? buildProviderMapping();
   return {
-    ...buildSportLeague(overrides),
+    ...sportLeagueSyncProvidersOf(buildSportLeague(overrides)),
     // One mapping for every kind (#3288), as the league settings Save sets it, unless the test names the rows.
     syncProviders: overrides.syncProviders ?? Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: eventsMapping })),
     eventsMapping,
