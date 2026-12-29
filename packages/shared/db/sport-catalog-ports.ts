@@ -330,7 +330,7 @@ export interface SportLeagueRepository {
    * Don't use for: the provider a sync will call, with its connection (`findFeedSource`), or a
    * league's poll size (`LeaguePollSizes`).
    */
-  findMappingsSyncing(sportLeagueIds: readonly string[], syncKind: ProviderSyncKind): Promise<ReadonlyMap<string, SyncingMapping>>;
+  findMappingsSyncing(sportLeagueIds: readonly string[], syncKind: ProviderSyncKind): Promise<ReadonlyMap<string, SyncMappingRef>>;
   /*
    * How many sport leagues name each of these profiles, by profile id; a profile none names is
    * absent. One grouped read each, one per kind of profile, for the profile lists and for what a
@@ -3208,12 +3208,6 @@ export interface SeasonSlotInSeason {
   slot: SportLeagueSeasonSlot;
   sportLeagueId: string;
   sportLeagueSeasonId: string;
-}
-
-/** The provider mapping a sport league's sync of one kind reads (`SportLeagueRepository.findMappingsSyncing`). */
-export interface SyncingMapping {
-  sportLeagueProviderMappingId: string;
-  providerLeagueId: string;
 }
 
 /** What a Season slot is called (`SportLeagueSeasonRepository.findSlotNames`). */

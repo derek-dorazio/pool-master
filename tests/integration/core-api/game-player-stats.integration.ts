@@ -565,7 +565,7 @@ describe('what a final box score is waited for with (#3975)', () => {
     const waits = await recordStatements(() => providerSettings.findBoxScoreWaits([providerLeague.id, providerLeague.id, randomUUID()]));
     const none = await recordStatements(async () => [await sportLeagues.findMappingsSyncing([], ProviderSyncKind.BOX_SCORES), await providerSettings.findBoxScoreWaits([])]);
 
-    expect(one.result).toEqual(new Map([[synced, { sportLeagueProviderMappingId, providerLeagueId: providerLeague.id }]]));
+    expect(one.result).toEqual(new Map([[synced, { id: sportLeagueProviderMappingId, providerLeagueId: providerLeague.id }]]));
     expect([...three.result.keys()].sort()).toEqual([synced, second].sort());
     expect(three.statements).toHaveLength(one.statements.length);
     expect(waits.result).toEqual(new Map([[providerLeague.id, {

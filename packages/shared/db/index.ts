@@ -318,7 +318,6 @@ export type {
   SportLeagueSeasonRepository,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
-  SyncingMapping,
   SeasonSlotLockKind,
   SeasonSlotName,
   SeasonSlotInSeason,

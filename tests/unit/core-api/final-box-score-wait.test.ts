@@ -56,7 +56,7 @@ function harness(games: WaitingGame[]) {
     sportLeagues: {
       findMappingsSyncing: async (sportLeagueIds, syncKind) => {
         mappingsAsked.push({ sportLeagueIds, syncKind });
-        return new Map([...providerOf].map(([sportLeagueId, provider]) => [sportLeagueId, { sportLeagueProviderMappingId: mappingIdOf(provider), providerLeagueId: `league-of-${provider.providerId}` }]));
+        return new Map([...providerOf].map(([sportLeagueId, provider]) => [sportLeagueId, { id: mappingIdOf(provider), providerLeagueId: `league-of-${provider.providerId}` }]));
       },
     },
     providers: {

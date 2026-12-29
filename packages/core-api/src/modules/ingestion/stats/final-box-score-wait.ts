@@ -93,7 +93,7 @@ export class FinalBoxScoreWait {
       const mapping = mappingOf.get(game.sportLeagueId);
       const wait = mapping === undefined ? undefined : waitOf.get(mapping.providerLeagueId);
       if (mapping === undefined || wait === undefined) return { ...game, provider: null };
-      const providerGameId = game.providerIds.find((each) => each.sportLeagueProviderMappingId === mapping.sportLeagueProviderMappingId)?.externalId ?? null;
+      const providerGameId = game.providerIds.find((each) => each.sportLeagueProviderMappingId === mapping.id)?.externalId ?? null;
       return { ...game, provider: { ...wait, providerGameId } };
     });
   }
