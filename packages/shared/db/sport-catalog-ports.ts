@@ -1459,6 +1459,16 @@ export interface ScoringFieldRow {
 }
 
 /**
+ * One picked row's own result lines in an event, as an opened leaderboard row shows how its picks
+ * scored (#4096): what scoring reads of it, with its place in the event as shown.
+ *
+ * Don't use for: a whole field (`ScoringFieldRow`), or its price or tier (`SportEventTierService.pickValuesForSportEvents`).
+ */
+export type PickedFieldRow = Omit<ScoringFieldRow, 'standing'> & {
+  standing: (NonNullable<ScoringFieldRow['standing']> & Pick<SportEventParticipantStanding, 'displayPosition'>) | null;
+};
+
+/**
  * How far one field row has played: whether it is still in the event, and its own results round by
  * round. What says which round the whole field has finished.
  *
@@ -1637,6 +1647,22 @@ export interface SportEventParticipantRepository {
    * Game scores (use `GamePlayerScoreRepository.findCompositeTotals`).
    */
   findScoringPlayers(sportEventId: string): Promise<ScoringFieldRow[]>;
+  /**
+   * The named rows of the event with their own result lines (#4096): an entry's picks, teams or
+   * competitors or players, in no set order. Only these rows' results are read, never the field's. A
+   * player row plays no match of its own, so it has no results and holds no seat.
+   *
+   * Don't use for: a whole field (use `findScoringFields`, `findFieldForEvent`); the row alone (use
+   * `findByIds`).
+   */
+  findPickedRows(event: Pick<FieldReadEvent, 'sportEventId' | 'playsField'>, sportEventParticipantIds: readonly string[]): Promise<PickedFieldRow[]>;
+  /**
+   * The highest round any of the event's field has a scored result in (#4096), 0 before the first:
+   * what tells a golfer's unplayed rounds without reading the field. One statement.
+   *
+   * Don't use for: which rounds have finished (use `findRoundProgress`).
+   */
+  findHighestStartedRound(sportEventId: string): Promise<number>;
   /**
    * How far each row of the event's field has played, round by round, in no set order: what the
    * standings emails tell the last finished round by.

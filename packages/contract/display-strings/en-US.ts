@@ -258,6 +258,12 @@ export const enUS = {
       FIELD: 'Field',
       MATCHUPS: 'Matchups',
     },
+    LeaderboardKind: {
+      ROSTER: 'Lineup',
+      BRACKET: 'Bracket',
+      PICK_EM: 'Pick\'em',
+      SURVIVOR: 'Survivor',
+    },
     GamePickBasis: {
       STRAIGHT_UP: 'Straight up',
       AGAINST_THE_SPREAD: 'Against the spread',

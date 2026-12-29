@@ -6,11 +6,19 @@
  * result service beside this file), or a provider's final for a match linked to its game (#1496),
  * written through that same service: it takes GAME live scores.
  */
-import { BoardLayout, ScoringDefinition, ScoringFamily, itemAt } from '@poolmaster/shared/domain';
+import { BoardLayout, ScoringDefinition, ScoringFamily, itemAt, type ContestScoringSettings, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { createGameScoreWriterDeps } from '../../events/wiring';
 import { countGameResultsDiffering, writeGameScores } from './game-score-writer';
-import { scoreKnockoutField } from './score-team';
+import { scoreKnockoutField, scoreKnockoutTeams } from './score-team';
+
+/** The rules a record is read under for a contest ranked by another family's definition: no win or upset is worth anything. */
+const NOT_ITS_SETTINGS: KnockoutRoundPointsSettings = { pointsPerWin: 0, roundMultiplier: 1, upsetBonusPerSeed: 0 };
+
+/** The contest's knockout settings; null for a contest ranked by another family's definition. */
+function ownSettingsOf(scoring: ContestScoringSettings): KnockoutRoundPointsSettings | null {
+  return scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS ? scoring.settings : null;
+}
 
 export const headToHeadScoringFamily: ScoringFamilyModule = {
   boardLayout: BoardLayout.MATCHUPS,
@@ -20,8 +28,8 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
     // cannot be set up (contest management refuses a definition the sport does not offer); if one
     // were read, its record is read with no upset bonus and the team is left unscored rather than
     // scored under rules it lacks.
-    const ownSettings = scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS ? scoring.settings : null;
-    const scores = scoreKnockoutField(field, event.matches, ownSettings ?? { pointsPerWin: 0, roundMultiplier: 1, upsetBonusPerSeed: 0 }, coverage);
+    const ownSettings = ownSettingsOf(scoring);
+    const scores = scoreKnockoutField(field, event.matches, ownSettings ?? NOT_ITS_SETTINGS, coverage);
     return field.map((row, index) => {
       const { score, record } = itemAt(scores, index, 'knockout score');
       return {
@@ -32,6 +40,11 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
         asOf: row.standing?.asOf ?? null,
       };
     });
+  },
+
+  detailOfRows(rows, wholeField, event, scoring, coverage) {
+    return scoreKnockoutTeams(rows, wholeField.seedById, event.matches, ownSettingsOf(scoring) ?? NOT_ITS_SETTINGS, coverage)
+      .map(({ record }) => ({ scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...record }));
   },
 
   liveScores: {

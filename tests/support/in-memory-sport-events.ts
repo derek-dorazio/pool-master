@@ -1162,6 +1162,8 @@ export class InMemorySportEvents {
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
       findSportEventIdOf: unexercised('SportEventParticipantRepository.findSportEventIdOf'),
+      findPickedRows: unexercised('SportEventParticipantRepository.findPickedRows'),
+      findHighestStartedRound: unexercised('SportEventParticipantRepository.findHighestStartedRound'),
       findCheapestOpenRows: unexercised('SportEventParticipantRepository.findCheapestOpenRows'),
       findDrawRows: unexercised('SportEventParticipantRepository.findDrawRows'),
       findByIds: unexercised('SportEventParticipantRepository.findByIds'),

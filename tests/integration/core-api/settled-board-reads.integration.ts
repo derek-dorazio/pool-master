@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
 } from '@poolmaster/shared/domain';
-import { GamePicksResponseSchema } from '@poolmaster/shared/dto';
+import { ContestEntryStandingDetailDtoSchema, GamePicksResponseSchema } from '@poolmaster/shared/dto';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -26,9 +26,10 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { readsBeyondEntry } from '../one-entry-reads';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { correctResult, playGames, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
-import { recordStatements, statementsNamingScores } from '../statement-log';
+import { recordStatements, statementsNamingScores, type RecordedStatement } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -86,7 +87,22 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
     const { points, maxPossiblePoints, games } = GamePicksResponseSchema.parse(response.json());
     return { points, maxPossiblePoints, picks: games.map(({ pick }) => (pick === null ? null : [pick.outcome, pick.points, pick.survivorOutcome])) };
   };
-  return { contest, viewerId: commissioner.user.id, settle, pickSheet };
+  /** An entry's row opened on the contest's leaderboard, on one of its slots, first to last, by the league's commissioner, who holds no team. */
+  const openedRow = async (entryNumber: number, slotNumber: number) => {
+    const { contestSeasonSlotId } = expectDefined(contest.coveredSlots[slotNumber - 1]);
+    const response = await getApp().inject({
+      method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entries[entryNumber - 1]).id}?contestSeasonSlotId=${contestSeasonSlotId}`, headers: commissioner.headers,
+    });
+    expect(response.statusCode).toBe(200);
+    return ContestEntryStandingDetailDtoSchema.parse(response.json());
+  };
+  /** Expects the statements to read this entry's rows and no other's. */
+  const expectOneEntryRead = async (statements: readonly RecordedStatement[], entryNumber: number) => {
+    const { reads, beyond } = await readsBeyondEntry(statements, expectDefined(entries[entryNumber - 1]).id);
+    expect(reads).toBeGreaterThan(0);
+    expect(beyond).toEqual([]);
+  };
+  return { contest, viewerId: commissioner.user.id, settle, pickSheet, openedRow, expectOneEntryRead };
 }
 
 /** A two-round bracket whose semifinals' home teams reach the final: the first's on side 2, the second's on side 1. */
@@ -257,5 +273,76 @@ describe('a settled week\'s pick sheet shows what its settle saved (#4064)', () 
     expect(sheet.picks.map((pick) => pick?.[0])).toEqual(['CORRECT', 'CORRECT', 'CORRECT']);
     expect(sheet.points).toBeGreaterThan(0);
     expect(sheet.maxPossiblePoints).toBe(sheet.points);
+  });
+});
+
+describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows and builds no board (#4096)', () => {
+  it('shows a pick\'em season\'s saved place and total with one week\'s saved picks and place, and the same after a game is corrected with no Re-settle', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const games = [...week1.games, ...week2.games];
+    const { contest, settle, openedRow, expectOneEntryRead } = await contestWithPicks(event.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }, [
+      games.map((game) => [game, HOME_SIDE] as const),
+      games.map((game, index) => [game, index === games.length - 1 ? AWAY_SIDE : HOME_SIDE] as const),
+    ]);
+    const seasonSlotIds = contest.coveredSlots.map((slot) => slot.seasonSlotId);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(getPrisma(), event.id, slotId);
+    await playGames(event.id, games.map((game) => game.id));
+    await settle(seasonSlotIds);
+
+    // Which team won is the game's own fact, not one the settle saved: what the entry got for it is.
+    const row = await expectCorrectionMovesNothing(async () => {
+      const { picks, ...opened } = await openedRow(2, 2);
+      if (picks.kind !== 'PICK_EM') throw new Error("expected a pick'em week");
+      return { ...opened, tiebreakerValue: picks.tiebreakerValue, picks: picks.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome, pick.points]) };
+    }, event.id, expectDefined(week2.games.at(-1)));
+
+    expect([row.position, row.tied, row.displayPosition, row.totalText, row.standing]).toEqual([2, false, '2', '3', { kind: 'PICK_EM', correctPickCount: 3 }]);
+    expect(row.slotResult).toEqual({ displayPosition: '2', totalText: '1' });
+    expect(row.picks).toEqual(week2.games.map((game, index) => [game.id, index === 0 ? 'CORRECT' : 'BUSTED', index === 0 ? 1 : 0]));
+    expect(row.tiebreakerValue).toBe(37);
+    await expectOneEntryRead((await recordStatements(() => openedRow(2, 1))).statements, 2);
+  });
+
+  it('shows a settled survivor week\'s saved pick and outcome, with the contest\'s place while its next week is open, and the same after its game is corrected with no Re-settle', async () => {
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
+    const { contest, settle, openedRow } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+      [[first, AWAY_SIDE], [second, HOME_SIDE]],
+    ]);
+    const week1SlotId = expectDefined(contest.coveredSlots[0]).seasonSlotId;
+    await passSlotKickoffs(getPrisma(), event.id, week1SlotId);
+    await playGames(event.id, week1.games.map((game) => game.id));
+    await settle([week1SlotId]);
+
+    const out = await openedRow(2, 1);
+    expect([out.totalText, out.standing, out.slotResult]).toEqual(['0', { kind: 'SURVIVOR', alive: false }, null]);
+    if (out.picks.kind !== 'SURVIVOR') throw new Error('expected a survivor week');
+    expect([out.picks.outcome, out.picks.pick?.game?.status, out.picks.pick?.game?.teamScore]).toEqual([SurvivorWeekOutcome.ELIMINATED, 'COMPLETED', null]);
+    // The next week's pick is another team's until its game has kicked off.
+    const next = await openedRow(1, 2);
+    expect(next.picks).toMatchObject({ kind: 'SURVIVOR', pick: null });
+
+    await awayWonAfterAll(event.id, first);
+    expect((await openedRow(2, 1)).picks).toEqual(out.picks);
+  });
+
+  it('shows a COMPLETED bracket\'s saved place, points, champion and picks, and the same after its final is corrected with no Re-settle', async () => {
+    const { event, games, final, seasonSlotIds } = await seedBracketOfTwoRounds();
+    const [first, second] = [expectDefined(games[0]), expectDefined(games[1])];
+    const { settle, openedRow, expectOneEntryRead } = await contestWithPicks(event.id, { contestType: ContestType.BRACKET }, [
+      [[first, HOME_SIDE], [second, HOME_SIDE], [final, HOME_SIDE]],
+      [[first, HOME_SIDE], [second, HOME_SIDE], [final, AWAY_SIDE]],
+    ]);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(getPrisma(), event.id, slotId);
+    await playGames(event.id, [first.id, second.id, final.id]);
+    await settle(seasonSlotIds);
+
+    const row = await expectCorrectionMovesNothing(() => openedRow(2, 1), event.id, final);
+
+    expect([row.displayPosition, row.standing]).toMatchObject(['2', { kind: 'BRACKET', maxPossiblePoints: Number(row.totalText), champion: { outcome: 'BUSTED' } }]);
+    if (row.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
+    expect(row.picks.games.map((game) => game.pick?.outcome)).toEqual(['CORRECT', 'CORRECT', 'BUSTED']);
+    await expectOneEntryRead((await recordStatements(() => openedRow(1, 1))).statements, 1);
   });
 });

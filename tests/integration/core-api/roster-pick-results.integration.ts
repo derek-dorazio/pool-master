@@ -10,6 +10,7 @@ import { expect } from '@jest/globals';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestEntryStatus, ContestStatus, ContestType, RosterPickResult, SeasonSlotStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { ContestEntryStandingDetailDtoSchema } from '@poolmaster/shared/dto';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { moveEventStart } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -19,8 +20,9 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
-import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, authHeaders, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
+import { readsBeyondEntry } from '../one-entry-reads';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts } from '../statement-log';
 
@@ -234,6 +236,38 @@ describe('a settled event\'s roster board answers from what its settle saved (#4
     await roster.score(roster.first.field, [4, 3, -9, -8]);
 
     expect(await read()).toEqual(settled);
+  });
+});
+
+describe('one entry\'s opened row on a settled event\'s roster board (#4096)', () => {
+  it.each([['event-field', false], ['Season-team', true]] as const)('shows each %s pick at its saved score as the board does, reading no other entry\'s rows, and the same after its golfers\' scores are corrected with no Re-settle', async (_pool, wholeSeason) => {
+    const roster = await rosterContest({ wholeSeason, entries: 2 });
+    await moveEventStart(getPrisma(), roster.first.event.id, new Date(Date.now() - 60 * 60 * 1000));
+    await roster.score(roster.first.field, FIRST_SCORES);
+    await roster.finish(roster.first.event.id);
+    await roster.settle();
+    const covered = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(roster.contest.id));
+    const slotId = expectDefined(covered.coveredSlots.find((slot) => slot.sportEventId === roster.first.event.id)).contestSeasonSlotId;
+    const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: roster.contest.id }, orderBy: { entryNumber: 'asc' } });
+    const golferOf = (fieldRowId: string) => roster.first.field.findIndex((row) => row.id === fieldRowId);
+    const read = async () => {
+      const response = await getApp().inject({
+        method: 'GET', url: `/api/v1/contests/${roster.contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${slotId}`, headers: authHeaders(roster.viewerId, `test-${roster.viewerId}@integration.test`),
+      });
+      expect(response.statusCode).toBe(200);
+      const row = ContestEntryStandingDetailDtoSchema.parse(response.json());
+      if (row.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
+      const picks = [...row.picks.picks].sort((left, right) => golferOf(left.sportEventParticipantId) - golferOf(right.sportEventParticipantId));
+      return { place: [row.displayPosition, row.tied, row.totalText], slotResult: row.slotResult, picks: picks.map((pick) => [pick.isDropped, pick.totalText]) };
+    };
+
+    const settled = await read();
+    expect(settled).toEqual({ place: ['T1', true, '-7'], slotResult: { displayPosition: 'T1', totalText: '-7' }, picks: [[false, '-5'], [false, '-2'], [true, '+1'], [false, null]] });
+
+    await roster.score(roster.first.field, [4, 3, -9, -8]);
+    const { result, statements } = await recordStatements(read);
+    expect(result).toEqual(settled);
+    expect((await readsBeyondEntry(statements, entry.id)).beyond).toEqual([]);
   });
 });
 

@@ -257,6 +257,7 @@ export type {
   PlayerSetDueSlot,
   ValuedSlot,
   SportEventParticipantView,
+  PickedFieldRow,
   ScoringFieldRow,
   RoundProgressRow,
   BracketTeam,

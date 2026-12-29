@@ -15,6 +15,7 @@ import type { GameResultsReader } from '../events/game-results-reader';
 import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
 import type { BracketStandingsReadDeps } from './bracket-standings';
+import { ContestEntryStandingService } from './entry-standing';
 import { ContestService, type ComputedLeaderboard, type ContestServiceDeps } from './service';
 import { readContestStatusCacheTtlMs } from './contest-status-check';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards, readLeaderboardCacheMaxStaleMs } from './leaderboard-cache';
@@ -147,6 +148,30 @@ export function createContestService(
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(leaderboardCacheMaxBoards),
     leaderboardCacheMaxStaleMs,
     contestStatusCache: new ReadCache(contestStatusCacheTtlMs),
+  });
+}
+
+/** One entry's row opened on its contest's leaderboard (#4096), off the boards the one contest service keeps. */
+export function createContestEntryStandingService(
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
+  logger: FastifyBaseLogger,
+  options: { boards: Pick<ContestService, 'keptBoardOf'>; tiers: ContestServiceDeps['tiers'] },
+): ContestEntryStandingService {
+  return new ContestEntryStandingService({
+    now: systemClock,
+    ...createContestLeaderboardReadDeps(ports),
+    eventField: createEventFieldReader(ports),
+    boards: options.boards,
+    contests: ports.contests,
+    entries: ports.contestEntries,
+    squadMemberships: ports.squadMemberships,
+    standings: ports.contestEntryStandings,
+    slotStandings: ports.contestEntrySlotStandings,
+    sportEvents: ports.sportEvents,
+    fieldRows: ports.sportEventParticipants,
+    participants: ports.participants,
+    tiers: options.tiers,
+    logger,
   });
 }
 

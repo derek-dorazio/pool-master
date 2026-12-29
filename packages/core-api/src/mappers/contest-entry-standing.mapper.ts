@@ -1,0 +1,177 @@
+/**
+ * One entry's opened leaderboard row (#4096) → `ContestEntryStandingDetailDto`. The live board's
+ * slice and a settled slot's saved rows are both shaped here, by the same functions, so an entry
+ * reads the same before and after its slot settles.
+ */
+import type { LineupValue, LeaderboardKind, MatchStatus, PickOutcome, SportEventParticipantStatus, ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryWithSquad, PickedFieldRow } from '@poolmaster/shared/db';
+import type {
+  ContestEntryBracketGameDto,
+  ContestEntryStandingDetailDto,
+  ContestEntryStandingPickDto,
+  ContestEntryStandingPicksDto,
+  PickEmBoardGameDto,
+  SportEventParticipantDto,
+} from '@poolmaster/shared/dto';
+import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
+import type { LeaderboardPickDto } from './contests.mapper';
+import type { PickEmBoardGameRow } from './pick-em-leaderboard.mapper';
+import { mapRoundSlotToDto } from './sport-event-matches.mapper';
+import { raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
+
+/** The entry's place and total in the contest, off its board or its saved standing, with its type's own facts. */
+export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 'tied' | 'displayPosition' | 'totalText' | 'standing'>;
+
+/** The entry in the slot shown. */
+export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;
+
+export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail): ContestEntryStandingDetailDto {
+  return { id: entry.id, name: entry.name, squad: { id: entry.squadId, name: entry.squadName }, ...row, contestSeasonSlotId, ...shown };
+}
+
+/** What an opened row shows of a picked participant beside its score: who it is, and its own result lines. */
+export interface PickedParticipant {
+  participantId: string;
+  name: string;
+  fieldStatus: SportEventParticipantStatus;
+  standingStatus: ParticipantStandingStatus | null;
+  eventDisplayPosition: string | null;
+  rounds: SportEventParticipantDto['rounds'];
+  race: SportEventParticipantDto['race'];
+}
+
+/** A picked participant off the live board's field. */
+export function pickedParticipantOfField(row: SportEventParticipantDto): PickedParticipant {
+  return {
+    participantId: row.participantId,
+    name: row.participant.name,
+    fieldStatus: row.status,
+    standingStatus: row.standing?.status ?? null,
+    eventDisplayPosition: row.standing?.displayPosition ?? null,
+    rounds: row.rounds,
+    race: row.race,
+  };
+}
+
+/** A picked participant off its own row, read by id once the slot has settled. */
+export function pickedParticipantOfRow(row: PickedFieldRow): PickedParticipant {
+  return {
+    participantId: row.participant.id,
+    name: row.participant.name,
+    fieldStatus: row.entry.status,
+    standingStatus: row.standing?.status ?? null,
+    eventDisplayPosition: row.standing?.displayPosition ?? null,
+    rounds: roundBlocksOf(row),
+    race: raceBlockOf(row),
+  };
+}
+
+type Opponent = { name: string; shortName: string | null };
+/** The team a field row stands for, by the row's id; null for a side not decided yet. */
+export type OpponentOf = (sportEventParticipantId: string | null) => Opponent | null;
+
+/** One pick of a lineup: its score and how it came about (`LeaderboardPickDto`, the board's own), with its participant's name and result lines. */
+export function toEntryStandingPick(
+  pick: LeaderboardPickDto,
+  participant: PickedParticipant,
+  value: Pick<ContestEntryStandingPickDto, 'tierNumber' | 'price'>,
+  opponentOf: OpponentOf,
+): ContestEntryStandingPickDto {
+  const { golf, race, knockout, composite } = pick;
+  return {
+    pickId: pick.pickId,
+    sportEventParticipantId: pick.sportEventParticipantId,
+    participantId: participant.participantId,
+    participantName: participant.name,
+    isDropped: pick.isDropped,
+    totalText: golf?.scoreToParText ?? race?.pointsText ?? knockout?.pointsText ?? composite?.pointsText ?? null,
+    ...value,
+    eventDisplayPosition: participant.eventDisplayPosition,
+    fieldStatus: participant.fieldStatus,
+    standingStatus: participant.standingStatus,
+    golf: golf === null ? null : {
+      unplayedRoundNumbers: golf.unplayedRoundNumbers,
+      rounds: participant.rounds.flatMap(({ roundNumber, status, periodsCompleted, golf: round }) => (round === null ? [] : [{ roundNumber, status, periodsCompleted, scoreText: round.scoreText }])),
+    },
+    race: race === null ? null : {
+      finishPosition: participant.race?.finishPosition ?? null,
+      resultStatus: participant.race?.resultStatus ?? null,
+      isOfficial: participant.race?.isOfficial ?? false,
+    },
+    knockout: knockout === null ? null : {
+      wins: knockout.wins,
+      upsetBonusPoints: knockout.upsetBonusPoints,
+      isAlive: knockout.isAlive,
+      outInRoundNumber: knockout.outInRoundNumber,
+      games: knockout.games.map(({ roundNumber, opponentId, outcome }) => ({ roundNumber, opponent: opponentOf(opponentId), outcome })),
+      nextGame: knockout.nextGame === null ? null : {
+        roundNumber: knockout.nextGame.roundNumber,
+        opponent: opponentOf(knockout.nextGame.opponentId),
+        startsAt: knockout.nextGame.startsAt,
+        inProgress: knockout.nextGame.inProgress,
+      },
+    },
+    composite: composite === null ? null : { gameCount: composite.gameCount, stats: composite.stats },
+  };
+}
+
+type PicksOf<Kind extends LeaderboardKind> = Extract<ContestEntryStandingPicksDto, { kind: Kind }>;
+export type RosterPicks = PicksOf<typeof LeaderboardKind.ROSTER>;
+export type PickEmPicks = PicksOf<typeof LeaderboardKind.PICK_EM>;
+export type SurvivorPicks = PicksOf<typeof LeaderboardKind.SURVIVOR>;
+
+/** What a lineup's opened row shows beside its picks. */
+export type LineupTotals = { lineupValue: LineupValue | null; spend: RosterPicks['spend'] };
+
+/** A pick'em game as its board shows it. */
+export function toPickEmBoardGame(game: PickEmBoardGameRow): PickEmBoardGameDto {
+  return {
+    ...game,
+    kickoff: game.kickoff.toISOString(),
+    sides: game.sides.map((side) => ({ ...side, team: side.team === null ? null : { ...side.team } })),
+  };
+}
+
+/** One pick'em pick with its game. */
+export function toPickEmStandingPick(pick: { sportEventParticipantId: string; confidence: number | null; outcome: PickOutcome; points: number | null }, game: PickEmBoardGameRow): PickEmPicks['picks'][number] {
+  return { game: toPickEmBoardGame(game), sportEventParticipantId: pick.sportEventParticipantId, confidence: pick.confidence, outcome: pick.outcome, points: pick.points };
+}
+
+/** A survivor pick of a week whose scores are not shown: the picked team's side of its game, and the other. */
+export function toSurvivorStandingPick(game: PickEmBoardGameRow, scheduledDate: Date | null, sportEventParticipantId: string): SurvivorPicks['pick'] {
+  const picked = game.sides.find((side) => side.team?.sportEventParticipantId === sportEventParticipantId);
+  if (picked?.team == null) return null;
+  const opponent = game.sides.find((side) => side.sideNumber !== picked.sideNumber)?.team ?? null;
+  const status: MatchStatus = game.status;
+  return {
+    team: picked.team.name,
+    teamShortName: picked.team.shortName,
+    game: opponent === null ? null : {
+      opponent: opponent.name,
+      opponentShortName: opponent.shortName,
+      sideNumber: picked.sideNumber,
+      homeAway: picked.homeAway,
+      scheduledDate: scheduledDate?.toISOString() ?? null,
+      status,
+      teamScore: null,
+      opponentScore: null,
+    },
+  };
+}
+
+/** One game of an entry's bracket. */
+export function toEntryBracketGame({ match, isFinal, sides, pick }: BracketSheetGame): ContestEntryBracketGameDto {
+  const teamDto = (team: BracketSheetGame['sides'][number]['team']) => (team === null ? null : { sportEventParticipantId: team.id, name: team.name, seedNumber: team.seedNumber ?? null });
+  return {
+    sportEventRoundMatchId: match.id,
+    roundNumber: match.roundNumber,
+    matchNumber: match.matchNumber,
+    slot: mapRoundSlotToDto(match.slot),
+    isFinal,
+    seedGroupId: match.seedGroupId,
+    seedGroupName: match.seedGroupName,
+    status: match.status,
+    sides: sides.map(({ sideNumber, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, team: teamDto(team), predictedTeam: teamDto(predictedTeam), predictedFedSeat })),
+    pick: pick === null ? null : { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome, points: pick.points },
+  };
+}

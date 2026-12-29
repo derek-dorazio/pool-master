@@ -253,7 +253,7 @@ const PickEmBoardGameSideDtoSchema = WeekGameSideDtoSchema.extend({
   score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one, and in a settled week, whose board shows none.'),
 }).describe('One side of a game on a pick\'em board\'s current week.');
 
-const PickEmBoardGameDtoSchema = z.object({
+export const PickEmBoardGameDtoSchema = z.object({
   sportEventRoundMatchId: z.uuid(),
   kickoff: z.iso.datetime().describe('When the game starts: its scheduled time, else its event\'s start, as on the pick screen.'),
   kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time; false while the event\'s start stands in.'),

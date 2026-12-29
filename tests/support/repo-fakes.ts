@@ -528,6 +528,8 @@ export function fakeSportEventParticipantRepo(
 ): SportEventParticipantRepository {
   return {
     findById: one(),
+    findPickedRows: many(),
+    findHighestStartedRound: jest.fn().mockResolvedValue(null),
     findSportEventIdOf: one(),
     findOnField: one(),
     findFieldRowStatus: one(),
@@ -799,6 +801,9 @@ export function fakeContestEntryStandingRepo(
     findByContest: many(),
     findWinnersByContests: many(),
     findSettledChampions: many(),
+    findOfEntry: one(),
+    findSettledChampionOfEntry: one(),
+    findSettledSurvivorSeasonOfEntry: one(),
     countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
@@ -816,6 +821,9 @@ export function fakeContestEntrySlotStandingRepo(
     findSettledSurvivorWeeks: many(),
     findSettledPicks: many(),
     findSettledSeasonTeamPicks: many(),
+    findOfEntryInSlot: one(),
+    findSettledPicksOfEntry: many(),
+    findSettledSeasonTeamPicksOfEntry: many(),
     upsertMany: nothing(),
     saveSettledSlots: nothing(),
     ...overrides,

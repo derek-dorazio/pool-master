@@ -178,7 +178,7 @@ import { upcomingStartsModule } from '../modules/ingestion/upcoming-starts-route
 import { UpcomingStartsService } from '../modules/ingestion/upcoming-starts-service';
 import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion/findings/mapped-participant-findings-job';
 import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-rate-limit-watch';
-import { createContestService, createContestSettlementService } from '../modules/contests/wiring';
+import { createContestEntryStandingService, createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
 import type { ContestEventList } from '../modules/contest-management/event-list';
 import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
@@ -1150,6 +1150,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestsByIdModule, {
     prefix: '/api/v1/contests',
     contestService,
+    entryStandings: createContestEntryStandingService(ports, app.log, { boards: contestService, tiers }),
     contests: adapters.contests,
     leagues: adapters.leagues,
     leagueMemberships: adapters.leagueMemberships,
