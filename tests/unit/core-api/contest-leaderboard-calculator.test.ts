@@ -10,6 +10,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   settledContestEntryStandings,
+  tiersInPlay,
   applySettledContestTotals,
   oneSlotPlaces,
   rankContestTotals,
@@ -299,30 +300,32 @@ describe('whether a contest scores an upset bonus', () => {
 });
 
 describe('a full entry\'s pick count, the M of "best N of M"', () => {
-  const tieredField = (tierIds: (string | null)[]) => tierIds.map((sportEventSlotTierId) => ({
-    valuation: sportEventSlotTierId ? { sportEventSlotTierId } : null,
-  })) as Parameters<typeof resolveLineupSize>[1];
-
   it('is a budget contest\'s roster size', () => {
-    expect(resolveLineupSize({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, [])).toBe(6);
+    expect(resolveLineupSize({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, 0)).toBe(6);
   });
 
   it('is a random draw\'s picks per entry', () => {
-    expect(resolveLineupSize({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }, [])).toBe(3);
+    expect(resolveLineupSize({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }, 0)).toBe(3);
   });
 
   it('is a tiered contest\'s tiers in the event times its picks per tier', () => {
-    const field = tieredField(['t1', 't1', 't2', 't3', null]);
-    expect(resolveLineupSize({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, field)).toBe(6);
+    expect(resolveLineupSize({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }, 3)).toBe(6);
   });
 
   it('is unknown for a tiered contest whose event is not tiered yet', () => {
-    expect(resolveLineupSize({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, tieredField([null, null]))).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }, 0)).toBeNull();
   });
 
   it('is unknown for a contest with no lineup rules', () => {
-    expect(resolveLineupSize(null, [])).toBeNull();
-    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }, [])).toBeNull();
+    expect(resolveLineupSize(null, 0)).toBeNull();
+    expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }, 0)).toBeNull();
+  });
+
+  it('counts the tiers in play as those the field is placed in, an unplaced row in none', () => {
+    const placedIn = (sportEventSlotTierId: string | null) => ({ valuation: sportEventSlotTierId === null ? null : { sportEventSlotTierId } }) as Parameters<typeof tiersInPlay>[0][number];
+
+    expect(tiersInPlay(['t1', 't1', 't2', 't3', null].map(placedIn))).toBe(3);
+    expect(tiersInPlay([null, null].map(placedIn))).toBe(0);
   });
 });
 

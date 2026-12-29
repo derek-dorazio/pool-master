@@ -73,8 +73,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const slotStandings = batchedByKey((contestIds) => deps.slotStandings.findByContests(contestIds), (standing) => standing.contestId);
   const settledGameSlots = batchedByKey((contestIds) => deps.slotStandings.findSettledGameSlots(contestIds), (slot) => slot.contestId);
   const settledSurvivorWeeks = batchedByKey((entryIds) => deps.slotStandings.findSettledSurvivorWeeks(entryIds), (week) => week.contestEntryId);
-  const settledPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledPicks(slotIds), (pick) => pick.contestSeasonSlotId);
-  const settledSeasonTeamPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledSeasonTeamPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const entries = batchedByKey((contestIds) => deps.entries.findByContestsWithSquad(contestIds), (entry) => entry.contestId);
   const submittedEntries = batchedByKey((contestIds) => deps.entries.findSubmittedByContestsWithSquad(contestIds), (entry) => entry.contestId);
   const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
@@ -88,6 +86,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     (entryIds, seasonSlotIds) => deps.predictions.findInSeasonSlots(entryIds, seasonSlotIds),
     (prediction) => ({ entryId: prediction.contestEntryId, slotId: prediction.seasonSlotId }),
   );
+  const tierCounts = new BatchedRead((asks: Parameters<ContestServiceDeps['tiers']['countTiersOfSets']>[0]) => deps.tiers.countTiersOfSets(asks));
   const participants = batchedByIds((ids) => deps.participants.findByIds(ids), (participant) => participant.id);
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
   return {
@@ -104,8 +103,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findByContest: (contestId) => slotStandings.load(contestId),
       findSettledGameSlots: (contestIds) => loadEach(settledGameSlots, contestIds),
       findSettledSurvivorWeeks: (entryIds) => loadEach(settledSurvivorWeeks, entryIds),
-      findSettledPicks: (slotIds) => loadEach(settledPicks, slotIds),
-      findSettledSeasonTeamPicks: (slotIds) => loadEach(settledSeasonTeamPicks, slotIds),
     }),
     entries: withReads(deps.entries, {
       findByContestWithSquad: (contestId) => entries.load(contestId),
@@ -124,6 +121,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findByEntriesAndEvents: (entryIds, sportEventIds) => predictions.load({ entryIds, sportEventIds }),
       findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),
     },
+    tiers: withReads(deps.tiers, { countTiersOfSet: (sportEventId, choice) => tierCounts.load({ sportEventId, choice }) }),
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },
     eventField: deps.eventField.batchedForLeaderboards(),

@@ -394,10 +394,22 @@ export class SportEventTierService {
    * Don't use for: the tiers themselves (`listTiers`), or how many are placed in each (`tierSizes`).
    */
   async countTiersOfSet(sportEventId: string, choice: ContestSetChoice): Promise<number> {
-    const slot = await this.contestSetSlot(sportEventId, choice);
-    if (slot === undefined) return 0;
-    const counts = await this.deps.sportEvents.countTiers([slot.id], [choice.setKind]);
-    return counts.get(choice.setKind)?.get(slot.id) ?? 0;
+    return itemAt(await this.countTiersOfSets([{ sportEventId, choice }]), 0, 'tier count');
+  }
+
+  /**
+   * `countTiersOfSet` for several contests' sets at once (#4159), one count per ask in the order
+   * given: the settled lineup boards of a cup's contests, built together. The slots' read
+   * (`EventSetSlotReader.findSetSlotOfEach`) and one count, however many asks.
+   * Don't use for: one contest's set (`countTiersOfSet`).
+   */
+  async countTiersOfSets(asks: readonly { sportEventId: string; choice: ContestSetChoice }[]): Promise<number[]> {
+    const slots = await this.deps.setSlots.findSetSlotOfEach(asks.map(({ sportEventId, choice }) => ({ sportEventId, ...choice })));
+    const chosen = asks.map(({ choice }, index) => ({ setKind: choice.setKind, slot: slots.at(index) }));
+    const slotIds = [...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))];
+    if (slotIds.length === 0) return asks.map(() => 0);
+    const counts = await this.deps.sportEvents.countTiers(slotIds, [...new Set(chosen.map(({ setKind }) => setKind))]);
+    return chosen.map(({ setKind, slot }) => (slot === undefined ? 0 : counts.get(setKind)?.get(slot.id) ?? 0));
   }
 
   /**

@@ -23,6 +23,7 @@ import { EIGHT_SEEDS, eightTeamBracket } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
+import { mockFn } from '../../support/mock-fn';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import {
@@ -275,6 +276,23 @@ describe('a lineup', () => {
     // The event has settled, so its results are not read again though the contest is live.
     expect(detail.checkAgainAt).toBeNull();
     expect([detail.totalText, detail.slotResult]).toEqual(['-9', { displayPosition: '1', totalText: '-8' }]);
+  });
+
+  it('in an event that settles between its two reads, whose board keeps no lineups by then, shows what was saved for the entry (#4159)', async () => {
+    const findOfEntryInSlot = mockFn<ContestEntryStandingServiceDeps['slotStandings']['findOfEntryInSlot']>(async () => savedSlotStanding('slot-open', { totalScore: -8 }));
+    findOfEntryInSlot.mockResolvedValueOnce(null);
+    const detail = await open(contestOf(ContestType.TIERED, [golf, next]), {
+      ...settledGolf,
+      boards: keptBoards({ ROSTER: { ...board('event-open'), detail: null } }).boards,
+      slotStandings: fakeContestEntrySlotStandingRepo({
+        findOfEntryInSlot,
+        findSettledPicksOfEntry: async () => ['scottie', 'rory'].map((id) => ({ contestSeasonSlotId: 'slot-open', pickId: `pick-${id}`, result: 'COUNTED' as const, scoredValue: -4 })),
+      }),
+    });
+
+    expect(detail.checkAgainAt).toBeNull();
+    expect([detail.totalText, detail.slotResult]).toEqual(['-9', { displayPosition: '1', totalText: '-8' }]);
+    expect(detail.picks).toMatchObject({ picks: [{ totalText: '-4' }, { totalText: '-4' }] });
   });
 
   it('lists the picks of an event that counted for nothing in a completed contest, unscored', async () => {

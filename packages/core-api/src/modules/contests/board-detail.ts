@@ -79,7 +79,8 @@ export interface LiveLineups {
 
 /** What each kind of board keeps beside its rows. */
 export interface BoardDetails {
-  [LeaderboardKind.ROSTER]: LiveLineups;
+  /** Null once the shown event has settled, whose picks are saved rows (#4159). */
+  [LeaderboardKind.ROSTER]: LiveLineups | null;
   /** Null for a settled bracket, whose picks are saved rows. */
   [LeaderboardKind.BRACKET]: LiveBracket | null;
   /** The weeks being played, by covered slot. */

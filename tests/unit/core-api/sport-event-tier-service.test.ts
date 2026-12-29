@@ -1348,8 +1348,10 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     const tiers = store.tierRepo();
     const setSlots = store.setSlots();
     const tierRowReads = [jest.spyOn(tiers, 'findBySlot'), jest.spyOn(tiers, 'findBySlots'), jest.spyOn(setSlots, 'findTierSlots')];
+    const sportEvents = store.sportEventRepo();
+    const countTiers = jest.spyOn(sportEvents, 'countTiers');
     const counting = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents, tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const slotless = store.addEvent({ status: SportEventStatus.DRAFT });
     const countCovering = (...coveredSlotDefinitionIds: string[]) => counting.countTiersOfSet(event.id, { coveredSlotDefinitionIds, setKind: TierSetKind.FIELD });
 
@@ -1359,6 +1361,13 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     expect(await counting.countTiersOfSet(event.id, { coveredSlotDefinitionIds: ['def-r32'], setKind: TierSetKind.PLAYER })).toBe(0);
     expect(await counting.countTiersOfSet(slotless.id, { coveredSlotDefinitionIds: ['def-r32'], setKind: TierSetKind.FIELD })).toBe(0);
     for (const read of tierRowReads) expect(read).not.toHaveBeenCalled();
+
+    // Asked together (#4159), each set answers in its own place from one read of the slots and one count.
+    const reads = [jest.spyOn(setSlots, 'findSetSlotOfEach'), countTiers];
+    for (const read of reads) read.mockClear();
+    const asks = [['def-play-in', 'def-r32'], ['def-r64'], ['def-r32']].map((coveredSlotDefinitionIds, index) => ({ sportEventId: index === 1 ? slotless.id : event.id, choice: { coveredSlotDefinitionIds, setKind: TierSetKind.FIELD } }));
+    expect(await counting.countTiersOfSets(asks)).toEqual([2, 0, 2]);
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
   });
 });
 
