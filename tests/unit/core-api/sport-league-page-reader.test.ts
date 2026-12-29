@@ -48,7 +48,7 @@ function readerOf(given: { [Dep in keyof SportLeaguePageReaderDeps]?: Partial<Sp
       findMappings: jest.fn().mockResolvedValue([{ id: 'm-nfl', providerLeagueId: 'nfl' }, { id: 'm-docs', providerLeagueId: 'docs' }]), ...given.structure,
     },
     seasons: { findSlotStartFacts: none(), findSlotNames: nothing(), findTeamsOfSeason: nothing(), ...given.seasons },
-    events: { findEventsOfLeague: none(), findEvent: jest.fn().mockResolvedValue(null), findSlotEvents: none(), findPlayerRows: none(), findPlayerTierNumbers: nothing(), ...given.events },
+    events: { findEventsOfLeague: none(), findEvent: jest.fn().mockResolvedValue(null), findEventSeason: jest.fn().mockResolvedValue(null), findSlotEvents: none(), findPlayerRows: none(), findPlayerTierNumbers: nothing(), ...given.events },
     field: { findBySportEvent: none(), ...given.field },
     sportEvents: { countParticipants: nothing(), ...given.sportEvents },
     slotPlays: { findEventIdsOnSlots: nothing(), ...given.slotPlays },
@@ -61,8 +61,8 @@ function readerOf(given: { [Dep in keyof SportLeaguePageReaderDeps]?: Partial<Sp
       findLeaguesNamingPositions: jest.fn().mockResolvedValue(new Set()), findEventsPlacements: nothing(), ...given.definitionMappings,
     },
     syncRuns: { findLatestOfLeague: none(), findLatestOfEvents: nothing(), ...given.syncRuns },
-    tierProfiles: { findById: jest.fn().mockResolvedValue({ sources: ['ODDS', 'SEED'] }), ...given.tierProfiles },
-    templates: { findPlayerPickLeagueIdsOf: jest.fn().mockResolvedValue(new Set()), ...given.templates },
+    tierProfiles: { findSources: jest.fn().mockResolvedValue(['ODDS', 'SEED']), ...given.tierProfiles },
+    templates: { offersPlayerPicks: jest.fn().mockResolvedValue(false), ...given.templates },
     eventPages: { findActiveOfEvents: none(), ...given.eventPages },
   });
 }
@@ -89,20 +89,16 @@ describe('SportLeaguePageReader', () => {
 });
 
 describe('SportLeaguePageReader.readSyncFacts', () => {
-  it('gives each synced kind its provider league and the tier profile\'s sources, and asks the roster sync\'s own mapping whether it names positions', async () => {
+  it('gives each synced kind its provider league, and asks the roster sync\'s own mapping whether it names positions', async () => {
     const findLeaguesNamingPositions = jest.fn().mockResolvedValue(new Set(['league']));
 
-    const facts = await readerOf({ definitionMappings: { findLeaguesNamingPositions }, templates: { findPlayerPickLeagueIdsOf: jest.fn().mockResolvedValue(new Set(['league'])) } }).readSyncFacts('league');
+    const facts = await readerOf({ definitionMappings: { findLeaguesNamingPositions }, templates: { offersPlayerPicks: jest.fn().mockResolvedValue(true) } }).readSyncFacts('league');
 
     expect(findLeaguesNamingPositions).toHaveBeenCalledWith(['m-nfl']);
-    expect(facts).toMatchObject({ syncsRoster: true, readsBoxScores: true, latestRuns: [], league: { id: 'league', sport: Sport.FOOTBALL, tierSources: ['ODDS', 'SEED'] } });
+    expect(facts).toMatchObject({ syncsRoster: true, readsBoxScores: true, latestRuns: [], league: { id: 'league', sport: Sport.FOOTBALL } });
     expect(facts?.league.syncProviders.map(({ syncKind, mapping }) => [syncKind, mapping.id, mapping.syncProvider.providerLeagueId])).toEqual([
       [ProviderSyncKind.EVENTS, 'm-nfl', 'nfl'], [ProviderSyncKind.SCORES, 'm-docs', 'docs'], [ProviderSyncKind.ROSTER, 'm-nfl', 'nfl'],
     ]);
-  });
-
-  it('fails when the league names a tier profile that is not there', async () => {
-    await expect(readerOf({ tierProfiles: { findById: jest.fn().mockResolvedValue(null) } }).readSyncFacts('league')).rejects.toThrow('Tier profile tiers was not found');
   });
 });
 
@@ -243,7 +239,7 @@ describe('SportLeaguePageReader event pages', () => {
     const player = (id: string, teamId: string) => ({ sportEventParticipantId: `row-${id}`, participantId: id, status: SportEventParticipantStatus.ACTIVE, teamSportEventParticipantId: `row-${teamId}`, teamId: teamId });
     const findPlayerTierNumbers = jest.fn().mockResolvedValue(new Map([['row-a', 2]]));
     const reader = readerOf({
-      events: { findEvent: jest.fn().mockResolvedValue(eventRow('e')), findPlayerRows: jest.fn().mockResolvedValue([player('b', 'chiefs'), player('c', 'bills'), player('a', 'chiefs')]), findPlayerTierNumbers },
+      events: { findEventSeason: jest.fn().mockResolvedValue(eventRow('e')), findPlayerRows: jest.fn().mockResolvedValue([player('b', 'chiefs'), player('c', 'bills'), player('a', 'chiefs')]), findPlayerTierNumbers },
       participants: { findNamesInOrder: jest.fn().mockResolvedValue([['a', 'Adams'], ['b', 'Brown'], ['c', 'Cole'], ['bills', 'Bills'], ['chiefs', 'Chiefs']].map(([id, name]) => ({ id, name }))) },
       rosters: { findPositionIds: jest.fn().mockResolvedValue(new Map([['a', 'qb']])) },
       structure: { findPositions: jest.fn().mockResolvedValue([{ id: 'qb', code: 'QB' }]) },
@@ -253,7 +249,7 @@ describe('SportLeaguePageReader event pages', () => {
 
     expect(findPlayerTierNumbers).toHaveBeenCalledWith('e', 'slot');
     expect(rows?.map((row) => [row.teamName, row.name, row.positionCode, row.tierNumber])).toEqual([['Bills', 'Cole', null, null], ['Chiefs', 'Adams', 'QB', 2], ['Chiefs', 'Brown', null, null]]);
-    await expect(readerOf({ events: { findEvent: jest.fn().mockResolvedValue(eventRow('e')) } }).readEventPlayerField('e')).resolves.toEqual([]);
+    await expect(readerOf({ events: { findEventSeason: jest.fn().mockResolvedValue(eventRow('e')) } }).readEventPlayerField('e')).resolves.toEqual([]);
   });
 
   it('gives an event\'s page its field by row id with each shown feed id, its runs, and the first active page\'s address', async () => {
@@ -282,7 +278,11 @@ describe('SportLeaguePageReader event pages', () => {
   it('gives an event no page offers and no sync has run for a null address and no runs', async () => {
     const facts = await readerOf({ events: { findEvent: jest.fn().mockResolvedValue(eventRow('e')) } }).readEventPageFacts('e');
 
-    expect(facts).toMatchObject({ latestRuns: [], field: [], eventPagePath: null });
+    expect(facts).toMatchObject({ latestRuns: [], field: [], eventPagePath: null, tierSources: ['ODDS', 'SEED'] });
+  });
+
+  it('fails when the league names a tier profile that is not there', async () => {
+    await expect(readerOf({ events: { findEvent: jest.fn().mockResolvedValue(eventRow('e')) }, tierProfiles: { findSources: jest.fn().mockResolvedValue(null) } }).readEventPageFacts('e')).rejects.toThrow('Tier profile tiers was not found');
   });
 
   it('answers the events on Season slots as their owner reads them', async () => {

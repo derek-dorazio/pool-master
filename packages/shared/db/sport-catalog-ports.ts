@@ -275,7 +275,9 @@ export interface SportLeagueRepository {
   findEventDefaults(id: string): Promise<SportLeagueEventDefaults | null>;
   /**
    * The league's name and current Season id, null while it has none (#3981). Null for an unknown league.
-   * Called by: `SportLeagueService.createTestSlot`, which adds the slot to that Season.
+   * Called by: `SportLeagueService.createTestSlot`, which adds the slot to that Season;
+   * `SportLeaguePageReader`, for the Season whose rosters the League page shows; `ProviderRemapRows`,
+   * for the Season whose teams it re-maps.
    * Don't use for: a sync's Season (`SportLeagueSyncReader.findSyncProvidersOf`).
    */
   findCurrentSeason(id: string): Promise<Pick<SportLeague, 'name' | 'currentSeasonId'> | null>;
@@ -2306,12 +2308,10 @@ export interface SportLeaguePageLeague {
   /** The provider mapping each synced kind reads (#3288), with its provider league as the Syncs card names it (#3282). */
   syncProviders: readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[];
   autoReleaseDaysBeforeStart: number | null;
-  /** The values its tier profile orders a field by, first deciding (#2160). */
-  tierSources: FieldOrderBasis[];
 }
 
 /** `SportLeaguePageLeague` as the sport catalog holds it: the tier profile and each sync's mapping by id (`SportLeagueRepository.findPageLeague`). */
-export interface SportLeaguePageLeagueRow extends Omit<SportLeaguePageLeague, 'syncProviders' | 'tierSources'> {
+export interface SportLeaguePageLeagueRow extends Omit<SportLeaguePageLeague, 'syncProviders'> {
   platformTierProfileId: string;
   syncs: SportLeagueSyncRows['syncs'];
 }
@@ -2458,6 +2458,8 @@ export interface SportEventPlayerFieldRow {
 /** What the Event page's header and sync rows are computed from, in a fixed number of reads. */
 export interface SportEventPageFacts {
   league: SportLeaguePageLeague;
+  /** The values the league's tier profile orders a field by, first deciding (#2160). */
+  tierSources: FieldOrderBasis[];
   event: SportLeaguePageEvent;
   /** The event's latest run of each kind. */
   latestRuns: SportLeaguePageRun[];
@@ -2523,6 +2525,12 @@ export interface PlatformTierProfileRepository extends ProfileRepository<Platfor
    * Don't use for: one profile (`findById`), or a league's own (`findBySportLeague`).
    */
   findLayoutsByIds(ids: readonly string[]): Promise<TierProfileLayout[]>;
+  /**
+   * The values this tier profile orders a field by, first deciding (#2160). Null for no such profile.
+   * Called by: `SportLeaguePageReader`, for the Event page's tier order.
+   * Don't use for: the profile's tiers or settings (`findById`).
+   */
+  findSources(id: string): Promise<FieldOrderBasis[] | null>;
 }
 export interface PlatformPricingProfileRepository extends ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite> {
   /**
@@ -2803,7 +2811,8 @@ export interface SportLeagueSeasonRepository {
    * What each of these Season slots is called (#3498), by slot id, in one read; an unknown id is
    * left out, and no ids read nothing.
    * Called by: `AdminOverridePlaces`, which names the slot a standing override is on, and the root
-   * admins' email about an automatic Re-settle (`SlotResettleNotices`), which names the slot.
+   * admins' email about an automatic Re-settle (`SlotResettleNotices`), which names the slot;
+   * `SportLeaguePageReader`, for the slot each rostered player's rating is as of.
    * Don't use for: a slot's dates (`findSlotStarts`) or its status (`SlotStatusRepository`).
    */
   findSlotNames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotName>>;
@@ -3001,7 +3010,8 @@ export interface SportLeagueSeasonRepository {
    * league, Season, start and end, status and whether it is a test slot. Slots not found are left
    * out. One read however many. Called by: `SlotStartTargetsReader`, which adds the event on each
    * and whether a feed dates it; `SeasonSlotStartService`, for the Season it locks first and the
-   * dates a removed fill clears; `WeekPollFillService`, for the week's league, Season and status.
+   * dates a removed fill clears; `WeekPollFillService`, for the week's league, Season and status;
+   * `SportLeaguePageReader`, for when each event's slots start.
    * Don't use for: the start alone (`findSlotStarts`).
    */
   findSlotStartFacts(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartFacts[]>;
@@ -3028,7 +3038,8 @@ export interface SportLeagueSeasonRepository {
   findOpenWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<OpenWeekSlot[]>;
   /**
    * The team each of a Season's team rows is, by the row's id. One read.
-   * Called by: `RatingFactsReader`, for the team each rostered player is on.
+   * Called by: `RatingFactsReader`, for the team each rostered player is on; `SportLeaguePageReader`,
+   * for the same on the League page; `ProviderRemapRows`, for the teams it re-maps.
    * Don't use for: a team's name, which is the participants owner's.
    */
   findTeamsOfSeason(sportLeagueSeasonId: string): Promise<ReadonlyMap<string, string>>;

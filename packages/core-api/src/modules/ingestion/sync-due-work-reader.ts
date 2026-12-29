@@ -99,7 +99,7 @@ export class SyncDueWorkReader {
 
   /**
    * The leagues' linked events with a Game in play at `now` (`gameInPlayWhere`), each
-   * with those Games and when its scores last changed, in two reads.
+   * with those Games and when its scores last changed. A fixed few statements.
    * Called by: `IngestionSyncTick` and `ProviderFindingsCheck`.
    * Don't use for: the Games that are late (`findOverdueGames`).
    * Due: a Game in play at `now` (its start come, not overdue): the tick syncs its scores.
@@ -141,7 +141,7 @@ export class SyncDueWorkReader {
   /**
    * The leagues' Games that may be overdue, or postponed with no new date, at `now` (#2013): of
    * their linked events, still scheduled, in progress or postponed, not moved to another Game, and
-   * scheduled to start before `overdueStartCutoff(now)`. In one read; the tick judges each by its
+   * scheduled to start before `overdueStartCutoff(now)`. A fixed few statements; the tick judges each by its
    * league's typical length, or by the postponed wait.
    * Called by: `ProviderFindingsCheck`.
    * Don't use for: a Game that has not started yet (`findGamesPastKickoff`).
@@ -205,8 +205,8 @@ export class SyncDueWorkReader {
   /**
    * The leagues' Season slots that a contest open or live covers, still scheduled or in progress,
    * played by an event whose every Match is decided (COMPLETED or CANCELLED) or which the feed
-   * called final (#3301), each with its Matches' statuses and kickoffs. A test slot never is. In one
-   * read.
+   * called final (#3301), each with its Matches' statuses and kickoffs. A test slot never is. A
+   * fixed few statements.
    * Called by: `ProviderFindingsCheck`.
    * Don't use for: settling the slot (`SlotStatusService`).
    * Due: a covered slot whose play is over and which has not settled: the check raises
@@ -234,7 +234,7 @@ export class SyncDueWorkReader {
    * day in the league's zone, so the read takes day-only ends a day and a band earlier and narrows
    * them per row): the events still within their provider's correction window, and no older, so the
    * read stays bounded however many events a league completes. Each with its rounds nothing has
-   * decided. A test event never is; an event with no end is never within a window. In one statement.
+   * decided. A test event never is; an event with no end is never within a window. A fixed few statements.
    * Called by: `ProviderFindingsCheck`.
    * Don't use for: whether one event has undecided rounds (`FieldGameRepository.hasUndecidedRounds`).
    * Due: a completed event with a round neither scored nor called off: the check raises
@@ -252,8 +252,8 @@ export class SyncDueWorkReader {
   /**
    * The leagues' Season slots that a contest open or live covers, not over, with no posted start
    * (#3064), each with its window start and, for each covering contest, the slots it plays before
-   * this one, in play order (`inPlayOrder`). A test
-   * slot never is. A fixed few statements.
+   * this one, in play order (`coveredSlotsInPlayOrder`). A test slot never is.
+   * A fixed few statements.
    * Called by: `ProviderFindingsCheck`.
    * Don't use for: a slot's Games with no kickoff (`findUndatedCoveredGames`).
    * Due: a covered slot with no posted start: the check raises START_TIME_MISSING once `slotStartDueAt` passes.
@@ -290,7 +290,7 @@ export class SyncDueWorkReader {
   /**
    * The leagues' synced Games, still SCHEDULED and not moved, whose kickoff (`gameKickoffOf`) the
    * feed sent with its time and is in [`from`, `to`] (`gameNotStartedWindowOf`, #3068), each with
-   * that kickoff. In one read.
+   * that kickoff. A fixed few statements.
    * Called by: `ProviderFindingsCheck`.
    * Don't use for: a Game past its whole length (`findOverdueGames`).
    * Due: a Game whose kickoff passed the start grace still scheduled: the check raises GAME_NOT_STARTED_AT_KICKOFF.

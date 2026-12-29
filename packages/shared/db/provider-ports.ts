@@ -153,7 +153,7 @@ export interface ProviderSettingsRepository {
   /**
    * Each of these provider leagues as a sport league's mapping to it is read (#3994), by its id: its
    * code and name, and its provider's row, code, name and switches. One read, remembered for the request.
-   * Called by: `SportLeagueSyncReader`.
+   * Called by: `SportLeagueSyncReader`; `SportLeaguePageReader`, for the provider each code and Season id is under.
    * Don't use for: a call to the provider (`findLeaguesToCall`); what paces a sync
    * (`findPacedLeagues`); the provider alone (`findProvidersOfLeagues`).
    */
@@ -174,7 +174,8 @@ export interface ProviderSettingsRepository {
   findPacedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, PacedProviderLeague>>;
   /**
    * Each of these provider leagues with its provider, whole, by its id: what a call to the provider
-   * works for (#3383). Called by: `SportLeagueSyncReader`, for a Season's schedule read.
+   * works for (#3383). Called by: `SportLeagueSyncReader`, for a Season's schedule read;
+   * `ProviderRemapRows`, for the provider leagues a re-map reads.
    * Don't use for: which provider a league reads (`findMappedLeagues`).
    */
   findLeaguesToCall(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderLeagueWithProvider>>;

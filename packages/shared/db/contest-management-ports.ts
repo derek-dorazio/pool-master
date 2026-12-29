@@ -234,7 +234,7 @@ export interface ContestConfigTemplateRepository {
   /**
    * Whether the sport league offers a contest picking players: an active template of one, so its box
    * scores are worth syncing (`syncKindsOffered`, #3288). One read.
-   * Called by: `SportLeagueService.selectSyncProviders`.
+   * Called by: `SportLeagueService.selectSyncProviders`; `SportLeaguePageReader`, for the Syncs card's box score sync.
    * Don't use for: which contest types it offers (`findOfferedContestTypes`).
    */
   offersPlayerPicks(sportLeagueId: string): Promise<boolean>;

@@ -122,6 +122,8 @@ export interface SportLeagueEventReader {
   findEventsOfLeague(sportLeagueId: string): Promise<SportLeaguePageEventRow[]>;
   /** One event; null for none. */
   findEvent(sportEventId: string): Promise<SportLeaguePageEventRow | null>;
+  /** The league and Season one event is of; null for no such event. Don't use for: anything else of the event (`findEvent`). */
+  findEventSeason(sportEventId: string): Promise<Pick<SportLeaguePageEventRow, 'sportLeagueId' | 'sportLeagueSeasonId'> | null>;
   /** These events as a Season slot shows the one playing it, by id; one that is gone is left out. */
   findSlotEvents(sportEventIds: readonly string[]): Promise<SeasonSlotEvent[]>;
   /** The event's player rows, in no order. Don't use for: the teams' or the field's own rows (`SportEventParticipantRepository.findBySportEvent`). */

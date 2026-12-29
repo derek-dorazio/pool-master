@@ -345,7 +345,7 @@ export function buildSportEventOverview(
     ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
     : [];
   const active = facts.field.filter((row) => isInField(row));
-  const decision = active.length === 0 ? null : fieldOrderDecision(active, league.tierSources);
+  const decision = active.length === 0 ? null : fieldOrderDecision(active, facts.tierSources);
   return {
     syncHealth: syncHealthOf({
       isActive: syncLeague.isActive,
@@ -358,7 +358,7 @@ export function buildSportEventOverview(
     ...sportEventReleaseOf(event, league, context.now),
     tierOrderBasis: decision?.basis ?? null,
     tierOrderCoversField: decision?.coversField ?? true,
-    tierOrderSources: [...league.tierSources],
+    tierOrderSources: [...facts.tierSources],
     fieldFeed: facts.field.map((row) => ({
       sportEventParticipantId: row.id,
       feedId: row.mapping?.externalId ?? null,

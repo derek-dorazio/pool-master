@@ -1021,7 +1021,8 @@ export interface SportLeagueParticipantRepository {
   findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>>;
   /**
    * These participants' names, by name, then id. One read; none for no ids. Called by:
-   * `SeasonSlotSeatsReader`, for the Season's teams a bracket seat can take.
+   * `SeasonSlotSeatsReader`, for the Season's teams a bracket seat can take; `SportLeaguePageReader`,
+   * for the field, rosters and champions the league pages show.
    * Don't use for: anything else of a participant (`findByIds`).
    */
   findNamesInOrder(ids: readonly string[]): Promise<Array<{ id: string; name: string }>>;
@@ -1174,7 +1175,7 @@ export interface SportLeagueParticipantProviderMappingRepository {
    * Adds each of these ids in the league where the provider's id is not mapped yet, in one write,
    * and answers how many it added. The caller names only participants holding no id at the
    * provider (`findWithoutIdAtProviders`).
-   * Called by: `ProviderIdentityMappingService`.
+   * Called by: `ProviderIdentityMappingService`, `ProviderRemapRows`.
    * Don't use for: a root admin's or a sync's mapping of one participant (`bind`).
    */
   addMissingProviderIds(sportLeagueId: string, rows: readonly ParticipantProviderIdRow[]): Promise<number>;
