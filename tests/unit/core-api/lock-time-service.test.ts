@@ -59,9 +59,15 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
         const slots = event?.slots.filter((each) => each.seasonSlotId === seasonSlotId) ?? [];
         return event === null || slots.length === 0 ? null : { ...event, sportEventId, slots };
       },
+      findGameSlotLocks: async (sportEventId, gameId) => {
+        steps.push(`read slot of ${gameId}`);
+        const slots = event?.slots.filter((each) => each.games.some((game) => game.gameId === gameId)) ?? [];
+        return event === null || slots.length === 0 ? null : { ...event, sportEventId, slots };
+      },
       findUnfinishedEventLocks: async (sportLeagueId) => { steps.push(`read unfinished ${sportLeagueId}`); return event === null ? [] : [event]; },
       writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
     },
+    sportEvents: { existsById: async () => event !== null },
     schedule: {
       markScheduleChanged: async (sportEventIds) => { if (sportEventIds.length > 0) steps.push(`schedule ${sportEventIds.join(',')}`); },
     },
@@ -314,7 +320,7 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
 
     await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'), ACTOR)).resolves.toEqual({ toldOfMove: TOLD });
 
-    expect(steps).toEqual(['lock SPORT_EVENT', 'read', 'write', 'schedule event-week-5']);
+    expect(steps).toEqual(['lock SPORT_EVENT', 'read slot week-5', 'write', 'schedule event-week-5']);
     expect(written).toEqual([{ slots: [{ seasonSlotId: 'week-5', ...admin('2027-10-07T00:10:00Z') }], games: [], now: BEFORE_ALL, jobs: [MOVED_JOB] }]);
     const moved = {
       type: DomainEventType.CONTEST_LOCKS_MOVED,
@@ -422,6 +428,18 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
     expect(written).toEqual([]);
   });
 
+  it('[leaves-others] moves only the slot\'s own lock, or the lock of the Game\'s slot, reading and writing no other slot of the event, though another has no lock yet (#4124)', async () => {
+    const unlocked = slot({ seasonSlotId: 'week-6', games: [game({ gameId: 'game-week-6', kickoff: kick('2027-10-15T00:15:00Z') })] });
+    const ofSlot = serviceOver([...week5(), unlocked]);
+    const ofGame = serviceOver([...week5(), unlocked]);
+
+    await ofSlot.service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-07T00:10:00Z'), ACTOR);
+    await ofGame.service.setAdminLock('event-week-5', { gameId: 'game-thu' }, at('2027-10-07T23:00:00Z'), ACTOR);
+
+    expect([ofSlot.steps[1], ofGame.steps[1]]).toEqual(['read slot week-5', 'read slot of game-thu']);
+    expect([ofSlot, ofGame].map(({ written }) => written.map(({ slots, games }) => [slots.map((each) => each.seasonSlotId), games.map((each) => each.gameId)]))).toEqual([[[['week-5'], []]], [[['week-5'], ['game-thu']]]]);
+  });
+
   it('refuses an event that is gone with 404 EVENT_NOT_FOUND', async () => {
     const { service } = serviceOver(null);
 
@@ -442,7 +460,7 @@ describe('LockTimeService.adminLockOptions', () => {
       latestLocksAt: at('2027-10-08T00:10:00Z'),
       clear: { refusal: 'LOCK_NOT_SET_BY_ADMIN', consequence: null },
     });
-    expect(steps).toEqual(['read']);
+    expect(steps).toEqual(['read slot week-5']);
     expect(written).toEqual([]);
   });
 

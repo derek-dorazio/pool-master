@@ -570,7 +570,7 @@ export function RosterContestEntryPage() {
 
       {isMyEntry ? null : (
         <Notice>
-          {entrySummary ? displayString('page.contests.rosterBelongsTo', { team: entrySummary.squadName }) : displayString('page.contests.rosterBelongsToSomeone')}
+          {entrySummary ? displayString('page.contests.rosterBelongsTo', { team: entrySummary.squad.name }) : displayString('page.contests.rosterBelongsToSomeone')}
         </Notice>
       )}
 

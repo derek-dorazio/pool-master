@@ -95,7 +95,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
         // Read under the lock, so no box is claimed or cleared between this and the draw.
         const boxes = await squaresOf(tx, draw.contestId);
         // Squares keeps one row per entry (#2016): the draw submits it.
-        await moveEntrySlotStatus(tx, { contestEntryIds: [...new Set(boxes.map((box) => box.contestEntryId))] }, contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), draw.drawnAt);
+        await moveEntrySlotStatus(tx, [...new Set(boxes.map((box) => box.contestEntryId))], contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), draw.drawnAt);
         return boxes;
       })));
     } catch (error) {

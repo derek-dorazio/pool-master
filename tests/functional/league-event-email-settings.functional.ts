@@ -48,8 +48,6 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     expect(saved.response?.status).toBe(200);
     const savedLeague = LeagueResponseSchema.parse(expectDefined(saved.data)).league;
     expect(savedLeague.eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
-    // The saved league carries its real counts, not zeros the web app would cache.
-    expect(savedLeague.memberCount).toBe(2);
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(2);
 
     const favorites = LeagueFavoriteSportLeaguesResponseSchema.parse(expectDefined((await getLeagueFavoriteSportLeagues({ client: commissioner.client, path: { id: league.id } })).data));

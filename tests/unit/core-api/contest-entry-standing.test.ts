@@ -20,7 +20,6 @@ describe('contest entry standing — best N of the entry\'s picks', () => {
     entryNumber: 1,
     name: 'Fairway Fliers',
     squadId: 'squad-1',
-    squad: { name: 'Squad One' },
     tiebreakerValue: null,
     picks,
     ...overrides,
@@ -159,7 +158,7 @@ describe('contest entry standing — best N of the entry\'s picks', () => {
     expect(standing.score).toBe(-1);
   });
 
-  it('carries the entry and squad names and leaves position for the ranking step', () => {
+  it('carries the entry\'s name, number and team id, and leaves position for the ranking step', () => {
     const standing = buildContestEntryStanding(entry([]), scores([]), { type: 'BEST_N', count: 1 }, 'LOWER_IS_BETTER');
 
     expect(standing).toMatchObject({
@@ -167,7 +166,6 @@ describe('contest entry standing — best N of the entry\'s picks', () => {
       entryName: 'Fairway Fliers',
       entryNumber: 1,
       squadId: 'squad-1',
-      squadName: 'Squad One',
       position: null,
       displayPosition: null,
     });

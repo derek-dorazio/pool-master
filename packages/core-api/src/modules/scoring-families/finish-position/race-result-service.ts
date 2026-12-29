@@ -88,7 +88,7 @@ export interface RaceResultServiceDeps {
   events: Pick<SportEventRepository, 'findScoringFamily' | 'findSport'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The participants' provider mappings, which the feed's runners resolve through (#2045). */
-  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
   /** The event's Rounds, which the feed's sessions are written to (#2045). */
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** The session types the event's league plays as Rounds: its session type provider mappings. */
@@ -137,7 +137,7 @@ export class RaceResultService {
     const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
     const [eventRounds, mappings, field, stored] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
-      this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds),
+      this.deps.mappings.findByExternalIdsOnEvent(sportEventId, providerCode, externalIds),
       this.deps.field.findBySportEvent(sportEventId),
       this.deps.fieldGames.findResults(sportEventId),
     ]);
@@ -177,7 +177,7 @@ export class RaceResultService {
     const standingResults = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.RACE_RESULT], { sportEventId });
     const [eventRounds, mappings, field, stored] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
-      this.deps.mappings.findByProviderExternalIds(providerCode, { sportEventId }, externalIds),
+      this.deps.mappings.findByExternalIdsOnEvent(sportEventId, providerCode, externalIds),
       this.deps.field.findBySportEvent(sportEventId),
       this.deps.fieldGames.findResults(sportEventId),
     ]);

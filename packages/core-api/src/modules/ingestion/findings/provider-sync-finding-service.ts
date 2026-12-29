@@ -461,7 +461,7 @@ export class ProviderSyncFindingService {
     let resolved = 0;
     for (const kind of RESETTLE_FINDING_KINDS) {
       // poolmaster-allow-query-in-loop: the three kinds a Re-settle corrects
-      resolved += await this.deps.repository.resolveOpenOfSeasonSlots({ kind, seasonSlotIds: [seasonSlotId], lastSeenBefore }, this.now());
+      resolved += await this.deps.repository.resolveOpenOfSeasonSlotNotSeenSince({ kind, seasonSlotId, lastSeenBefore }, this.now());
     }
     return resolved;
   }
@@ -496,7 +496,7 @@ export class ProviderSyncFindingService {
 
   /** Those last raised before `lastSeenBefore`: a whole-league check that raised again everything it still found (#2537). */
   async resolveOfLeagueOfProviderNotSeenSince(provider: ProviderRowRef, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; lastSeenBefore: Date }): Promise<number> {
-    return this.deps.repository.resolveOpenOfLeagueAtProvider({ ...input, provider }, this.now());
+    return this.deps.repository.resolveOpenOfLeagueAtProviderNotSeenSince({ ...input, provider }, this.now());
   }
 
   /** Those about one of `providerValues`, on any event or none. */

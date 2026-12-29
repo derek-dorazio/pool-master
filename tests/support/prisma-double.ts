@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
-import type { ClientFor, Owner } from '../../packages/core-api/src/composition/model-owners';
+import type { Owner } from '@poolmaster/shared/db';
+import type { ClientFor } from '../../packages/core-api/src/composition/model-owners';
 import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 
 /**

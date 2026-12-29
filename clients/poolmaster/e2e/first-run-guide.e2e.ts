@@ -94,7 +94,7 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     expect(sent.sent).toHaveLength(2);
 
     await page.goto(`/league/${run.leagueCode}`);
-    await expect(page.getByTestId('league-setup-step-INVITE_MEMBERS')).toContainText('2 invitations sent');
+    await expect(page.getByTestId('league-setup-step-INVITE_MEMBERS')).toContainText('Invitations sent');
   });
 
   await test.step('starring a sport league on Favorite sports ticks the favorites step', async () => {
@@ -103,7 +103,7 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await submitAndRead(page, 'edit-event-emails-save', 'PUT', `/api/v1/leagues/${leagueId}/event-email-settings`);
 
     await page.goto(`/league/${run.leagueCode}`);
-    await expect(page.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toContainText('1 favorite');
+    await expect(page.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toContainText('Favorites chosen');
   });
 
   await test.step('flipping a switch in Championship and cups ticks the championships step', async () => {

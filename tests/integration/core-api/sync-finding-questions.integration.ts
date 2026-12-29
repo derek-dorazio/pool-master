@@ -42,7 +42,7 @@ const { OPEN, RESOLVED } = ProviderSyncFindingStatus;
 
 /** The repository, each write run as a write route runs it (#3697). */
 const repository = () => eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncFindings, [
-  'raise', 'resolveOpenBelowError', 'resolveOpenOfCompetitionWithoutEventExceptValues', 'resolveOpenOfEvent', 'resolveOpenOfEventAtProviderExceptValues', 'resolveOpenOfEventValues', 'resolveOpenOfLeagueAtProvider', 'resolveOpenOfLeagueExceptParticipants', 'resolveOpenOfLeagueExceptValues', 'resolveOpenOfLeagueSlots', 'resolveOpenOfLeagueValues', 'resolveOpenOfLeagueWithoutEventValues', 'resolveOpenOfLeaguesAtSyncKind', 'resolveOpenOfProviderEventsExceptSlots', 'resolveOpenOfProviderExceptLeagueSyncKinds', 'resolveOpenOfProviderExceptSeasons', 'resolveOpenOfProviderExceptSlots', 'resolveOpenOfProviderExceptValues', 'resolveOpenOfProviders', 'resolveOpenOfSeasonEventsExceptValues', 'resolveOpenOfSeasonSlots', 'resolveOpenOfSeasonValueExceptSlots', 'resolveOpenOfSyncRun',
+  'raise', 'resolveOpenBelowError', 'resolveOpenOfCompetitionWithoutEventExceptValues', 'resolveOpenOfEvent', 'resolveOpenOfEventAtProviderExceptValues', 'resolveOpenOfEventValues', 'resolveOpenOfLeagueAtProvider', 'resolveOpenOfLeagueAtProviderNotSeenSince', 'resolveOpenOfLeagueExceptParticipants', 'resolveOpenOfLeagueExceptValues', 'resolveOpenOfLeagueSlots', 'resolveOpenOfLeagueValues', 'resolveOpenOfLeagueWithoutEventValues', 'resolveOpenOfLeaguesAtSyncKind', 'resolveOpenOfProviderEventsExceptSlots', 'resolveOpenOfProviderExceptLeagueSyncKinds', 'resolveOpenOfProviderExceptSeasons', 'resolveOpenOfProviderExceptSlots', 'resolveOpenOfProviderExceptValues', 'resolveOpenOfProviders', 'resolveOpenOfSeasonEventsExceptValues', 'resolveOpenOfSeasonSlots', 'resolveOpenOfSeasonSlotNotSeenSince', 'resolveOpenOfSeasonValueExceptSlots', 'resolveOpenOfSyncRun',
 ]);
 
 async function golfLeague(): Promise<string> {
@@ -412,7 +412,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSeasonSlots', () => {
     return { league, slots: [await linkTestSlot(getPrisma(), event), await linkTestSlot(getPrisma(), event), await linkTestSlot(getPrisma(), event)] };
   }
 
-  it('[leaves-others] [any-sighting] resolves the open findings of the kind naming any of the slots, leaving another slot\'s and another kind\'s', async () => {
+  it('[leaves-others] resolves the open findings of the kind naming any of the slots, leaving another slot\'s and another kind\'s', async () => {
     const { league, slots: [first, second, other] } = await threeSlots();
     const changedSlot = (seasonSlotId: string) => ({ kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, sportLeagueId: league, seasonSlotId });
 
@@ -427,16 +427,16 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfSeasonSlots', () => {
     expect(statuses).toEqual({ first: RESOLVED, second: RESOLVED, 'other-slot': OPEN, 'other-kind': OPEN });
   });
 
-  it('[seen-before] resolves only the slot\'s findings last seen before the moment, and keeps one raised again since', async () => {
-    const { league, slots: [before, since] } = await threeSlots();
-    const changedSlot = (seasonSlotId: string) => ({ kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, sportLeagueId: league, seasonSlotId });
-    await repository().raise([labelled('before', changedSlot(before)), labelled('since', changedSlot(since))], NOW);
-    await repository().raise([labelled('since', changedSlot(since))], new Date(LATER.getTime() + 60_000));
+  it('[leaves-others] resolveOpenOfSeasonSlotNotSeenSince resolves only the slot\'s findings last seen before the moment, and keeps one raised again since', async () => {
+    const { league, slots: [asked, other] } = await threeSlots();
+    const changedSlot = (seasonSlotId: string, providerValue: string) => ({ kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, sportLeagueId: league, seasonSlotId, providerValue });
+    await repository().raise([labelled('before', changedSlot(asked, 'a')), labelled('since', changedSlot(asked, 'b')), labelled('other-slot', changedSlot(other, 'a'))], NOW);
+    await repository().raise([labelled('since', changedSlot(asked, 'b'))], new Date(LATER.getTime() + 60_000));
 
-    const changed = await repository().resolveOpenOfSeasonSlots({ kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotIds: [before, since], lastSeenBefore: LATER }, LATER);
+    const changed = await repository().resolveOpenOfSeasonSlotNotSeenSince({ kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: asked, lastSeenBefore: LATER }, LATER);
 
     expect(changed).toBe(1);
-    expect(await statusesOf(league)).toEqual({ before: RESOLVED, since: OPEN });
+    expect(await statusesOf(league)).toEqual({ before: RESOLVED, since: OPEN, 'other-slot': OPEN });
   });
 });
 
@@ -460,7 +460,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueExceptParticipa
 });
 
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueAtProvider', () => {
-  it('[leaves-others] [any-sighting] resolves the league\'s open findings of the kind at the Provider on any event or none, leaving another league\'s and those naming no Provider', async () => {
+  it('[leaves-others] resolves the league\'s open findings of the kind at the Provider on any event or none, leaving another league\'s and those naming no Provider', async () => {
     const [league, other] = [await golfLeague(), await golfLeague()];
     const provider = await providerRow();
     const event = await eventIn(league);
@@ -476,14 +476,14 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueAtProvider', ()
     expect(statuses).toEqual({ 'no-event': RESOLVED, 'on-event': RESOLVED, 'no-provider': OPEN, 'other-league': OPEN });
   });
 
-  it('[seen-before] resolves only the league\'s findings the run did not raise again, keeping one raised since it started', async () => {
+  it('[leaves-others] resolveOpenOfLeagueAtProviderNotSeenSince resolves only the league\'s findings the run did not raise again, keeping one raised since it started', async () => {
     const league = await golfLeague();
     const provider = await providerRow();
     const at = { sportLeagueId: league, provider };
     await repository().raise([labelled('not-again', { ...at, providerValue: 'a' }), labelled('again', { ...at, providerValue: 'b' })], NOW);
     await repository().raise([labelled('again', { ...at, providerValue: 'b' })], new Date(LATER.getTime() + 60_000));
 
-    const changed = await repository().resolveOpenOfLeagueAtProvider({ kind: KIND, ...at, lastSeenBefore: LATER }, LATER);
+    const changed = await repository().resolveOpenOfLeagueAtProviderNotSeenSince({ kind: KIND, ...at, lastSeenBefore: LATER }, LATER);
 
     expect(changed).toBe(1);
     expect(await statusesOf(league)).toEqual({ 'not-again': RESOLVED, again: OPEN });

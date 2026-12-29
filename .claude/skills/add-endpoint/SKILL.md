@@ -36,12 +36,14 @@ cached (`rules/architecture-rules.md` §2 *The server says when to check again*)
 ## The chain
 
 1. **DTO** — define or update the Zod schema in `packages/shared/dto/`, and `registerSchema()` it.
-   An entity's list and detail schemas use the schema builders there once they exist, not a bare
-   `z.object`.
+   An entity's list and detail schemas use the schema builders (`summarySchema`, `detailSchema`,
+   `oneShapeSchema`, `listResponse` in `packages/shared/dto/summary-detail.ts`), not a bare
+   `z.object`; a builder registers the schema itself, so there is no `registerSchema` line for it.
 2. **Mapper** — map domain/service results to that DTO in
    `packages/core-api/src/mappers/<module>.mapper.ts`. The Detail mapper calls the Summary mapper.
-3. **Route** — in a new route file, use the typed route declaration once it exists, the one whose
-   `list…` routes take only an envelope built by `listResponse`; an existing module moves onto it as a whole,
+3. **Route** — in a new route file, use the typed route declaration (`typedRoutes(fastify)` from
+   `packages/core-api/src/core/typed-routes.ts`), whose `list…` routes take only
+   `listResponseRef(<envelope built by listResponse>)` as their 200; an existing module moves onto it as a whole,
    never one route at a time. Review holds this while the older form still compiles
    (`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
    `schemaRef()` to the registered component in the Fastify route schema, with `tags`, `summary`,

@@ -65,7 +65,6 @@ export interface ContestLeaderboardEntryInput {
   entryNumber: number;
   name: string;
   squadId: string;
-  squad: { name: string };
   /** The entry's tiebreaker guess for the event (#368), from its slot row; null when none. */
   tiebreakerValue: number | null;
   picks: Array<{
@@ -300,7 +299,6 @@ export function buildContestEntryStanding(
     entryName: entry.name,
     entryNumber: entry.entryNumber,
     squadId: entry.squadId,
-    squadName: entry.squad.name,
     score: countingScores.length > 0
       ? countingScores.reduce((sum, score) => sum + score, 0)
       : null,
@@ -460,7 +458,6 @@ export function settledContestEntryStandings(input: {
         entryName: entry.name,
         entryNumber: entry.entryNumber,
         squadId: entry.squadId,
-        squadName: entry.squad.name,
         score: standing.score,
         tiebreakerValue: entry.tiebreakerValue,
         position: standing.position,

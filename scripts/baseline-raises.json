@@ -4175,6 +4175,42 @@
       "key": "squadHistoryInPlan",
       "now": 0,
       "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryDto",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryDtoSchema",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toContestEntryDto",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "loadEntryDetailDtos",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "loadEntryDtoById",
+      "now": 0,
+      "reason": "retired by #4084"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countByEntries",
+      "now": 0,
+      "reason": "retired by #4084"
     }
   ]
 }

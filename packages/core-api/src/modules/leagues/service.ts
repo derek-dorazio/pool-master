@@ -6,7 +6,6 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ChampionshipProfileRepository,
-  ContestRepository,
   LeagueMembershipRepository,
   LeagueRepository,
   PointsProfileRepository,
@@ -27,12 +26,6 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import { forgetAllReads } from '../../core/request-read-memo';
 import type { LeagueMembershipCache } from '../../core/league-membership-cache';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-
-/** A league's active member and active contest counts, as the league DTO carries them. */
-export interface LeagueActivityCounts {
-  memberCount: number;
-  activeContestCount: number;
-}
 
 /** A league with the viewer's own membership in it, null when they have none. */
 export interface LeagueForViewer {
@@ -64,17 +57,14 @@ export interface UpdateLeagueCupSettingsInput {
 }
 
 /**
- * A league in the caller's list, with its counts and the VIEWER's membership in it (#202).
+ * A league in the caller's list, with the VIEWER's membership in it (#202).
  *
  * `membership` is null only when the viewer's membership in a listed league was not among
- * their memberships read beside it, which a concurrent removal can cause. The counts are
- * always real: one operation computes them once.
+ * their memberships read beside it, which a concurrent removal can cause.
  */
 export interface LeagueListRow {
   league: League;
   membership: LeagueMembership | null;
-  memberCount: number;
-  activeContestCount: number;
 }
 
 /** What `listLeagues` reads: the caller's own leagues. */
@@ -98,7 +88,6 @@ export interface LeagueServiceDeps {
   users: UserRepository;
   pointsProfiles: Pick<PointsProfileRepository, 'isPickableByLeague' | 'deleteUnlessUsed' | 'findOrCreateForLeague'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
-  contests: Pick<ContestRepository, 'countActiveByLeagues'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -197,8 +186,10 @@ export class LeagueService {
   }
 
   /**
-   * The caller's own leagues (access rule A2), with their counts and memberships (#202). A
+   * The caller's own leagues (access rule A2), each with the caller's membership (#202). A
    * root admin reads every league through `CustomerService.listLeagues` (#1896).
+   * Returns: the league's own row and the caller's edge in it; no member or contest count, and
+   * nothing about its contests (#3978).
    */
   async listLeagues(options: LeagueListQuery): Promise<LeagueListRow[]> {
     const { userId } = options;
@@ -212,13 +203,10 @@ export class LeagueService {
     const membershipByLeagueId = new Map(
       viewerMemberships.map((membership) => [membership.leagueId, membership]),
     );
-    const counts = await this.countLeagueActivity(leagues.map((league) => league.id));
 
     const rows = leagues.map((league) => ({
       league,
       membership: membershipByLeagueId.get(league.id) ?? null,
-      memberCount: counts.memberCounts.get(league.id) ?? 0,
-      activeContestCount: counts.activeContestCounts.get(league.id) ?? 0,
     }));
 
     this.logger?.info({
@@ -226,40 +214,6 @@ export class LeagueService {
       data: { userId, leagueCount: rows.length },
     }, 'Listed leagues');
     return rows;
-  }
-
-  /** `countLeagueActivity` for one league, as the league DTO carries it. */
-  async countActivityFor(leagueId: string): Promise<LeagueActivityCounts> {
-    const counts = await this.countLeagueActivity([leagueId]);
-    // A league with no active contest is absent from its map, which means zero.
-    return {
-      memberCount: counts.memberCounts.get(leagueId) ?? 0,
-      activeContestCount: counts.activeContestCounts.get(leagueId) ?? 0,
-    };
-  }
-
-  /**
-   * Active member and active contest counts for a set of leagues.
-   *
-   * Public because the single-league reads need it too: they used to send
-   * `activeContestCount: 0` unconditionally, which is a value invented by the mapper's
-   * default rather than read from the data.
-   *
-   * Two reads, not one per league.
-   */
-  async countLeagueActivity(leagueIds: string[]): Promise<{
-    memberCounts: Map<string, number>;
-    activeContestCounts: Map<string, number>;
-  }> {
-    if (!leagueIds.length) {
-      return { memberCounts: new Map(), activeContestCounts: new Map() };
-    }
-
-    const [memberCounts, activeContestCounts] = await Promise.all([
-      this.deps.memberships.countActiveByLeagues(leagueIds),
-      this.deps.contests.countActiveByLeagues(leagueIds),
-    ]);
-    return { memberCounts, activeContestCounts };
   }
 
   /**

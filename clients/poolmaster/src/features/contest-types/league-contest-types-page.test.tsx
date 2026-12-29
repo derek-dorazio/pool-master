@@ -48,7 +48,7 @@ const CATALOG = [
 function primeMocks(role: 'COMMISSIONER' | 'MEMBER', { isActive = true, sports = CATALOG }: { isActive?: boolean; sports?: typeof CATALOG } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
-      league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', isActive, iconKey: 'TROPHY', memberCount: 2, activeContestCount: 0, createdAt: '2026-04-15T00:00:00.000Z' },
+      league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs', isActive, iconKey: 'TROPHY', createdAt: '2026-04-15T00:00:00.000Z' },
       membership: { id: 'membership-1', leagueId: 'league-1', userId: 'user-1', role, status: 'ACTIVE', joinedAt: '2026-04-15T00:00:00.000Z', createdAt: '2026-04-15T00:00:00.000Z', updatedAt: '2026-04-15T00:00:00.000Z' },
       squadMembership: null,
     },

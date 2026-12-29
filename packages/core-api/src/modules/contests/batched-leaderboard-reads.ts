@@ -76,6 +76,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const settledPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const settledSeasonTeamPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledSeasonTeamPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const entries = batchedByKey((contestIds) => deps.entries.findByContestsWithSquad(contestIds), (entry) => entry.contestId);
+  const submittedEntries = batchedByKey((contestIds) => deps.entries.findSubmittedByContestsWithSquad(contestIds), (entry) => entry.contestId);
   const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
   const sportEvents = batchedByIds((ids) => deps.sportEvents.findContestEvents(ids), (event) => event.id);
   const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
@@ -108,13 +109,10 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findSettledSeasonTeamPicks: (slotIds) => loadEach(settledSeasonTeamPicks, slotIds),
     }),
     entries: withReads(deps.entries, {
-      findByContestWithSquad: async (contestId, options) => {
-        const contestEntries = await entries.load(contestId);
-        const { submittedFor } = options ?? {};
-        return submittedFor === undefined
-          ? contestEntries
-          : contestEntries.filter((entry) => contestEntrySlotStatus(entry, submittedFor) === ContestEntryStatus.SUBMITTED);
-      },
+      findByContestWithSquad: (contestId) => entries.load(contestId),
+      findSubmittedWithSquad: (contestId) => submittedEntries.load(contestId),
+      findSubmittedForSlot: async (contestId, contestSeasonSlotId) =>
+        (await submittedEntries.load(contestId)).filter((entry) => contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED),
     }),
     picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds) => picks.load({ entryIds, sportEventIds }) }),
     sportEvents: withReads(deps.sportEvents, { findContestEvents: (ids) => sportEvents.load(ids) }),

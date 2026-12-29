@@ -4,6 +4,7 @@
 import { EVENT_NAME_FIELDS } from './common.dto';
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
+import { detailSchema, listResponse, namedRef, summarySchema } from './summary-detail';
 import {
   ContestEntryStatus,
   ContestStatus,
@@ -83,7 +84,7 @@ const SetContestCoverageRequestSchema = z.object({
 export type SetContestCoverageRequest = z.infer<typeof SetContestCoverageRequestSchema>;
 
 export const ContestCoveredSlotDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().describe('The contest\'s own row for the slot (#2016): what an entry\'s slot rows (`ContestEntryDto.slots`) and the entry routes key by.'),
+  contestSeasonSlotId: z.uuid().describe('The contest\'s own row for the slot (#2016): what an entry\'s slot rows (`ContestEntryDetailDto.slots`) and the entry routes key by.'),
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   slotDefinitionId: z.uuid().describe('Its slot definition (SportLeagueCompetitionSlot).'),
   key: z.string().describe('The definition\'s code in its league, such as WEEK_14, FINAL or MASTERS. An identifier; nothing parses it.'),
@@ -176,22 +177,41 @@ const ContestEntrySpendDtoSchema = z.object({
   salaryCap: z.number().nullable().describe('The event\'s salary cap (#2050); null when its set has none.'),
 }).describe('A budget entry\'s spend in one event (#3140).');
 
-export const ContestEntryDtoSchema = z.object({
-  id: z.string(),
-  contestId: z.string(),
-  squadId: z.string(),
-  squadName: z.string(),
-  name: z.string(),
-  slots: z.array(ContestEntrySlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, in the contest\'s slot order (#2016).'),
-  tiebreakerValue: z.number().int().nullable().optional().describe('A roster contest entry\'s tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.'),
-  picksCount: z.number().int().min(0).describe('Number of roster picks currently saved on this entry. Always populated, even when picks are hidden from non-owners.'),
+/**
+ * The row of the contest's entry list (`listContestEntries`): who has entered, and nothing an
+ * entry holds. Built Summary first (#4085); `ContestEntryDetailDto` extends it.
+ */
+export const ContestEntrySummaryDtoSchema = summarySchema('ContestEntrySummaryDto', {
+  id: z.string().describe('The entry\'s id.'),
+  name: z.string().describe('The entry\'s name, as its team gave it.'),
+  squad: namedRef('The team that made the entry.'),
+}, {}, {
+  what: 'A contest entry',
+  holds: 'its id, its name and the team that made it',
+  leavesOut: 'picks, pick count, slot statuses, tiebreaker or spend',
+  detail: 'ContestEntryDetailDto',
+});
+export type ContestEntrySummaryDto = z.infer<typeof ContestEntrySummaryDtoSchema>;
+
+/**
+ * One entry, whole: the answer of `getContestEntry` and of the entry writes. Every field is always
+ * present; what the viewer may not see yet is an empty list, never a missing field.
+ */
+export const ContestEntryDetailDtoSchema = detailSchema('ContestEntryDetailDto', ContestEntrySummaryDtoSchema, {
+  contestId: z.string().describe('The contest the entry is in.'),
+  slots: z.array(ContestEntrySlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, in the contest\'s slot order (#2016). Bounded by the contest\'s covered slots.'),
+  tiebreakerValue: z.number().int().nullable().describe('A roster contest entry\'s tiebreaker, kept on its one slot row (#2016); null until given, and in every other contest, whose tiebreaker is guessed with its game picks.'),
+  picksCount: z.number().int().min(0).describe('Number of roster picks saved on this entry, whether or not the viewer may see them yet.'),
   createdAt: z.iso.datetime().describe('When the contest entry was created.'),
   updatedAt: z.iso.datetime().describe('When the contest entry was last updated.'),
-  participants: z.array(ContestEntryParticipantDetailDtoSchema).optional().describe('The entry\'s picked participants, each naming its event, in lineup order (#3140): by the contest\'s event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed. Omitted on the entry writes, which return the entry without them.'),
-  lineupValue: z.enum(LineupValue).nullable().optional().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it. Present exactly when `participants` is.'),
-  spends: z.array(ContestEntrySpendDtoSchema).optional().describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Present exactly when `participants` is.'),
-}).describe('A contest entry: the one shape every entry read and write returns (#248 collapsed the summary and detail variants, which differed by `participants`).');
-export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
+  participants: z.array(ContestEntryParticipantDetailDtoSchema).describe('The entry\'s picked participants, each naming its event, in lineup order (#3140): by the contest\'s event order, then tier 1 first, then the dearest first, a pick with no tier or price after those with one, then by name; a client keeps this order. To anyone but the owning squad only the picks of events whose picks are revealed are listed, so another team\'s entry lists none before then. Bounded by the contest\'s roster size.'),
+  lineupValue: z.enum(LineupValue).nullable().describe('The value each listed pick shows beside its name (#3140): TIER in a tiered contest, PRICE in a budget one, null in any other. Head the value column from it.'),
+  spends: z.array(ContestEntrySpendDtoSchema).describe('In a budget contest, the entry\'s spend in each of the contest\'s events it lists picks in, in event order; empty in any other contest. Bounded by the contest\'s events.'),
+}, {
+  adds: 'its contest, its status on each covered slot, its tiebreaker, its pick count, its picks as the viewer may see them, and a budget entry\'s spend',
+  returnedBy: ['getContestEntry', 'enterContest', 'updateContestEntry'],
+});
+export type ContestEntryDetailDto = z.infer<typeof ContestEntryDetailDtoSchema>;
 
 
 /**
@@ -362,21 +382,24 @@ export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
 
 export const ContestEntryResponseSchema = z.object({
   contestId: z.string().describe('Contest that owns the entry.'),
-  entry: ContestEntryDtoSchema,
-}).describe('Single contest-entry response.');
+  entry: ContestEntryDetailDtoSchema,
+}).describe('The answer of an entry write: the entry as written, whole.');
 export type ContestEntryResponse = z.infer<typeof ContestEntryResponseSchema>;
 
 export const ContestEntryDetailResponseSchema = z.object({
   contestId: z.string().describe('Contest that owns the entry.'),
-  entry: ContestEntryDtoSchema,
-}).describe('Expanded contest-entry detail response.');
+  entry: ContestEntryDetailDtoSchema,
+}).describe('The answer of `getContestEntry`: one entry, whole.');
 export type ContestEntryDetailResponse = z.infer<typeof ContestEntryDetailResponseSchema>;
 
-export const ContestEntryListResponseSchema = z.object({
-  contestId: z.string().describe('Contest whose entries are being returned.'),
-  total: z.number().describe('Total number of entries in the contest.'),
-  entries: z.array(ContestEntryDtoSchema).describe('Entries for the contest, the requester\'s own squad\'s first. Each entry lists participants[]: all of them for the requester\'s own entries, and only the revealed events\' picks for everyone else\'s. The requester\'s entry ids alone are `myEntryIds` on `getContest`.'),
-}).describe('Contest-entry list response.');
+export const ContestEntryListResponseSchema = listResponse('ContestEntryListResponse', 'entries', ContestEntrySummaryDtoSchema, {
+  purpose: 'Who has entered the contest, for the contest page before its leaderboard shows: members and commissioners of the contest\'s league.',
+  detail: 'getContestEntry',
+  dontUseFor: [
+    { what: 'standings or scores', use: 'getContestLeaderboard' },
+    { what: 'the ids of the viewer\'s own entries', use: 'getContest' },
+  ],
+});
 export type ContestEntryListResponse = z.infer<typeof ContestEntryListResponseSchema>;
 
 export const ContestEntryPlaceDtoSchema = z.object({
@@ -389,7 +412,11 @@ export const ContestEntryPlaceDtoSchema = z.object({
 export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;
 
 const MyContestEntryDtoSchema = z.object({
-  entry: ContestEntryDtoSchema.describe('The entry, drafts included. Without `participants`: its picks are on `getContestEntry`.'),
+  entry: z.object({
+    id: z.string().describe('The entry\'s id.'),
+    name: z.string().describe('The entry\'s name.'),
+    slots: z.array(ContestEntrySlotDtoSchema).describe('The entry\'s status on each covered slot it has a row for, in the contest\'s slot order (#2016).'),
+  }).describe('The entry, drafts included: its id, its name and its status on each covered slot, which is all these pages read of it. Its picks are on `getContestEntry`. This row moves onto `ContestEntrySummaryDto` with the contest lists (#3980).'),
   place: ContestEntryPlaceDtoSchema.nullable().describe('Its place as its ACTIVE contest\'s leaderboard stands, read from the same stored board the leaderboard answers from (#1565). Null for an entry the board does not rank: one in an OPEN contest, one not yet scored, any in a contest whose picks are not revealed yet, and any in a squares contest, whose grid has no places until it settles.'),
 }).describe('One of the requester\'s entries in a current contest, with its place.');
 
@@ -424,7 +451,6 @@ registerSchema('ContestLeaderboardQuery', ContestLeaderboardQuerySchema);
 registerSchema('PredictionLeaderboardQuery', PredictionLeaderboardQuerySchema);
 registerSchema('ContestDto', ContestDtoSchema);
 registerSchema('ContestProgressDto', ContestProgressDtoSchema);
-registerSchema('ContestEntryDto', ContestEntryDtoSchema);
 registerSchema('ContestEntryParticipantDetailDto', ContestEntryParticipantDetailDtoSchema);
 registerSchema('ContestEntrySpendDto', ContestEntrySpendDtoSchema);
 registerSchema('ParticipantScoringDefinitionId', ParticipantScoringDefinitionIdSchema);
@@ -441,5 +467,4 @@ registerSchema('ContestEntryPlaceDto', ContestEntryPlaceDtoSchema);
 registerSchema('MyContestEntryDto', MyContestEntryDtoSchema);
 registerSchema('MyContestEntriesInContestDto', MyContestEntriesInContestDtoSchema);
 registerSchema('MyContestEntriesResponse', MyContestEntriesResponseSchema);
-registerSchema('ContestEntryListResponse', ContestEntryListResponseSchema);
 registerSchema('ContestEntryDeletionResponse', ContestEntryDeletionResponseSchema);

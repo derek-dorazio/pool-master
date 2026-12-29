@@ -186,8 +186,6 @@ export const LeagueDtoSchema = z.object({
   status: LeagueStatusSchema,
   iconKey: LeagueIconKeySchema
     .describe('Selected built-in league icon key from the curated PoolMaster icon catalog.'),
-  memberCount: z.number().describe('Current number of memberships in the league.'),
-  activeContestCount: z.number().describe('Number of currently active contests associated with the league.'),
   createdAt: z.iso.datetime().optional().describe('League creation timestamp in ISO 8601 format.'),
   cupName: z.string().describe('The league championship\'s name, shown after its year: "2026 Big Dawgs Cup".'),
   platformPointsProfileId: z.uuid().describe('The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.'),
@@ -339,11 +337,6 @@ export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
  * your leagues you run, so the relationship travels as a SET: one `LeagueMembership[]`
  * beside the leagues, not a field repeated on every row.
  */
-const LeagueOpenContestsDtoSchema = z.object({
-  leagueId: z.string().describe('The league (LeagueDto.id).'),
-  openCount: z.number().int().min(1).describe('How many of its contests take entries now, by the rule the entry create applies (ContestDto.entriesOpen).'),
-  closesAt: z.iso.datetime().nullable().describe('The earliest lock among them (ContestDto.locksAt, #3079): when the first of them closes. Never a game\'s start. Null while none has a lock.'),
-}).describe('What one league has open: its contests taking entries now, and when the first closes (#3169).');
 export const LeagueListResponseSchema = z.object({
   leagues: z.array(LeagueDtoSchema).describe('The caller\'s leagues, newest first (by when each was created); a client keeps this order.'),
   memberships: z.array(LeagueMembershipDtoSchema)
@@ -356,8 +349,6 @@ export const LeagueListResponseSchema = z.object({
     .describe("The active returned leagues the viewer runs, in `leagues` order (#3169): where Create contest and Start take the viewer."),
   runsOnlyInactiveLeagues: z.boolean()
     .describe('Whether the viewer runs at least one returned league and every one is inactive (#3169), so Start says why it offers none.'),
-  openContests: z.array(LeagueOpenContestsDtoSchema)
-    .describe('What each returned league has open (#3169), in `leagues` order: a league with no contest taking entries now is left out. The leagues page and Welcome show "N open · closes …" from it and count or compare nothing.'),
 }).describe('League-list response, with the viewer\'s memberships once as an array.');
 export type LeagueListResponse = z.infer<typeof LeagueListResponseSchema>;
 
@@ -381,7 +372,6 @@ const LeagueSetupGuideStepDtoSchema = z.object({
   step: z.enum(LeagueSetupStep).describe('The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.'),
   isDone: z.boolean().describe('Whether the step is done, worked out by the API from the league\'s rows.'),
   doneBy: z.enum(LeagueSetupStepDoneBy).nullable().describe('The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.'),
-  count: z.number().int().nonnegative().nullable().describe('How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league\'s first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.'),
 }).describe('One step of a league\'s setup guide (#2705).');
 
 const LeagueSetupGuideDtoSchema = z.object({
@@ -418,7 +408,6 @@ export type ResendLeagueInvitationResponse = z.infer<typeof ResendLeagueInvitati
 // Each name becomes `components.schemas.<name>` and an importable generated type. There is
 // one league shape to import — `LeagueDto` — because #202 step 3.4 collapsed the summary and
 // detail variants into it.
-registerSchema('LeagueOpenContestsDto', LeagueOpenContestsDtoSchema);
 registerSchema('CreateLeagueRequest', CreateLeagueRequestSchema);
 registerSchema('DeleteLeagueRequest', DeleteLeagueRequestSchema);
 registerSchema('UpdateLeagueDetailsRequest', UpdateLeagueDetailsRequestSchema);

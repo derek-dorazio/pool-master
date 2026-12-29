@@ -1705,7 +1705,8 @@ and its lock is its Season's row, the events sync's scope. A root admin enters i
 `enterSeasonSlotStart` after `previewSeasonSlotStart` states what it does (the contests on the
 slot's event and when the slot then locks). The entry takes the Season's lock and then the slot's
 event's, which every writer of its Games holds, and is refused once a Game is placed (that Game's
-kickoff is entered instead). Both feed writers decide by one rule (`fedSlotStarts`, by
+kickoff is entered instead). It works out that slot's own lock and tiebreaker game again, and no
+other slot's (`EventDerivations.afterSlotStartEntered`). Both feed writers decide by one rule (`fedSlotStarts`, by
 `decideAutoWrite`): a timed start closes the fill (flagged `ADMIN_FILL_REPLACED` where it differs),
 and a day only keeps it, the slot keeping the entered start with an end no earlier
 (`playKeepingFilledStart`). A placed Game's timed kickoff counts as the feed's timed start. A Game

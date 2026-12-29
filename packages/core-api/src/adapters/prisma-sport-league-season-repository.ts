@@ -1008,8 +1008,17 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async findSlotLocks(sportEventId: string, seasonSlotId: string): Promise<EventLocks | null> {
+    return this.slotLocksWhere(sportEventId, { sportLeagueSeasonCompetitionSlotId: seasonSlotId });
+  }
+
+  async findGameSlotLocks(sportEventId: string, gameId: string): Promise<EventLocks | null> {
+    return this.slotLocksWhere(sportEventId, { games: { some: { id: gameId, sportEventId } } });
+  }
+
+  /** The event with the one slot of it that `where` names. */
+  private async slotLocksWhere(sportEventId: string, where: Prisma.SportEventSlotWhereInput): Promise<EventLocks | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({
-      where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId },
+      where: { ...where, sportEventId },
       select: { ...SLOT_LOCKS_SELECT, sportEvent: { select: { sportLeague: { select: LOCK_RULE_SELECT } } } },
     });
     if (slot === null) return null;

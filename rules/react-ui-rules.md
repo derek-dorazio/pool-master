@@ -231,6 +231,12 @@ A list route answers summary rows; what a row leaves out is the by-id read
   shows it, for that one id (`readWhenKnown` with the open row's id, or the detail page's own
   read). Never for every row: no `useQueries` over the rows, no read in a row component that runs
   on mount, no prefetch of rows nobody opened.
+- **The one named case of a read on mount: the viewer's own rows.** Where a page shows the
+  viewer's own rows with more than the summary carries (the contest page's status line and picks
+  on a member's own entries), each of those rows reads its detail when it is shown. They are
+  bounded by one team's entry limit, never by the size of the list, and another team's row is
+  never read this way. The row says it is loading and offers Retry when the read fails
+  (`ux-rules.md` §6 *Page-Level State Communication*).
 - **Children of the opened thing are their own list read**, asked for when they are shown. A tab
   or a week that is not open is not read (`ux-rules.md` §15 *Showing More* item 9 for a contest
   over several weeks).
@@ -449,8 +455,7 @@ accumulate.
   commissioner), as are `seesSetupGuide` and the leagues list's
   `commissionerLeagueIds`, `offeredLeagueIds` (what the selector lists),
   `runningLeagueIds` and `runsOnlyInactiveLeagues` (#3169); never rebuild them
-  from the membership role or the league's status. A league row's "N open · closes …"
-  is the list's `openContests` (#3169), never counted from a contest read. Do not scatter ad hoc role checks across subcomponents; pass the
+  from the membership role or the league's status. Do not scatter ad hoc role checks across subcomponents; pass the
   decision down as a prop.
 - Does not apply to quick transactional admin actions on platform-admin list
   pages, where the workflow is search → act → done → next entity. Those use
