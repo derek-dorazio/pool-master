@@ -71,12 +71,12 @@ function setup() {
       matches: store.matchRepo(),
       ...store.gameReaders(),
       ...NO_PICKS_ON_EVENT,
-      contests: { recheckReminders: async () => undefined },
+      contests: { recheckRemindersOnEvent: async () => undefined },
     }),
     // No bracket seats in these tests: a game with no code is placed by date or left unplaced.
     seats: { matchHolders: async () => [] },
     lifecycle,
-    contests: { recheckReminders: async () => undefined },
+    contests: { recheckRemindersOnEvent: async () => undefined },
     rescheduleNotices: { toldRecently: async () => new Set<string>(), lastToldStarts: async () => new Map<string, Date>() },
     now: () => NOW,
   }), viaAdmin(), { autoReleaseEvent: viaJobHandler });

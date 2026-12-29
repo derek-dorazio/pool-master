@@ -24,7 +24,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { seedFootballWeek } from '../list-route-seeds';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { testSlotIdIn } from '../../support/test-slots';
+import { linkUndatedSyncedSlot, testSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { selectSyncProvider } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -300,6 +300,21 @@ describe('A slot dated from its Games and a root admin\'s start entered at the s
     await expect(viaJobUnit(() => slotDates().refreshFromGames([sportEventId]))).resolves.toEqual({ changedCount: 1 });
     await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: KICKOFF, startsAtPrecision: StartPrecision.DATE_TIME });
     await expect(fillOf(seasonSlotId)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED });
+  });
+
+  it('[leaves-others] works out the entered slot\'s own lock, and leaves the event\'s other slot as it was, though it is dated and has no lock yet (#4124)', async () => {
+    const { sportEventId, seasonSlotId, admin, url } = await weekWithNoGame();
+    const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { id: true, sportLeagueSeasonId: true } });
+    const otherSlotId = await linkUndatedSyncedSlot(getPrisma(), event);
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: otherSlotId }, data: { startsAt: new Date(Date.UTC(2027, 8, 19, 17)), startsAtPrecision: StartPrecision.DATE_TIME } });
+    const slotRow = (id: string) => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id } });
+    const before = await slotRow(otherSlotId);
+
+    expect((await enter(url, admin.headers, ENTERED)).statusCode).toBe(200);
+
+    expect(before.locksAt).toBeNull();
+    expect((await slotRow(seasonSlotId)).locksAt).toEqual(new Date(ENTERED.getTime() - 5 * 60_000));
+    await expect(slotRow(otherSlotId)).resolves.toEqual(before);
   });
 
   it('heals the other order, an entry decided on "no Game placed" landing after the derivation committed, on the next derivation: the Game\'s kickoff replaces the fill', async () => {

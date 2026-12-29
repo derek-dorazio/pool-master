@@ -1,6 +1,7 @@
 /**
  * The league setup guide's repository (#2705) against real Postgres: the facts the guide's steps
- * are worked out from (invitations counted by kind, only the league's own), and the two stamps,
+ * are worked out from (whether the league has another member, an invitation of each kind, a
+ * contest and a favorite, only its own), and the two stamps,
  * each written once and never moved by a later call. No mocks.
  */
 import { randomUUID } from 'node:crypto';
@@ -29,7 +30,7 @@ async function seedLeague() {
 const repository = () => eachCallAsWriteRoute(new PrismaLeagueSetupGuideRepository(getAppPrisma()), ['markSettingsReviewed', 'markDismissed']);
 
 describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
-  it('counts the league\'s own email invitations and sees its join link, and leaves out another league\'s invitations', async () => {
+  it('sees the league\'s own email invitations and join link, and leaves out another league\'s invitations', async () => {
     const { league, commissioner } = await seedLeague();
     const other = await seedLeague();
     const code = () => `GD-${randomUUID()}`;
@@ -42,8 +43,23 @@ describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
       ],
     });
 
-    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ activeMemberCount: 1, emailInvitationCount: 2, hasJoinLink: true });
-    await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ emailInvitationCount: 1, hasJoinLink: false });
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasEmailInvitation: true, hasJoinLink: true });
+    await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ hasEmailInvitation: true, hasJoinLink: false });
+  });
+
+  it('answers that a member joined only while someone beyond the league\'s first is active in it, and that it has a favorite only from its own', async () => {
+    const { league } = await seedLeague();
+    const other = await seedLeague();
+    const joiner = await createTestUser();
+    const sportLeague = await getPrisma().sportLeague.findFirstOrThrow({ select: { id: true } });
+    const joined = await getPrisma().leagueMembership.create({ data: { leagueId: league.id, userId: joiner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE } });
+    await getPrisma().leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id } });
+
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: true, hasFavorite: true, hasContest: false, hasEmailInvitation: false, hasJoinLink: false });
+    await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: false, hasFavorite: false });
+
+    await getPrisma().leagueMembership.update({ where: { id: joined.id }, data: { status: LeagueMembershipStatus.INACTIVE } });
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: false });
   });
 
   it('answers null for a league that does not exist', async () => {

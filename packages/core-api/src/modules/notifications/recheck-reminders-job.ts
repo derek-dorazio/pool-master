@@ -4,7 +4,7 @@
  * collect it. A slot's window opens once its matchups are known (`slotPickWindow`), which the
  * write placing or pairing its games, or a result sending a team on to it, decides; the reminder
  * sweep then sends that slot's window-opened notice on its next pass. Its handler only marks the
- * contests due (`ContestRepository.recheckReminders`, one statement). The dedupe key holds one such
+ * contests due (`ContestRepository.recheckRemindersOnEvent`, `recheckRemindersOfOpenContests`, one statement). The dedupe key holds one such
  * job waiting per event, so a burst of game writes queues one.
  *
  * Its sibling, RECHECK_ALL_REMINDERS (#1366), marks every open and live contest due when a root
@@ -61,9 +61,9 @@ export const recheckRemindersOnGameDecidedHandler: DomainEventHandler<typeof Dom
  * The RECHECK_EVENT_REMINDERS job's handler: marks the event's open and live contests due for the
  * reminder sweep now. It reports no count: the sweep, not the job, decides what is sent.
  */
-export function recheckEventRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: Clock) {
+export function recheckEventRemindersJobHandler(contests: Pick<ContestRepository, 'recheckRemindersOnEvent'>, now: Clock) {
   return async (payload: RecheckEventRemindersJobPayload): Promise<BackgroundJobOutcome> => {
-    await contests.recheckReminders({ sportEventId: payload.sportEventId }, now());
+    await contests.recheckRemindersOnEvent(payload.sportEventId, now());
     return { changedCount: 0 };
   };
 }
@@ -83,9 +83,9 @@ export const recheckAllRemindersHandler: DomainEventHandler<typeof DomainEventTy
  * The RECHECK_ALL_REMINDERS job's handler: marks every open and live contest due for the reminder
  * sweep now, in one statement. The sweep works each one's next reminder out from the new hours.
  */
-export function recheckAllRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: Clock) {
+export function recheckAllRemindersJobHandler(contests: Pick<ContestRepository, 'recheckRemindersOfOpenContests'>, now: Clock) {
   return async (): Promise<BackgroundJobOutcome> => {
-    await contests.recheckReminders({ everyOpenContest: true }, now());
+    await contests.recheckRemindersOfOpenContests(now());
     return { changedCount: 0 };
   };
 }

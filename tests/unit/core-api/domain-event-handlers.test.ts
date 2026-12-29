@@ -1110,20 +1110,20 @@ describe('buildPlayerTierSetsJobHandler', () => {
 
 describe('recheckEventRemindersJobHandler', () => {
   it('marks the event\'s open and live contests due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
+    const recheckRemindersOnEvent = mockFn<ContestRepository['recheckRemindersOnEvent']>(async () => undefined);
     const now = new Date('2026-12-02T10:00:00.000Z');
 
-    await expect(recheckEventRemindersJobHandler({ recheckReminders }, () => now)({ sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
-    expect(recheckReminders).toHaveBeenCalledWith({ sportEventId: 'sport-event-1' }, now);
+    await expect(recheckEventRemindersJobHandler({ recheckRemindersOnEvent }, () => now)({ sportEventId: 'sport-event-1' })).resolves.toEqual({ changedCount: 0 });
+    expect(recheckRemindersOnEvent).toHaveBeenCalledWith('sport-event-1', now);
   });
 
   it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
+    const recheckRemindersOnEvent = mockFn<ContestRepository['recheckRemindersOnEvent']>(async () => undefined);
     const before = Date.now();
 
-    await recheckEventRemindersJobHandler({ recheckReminders }, () => new Date())({ sportEventId: 'sport-event-1' });
+    await recheckEventRemindersJobHandler({ recheckRemindersOnEvent }, () => new Date())({ sportEventId: 'sport-event-1' });
 
-    const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
+    const at = instanceOf(recheckRemindersOnEvent.mock.calls[0]?.[1], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
@@ -1156,20 +1156,20 @@ describe('recheck-all-reminders', () => {
   });
 
   it('marks every open and live contest due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
-    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
+    const recheckRemindersOfOpenContests = mockFn<ContestRepository['recheckRemindersOfOpenContests']>(async () => undefined);
     const now = new Date('2026-12-05T10:00:00.000Z');
 
-    await expect(recheckAllRemindersJobHandler({ recheckReminders }, () => now)()).resolves.toEqual({ changedCount: 0 });
-    expect(recheckReminders).toHaveBeenCalledWith({ everyOpenContest: true }, now);
+    await expect(recheckAllRemindersJobHandler({ recheckRemindersOfOpenContests }, () => now)()).resolves.toEqual({ changedCount: 0 });
+    expect(recheckRemindersOfOpenContests).toHaveBeenCalledWith(now);
   });
 
   it('marks them due at the clock\'s time when given no clock of its own', async () => {
-    const recheckReminders = mockFn<ContestRepository['recheckReminders']>(async () => undefined);
+    const recheckRemindersOfOpenContests = mockFn<ContestRepository['recheckRemindersOfOpenContests']>(async () => undefined);
     const before = Date.now();
 
-    await recheckAllRemindersJobHandler({ recheckReminders }, () => new Date())();
+    await recheckAllRemindersJobHandler({ recheckRemindersOfOpenContests }, () => new Date())();
 
-    const at = instanceOf(recheckReminders.mock.calls[0]?.[1], Date);
+    const at = instanceOf(recheckRemindersOfOpenContests.mock.calls[0]?.[0], Date);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
   });
 });

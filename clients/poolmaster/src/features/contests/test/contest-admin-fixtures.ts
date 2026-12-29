@@ -7,9 +7,11 @@ import type {
   FinishedContestDto,
   ContestConfigTemplateDto,
   ContestDto,
-  ContestEntryDto,
+  ContestEntryDetailDto,
+  ContestEntrySummaryDto,
   ContestEntryPlaceDto,
   MyContestEntriesResponse,
+  MyContestEntryDto,
   ContestManagementDetailDto,
   ContestOfferingDto,
   ContestOfferingEventDto,
@@ -274,19 +276,27 @@ export function buildManagedContest(
   };
 }
 
-export function buildContestEntry(overrides: Partial<ContestEntryDto> = {}): ContestEntryDto {
+export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}): ContestEntryDetailDto {
   return {
     id: 'entry-1',
     contestId: 'contest-1',
-    squadId: 'team-1',
-    squadName: 'Team One',
+    squad: { id: 'team-1', name: 'Team One' },
     name: 'Entry 1',
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED' }],
+    tiebreakerValue: null,
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
     updatedAt: '2026-04-02T00:00:00.000Z',
+    participants: [],
+    lineupValue: null,
+    spends: [],
     ...overrides,
   };
+}
+
+/** An entry as the contest's entry list answers it: its name and its team, nothing it holds. */
+export function buildContestEntrySummary(overrides: Partial<ContestEntrySummaryDto> = {}): ContestEntrySummaryDto {
+  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, ...overrides };
 }
 
 /** A contest's room as the commissioner reads it, no entry named: what the draw state comes from. */
@@ -432,14 +442,14 @@ async function servedEvent(
  * position. Test data only: the web reads `bestPlace` and never ranks.
  */
 export function myContestEntriesData(
-  entries: readonly ContestEntryDto[],
+  entries: readonly (MyContestEntryDto['entry'] & { contestId: string })[],
   places: readonly (Pick<ContestEntryPlaceDto, 'entryId' | 'position' | 'displayPosition'> & Partial<ContestEntryPlaceDto>)[] = [],
 ): MyContestEntriesResponse {
   const placeOf = new Map(places.map((place) => [place.entryId, { tied: false, isOut: false, ...place }]));
   const contestIds = [...new Set(entries.map((entry) => entry.contestId))];
   return {
     contests: contestIds.map((contestId) => {
-      const mine = entries.filter((entry) => entry.contestId === contestId).map((entry) => ({ entry, place: placeOf.get(entry.id) ?? null }));
+      const mine = entries.filter((entry) => entry.contestId === contestId).map(({ id, name, slots }) => ({ entry: { id, name, slots }, place: placeOf.get(id) ?? null }));
       const ranked = mine.flatMap(({ place }) => (place === null ? [] : [place]));
       const bestPlace = ranked.reduce<ContestEntryPlaceDto | null>((best, place) => (best === null || place.position < best.position ? place : best), null);
       return { contestId, entries: mine, bestPlace };

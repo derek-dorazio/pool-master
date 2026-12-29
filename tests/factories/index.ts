@@ -27,7 +27,7 @@ import type { LeagueContestOffering } from '../../packages/core-api/src/modules/
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   BracketLeaderboardResponse,
-  ContestEntryDto,
+  ContestEntryDetailDto,
   ContestConfigTemplateDto,
   ContestLeaderboardResponse,
   ContestManagementDetailDto,
@@ -365,16 +365,19 @@ export function buildSportConfig(overrides: Partial<SportConfig> = {}): SportCon
   };
 }
 
-/** A contest entry as every entry read and write returns it: a draft with no picks, on no slots. */
-export function buildContestEntryDto(overrides: Partial<ContestEntryDto> = {}): ContestEntryDto {
+/** One contest entry whole, as the one-entry read and the entry writes return it: a draft with no picks, on no slots. */
+export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> = {}): ContestEntryDetailDto {
   return {
     id: nextId(),
     contestId: 'contest-1',
-    squadId: 'squad-1',
-    squadName: 'The Squad',
+    squad: { id: 'squad-1', name: 'The Squad' },
     name: 'Entry 1',
     slots: [],
+    tiebreakerValue: null,
     picksCount: 0,
+    participants: [],
+    lineupValue: null,
+    spends: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -382,7 +385,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDto> = {}): 
 }
 
 /** An entry's DRAFT status on one covered slot. */
-export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDto['slots'][number] {
+export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDetailDto['slots'][number] {
   return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT };
 }
 

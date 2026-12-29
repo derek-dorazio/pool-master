@@ -6,7 +6,8 @@ import {
   type ContestSportEventRow,
   type ScoredContestEntryPickRow,
   toContestEntryDetailResponse,
-  toContestEntryDto,
+  toContestEntryDetail,
+  toContestEntrySummary,
   toContestEntryListResponse,
   toContestEntryResponse,
   toContestLeaderboardResponse,
@@ -449,6 +450,7 @@ describe('contest entry mappers', () => {
     id: 'entry-1',
     contestId: 'contest-1',
     squadId: 'squad-1',
+    squadName: 'Squad',
     entryNumber: 1,
     name: 'Mine',
     slots: [
@@ -462,17 +464,26 @@ describe('contest entry mappers', () => {
     updatedAt: CREATED,
   };
 
-  it('hides an entry\'s picks when none are given, sending no tiebreaker and each slot\'s status alone', () => {
-    const dto = toContestEntryDto(row, { name: 'Squad' });
+  const noPicks = { lineupValue: null, participants: [], spends: [] };
 
-    expect(dto).not.toHaveProperty('participants');
+  it('maps a list row to the entry\'s id, its name and its team, and nothing else', () => {
+    expect(toContestEntrySummary({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
+      .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
+  });
+
+  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown and each slot\'s status alone', () => {
+    const dto = toContestEntryDetail(row, noPicks);
+
+    expect(dto).toMatchObject(toContestEntrySummary(row));
+    expect(dto.participants).toEqual([]);
+    expect(dto.spends).toEqual([]);
+    expect(dto.lineupValue).toBeNull();
     expect(dto.tiebreakerValue).toBeNull();
-    expect(dto.squadName).toBe('Squad');
     expect(dto.slots.map((slot) => Object.keys(slot).sort())).toEqual([['contestSeasonSlotId', 'status'], ['contestSeasonSlotId', 'status']]);
   });
 
   it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
-    const dto = toContestEntryDto({ ...row, tiebreakerValue: 140 }, { name: 'Squad' }, {
+    const dto = toContestEntryDetail({ ...row, tiebreakerValue: 140 }, {
       lineupValue: LineupValue.PRICE,
       participants: [
         { pickId: 'p1', sportEventParticipantId: 'sep-1', sportEventId: 'event-1', participantId: 'x1', participantName: 'One', pickedAt: CREATED, tierNumber: null, price: 12_000 },
@@ -491,7 +502,7 @@ describe('contest entry mappers', () => {
     });
 
     expect(dto.tiebreakerValue).toBe(140);
-    expect(dto.participants?.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
+    expect(dto.participants.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
       ['sep-1', CREATED.toISOString(), null, 12_000],
       ['sep-2', CREATED.toISOString(), 2, null],
     ]);
@@ -499,15 +510,35 @@ describe('contest entry mappers', () => {
     expect(dto.spends).toEqual([{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }]);
   });
 
-  it('wraps an entry for its single, detail, list and own-entries responses, the list counting its entries', () => {
-    const entry = toContestEntryDto(row, { name: 'Squad' });
+  it('wraps an entry for its write and detail responses, and a list of rows as the one list and nothing else', () => {
+    const entry = toContestEntryDetail(row, noPicks);
+    const listed = toContestEntrySummary(row);
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
     expect(toContestEntryDetailResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
-    expect(toContestEntryListResponse({ contestId: 'contest-1', entries: [entry, entry] }))
-      .toEqual({ contestId: 'contest-1', total: 2, entries: [entry, entry] });
-    const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2', isOut: false };
-    const mine = { contests: [{ contestId: entry.contestId, entries: [{ entry, place }], bestPlace: place }] };
-    expect(toMyContestEntriesResponse(mine)).toEqual(mine);
+    expect(toContestEntryListResponse([listed, listed])).toEqual({ entries: [listed, listed] });
+  });
+
+  it('answers each of the viewer\'s entries as its id, name and slot statuses, with its place', () => {
+    const place = { entryId: row.id, position: 2, tied: false, displayPosition: '2', isOut: false };
+    const mine = { contests: [{ contestId: row.contestId, entries: [{ entry: row, place }], bestPlace: place }] };
+
+    expect(toMyContestEntriesResponse(mine)).toEqual({
+      contests: [{
+        contestId: 'contest-1',
+        entries: [{
+          entry: {
+            id: 'entry-1',
+            name: 'Mine',
+            slots: [
+              { contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED },
+              { contestSeasonSlotId: 'contest-slot-2', status: ContestEntryStatus.DRAFT },
+            ],
+          },
+          place,
+        }],
+        bestPlace: place,
+      }],
+    });
   });
 });

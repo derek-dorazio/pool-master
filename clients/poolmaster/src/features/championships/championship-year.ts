@@ -14,6 +14,11 @@ export function isChampionshipYearClosed(calendar: ChampionshipCalendarResponse 
   return calendar?.years.some((row) => row.championshipYear === year && row.isClosed) ?? false;
 }
 
+/** Every year of the league's calendar, newest first: what the year pickers list, whatever the league's plan. */
+export function championshipYears(calendar: ChampionshipCalendarResponse | undefined): number[] {
+  return (calendar?.years ?? []).map((row) => row.championshipYear);
+}
+
 /** The calendar's open years (#2021), which the year picker marks Open. */
 export function openChampionshipYears(calendar: ChampionshipCalendarResponse | undefined): number[] {
   return (calendar?.years ?? []).filter((row) => !row.isClosed).map((row) => row.championshipYear);

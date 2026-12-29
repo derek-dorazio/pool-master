@@ -1,7 +1,6 @@
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import type {
-  ContestRepository,
   LeagueMembershipRepository,
   LeagueRepository,
   SquadMembershipRepository,
@@ -103,15 +102,9 @@ function createProvisioningUsers() {
   });
 }
 
-
-/** The active contests of each league, by league id: none unless the test gives some. */
-function countingContests(counts: ReadonlyMap<string, number> = new Map()): Pick<ContestRepository, 'countActiveByLeagues'> {
-  return { countActiveByLeagues: jest.fn().mockResolvedValue(new Map(counts)) };
-}
-
-/** The service's deps with the team repositories and, unless the test gives them, no active contests to count. */
-function leagueDeps<D extends object>(deps: D & { contests?: Pick<ContestRepository, 'countActiveByLeagues'>; squads?: SquadRepository; squadMemberships?: SquadMembershipRepository }) {
-  return { ...withProfiles(deps), contests: deps.contests ?? countingContests(), now: () => new Date(), membershipCache: leagueMembershipCache };
+/** The service's deps with the team repositories. */
+function leagueDeps<D extends object>(deps: D & { squads?: SquadRepository; squadMemberships?: SquadMembershipRepository }) {
+  return { ...withProfiles(deps), now: () => new Date(), membershipCache: leagueMembershipCache };
 }
 
 describe('LeagueService', () => {
@@ -229,74 +222,21 @@ describe('LeagueService', () => {
    *
    * These cases migrated from `admin-league-service.test.ts` with the code they cover
    * (`rules/testing-rules.md` §1D): the composition they assert — filters handed to the port,
-   * counts joined onto the right league, no count query for an empty result — did not change,
-   * only its home did.
+   * each league paired with its own membership — did not change, only its home did.
    */
   describe('listLeagues', () => {
     function createService(options: {
       leagueRepo?: LeagueRepository;
       membershipRepo?: LeagueMembershipRepository;
-      contests?: Pick<ContestRepository, 'countActiveByLeagues'>;
     } = {}) {
       return new LeagueService(leagueDeps({
         leagues: options.leagueRepo ?? createMockLeagueRepo(),
         memberships: options.membershipRepo ?? createMockMembershipRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        contests: options.contests ?? countingContests(),
         users: fakeUserRepo(),
       }));
     }
-
-    it('joins member and active-contest counts onto the right leagues', async () => {
-      const leagueRepo = createMockLeagueRepo({
-        findByUser: jest.fn().mockResolvedValue([
-          buildLeague({ id: 'league-1', name: 'First' }),
-          buildLeague({ id: 'league-2', name: 'Second' }),
-        ]),
-      });
-      const membershipRepo = createMockMembershipRepo({
-        countActiveByLeagues: jest.fn().mockResolvedValue(new Map([['league-1', 4]])),
-        findByUser: jest.fn().mockResolvedValue([]),
-      });
-
-      const rows = await createService({
-        leagueRepo,
-        membershipRepo,
-        contests: countingContests(new Map([['league-2', 7]])),
-      }).listLeagues({ userId: 'user-1' });
-
-      expect(membershipRepo.countActiveByLeagues).toHaveBeenCalledWith(['league-1', 'league-2']);
-      // Counts land on their own league, and a league absent from a count map reads 0
-      // rather than undefined.
-      expect(rows).toEqual([
-        expect.objectContaining({ memberCount: 4, activeContestCount: 0 }),
-        expect.objectContaining({ memberCount: 0, activeContestCount: 7 }),
-      ]);
-    });
-
-    it('counts the member-scoped list too, which used to report every league as empty', async () => {
-      const leagueRepo = createMockLeagueRepo({
-        findByUser: jest.fn().mockResolvedValue([buildLeague({ id: 'league-1' })]),
-      });
-      const membershipRepo = createMockMembershipRepo({
-        countActiveByLeagues: jest.fn().mockResolvedValue(new Map([['league-1', 9]])),
-        findByUser: jest.fn().mockResolvedValue([]),
-      });
-
-      const [row] = await createService({
-        leagueRepo,
-        membershipRepo,
-        contests: countingContests(new Map([['league-1', 2]])),
-      }).listLeagues({ userId: 'user-1' });
-
-      // The defect the collapse fixed: the member list called the mapper with no counts, so
-      // every league it returned reported memberCount 0 and activeContestCount 0 while the
-      // root-admin list reported the truth. One operation cannot hold both answers.
-      expect(row).toEqual(
-        expect.objectContaining({ memberCount: 9, activeContestCount: 2 }),
-      );
-    });
 
     it('issues a fixed number of reads however many leagues the user belongs to', async () => {
       // #202 — the guard against the N+1 returning, migrated here with `findByUser` (§1D).
@@ -310,7 +250,6 @@ describe('LeagueService', () => {
         findByUser: jest.fn().mockResolvedValue(
           leagues.map((league) => buildMembership({ leagueId: league.id, userId: 'user-1' })),
         ),
-        countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
       });
 
       const rows = await createService({ leagueRepo, membershipRepo }).listLeagues({
@@ -329,21 +268,6 @@ describe('LeagueService', () => {
       ]);
     });
 
-    it('does not query counts when no leagues matched', async () => {
-      const membershipRepo = createMockMembershipRepo({
-        findByUser: jest.fn().mockResolvedValue([]),
-      });
-      const contests = countingContests();
-
-      await expect(
-        createService({ membershipRepo, contests }).listLeagues({ userId: 'user-1' }),
-      ).resolves.toEqual([]);
-
-      // An empty `in` list would scan, so both counts are skipped entirely.
-      expect(membershipRepo.countActiveByLeagues).not.toHaveBeenCalled();
-      expect(contests.countActiveByLeagues).not.toHaveBeenCalled();
-    });
-
     it('attaches the viewer\'s own membership to each league, and null where none was read beside it', async () => {
       const leagueRepo = createMockLeagueRepo({
         findByUser: jest.fn().mockResolvedValue([
@@ -355,7 +279,6 @@ describe('LeagueService', () => {
         findByUser: jest.fn().mockResolvedValue([
           buildMembership({ id: 'membership-1', leagueId: 'league-mine', userId: 'user-1' }),
         ]),
-        countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
       });
 
       const rows = await createService({ leagueRepo, membershipRepo }).listLeagues({

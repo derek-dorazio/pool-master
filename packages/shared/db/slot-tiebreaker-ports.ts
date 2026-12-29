@@ -99,8 +99,8 @@ export interface SlotTiebreakerRepository {
   findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]>;
   /**
    * One slot of the event with its Games, each Game's round and the slot's poll: what the rule
-   * weighs when only that slot moved. Null when the event does not cover it. Called by: a test
-   * slot's start by hand (`SlotTiebreakerService.refreshHeldSlot`).
+   * weighs when only that slot moved. Null when the event does not cover it. Called by: a root
+   * admin's move of one slot's start (`SlotTiebreakerService.refreshHeldSlot`).
    * Don't use for: a write that reaches the event's other slots (`findBySportEvents`), or a root
    * admin's choice (`findChoice`).
    */

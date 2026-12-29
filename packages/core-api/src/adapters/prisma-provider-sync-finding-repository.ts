@@ -320,12 +320,17 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
-  async resolveOpenOfSeasonSlots(question: { kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number> {
+  async resolveOpenOfSeasonSlots(question: { kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, {
-        seasonSlotId: { in: [...question.seasonSlotIds] },
-        ...(question.lastSeenBefore !== undefined && { lastSeenAt: { lt: question.lastSeenBefore } }),
-      }),
+      where: openOfKind(question.kind, { seasonSlotId: { in: [...question.seasonSlotIds] } }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfSeasonSlotNotSeenSince(question: { kind: ProviderSyncFindingKind; seasonSlotId: string; lastSeenBefore: Date }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { seasonSlotId: question.seasonSlotId, lastSeenAt: { lt: question.lastSeenBefore } }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -369,13 +374,17 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
-  async resolveOpenOfLeagueAtProvider(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; provider: ProviderRowRef; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number> {
+  async resolveOpenOfLeagueAtProvider(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; provider: ProviderRowRef }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: openOfKind(question.kind, {
-        sportLeagueId: question.sportLeagueId,
-        providerId: question.provider.id,
-        ...(question.lastSeenBefore !== undefined && { lastSeenAt: { lt: question.lastSeenBefore } }),
-      }),
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.provider.id }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfLeagueAtProviderNotSeenSince(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; provider: ProviderRowRef; lastSeenBefore: Date }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { sportLeagueId: question.sportLeagueId, providerId: question.provider.id, lastSeenAt: { lt: question.lastSeenBefore } }),
       data: resolvedBySync(resolvedAt),
     });
     return count;

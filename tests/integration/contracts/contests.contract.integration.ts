@@ -130,16 +130,25 @@ describeRepositoryContract<ContestsWorld>(
   'Contests',
   { postgres: postgresWorld, inMemory: inMemoryWorld },
   (world) => {
-    describe('ContestRepository.findByLeague', () => {
-      it('answers the league\'s contests in the statuses named, newest first, not another league\'s', async () => {
+    describe('ContestRepository.findOpenWindowsByLeague', () => {
+      it('answers the league\'s open contests newest first, each with its name, its events and its slots\' locks and nothing more, not a draft\'s, a live one\'s or another league\'s', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
         const older = await w.contest(league, [event.id]);
-        const newer = await w.contest(league, [event.id], { status: ContestStatus.ACTIVE });
-        await w.contest(league, [event.id], { status: ContestStatus.COMPLETED });
+        const newer = await w.contest(league, [event.id]);
+        await w.contest(league, [event.id], { status: ContestStatus.DRAFT });
+        await w.contest(league, [event.id], { status: ContestStatus.ACTIVE });
         await w.contest(await w.league(), [event.id]);
-        expect(ids(await w.contests.findByLeague(league, [ContestStatus.OPEN, ContestStatus.ACTIVE]))).toEqual([newer, older]);
+        const covered = expectDefined((await w.contests.findWithDrawById(older))?.coveredSlots.at(0));
+
+        const answered = await w.contests.findOpenWindowsByLeague(league);
+
+        expect(ids(answered)).toEqual([newer, older]);
+        const window = expectDefined(answered[1]);
+        expect(Object.keys(window).sort()).toEqual(['contestType', 'coveredSlots', 'drawnAt', 'id', 'leagueStatus', 'name', 'sportEventIds', 'squaresGame', 'status']);
+        expect(window).toEqual(expect.objectContaining({ status: ContestStatus.OPEN, leagueStatus: LeagueStatus.ACTIVE, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id] }));
+        expect(window.coveredSlots).toEqual([{ seasonSlotId: covered.seasonSlotId, sportEventId: event.id, status: SeasonSlotStatus.SCHEDULED, locksAt: covered.locksAt }]);
       });
     });
 
@@ -160,20 +169,6 @@ describeRepositoryContract<ContestsWorld>(
           latestEntryUpdatedAt,
           events: events.map(({ sportEventId }) => sportEventId).sort(byText),
         }))).toEqual([{ contestId: named, entryCount: 0, latestEntryUpdatedAt: null, events: [first.id, second.id].sort(byText) }]);
-      });
-    });
-
-    describe('ContestRepository.findByLeagues', () => {
-      it('answers the contests of the leagues named in the statuses named, oldest first, not another league\'s', async () => {
-        const w = world();
-        const first = await w.league();
-        const second = await w.league();
-        const event = await w.event({ startDate: at(48) });
-        const older = await w.contest(first, [event.id]);
-        await w.contest(first, [event.id], { status: ContestStatus.ACTIVE });
-        const newer = await w.contest(second, [event.id]);
-        await w.contest(await w.league(), [event.id]);
-        expect(ids(await w.contests.findByLeagues([first, second], [ContestStatus.OPEN]))).toEqual([older, newer]);
       });
     });
 

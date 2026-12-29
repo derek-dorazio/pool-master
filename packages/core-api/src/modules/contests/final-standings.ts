@@ -1,8 +1,14 @@
-import type { ContestConfigurationRepository, ContestEntryRepository, ContestEntryStandingRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRepository, ContestEntryStandingRepository, ContestEntryStandingResult, EntryName } from '@poolmaster/shared/db';
 import { isParticipantScoringDefinition, isRosterContestType, type Contest, type ParticipantScoringDefinitionId } from '@poolmaster/shared/domain';
 
-/** One entry's place in a settled contest, as frozen at settlement. */
+/** The place a team's entry took in a settled contest, as frozen at settlement; null for one unranked. */
 export interface ContestFinalPlace {
+  squadId: string;
+  position: number | null;
+}
+
+/** One entry's line of a settled contest's final results: its place and total, as frozen at settlement, with its name and its team's. */
+export interface ContestFinalStanding {
   entryId: string;
   entryName: string;
   squadId: string;
@@ -17,29 +23,22 @@ export interface ContestFinalStandings {
   /** A roster contest's scoring definition, whose format writes its totals; null for a count. */
   scoringDefinitionId: ParticipantScoringDefinitionId | null;
   /** Best first. */
-  entries: ContestFinalPlace[];
+  entries: ContestFinalStanding[];
 }
 
 export interface FinalPlacesReadDeps {
   standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
-  entries: Pick<ContestEntryRepository, 'findByContestWithSquad'>;
+  entries: Pick<ContestEntryRepository, 'findNamesByContest'>;
 }
 
-export interface FinalStandingsReadDeps extends FinalPlacesReadDeps {
+export interface FinalStandingsReadDeps {
+  standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
+  entries: Pick<ContestEntryRepository, 'findNamesByContestWithSquad'>;
   configurations: Pick<ContestConfigurationRepository, 'findScoringDefinitionByContest'>;
 }
 
-/**
- * A settled contest's final places, best first, from the standings frozen at settlement: what the
- * league championship takes, and the final results email within `readFinalStandings` (#845 F1,
- * #863, #1355). Empty for a contest that ended with no scores.
- * Don't use for: writing the totals out, which needs their format (`readFinalStandings`).
- */
-export async function readFinalPlaces(deps: FinalPlacesReadDeps, contestId: string): Promise<ContestFinalPlace[]> {
-  const [standings, entries] = await Promise.all([
-    deps.standings.findByContest(contestId),
-    deps.entries.findByContestWithSquad(contestId),
-  ]);
+/** Each frozen standing with its entry, best first; one whose entry is gone is left out. */
+function bestFirst<Entry extends EntryName>(standings: readonly ContestEntryStandingResult[], entries: readonly Entry[]): { standing: ContestEntryStandingResult; entry: Entry }[] {
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
   return standings
     .flatMap((standing) => {
@@ -49,26 +48,43 @@ export async function readFinalPlaces(deps: FinalPlacesReadDeps, contestId: stri
     .sort((left, right) =>
       (left.standing.position ?? Number.MAX_SAFE_INTEGER) - (right.standing.position ?? Number.MAX_SAFE_INTEGER)
       || left.entry.entryNumber - right.entry.entryNumber
-      || left.entry.name.localeCompare(right.entry.name))
-    .map(({ standing, entry }) => ({
-      entryId: entry.id,
-      entryName: entry.name,
-      squadId: entry.squadId,
-      squadName: entry.squadName,
-      position: standing.position,
-      displayPosition: standing.displayPosition,
-      score: standing.totalScore,
-    }));
+      || left.entry.name.localeCompare(right.entry.name));
 }
 
 /**
- * A settled contest's final results for its email: its final places, and the format its totals are
- * written in. A roster contest's is its scoring definition's; every other format's totals are
- * counts (points, weeks survived, quarters won).
+ * The team each final place of a settled contest went to, best first, from the standings frozen at
+ * settlement: what the league championship takes as the contest completes (#845 F1, #863, #1355).
+ * Empty for a contest that ended with no scores.
+ * Don't use for: the results as the email words them, with names and totals (`readFinalStandings`).
+ */
+export async function readFinalPlaces(deps: FinalPlacesReadDeps, contestId: string): Promise<ContestFinalPlace[]> {
+  const [standings, entries] = await Promise.all([
+    deps.standings.findByContest(contestId),
+    deps.entries.findNamesByContest(contestId),
+  ]);
+  return bestFirst(standings, entries).map(({ standing, entry }) => ({ squadId: entry.squadId, position: standing.position }));
+}
+
+/**
+ * A settled contest's final results for its email: each entry's place, total and names, best first,
+ * and the format its totals are written in. A roster contest's is its scoring definition's; every
+ * other format's totals are counts (points, weeks survived, quarters won).
  * Don't use for: the places alone (`readFinalPlaces`).
  */
 export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: Pick<Contest, 'id' | 'contestType'>): Promise<ContestFinalStandings> {
-  const entries = await readFinalPlaces(deps, contest.id);
+  const [standings, named] = await Promise.all([
+    deps.standings.findByContest(contest.id),
+    deps.entries.findNamesByContestWithSquad(contest.id),
+  ]);
+  const entries = bestFirst(standings, named).map(({ standing, entry }) => ({
+    entryId: entry.id,
+    entryName: entry.name,
+    squadId: entry.squadId,
+    squadName: entry.squadName,
+    position: standing.position,
+    displayPosition: standing.displayPosition,
+    score: standing.totalScore,
+  }));
   const definition = isRosterContestType(contest.contestType) && entries.length > 0
     ? await deps.configurations.findScoringDefinitionByContest(contest.id)
     : null;

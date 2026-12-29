@@ -198,7 +198,7 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
     at: Date,
     jobs: readonly BackgroundJobRequest[],
   ): Promise<void> {
-    await moveEntrySlotStatus(this.prisma, { contestEntryIds }, move, at);
+    await moveEntrySlotStatus(this.prisma, contestEntryIds, move, at);
     await insertBackgroundJobs(this.prisma, jobs);
   }
 }

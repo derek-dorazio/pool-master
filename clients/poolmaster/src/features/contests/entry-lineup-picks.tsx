@@ -27,7 +27,7 @@ export function EntryLineupPicks({
   picks,
 }: {
   entryId: string;
-  /** The value the API says each pick shows (`ContestEntryDto.lineupValue`). */
+  /** The value the API says each pick shows (`ContestEntryDetailDto.lineupValue`). */
   lineupValue: LineupValue | null;
   noun: SportNoun;
   /** The entry's picks in the event shown, in the API's lineup order, each with its tier or price (#3140). */

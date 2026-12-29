@@ -59,7 +59,7 @@ interface WeekPollSyncOptions {
   /** The root admins' poll fills (#3898): which weeks hold one, before the unit of work, and each standing one under the Season's lock in it. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOn' | 'standingOverridesToWrite'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listWeekPolls'>;
-  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsInLeague'>;
   writer: Pick<WeekPollWriter, 'writeWeekPolls'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider' | 'resolveSlotsOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** The week's tiebreaker games, derived again in the same unit of work (#3111) once its poll is stored or found missing. */
@@ -269,7 +269,7 @@ export class WeekPollSync {
   private async participantsOf(providerCode: ProviderCode, sportLeagueId: string, published: readonly { ranks: readonly { externalId: string }[] }[]): Promise<Map<string, string>> {
     if (published.length === 0) return new Map();
     const externalIds = [...new Set(published.flatMap(({ ranks }) => ranks.map((rank) => rank.externalId)))];
-    const mappings = await this.options.mappings.findByProviderExternalIds(providerCode, { sportLeagueId }, externalIds);
+    const mappings = await this.options.mappings.findByExternalIdsInLeague(sportLeagueId, providerCode, externalIds);
     return new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
   }
 

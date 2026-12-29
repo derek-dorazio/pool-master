@@ -189,7 +189,7 @@ function primeMocks({
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
-    buildLeague({ description, status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, memberCount: 12, activeContestCount: 2, planEntitlements: buildPlanEntitlements({ features }) }),
+    buildLeague({ description, status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, planEntitlements: buildPlanEntitlements({ features }) }),
     {
       membership: buildLeagueMembership({ role }),
       squadMembership: hasTeam ? buildLeagueSquadMember() : null,
@@ -234,7 +234,7 @@ afterEach(() => {
 });
 
 describe('League Home', () => {
-  it('shows the league once, compactly: name and counts, with no league code members could not use', async () => {
+  it('shows the league once, compactly: its name, with no count of members or contests and no league code members could not use', async () => {
     primeMocks();
 
     renderLeagueHome();
@@ -243,10 +243,10 @@ describe('League Home', () => {
     expect(identity.getByRole('heading', { name: 'Big Dawgs' })).toBeInTheDocument();
     expect(screen.queryByText('BIGDAWGS')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy league code' })).not.toBeInTheDocument();
-    expect(identity.getByText('12 members · 2 active contests')).toBeInTheDocument();
+    expect(screen.getByTestId('league-home-identity')).toHaveTextContent(/^Big Dawgs$/);
   });
 
-  it("shows the commissioner's league description in the header, under the counts", async () => {
+  it("shows the commissioner's league description in the header", async () => {
     primeMocks({ description: 'Saturday golf and Sunday football since 2009.' });
 
     renderLeagueHome();
@@ -739,11 +739,11 @@ describe('League Home', () => {
 const NEW_LEAGUE_GUIDE: LeagueSetupGuideDto = {
   isShown: true,
   steps: [
-    { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'EMAILS_INVITED', count: 3 },
-    { step: 'CHOOSE_FAVORITES', isDone: false, doneBy: null, count: null },
-    { step: 'CHOOSE_CHAMPIONSHIPS', isDone: false, doneBy: null, count: null },
-    { step: 'REVIEW_SETTINGS', isDone: false, doneBy: null, count: null },
-    { step: 'CREATE_CONTEST', isDone: false, doneBy: null, count: null },
+    { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'EMAILS_INVITED' },
+    { step: 'CHOOSE_FAVORITES', isDone: false, doneBy: null },
+    { step: 'CHOOSE_CHAMPIONSHIPS', isDone: false, doneBy: null },
+    { step: 'REVIEW_SETTINGS', isDone: false, doneBy: null },
+    { step: 'CREATE_CONTEST', isDone: false, doneBy: null },
   ],
 };
 
@@ -756,7 +756,7 @@ describe('League Home setup guide (issue 2705)', () => {
     const guide = within(await screen.findByTestId('league-setup-guide'));
     expect(guide.getByRole('heading', { name: 'Get your league going' })).toBeInTheDocument();
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Invite your members');
-    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('3 invitations sent');
+    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Invitations sent');
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS-done')).toHaveTextContent('Done');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Pick your favorite sports');
@@ -802,20 +802,20 @@ describe('League Home setup guide (issue 2705)', () => {
 });
 
 describe('League Home setup guide done facts and failures (issue 2705)', () => {
-  it('names what made each step done as the API says: members joined and favorites with their counts, confirmed settings and a contest set up', async () => {
+  it('names what made each step done as the API says: members joined, favorites chosen, championships chosen, confirmed settings and a contest set up', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: { isShown: true, steps: [
-      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED', count: 2 },
-      { step: 'CHOOSE_FAVORITES', isDone: true, doneBy: 'FAVORITES_CHOSEN', count: 3 },
-      { step: 'CHOOSE_CHAMPIONSHIPS', isDone: true, doneBy: 'CHAMPIONSHIPS_CHOSEN', count: null },
-      { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED', count: null },
-      { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP', count: null },
+      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED' },
+      { step: 'CHOOSE_FAVORITES', isDone: true, doneBy: 'FAVORITES_CHOSEN' },
+      { step: 'CHOOSE_CHAMPIONSHIPS', isDone: true, doneBy: 'CHAMPIONSHIPS_CHOSEN' },
+      { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED' },
+      { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP' },
     ] } });
 
     renderLeagueHome();
 
     const guide = within(await screen.findByTestId('league-setup-guide'));
-    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('2 members joined');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('3 favorites');
+    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Members joined');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Favorites chosen');
     expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Championship and cups chosen');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS')).toHaveTextContent('Settings confirmed');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST')).toHaveTextContent('Contest set up');
@@ -823,7 +823,7 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
 
   it('names a join link as what made the invite step done', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: { ...NEW_LEAGUE_GUIDE, steps: [
-      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'JOIN_LINK_READY', count: null },
+      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'JOIN_LINK_READY' },
       ...NEW_LEAGUE_GUIDE.steps.slice(1),
     ] } });
 

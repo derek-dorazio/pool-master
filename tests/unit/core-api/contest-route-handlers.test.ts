@@ -33,6 +33,10 @@ const boom = new Error('database down');
 const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: 'event-1' })] });
 const masters = buildSportEvent({ id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED });
 const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name: 'Mine' });
+/** The entry as the contest's entry list answers it. */
+const listed = { id: entry.id, name: entry.name, squad: entry.squad };
+/** The entry as the viewer's own entries read it. */
+const mine = { id: entry.id, contestId: entry.contestId, name: entry.name, slots: [] };
 const MY_PLACE = { entryId: 'entry-1', position: 3, tied: true, displayPosition: 'T3', isOut: false };
 const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
 const me = authUser('user-1');
@@ -63,14 +67,14 @@ function contestService(overrides: Partial<ContestService> = {}) {
       pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
       isPickingOver: false,
     })),
-    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
+    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: mine.contestId, entries: [{ entry: mine, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
       contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
     })),
     getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [entry] })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [listed] })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildContestLeaderboard()))),
     getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildBracketLeaderboard()))),
@@ -143,10 +147,10 @@ describe('contest read handlers', () => {
     const fake = contestService();
     const handlers = handlersOver(fake);
 
-    const mine = await callHandler(handlers.listMyEntries, stubRequest({ params: { id: 'league-1' }, authUser: me }));
+    const answer = await callHandler(handlers.listMyEntries, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
-    expect(mine.body).toEqual({ contests: [{ contestId: entry.contestId, entries: [{ entry, place: MY_PLACE }], bestPlace: MY_PLACE }] });
+    expect(answer.body).toEqual({ contests: [{ contestId: 'contest-1', entries: [{ entry: { id: 'entry-1', name: 'Mine', slots: [] }, place: MY_PLACE }], bestPlace: MY_PLACE }] });
   });
 
   it('answers a contest with its events, each with the slot whose set it picks from, its entry cap, the reader\'s entry summary, and each covered slot\'s pick window with whether picking is over', async () => {
@@ -194,13 +198,13 @@ describe('contest read handlers', () => {
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
   });
 
-  it('lists a contest\'s entries, counting them, and answers one entry', async () => {
+  it('lists a contest\'s entries as the one list of rows and nothing else, and answers one entry whole', async () => {
     const handlers = handlersOver();
 
     const list = await callHandler(handlers.listEntries, stubRequest({ params: contestParams, authUser: me }));
     const one = await callHandler(handlers.getEntry, stubRequest({ params: entryParams, authUser: me }));
 
-    expect(list.body).toEqual({ contestId: 'contest-1', total: 1, entries: [entry] });
+    expect(list.body).toEqual({ entries: [listed] });
     expect(one.body).toEqual({ contestId: 'contest-1', entry });
   });
 });

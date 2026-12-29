@@ -1,7 +1,7 @@
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
 import { RosterPickPool, type ContestCreate, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -371,14 +371,14 @@ describe('ContestRepository', () => {
       await setReminderCheck([contest.id], sweptAt);
       // An admin moves the event's start after the sweep read the contest.
       const rechecked = new Date('2026-06-01T12:00:05.000Z');
-      await asWriteRoute(() => repos().contests.recheckReminders({ sportEventId: event.id }, rechecked));
+      await asWriteRoute(() => repos().contests.recheckRemindersOnEvent(event.id, rechecked));
 
       await repos().contests.scheduleReminderCheck({ contestId: contest.id, at: new Date('2026-06-03T12:00:00.000Z') }, sweptAt);
 
       await expect(nextReminderAtOf(contest.id)).resolves.toEqual(rechecked);
     });
 
-    it('[on-event] [leaves-others] recheckReminders rechecks only the open and live contests on the event, leaving drafts, finished contests and other events alone', async () => {
+    it('[leaves-others] recheckRemindersOnEvent rechecks only the open and live contests on the event, leaving drafts, finished contests and other events alone', async () => {
       const { league, event, suffix } = await createLeagueAndEvent();
       const other = await createLaterEvent(suffix);
       const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
@@ -388,12 +388,12 @@ describe('ContestRepository', () => {
       const elsewhere = await createContest(league.id, other.event.id, 'Elsewhere', ContestStatus.OPEN);
       const at = new Date('2026-06-01T12:00:00.000Z');
 
-      await asWriteRoute(() => repos().contests.recheckReminders({ sportEventId: event.id }, at));
+      await asWriteRoute(() => repos().contests.recheckRemindersOnEvent(event.id, at));
 
       await expect(Promise.all([open, live, draft, done, elsewhere].map((contest) => nextReminderAtOf(contest.id)))).resolves.toEqual([at, at, null, null, null]);
     });
 
-    it('[every-open-contest] recheckReminders rechecks every open and live contest on any event when asked for all of them, leaving drafts and finished contests alone', async () => {
+    it('[leaves-others] recheckRemindersOfOpenContests rechecks every open and live contest on any event, leaving drafts and finished contests alone', async () => {
       const { league, event, suffix } = await createLeagueAndEvent();
       const other = await createLaterEvent(suffix);
       const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
@@ -402,7 +402,7 @@ describe('ContestRepository', () => {
       const done = await createContest(league.id, other.event.id, 'Done', ContestStatus.COMPLETED);
       const at = new Date('2026-06-01T12:00:00.000Z');
 
-      await asWriteRoute(() => repos().contests.recheckReminders({ everyOpenContest: true }, at));
+      await asWriteRoute(() => repos().contests.recheckRemindersOfOpenContests(at));
 
       await expect(Promise.all([open, live, draft, done].map((contest) => nextReminderAtOf(contest.id))))
         .resolves.toEqual([at, at, null, null]);
@@ -672,31 +672,64 @@ describe('ContestRepository', () => {
     expect(current.map((contest) => contest.id)).toEqual([kept.id]);
   });
 
-  it("lists only a league's contests in the given statuses", async () => {
+  /** The SQL of a read's own SELECT statements. */
+  async function selectsOf<Result>(read: () => Promise<Result>): Promise<{ result: Result; sql: string[] }> {
+    const { result, statements } = await recordStatements(read);
+    return { result, sql: statements.map(({ sql }) => sql).filter((sql) => sql.startsWith('SELECT "')) };
+  }
+
+  it("lists only a league's open contests with their entry windows, reading no slot definition, Season or configuration (#3978)", async () => {
     const { league, event } = await createLeagueAndEvent();
+    const elsewhere = await createLeagueAndEvent();
     const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
     await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
     await createContest(league.id, event.id, 'Live', ContestStatus.ACTIVE);
+    await createContest(league.id, event.id, 'Finished', ContestStatus.COMPLETED);
+    await createContest(elsewhere.league.id, elsewhere.event.id, 'Elsewhere', ContestStatus.OPEN);
+    const whole = expectDefined(await repos().contests.findWithDrawById(open.id));
 
-    const found = await repos().contests.findByLeague(league.id, [ContestStatus.OPEN]);
+    const { result, sql } = await selectsOf(() => repos().contests.findOpenWindowsByLeague(league.id));
 
-    expect(found.map((contest) => contest.id)).toEqual([open.id]);
+    expect(result).toEqual([{
+      id: open.id, name: 'Open', status: ContestStatus.OPEN, contestType: whole.contestType,
+      leagueStatus: whole.leagueStatus, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id],
+      coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, locksAt }) => ({ seasonSlotId, sportEventId, status, locksAt })),
+    }]);
+    expect(sql.join()).not.toMatch(/"sport_league_competition_slots"|"sport_league_seasons"|"contest_configurations"/);
   });
 
-  it("lists the contests of several leagues in the given statuses in one read, oldest first, and leaves other leagues' and statuses' out", async () => {
-    const first = await createLeagueAndEvent();
-    const second = await createLeagueAndEvent();
-    const third = await createLeagueAndEvent();
-    const older = await createContest(first.league.id, first.event.id, 'Older Open', ContestStatus.OPEN);
-    await createContest(first.league.id, first.event.id, 'Draft', ContestStatus.DRAFT);
-    const newer = await createContest(second.league.id, second.event.id, 'Newer Open', ContestStatus.OPEN);
-    await createContest(third.league.id, third.event.id, 'Open Elsewhere', ContestStatus.OPEN);
-    await getPrisma().contest.update({ where: { id: older.id }, data: { createdAt: new Date('2025-01-01T00:00:00.000Z') } });
+  it('gives an open squares contest its game and its digits\' draw time in its entry window (#3978)', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const { withGame } = await createLateCutoffDrafts(league.id, event.id);
+    await getPrisma().contest.update({ where: { id: withGame.id }, data: { status: ContestStatus.OPEN, openedAt: new Date('2026-05-01T12:00:00.000Z') } });
+    const drawnAt = new Date('2026-05-02T12:00:00.000Z');
+    await getPrisma().contestSquaresDraw.create({ data: { contestId: withGame.id, seed: 'window', rowDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], columnDigits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawnAt } });
 
-    const found = await repos().contests.findByLeagues([first.league.id, second.league.id], [ContestStatus.OPEN]);
+    const [window] = await repos().contests.findOpenWindowsByLeague(league.id);
 
-    expect(found.map((contest) => contest.id)).toEqual([older.id, newer.id]);
-    expect(await repos().contests.findByLeagues([], [ContestStatus.OPEN])).toEqual([]);
+    expect(window).toEqual(expect.objectContaining({ id: withGame.id, drawnAt, squaresGame: withGame.squaresGame }));
+  });
+
+  it("lists only the open and live contests a team has an entry in, newest first and once each, reading no lock, draw or Season (#3978)", async () => {
+    const { league, event, squads } = await createLeagueAndEvent();
+    const [mine, theirs] = [expectDefined(squads[0]), expectDefined(squads[1])];
+    const inContest = async (name: string, status: ContestStatus, squadId: string) => {
+      const contest = await createContest(league.id, event.id, name, status);
+      await createEntry(contest.id, squadId, 1, name);
+      return contest;
+    };
+    const open = await inContest('Open', ContestStatus.OPEN, mine.id);
+    await createEntry(open.id, mine.id, 2, 'Second');
+    const live = await inContest('Live', ContestStatus.ACTIVE, mine.id);
+    await inContest('Finished', ContestStatus.COMPLETED, mine.id);
+    await inContest('Theirs', ContestStatus.OPEN, theirs.id);
+    await createContest(league.id, event.id, 'Not Entered', ContestStatus.OPEN);
+
+    const { result, sql } = await selectsOf(() => repos().contests.findCurrentEnteredBySquad(mine.id));
+
+    expect(result.map((contest) => contest.id)).toEqual([live.id, open.id]);
+    expect(result[1]).toEqual({ id: open.id, status: ContestStatus.OPEN, contestType: open.contestType, coveredSlots: open.coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })) });
+    expect(sql.join()).not.toMatch(/"locks_at"|"contest_draws"|"contest_squares_draws"|"sport_league_seasons"/);
   });
 
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
@@ -1820,7 +1853,6 @@ describe('ContestRepository — the order contests are read in', () => {
 
     expect((await repos().contests.findBySportEvent(event.id, [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findOpenByLeague(league.id)).map((contest) => contest.id)).toEqual(oldestFirst);
-    expect((await repos().contests.findByLeagues([league.id], [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findBySportEvents([event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findLeagueContestsOnSportEvents(league.id, [event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
     const [seasonSlotId] = (await coverageOfEvents(prisma, [event.id])).seasonSlotIds;
@@ -2013,7 +2045,7 @@ describe('ContestEntryRepository', () => {
     });
   });
 
-  describe('PrismaContestEntryRepository.findByContestWithSquad', () => {
+  describe('PrismaContestEntryRepository, a contest\'s entries for each reader', () => {
     /** A pick'em on two events with three entries made out of number order, two submitted on the first event and one on the later one. */
     async function entriesOnTwoEvents() {
       const { league, squads, event, suffix } = await createLeagueAndEvent();
@@ -2026,10 +2058,10 @@ describe('ContestEntryRepository', () => {
       await submitEntryEvent(second.id, event.id, new Date());
       await submitEntryEvent(first.id, event.id, new Date());
       await submitEntryEvent(draft.id, later.event.id, new Date());
-      return { contest, event, later, suffix, first, second, draft };
+      return { squads, contest, event, later, suffix, first, second, draft };
     }
 
-    it('[every-entry] lists a contest\'s entries by entry number with squad names, and reads one entry with its squad name', async () => {
+    it('lists a contest\'s entries by entry number with squad names, and reads one entry with its squad name', async () => {
       const { contest, suffix, first, second, draft } = await entriesOnTwoEvents();
 
       const all = await repos().entries.findByContestWithSquad(contest.id);
@@ -2044,14 +2076,69 @@ describe('ContestEntryRepository', () => {
       await expect(repos().entries.findByIdWithSquad(randomUUID())).resolves.toBeNull();
     });
 
-    it('[submitted-for] lists only the entries that submitted the named covered slot, leaving out one that submitted another', async () => {
+    it('findSubmittedForSlot and findToSettleSlot list only the entries that submitted the named covered slot, by entry number, leaving out one that submitted another; the board names each entry\'s squad and the settle does not', async () => {
+      const { contest, event, later, suffix, first, second, draft } = await entriesOnTwoEvents();
+      const [firstSlot, laterSlot] = [await entrySlotOf(contest.id, event.id), await entrySlotOf(contest.id, later.event.id)];
+
+      const board = await repos().entries.findSubmittedForSlot(contest.id, firstSlot);
+      const settled = await repos().entries.findToSettleSlot(contest.id, firstSlot);
+
+      expect(board.map((entry) => [entry.id, entry.squadName])).toEqual([[first.id, `Alpha ${suffix}`], [second.id, `Bravo ${suffix}`]]);
+      expect(settled).toEqual(board.map(({ squadName: _squadName, ...entry }) => entry));
+      expect((await repos().entries.findSubmittedForSlot(contest.id, laterSlot)).map((entry) => entry.id)).toEqual([draft.id]);
+      expect((await repos().entries.findToSettleSlot(contest.id, laterSlot)).map((entry) => entry.id)).toEqual([draft.id]);
+    });
+
+    it('findToSettleWeeks, findSubmittedWithSquad and findSubmittedByContestsWithSquad list the entries that submitted any week by entry number, with their weeks\' statuses, leaving out one that submitted none; the two board reads name each entry\'s squad and the settle does not', async () => {
+      const { contest, event, suffix, squads, first, second, draft } = await entriesOnTwoEvents();
+      const idle = await createEntry(contest.id, squads[0].id, 2, 'Never submitted');
+      const firstSlot = await entrySlotOf(contest.id, event.id);
+
+      const settled = await repos().entries.findToSettleWeeks(contest.id);
+
+      expect(settled.map((entry) => entry.id)).toEqual([first.id, second.id, draft.id]);
+      expect(settled.map((entry) => entry.id)).not.toContain(idle.id);
+      expect(settled.map((entry) => contestEntrySlotStatus(entry, firstSlot))).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
+      const board = await repos().entries.findSubmittedWithSquad(contest.id);
+      expect(board.map((entry) => entry.squadName)).toEqual([`Alpha ${suffix}`, `Bravo ${suffix}`, `Bravo ${suffix}`]);
+      expect(settled).toEqual(board.map(({ squadName: _squadName, ...entry }) => entry));
+      const other = await createContest(contest.leagueId, event.id, 'Another board');
+      const elsewhere = await createEntry(other.id, expectDefined(squads[0]).id, 1, 'Elsewhere');
+      await submitEntryEvent(elsewhere.id, event.id, new Date());
+      const boards = await repos().entries.findSubmittedByContestsWithSquad([contest.id, other.id]);
+      expect(boards.filter((entry) => entry.contestId === contest.id)).toEqual(board);
+      expect(boards.map((entry) => entry.contestId)).toEqual([contest.id, contest.id, contest.id, other.id].sort());
+      await expect(repos().entries.findSubmittedByContestsWithSquad([contest.id])).resolves.toEqual(board);
+      await expect(repos().entries.findSubmittedByContestsWithSquad([])).resolves.toEqual([]);
+    });
+
+    it('findNamesByContest and findNamesByContestWithSquad list every entry by entry number with its number, name and team, the second with the team\'s name', async () => {
+      const { contest, squads, suffix, first, second, draft } = await entriesOnTwoEvents();
+      const [alpha, bravo] = squads;
+
+      await expect(repos().entries.findNamesByContest(contest.id)).resolves.toEqual([
+        { id: first.id, squadId: alpha.id, entryNumber: 1, name: 'First' },
+        { id: second.id, squadId: bravo.id, entryNumber: 2, name: 'Second' },
+        { id: draft.id, squadId: bravo.id, entryNumber: 3, name: 'Draft' },
+      ]);
+      await expect(repos().entries.findNamesByContestWithSquad(contest.id)).resolves.toEqual([
+        { id: first.id, squadId: alpha.id, entryNumber: 1, name: 'First', squadName: `Alpha ${suffix}` },
+        { id: second.id, squadId: bravo.id, entryNumber: 2, name: 'Second', squadName: `Bravo ${suffix}` },
+        { id: draft.id, squadId: bravo.id, entryNumber: 3, name: 'Draft', squadName: `Bravo ${suffix}` },
+      ]);
+    });
+
+    it('findToRemind lists every entry with its team and its status on each slot, and nothing it guessed or is called', async () => {
       const { contest, event, later, first, second, draft } = await entriesOnTwoEvents();
+      const [firstSlot, laterSlot] = [await entrySlotOf(contest.id, event.id), await entrySlotOf(contest.id, later.event.id)];
 
-      const submittedFirstEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, event.id) });
-      const submittedLaterEvent = await repos().entries.findByContestWithSquad(contest.id, { submittedFor: await entrySlotOf(contest.id, later.event.id) });
+      const reminded = await repos().entries.findToRemind(contest.id);
 
-      expect(submittedFirstEvent.map((entry) => entry.id)).toEqual([first.id, second.id]);
-      expect(submittedLaterEvent.map((entry) => entry.id)).toEqual([draft.id]);
+      const byId = new Map(reminded.map((entry) => [entry.id, entry]));
+      expect([...byId.keys()].sort()).toEqual([first.id, second.id, draft.id].sort());
+      expect(Object.keys(expectDefined(byId.get(first.id))).sort()).toEqual(['id', 'slots', 'squadId']);
+      expect([first, draft].map(({ id }) => expectDefined(byId.get(id)).slots.filter((slot) => slot.status === ContestEntryStatus.SUBMITTED)))
+        .toEqual([[{ contestSeasonSlotId: firstSlot, status: ContestEntryStatus.SUBMITTED }], [{ contestSeasonSlotId: laterSlot, status: ContestEntryStatus.SUBMITTED }]]);
     });
   });
 
@@ -2178,20 +2265,6 @@ describe('ContestEntryRepository', () => {
     expect(await byEvent(updated)).toEqual([[event.id, 'SUBMITTED']]);
     // A roster entry's tiebreaker is kept on its one slot row.
     expect(updated.slots).toEqual([expect.objectContaining({ tiebreakerValue: 270 })]);
-  });
-
-  it('reads a contest\'s entries in creation order, each with its squad\'s name', async () => {
-    const { league, squads, event } = await createLeagueAndEvent();
-    const contest = await createContest(league.id, event.id, 'Entry Squad Names');
-    const first = await createEntry(contest.id, squads[1].id, 1, 'First');
-    const second = await createEntry(contest.id, squads[0].id, 1, 'Second');
-
-    const entries = await repos().entries.findByContest(contest.id);
-
-    expect(entries.map((entry) => [entry.id, entry.squadName])).toEqual([
-      [first.id, squads[1].name],
-      [second.id, squads[0].name],
-    ]);
   });
 
   it('[leaves-others] PrismaContestEntryRepository.delete deletes one entry of an undrawn contest with its picks and leaves the contest\'s other entries and their picks', async () => {
@@ -2426,7 +2499,7 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
 });
 
 describe('ContestEntryPickRepository — read-only', () => {
-  it('reads picks in pick order, with their golfer and their event, only in the events asked for, and counts them per entry', async () => {
+  it('reads picks in pick order, with their golfer and their event, only in the events asked for', async () => {
     const prisma = getPrisma();
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Picks');
@@ -2453,7 +2526,6 @@ describe('ContestEntryPickRepository — read-only', () => {
 
     const picks = await repos().picks.findByEntriesAndEvents([picked.id, empty.id], [event.id]);
     const withParticipant = await repos().picks.findByEntriesWithParticipant([picked.id]);
-    const counts = await repos().picks.countByEntries([picked.id, empty.id]);
 
     expect(picks.map((pick) => [pick.id, pick.sportEventId])).toEqual([
       [earlier.id, event.id],
@@ -2475,10 +2547,7 @@ describe('ContestEntryPickRepository — read-only', () => {
     ]);
     // Each pick names the event its field row belongs to (#713).
     expect(withParticipant.map((pick) => pick.sportEventId)).toEqual([event.id, event.id]);
-    // An entry with no picks is absent from the map, not zero.
-    expect(counts).toEqual(new Map([[picked.id, 2]]));
     await expect(repos().picks.findByEntriesAndEvents([], [event.id])).resolves.toEqual([]);
-    await expect(repos().picks.countByEntries([])).resolves.toEqual(new Map());
   });
 
   /** One entry of a two-event contest, with a pick in each event. */

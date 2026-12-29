@@ -5,9 +5,9 @@
 
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
+import { listResponseRef } from '@poolmaster/shared/dto/summary-detail';
+import { ContestEntryListResponseSchema } from '@poolmaster/shared/dto/contests.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-// Registers the named components these routes $ref (#192).
-import '@poolmaster/shared/dto/contests.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import type { ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
@@ -27,6 +27,7 @@ import {
 import type { ContestManagementService } from '../contest-management/service';
 import type { PlanModuleOptions } from '../plans/routes';
 import { AccessRole } from '../../plugins/route-access';
+import { typedRoutes } from '../../core/typed-routes';
 
 export interface ContestsModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
   contestService: ContestService;
@@ -70,7 +71,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
       tags: ['Contests'],
       summary: "List the requester's entries in a league's current contests",
       description:
-        "The requester's own squad's entries, drafts included, in each of the league's OPEN and ACTIVE contests, each with its status in every event of its contest and without its picks (#1197), and the place of each entry an ACTIVE contest's leaderboard ranks, read from the stored board the leaderboard answers from (#1565): one read for what league home, the Contests page and My team show, however many contests are current. Empty without an active squad in the league. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
+        "The requester's own squad's entries, drafts included, in each of the league's OPEN and ACTIVE contests, each with its status in every event of its contest and without its picks (#1197), and the place of each entry an ACTIVE contest's leaderboard ranks, read from the stored board the leaderboard answers from (#1565): one read for what league home, the Contests page and My team show, however many contests are current. Loads: only the contests that squad has entered, with their covered slots in play order, its entries' statuses, and a live contest's stored board. Don't use for the league's contests the squad has not entered (`listContests`), or an entry with its picks (`getContestEntry`). Empty without an active squad in the league. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
       operationId: 'listMyContestEntries',
       response: {
         200: schemaRef('MyContestEntriesResponse'),
@@ -118,7 +119,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
       tags: ['Contests'],
       summary: 'Show what a league uses of its plan\'s caps',
       description:
-        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Commissioners of the league only (root admins bypass).',
+        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Loads: each open contest\'s name, its covered slots and events for whether it still takes entries, and its entries as a count; no entry, pick, game or round. Don\'t use for listing contests (`listContests`) or one contest\'s cap and expansions (`getContestExpansion`). Commissioners of the league only (root admins bypass).',
       operationId: 'getLeaguePlanUsage',
       response: {
         200: schemaRef('LeaguePlanUsageResponse'),
@@ -144,6 +145,8 @@ export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
 
 export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
+  // The typed form (#4085): a `list...` route here answers only a `listResponse` envelope.
+  const routes = typedRoutes(fastify);
 
   const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
   const handlers = createContestHandlers(contestService);
@@ -155,7 +158,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
   const writableContestLeague = requireWritableLeague(opts.leagues, leagueOfContest(contestRepo));
 
   // --- Contest CRUD ---
-  fastify.get('/:contestId', {
+  routes.get('/:contestId', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a contest by ID',
@@ -173,12 +176,12 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getContest,
   });
 
-  fastify.get('/:contestId/status', {
+  routes.get('/:contestId/status', {
     schema: {
       tags: ['Contests'],
       summary: 'Check whether a contest has changed',
       description:
-        'Purpose: whether the contest an open contest page shows has changed, and when to check again, for its members and commissioners. Returns: the contest\'s status, lock, first start, draw time and last change, and `checkAgainAt`, when the server wants to be asked next (null: no more). No event, no covered slot, no entry, and nothing about the viewer. Don\'t use for: loading the page. Use `getContest`. Answers can be up to 30 seconds old. A contest still in Set up is a 404 to anyone but its league\'s commissioners, as on `getContest`. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Purpose: whether the contest an open contest page shows has changed, and when to check again, for its members and commissioners. Returns: the contest\'s status, lock, first start, draw time and last change, and `checkAgainAt`, when the server wants to be asked next (null: no more). No event, no covered slot, no entry, and nothing about the viewer. Don\'t use for: loading the page. Use `getContest`. Its status and last change are current; its lock, first start and draw can be up to 30 seconds old. A contest still in Set up is a 404 to anyone but its league\'s commissioners, as on `getContest`. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getContestStatus',
       response: {
         200: schemaRef('ContestStatusResponse'),
@@ -191,18 +194,19 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getContestStatus,
   });
 
-  fastify.get('/:contestId/entries', {
+  routes.get('/:contestId/entries', {
     schema: {
       tags: ['Contests'],
-      summary: 'List contest entries',
+      summary: 'List who has entered a contest',
+      // What follows the lines `listResponse` writes: order, which entries, access.
       description:
-        'Lists the contest\'s entries, the requester\'s own team\'s first. Another team\'s entry is listed once it has been submitted for one of the contest\'s events; drafts are listed only to their own team. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: one entry with its picks (getContestEntry).',
+        'The requester\'s own team\'s entries first, then entry-number order. Another team\'s entry is listed once it has been submitted for one of the contest\'s slots; drafts are listed only to their own team. It reads no pick. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'listContestEntries',
       response: {
+        200: listResponseRef(ContestEntryListResponseSchema),
+        400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
-        200: schemaRef('ContestEntryListResponse'),
-        400: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
@@ -210,12 +214,12 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.listEntries,
   });
 
-  fastify.get('/:contestId/entries/:entryId', {
+  routes.get('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
       summary: 'Get contest entry detail',
       description:
-        'Returns a contest entry plus its picked participants. Scores are exposed by the contest leaderboard endpoint rather than copied onto picks. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. Don\'t use for: the contest\'s entries (listContestEntries), or scores (the contest\'s leaderboard).',
+        'Purpose: one entry whole, for the entry\'s own page and for each of the viewer\'s own entries on the contest page. Returns: `ContestEntryDetailDto`: the entry\'s list row, and its status on each covered slot, tiebreaker, pick count, picks and spend. Its own team sees every pick; anyone else sees the picks of events whose picks are revealed, so none before then. Don\'t use for: a list page (use `listContestEntries`), or scores (use `getContestLeaderboard`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getContestEntry',
       response: {
         401: schemaRef('ErrorEnvelope'),
@@ -229,7 +233,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getEntry,
   });
 
-  fastify.get('/:contestId/leaderboard', {
+  routes.get('/:contestId/leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get contest leaderboard',
@@ -252,7 +256,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getLeaderboard,
   });
 
-  fastify.get('/:contestId/bracket-leaderboard', {
+  routes.get('/:contestId/bracket-leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a bracket contest leaderboard',
@@ -275,7 +279,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getBracketLeaderboard,
   });
 
-  fastify.get('/:contestId/pick-em-leaderboard', {
+  routes.get('/:contestId/pick-em-leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a pick\'em contest leaderboard',
@@ -298,7 +302,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getPickEmLeaderboard,
   });
 
-  fastify.get('/:contestId/survivor-leaderboard', {
+  routes.get('/:contestId/survivor-leaderboard', {
     schema: {
       tags: ['Contests'],
       summary: 'Get a survivor contest leaderboard',
@@ -321,7 +325,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.getSurvivorLeaderboard,
   });
 
-  fastify.post('/:contestId/entries/me', {
+  routes.post('/:contestId/entries/me', {
     schema: {
       tags: ['Contests'],
       summary: 'Create the current user contest entry',
@@ -342,7 +346,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.createMyEntry,
   });
 
-  fastify.delete('/:contestId/entries/:entryId', {
+  routes.delete('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
       summary: 'Withdraw one of the current user\'s team\'s contest entries',
@@ -362,7 +366,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.withdrawEntry,
   });
 
-  fastify.patch('/:contestId/entries/:entryId', {
+  routes.patch('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
       summary: 'Update a contest entry',
@@ -386,7 +390,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     handler: handlers.updateEntry,
   });
 
-  fastify.delete('/:contestId', {
+  routes.delete('/:contestId', {
     schema: {
       tags: ['Contests'],
       summary: 'Delete a contest',

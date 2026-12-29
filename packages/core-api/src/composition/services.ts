@@ -121,7 +121,7 @@ export function buildSquaresService(adapters: Adapters, deps: Omit<SquaresServic
   });
 }
 
-export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
@@ -129,6 +129,7 @@ export function buildSelectionService(adapters: Adapters, deps: Omit<SelectionSe
     entries: adapters.contestEntries,
     memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
+    squads: adapters.squads,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     picks: adapters.contestEntryPicks,
@@ -311,8 +312,8 @@ export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents:
   return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }), domainEvents, now });
 }
 
-export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'schedule' | 'locks'>): LockTimeService {
-  return new LockTimeService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
+export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'sportEvents' | 'schedule' | 'locks'>): LockTimeService {
+  return new LockTimeService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
 }
 
 export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {

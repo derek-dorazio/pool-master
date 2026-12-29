@@ -69,6 +69,7 @@ import type {
   SportEventRow,
   SportEventWithMatchFormats,
   SquadMembershipRepository,
+  SquadRepository,
 } from '@poolmaster/shared/db';
 import {
   ContestDrawAlreadyRunError,
@@ -122,6 +123,8 @@ export interface SelectionServiceDeps {
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: LeagueMembershipRepository;
   squadMemberships: SquadMembershipRepository;
+  /** Read for the one team a submit's receipt names, once the entry has been submitted (#3990). */
+  squads: Pick<SquadRepository, 'findById'>;
   field: SportEventParticipantRepository;
   participants: SportLeagueParticipantRepository;
   /** Read-only by design (#247); the two pick writes below go through `pickWrites`. */
@@ -386,14 +389,15 @@ export class SelectionService {
     let submittedContext = context;
     if (result.statusChanged) {
       followUps.queued();
-      submittedContext = withEntry(context, withSlotStatus(entry, context.entrySlotId, result));
+      const submittedEntry = withSlotStatus(entry, context.entrySlotId, result);
+      submittedContext = withEntry(context, submittedEntry);
       this.deps.logger?.info(
         { action: 'selection.submitEntry.submitted', data: { contestId, entryId, sportEventId: context.sportEvent.id } },
         'Submitted a contest entry\'s picks for one event',
       );
       // The picks are already submitted, so a receipt that cannot be queued is logged and never fails the submit.
       try {
-        await this.deps.entryReceipts?.sendEntrySubmittedEmails(receiptInput(submittedContext, [entryId], roomPicks.picks.filter((pick) => pick.entryId === entryId)));
+        await this.sendSubmitReceipt(submittedContext, submittedEntry, roomPicks.picks);
       } catch (error) {
         this.deps.logger?.error(
           { action: 'selection.submitEntry.receiptFailed', data: { contestId, entryId, error: errorMessage(error) } },
@@ -403,6 +407,28 @@ export class SelectionService {
     }
 
     return this.buildRoomView({ context: submittedContext, engine, selectedEntryId: entryId, actorUserId, roomPicks });
+  }
+
+  /**
+   * Sends the receipt of the entry a submit just moved: from the room the submit read, so the
+   * receipt reads none of it again (#1196), and its team's name, which the room never holds (#3990).
+   */
+  private async sendSubmitReceipt(room: SelectionContext, entry: ContestEntry, picks: readonly ContestEntryPickWithParticipant[]): Promise<void> {
+    if (!this.deps.entryReceipts) return;
+    const squad = await this.deps.squads.findById(entry.squadId);
+    if (squad === null) throw new Error(`Team ${entry.squadId} is gone, so the receipt of entry ${entry.id} names no team.`);
+    await this.deps.entryReceipts.sendEntrySubmittedEmails({
+      picks: picks.filter((pick) => pick.entryId === entry.id),
+      contest: room.contest,
+      sportEventId: room.sportEvent.id,
+      contestSeasonSlotId: room.entrySlotId,
+      configuration: room.configuration,
+      salaryCap: room.salaryCap,
+      valuations: room.valuations,
+      squadMemberships: room.squadMemberships,
+      // The entry as the submit left it, its own slot write included (#2600).
+      entries: [{ ...entry, squadName: squad.name }],
+    });
   }
 
   /**
@@ -662,7 +688,7 @@ export class SelectionService {
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, sheet] = await Promise.all([
       this.deps.configurations.findPickSetupByContest(contestId),
-      this.deps.entries.findByContest(contestId),
+      this.deps.entries.findByContestWithSquad(contestId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
       this.deps.tiers.getPickSheet(drawnEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
@@ -980,27 +1006,6 @@ function buildSelectionGroups(
 }
 
 
-/** What an entry receipt needs from the room, so the receipt reads none of it again (#1196). */
-function receiptInput(
-  context: SelectionContext,
-  entryIds: readonly string[],
-  picks: readonly ContestEntryPickWithParticipant[],
-): EntrySubmittedReceiptInput {
-  const sent = new Set(entryIds);
-  return {
-    picks,
-    contest: context.contest,
-    sportEventId: context.sportEvent.id,
-    contestSeasonSlotId: context.entrySlotId,
-    configuration: context.configuration,
-    salaryCap: context.salaryCap,
-    valuations: context.valuations,
-    squadMemberships: context.squadMemberships,
-    // The entries as the room holds them, the submit's own slot write included (#2600).
-    entries: context.entries.filter((entry) => sent.has(entry.id)),
-  };
-}
-
 /** What the commissioner's draw deals from, out of the room it read (`loadDrawRoom`): the room's available field. */
 function drawOfRoom(room: SelectionContext): DrawContext {
   return {
@@ -1037,7 +1042,7 @@ function withDraw(context: SelectionContext, drawnAt: Date, now: Date): Selectio
 }
 
 /** The context with one entry replaced by its freshly written row. */
-function withEntry(context: SelectionContext, updated: SelectionContext['entries'][number]): SelectionContext {
+function withEntry(context: SelectionContext, updated: ContestEntry): SelectionContext {
   return {
     ...context,
     entries: context.entries.map((entry) => (entry.id === updated.id ? updated : entry)),

@@ -22,7 +22,6 @@ export interface LeagueSetupGuideStep {
   step: LeagueSetupStep;
   isDone: boolean;
   doneBy: LeagueSetupStepDoneBy | null;
-  count: number | null;
 }
 
 export interface LeagueSetupGuide {
@@ -36,44 +35,41 @@ export interface LeagueSetupGuideServiceDeps {
   now: Clock;
 }
 
-const NOT_DONE = { isDone: false, doneBy: null, count: null } as const;
+const NOT_DONE = { isDone: false, doneBy: null } as const;
 
 function inviteStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
   const step = LeagueSetupStep.INVITE_MEMBERS;
-  const joined = facts.activeMemberCount - 1;
-  if (joined > 0) return { step, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: joined };
-  if (facts.emailInvitationCount > 0) {
-    return { step, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED, count: facts.emailInvitationCount };
-  }
-  if (facts.hasJoinLink) return { step, isDone: true, doneBy: LeagueSetupStepDoneBy.JOIN_LINK_READY, count: null };
+  if (facts.hasMemberBeyondFirst) return { step, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED };
+  if (facts.hasEmailInvitation) return { step, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED };
+  if (facts.hasJoinLink) return { step, isDone: true, doneBy: LeagueSetupStepDoneBy.JOIN_LINK_READY };
   return { step, ...NOT_DONE };
 }
 
 function favoritesStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
   const step = LeagueSetupStep.CHOOSE_FAVORITES;
-  return facts.favoriteCount > 0
-    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: facts.favoriteCount }
+  return facts.hasFavorite
+    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN }
     : { step, ...NOT_DONE };
 }
 
 function championshipsStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
   const step = LeagueSetupStep.CHOOSE_CHAMPIONSHIPS;
   return facts.championshipsChosenAt
-    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, count: null }
+    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN }
     : { step, ...NOT_DONE };
 }
 
 function settingsStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
   const step = LeagueSetupStep.REVIEW_SETTINGS;
   return facts.settingsReviewedAt
-    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null }
+    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED }
     : { step, ...NOT_DONE };
 }
 
 function contestStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
   const step = LeagueSetupStep.CREATE_CONTEST;
   return facts.hasContest
-    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP, count: null }
+    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP }
     : { step, ...NOT_DONE };
 }
 

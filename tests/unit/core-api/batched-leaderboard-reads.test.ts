@@ -61,7 +61,8 @@ function ports() {
       findSettledPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `event-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
       findSettledSeasonTeamPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `season-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
     },
-    entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))) },
+    entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))),
+      findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
     picks: { ...world.pickRepo(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
     predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
@@ -110,17 +111,20 @@ describe('batchedLeaderboardDeps', () => {
     expect(reads.configurations.findBracketScoringByContests).toHaveBeenCalledTimes(1);
   });
 
-  it('gives each contest its entries, only those submitted for a slot when asked, in one read', async () => {
+  it('gives each contest its entries in one read, and its submitted entries, of any slot or of one, in one other', async () => {
     const { reads, deps } = ports();
 
-    const [all, submitted, other] = await Promise.all([
+    const answers = await Promise.all([
       deps.entries.findByContestWithSquad('c1'),
-      deps.entries.findByContestWithSquad('c1', { submittedFor: 'week-1' }),
-      deps.entries.findByContestWithSquad('c2', {}),
+      deps.entries.findByContestWithSquad('c2'),
+      deps.entries.findSubmittedWithSquad('c1'),
+      deps.entries.findSubmittedForSlot('c1', 'week-1'),
+      deps.entries.findSubmittedForSlot('c1', 'week-2'),
     ]);
 
-    expect([all.map((row) => row.id), submitted.map((row) => row.id), other.map((row) => row.id)]).toEqual([['e1', 'e2'], ['e1'], ['e3']]);
+    expect(answers.map((rows) => rows.map((row) => row.id))).toEqual([['e1', 'e2'], ['e3'], ['e1'], ['e1'], []]);
     expect(reads.entries.findByContestsWithSquad).toHaveBeenCalledTimes(1);
+    expect(reads.entries.findSubmittedByContestsWithSquad).toHaveBeenCalledTimes(1);
   });
 
   it('reads every asker\'s picks and game picks once, giving each only its own entries in its own events', async () => {
