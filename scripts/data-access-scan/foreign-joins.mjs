@@ -2,7 +2,7 @@
  * Every place a query reaches a table another owner holds: an adapter class whose queries start
  * on the tables of more than one owner, and a query whose `include`, `select` or `_count` follows
  * a relation into another owner's model. The owner of each model is read from the one table,
- * `ModelOwners` (`packages/core-api/src/composition/model-owners.ts`); this file keeps no list of
+ * `ModelOwners` (`packages/shared/db/model-owners.ts`); this file keeps no list of
  * its own. Relations are read from the Prisma schema.
  *
  * What it shows: a fact asked of a table by going around its owner's named functions
@@ -30,15 +30,15 @@ import ts from 'typescript';
 import { createProgram, findQueryCallSites } from '../query-call-sites.mjs';
 import { repoRoot } from './program.mjs';
 
-const OWNERS_FILE = 'packages/core-api/src/composition/model-owners.ts';
+const OWNERS_FILE = 'packages/shared/db/model-owners.ts';
 const SCHEMA_FILE = 'packages/core-api/prisma/schema.prisma';
 
-/** Model name to owner, read from the `ModelOwners` type literal. */
+/** Model name to owner, read from the `ModelOwners` interface. */
 export function readModelOwners(sourceText) {
   const source = ts.createSourceFile('model-owners.ts', sourceText, ts.ScriptTarget.Latest, true);
   const owners = new Map();
   const visit = (node) => {
-    if (ts.isTypeAliasDeclaration(node) && node.name.text === 'ModelOwners') {
+    if (ts.isInterfaceDeclaration(node) && node.name.text === 'ModelOwners') {
       const collect = (inner) => {
         if (ts.isPropertySignature(inner) && inner.type && ts.isLiteralTypeNode(inner.type) && ts.isStringLiteral(inner.type.literal)) owners.set(inner.name.getText(), inner.type.literal.text);
         ts.forEachChild(inner, collect);

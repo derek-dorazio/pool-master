@@ -281,6 +281,20 @@ describe('the ids of a league\'s events, participants, Games and Seasons at a pr
 });
 
 describe('PrismaProviderDefinitionMappingRepository', () => {
+  it('PrismaProviderDefinitionMappingRepository.findConferenceCodes and findSeedGroupValues answer the league\'s own codes and values at the provider asked, leaving out another provider\'s and another league\'s', async () => {
+    const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
+    for (const made of [mine, other]) await repository().addMissing(made.league.id, [made.sportLeagueProviderMappingId], ownKeyRows(made));
+
+    const codes = await repository().findConferenceCodes(mine.league.id, ProviderCode.BALLDONTLIE);
+
+    expect(codes).toEqual({
+      conferences: [{ conferenceId: mine.conference.id, providerCode: 'EAST', sportLeagueProviderMappingId: mine.sportLeagueProviderMappingId }],
+      divisions: [{ divisionId: mine.division.id, providerCode: 'ATLANTIC', sportLeagueProviderMappingId: mine.sportLeagueProviderMappingId }],
+    });
+    await expect(repository().findConferenceCodes(mine.league.id, ProviderCode.POOLMASTER)).resolves.toEqual({ conferences: [], divisions: [] });
+    await expect(repository().findSeedGroupValues(mine.sportLeagueProviderMappingId)).resolves.toEqual([{ sportLeagueCompetitionId: mine.seedGroup.sportLeagueCompetitionId, seedGroupId: mine.seedGroup.id, providerValue: 'EAST' }]);
+  });
+
   describe('addMissing', () => {
     it('adds one row of each kind at the league\'s provider mapping, and adds none when the same rows are written again', async () => {
       const prisma = getPrisma();

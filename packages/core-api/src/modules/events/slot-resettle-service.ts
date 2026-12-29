@@ -30,7 +30,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -56,7 +56,9 @@ import {
 } from './slot-resettle-job-requests';
 
 export interface SlotResettleServiceDeps {
-  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSlotWithMatchStatuses'>;
+  slots: Pick<SlotStatusRepository, 'findSlots'>;
+  /** What a completed slot's event has played in it: whether it is being played again (#3060). */
+  slotPlays: Pick<SlotPlayReader, 'findOfSlot'>;
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
   sportEvents: Pick<SportEventRepository, 'findScoringFamily'>;
   resettles: ContestResettleRepository;
@@ -367,11 +369,11 @@ export class SlotResettleService {
    */
   private async slotPlayedAgain({ sportEventId, seasonSlotId, status }: EventSlotState): Promise<boolean> {
     if (status !== SeasonSlotStatus.COMPLETED) return false;
-    const slot = await this.deps.slots.findSlotWithMatchStatuses({ sportEventId, seasonSlotId });
-    if (slot?.status !== SeasonSlotStatus.COMPLETED) return false;
+    const play = await this.deps.slotPlays.findOfSlot({ sportEventId, seasonSlotId });
+    if (play === null) return false;
     const event = await this.deps.sportEvents.findScoringFamily(sportEventId);
     if (!event) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'SPORT_EVENT_NOT_FOUND', 404);
-    return isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal });
+    return isSlotChangedAfterCompleted(event.scoringFamily, { current: status, ...play });
   }
 
   private async requireSlot(sportEventId: string, seasonSlotId: string) {

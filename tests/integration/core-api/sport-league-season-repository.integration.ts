@@ -1,3 +1,4 @@
+import { recordStatements } from '../statement-log';
 import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * The Prisma adapter for a sport league's Seasons (#2003) against real Postgres: what the events
@@ -10,7 +11,7 @@ import { eventDatesFromSlots, ProviderSyncKind, ProviderSyncFindingKind, Provide
 import type { NextSeasonCreate } from '@poolmaster/shared/db';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { selectSyncProvider, syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
@@ -173,6 +174,19 @@ describe('PrismaSportLeagueSeasonRepository', () => {
     ]);
 
     expect([await current(first.league.id), await current(second.league.id)]).toEqual([first.s2026, null]);
+  });
+});
+
+describe('PrismaChampionshipSeasonReader.findSportLeagueIds (#3994)', () => {
+  it('answers each Season\'s own sports league, in one read however many, leaving out an id with no Season and reading nothing for none', async () => {
+    const [one, other] = [await seasonedLeague(), await seasonedLeague()];
+    const { championshipSeasons } = integrationAdapters(getAppPrisma());
+
+    const { result, statements } = await recordStatements(() => championshipSeasons.findSportLeagueIds([one.s2025, one.s2026, one.s2026, other.s2027, randomUUID()]));
+    const none = await recordStatements(() => championshipSeasons.findSportLeagueIds([]));
+
+    expect(result).toEqual(new Map([[one.s2025, one.league.id], [one.s2026, one.league.id], [other.s2027, other.league.id]]));
+    expect([statements.length, none.statements.length]).toEqual([1, 0]);
   });
 });
 

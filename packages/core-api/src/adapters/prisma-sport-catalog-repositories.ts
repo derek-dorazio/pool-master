@@ -151,6 +151,7 @@ import { eventSyncedByProvider, eventSyncedByProviders, REAL_EVENT, syncMayWrite
 import { COVERS_TEST_SLOT, FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
@@ -215,7 +216,7 @@ function toEventSyncedLeague(row: EventSyncedLeagueRow): EventSyncedLeague[] {
 }
 
 export class PrismaSportRepository implements SportRepository {
-  constructor(private readonly prisma: Db) {}
+  constructor(private readonly prisma: ClientFor<'sportCatalog'>) {}
 
   async findById(id: string): Promise<SportConfig | null> {
     const row = await this.prisma.sport.findUnique({ where: { id } });
@@ -2190,6 +2191,10 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId: { in: [...sportEventIds] }, teamSportEventParticipantId: { not: null } } });
     return rows.map(toSportEventParticipant);
+  }
+
+  async hasField(sportEventId: string): Promise<boolean> {
+    return (await this.prisma.sportEventParticipant.findFirst({ where: { sportEventId }, select: { id: true } })) !== null;
   }
 
   async isSeated(sportEventId: string): Promise<boolean> {

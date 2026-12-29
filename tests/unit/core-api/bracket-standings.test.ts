@@ -48,7 +48,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { AWAY_SIDE, MatchSide } from '../../support/match-sides';
-import type { EventBracketSeats } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');

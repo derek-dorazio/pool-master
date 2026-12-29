@@ -2,7 +2,6 @@ import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -77,7 +76,8 @@ async function withFindings() {
     queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
     providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
     participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
-    slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
+    slotDefinitions: integrationAdapters().slotDefinitions,
+    slotNamePatterns: integrationAdapters().providerDefinitionMappings,
     now: () => new Date(),
   }));
   return { provider, followUps };

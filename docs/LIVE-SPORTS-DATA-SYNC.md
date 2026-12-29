@@ -1261,7 +1261,7 @@ posted start, so the same check watches the starts themselves, under the same ru
   (#3505): statuses only, since until then an event may still arrive for it. Nothing moves such a slot, since
   its status follows an event's Matches, so every cup covering it would wait for good. A root admin
   completes or cancels it from its Season (`setSeasonSlotStatus`); the move resolves it in its
-  transaction with `SLOT_NOT_SETTLED` (`resolveSlotFinishFindingsIn`), and a later run resolves it
+  transaction with `SLOT_NOT_SETTLED` (`resolveOpenOfSlotFinish`), and a later run resolves it
   once an event takes the slot. No action yet (#3504).
 - `EVENT_LISTED_FOR_FINISHED_SLOT` (#3505, WARNING): the feed lists an event for a Season slot a
   root admin already completed or cancelled, which no event plays. A finished slot is final

@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderLeagueSettings, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '../domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '../domain';
 
 /** A provider league whole, load expectations included, with its provider's row. */
 export interface ProviderLeagueSettingsWithProvider {
@@ -8,6 +8,20 @@ export interface ProviderLeagueSettingsWithProvider {
 
 /** A league to add to a provider, with the row id of the sport it plays, which the sport catalog answers. */
 export type ProviderLeagueRowCreate = Omit<ProviderLeagueSettingsCreate, 'sport'> & { sportId: string };
+
+/** What a provider league can give a league's Clutch Card (#2030). */
+export interface ProviderLeaguePlayerData {
+  /** It lists its teams' players (#3878). */
+  listsPlayers: boolean;
+  /** Its provider sends player box scores. */
+  hasPlayerStats: boolean;
+}
+
+/** Whether a provider league sends its playoff seeds, and its provider. */
+export interface PlayoffSeedSource {
+  playoffSeeds: ProviderPlayoffSeeds;
+  provider: ProviderRowRef;
+}
 
 /** The Provider and ProviderLeague tables (#1997). */
 export interface ProviderSettingsRepository {
@@ -94,4 +108,29 @@ export interface ProviderSettingsRepository {
    * Don't use for: anything else of a provider league; its settings are `findLeagueById`.
    */
   findStatCorrectionHours(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  /**
+   * What each of these provider leagues can give the Clutch Card (#2030, #3878), by its id: whether
+   * it lists players, and whether its provider sends player box scores. One read. Called by:
+   * `ClutchCardOfferingReader` (sport catalog module).
+   * Don't use for: any other setting of a provider league (`findLeagueById`).
+   */
+  findPlayerDataOfLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderLeaguePlayerData>>;
+  /**
+   * Whether a provider league sends its playoff seeds, and the provider that sends them (10h.2c.4);
+   * null when there is no such league. One read. Called by: `SeasonSlotSeatsReader`.
+   * Don't use for: any other setting of a provider league (`findLeagueById`).
+   */
+  findPlayoffSeedSource(providerLeagueId: string): Promise<PlayoffSeedSource | null>;
+  /**
+   * Holds the row of the provider league's provider `FOR SHARE` in the caller's unit of work, while a
+   * sync change reads its player stats flag (#3536). Called by: `ClutchCardOfferingReader`.
+   * Don't use for: a change of the flag (`holdForStatsEdit`).
+   */
+  holdProviderOfLeague(providerLeagueId: string): Promise<void>;
+  /**
+   * Holds the provider's row `FOR NO KEY UPDATE` in the caller's unit of work, while its player stats
+   * are turned off (#3536). Called by: `ClutchCardOfferingReader`.
+   * Don't use for: a read of the flag (`holdProviderOfLeague`).
+   */
+  holdForStatsEdit(providerId: string): Promise<void>;
 }

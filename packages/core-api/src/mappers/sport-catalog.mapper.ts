@@ -32,7 +32,8 @@ import {
   type SportLeagueSyncs,
   slotNeedsDates,
 } from '@poolmaster/shared/domain';
-import type { SportEventPlayerFieldRow, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
+import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
+import type { UnfinishedPlayerPickContests } from '../modules/sport-catalog/clutch-card-offering-reader';
 import type { ClutchCardsRunningDetails, ProviderSwitchNotReadyDetails } from '@poolmaster/shared/dto/error-details.dto';
 import type {
   SportDto,

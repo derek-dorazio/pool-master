@@ -1,6 +1,6 @@
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import type { SeasonSlotOfSeason, SlotStatusRepository, SeasonSlotStatusState, SlotStatusSetBy, SlotStatusState, UnplayedSlotCandidate } from '@poolmaster/shared/db';
+import type { EventSlotState, SeasonSlotOfSeason, SeasonSlotStatusState, SlotPlay, SlotPlayReader, SlotPlayWriter, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
   AdminOverrideLockScope,
   BackgroundJobType,
@@ -29,8 +29,14 @@ const EVENT_ID = 'event-1';
 const GOES_LIVE = { contests: 2, leagues: 1 };
 const FINISH = { settles: { contests: 5, leagues: 3 }, finishes: { contests: 4, leagues: 2 } };
 
+/** One slot of an event as the store holds it: where it stands, and what its event has played in it. */
+type StoredSlot = EventSlotState & SlotPlay;
+
+const stateOf = ({ matchStatuses: _matches, feedFinal: _feedFinal, ...state }: StoredSlot): EventSlotState => state;
+const playOf = ({ matchStatuses, feedFinal }: StoredSlot): SlotPlay => ({ matchStatuses: [...matchStatuses], feedFinal });
+
 /** Slots in memory, with a guarded write that can be told another writer moved a slot first. */
-function slotStore(slots: SlotStatusState[]) {
+function slotStore(slots: StoredSlot[]) {
   const written: Array<{ seasonSlotId: string; from: SeasonSlotStatus; to: SeasonSlotStatus; jobs: BackgroundJobRequest[]; setBy?: SlotStatusSetBy; startsNow?: Date }> = [];
   const movedElsewhere = new Set<string>();
   /** Slots no event plays and no contest covers, by id: the ones the feed may cancel as unplayed. */
@@ -39,17 +45,13 @@ function slotStore(slots: SlotStatusState[]) {
   /** Slots no event plays, as the root admin's move from their Season reads them (#2644). */
   const noEventPlays = new Map<string, SeasonSlotStatusState>();
   const repo: SlotStatusRepository = {
-    findBySportEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
-    findEventSlots: async (sportEventId) => slots.filter((slot) => slot.sportEventId === sportEventId).map(({ matchStatuses: _matches, ...slot }) => slot),
-    findMatchStatuses: async (key) => [...(slots.find((each) => each.sportEventId === key.sportEventId && each.seasonSlotId === key.seasonSlotId)?.matchStatuses ?? [])],
-    findSlots: async (asked) => slots.filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)).map((slot) => ({ ...slot, matchStatuses: [...slot.matchStatuses] })),
-    findSlotWithMatchStatuses: async (key) => {
-      const slot = slots.find((each) => each.sportEventId === key.sportEventId && each.seasonSlotId === key.seasonSlotId);
-      return slot === undefined ? null : { ...slot, matchStatuses: [...slot.matchStatuses] };
-    },
+    findStates: async (seasonSlotIds) => slots.filter((slot) => seasonSlotIds.includes(slot.seasonSlotId)).map(stateOf),
+    findEventSlots: async (sportEventId) => slots.filter((slot) => slot.sportEventId === sportEventId).map(stateOf),
+    findSlots: async (asked) => slots.filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)).map(stateOf),
+    findStatus: async (seasonSlotId) => slots.find((each) => each.seasonSlotId === seasonSlotId)?.status ?? null,
     findSeasonSlot: async (seasonSlotId) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
-      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, sportEventId: slot.sportEventId, seasonScheduleState: null };
+      if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, seasonScheduleState: null };
       const lone = noEventPlays.get(seasonSlotId);
       return lone === undefined ? null : { ...lone };
     },
@@ -70,16 +72,27 @@ function slotStore(slots: SlotStatusState[]) {
       return true;
     },
   };
-  return { repo, written, movedElsewhere, unplayed, noEventPlays, cancelled };
+  const plays: Pick<SlotPlayReader, 'findOfEvents' | 'findOfSlot' | 'findEventIdOnSlot'> = {
+    findOfEvents: async (sportEventIds) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId)).map((slot) => ({ sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId, ...playOf(slot) })),
+    findOfSlot: async (key) => {
+      const slot = slots.find((each) => each.sportEventId === key.sportEventId && each.seasonSlotId === key.seasonSlotId);
+      return slot === undefined ? null : playOf(slot);
+    },
+    findEventIdOnSlot: async (seasonSlotId) => slots.find((each) => each.seasonSlotId === seasonSlotId)?.sportEventId ?? null,
+  };
+  /** The test slots whose play was started now, and when (#3078). */
+  const playsStarted: Array<{ seasonSlotId: string; startsNow: Date }> = [];
+  const playWriter: Pick<SlotPlayWriter, 'startPlayNow'> = { startPlayNow: async ({ seasonSlotId }, startsNow) => { playsStarted.push({ seasonSlotId, startsNow }); } };
+  return { repo, plays, playWriter, playsStarted, written, movedElsewhere, unplayed, noEventPlays, cancelled };
 }
 
-const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): SlotStatusState => ({ sportEventId: EVENT_ID, seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
+const slot = (seasonSlotId: string, status: SeasonSlotStatus, matchStatuses: MatchStatus[], feedFinal = false): StoredSlot => ({ sportEventId: EVENT_ID, seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestData: false, status, matchStatuses, feedFinal });
 
 function eventOf(overrides: Partial<WholeSportEvent> = {}) {
   return { id: EVENT_ID, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, scoringFamily: ScoringFamily.HEAD_TO_HEAD, ...overrides } as WholeSportEvent;
 }
 
-function service(slots: SlotStatusState[], event: WholeSportEvent | null = eventOf(), now: () => Date = () => new Date(), otherEvents: readonly WholeSportEvent[] = []) {
+function service(slots: StoredSlot[], event: WholeSportEvent | null = eventOf(), now: () => Date = () => new Date(), otherEvents: readonly WholeSportEvent[] = []) {
   const store = slotStore(slots);
   const transitions: Array<{ fromStatus?: SportEventStatus; toStatus: SportEventStatus }> = [];
   let current = event;
@@ -110,6 +123,7 @@ function service(slots: SlotStatusState[], event: WholeSportEvent | null = event
   const slotStatuses = calledVia(new SlotStatusService({
     now,
     slots: store.repo,
+    slotPlays: store.plays,
     sportEvents: { findPlays: async (ids) => [...(current === null ? [] : [current]), ...otherEvents].filter((each) => ids.includes(each.id)).map(sportEventPlayOf) },
     eventLifecycle,
     domainEvents: testDomainEvents(),
@@ -134,6 +148,8 @@ function service(slots: SlotStatusState[], event: WholeSportEvent | null = event
     years: OPEN_CHAMPIONSHIP_YEARS,
     now,
     slots: store.repo,
+    slotPlays: store.plays,
+    slotPlayWriter: store.playWriter,
     contests,
     sportEvents: { findPlay: async () => (current === null ? null : sportEventPlayOf(current)) },
     domainEvents: testDomainEvents(),
@@ -230,7 +246,7 @@ describe('SlotStatusService.refreshSlots', () => {
       { ...slot('slot-other', SeasonSlotStatus.SCHEDULED, [MatchStatus.COMPLETED]), seasonCompetitionId: 'competition-2' },
     ];
     const { slotStatuses, store, transitions } = service(slots);
-    const readSlots = jest.spyOn(store.repo, 'findBySportEvents');
+    const readSlots = jest.spyOn(store.plays, 'findOfEvents');
 
     const refreshed = await slotStatuses.refreshSlots([EVENT_ID], [], [{ sportEventId: EVENT_ID, seasonSlotId: 'slot-set', slots }]);
     await refreshed.followEvents();
@@ -286,7 +302,7 @@ describe('SlotStatusService.refreshSlots over several events', () => {
       { ...slot('slot-2', SeasonSlotStatus.SCHEDULED, [MatchStatus.SCHEDULED]), sportEventId: 'event-2' },
       { ...slot('slot-held', SeasonSlotStatus.SCHEDULED, [MatchStatus.IN_PROGRESS]), sportEventId: 'event-held' },
     ], eventOf(), () => new Date(), [other, held]);
-    const reads = jest.spyOn(store.repo, 'findBySportEvents');
+    const reads = jest.spyOn(store.plays, 'findOfEvents');
 
     const refreshed = await slotStatuses.refreshSlots([EVENT_ID, 'event-2', 'event-held']);
 
@@ -413,6 +429,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     await set(test.admin, 'slot-1', toStatus);
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
+    expect(test.store.playsStarted.map((each) => each.startsNow)).toEqual([SET_AT]);
     expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
     expect(test.locks.refreshHeldSlotLocks).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
     expect(test.tiebreakers.refreshHeldSlot).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
@@ -424,6 +441,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     const real = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], undefined, () => SET_AT);
     await set(real.admin, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
     expect(real.store.written[0].startsNow).toBeUndefined();
+    expect(real.store.playsStarted).toEqual([]);
     expect(real.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
     expect(real.locks.refreshHeldSlotLocks).not.toHaveBeenCalled();
     expect(real.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
@@ -545,7 +563,7 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
   /** The service with one real slot of the Season that no event plays, in `status`. */
   function withLoneSlot(status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED, seasonScheduleState: SeasonScheduleState | null = null) {
     const built = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], undefined, () => SET_AT);
-    built.store.noEventPlays.set('lone-1', { seasonSlotId: 'lone-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-2', status, isTestData: false, sportEventId: null, seasonScheduleState });
+    built.store.noEventPlays.set('lone-1', { seasonSlotId: 'lone-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-2', status, isTestData: false, seasonScheduleState });
     return built;
   }
   const set = (admin: AdminSlotStatusService, toStatus: SeasonSlotStatus, where: typeof WHERE = WHERE) =>

@@ -10,7 +10,6 @@ import {
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaSlotStatusRepository } from '../../../packages/core-api/src/adapters/prisma-slot-status-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -250,7 +249,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       const before = expectDefined(await contests.findWithDrawById(contest.id));
       const slot = expectDefined(before.coveredSlots[0]);
       expect(slot.status).toBe(SeasonSlotStatus.SCHEDULED);
-      await asWriteRoute(() => new PrismaSlotStatusRepository(getAppPrisma()).moveStatus(
+      await asWriteRoute(() => integrationAdapters().slotStatuses.moveStatus(
         slot.seasonSlotId, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, movedAt: new Date() }, [],
       ));
       return expectDefined(await contests.findWithDrawById(contest.id));

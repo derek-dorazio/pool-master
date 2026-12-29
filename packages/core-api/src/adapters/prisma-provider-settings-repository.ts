@@ -3,11 +3,12 @@
  * and the Providers page's edits.
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
-import type { ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { PlayoffSeedSource, ProviderLeaguePlayerData, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
 import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { providerConnectionOf } from './prisma-sync-provider';
+import type { RowLocks } from './row-locks';
 
 /** A provider league's expected gaps between loads (`ProviderLeagueSettings.loadExpectations`), by sync kind. */
 export const LOAD_EXPECTATIONS_SELECT = {
@@ -71,7 +72,29 @@ function toLeagueSettingsWithProvider(row: LeagueWithProviderRow | null): Provid
 }
 
 export class PrismaProviderSettingsRepository implements ProviderSettingsRepository {
-  constructor(private readonly prisma: ClientFor<'ingestion'>) {}
+  constructor(private readonly prisma: ClientFor<'ingestion'>, private readonly locks: Pick<RowLocks, 'providerForStatsEdit' | 'providerOfLeagueForStatsRead'>) {}
+
+  async findPlayerDataOfLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderLeaguePlayerData>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const rows = await this.prisma.providerLeague.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...new Set(providerLeagueIds)] } },
+      select: { id: true, listsPlayers: true, provider: { select: { hasPlayerStats: true } } },
+    });
+    return new Map(rows.map((row) => [row.id, { listsPlayers: row.listsPlayers, hasPlayerStats: row.provider.hasPlayerStats }]));
+  }
+
+  async findPlayoffSeedSource(providerLeagueId: string): Promise<PlayoffSeedSource | null> {
+    return this.prisma.providerLeague.findUnique({ relationLoadStrategy: 'join', where: { id: providerLeagueId }, select: { playoffSeeds: true, provider: { select: { id: true, code: true } } } });
+  }
+
+  async holdProviderOfLeague(providerLeagueId: string): Promise<void> {
+    await this.locks.providerOfLeagueForStatsRead(providerLeagueId);
+  }
+
+  async holdForStatsEdit(providerId: string): Promise<void> {
+    await this.locks.providerForStatsEdit(providerId);
+  }
 
   async findAll(): Promise<ProviderSettings[]> {
     const rows = await this.prisma.provider.findMany({ include: PROVIDER_INCLUDE, orderBy: { code: 'asc' } });

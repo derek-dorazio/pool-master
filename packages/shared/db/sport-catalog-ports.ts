@@ -10,7 +10,6 @@ import type {
   SportEventSyncDetail,
   SportEventWithRoundCount,
   EventPageNextSlot,
-  ClutchCardLeague,
   PlayedSessions,
   SportEventSlotDefinition,
   ContestStatus,
@@ -95,6 +94,7 @@ import type {
   ProviderLeagueSettings,
   ProviderSettings,
   SeasonPoolSet,
+  ClutchCardProfiles,
 } from '../domain';
 
 export interface SportRepository {
@@ -1602,6 +1602,12 @@ export interface SportEventParticipantRepository {
    * Don't use for: one event (`findPlayersBySportEvent`).
    */
   findPlayersBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
+  /**
+   * Whether the event has any field row: a bracket's empty seats are reported only once its field is
+   * loaded. Reads one id. Called by: `BracketSeatService`, following a change of seats or play-in links.
+   * Don't use for: the rows (`findBySportEvent`).
+   */
+  hasField(sportEventId: string): Promise<boolean>;
   /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
   isSeated(sportEventId: string): Promise<boolean>;
   /**
@@ -1793,8 +1799,10 @@ export interface SportEventParticipantRepository {
    */
   writePlayerRows(write: PlayerRowsWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * The event's team rows (#2025: no player row), in one read: a field that withdraws a team the feed left out reads them all.
-   * Don't use for: reporting the teams the feed left out by name and feed id
+   * The event's team rows (#2025: no player row), in one read. Called by: a field sync that
+   * withdraws a team the feed left out; and a bracket's release checks (`SportEventBracketService`),
+   * for which rows are in the field and in no match.
+   * Don't use for: a seated event's seeds, which are its seats' (`findBySportEvent`); reporting the teams the feed left out by name and feed id
    * (`findTeamRowsWithFeedIds`), or only named participants' rows (`findRowsOfParticipants`).
    */
   findTeamRows(sportEventId: string): Promise<FedFieldRow[]>;
@@ -2914,34 +2922,38 @@ export interface SeasonSlotStartWrite {
   jobs: readonly BackgroundJobRequest[];
 }
 
-/**
- * A league's NAME_PATTERN slot definitions, as "link to existing" on a SLOT_NAME_UNMATCHED finding
- * reads and adds to them (#2011). Definitions are set by migration; only their patterns are added.
- */
-export interface SlotNamePatternRepository {
-  /**
-   * The slot definitions a tournament of the league can be linked to through its mapping to the
-   * Provider: those the mapping matches by NAME_PATTERN, in key order, each with its patterns. Null
-   * when the league has no mapping to the Provider. A fixed number of reads.
-   */
-  findChoices(sportLeagueId: string, providerId: string): Promise<SlotNamePatternChoices | null>;
-  /** Adds a pattern to a definition; TAKEN when the mapping already has that pattern on any slot. */
-  addPattern(input: { sportLeagueId: string; sportLeagueProviderMappingId: string; slotDefinitionId: string; pattern: string }): Promise<'ADDED' | 'TAKEN'>;
-}
-
-/** The definitions one league's mapping to a Provider matches tournaments to by name. */
-export interface SlotNamePatternChoices {
-  sportLeagueProviderMappingId: string;
-  slots: SlotNamePatternChoice[];
-}
-
-/** One definition a tournament can be linked to, with the names that already place tournaments on it. */
-export interface SlotNamePatternChoice {
+/** A league's slot definition, as a list a root admin picks one from names it. */
+export interface SlotDefinitionName {
   slotDefinitionId: string;
   key: string;
   slotKind: SlotKind;
   weekNumber: number | null;
   name: string | null;
+}
+
+/**
+ * A league's slot definitions as "link to existing" on a SLOT_NAME_UNMATCHED finding asks about them
+ * (#2011). The names a Provider's tournaments are matched by are the provider data owner's
+ * (`ProviderDefinitionMappingRepository.findSlotNamePatterns`).
+ */
+export interface SlotDefinitionReader {
+  /**
+   * The league's provider mapping its events sync reads (#3288), when that mapping is to the
+   * Provider; else null: a league may map several leagues of one Provider, and a name pattern on
+   * another mapping would never be read. One read. Called by: `ProviderSyncFindingService`.
+   * Don't use for: the mappings its other syncs read (`SportLeagueRepository.findSyncProvidersOf`).
+   */
+  findEventsMappingAt(sportLeagueId: string, providerId: string): Promise<string | null>;
+  /**
+   * These slot definitions' names, in key order. One read; none for no ids. Called by:
+   * `ProviderSyncFindingService`, for the definitions a mapping's name patterns are on.
+   * Don't use for: a Season's slots (`SportLeagueSeasonRepository`).
+   */
+  findNames(slotDefinitionIds: readonly string[]): Promise<SlotDefinitionName[]>;
+}
+
+/** One definition a tournament can be linked to, with the names that already place tournaments on it. */
+export interface SlotNamePatternChoice extends SlotDefinitionName {
   patterns: string[];
 }
 
@@ -3188,69 +3200,35 @@ export interface TestSeasonSlotCreate {
   end: StartWithPrecision | null;
 }
 
-/**
- * Which sport leagues offer the Clutch Card (#2030): each league's scoring, rating and player tier
- * profiles and its synced provider's `hasPlayerStats`, judged by `offersClutchCard`.
- */
-export interface ClutchCardOfferingReader {
-  /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
-  findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
-  /**
-   * A new player-pick contest's check (#3520): holds the league's row `FOR SHARE` in the caller's
-   * unit of work, then answers, when the league offers the Clutch Card, the scoring profile its
-   * player picks are scored by (its `platformScoringProfileId`), which the contest copies; else null. The hold keeps a profile edit (`holdUnfinishedPlayerPickContests`) waiting until the
-   * contest is in, so the edit sees it.
-   */
-  holdOfferedScoringProfileId(sportLeagueId: string): Promise<string | null>;
-  /**
-   * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
-   * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
-   * (`UNFINISHED_CONTEST_STATUSES`), the first `STRANDED_CLUTCH_CARDS_NAMED` by name with how many
-   * there are. A player-pick contest being created waits for the edit, and then reads the league as
-   * the edit left it.
-   */
-  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContests>;
-  /**
-   * The same contests of the leagues asked about, read with no hold (#3536): for a preview, which
-   * writes nothing, and for a refusal once its leagues are held. A change that writes holds the
-   * league first (`holdUnfinishedPlayerPickContests`).
-   */
-  findUnfinishedPlayerPickContests(sportLeagueIds: readonly string[]): Promise<UnfinishedPlayerPickContests>;
-  /**
-   * A sync change's hold on the player stats flag of the provider it moves the box scores sync to
-   * (#3536): the provider's row `FOR SHARE`, taken before the sport league's
-   * (`architecture-rules.md` §5), so a provider's player stats are not turned off between the
-   * change reading them and its commit.
-   */
-  holdStatsProviderOf(providerLeagueId: string): Promise<void>;
-  /**
-   * Turning a provider's player stats off (#3536): holds the provider's row `FOR NO KEY UPDATE`,
-   * then the row of each sport league whose box scores sync reads one of its provider leagues, in
-   * id order (`architecture-rules.md` §5), then answers each such league, as the Clutch Card offer
-   * judges it, with how many player-pick contests it has not yet finished.
-   */
-  holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]>;
-}
-
-/** A sport league whose box scores sync reads a provider, with how many player-pick contests it has not yet finished (#3536). */
-export interface StatsReadingLeague extends ClutchCardLeague {
+/** What the sport catalog holds of a sport league's Clutch Card offer (#2030): its profiles, and the provider league each sync it reads names. */
+export interface ClutchCardLeagueRow extends ClutchCardProfiles {
   id: string;
   name: string;
-  unfinishedCount: number;
+  syncs: Array<{ syncKind: ProviderSyncKind; providerLeagueId: string }>;
 }
 
 /**
- * Player-pick contests not yet finished (#3557): the first `STRANDED_CLUTCH_CARDS_NAMED` by name,
- * and how many there are in all.
+ * The sport leagues as their Clutch Card offer asks about them (#2030). Whether a league offers it
+ * also rests on the provider data and is asked of `ClutchCardOfferingReader` (sport catalog
+ * module), the one caller of these.
  */
-export interface UnfinishedPlayerPickContests {
-  contests: UnfinishedPlayerPickContest[];
-  total: number;
-}
-
-export interface UnfinishedPlayerPickContest {
-  id: string;
-  name: string;
-  sportLeagueId: string;
-  sportLeagueName: string;
+export interface ClutchCardLeagueRepository {
+  /**
+   * These leagues' profiles and the provider leagues their roster and box scores syncs read, in one
+   * read however many. Don't use for: whether a league offers the card (`ClutchCardOfferingReader`).
+   */
+  findLeagues(sportLeagueIds: readonly string[]): Promise<ClutchCardLeagueRow[]>;
+  /** The leagues whose box scores sync reads one of the provider's leagues, by id (#3536). One read. Don't use for: the leagues another sync reads it for. */
+  findIdsReadingStatsFrom(providerId: string): Promise<string[]>;
+  /**
+   * Holds the league's row `FOR SHARE` in the caller's unit of work while a player-pick contest is
+   * created on it (#3520). Don't use for: an edit of the league (`holdForProfileEdit`).
+   */
+  holdForContestCreate(sportLeagueId: string): Promise<void>;
+  /**
+   * Holds the leagues' rows `FOR NO KEY UPDATE`, in id order, in the caller's unit of work while a
+   * change may take their Clutch Card away (#3520, #3536). Don't use for: a contest being created
+   * (`holdForContestCreate`).
+   */
+  holdForProfileEdit(sportLeagueIds: readonly string[]): Promise<void>;
 }

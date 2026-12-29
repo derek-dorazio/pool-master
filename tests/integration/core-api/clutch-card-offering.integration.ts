@@ -13,11 +13,12 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { rowLocksOver } from '../../support/lock-code';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { recordStatements } from '../statement-log';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { STRANDED_CLUTCH_CARDS_NAMED } from '@poolmaster/shared/domain';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 let providerHadPlayerStats = false;
 
@@ -113,7 +114,7 @@ async function contestOn(sportLeagueId: string, contestType: ContestType, status
   return { id: contest.id, name: contest.name };
 }
 
-describe('PrismaClutchCardOfferingReader (#2030)', () => {
+describe('which sport leagues offer the Clutch Card (#2030)', () => {
   it('offers the Clutch Card only on a league synced to a provider sending player stats that names a scoring, a rating and a player tier profile', async () => {
     await setProviderPlayerStats(true);
     const offering = await league({ scoring: true, playerTiers: true });
@@ -159,6 +160,40 @@ describe('PrismaClutchCardOfferingReader (#2030)', () => {
 
   it('reads nothing for no league and answers an empty set', async () => {
     expect(await reader().findOfferingLeagueIds([])).toEqual(new Set());
+  });
+});
+
+describe('what each owner answers of the Clutch Card (#3994)', () => {
+  it('PrismaClutchCardLeagueRepository.findLeagues answers the leagues named with their profiles and the provider leagues their syncs read, in one statement, and findIdsReadingStatsFrom only leagues whose box scores sync reads the provider', async () => {
+    const [synced, unsynced] = [await league({ scoring: true, playerTiers: true }), await league({ synced: false, scoring: false, rating: false, playerTiers: false })];
+    const { clutchCardLeagues } = integrationAdapters();
+    const provider = await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const nfl = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'nfl', providerId: provider.id }, select: { id: true } });
+
+    const { result, statements } = await recordStatements(() => clutchCardLeagues.findLeagues([synced, unsynced, synced]));
+
+    expect(statements).toHaveLength(1);
+    expect(result).toHaveLength(2);
+    expect(result.find((row) => row.id === unsynced)).toMatchObject({ platformScoringProfileId: null, platformRatingProfileId: null, playerPlatformTierProfileId: null, syncs: [] });
+    expect(result.find((row) => row.id === synced)?.syncs).toEqual(expect.arrayContaining([
+      { syncKind: ProviderSyncKind.ROSTER, providerLeagueId: nfl.id }, { syncKind: ProviderSyncKind.BOX_SCORES, providerLeagueId: nfl.id },
+    ]));
+    await expect(clutchCardLeagues.findLeagues([])).resolves.toEqual([]);
+    const reading = await clutchCardLeagues.findIdsReadingStatsFrom(provider.id);
+    expect([reading.includes(synced), reading.includes(unsynced)]).toEqual([true, false]);
+  });
+
+  it('PrismaPlayerPickContestReader.countUnfinishedBySeason counts each league\'s unfinished player-pick contests by Season, leaving out a Season with none and a league not named', async () => {
+    const [mine, other] = [await league({ scoring: true, playerTiers: true }), await league({ scoring: true, playerTiers: true })];
+    const open = await contestOn(mine, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    await contestOn(mine, ContestType.CLUTCH_CARD, ContestStatus.COMPLETED);
+    await contestOn(other, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    const { sportLeagueSeasonId } = await getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { sportLeagueSeasonId: true } });
+    const { playerPickContests } = integrationOwners().contests;
+
+    await expect(playerPickContests.countUnfinishedBySeason([mine])).resolves.toEqual(new Map([[sportLeagueSeasonId, 1]]));
+    await expect(playerPickContests.countUnfinishedBySeason([])).resolves.toEqual(new Map());
+    await expect(playerPickContests.findUnfinished([])).resolves.toEqual({ contests: [], total: 0 });
   });
 });
 

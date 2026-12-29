@@ -1,5 +1,5 @@
 import { compareSlotDefinitions } from '@poolmaster/shared/domain';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import {
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -12,7 +12,6 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
-import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { fixtureSeasonId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
@@ -39,7 +38,7 @@ function reader() {
     playerSets: new PrismaPlayerTierSetRepository(prisma),
     eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
     rounds: new PrismaSportEventRoundRepository(prisma),
-    seats: new PrismaBracketSeatRepository(prisma),
+    seats: integrationAdapters(prisma).eventBracketSeats,
   });
 }
 

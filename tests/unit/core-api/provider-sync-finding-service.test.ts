@@ -11,7 +11,7 @@ import { expect } from '@jest/globals';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
-import type { ProviderSyncFindingRepository, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingRepository, SlotNamePatternChoice } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   BackgroundJobType,
@@ -155,6 +155,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfProviderExceptSlots: resolve('resolveOpenOfProviderExceptSlots'),
     resolveOpenOfProviderEventsExceptSlots: resolve('resolveOpenOfProviderEventsExceptSlots'),
     resolveOpenOfSeasonSlots: resolve('resolveOpenOfSeasonSlots'),
+    // The slot status writer calls it, never the findings service.
+    resolveOpenOfSlotFinish: resolve('resolveOpenOfSlotFinish'),
     resolveOpenOfSeasonSlotNotSeenSince: resolve('resolveOpenOfSeasonSlotNotSeenSince'),
     resolveOpenOfCup: resolve('resolveOpenOfCup'),
     resolveOpenOfOverrides: resolve('resolveOpenOfOverrides'),
@@ -189,20 +191,22 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
 
 /** The PGA's NAME_PATTERN definitions through its mapping to BALLDONTLIE, and the patterns added (#2011). */
 function inMemorySlotPatterns() {
-  const choices: SlotNamePatternChoices = {
-    sportLeagueProviderMappingId: 'pga-balldontlie',
-    slots: [{ slotDefinitionId: 'masters', key: 'MASTERS', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: 'Masters Tournament', patterns: ['masters tournament'] }],
-  };
+  const mappingId = 'pga-balldontlie';
+  const slots: SlotNamePatternChoice[] = [{ slotDefinitionId: 'masters', key: 'MASTERS', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: 'Masters Tournament', patterns: ['masters tournament'] }];
   const added: Array<{ sportLeagueId: string; sportLeagueProviderMappingId: string; slotDefinitionId: string; pattern: string }> = [];
-  const repository: SlotNamePatternRepository = {
-    findChoices: async (sportLeagueId, providerId) => (sportLeagueId === LEAGUE.id && providerId === PROVIDER.id ? choices : null),
-    addPattern: async (input) => {
-      if (choices.slots.some((slot) => slot.patterns.includes(input.pattern))) return 'TAKEN';
+  const definitions: ProviderSyncFindingServiceDeps['slotDefinitions'] = {
+    findEventsMappingAt: async (sportLeagueId, providerId) => (sportLeagueId === LEAGUE.id && providerId === PROVIDER.id ? mappingId : null),
+    findNames: async (ids) => slots.filter((slot) => ids.includes(slot.slotDefinitionId)).map(({ patterns: _patterns, ...slot }) => slot),
+  };
+  const patterns: ProviderSyncFindingServiceDeps['slotNamePatterns'] = {
+    findSlotNamePatterns: async (asked) => (asked === mappingId ? slots.flatMap(({ slotDefinitionId, patterns: of }) => of.map((pattern) => ({ slotDefinitionId, pattern }))) : []),
+    addSlotNamePattern: async (input) => {
+      if (slots.some((slot) => slot.patterns.includes(input.pattern))) return 'TAKEN';
       added.push(input);
       return 'ADDED';
     },
   };
-  return { repository, added };
+  return { definitions, patterns, added };
 }
 
 function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
@@ -222,7 +226,8 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     },
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
-    slotNamePatterns: patterns.repository,
+    slotDefinitions: patterns.definitions,
+    slotNamePatterns: patterns.patterns,
     // Every finding offers its kind's actions here; what an override offers is AdminOverrideOffers' own test.
     offers: { findingOffersOf: async (rows) => new Map(rows.map((row) => [row.id, { actions: providerSyncFindingActions(row), kickoffGame: null, slotStart: null }])) },
     // No Re-settle waits unless a test queues one.

@@ -6,7 +6,9 @@
  * published format.
  */
 
-import type { BracketSeatTeam, EventBracketSeats, SeasonSeatTeam, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { BracketSeatTeam } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from './event-bracket-seats-reader';
+import type { SeasonSeatTeam, SeasonSlotBracketSeats } from './season-slot-seats-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem, soleItem } from '@poolmaster/shared/domain';
 import type { ReseedBye } from './bracket-reseed';

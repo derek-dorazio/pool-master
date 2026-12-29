@@ -12,11 +12,11 @@
  * slot again. A created slot is covered by no contest yet, so a create forgets nothing.
  */
 
-import type { Prisma } from '@prisma/client';
+import { type Prisma, PrismaStartPrecision } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
-import { isSlotStatusSettled, type SeasonSlotStatusMove, type SlotWindow, type SlotWindowStatusMove, type StartPrecision } from '@poolmaster/shared/domain';
-import { resolveSlotFinishFindingsIn } from './prisma-provider-sync-finding-repository';
+import type { SeasonSlotStatusMove, SlotWindow, SlotWindowStatusMove, StartPrecision } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import { forgetReads, ReadMemoKey } from '../core/request-read-memo';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
@@ -26,32 +26,45 @@ function forgettingContests<T>(write: T): T {
   return write;
 }
 
+/** A slot a status move moved. */
+export interface MovedSeasonSlot {
+  readonly id: string;
+  /** A test slot (#2096), which holds no finding for the move to resolve. */
+  readonly isTestData: boolean;
+}
+
 /**
  * Moves every one of the slots still in one of the move's `from` statuses, in one guarded write,
- * and answers the ids this call moved: a slot another caller already moved is neither moved nor
- * answered. A root admin's move records `setBy`; any other clears whoever set it last. A move to
- * COMPLETED or CANCELLED settles the slots it moved, so their open SLOT_NOT_SETTLED findings resolve
- * at `movedAt` in the same transaction (#3301): every settle, by its Matches or by hand, comes here.
- * A test slot is never covered (findCoveredSlotsAwaitingSettle), so its settle runs no resolve.
+ * and answers those this call moved: a slot another caller already moved is neither moved nor
+ * answered. A root admin's move records `setBy`; any other clears whoever set it last. The one
+ * caller, `PrismaSlotStatusRepository`, resolves the findings a settle answers.
  */
 export async function moveSeasonSlotStatus(
-  tx: RepositoryTransactionClient,
+  db: ClientFor<'sportCatalog'>,
   seasonSlotIds: readonly string[],
   move: SeasonSlotStatusMove,
-  movedAt: Date,
   setBy?: SlotStatusSetBy,
-): Promise<string[]> {
+): Promise<MovedSeasonSlot[]> {
   if (seasonSlotIds.length === 0) return [];
-  const rows = await tx.sportLeagueSeasonCompetitionSlot.updateManyAndReturn({
+  const rows = await db.sportLeagueSeasonCompetitionSlot.updateManyAndReturn({
     where: { id: { in: [...seasonSlotIds] }, status: { in: [...move.from] } },
     data: { status: move.to, statusSetAt: setBy?.at ?? null, statusSetByUserId: setBy?.userId ?? null },
     select: { id: true, isTestData: true },
   });
   forgetReads(ReadMemoKey.contest);
-  // Only a real slot is covered, so only a real one can hold the finding: a test slot's settle reads nothing more.
-  const realSettled = rows.filter((row) => !row.isTestData).map((row) => row.id);
-  if (isSlotStatusSettled(move.to)) await resolveSlotFinishFindingsIn(tx, realSettled, movedAt);
-  return rows.map((row) => row.id);
+  return rows;
+}
+
+/**
+ * A test slot a root admin started begins at `startsNow` (#3078): its posted start still ahead of it
+ * moves to it. A slot no event plays, and a real one, whose starts are the feed's, are left alone.
+ * Due: a test slot's posted start still ahead of the moment a root admin starts it, which moves to it.
+ */
+export async function moveTestSlotStart(db: ClientFor<'sportCatalog'>, seasonSlotId: string, startsNow: Date): Promise<void> {
+  await forgettingContests(db.sportLeagueSeasonCompetitionSlot.updateMany({
+    where: { id: seasonSlotId, isTestData: true, eventSlot: { isNot: null }, startsAt: { gt: startsNow } },
+    data: { startsAt: startsNow, startsAtPrecision: PrismaStartPrecision.DATE_TIME },
+  }));
 }
 
 /**

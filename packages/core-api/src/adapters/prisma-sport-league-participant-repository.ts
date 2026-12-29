@@ -92,6 +92,11 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
     return rows.map(mapToSportLeagueParticipant);
   }
 
+  async findNamesInOrder(ids: readonly string[]): Promise<Array<{ id: string; name: string }>> {
+    if (ids.length === 0) return [];
+    return this.prisma.sportLeagueParticipant.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+  }
+
   async findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>> {
     if (ids.length === 0) return new Set();
     const rows = await this.prisma.sportLeagueParticipant.findMany({ where: { sportLeagueId, id: { in: [...new Set(ids)] } }, select: { id: true } });
