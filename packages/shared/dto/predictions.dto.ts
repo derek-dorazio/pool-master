@@ -6,8 +6,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, ContestStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
-import { SURVIVOR_LIVES_MAX, SurvivorContestRulesSchema } from '../domain/contest-rules';
+import { ContestEntryStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SurvivorWeekOutcome } from '@poolmaster/contract';
 
 // --- Requests ---
 
@@ -166,61 +165,6 @@ export const BracketLeaderboardChampionDtoSchema = z.object({
 }).describe('An entry\'s pick to win a bracket\'s final (#1753).');
 export type BracketLeaderboardChampionDto = z.infer<typeof BracketLeaderboardChampionDtoSchema>;
 
-export const PickEmLeaderboardWeekDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016, 18.A0): a weekly league\'s event, or one week of a season played as one event. The entry slot it is picked and submitted on, and what an entry\'s weeks and `currentWeekId` key by.'),
-  sportEventId: z.uuid().describe('The event that plays the week.'),
-  name: z.string().describe('What the week is called: its slot\'s label when its event plays several weeks, else the event\'s name.'),
-  startDate: z.iso.datetime().describe('The week\'s first kickoff: its slot\'s, else its event\'s start while no game is placed.'),
-  status: z.enum(SportEventStatus),
-  started: z.boolean().describe('Whether the week\'s first game has kicked off: until then no entry has points for it.'),
-  settled: z.boolean().describe('Whether the week has settled: its points and places are frozen, and a later result correction changes nothing. A cancelled week, or a completed week no entry submitted, is settled with nothing frozen.'),
-  gameCount: z.number().int().describe('The week\'s games, cancelled ones left out. None when the week was cancelled.'),
-  placedEntryCount: z.number().int().describe('How many of the board\'s entries the week has placed: the "of N" of an entry\'s place in it. None until the week starts.'),
-  winnerEntryIds: z.array(z.uuid()).describe('The week\'s winners, the entries in first place once the week has settled; more than one when they are still level after the tiebreaker. Empty until it settles.'),
-}).describe('One week of a pick\'em contest.');
-export type PickEmLeaderboardWeekDto = z.infer<typeof PickEmLeaderboardWeekDtoSchema>;
-
-export const PickEmLeaderboardMissedPickDtoSchema = z.object({
-  teamName: z.string().describe('The team picked, by its short name where it has one.'),
-}).describe('One pick of an entry\'s that did not come true.');
-export type PickEmLeaderboardMissedPickDto = z.infer<typeof PickEmLeaderboardMissedPickDtoSchema>;
-
-export const PickEmLeaderboardEntryWeekDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
-  sportEventId: z.uuid(),
-  submitted: z.boolean().describe('Whether the entry submitted the week. A week still in draft at its first kickoff scores nothing.'),
-  points: z.number().int().nullable().describe('The entry\'s points for the week: 1 for each correct pick straight up, the pick\'s confidence value in a confidence pool. Null until the week starts, and for a week it did not submit or that was cancelled.'),
-  position: z.number().int().nullable().describe('The entry\'s place in the week: by points, then, once the week\'s last game is played, by how close its tiebreaker was to that game\'s total points. Null where points is.'),
-  tied: z.boolean().describe('Whether another entry shares this place; false while unplaced.'),
-  displayPosition: z.string().nullable().describe('The place as shown, "T2" when shared.'),
-  weeklyWinner: z.boolean().describe('Whether the entry won the week: first place once the week has settled.'),
-  correctPickCount: z.number().int().nullable().describe('How many of the entry\'s picks for the week have come true so far: its games played and picked right (covered, against the spread). Null until the week starts, and for a week it did not submit or that was cancelled.'),
-  missedPicks: z.array(PickEmLeaderboardMissedPickDtoSchema).describe('The entry\'s picks for the week\'s played games that did not come true, in game order. Empty until the week starts.'),
-}).describe('One entry\'s result for one week of a pick\'em contest.');
-export type PickEmLeaderboardEntryWeekDto = z.infer<typeof PickEmLeaderboardEntryWeekDtoSchema>;
-
-export const PickEmLeaderboardEntryPickDtoSchema = z.object({
-  sportEventRoundMatchId: z.uuid(),
-  sportEventParticipantId: z.uuid().describe('The field row of the team picked.'),
-  outcome: z.enum(PickOutcome).describe('How the pick stands: CORRECT or BUSTED once its game is played, PUSH for a game that landed on the spread, PENDING until then.'),
-}).describe('One entry\'s pick on one game of the current week, shown once the game has kicked off.');
-export type PickEmLeaderboardEntryPickDto = z.infer<typeof PickEmLeaderboardEntryPickDtoSchema>;
-
-export const PickEmLeaderboardEntryDtoSchema = z.object({
-  entryId: z.uuid(),
-  entryName: z.string(),
-  entryNumber: z.number().int(),
-  squadId: z.uuid(),
-  squadName: z.string(),
-  position: z.number().int().nullable().describe('The entry\'s place in the season, by total points. Entries level share a place. Null until a week the entry submitted has started.'),
-  tied: z.boolean().describe('Whether another entry shares this place; false while unplaced.'),
-  displayPosition: z.string().nullable().describe('The place as shown, "T2" when shared.'),
-  totalPoints: z.number().int().describe('The season total so far: the sum of the entry\'s points over the weeks that have started.'),
-  weeks: z.array(PickEmLeaderboardEntryWeekDtoSchema).describe('The entry\'s result for each of the contest\'s weeks, in the contest\'s week order.'),
-  currentWeekPicks: z.array(PickEmLeaderboardEntryPickDtoSchema).describe('The entry\'s picks on the current week\'s games, in game order: only games that have kicked off, so no entry sees a pick it could still copy.'),
-}).describe('One entry\'s standing in a pick\'em contest.');
-export type PickEmLeaderboardEntryDto = z.infer<typeof PickEmLeaderboardEntryDtoSchema>;
-
 const PickEmBoardGameSideDtoSchema = WeekGameSideDtoSchema.extend({
   score: z.number().int().nullable().describe('The side\'s score in the game, summed by the server from its games (#3140): its game 1 score in a single game. Null until it has one, and in a settled week, whose board shows none.'),
 }).describe('One side of a game on a pick\'em board\'s current week.');
@@ -234,34 +178,6 @@ export const PickEmBoardGameDtoSchema = z.object({
 }).describe('One game of a pick\'em board\'s current week (#3140), with its teams and result.');
 export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
 
-export const PickEmLeaderboardResponseSchema = z.object({
-  contestId: z.uuid(),
-  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
-  currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.'),
-  currentWeekLive: z.boolean().describe('Whether the current week is being played (#3246): it has started and has not settled, so its points and places are scored live.'),
-  mode: z.enum(PickEmMode),
-  againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread.'),
-  rankedTopN: z.number().int().min(1).nullable().describe('A ranked pick\'em\'s top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts.'),
-  weeks: z.array(PickEmLeaderboardWeekDtoSchema).describe('The contest\'s weeks in its week order.'),
-  entries: z.array(PickEmLeaderboardEntryDtoSchema).describe('The entries that submitted at least one week, best first.'),
-  currentWeekGames: z.array(PickEmBoardGameDtoSchema).describe('The current week\'s games once it has started (#3140): its own slot\'s, cancelled ones left out, in the order its pick screen lists them (by kickoff, then round and match), which a client keeps. Empty until the week starts.'),
-}).describe('A pick\'em contest\'s season leaderboard: the season total, each week\'s points and places, and the weekly winners.');
-export type PickEmLeaderboardResponse = z.infer<typeof PickEmLeaderboardResponseSchema>;
-
-export const SurvivorLeaderboardWeekDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016): a regular-season week, or one round of a playoff. What an entry\'s weeks and a screen\'s week key by.'),
-  sportEventId: z.uuid(),
-  weekNumber: z.number().int().describe('1 for the contest\'s first week, by start date.'),
-  name: z.string().describe('What the week is called: the event\'s name, or for one of several covered slots of its event (a playoff round), its slot\'s label ("Divisional Round").'),
-  roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (#785, #2016): a playoff\'s round, shown as a round rather than a week.'),
-  startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
-  status: z.enum(SportEventStatus),
-  started: z.boolean().describe('Whether the week\'s first game has kicked off: an entry not submitted by then is out.'),
-  decided: z.boolean().describe('Whether the week\'s outcome is known: every one of its games is final or called off, or the week was cancelled.'),
-  aliveCount: z.number().int().describe('How many entries are still in after the week: those that survived it and those whose game is still to finish. 0 until it starts, and for a cancelled week.'),
-}).describe('One week of a survivor contest: a regular-season week, or one round of a playoff bracket.');
-export type SurvivorLeaderboardWeekDto = z.infer<typeof SurvivorLeaderboardWeekDtoSchema>;
-
 export const SurvivorLeaderboardPickGameDtoSchema = z.object({
   opponent: z.string().describe('The team the picked team played.'),
   opponentShortName: z.string().nullable().describe('The opponent\'s short name ("BUF") when it has one.'),
@@ -274,48 +190,7 @@ export const SurvivorLeaderboardPickGameDtoSchema = z.object({
 }).describe('The game a survivor pick was on (#1757), from the picked team\'s side.');
 export type SurvivorLeaderboardPickGameDto = z.infer<typeof SurvivorLeaderboardPickGameDtoSchema>;
 
-export const SurvivorLeaderboardEntryWeekDtoSchema = z.object({
-  contestSeasonSlotId: z.uuid().describe('The covered slot the week is, as on the contest\'s weeks (#2016).'),
-  sportEventId: z.uuid(),
-  outcome: z.enum(SurvivorWeekOutcome).nullable().describe('SURVIVED when the picked team won or its game was cancelled. After a loss, a tie or a week not submitted by its first kickoff: LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last. PENDING while the game is unplayed. Null before the week starts, for a cancelled week, and for weeks after the entry went out.'),
-  team: z.string().nullable().describe('The team the entry picked, once its game has kicked off. Null before then, and with no pick.'),
-  teamShortName: z.string().nullable().describe('The picked team\'s short name ("KC") when it has one, shown with the team; else null.'),
-  game: SurvivorLeaderboardPickGameDtoSchema.nullable().describe('The picked team\'s game, shown with the team: null whenever the team is.'),
-}).describe('One entry\'s week of a survivor contest.');
-export type SurvivorLeaderboardEntryWeekDto = z.infer<typeof SurvivorLeaderboardEntryWeekDtoSchema>;
-
-export const SurvivorLeaderboardEntryDtoSchema = z.object({
-  entryId: z.uuid(),
-  entryName: z.string(),
-  entryNumber: z.number().int(),
-  squadId: z.uuid(),
-  squadName: z.string(),
-  alive: z.boolean().describe('Whether the entry is still in.'),
-  eliminatedInSlotId: z.uuid().nullable().describe('The week that put the entry out, by its covered slot as on the leaderboard\'s `weeks` (#2634); null while it is in.'),
-  weeksSurvived: z.number().int().describe('The weeks the entry survived: its score.'),
-  livesLeft: z.number().int().min(0).max(SURVIVOR_LIVES_MAX).describe('The lives the entry has left: the contest\'s lives (1 or 2) less the weeks it lost. 0 once it is out.'),
-  livesLost: z.number().int().min(0).describe('The weeks that cost the entry a life, the one that put it out included.'),
-  position: z.number().int().describe('The entry\'s place: entries still in first, then by lives left, then by weeks survived. Entries out in the same week share a place, as do entries still in at the end with the same lives left.'),
-  tied: z.boolean().describe('Whether another entry shares this place.'),
-  displayPosition: z.string().describe('The place as shown, "T2" when shared.'),
-  weeks: z.array(SurvivorLeaderboardEntryWeekDtoSchema).describe('The entry\'s result for each of the contest\'s weeks, in week order.'),
-}).describe('One entry\'s standing in a survivor contest.');
-export type SurvivorLeaderboardEntryDto = z.infer<typeof SurvivorLeaderboardEntryDtoSchema>;
-
-export const SurvivorLeaderboardResponseSchema = z.object({
-  contestId: z.uuid(),
-  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
-  rules: SurvivorContestRulesSchema.describe('The contest\'s survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.'),
-  currentWeekId: z.uuid().nullable().describe('The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.'),
-  currentWeekLive: z.boolean().describe('Whether the current week is being played: it has started and is not yet decided.'),
-  weeks: z.array(SurvivorLeaderboardWeekDtoSchema).describe('The contest\'s weeks in week order.'),
-  entries: z.array(SurvivorLeaderboardEntryDtoSchema).describe('The entries that submitted at least one week, best first.'),
-}).describe('A survivor contest\'s leaderboard: who is still in, and when each entry went out.');
-export type SurvivorLeaderboardResponse = z.infer<typeof SurvivorLeaderboardResponseSchema>;
-
 registerSchema('GamePicksSlateDto', GamePicksSlateDtoSchema);
 registerSchema('SaveGamePicksRequest', SaveGamePicksRequestSchema);
-registerSchema('SurvivorLeaderboardResponse', SurvivorLeaderboardResponseSchema);
-registerSchema('PickEmLeaderboardResponse', PickEmLeaderboardResponseSchema);
 registerSchema('GamePicksResponse', GamePicksResponseSchema);
 registerSchema('PickEmBoardGameDto', PickEmBoardGameDtoSchema);

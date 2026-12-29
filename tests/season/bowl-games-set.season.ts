@@ -92,7 +92,7 @@ test('releases the bowls event though its unseeded field fills none of the leagu
 
   expect((await must(getContest({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
   const pickEmBoard = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em leaderboard');
-  expect(pickEmBoard.entries.map((entry) => entry.totalPoints)).toEqual([BOWLS_WON_BY_SIDE_ONE]);
+  expect(pickEmBoard.entries.map((entry) => entry.totalText)).toEqual([String(BOWLS_WON_BY_SIDE_ONE)]);
 
   // Each dealt team scores 1 for its bowl win, and 0 for a loss.
   expect((await must(getContest({ client: member.client, path: { contestId: sweepstakes.id } }), 'Read the sweepstakes')).contest.status).toBe(ContestStatus.COMPLETED);

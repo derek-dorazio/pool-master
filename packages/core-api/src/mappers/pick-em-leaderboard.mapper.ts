@@ -1,48 +1,31 @@
 /**
- * A pick'em contest's leaderboard → DTO (#717). `ContestService.getPickEmLeaderboard` answers
- * with a `PickEmLeaderboardModel`; the published `PickEmLeaderboardResponse` is shaped here.
+ * A pick'em contest's leaderboard → DTO (#717, #4097). `ContestService` works out a
+ * `PickEmLeaderboardModel`; `toPickEmBoard` shapes its rows once, for the cache to keep, and each
+ * answer adds its own times (`toBoardReadResponse`).
  */
 
-import type { ContestStatus, MatchStatus, PickEmMode, PickOutcome, SportEventStatus } from '@poolmaster/shared/domain';
-import type { ScoredWeekGameSide } from '../modules/selections/week-games';
-import { markSharedPlaces } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces, type ContestStatus, type MatchStatus, type PickEmMode, type SportEventStatus } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
+import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
+import type { ScoredWeekGameSide } from '../modules/selections/week-games';
 
 export interface PickEmLeaderboardWeekRow {
   /** The covered slot the week is (#2016, 18.A0): what an entry's weeks and `currentWeekId` key by. */
   contestSeasonSlotId: string;
-  sportEventId: string;
   name: string;
-  startDate: Date;
   status: SportEventStatus;
   started: boolean;
-  settled: boolean;
-  gameCount: number;
-  placedEntryCount: number;
+  /** The week's winners once it has settled, which its results email names. */
   winnerEntryIds: string[];
 }
 
+/** An entry's own points and place in one week: what an opened row and a week's results email say. */
 export interface PickEmLeaderboardEntryWeekRow {
-  /** The covered slot the week is kept on (#2016). */
   contestSeasonSlotId: string;
-  sportEventId: string;
-  submitted: boolean;
   points: number | null;
   position: number | null;
   displayPosition: string | null;
-  weeklyWinner: boolean;
   correctPickCount: number | null;
-  missedPicks: PickEmLeaderboardMissedPickRow[];
-}
-
-export interface PickEmLeaderboardMissedPickRow {
-  teamName: string;
-}
-
-export interface PickEmLeaderboardEntryPickRow {
-  sportEventRoundMatchId: string;
-  sportEventParticipantId: string;
-  outcome: PickOutcome;
 }
 
 export interface PickEmLeaderboardEntryRow {
@@ -54,28 +37,28 @@ export interface PickEmLeaderboardEntryRow {
   position: number | null;
   displayPosition: string | null;
   totalPoints: number;
+  /** Its picks right over every week so far. */
+  correctPickCount: number;
+  /** Its picks that would come true if the games being played ended now; null while no week is being played. */
+  winningInPlayPickCount: number | null;
   weeks: PickEmLeaderboardEntryWeekRow[];
-  currentWeekPicks: PickEmLeaderboardEntryPickRow[];
 }
 
 export interface PickEmLeaderboardModel {
   contestId: string;
   contestStatus: ContestStatus;
+  standsLevel: boolean;
   /** The current week's covered slot (18.A0). */
   currentWeekId: string | null;
-  /** Whether the current week is being played: started and not yet settled (#3246). */
-  currentWeekLive: boolean;
   mode: PickEmMode;
   againstTheSpread: boolean;
   /** A ranked pick'em's top N (#2165); null counts every game. */
   rankedTopN: number | null;
   weeks: PickEmLeaderboardWeekRow[];
   entries: PickEmLeaderboardEntryRow[];
-  /** The current week's games once it has started (#3140), in its pick screen's order. */
-  currentWeekGames: PickEmBoardGameRow[];
 }
 
-/** One game of the board's current week (#3140): when it starts, its status, and its sides. */
+/** One game of a pick'em week (#3140): when it starts, its status, and its sides. */
 export interface PickEmBoardGameRow {
   sportEventRoundMatchId: string;
   kickoff: Date;
@@ -84,47 +67,28 @@ export interface PickEmBoardGameRow {
   sides: ScoredWeekGameSide[];
 }
 
-/** A leaderboard read (#3114) as the API answers it: the board it holds, mapped by `toPickEmLeaderboardResponse` when it was computed. */
-export function toPickEmLeaderboardReadResponse(read: { board: PickEmLeaderboardResponse }): PickEmLeaderboardResponse {
-  return read.board;
-}
+/** The board as the cache keeps it: no time worked out from now. */
+export type PickEmBoard = Omit<PickEmLeaderboardResponse, keyof BoardCheckTimes>;
 
-export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): PickEmLeaderboardResponse {
-  // A week's place is shared among the entries' results for that same week.
-  const weeksBySlot = new Map<string, PickEmLeaderboardEntryWeekRow[]>();
-  for (const week of model.entries.flatMap((entry) => entry.weeks)) {
-    const results = weeksBySlot.get(week.contestSeasonSlotId);
-    if (results) results.push(week);
-    else weeksBySlot.set(week.contestSeasonSlotId, [week]);
-  }
-  const tiedWeeks = new Set<PickEmLeaderboardEntryWeekRow>();
-  for (const results of weeksBySlot.values()) {
-    for (const marked of markSharedPlaces(results.map((week) => ({ week, position: week.position })))) {
-      if (marked.tied) tiedWeeks.add(marked.week);
-    }
-  }
+export function toPickEmBoard(model: PickEmLeaderboardModel): PickEmBoard {
   return {
     contestId: model.contestId,
     contestStatus: model.contestStatus,
+    standsLevel: model.standsLevel,
     currentWeekId: model.currentWeekId,
-    currentWeekLive: model.currentWeekLive,
     mode: model.mode,
     againstTheSpread: model.againstTheSpread,
     rankedTopN: model.rankedTopN,
-    weeks: model.weeks.map((week) => ({
-      ...week,
-      startDate: week.startDate.toISOString(),
-      winnerEntryIds: [...week.winnerEntryIds],
-    })),
-    entries: markSharedPlaces(model.entries).map((entry) => ({
-      ...entry,
-      weeks: entry.weeks.map((week) => ({ ...week, tied: tiedWeeks.has(week), missedPicks: week.missedPicks.map((miss) => ({ ...miss })) })),
-      currentWeekPicks: entry.currentWeekPicks.map((pick) => ({ ...pick })),
-    })),
-    currentWeekGames: model.currentWeekGames.map((game) => ({
-      ...game,
-      kickoff: game.kickoff.toISOString(),
-      sides: game.sides.map((side) => ({ ...side, team: side.team === null ? null : { ...side.team } })),
+    weeks: model.weeks.map(({ contestSeasonSlotId, name, status, started }) => ({ contestSeasonSlotId, name, status, started })),
+    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, totalPoints, correctPickCount, winningInPlayPickCount }) => ({
+      id: entryId,
+      name: entryName,
+      squad: { id: squadId, name: squadName },
+      position,
+      tied,
+      displayPosition,
+      totalText: String(totalPoints),
+      standing: { kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount },
     })),
   };
 }

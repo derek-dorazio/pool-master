@@ -343,30 +343,6 @@ describeRepositoryContract<PicksWorld>(
       });
     });
 
-    describe('ContestEntryRoundMatchPredictionRepository.findMissedInSettledSlots', () => {
-      it('answers the picks the named contests\' settlement saved as wrong, with whose, which week and which team, and none that was right, not settled, or another contest\'s', async () => {
-        const w = world();
-        const week = await w.week(AT);
-        const later = await w.week(new Date(AT.getTime() + WEEK));
-        const entry = await w.entry([week.sportEventId, later.sportEventId]);
-        const elsewhere = await w.entry([week.sportEventId]);
-        await pickHome(w, entry, week, [3, 1, 2]);
-        await pickHome(w, entry, later, [1]);
-        await pickHome(w, elsewhere, week, [1]);
-        const picks = await w.predictions.findByEntriesAndEvent([entry.entryId], week.sportEventId);
-        await settlePicks(w, entry.contestId, week, picks, [3, 1]);
-        await settlePicks(w, elsewhere.contestId, week, await w.predictions.findByEntriesAndEvent([elsewhere.entryId], week.sportEventId), [1]);
-
-        const missed = await w.predictions.findMissedInSettledSlots([entry.contestId]);
-
-        const rows = await w.field.findBySportEvent(week.sportEventId);
-        const teamOf = (matchNumber: number) => expectDefined(rows.find((row) => row.id === sideParticipantId(week.game(matchNumber), 2))).participantId;
-        const inWeek = { contestId: entry.contestId, contestEntryId: entry.entryId, seasonSlotId: week.game(1).slot.seasonSlotId };
-        expect(missed).toEqual([{ ...inWeek, participantId: teamOf(1) }, { ...inWeek, participantId: teamOf(3) }]);
-        expect(await w.predictions.findMissedInSettledSlots([])).toEqual([]);
-      });
-    });
-
     describe('ContestEntryStandingRepository.findSettledChampions', () => {
       it('answers the team and result saved on each entry\'s champion pick, by entry, leaving out an entry with none, one never decided, and another contest\'s', async () => {
         const w = world();

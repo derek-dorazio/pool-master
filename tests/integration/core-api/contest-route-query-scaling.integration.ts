@@ -35,18 +35,16 @@ import {
   GamePicksResponseSchema,
   LeaguePlanUsageResponseSchema,
   MyContestEntryListResponseSchema,
-  PickEmLeaderboardResponseSchema,
   SelectionStateResponseSchema,
   CreateContestMenuResponseSchema,
   SquaresBoardResponseSchema,
-  SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
 import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
-import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema } from '../../support/registered-schema';
+import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
@@ -1298,7 +1296,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
       seed: (entries) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, PickEmLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, pickEmLeaderboardSchema).entries.length,
     });
   });
 
@@ -1308,7 +1306,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
       seed: (entries) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/pick-em-leaderboard?mine=true`, commissioner),
-      rowsShown: (response) => okBody(response, PickEmLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, pickEmLeaderboardSchema).entries.length,
     });
   });
 
@@ -1317,7 +1315,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/pick-em-leaderboard',
       seed: (weeks) => seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, PickEmLeaderboardResponseSchema).weeks.length,
+      rowsShown: (response) => okBody(response, pickEmLeaderboardSchema).weeks.length,
     });
   });
 
@@ -1326,7 +1324,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
       seed: (entries) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, survivorLeaderboardSchema).entries.length,
     });
   });
 
@@ -1336,7 +1334,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
       seed: (entries) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard?mine=true`, commissioner),
-      rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, survivorLeaderboardSchema).entries.length,
     });
   });
 
@@ -1345,7 +1343,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/survivor-leaderboard',
       seed: (weeks) => seedPredictionContest(ContestType.SURVIVOR, { entries: 2, weeks }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/survivor-leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, SurvivorLeaderboardResponseSchema).weeks.length,
+      rowsShown: (response) => okBody(response, survivorLeaderboardSchema).weeks.length,
     });
   });
 
@@ -1633,10 +1631,10 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     ['lineup in a live event', 'leaderboard', lineupLeaderboardSchema, (entries: number) => seedRosterContest({ entries, events: 1 }), -1],
     ['team lineup in a live knockout week', 'leaderboard', lineupLeaderboardSchema, (entries: number) => seedTeamRosterContest({ games: 2, entries }), -1],
     ['bracket under way', 'bracket-leaderboard', bracketLeaderboardSchema, seedBracketContest, -1],
-    ["pick'em entry in the week under way", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), -1],
-    ["pick'em entry in a settled week", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 0],
-    ['survivor entry in the week under way', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), -1],
-    ['survivor entry in a settled week', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), 0],
+    ["pick'em entry in the week under way", 'pick-em-leaderboard', pickEmLeaderboardSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), -1],
+    ["pick'em entry in a settled week", 'pick-em-leaderboard', pickEmLeaderboardSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 0],
+    ['survivor entry in the week under way', 'survivor-leaderboard', survivorLeaderboardSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), -1],
+    ['survivor entry in a settled week', 'survivor-leaderboard', survivorLeaderboardSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), 0],
   ] as const;
 
   it.each(KINDS)('a %s: with the current board kept, reads only that entry\'s rows and computes no board, in the same statements for 2 entries as for 20, at the place its board gives it', async (_kind, path, schema, seed, slotIndex) => {
@@ -1648,7 +1646,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     const { reads, beyond } = await readsBeyondEntry(twenty.statements, twenty.entryId);
     expect(reads).toBeGreaterThan(0);
     expect(beyond.filter((statement) => !statementParams(statement).includes(twenty.slotId))).toEqual([]);
-    const boardRow = expectDefined(twenty.board.entries.find((entry) => ('id' in entry ? entry.id : entry.entryId) === twenty.entryId));
+    const boardRow = expectDefined(twenty.board.entries.find((entry) => entry.id === twenty.entryId));
     expect([twenty.detail.id, twenty.detail.position, twenty.detail.tied, twenty.detail.displayPosition]).toEqual([twenty.entryId, boardRow.position, boardRow.tied, boardRow.displayPosition]);
   });
 
@@ -1959,7 +1957,7 @@ describe('a cold board of the largest shapes is computed well within a request (
 
     const { response, ms } = await timedColdRead(`/api/v1/contests/${contest.id}/pick-em-leaderboard`, commissioner);
 
-    const board = okBody(response, PickEmLeaderboardResponseSchema);
+    const board = okBody(response, pickEmLeaderboardSchema);
     expect([board.weeks.length, board.entries.length]).toEqual([18, 20]);
     expect(ms).toBeLessThan(5_000);
   }, 180_000);

@@ -1,166 +1,47 @@
+import { useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ReactNode } from 'react';
-import { PickOutcome, SportEventStatus, formatPickEmRulesName } from '@poolmaster/contract';
-import type { ContestDetailDto, PickEmLeaderboardResponse } from '@/lib/api';
-import { DetailsPeek, PeekCard, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { formatPoints } from './bracket-layout';
-import { EventScheduleChip } from './event-schedule-chip';
-import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
-import { LeaderboardFrame, YourBestNote } from './leaderboard-kit';
-import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames, type PickEmBoardPick } from './pick-em-board';
-import { PickCell } from './pick-em-pick-cell';
-import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
-import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
-import { useMyEntriesFilter } from './use-my-entries-filter';
-import { useContestLeague } from './use-contest-league';
+import { LeaderboardKind, formatPickEmRulesName } from '@poolmaster/contract';
+import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { usePickEmLeaderboardQuery } from './use-contest-leaderboard';
-import { useGamePicksQueries } from './use-game-picks';
-
-type PickEmRow = PickEmLeaderboardResponse['entries'][number];
-type PickEmWeek = PickEmLeaderboardResponse['weeks'][number];
+import { useMyEntriesFilter } from './use-my-entries-filter';
+import { WeeklyLeaderboard } from './weekly-leaderboard';
 
 /** The prefix of the board's test ids. */
 const TEST_ID = 'pick-em-leaderboard';
 
-/** A week's column name, with the shared Cancelled chip (#1768) when it is called off. */
-function weekHeading(week: PickEmWeek): ReactNode {
-  if (week.status !== SportEventStatus.CANCELLED) {
-    return week.name;
-  }
-  return (
-    <>
-      {week.name}
-      <EventScheduleChip status={week.status} testId={`${TEST_ID}-week-${week.contestSeasonSlotId}-schedule`} />
-    </>
-  );
-}
-
-/** One entry's cell for one week: its picks right so far, a medal for the week's top three, and a peek on how the week went. */
-function WeekCell({ entry, week }: { entry: PickEmRow; week: PickEmWeek }) {
-  const view = pickEmWeekCell(week, entry.weeks.find((cell) => cell.contestSeasonSlotId === week.contestSeasonSlotId));
-  const testId = `${TEST_ID}-week-${week.contestSeasonSlotId}-${entry.entryId}`;
-  if (!view.peek) {
-    return <span className="text-muted-foreground" data-testid={testId}>{view.text}</span>;
-  }
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap" data-testid={testId}>
-      <DetailsPeek icon={view.text} label={displayString('page.contests.lbWeekFor', { week: week.name, entry: entry.entryName })} testId={`${testId}-peek`} trigger="text">
-        <PeekCard facts={view.peek.facts} title={view.peek.title} />
-      </DetailsPeek>
-      {view.medal ? <span aria-label={displayString('page.contests.lbTopThree')} data-testid={`${testId}-medal`} role="img">{view.medal}</span> : null}
-    </span>
-  );
+/** What a pick'em row says under the entry's name: its picks right so far, and how many are winning while games are played. */
+function picksNote({ standing }: ContestEntryStandingSummaryDto): string | null {
+  if (standing.kind !== LeaderboardKind.PICK_EM) return null;
+  const right = displayString('page.contests.lbPicksRight', { n: standing.correctPickCount });
+  return standing.winningInPlayPickCount === null ? right : `${right} · ${displayString('page.contests.lbPicksWinningNow', { n: standing.winningInPlayPickCount })}`;
 }
 
 /**
- * The viewer's own entries' picks on the current week, game by game: the board shows a pick only
- * once its game kicks off, and an entry's own picks are its own to see before then. Read on the
- * week's entry slot, its covered slot (18.A0).
- */
-function useOwnWeekPicks(contest: ContestDetailDto, ownEntryIds: readonly string[], weekId: string): ReadonlyMap<string, ReadonlyMap<string, PickEmBoardPick>> {
-  const reads = useGamePicksQueries(contest, ownEntryIds, weekId);
-  return new Map(ownEntryIds.map((entryId, index) => [entryId, new Map((reads[index]?.data?.games ?? []).flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, {
-    sportEventRoundMatchId: game.sportEventRoundMatchId,
-    sportEventParticipantId: game.pick.sportEventParticipantId,
-    outcome: game.pick.outcome ?? PickOutcome.PENDING,
-  }] as const] : [])))]));
-}
-
-/**
- * A pick'em contest's season leaderboard (#718, #1751): each entry's season total, then its
- * picks right in each week, newest first, with 🥇🥈🥉 for each week's top three and a peek on its
- * place and misses. Opening an entry lists the current week's games, each with the entry's pick
- * marked right or missed under the week's column; another entry's pick shows from its game's
- * kickoff. The Entry column stays put while older weeks scroll sideways. Polled while the
- * contest is live, so counts and places move with the results.
+ * A pick'em contest's season leaderboard (#718, #4097): each entry's place and season points, its
+ * picks right so far, and how many are winning in the games being played. Opening an entry reads
+ * its picks in the week shown. Read again when the API says to while the contest is live, so
+ * places move with the results.
  */
 export function PickEmLeaderboard({ contest }: { contest: ContestDetailDto }) {
-  const contestId = contest.id;
-  const displayPreferences = useDisplayPreferences();
-  const myEntriesFilter = useMyEntriesFilter();
-  // The whole board heads the page; the rows are the API's answer to My entries (#3173).
-  const leaderboardQuery = usePickEmLeaderboardQuery(contestId, contest.status);
-  const shownQuery = usePickEmLeaderboardQuery(contestId, contest.status, { mine: myEntriesFilter.isOn });
-  const { leagueCode, viewer } = useContestLeague(contest.leagueId);
-  const mySquadId = viewer.mySquadId;
-  const board = leaderboardQuery.data;
-  // A week is its covered slot (18.A0); its games are its event's in that slot.
-  const currentWeek = board?.weeks.find((week) => week.contestSeasonSlotId === board.currentWeekId) ?? null;
-  const currentWeekId = currentWeek?.started ? currentWeek.contestSeasonSlotId : '';
-  const currentEventId = currentWeek?.started ? currentWeek.sportEventId : '';
-  const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
-  const ownPicks = useOwnWeekPicks(contest, currentWeekId ? ownEntryIds : [], currentWeekId);
-  const fallback = useLeaderboardFallback(bothReads(leaderboardQuery, shownQuery), { action: 'pickEmLeaderboard.load.failed', contestId });
-
-  if (fallback || !board || !shownQuery.data) {
-    return fallback;
-  }
-
-  const isUnderWay = board.weeks.some((week) => week.started);
-  // The current week's games come with the board (#3140), in its pick screen's order.
-  const teamName = teamNameIn(teamNamesOfGames(board.currentWeekGames), reportMissingTeam(currentEventId));
-  const games = pickEmBoardGames(board.currentWeekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
-
-  const details = (entry: PickEmRow): SeasonWeeksDetail[] => {
-    if (!currentWeek) {
-      return [];
-    }
-    const shown = new Map(entry.currentWeekPicks.map((pick) => [pick.sportEventRoundMatchId, pick]));
-    const own = ownPicks.get(entry.entryId);
-    return games.map((game) => {
-      const pick = shown.get(game.id) ?? own?.get(game.id);
-      return {
-        id: game.id,
-        testId: `${TEST_ID}-game-${game.id}-${entry.entryId}`,
-        entry: (
-          <span className="block min-w-0">
-            <Text as="span" className="block truncate" size="inherit" weight="semibold">{game.matchup}</Text>
-            <span className="flex min-w-0 flex-wrap items-center gap-2">
-              <Text as="span" className="truncate" tone="muted" variant="caption">{game.progress}</Text>
-              <EventScheduleChip status={game.status} testId={`${TEST_ID}-game-${game.id}-${entry.entryId}-schedule`} />
-            </span>
-          </span>
-        ),
-        weeks: pick ? {
-          [currentWeek.contestSeasonSlotId]: <PickCell label={pickLabel(pick.sportEventParticipantId, teamName)} pick={pick} testId={`${TEST_ID}-pick-${game.id}-${entry.entryId}`} />,
-        } : {},
-      };
-    });
-  };
-
+  const [search, setSearch] = useState('');
+  const { isOn: mine } = useMyEntriesFilter();
+  const wholeQuery = usePickEmLeaderboardQuery(contest.id);
+  const shownQuery = usePickEmLeaderboardQuery(contest.id, { mine, search });
   return (
-    <LeaderboardFrame
+    <WeeklyLeaderboard
+      action="pickEmLeaderboard.load.failed"
       contest={contest}
-      finalRows={board.entries.map((entry) => ({
-        entryName: entry.entryName,
-        isMine: isMySquadsEntry(mySquadId)(entry),
-        position: entry.position,
-        score: formatPoints(entry.totalPoints),
-      }))}
-      isUnscored={board.entries.length > 0 && board.entries.every((entry) => entry.weeks.every((week) => !week.correctPickCount))}
-      leagueCode={leagueCode}
-      notes={isUnderWay ? null : (
-        <p data-testid="pick-em-leaderboard-not-started">{displayString('page.contests.lbPickEmNotStarted')}</p>
-      )}
-      summary={(
-        <span data-testid="pick-em-leaderboard-mode">{formatPickEmRulesName(board)}</span>
-      )}
-    >
-      <SeasonWeeksGrid
-        board={{ contestId, leagueCode, leagueId: contest.leagueId, mySquadId }}
-        currentWeek={{ id: board.currentWeekId, isLive: board.currentWeekLive }}
-        data={shownQuery.data.entries}
-        details={currentWeekId ? details : undefined}
-        emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
-        hasMine={ownEntryIds.length > 0}
-        summaryColumns={[totalColumn<PickEmRow>(TEST_ID, { format: formatPoints, header: displayString('page.contests.lbSeason'), id: 'total', value: (row) => row.totalPoints })]}
-        testIdPrefix={TEST_ID}
-        trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} testId="pick-em-leaderboard-my-best" total={(entry) => formatPoints(entry.totalPoints)} />}
-        weekCell={(entry, week) => <WeekCell entry={entry} week={week} />}
-        weekHeading={weekHeading}
-        weekId={(week) => week.contestSeasonSlotId}
-        weeks={pickEmShownWeeks(board)}
-      />
-    </LeaderboardFrame>
+      onSearch={setSearch}
+      search={search}
+      shownQuery={shownQuery}
+      testId={TEST_ID}
+      wholeQuery={wholeQuery}
+      wordsOf={(board) => ({
+        summary: <span data-testid={`${TEST_ID}-mode`}>{formatPickEmRulesName(board)}</span>,
+        notes: (isUnderWay) => (isUnderWay ? null : <p data-testid={`${TEST_ID}-not-started`}>{displayString('page.contests.lbPickEmNotStarted')}</p>),
+        noteOf: picksNote,
+        finalScoreOf: (totalText) => totalText,
+      })}
+    />
   );
 }

@@ -136,7 +136,7 @@ function SurvivorBody({ isMine, week }: { isMine: boolean; week: PicksOf<typeof 
   }
   const shown = { outcome, team: pick?.team ?? null, teamShortName: pick?.teamShortName ?? null, game: pick?.game ?? null };
   const game = survivorGameLine(shown);
-  const result = survivorResultLine(shown, null, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
+  const result = survivorResultLine(shown, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
   return (
     <div className="px-4 py-3" data-testid="entry-standing-survivor">
       <Text as="p" size="sm" weight="semibold">{game}</Text>

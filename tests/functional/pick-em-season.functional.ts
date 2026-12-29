@@ -6,11 +6,9 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
-  getContestEntryStanding,
   getContestLeaderboard,
   getEventBracket,
   getGamePicks,
-  getPickEmLeaderboard,
   openContest,
   getEvent,
   releaseEvent,
@@ -31,9 +29,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  PickEmLeaderboardResponseSchema,
   SportEventBracketResponseSchema,
-  type PickEmLeaderboardResponse,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -45,7 +41,7 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
-import { expectEntryStanding } from '../support/registered-schema';
+import { openedPickEmBoard } from '../support/opened-weekly-boards';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -188,21 +184,19 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     const path = (week: { eventId: string }, entryId: string) => ({ contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, week.eventId) });
     const contestStatus = async () => expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status;
 
-    const leaderboard = async (): Promise<PickEmLeaderboardResponse> => {
-      const read = await getPickEmLeaderboard({ throwOnError: false, client: cara.client, path: { contestId } });
-      expect([read.error, read.response?.status]).toEqual([undefined, 200]);
-      return expectMatchesSchema(PickEmLeaderboardResponseSchema, read.data);
-    };
+    /** The leaderboard with each row opened on both weeks, as Bob, a member of the league, reads it. */
+    const leaderboard = () => openedPickEmBoard(bob.client, contestId);
     /**
-     * Each entry's season place and total, then for each week its points, place and whether it won
-     * it, keyed by entry: entries sharing a place have no order between them.
+     * Each entry's season place and total, then its own points and place in each week, keyed by
+     * entry: entries sharing a place have no order between them.
      */
-    const board = async () => Object.fromEntries((await leaderboard()).entries.map((entry) => [entry.entryId, [
-      entry.displayPosition, entry.totalPoints,
-      entry.weeks.map((week) => [week.points, week.displayPosition, week.weeklyWinner]),
+    const board = async () => Object.fromEntries((await leaderboard()).entries.map((entry) => [entry.id, [
+      entry.displayPosition, entry.totalText,
+      entry.weeks.map(({ slotResult }) => (slotResult === null ? null : [slotResult.totalText, slotResult.displayPosition])),
     ]]));
-    /** Each week's started and settled flags, its winners and how many entries hold a place. */
-    const weeks = async () => (await leaderboard()).weeks.map((week) => [week.sportEventId, week.started, week.settled, week.winnerEntryIds, week.placedEntryCount]);
+    /** Whether each week has started. */
+    const weeks = async () => (await leaderboard()).weeks.map((week) => [week.contestSeasonSlotId, week.started]);
+    const [week1Slot, week2Slot] = [week1, week2].map((week) => entrySlotIdOf(expectDefined(contest.data).contest, week.eventId));
 
     // --- Week 1: each team picks all four games and gives its tiebreaker ------------------------
     // Alice: Duke 4, Houston 3, Purdue 2, Colgate 1; tiebreaker 140.
@@ -232,11 +226,11 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await submitGamePicks({ client: cara.client, path: path(week1, entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // Before kickoff no week has started: nobody has points or a place.
-    expect(await weeks()).toEqual([[week1.eventId, false, false, [], 0], [week2.eventId, false, false, [], 0]]);
+    expect(await weeks()).toEqual([[week1Slot, false], [week2Slot, false]]);
     expect(await board()).toEqual({
-      [entries.alice]: [null, 0, [[null, null, false], [null, null, false]]],
-      [entries.bob]: [null, 0, [[null, null, false], [null, null, false]]],
-      [entries.cara]: [null, 0, [[null, null, false], [null, null, false]]],
+      [entries.alice]: [null, '0', [null, null]],
+      [entries.bob]: [null, '0', [null, null]],
+      [entries.cara]: [null, '0', [null, null]],
     });
 
     // --- Week 1 kicks off ---------------------------------------------------------------------------
@@ -253,11 +247,11 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     await week1.result(2, 'home');
     await week1.result(3, 'away');
     // Live, unsettled and with no winner: Alice 4 + 3, Bob 3 + 4, Cara 1 + 3; nobody has scored game 4 yet.
-    expect(await weeks()).toEqual([[week1.eventId, true, false, [], 3], [week2.eventId, false, false, [], 0]]);
+    expect(await weeks()).toEqual([[week1Slot, true], [week2Slot, false]]);
     expect(await board()).toEqual({
-      [entries.alice]: ['T1', 7, [[7, 'T1', false], [null, null, false]]],
-      [entries.bob]: ['T1', 7, [[7, 'T1', false], [null, null, false]]],
-      [entries.cara]: ['3', 4, [[4, '3', false], [null, null, false]]],
+      [entries.alice]: ['T1', '7', [['7', 'T1'], null]],
+      [entries.bob]: ['T1', '7', [['7', 'T1'], null]],
+      [entries.cara]: ['3', '4', [['4', '3'], null]],
     });
     // Alice's lost pick on Purdue scores nothing.
     const aliceLive = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(week1, entries.alice) })).data);
@@ -273,22 +267,22 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       { status: 409, code: 'CONTEST_ENTRY_LOCKED' },
     );
     // Alice and Bob are level on 7; Alice's 140 is 4 away from 136, Bob's 120 is 16 away. Cara adds Baylor's 2.
-    expect(await weeks()).toEqual([[week1.eventId, true, false, [], 3], [week2.eventId, false, false, [], 0]]);
+    expect(await weeks()).toEqual([[week1Slot, true], [week2Slot, false]]);
     expect(await board()).toEqual({
-      [entries.alice]: ['T1', 7, [[7, '1', false], [null, null, false]]],
-      [entries.bob]: ['T1', 7, [[7, '2', false], [null, null, false]]],
-      [entries.cara]: ['3', 6, [[6, '3', false], [null, null, false]]],
+      [entries.alice]: ['T1', '7', [['7', '1'], null]],
+      [entries.bob]: ['T1', '7', [['7', '2'], null]],
+      [entries.cara]: ['3', '6', [['6', '3'], null]],
     });
 
     // --- Week 1 completes and settles; the contest goes on --------------------------------------
     expect((await setEventSlotsStatus(a, week1.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
-    expect(await weeks()).toEqual([[week1.eventId, true, true, [entries.alice], 3], [week2.eventId, false, false, [], 0]]);
+    expect(await weeks()).toEqual([[week1Slot, true], [week2Slot, false]]);
     // The season places are by total points only: the week's tiebreaker does not split Alice and Bob there.
     expect(await board()).toEqual({
-      [entries.alice]: ['T1', 7, [[7, '1', true], [null, null, false]]],
-      [entries.bob]: ['T1', 7, [[7, '2', false], [null, null, false]]],
-      [entries.cara]: ['3', 6, [[6, '3', false], [null, null, false]]],
+      [entries.alice]: ['T1', '7', [['7', '1'], null]],
+      [entries.bob]: ['T1', '7', [['7', '2'], null]],
+      [entries.cara]: ['3', '6', [['6', '3'], null]],
     });
     const frozenWeek1 = await db.contestEntrySlotStanding.findMany({ where: { contestId, contestSeasonSlotId: await standingSlotOfEventRow(db, contestId, week1.eventId) }, orderBy: { position: 'asc' } });
     expect(frozenWeek1.map((standing) => [standing.contestEntryId, standing.totalScore, standing.position, standing.displayPosition])).toEqual([
@@ -333,58 +327,51 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     await week2.result(3, 'home');
     await week2.result(4, 'away', 60, 50);
     // Alice: Duke 1 + Purdue 3. Bob: Duke 4 + Colgate 2. Cara's draft week scores nothing.
-    expect(await weeks()).toEqual([[week1.eventId, true, true, [entries.alice], 3], [week2.eventId, true, false, [], 2]]);
+    expect(await weeks()).toEqual([[week1Slot, true], [week2Slot, true]]);
     expect(await board()).toEqual({
-      [entries.bob]: ['1', 13, [[7, '2', false], [6, '1', false]]],
-      [entries.alice]: ['2', 11, [[7, '1', true], [4, '2', false]]],
-      [entries.cara]: ['3', 6, [[6, '3', false], [null, null, false]]],
+      [entries.bob]: ['1', '13', [['7', '2'], ['6', '1']]],
+      [entries.alice]: ['2', '11', [['7', '1'], ['4', '2']]],
+      [entries.cara]: ['3', '6', [['6', '3'], null]],
     });
-    // Each week's cell counts the picks that came true and names the ones that did not; the board
-    // opens on week 2, carrying each entry's picks on its games, all of them kicked off.
+    // The board's rows open on week 2. Every row says its picks right over both weeks, and that none
+    // is winning in a game being played: week 2's four games are all over.
     const liveBoard = await leaderboard();
-    expect(liveBoard.currentWeekId).toBe(entrySlotIdOf(expectDefined(contest.data).contest, week2.eventId));
-    const team = (name: string) => ({ teamName: `${name} ${RUN}` });
-    expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.entryId, entry.weeks.map((week) => [week.correctPickCount, week.missedPicks])]))).toEqual({
-      [entries.alice]: [[2, [team('Purdue'), team('Colgate')]], [2, [team('Houston'), team('Baylor')]]],
-      [entries.bob]: [[2, [team('Purdue'), team('Colgate')]], [2, [team('Texas'), team('Akron')]]],
-      [entries.cara]: [[3, [team('Vermont')]], [null, []]],
+    expect(liveBoard.currentWeekId).toBe(week2Slot);
+    const right = (correctPickCount: number) => ({ kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: 0 });
+    expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.id, entry.standing]))).toEqual({ [entries.alice]: right(4), [entries.bob]: right(4), [entries.cara]: right(3) });
+    // An opened row's picks: the settled week from what its settle saved, the live one off the board.
+    expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.id, entry.weeks.map((week) => week.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome]))]))).toEqual({
+      [entries.alice]: [
+        [[week1.gameId(1), 'CORRECT'], [week1.gameId(2), 'CORRECT'], [week1.gameId(3), 'BUSTED'], [week1.gameId(4), 'BUSTED']],
+        [[week2.gameId(1), 'CORRECT'], [week2.gameId(2), 'BUSTED'], [week2.gameId(3), 'CORRECT'], [week2.gameId(4), 'BUSTED']],
+      ],
+      [entries.bob]: [
+        [[week1.gameId(1), 'CORRECT'], [week1.gameId(2), 'CORRECT'], [week1.gameId(3), 'BUSTED'], [week1.gameId(4), 'BUSTED']],
+        [[week2.gameId(1), 'CORRECT'], [week2.gameId(2), 'BUSTED'], [week2.gameId(3), 'BUSTED'], [week2.gameId(4), 'CORRECT']],
+      ],
+      [entries.cara]: [
+        [[week1.gameId(1), 'BUSTED'], [week1.gameId(2), 'CORRECT'], [week1.gameId(3), 'CORRECT'], [week1.gameId(4), 'CORRECT']],
+        // Cara's week is still a draft, which counts for nothing, so none of its picks show.
+        [],
+      ],
     });
-    expect(Object.fromEntries(liveBoard.entries.map((entry) => [entry.entryId, entry.currentWeekPicks.map((pick) => [pick.sportEventRoundMatchId, pick.outcome])]))).toEqual({
-      [entries.alice]: [[week2.gameId(1), 'CORRECT'], [week2.gameId(2), 'BUSTED'], [week2.gameId(3), 'CORRECT'], [week2.gameId(4), 'BUSTED']],
-      [entries.bob]: [[week2.gameId(1), 'CORRECT'], [week2.gameId(2), 'BUSTED'], [week2.gameId(3), 'BUSTED'], [week2.gameId(4), 'CORRECT']],
-      // Cara's week is still a draft, which counts for nothing, so none of its picks show.
-      [entries.cara]: [],
-    });
-    // Alice's row opened on each week: the settled one from what its settle saved, the live one off the board.
-    const aliceRow = async (week: { eventId: string }) => {
-      const { contestSeasonSlotId, ...rowPath } = path(week, entries.alice);
-      const opened = expectEntryStanding((await getContestEntryStanding({ client: bob.client, path: rowPath, query: { contestSeasonSlotId } })).data);
-      if (opened.picks.kind !== LeaderboardKind.PICK_EM) throw new Error("expected a pick'em week");
-      return [opened.standing, opened.slotResult?.totalText, opened.picks.picks.map((pick) => pick.outcome)];
-    };
-    const correctSoFar = { kind: LeaderboardKind.PICK_EM, correctPickCount: 4 };
-    expect(await aliceRow(week1)).toEqual([correctSoFar, '7', ['CORRECT', 'CORRECT', 'BUSTED', 'BUSTED']]);
-    expect(await aliceRow(week2)).toEqual([correctSoFar, '4', ['CORRECT', 'BUSTED', 'CORRECT', 'BUSTED']]);
 
     // --- Week 2 completes: the last week, so the season settles and the contest completes ------
     expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(await contestStatus()).toBe(ContestStatus.COMPLETED);
     const finalBoard = {
-      [entries.bob]: ['1', 13, [[7, '2', false], [6, '1', true]]],
-      [entries.alice]: ['2', 11, [[7, '1', true], [4, '2', false]]],
-      [entries.cara]: ['3', 6, [[6, '3', false], [null, null, false]]],
+      [entries.bob]: ['1', '13', [['7', '2'], ['6', '1']]],
+      [entries.alice]: ['2', '11', [['7', '1'], ['4', '2']]],
+      [entries.cara]: ['3', '6', [['6', '3'], null]],
     };
-    expect(await weeks()).toEqual([[week1.eventId, true, true, [entries.alice], 3], [week2.eventId, true, true, [entries.bob], 2]]);
+    expect(await weeks()).toEqual([[week1Slot, true], [week2Slot, true]]);
     expect(await board()).toEqual(finalBoard);
     const settled = await leaderboard();
-    expect(settled.entries.map((entry) => [entry.entryId, entry.position, entry.weeks.map((week) => week.submitted)])).toEqual([
-      [entries.bob, 1, [true, true]],
-      [entries.alice, 2, [true, true]],
-      [entries.cara, 3, [true, false]],
-    ]);
-    // Each season total is the sum of its weeks.
+    expect(settled.entries.map((entry) => [entry.id, entry.position])).toEqual([[entries.bob, 1], [entries.alice, 2], [entries.cara, 3]]);
+    // Each season total is the sum of its weeks, and no week is being played any more.
     for (const entry of settled.entries) {
-      expect(entry.totalPoints).toBe(entry.weeks.reduce((sum, week) => sum + (week.points ?? 0), 0));
+      expect(Number(entry.totalText)).toBe(entry.weeks.reduce((sum, { slotResult }) => sum + Number(slotResult?.totalText ?? 0), 0));
+      expect(entry.standing).toMatchObject({ winningInPlayPickCount: null });
     }
     const frozenSeason = await db.contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
     expect(frozenSeason.map((standing) => [standing.contestEntryId, standing.totalScore, standing.position, standing.displayPosition])).toEqual([

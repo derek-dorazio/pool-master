@@ -9,6 +9,7 @@
  * team to win. See `season.season.ts` for what the suite proves and `README.md` for how a run is
  * built.
  */
+import { survivorStandingOf } from '../support/opened-weekly-boards';
 import { getSurvivorLeaderboard } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { weekPlaceOf } from '../functional/survivor-week-place';
@@ -130,9 +131,9 @@ test.each(LEAGUES)('$name: a synced soccer season\'s matchweek pick\'em and surv
     // and the home sides' backers draw the third, which puts them out, two weeks survived.
     const board = await must(getSurvivorLeaderboard({ client: castLeague.commissioner.client, path: { contestId: survivor.id } }), 'Read the survivor board');
     const keyOf = (squadId: string) => castLeague.members.find((member) => member.squadId === squadId)?.key ?? squadId;
-    const outIn = (key: string) => (keysLeaning(castLeague, 'BEST').includes(key) ? (key === skipper?.key ? [2, 1] : [3, 2]) : [1, 0]);
+    const outIn = (key: string) => (keysLeaning(castLeague, 'BEST').includes(key) ? (key === skipper?.key ? [2, '1'] : [3, '2']) : [1, '0']);
     const byKey = (rows: ReadonlyArray<readonly [string, ...unknown[]]>) => [...rows].sort(([left], [right]) => left.localeCompare(right));
-    expect(byKey(board.entries.map((entry) => [keyOf(entry.squadId), entry.alive, weekPlaceOf(board, entry.eliminatedInSlotId), entry.weeksSurvived] as const)))
-      .toEqual(byKey(board.entries.map((entry) => [keyOf(entry.squadId), false, ...outIn(keyOf(entry.squadId))] as const)));
+    expect(byKey(board.entries.map((entry) => [keyOf(entry.squad.id), survivorStandingOf(entry).alive, weekPlaceOf(board, survivorStandingOf(entry).eliminatedInSlotId), entry.totalText] as const)))
+      .toEqual(byKey(board.entries.map((entry) => [keyOf(entry.squad.id), false, ...outIn(keyOf(entry.squad.id))] as const)));
   }
 });

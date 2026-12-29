@@ -1,73 +1,13 @@
 import { MatchStatus } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { PickEmBoardGameDto, PickEmLeaderboardResponse, EventFieldTeamDto } from '@/lib/api';
-import { formatPlace, type PeekFact } from '@/features/shared/ui';
+import type { PickEmBoardGameDto, EventFieldTeamDto } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
 
-/**
- * The pick'em season board's pieces (#1751), apart from how they are drawn: each week's cell for
- * an entry, with its medal and the peek that says how the week went, and the current week's games
- * an opened entry lists, each with the entry's pick on it.
- */
-
-type PickEmBoard = PickEmLeaderboardResponse;
-type PickEmBoardWeek = PickEmBoard['weeks'][number];
-type PickEmBoardEntryWeek = PickEmBoard['entries'][number]['weeks'][number];
-export type PickEmBoardPick = PickEmBoard['entries'][number]['currentWeekPicks'][number];
-
-/** The week's top three, by place: a place shared is a medal shared. */
-const MEDALS: Readonly<Record<number, string>> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+/** A pick'em week's games as an entry's opened row and page list them (#1751), apart from how they are drawn, with the teams a pick is named by. */
 
 /** Kept on one line: a score's dash never breaks it. */
 const SCORE_DASH = '–⁠';
-
-export interface PickEmWeekCellView {
-  /** The picks right so far; a dash for a week not started or not submitted. */
-  text: string;
-  medal: string | null;
-  /** What the week's peek says, once the entry has a week to tell. */
-  peek: { title: string; facts: PeekFact[] } | null;
-}
-
-/** A week's place, as every place reads ("1st", or "T2" for a shared 2nd); none before the week has one. */
-function weekPlace(cell: Pick<PickEmBoardEntryWeek, 'position' | 'tied'>): string | null {
-  return cell.position === null ? null : formatPlace({ position: cell.position, tied: cell.tied });
-}
-
-/**
- * The weeks the board has a column for: every week under way or played, and the week it is on,
- * so a week still to come shows no column of dashes.
- */
-export function pickEmShownWeeks(board: Pick<PickEmBoard, 'currentWeekId' | 'weeks'>): PickEmBoardWeek[] {
-  return board.weeks.filter((week) => week.started || week.contestSeasonSlotId === board.currentWeekId);
-}
-
-/**
- * One entry's cell for one week: how many of its picks came true so far, a medal for the week's
- * top three, and a peek with its place among the entries the week placed and the picks it missed.
- */
-export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek | undefined): PickEmWeekCellView {
-  if (!cell || cell.correctPickCount === null) {
-    return { text: '—', medal: null, peek: null };
-  }
-  const place = weekPlace(cell);
-  return {
-    text: String(cell.correctPickCount),
-    medal: cell.position === null ? null : MEDALS[cell.position] ?? null,
-    peek: {
-      title: week.name,
-      facts: [
-        { label: displayString('page.contests.pickEmBoardRight'), value: displayString('page.contests.pickEmBoardOf', { n: cell.correctPickCount, total: week.gameCount }) },
-        ...(place ? [{ label: displayString('page.contests.pickEmBoardPlace'), value: displayString('page.contests.pickEmBoardOf', { n: place, total: week.placedEntryCount }) }] : []),
-        {
-          label: displayString('page.contests.pickEmBoardMissed'),
-          value: cell.missedPicks.length > 0 ? cell.missedPicks.map((miss) => miss.teamName).join(', ') : displayString('page.contests.pickEmBoardNone'),
-        },
-      ],
-    },
-  };
-}
 
 /** A week's game as the API sends it (#3140): the board's current week, with its scores, or a week's pick screen, which has none. */
 type WeekGame = Pick<PickEmBoardGameDto, 'sportEventRoundMatchId' | 'status' | 'kickoff' | 'kickoffScheduled'> & { sides: readonly WeekGameSide[] };

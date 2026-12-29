@@ -524,8 +524,8 @@ describe('League Home', () => {
     getPickEmLeaderboardMock.mockResolvedValue(apiSuccess({
       contestId: 'live-pe',
       entries: [
-        { entryId: 'pe-1', entryName: 'Gridiron Gurus', entryNumber: 1, squadId: 'team-a', squadName: 'team-a', position: 1, tied: false, displayPosition: '1', totalPoints: 42, weeks: [] },
-        { entryId: 'pe-2', entryName: 'Blitz', entryNumber: 1, squadId: 'team-b', squadName: 'team-b', position: 2, tied: false, displayPosition: '2', totalPoints: 39, weeks: [] },
+        { id: 'pe-1', name: 'Gridiron Gurus', squad: { id: 'team-a', name: 'team-a' }, position: 1, tied: false, displayPosition: '1', totalText: '42', standing: { kind: 'PICK_EM', correctPickCount: 42, winningInPlayPickCount: null } },
+        { id: 'pe-2', name: 'Blitz', squad: { id: 'team-b', name: 'team-b' }, position: 2, tied: false, displayPosition: '2', totalText: '39', standing: { kind: 'PICK_EM', correctPickCount: 39, winningInPlayPickCount: null } },
       ],
     }));
 
@@ -544,7 +544,7 @@ describe('League Home', () => {
       contestId: 'live-sv',
       weeks: [],
       entries: [
-        { entryId: 'sv-1', entryName: 'Last One Standing', entryNumber: 1, squadId: 'team-a', squadName: 'team-a', alive: true, eliminatedInWeek: null, weeksSurvived: 6, livesLeft: 1, livesLost: 0, position: 1, tied: false, displayPosition: '1', weeks: [] },
+        { id: 'sv-1', name: 'Last One Standing', squad: { id: 'team-a', name: 'team-a' }, position: 1, tied: false, displayPosition: '1', totalText: '6', standing: { kind: 'SURVIVOR', alive: true, eliminatedInSlotId: null, livesLeft: 1, currentWeekPick: null } },
       ],
     }));
 
@@ -552,6 +552,7 @@ describe('League Home', () => {
 
     const hero = within(await screen.findByTestId('league-home-hero-live-sv'));
     expect(await hero.findByText('1 · Last One Standing')).toBeInTheDocument();
+    expect(hero.getByText('6')).toBeInTheDocument();
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
   });
 

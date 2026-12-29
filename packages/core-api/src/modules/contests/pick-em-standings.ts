@@ -113,7 +113,7 @@ export interface PickEmWeekGames<Match extends SportEventRoundMatchSchedule = Sp
  * week of the event, and a game postponed or moved to another week (#2016) are none of the week's
  * games and score nothing; a cancelled week counts for nothing (#743).
  */
-export function pickEmWeekGames<Match extends SportEventRoundMatchSchedule>(
+function pickEmWeekGames<Match extends SportEventRoundMatchSchedule>(
   slot: Pick<ContestCoveredSlot, 'slotDefinitionId' | 'status'>,
   matches: readonly Match[],
   rankedTopN: number | null,

@@ -102,7 +102,7 @@ import {
 import { lineupValueShown, shownPickValue } from './entry-lineup';
 import { PickWindow, areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
-import { rowIdentityOf, type LeaderboardRow } from './leaderboard-narrowing';
+import type { LeaderboardRow } from './leaderboard-narrowing';
 import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type KeptBoard, type StoredBoardOf } from './service';
 import { countedForContest, toSettledStanding } from './settled-contest-checks';
 
@@ -382,21 +382,16 @@ export class ContestEntryStandingService {
     const kept = completed ? null : await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.PICK_EM, DEFAULT_BOARD);
     const boardRow = kept === null ? null : boardRowOf(contest.id, kept.board, entry);
     const row: EntryStandingRow = boardRow === null
-      ? await this.savedRow(opened, slotStanding, (standing) => ({ totalText: textOf(standing.totalScore), standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: standing.correctPickCount ?? 0 } }), { kind: LeaderboardKind.PICK_EM, correctPickCount: 0 })
-      : {
-        ...placeOf(boardRow),
-        totalText: String(boardRow.totalPoints),
-        standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: boardRow.weeks.reduce((sum, week) => sum + (week.correctPickCount ?? 0), 0) },
-      };
+      ? await this.savedRow(opened, slotStanding, (standing) => ({ totalText: textOf(standing.totalScore), standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: standing.correctPickCount ?? 0, winningInPlayPickCount: null } }), { kind: LeaderboardKind.PICK_EM, correctPickCount: 0, winningInPlayPickCount: null })
+      : { ...placeOf(boardRow), totalText: boardRow.totalText, standing: boardRow.standing };
     const own = await this.isOwnEntry(contest, entry, viewerUserId);
     const liveWeek = kept?.detail.get(weekId);
     const guess = contestEntrySlotTiebreaker(entry, weekId);
     if (liveWeek !== undefined) {
-      const week = boardRow?.weeks.find((each) => each.contestSeasonSlotId === weekId);
       return {
         row,
         shown: {
-          slotResult: week === undefined || week.points === null ? null : { displayPosition: week.displayPosition, totalText: String(week.points) },
+          slotResult: liveWeek.resultByEntry.get(entry.id) ?? null,
           picks: {
             kind: LeaderboardKind.PICK_EM,
             picks: (liveWeek.picksByEntry.get(entry.id) ?? []).filter((pick) => own || pick.revealed).map((pick) => toPickEmStandingPick(pick, itemById(liveWeek.games, pick.sportEventRoundMatchId, 'week game'))),
@@ -418,24 +413,22 @@ export class ContestEntryStandingService {
   private async openSurvivor(opened: OpenedRow, viewerUserId: string): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail }> {
     const { contest, entry, slot, completed } = opened;
     const weekId = slot.contestSeasonSlotId;
-    const board = completed ? null : (await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.SURVIVOR, DEFAULT_BOARD)).board;
-    const boardRow = board === null ? null : boardRowOf(contest.id, board, entry);
-    const boardWeek = boardRow?.weeks.find((each) => each.contestSeasonSlotId === weekId);
+    const kept = completed ? null : await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.SURVIVOR, DEFAULT_BOARD);
+    const boardRow = kept === null ? null : boardRowOf(contest.id, kept.board, entry);
+    const liveWeek = kept?.detail.get(weekId)?.get(entry.id);
     const row: EntryStandingRow = boardRow === null
       ? await this.savedSurvivorRow(opened)
-      : { ...placeOf(boardRow), totalText: String(boardRow.weeksSurvived), standing: { kind: LeaderboardKind.SURVIVOR, alive: boardRow.alive } };
+      : { ...placeOf(boardRow), totalText: boardRow.totalText, standing: boardRow.standing };
     const shownOf = (outcome: Extract<EntrySlotDetail['picks'], { kind: typeof LeaderboardKind.SURVIVOR }>['outcome'], pick: Extract<EntrySlotDetail['picks'], { kind: typeof LeaderboardKind.SURVIVOR }>['pick']) =>
       ({ row, shown: { slotResult: null, picks: { kind: LeaderboardKind.SURVIVOR, outcome, pick } } });
 
     // A week in play shows its pick off the board, scores and all, from its game's kickoff.
-    if (!slot.gamesSettled && boardWeek !== undefined && boardWeek.team !== null) {
-      return shownOf(boardWeek.outcome, { team: boardWeek.team, teamShortName: boardWeek.teamShortName, game: boardWeek.game });
-    }
+    if (!slot.gamesSettled && liveWeek !== undefined && liveWeek.pick !== null) return shownOf(liveWeek.outcome, liveWeek.pick);
     const [own, savedOutcome] = await Promise.all([
       this.isOwnEntry(contest, entry, viewerUserId),
       slot.gamesSettled ? this.deps.slotStandings.findSettledSurvivorOutcomeOfEntry(entry.id, weekId) : null,
     ]);
-    const outcome = slot.gamesSettled ? savedOutcome : boardWeek?.outcome ?? null;
+    const outcome = slot.gamesSettled ? savedOutcome : liveWeek?.outcome ?? null;
     const picked = (await this.weekPicks(contest, entry, slot, own)).at(0);
     return shownOf(outcome, picked === undefined ? null : toSurvivorStandingPick(picked.game, picked.scheduledDate, picked.pick.sportEventParticipantId));
   }
@@ -445,8 +438,8 @@ export class ContestEntryStandingService {
     const season = await this.deps.standings.findSettledSurvivorSeasonOfEntry(opened.entry.id);
     return this.savedRow(opened, null, () => {
       if (season === null) throw new Error(`Completed contest ${opened.contest.id} saved no survivor season for entry ${opened.entry.id}.`);
-      return { totalText: String(season.weeksSurvived), standing: { kind: LeaderboardKind.SURVIVOR, alive: season.outContestSeasonSlotId === null } };
-    }, { kind: LeaderboardKind.SURVIVOR, alive: false });
+      return { totalText: String(season.weeksSurvived), standing: { kind: LeaderboardKind.SURVIVOR, alive: season.outContestSeasonSlotId === null, eliminatedInSlotId: season.outContestSeasonSlotId, livesLeft: null, currentWeekPick: null } };
+    }, { kind: LeaderboardKind.SURVIVOR, alive: false, eliminatedInSlotId: null, livesLeft: null, currentWeekPick: null });
   }
 
   /**
@@ -529,7 +522,7 @@ function eventOf(slot: ContestCoveredSlot): string {
 
 /** The entry's row on a kept board; an entry with none has not submitted, so it has no row to open. */
 function boardRowOf<Row extends LeaderboardRow>(contestId: string, board: { entries: readonly Row[] }, entry: Pick<ContestEntryWithSquad, 'id'>): Row {
-  const row = board.entries.find((each) => rowIdentityOf(each).entryId === entry.id);
+  const row = board.entries.find((each) => each.id === entry.id);
   if (row === undefined) throw new ContestEntryNotFoundError(contestId, entry.id);
   return row;
 }

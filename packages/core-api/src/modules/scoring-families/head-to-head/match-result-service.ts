@@ -98,6 +98,7 @@ import {
   type HandFactSource,
   type FedFactsWrite,
   homeAwayOf,
+  winnerOfSides,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { isSportEventError, SportEventError } from '../../events/errors';
@@ -1277,15 +1278,6 @@ function describeSideLinePeriodsProblem(match: SportEventRoundMatchStructure, pe
   const keys = periodScores.map((period) => `${period.kind}:${String(period.periodNumber)}`);
   if (new Set(keys).size !== keys.length) return 'a period is sent twice';
   return null;
-}
-
-/** The side its scores name the winner: the higher score, or a level score's higher shoot-out; null when level and undecided, or a score is missing. */
-export function winnerOfSides(sides: readonly { sideNumber: number; score: number | null; shootoutScore: number | null }[]): number | null {
-  const [first, second] = sides;
-  if (first === undefined || second === undefined || first.score === null || second.score === null) return null;
-  if (first.score !== second.score) return first.score > second.score ? first.sideNumber : second.sideNumber;
-  if (first.shootoutScore === null || second.shootoutScore === null || first.shootoutScore === second.shootoutScore) return null;
-  return first.shootoutScore > second.shootoutScore ? first.sideNumber : second.sideNumber;
 }
 
 /** A walkover was never played, so a match with a score at the end of a period was not one (#704). */

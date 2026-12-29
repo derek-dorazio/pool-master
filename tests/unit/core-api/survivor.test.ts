@@ -26,6 +26,7 @@ import {
   PredictionVoidReason,
   ContestStatus,
   HomeAway,
+  LeaderboardKind,
   MatchStatus,
   ContestType,
   SportEventStatus,
@@ -38,6 +39,7 @@ import {
   PickOutcome,
   SurvivorWeekCause,
 } from '@poolmaster/shared/domain';
+import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { editableEntrySlots } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
@@ -213,6 +215,11 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     playWeek2: () => { play(g3, MatchSide.HOME); play(g4, MatchSide.HOME); },
     playWeek3: () => { cancel(g5); play(g6, MatchSide.HOME); },
     leaderboard: () => contestService.getSurvivorLeaderboard(contest.id, viewerId).then((read) => read.board),
+    /** The standings the board's rows are shaped from, with the picks of the settled weeks named. */
+    standings: (toldWeekIds: readonly string[] = []) => contestService.survivorLeaderboardOf(expectDefined(world.contests.get(contest.id)), new Set(toldWeekIds)),
+    /** An entry's week still open, as its opened row reads it. */
+    liveWeekOf: async (entryId: string, sportEventId: string) =>
+      expectDefined(expectDefined((await contestService.keptBoardOf(contest.id, LeaderboardKind.SURVIVOR, DEFAULT_BOARD)).detail.get(slotOf(sportEventId))).get(entryId)),
     storedPicks: (entryId: string) => [...games.predictions.values()]
       .filter((row) => row.contestEntryId === entryId)
       .map((row) => row.sportEventRoundMatchId)
@@ -722,7 +729,7 @@ describe('PredictionService — a survivor week', () => {
     context.play(g6, MatchSide.HOME);
     context.setNow(later(WEEK_3, 48));
 
-    const alice = expectDefined((await context.leaderboard()).entries.find((entry) => entry.entryName === 'Alice'));
+    const alice = expectDefined((await context.standings()).entries.find((entry) => entry.entryName === 'Alice'));
     expect([alice.alive, alice.weeksSurvived]).toEqual([true, 3]);
     const view = await context.predictions.getGamePicks(context.input('Alice'));
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
@@ -751,7 +758,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     // Week 2 is under way: the Bills have beaten the Jets, the Chiefs have not played.
     context.setNow(later(WEEK_2, 2));
-    const board = await context.leaderboard();
+    const board = await context.standings();
 
     const week1 = context.slotOf(context.week1.id);
     const week2 = context.slotOf(context.week2.id);
@@ -762,7 +769,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
       ['Cara', '4', false, week1, 0],
     ]);
     // Still in after each week: week 1's three survivors; in week 2 only Alice, her game still to play.
-    expect(board.weeks.map((week) => [week.weekNumber, week.started, week.aliveCount])).toEqual([[1, true, 3], [2, true, 1], [3, false, 0]]);
+    expect(board.weeks.map((week) => [week.name, week.started, week.aliveCount])).toEqual([['Week 1', true, 3], ['Week 2', true, 1], ['Week 3', false, 0]]);
   });
 
   it('leaves an entry that never submitted a week off the board', async () => {
@@ -771,7 +778,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek1();
     context.setNow(later(WEEK_2, 2));
 
-    expect((await context.leaderboard()).entries.map((entry) => entry.entryName).sort()).toEqual(['Alice', 'Bob', 'Cara', 'Dan']);
+    expect((await context.standings()).entries.map((entry) => entry.entryName).sort()).toEqual(['Alice', 'Bob', 'Cara', 'Dan']);
   });
 
   it('tells each viewer in their entries\' places whether their entry is out, as the board has it, so a later week asks only entries still in for picks', async () => {
@@ -791,7 +798,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    const board = await context.leaderboard();
+    const board = await context.standings();
     const weeksOf = (name: string) => expectDefined(board.entries.find((entry) => entry.entryName === name)).weeks
       .map((week) => [week.outcome, week.team]);
 
@@ -805,7 +812,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     const context = setup();
     context.playWeek1();
     context.setNow(later(WEEK_2, 2));
-    const board = await context.leaderboard();
+    const board = await context.standings();
     const weekOf = (name: string, index: number) => expectDefined(expectDefined(board.entries.find((entry) => entry.entryName === name)).weeks[index]);
 
     // Bob's Chiefs beat the Raiders at home, 20-10.
@@ -814,7 +821,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
       teamShortName: 'KC',
       game: {
         opponent: 'Raiders', opponentShortName: 'LV', sideNumber: HOME_SIDE, homeAway: HomeAway.HOME,
-        scheduledDate: later(WEEK_1, 24).toISOString(), status: MatchStatus.COMPLETED, teamScore: 20, opponentScore: 10,
+        scheduledDate: later(WEEK_1, 24), status: MatchStatus.COMPLETED, teamScore: 20, opponentScore: 10,
       },
     });
     // Cara's Jets lost away to the Bills, 10-20; the Jets have no short name.
@@ -827,7 +834,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     expect(weekOf('Alice', 1)).toMatchObject({ team: null, teamShortName: null, game: null });
   });
 
-  it('shows a settled week as it was saved, each pick\'s game won or lost with no score, and moves nothing when the game is corrected afterwards', async () => {
+  it('keeps a settled week as it was saved when its game is corrected afterwards, reading none of its games and naming its picked teams only when that week is asked for', async () => {
     const context = setup();
     context.setNow(later(WEEK_1, 72));
     context.playWeek1();
@@ -837,10 +844,53 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.play(context.gamesByNumber.g1, MatchSide.AWAY);
 
     expect((await context.leaderboard()).entries).toEqual(settled.entries);
-    const week1Of = (name: string) => expectDefined(expectDefined(settled.entries.find((entry) => entry.entryName === name)).weeks[0]);
-    expect([week1Of('Alice').outcome, week1Of('Cara').outcome]).toEqual([SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED]);
-    expect(settled.entries.map((entry) => entry.weeks[0]?.game).map((shown) => [shown?.opponent !== undefined, shown?.teamScore, shown?.opponentScore]))
-      .toEqual(settled.entries.map(() => [true, null, null]));
+    const week1 = context.slotOf(context.week1.id);
+    const week1Of = async (told: readonly string[]) => Object.fromEntries((await context.standings(told)).entries.map((entry) => [entry.entryName, entry.weeks[0]]));
+    expect(await week1Of([])).toMatchObject({ Alice: { outcome: SurvivorWeekOutcome.SURVIVED, team: null }, Cara: { outcome: SurvivorWeekOutcome.ELIMINATED, team: null } });
+    expect(await week1Of([week1])).toMatchObject({ Alice: { team: 'Bills', game: null }, Cara: { outcome: SurvivorWeekOutcome.ELIMINATED, team: 'Jets', game: null } });
+  });
+
+  it('gives each row its place, weeks survived, lives left and the week it went out in, and the pick of the week being played only once its game has kicked off, the viewer\'s own included', async () => {
+    const context = setup();
+    context.playWeek1();
+    context.play(context.gamesByNumber.g3, MatchSide.HOME);
+    context.setNow(later(WEEK_2, 2));
+    const [week1, week2] = [context.slotOf(context.week1.id), context.slotOf(context.week2.id)];
+    const rowsOf = async () => Object.fromEntries((await context.leaderboard()).entries.map(({ name, displayPosition, totalText, standing }) => [name, { displayPosition, totalText, ...standing }]));
+
+    const out = { kind: LeaderboardKind.SURVIVOR, alive: false, livesLeft: 0 };
+    const jets = { team: 'Jets', teamShortName: null };
+    const before = await rowsOf();
+    expect(before).toEqual({
+      // Alice is the viewer; her Chiefs have not kicked off.
+      Alice: { displayPosition: '1', totalText: '1', kind: LeaderboardKind.SURVIVOR, alive: true, livesLeft: 1, eliminatedInSlotId: null, currentWeekPick: null },
+      Bob: { displayPosition: 'T2', totalText: '1', ...out, eliminatedInSlotId: week2, currentWeekPick: jets },
+      Dan: { displayPosition: 'T2', totalText: '1', ...out, eliminatedInSlotId: week2, currentWeekPick: null },
+      Cara: { displayPosition: '4', totalText: '0', ...out, eliminatedInSlotId: week1, currentWeekPick: null },
+    });
+    context.setNow(new Date(later(WEEK_2, 24).getTime() + 1));
+    expect((await rowsOf())['Alice']).toMatchObject({ currentWeekPick: { team: 'Chiefs', teamShortName: 'KC' } });
+    // The week's games are over: no week is being played, so no row carries a pick.
+    context.playWeek2();
+    context.setNow(later(WEEK_2, 26));
+    expect(Object.values(await rowsOf()).map((row) => row.kind === LeaderboardKind.SURVIVOR && row.currentWeekPick)).toEqual([null, null, null, null]);
+  });
+
+  it('stands level until an entry has survived or lost a week, and keeps an open week\'s outcome and shown pick beside the board, a settled week\'s not', async () => {
+    const context = setup();
+    context.setNow(later(WEEK_1, 2));
+    expect((await context.leaderboard()).standsLevel).toBe(true);
+
+    context.playWeek1();
+    context.setNow(later(WEEK_1, 25));
+    expect((await context.leaderboard()).standsLevel).toBe(false);
+    expect(await context.liveWeekOf('entry-bob', context.week1.id)).toEqual({
+      outcome: SurvivorWeekOutcome.SURVIVED,
+      pick: { team: 'Chiefs', teamShortName: 'KC', game: expect.objectContaining({ opponent: 'Raiders', scheduledDate: later(WEEK_1, 24).toISOString(), teamScore: 20, opponentScore: 10 }) },
+    });
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    const { detail } = await context.contestService.keptBoardOf(context.contest.id, LeaderboardKind.SURVIVOR, DEFAULT_BOARD);
+    expect([...detail.keys()]).toEqual([context.slotOf(context.week2.id), context.slotOf(context.week3.id)]);
   });
 
   it('shows a pick\'s team without its game, and warns, when the opponent\'s team is missing from the participants', async () => {
@@ -849,9 +899,9 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.setNow(later(WEEK_2, 2));
     context.games.participants.delete(context.team.Raiders);
     const logger = fakeLogger();
-    const read = await calledVia(new ContestService({ ...context.deps, logger }), viaMemberRequest).getSurvivorLeaderboard(context.contest.id, context.userOf('Bob'));
+    const standings = await calledVia(new ContestService({ ...context.deps, logger }), viaMemberRequest).survivorLeaderboardOf(expectDefined(context.world.contests.get(context.contest.id)), new Set());
 
-    expect(expectDefined(read.board.entries.find((entry) => entry.entryName === 'Bob')).weeks[0]).toMatchObject({ team: 'Chiefs', game: null });
+    expect(expectDefined(standings.entries.find((entry) => entry.entryName === 'Bob')).weeks[0]).toMatchObject({ team: 'Chiefs', game: null });
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ contestId: context.contest.id, participantId: context.team.Raiders }),
       'survivor leaderboard pick game opponent missing',
@@ -863,12 +913,12 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    const before = await context.leaderboard();
+    const before = await context.standings();
 
     // The Chiefs v Raiders kickoff reveals Alice's week 2 pick: the board's reveal moment is then.
     expect(expectDefined(before.entries.find((entry) => entry.entryName === 'Alice')).weeks[1]?.team ?? null).not.toBe('Chiefs');
     context.setNow(new Date(later(WEEK_2, 24).getTime() + 1));
-    const board = await context.leaderboard();
+    const board = await context.standings();
     expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Alice')).weeks[1]?.team).toBe('Chiefs');
   });
 
@@ -878,7 +928,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek2();
     // After the Chiefs v Raiders kickoff, where Dan's unsubmitted week 2 pick is.
     context.setNow(later(WEEK_2, 26));
-    const board = await context.leaderboard();
+    const board = await context.standings();
     const dan = expectDefined(board.entries.find((entry) => entry.entryName === 'Dan'));
 
     expect(dan.weeks.map((week) => [week.outcome, week.team])).toEqual([
@@ -891,7 +941,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
   it('refuses a contest that is not a survivor contest', async () => {
     const context = setup();
     context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
-    await expect(context.leaderboard()).rejects.toBeInstanceOf(ContestOperationError);
+    await expect(context.standings()).rejects.toBeInstanceOf(ContestOperationError);
   });
 
   it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
@@ -955,13 +1005,13 @@ describe('ContestSettlementService — a survivor contest', () => {
     context.playWeek3();
     await settle(context, context.week3.id, later(WEEK_3, 48));
     context.setNow(later(WEEK_3, 49));
-    expect((await context.leaderboard()).entries).toHaveLength(4);
+    expect((await context.standings()).entries).toHaveLength(4);
 
     context.world.standings.clear();
-    await expect(context.leaderboard()).rejects.toThrow(`Completed contest ${context.contest.id} saved no place for entry entry-alice.`);
+    await expect(context.standings()).rejects.toThrow(`Completed contest ${context.contest.id} saved no place for entry entry-alice.`);
 
     context.world.settledSlots.clear();
-    await expect(context.leaderboard()).rejects.toThrow(`Completed contest ${context.contest.id} saved nothing for its week ${context.slotOf(context.week1.id)}.`);
+    await expect(context.standings()).rejects.toThrow(`Completed contest ${context.contest.id} saved nothing for its week ${context.slotOf(context.week1.id)}.`);
   });
 
   it('freezes no standings for a cancelled week and leaves the contest live', async () => {
@@ -1123,7 +1173,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     await settle(context, context.week2.id, later(WEEK_2, 48));
     context.playWeek3();
     context.setNow(later(WEEK_3, 24));
-    const live = await context.leaderboard();
+    const live = await context.standings();
 
     await settle(context, context.week3.id, later(WEEK_3, 48));
 
@@ -1207,7 +1257,7 @@ describe('ContestSettlementService — a survivor contest', () => {
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
     expect(totals).toEqual([['entry-alice', 0, 'T3'], ['entry-bob', 1, 'T1'], ['entry-cara', 1, 'T1'], ['entry-dan', 0, 'T3']]);
-    const board = await context.leaderboard();
+    const board = await context.standings();
     expect(board.entries.map((entry) => [entry.entryName, entry.weeksSurvived, entry.displayPosition]))
       .toEqual([['Bob', 1, 'T1'], ['Cara', 1, 'T1'], ['Alice', 0, 'T3'], ['Dan', 0, 'T3']]);
   });
@@ -1258,7 +1308,7 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
       .map((pick) => pick.settled);
     expect(laterWeekResults.every((settled) => settled === null)).toBe(true);
     expect(context.world.survivorSeasons.get('entry-alice')).toEqual({ weeksSurvived: 0, outContestSeasonSlotId: context.slotOf(context.week1.id) });
-    const board = await context.leaderboard();
+    const board = await context.standings();
     expect(board.entries.map((entry) => [entry.entryName, entry.weeksSurvived])).toEqual([['Bob', 1], ['Cara', 1], ['Alice', 0], ['Dan', 0]]);
   });
 
@@ -1269,7 +1319,7 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
     // Bills v Jets is never played; Bob's Chiefs win. The root admin completes week 1 as it stands.
     context.play(context.gamesByNumber.g2, MatchSide.HOME);
     await settle(context, context.week1.id, later(WEEK_1, 48));
-    const board = await context.leaderboard();
+    const board = await context.standings();
     expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Alice'))).toMatchObject({ alive: true, weeksSurvived: 0 });
 
     context.play(g3, MatchSide.HOME);
@@ -1301,7 +1351,7 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
       context.setEventStatus(context.week1.id, SportEventStatus.CANCELLED);
       return { context, fay, beforeCancel };
     };
-    const onBoard = async (context: Context, name: string) => expectDefined((await context.leaderboard()).entries.find((entry) => entry.entryName === name));
+    const onBoard = async (context: Context, name: string) => expectDefined((await context.standings()).entries.find((entry) => entry.entryName === name));
 
     it('shows the board with the later week undecided for an entry the cancel brings back in, until the next settle', async () => {
       const { context, beforeCancel } = await cancelWeek1AfterWeek2Settled();
@@ -1452,16 +1502,16 @@ describe('A survivor contest with two lives', () => {
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     // Week 2 is under way: Alice's Chiefs have not played, so she, Bob and Dan have each survived one week.
     context.setNow(later(WEEK_2, 2));
-    const board = await context.leaderboard();
+    const board = await context.standings();
 
-    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived, entry.livesLeft, entry.livesLost])).toEqual([
-      ['Alice', '1', true, null, 1, 2, 0],
-      ['Bob', 'T2', true, null, 1, 1, 1],
-      ['Dan', 'T2', true, null, 1, 1, 1],
-      ['Cara', '4', false, context.slotOf(context.week2.id), 0, 0, 2],
+    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived, entry.livesLeft])).toEqual([
+      ['Alice', '1', true, null, 1, 2],
+      ['Bob', 'T2', true, null, 1, 1],
+      ['Dan', 'T2', true, null, 1, 1],
+      ['Cara', '4', false, context.slotOf(context.week2.id), 0, 0],
     ]);
     // Week 1's lost life keeps Cara counted in after it; week 2 keeps everyone but Cara.
-    expect(board.weeks.map((week) => [week.weekNumber, week.aliveCount])).toEqual([[1, 4], [2, 3], [3, 0]]);
+    expect(board.weeks.map((week) => [week.name, week.aliveCount])).toEqual([['Week 1', 4], ['Week 2', 3], ['Week 3', 0]]);
   });
 
   it('answers the contest\'s own rules with its board: its lives, and the team reuse written in when the contest named none', async () => {
@@ -1474,7 +1524,7 @@ describe('A survivor contest with two lives', () => {
     context.playWeek1();
     context.playWeek2();
     context.setNow(later(WEEK_2, 26));
-    const board = await context.leaderboard();
+    const board = await context.standings();
     const weeksOf = (name: string) => expectDefined(board.entries.find((entry) => entry.entryName === name)).weeks.map((week) => week.outcome);
 
     expect(weeksOf('Bob')).toEqual([SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.LIFE_LOST, null]);
@@ -1498,9 +1548,9 @@ describe('A survivor contest with two lives', () => {
     context.playWeek3();
     await settle(context, context.week3.id, later(WEEK_3, 48));
 
-    const board = await context.leaderboard();
+    const board = await context.standings();
 
-    expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Dan'))).toMatchObject({ alive: true, livesLeft: 1, livesLost: 1, weeksSurvived: 2 });
+    expect(expectDefined(board.entries.find((entry) => entry.entryName === 'Dan'))).toMatchObject({ alive: true, livesLeft: 1, weeksSurvived: 2 });
   });
 
   it('ranks a one-life contest exactly as before: every entry has one life, lost when it goes out', async () => {
@@ -1508,13 +1558,13 @@ describe('A survivor contest with two lives', () => {
     context.playWeek1();
     context.playWeek2();
     context.setNow(later(WEEK_2, 26));
-    const board = await context.leaderboard();
+    const board = await context.standings();
 
-    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.livesLeft, entry.livesLost])).toEqual([
-      ['Alice', '1', 1, 0],
-      ['Bob', 'T2', 0, 1],
-      ['Dan', 'T2', 0, 1],
-      ['Cara', '4', 0, 1],
+    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.livesLeft])).toEqual([
+      ['Alice', '1', 1],
+      ['Bob', 'T2', 0],
+      ['Dan', 'T2', 0],
+      ['Cara', '4', 0],
     ]);
   });
 

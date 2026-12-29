@@ -9,14 +9,12 @@ import {
   type Contest, type ContestCoveredSlot, type ContestEntryRoundMatchPrediction, type ContestScoring, type ContestWithDraw,
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
-import type {
-  ContestEntryStandingSummaryDto, PickEmLeaderboardEntryDto, PickEmLeaderboardEntryWeekDto, SurvivorLeaderboardEntryDto, SurvivorLeaderboardEntryWeekDto,
-} from '@poolmaster/shared/dto';
+import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
 import { pickedParticipantOfField } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PickEmBoardGameRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { ContestEntryStandingService, type ContestEntryStandingServiceDeps } from '../../../packages/core-api/src/modules/contests/entry-standing';
-import type { LineupPickScore, LiveBracket, LiveLineups, LivePickEmPick, LivePickEmWeek } from '../../../packages/core-api/src/modules/contests/board-detail';
+import type { LineupPickScore, LiveBracket, LiveLineups, LivePickEmPick, LivePickEmWeek, LiveSurvivorWeek } from '../../../packages/core-api/src/modules/contests/board-detail';
 import type { ContestService, KeptBoard } from '../../../packages/core-api/src/modules/contests/service';
 import {
   buildBracketLeaderboard, buildContest, buildContestConfiguration, buildContestLeaderboard, buildCoveredSlot, buildParticipant, buildPickEmLeaderboard, buildSportEvent, buildSportEventParticipant, buildSportEventParticipantView, buildSurvivorLeaderboard,
@@ -127,8 +125,12 @@ const inSeason = (pick: ReturnType<typeof storedPick>) => ({ ...pick, sportEvent
 
 
 /** A place on a board, shared at second. */
-const SECOND = { entryId: 'entry-1', entryName: 'Hill Runners 1', entryNumber: 1, squadId: 'squad-1', squadName: 'Hill Runners', position: 2, tied: true, displayPosition: 'T2' };
+const SECOND = { id: 'entry-1', name: 'Hill Runners 1', squad: { id: 'squad-1', name: 'Hill Runners' } };
 const PLACE = { position: 2, tied: true, displayPosition: 'T2' };
+/** The entry's row on a pick'em board, three of its picks winning in games being played. */
+const pickEmRow = (totalText: string, correctPickCount: number): ContestEntryStandingSummaryDto => ({
+  ...SECOND, ...PLACE, totalText, standing: { kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: 3 },
+});
 
 describe('what an opened row refuses', () => {
   const contest = contestOf(ContestType.PICK_EM, [slotNamed('week-1')]);
@@ -150,12 +152,9 @@ describe('what an opened row refuses', () => {
 describe('when an entry is read again', () => {
   const settled = slotNamed('week-1', { status: SeasonSlotStatus.COMPLETED, gamesSettled: true });
   const live = slotNamed('week-2', { status: SeasonSlotStatus.IN_PROGRESS });
-  const week = (id: string): PickEmLeaderboardEntryWeekDto => ({
-    contestSeasonSlotId: `slot-${id}`, sportEventId: `event-${id}`, submitted: true, points: 2, position: 1, tied: false, displayPosition: '1', weeklyWinner: false, correctPickCount: 2, missedPicks: [],
-  });
   const { boards } = keptBoards({ PICK_EM: {
-    board: buildPickEmLeaderboard({ entries: [{ ...SECOND, totalPoints: 4, weeks: [week('week-1'), week('week-2')], currentWeekPicks: [] }] }),
-    detail: new Map([['slot-week-2', { games: new Map(), picksByEntry: new Map(), tiebreakerRevealed: false }]]),
+    board: buildPickEmLeaderboard({ entries: [pickEmRow('4', 4)] }),
+    detail: new Map([['slot-week-2', { games: new Map(), picksByEntry: new Map(), resultByEntry: new Map(), tiebreakerRevealed: false }]]),
   } });
 
   it('is half a minute on in a week still being played, and never on a timer in one that has settled', async () => {
@@ -182,8 +181,8 @@ describe('a lineup', () => {
   type Lineup = NonNullable<ReturnType<LiveLineups['lineupsByEntry']['get']>>;
   /** The board showing the event, the opened entry's row on it at -9, and its lineup there. */
   const board = (sportEventId: string, field: ReturnType<typeof fieldRow>[] = [], lineup: Partial<Lineup> = {}): Omit<KeptBoard<typeof LeaderboardKind.ROSTER>, 'kind'> => ({
-    board: buildContestLeaderboard({ sportEventId, entries: [{ id: SECOND.entryId, name: SECOND.entryName, squad: { id: SECOND.squadId, name: SECOND.squadName }, ...PLACE, totalText: '-9', standing: { kind: LeaderboardKind.ROSTER } }] }),
-    detail: { field: new Map(field), upsetBonus: false, unplayedRoundToParText: '+8', lineupsByEntry: new Map([[SECOND.entryId, { slotResult: null, picks: [], picksOutsideField: [], ...lineup }]]) },
+    board: buildContestLeaderboard({ sportEventId, entries: [{ ...SECOND, ...PLACE, totalText: '-9', standing: { kind: LeaderboardKind.ROSTER } }] }),
+    detail: { field: new Map(field), upsetBonus: false, unplayedRoundToParText: '+8', lineupsByEntry: new Map([[SECOND.id, { slotResult: null, picks: [], picksOutsideField: [], ...lineup }]]) },
   });
 
   it('in play, is a slice of the board that shows its event: the contest\'s place, the event\'s, and each pick with its name, tier and rounds', async () => {
@@ -341,13 +340,13 @@ describe('a bracket', () => {
       ],
     },
   };
-  const boardRow: ContestEntryStandingSummaryDto = { id: SECOND.entryId, name: SECOND.entryName, squad: { id: SECOND.squadId, name: SECOND.squadName }, ...PLACE, totalText: '5', standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 9, champion: null } };
+  const boardRow: ContestEntryStandingSummaryDto = { ...SECOND, ...PLACE, totalText: '5', standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 9, champion: null } };
 
   it('in play, is a slice of the kept board and the picks kept with it', async () => {
     const live: LiveBracket = { bracket: { games: matches, matches, teams, seedOf: EIGHT_SEEDS, withdrawn: new Set<string>(), fedSeats: [], reseedByes: [] }, picksByEntry: new Map() };
     const detail = await open(contestOf(ContestType.BRACKET, [bracketSlot]), { boards: keptBoards({ BRACKET: { board: buildBracketLeaderboard({ entries: [boardRow] }), detail: live } }).boards });
 
-    expect(detail).toMatchObject({ id: SECOND.entryId, name: SECOND.entryName, squad: { id: SECOND.squadId, name: SECOND.squadName }, ...PLACE, totalText: '5', standing: { maxPossiblePoints: 9, champion: null }, slotResult: null, picks: { tiebreakerValue: 41 } });
+    expect(detail).toMatchObject({ ...SECOND, ...PLACE, totalText: '5', standing: { maxPossiblePoints: 9, champion: null }, slotResult: null, picks: { tiebreakerValue: 41 } });
     expect(detail.picks.kind === LeaderboardKind.BRACKET && detail.picks.games.map((game) => game.pick)).toEqual(Array.from({ length: 7 }, () => null));
   });
 
@@ -378,15 +377,12 @@ describe('a pick\'em week', () => {
   const upcoming = slotNamed('week-3');
   const contest = contestOf(ContestType.PICK_EM, [settled, live, upcoming]);
   const boardGame = (id: string): PickEmBoardGameRow => ({ sportEventRoundMatchId: id, kickoff: NOW, kickoffScheduled: true, status: MatchStatus.SCHEDULED, sides: [] });
-  const livePick = (id: string, revealed: boolean): LivePickEmPick => ({ sportEventRoundMatchId: id, sportEventParticipantId: `home-${id}`, confidence: null, outcome: PickOutcome.PENDING, points: null, revealed });
-  const boardWeek = (id: string, points: number | null, displayPosition: string | null): PickEmLeaderboardEntryWeekDto => ({
-    contestSeasonSlotId: `slot-${id}`, sportEventId: `event-${id}`, submitted: true, points, position: null, tied: false, displayPosition, weeklyWinner: false, correctPickCount: points, missedPicks: [],
-  });
-  const boardRow: PickEmLeaderboardEntryDto = { ...SECOND, totalPoints: 6, weeks: [boardWeek('week-1', 4, '1'), boardWeek('week-2', 2, '3'), boardWeek('week-3', null, null)], currentWeekPicks: [] };
+  const livePick = (id: string, revealed: boolean): LivePickEmPick => ({ sportEventRoundMatchId: id, sportEventParticipantId: `home-${id}`, confidence: null, outcome: PickOutcome.PENDING, points: null, winningNow: false, revealed });
   const liveWeek: LivePickEmWeek = {
-    games: new Map([['early', boardGame('early')], ['late', boardGame('late')]]), picksByEntry: new Map([['entry-1', [livePick('early', true), livePick('late', false)]]]), tiebreakerRevealed: false,
+    games: new Map([['early', boardGame('early')], ['late', boardGame('late')]]), picksByEntry: new Map([['entry-1', [livePick('early', true), livePick('late', false)]]]),
+    resultByEntry: new Map([['entry-1', { displayPosition: '3', totalText: '2' }]]), tiebreakerRevealed: false,
   };
-  const { boards } = keptBoards({ PICK_EM: { board: buildPickEmLeaderboard({ entries: [boardRow] }), detail: new Map([['slot-week-2', liveWeek]]) } });
+  const { boards } = keptBoards({ PICK_EM: { board: buildPickEmLeaderboard({ entries: [pickEmRow('6', 6)] }), detail: new Map([['slot-week-2', liveWeek]]) } });
   /** The week's one stored game, at `kickoff`, with the entry's pick of its home team saved as `result`. */
   const stored = (kickoff: Date, result: 'CORRECT' | null): Partial<ContestEntryStandingServiceDeps> => ({
     boards,
@@ -408,7 +404,7 @@ describe('a pick\'em week', () => {
   it('in play, shows another team only the picks whose games have kicked off, and the entry\'s own team all of them with its tiebreaker', async () => {
     const strangers = await open(contest, { boards }, { slot: 1 });
 
-    expect(strangers).toMatchObject({ ...PLACE, totalText: '6', standing: { correctPickCount: 6 }, slotResult: { displayPosition: '3', totalText: '2' } });
+    expect(strangers).toMatchObject({ ...PLACE, totalText: '6', standing: { correctPickCount: 6, winningInPlayPickCount: 3 }, slotResult: { displayPosition: '3', totalText: '2' } });
     expect(picksOf(strangers)).toEqual({ ids: ['early'], guess: null });
     expect(picksOf(await open(contest, { boards }, { slot: 1, viewer: OWNER }))).toEqual({ ids: ['early', 'late'], guess: 41 });
   });
@@ -435,8 +431,8 @@ describe('a pick\'em week', () => {
     const completed = contestOf(ContestType.PICK_EM, [settled], { status: ContestStatus.COMPLETED });
 
     it('shows the saved place, total and correct picks; no place for an entry settlement ranked nowhere', async () => {
-      expect(await open(completed, { ...stored(NOW, 'CORRECT'), standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding() }) })).toMatchObject({ ...PLACE, totalText: '7', standing: { correctPickCount: 2 } });
-      expect(await open(completed, stored(NOW, 'CORRECT'))).toMatchObject({ position: null, displayPosition: null, tied: false, totalText: null, standing: { correctPickCount: 0 } });
+      expect(await open(completed, { ...stored(NOW, 'CORRECT'), standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding() }) })).toMatchObject({ ...PLACE, totalText: '7', standing: { correctPickCount: 2, winningInPlayPickCount: null } });
+      expect(await open(completed, stored(NOW, 'CORRECT'))).toMatchObject({ position: null, displayPosition: null, tied: false, totalText: null, standing: { correctPickCount: 0, winningInPlayPickCount: null } });
     });
 
     it('has no row for an entry that never submitted, and refuses a week result with no contest standing beside it', async () => {
@@ -450,12 +446,11 @@ describe('a survivor week', () => {
   const settled = slotNamed('week-1', { status: SeasonSlotStatus.COMPLETED, gamesSettled: true });
   const live = slotNamed('week-2', { status: SeasonSlotStatus.IN_PROGRESS });
   const contest = contestOf(ContestType.SURVIVOR, [settled, live]);
-  const game: NonNullable<SurvivorLeaderboardEntryWeekDto['game']> = { opponent: 'Bears', opponentShortName: 'CHI', sideNumber: 2, homeAway: HomeAway.HOME, scheduledDate: null, status: MatchStatus.IN_PROGRESS, teamScore: 14, opponentScore: 3 };
-  const boards = (week: Pick<SurvivorLeaderboardEntryWeekDto, 'team' | 'teamShortName' | 'game'>) => {
-    const row: SurvivorLeaderboardEntryDto = {
-      ...SECOND, weeksSurvived: 1, alive: true, eliminatedInSlotId: null, livesLeft: 1, livesLost: 0, weeks: [{ contestSeasonSlotId: 'slot-week-2', sportEventId: 'event-week-2', outcome: SurvivorWeekOutcome.PENDING, ...week }],
-    };
-    return keptBoards({ SURVIVOR: { board: buildSurvivorLeaderboard({ entries: [row] }), detail: null } }).boards;
+  const game: NonNullable<NonNullable<LiveSurvivorWeek['pick']>['game']> = { opponent: 'Bears', opponentShortName: 'CHI', sideNumber: 2, homeAway: HomeAway.HOME, scheduledDate: null, status: MatchStatus.IN_PROGRESS, teamScore: 14, opponentScore: 3 };
+  const boards = (pick: LiveSurvivorWeek['pick']) => {
+    const row: ContestEntryStandingSummaryDto = { ...SECOND, ...PLACE, totalText: '1', standing: { kind: LeaderboardKind.SURVIVOR, alive: true, eliminatedInSlotId: null, livesLeft: 1, currentWeekPick: null } };
+    const detail = new Map([['slot-week-2', new Map([[SECOND.id, { outcome: SurvivorWeekOutcome.PENDING, pick }]])]]);
+    return keptBoards({ SURVIVOR: { board: buildSurvivorLeaderboard({ entries: [row] }), detail } }).boards;
   };
   const prediction = (settledAs: PickResult | null) => ({ findByEntryAndEvent: async () => [], findInSeasonSlots: async () => [inSeason(storedPick('match-1', 'home', settledAs))] });
   const reads = (away: string | null): Partial<ContestEntryStandingServiceDeps> => ({
@@ -470,7 +465,7 @@ describe('a survivor week', () => {
   });
 
   it('before its game, shows its pick to its own team alone, with no score, and no game while its opponent is not known', async () => {
-    const hidden = boards({ team: null, teamShortName: null, game: null });
+    const hidden = boards(null);
     const deps = { ...reads('away'), boards: hidden, predictions: prediction(null) };
 
     expect((await open(contest, deps, { slot: 1 })).picks).toMatchObject({ pick: null });
@@ -480,7 +475,7 @@ describe('a survivor week', () => {
 
   it('settled, shows its saved outcome and pick', async () => {
     const detail = await open(contest, {
-      ...reads('away'), boards: boards({ team: null, teamShortName: null, game: null }), predictions: prediction({ result: PickOutcome.CORRECT, points: null, sportEventParticipantId: 'home' }),
+      ...reads('away'), boards: boards(null), predictions: prediction({ result: PickOutcome.CORRECT, points: null, sportEventParticipantId: 'home' }),
       slotStandings: fakeContestEntrySlotStandingRepo({ findSettledSurvivorOutcomeOfEntry: async () => SurvivorWeekOutcome.SURVIVED }),
     });
 
@@ -494,7 +489,7 @@ describe('a survivor week', () => {
     });
 
     expect(await saved({ weeksSurvived: 3, outContestSeasonSlotId: null })).toMatchObject({ ...PLACE, totalText: '3', standing: { alive: true }, picks: { outcome: null, pick: null } });
-    expect((await saved({ weeksSurvived: 2, outContestSeasonSlotId: 'slot-week-1' })).standing).toEqual({ kind: 'SURVIVOR', alive: false });
+    expect((await saved({ weeksSurvived: 2, outContestSeasonSlotId: 'slot-week-1' })).standing).toEqual({ kind: 'SURVIVOR', alive: false, eliminatedInSlotId: 'slot-week-1', livesLeft: null, currentWeekPick: null });
     await expect(saved(null)).rejects.toThrow('saved no survivor season');
   });
 });
