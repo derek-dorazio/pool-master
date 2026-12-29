@@ -38,8 +38,9 @@ to fix, never a reason to add a sample payload or a "local mode" branch (`rules/
 - **To run the browser E2E suite:** build with `npm run build:poolmaster` and serve it with
   `npx vite preview` (port 4175), the API proxied behind it, as the CI job does, with its
   `POOLMASTER_E2E_*` variables pointing at your admin and the API started with
-  `PUBLIC_READ_CACHE_TTL_MS=0`, as the CI job does: the journeys read an event page right
-  after the write they check. A leaderboard is rebuilt by a background job, so a journey
+  `PUBLIC_READ_CACHE_TTL_MS=0` and `CONTEST_STATUS_CACHE_TTL_MS=0`, as the CI job does: the
+  journeys read an event page, or an open contest page's status check, right after the write
+  they check. A leaderboard is rebuilt by a background job, so a journey
   that reads one after a write polls until it shows the change. Load the test data files the
   CI job's load step names (step 3) first. A `*.moves-world.e2e.ts` spec plays those loaded events, so
   a second run of it needs the stack's data loaded again on a fresh database

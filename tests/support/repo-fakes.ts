@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, EnteredContest, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, EnteredContest, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -606,7 +606,7 @@ export function fakeParticipantProviderMappingRepo(
 }
 
 export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
-  const repo: Omit<ContestRepository, 'findRowById' | 'findWithCoverageById' | 'findWithDrawById' | 'findRowsByIds' | 'findWithDrawByIds'> & Partial<ContestRepository> = {
+  const repo: Omit<ContestRepository, 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findRowsByIds' | 'findWithDrawByIds'> & Partial<ContestRepository> = {
     // The deepest read: every shallower one answers from it, below.
     findWithSportById: one(),
     findSquadsYetToEnter: many(),
@@ -663,6 +663,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
   const findWithDrawById = repo.findWithDrawById ?? jest.fn(async (id: string) => withDrawOf(await repo.findWithSportById(id)));
   return {
     findWithCoverageById: jest.fn(async (id: string) => withCoverageOf(await repo.findWithSportById(id))),
+    findStatusSourceById: jest.fn(async (id: string) => statusSourceOf(await repo.findWithSportById(id))),
     findRowsByIds: each((id) => findRowById(id)),
     findWithDrawByIds: each((id) => findWithDrawById(id)),
     ...repo,
@@ -692,6 +693,14 @@ export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | n
   if (contest === null || covered === null) return null;
   const { leagueStatus, drawnAt, squaresGame } = contest;
   return { ...covered, leagueStatus, drawnAt, squaresGame };
+}
+
+/** The contest as `findStatusSourceById` reads it: its type, draw and squares Game, and its covered slots' times. */
+export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSource | null {
+  if (contest === null) return null;
+  const { contestType, sportEventIds, drawnAt, squaresGame } = contest;
+  const coveredSlots = contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt }));
+  return { contestType, sportEventIds, drawnAt, squaresGame, coveredSlots };
 }
 
 /** The contest as `findOpenWindowsByLeague` reads it: its name, and what decides whether it takes entries now. */

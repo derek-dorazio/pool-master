@@ -21,6 +21,7 @@ import {
   toContestEntryListResponse,
   toContestEntryResponse,
   toContestResponse,
+  toContestStatusResponse,
   toContestLeaderboardReadResponse,
   toMyContestEntriesResponse,
 } from '../../mappers/contests.mapper';
@@ -60,6 +61,7 @@ export function createContestHandlers(contestService: ContestService) {
     listContests,
     listMyEntries,
     getContest,
+    getContestStatus,
     listEntries,
     getEntry,
     getLeaderboard,
@@ -151,6 +153,22 @@ export function createContestHandlers(contestService: ContestService) {
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
     return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, times: times.get(contest.id) ?? null, entriesOpen, canEnter, canWithdraw, canEditPicks, canManage }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+  }
+
+  async function getContestStatus(
+    request: FastifyRequest<{ Params: { contestId: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const logger = createRequestContextLogger(request);
+    const { contestId } = request.params;
+    logger.debug({ contestId }, 'contest status route start');
+    const check = await contestService.getContestStatus(contestId, readContestViewer(request));
+    if (!check) {
+      logger.warn({ contestId }, 'contest status route missing contest');
+      return sendError(reply, 404, 'CONTEST_NOT_FOUND', 'Contest not found');
+    }
+    logger.info({ contestId, status: check.status }, 'contest status route completed');
+    return reply.send(toContestStatusResponse(check));
   }
 
   async function listEntries(

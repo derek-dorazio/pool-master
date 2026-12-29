@@ -3,7 +3,7 @@ import { SportEventStatus } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 
 /** What the schedule-change line reads of a contest's events. */
-type ScheduledEvent = Pick<ContestDto['sportEvents'][number], 'name' | 'weekName' | 'status'>;
+export type ScheduledEvent = Pick<ContestDto['sportEvents'][number], 'name' | 'weekName' | 'status'>;
 
 /** How many schedule changes the line names before it counts the rest. */
 const MAX_SCHEDULE_CHANGES = 3;
