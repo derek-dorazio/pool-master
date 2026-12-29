@@ -26,20 +26,20 @@ export interface ChangeRoleInput {
 }
 
 export interface MemberServiceDeps {
-  leagueMemberships: LeagueMembershipRepository;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'findCommissioners' | 'lockLeague' | 'findByLeagueAndUser' | 'changeRole' | 'inactivate'>;
   /** Removing a member ends their seat, and their team and its invitations when they were its last owner. */
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  squadOwnerInvitations: SquadOwnerInvitationRepository;
+  squads: Pick<SquadRepository, 'inactivateIfOwnerless'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'inactivate'>;
+  squadOwnerInvitations: Pick<SquadOwnerInvitationRepository, 'revokePendingBySquad'>;
   logger?: FastifyBaseLogger;
 }
 
 /** Owns league membership: roles and a member's lifecycle. */
 export class MemberService {
-  private readonly membershipRepo: LeagueMembershipRepository;
-  private readonly squadRepo: SquadRepository;
-  private readonly squadMembershipRepo: SquadMembershipRepository;
-  private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
+  private readonly membershipRepo: Pick<LeagueMembershipRepository, 'findCommissioners' | 'lockLeague' | 'findByLeagueAndUser' | 'changeRole' | 'inactivate'>;
+  private readonly squadRepo: Pick<SquadRepository, 'inactivateIfOwnerless'>;
+  private readonly squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'inactivate'>;
+  private readonly ownerInvitationRepo: Pick<SquadOwnerInvitationRepository, 'revokePendingBySquad'>;
   private readonly logger?: FastifyBaseLogger;
 
   constructor(deps: MemberServiceDeps) {

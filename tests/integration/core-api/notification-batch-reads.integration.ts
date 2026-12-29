@@ -6,14 +6,9 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
-import {
-  PrismaContestEntryStandingRepository,
-  PrismaContestRepository,
-  PrismaLeagueRepository,
-  PrismaSquadMembershipRepository,
-} from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryStandingRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
 import { rowLocksOver } from '../../support/lock-code';
@@ -60,7 +55,7 @@ describe('notification batch reads (#1255)', () => {
 
   it('reads several leagues by id, leaving out an id with no league', async () => {
     const [first, second] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
-    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const leagues = integrationAdapters().leagues;
 
     const found = await leagues.findByIds([first.league.id, second.league.id, randomUUID()]);
 
@@ -79,7 +74,7 @@ describe('notification batch reads (#1336)', () => {
       owner(expectDefined(first.squads[1])),
       owner(expectDefined(second.squads[0])),
     ]);
-    const squadMemberships = new PrismaSquadMembershipRepository(prisma, rowLocksOver(getAppPrisma()));
+    const squadMemberships = integrationAdapters().squadMemberships;
     // The other league's owner asked for in the first league, where they have no squad: crossing
     // the leagues with the people would find their squad in the other league.
     const people = [

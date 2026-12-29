@@ -32,21 +32,11 @@ import { LeagueStatus,
   entrySlotIdsOf,
   type ContestWithDraw,
 } from '@poolmaster/shared/domain';
-import {
-  PrismaContestEntryPickRepository,
-  PrismaContestEntryRepository,
-  PrismaContestEntrySlotStandingRepository,
-  PrismaContestEntryStandingRepository,
-  PrismaContestRepository,
-  PrismaLeagueMembershipRepository,
-  PrismaLeagueRepository,
-  PrismaSquadMembershipRepository,
-  PrismaUserRepository,
-} from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryPickRepository, PrismaContestEntryRepository, PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { writeEntryTiebreaker } from '../../../packages/core-api/src/adapters/contest-entry-slot-status';
 import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
@@ -102,16 +92,16 @@ async function postgresWorld(): Promise<EntriesWorld> {
     picks: asWriteRouteCalls(new PrismaContestEntryPickRepository(app)),
     standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(app)),
     slotStandings: asWriteRouteCalls(new PrismaContestEntrySlotStandingRepository(app)),
-    memberships: asWriteRouteCalls(new PrismaLeagueMembershipRepository(app, leagueMembershipCache, rowLocksOver(app))),
-    squadMemberships: asWriteRouteCalls(new PrismaSquadMembershipRepository(app, rowLocksOver(app))),
-    leagues: asWriteRouteCalls(new PrismaLeagueRepository(app, rowLocksOver(app))),
-    users: asWriteRouteCalls(new PrismaUserRepository(app, rowLocksOver(app))),
+    memberships: asWriteRouteCalls(integrationAdapters(app).leagueMemberships),
+    squadMemberships: asWriteRouteCalls(integrationAdapters(app).squadMemberships),
+    leagues: asWriteRouteCalls(integrationAdapters(app).leagues),
+    users: asWriteRouteCalls(integrationAdapters(app).users),
     league: async ({ isActive = true } = {}) => {
       await tick();
       const suffix = tag().toUpperCase();
       const { id } = await prisma.league.create({ data: { cupName: 'Contract Cup', leagueCode: `CEN${suffix}`, name: `Contract Entries ${suffix}` } });
       // Inactivated through its owner's move, as a league is (testing-rules §1B).
-      if (!isActive) await asWriteRouteCalls(new PrismaLeagueRepository(app, rowLocksOver(app))).inactivate(id);
+      if (!isActive) await asWriteRouteCalls(integrationAdapters(app).leagues).inactivate(id);
       return id;
     },
     user: async (name) => {

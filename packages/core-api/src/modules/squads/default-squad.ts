@@ -11,8 +11,8 @@ interface EnsureDefaultSquadForLeagueMemberInput {
   now: Date;
   leagueId: string;
   userId: string;
-  squadRepo: SquadRepository;
-  squadMembershipRepo: SquadMembershipRepository;
+  squadRepo: Pick<SquadRepository, 'findById' | 'create' | 'activate'>;
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat'>;
   /**
    * The member, read by the caller before its transaction (#2405): a read inside one is never
    * remembered for the request, so the caller's own read of them is shared instead. Null when

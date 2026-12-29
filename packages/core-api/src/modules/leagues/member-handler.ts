@@ -14,7 +14,7 @@ import type { UserRepository } from '@poolmaster/shared/db';
 export function createMemberHandlers(
   memberService: MemberService,
   memberDirectoryService: MemberDirectoryService,
-  userRepo: UserRepository,
+  userRepo: Pick<UserRepository, 'findById'>,
 ) {
   return {
     listMembers,

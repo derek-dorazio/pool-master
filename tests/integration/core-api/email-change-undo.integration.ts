@@ -9,30 +9,19 @@
  */
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
-import {
-  asWriteRouteCalls,
-  createTestUser,
-  getApp,
-  getAppPrisma,
-  getPrisma,
-  integrationAccountServices,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+import { asWriteRouteCalls, createTestUser, getApp, getAppPrisma, getPrisma, integrationAccountServices, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import type { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { hashResetToken } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import type {
   MailDeliveryMessage,
   MailDeliveryProvider,
   MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
-import { rowLocksOver } from '../../support/lock-code';
 
 const APP_BASE_URL = 'https://app.example.test';
 const DAY_MS = 24 * 60 * 60_000;
@@ -69,7 +58,7 @@ function failingWrites(outbox: InMemoryEmailMessages): InMemoryEmailMessages {
 
 function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
   const prisma = getAppPrisma();
-  const users = new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const users = integrationAdapters().users;
   const mail = new RecordingMailDelivery();
   const outbox = options.outboxFails ? failingWrites(inMemoryEmailMessages()) : inMemoryEmailMessages();
   const email = emailServiceOver(mail, outbox);

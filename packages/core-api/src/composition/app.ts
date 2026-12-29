@@ -221,6 +221,7 @@ import type { EmailEventsModuleOptions } from '../modules/email/email-events-rou
 import type { Adapters } from './adapters';
 import type { Owners } from './owners';
 import {
+  buildLeagueDelete,
   buildAccountServices,
   buildBackgroundJobQueue,
   buildContestEntryPickService,
@@ -311,7 +312,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // The one reader of PLAN_CONFIG: what each league's plan allows (#944).
-  const planEntitlements = createPlanEntitlements(adapters, () => appSettings.get(PLAN_SETTINGS));
+  const planEntitlements = createPlanEntitlements(ports, () => appSettings.get(PLAN_SETTINGS));
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
     ports,
@@ -335,7 +336,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     now,
     logger: app.log,
   });
-  const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
+  const contestNotices = createContestNotices(ports, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(ports, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
@@ -372,9 +373,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const findings = new FindingsService({ syncFindings, failedJobs: activity });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
-  const entryReceipts = createEntryReceipts(adapters, { email, appBaseUrl, logger: app.log });
+  const entryReceipts = createEntryReceipts(ports, { email, appBaseUrl, logger: app.log });
   // The one prediction service (#716): the pick routes, the preview and the void job's handler.
-  const predictionService = buildPredictionService(adapters, owners, {
+  const predictionService = buildPredictionService(ports, {
     now,
     receipts: entryReceipts,
     domainEvents,
@@ -479,12 +480,12 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     findings: syncFindings,
     domainEvents,
     jobs: backgroundJobs,
-    notices: createSlotResettleNotices(adapters, { email, appBaseUrl,
+    notices: createSlotResettleNotices(ports, { email, appBaseUrl,
     logger: app.log }),
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ now: now, years: ports.leagueChampionshipYears, contestYears: ports.contestYears, cups: ports.cups, contests: ports.trophyContests, squads: adapters.squads, leagues: adapters.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: ports.cupContests, domainEvents, logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ now: now, years: ports.leagueChampionshipYears, contestYears: ports.contestYears, cups: ports.cups, contests: ports.trophyContests, squads: ports.squads, leagues: ports.leagues, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles, cupContests: ports.cupContests, domainEvents, logger: app.log });
   // The one cup service (#841): the cups routes, contest creation, a league's history and the crowning job all read cups through it.
   const cupService = buildCupService(ports, { now, liveContests: contestService, logger: app.log });
   // A league's past (#837), for its routes and the year's review.
@@ -492,9 +493,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A closed year's review goes out by itself (#2666), on its own job.
   const yearReviews = new YearReviewService({
     history: historyService,
-    leagues: adapters.leagues,
-    squadMemberships: adapters.squadMemberships,
-    users: adapters.users,
+    leagues: ports.leagues,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
     appBaseUrl,
     email,
     planEntitlements,
@@ -524,7 +525,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const { cdn } = edges;
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
   const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
-  const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
+  const memberJoined = createMemberJoinedNotices(ports, { email, appBaseUrl, logger: app.log });
   const ingestionPersistence = new IngestionPersistence(ports, domainEvents, now, app.log, syncFindings);
   const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, scopeLocks: ports.scopeLocks, years: ports.championshipYears, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
   const { jobLock } = edges;
@@ -539,7 +540,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
   // The one squares service (#1760): the board routes and the automatic draw.
-  const squaresService = buildSquaresService(adapters, {
+  const squaresService = buildSquaresService(ports, {
     now,
     receipts: entryReceipts,
     logger: app.log,
@@ -558,7 +559,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
   // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
   const pickWrites = buildContestEntryPickService(adapters, app.log);
-  const selectionService = buildSelectionService(adapters, {
+  const selectionService = buildSelectionService(ports, {
     now,
     pickWrites,
     tiers,
@@ -567,7 +568,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     logger: app.log,
   });
   // Saving one pick (#3973): its own service, reading one entry and the event's pick sheet.
-  const entryPickChangeService = buildEntryPickChangeService(adapters, {
+  const entryPickChangeService = buildEntryPickChangeService(ports, {
     now,
     pickWrites,
     tiers,
@@ -590,27 +591,27 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // starter, that finds what is due and queues a job for each; and the job's handler, given the
   // writers and the email sender, which goes only into the runner's table below.
   // Each contest's entry reminder check runs as its own job (#2848).
-  const entryReminders = createEntryReminders(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers });
+  const entryReminders = createEntryReminders(ports, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers });
   // Each draw's receipts are a job (#2853).
   const drawReceipts = buildDrawReceipts(adapters, { selections: selectionService, logger: app.log });
   // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
-  const planPreviewNotices = createPlanPreviewNotices(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
+  const planPreviewNotices = createPlanPreviewNotices(ports, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
   const offeringsReader = createNoticeOfferingsReader(adapters);
-  const commissionerNotices = createCommissionerNotices(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
+  const commissionerNotices = createCommissionerNotices(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
-  const liveStandings = createLiveStandings(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
+  const liveStandings = createLiveStandings(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
   // Each draft event's warning runs as its own job (#2917).
-  const draftEventNotices = createDraftEventNotices(adapters, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
+  const draftEventNotices = createDraftEventNotices(ports, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
-    ...createDueNotificationSweeps(adapters, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log }),
+    ...createDueNotificationSweeps(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: backgroundJobs, logger: app.log }) },
   ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
-      new RefreshTokenRetention(adapters.refreshTokens),
+      new RefreshTokenRetention(ports.refreshTokens),
       emailRetention,
       new SyncRunDetailsRetention(ports.providerSyncRuns),
       new SyncRunRetention(ports.providerSyncRuns),
@@ -628,7 +629,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const platformSettingsService = new PlatformSettingsService({
     settings: appSettings,
     runtimeConfigs: ports.platformRuntimeConfig,
-    users: adapters.users,
+    users: ports.users,
     domainEvents,
     logger: app.log,
   });
@@ -636,85 +637,89 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The account, league, team and invitation services their routes receive (#3004), each built once.
   // The league and team services still take the client for their own Prisma calls, which #3004's
   // B4 moves behind ports.
-  const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(adapters, { now, undoNow: now, email, appBaseUrl, logger: app.log });
-  const paymentHistoryService = new PaymentHistoryService({ payments: adapters.leaguePayments, logger: app.log });
+  const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, logger: app.log });
+  const paymentHistoryService = new PaymentHistoryService({ payments: ports.leaguePayments, contests: adapters.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
   const leagueService = new LeagueService({ now: now, membershipCache: leagueMembershipCache,
-    leagues: adapters.leagues,
-    memberships: adapters.leagueMemberships,
-    squads: adapters.squads,
-    squadMemberships: adapters.squadMemberships,
-    users: adapters.users,
+    leagues: ports.leagues,
+    memberships: ports.leagueMemberships,
+    squads: ports.squads,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
     pointsProfiles: ports.pointsProfiles,
     championshipProfiles: ports.championshipProfiles,
+    leagueDelete: buildLeagueDelete(ports),
     logger: app.log,
   });
   const invitationService = new InvitationService({ now: now,
-    invitations: adapters.leagueInvitations,
-    memberships: adapters.leagueMemberships,
-    leagues: adapters.leagues,
-    squads: adapters.squads,
-    users: adapters.users,
+    invitations: ports.leagueInvitations,
+    memberships: ports.leagueMemberships,
+    leagues: ports.leagues,
+    squads: ports.squads,
+    users: ports.users,
     contests: adapters.contests,
     domainEvents,
-    squadMemberships: adapters.squadMemberships,
+    squadMemberships: ports.squadMemberships,
     logger: app.log,
     email,
     appBaseUrl,
   });
   const memberService = new MemberService({
-    leagueMemberships: adapters.leagueMemberships,
-    squads: adapters.squads,
-    squadMemberships: adapters.squadMemberships,
-    squadOwnerInvitations: adapters.squadOwnerInvitations,
+    leagueMemberships: ports.leagueMemberships,
+    squads: ports.squads,
+    squadMemberships: ports.squadMemberships,
+    squadOwnerInvitations: ports.squadOwnerInvitations,
     logger: app.log,
   });
-  const memberDirectoryService = new MemberDirectoryService(adapters.leagueMemberships, adapters.users);
-  const leaguePlanService = new LeaguePlanService({ now: now, leagues: adapters.leagues, planEntitlements, logger: app.log });
+  const memberDirectoryService = new MemberDirectoryService(ports.leagueMemberships, ports.users);
+  const leaguePlanService = new LeaguePlanService({ now: now, leagues: ports.leagues, planEntitlements, logger: app.log });
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
-    leagues: adapters.leagues,
-    favorites: adapters.leagueFavoriteSportLeagues,
+    leagues: ports.leagues,
+    favorites: ports.leagueFavoriteSportLeagues,
     sportLeagues: adapters.sportLeagues,
     logger: app.log,
   });
   const leagueFeatureSwitchService = new LeagueFeatureSwitchService({ now: now,
-    leagues: adapters.leagues,
-    switches: adapters.leagueFeatureSwitches,
+    leagues: ports.leagues,
+    switches: ports.leagueFeatureSwitches,
     logger: app.log,
   });
   const leagueSetupGuideService = new LeagueSetupGuideService({ now: now,
-    guides: adapters.leagueSetupGuides,
+    guides: ports.leagueSetupGuides,
+    contests: adapters.contests,
     logger: app.log,
   });
   const squadService = new SquadService({ now: now,
-    squads: adapters.squads,
-    squadMemberships: adapters.squadMemberships,
-    leagueMemberships: adapters.leagueMemberships,
-    users: adapters.users,
+    squads: ports.squads,
+    squadMemberships: ports.squadMemberships,
+    leagueMemberships: ports.leagueMemberships,
+    users: ports.users,
     standings: adapters.contestEntryStandings,
     closedYears: ports.leagueChampionshipYears,
     cups: ports.cups,
-    squadOwnerInvitations: adapters.squadOwnerInvitations,
+    contestDeletes: ports.contestDeletes,
+    squadOwnerInvitations: ports.squadOwnerInvitations,
     logger: app.log,
   });
   const squadOwnerInvitationService = new SquadOwnerInvitationService({ now: now,
-    squadOwnerInvitations: adapters.squadOwnerInvitations,
-    leagueMemberships: adapters.leagueMemberships,
-    squads: adapters.squads,
-    squadMemberships: adapters.squadMemberships,
-    users: adapters.users,
-    leagues: adapters.leagues,
+    squadOwnerInvitations: ports.squadOwnerInvitations,
+    leagueMemberships: ports.leagueMemberships,
+    squads: ports.squads,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
+    leagues: ports.leagues,
     email,
     domainEvents,
     appBaseUrl,
   });
   const contestExpansionService = new ContestExpansionService({
     contests: adapters.contests,
-    leagues: adapters.leagues,
-    expansions: adapters.contestExpansions,
+    leagues: ports.leagues,
+    expansions: ports.contestExpansions,
+    entries: adapters.contestEntries,
     planEntitlements,
     entryWindow: contestService,
     readConfig: () => appSettings.get(BILLING_SETTINGS),
-    expanded: createContestExpandedNotices(adapters, { email, appBaseUrl, logger: app.log }),
+    expanded: createContestExpandedNotices(ports, { email, appBaseUrl, logger: app.log }),
     logger: app.log,
   });
 
@@ -730,7 +735,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes, { unitOfWork: routeUnitOfWork, actors: adapters.users });
+  app.register(unitOfWorkRoutes, { unitOfWork: routeUnitOfWork, actors: ports.users });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
@@ -1092,11 +1097,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueEventEmailSettingsService,
     leagueFeatureSwitchService,
     leagueSetupGuideService,
-    leagues: adapters.leagues,
-    leagueMemberships: adapters.leagueMemberships,
-    squads: adapters.squads,
-    squadMemberships: adapters.squadMemberships,
-    users: adapters.users,
+    leagues: ports.leagues,
+    leagueMemberships: ports.leagueMemberships,
+    squads: ports.squads,
+    squadMemberships: ports.squadMemberships,
+    users: ports.users,
   });
   app.register(plansModule, {
     prefix: '/api/v1/plans',
@@ -1107,19 +1112,19 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     prefix: '/api/v1/leagues/:id/billing',
     contestExpansionService,
     paymentHistoryService,
-    leagueMemberships: adapters.leagueMemberships,
+    leagueMemberships: ports.leagueMemberships,
   });
   app.register(squadsModule, {
     prefix: '/api/v1/leagues/:id/squads',
     squadService,
     squadOwnerInvitationService,
-    leagues: adapters.leagues,
-    leagueMemberships: adapters.leagueMemberships,
-    squads: adapters.squads,
-    squadMemberships: adapters.squadMemberships,
-    squadOwnerInvitations: adapters.squadOwnerInvitations,
+    leagues: ports.leagues,
+    leagueMemberships: ports.leagueMemberships,
+    squads: ports.squads,
+    squadMemberships: ports.squadMemberships,
+    squadOwnerInvitations: ports.squadOwnerInvitations,
   });
-  app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: adapters.users });
+  app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: ports.users });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
   // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
   const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
@@ -1137,8 +1142,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     planEntitlements,
     contestService,
     contestManagementService,
-    leagues: adapters.leagues,
-    leagueMemberships: adapters.leagueMemberships,
+    leagues: ports.leagues,
+    leagueMemberships: ports.leagueMemberships,
   });
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
@@ -1146,29 +1151,29 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     createContestMenu: new CreateContestMenuReader({
       sports: adapters.sports,
       sportLeagues: adapters.sportLeagues,
-      favorites: adapters.leagueFavoriteSportLeagues,
+      favorites: ports.leagueFavoriteSportLeagues,
       openYears: contestManagementService,
     }),
-    leagueMemberships: adapters.leagueMemberships,
+    leagueMemberships: ports.leagueMemberships,
   });
   app.register(contestsByIdModule, {
     prefix: '/api/v1/contests',
     contestService,
     contests: adapters.contests,
-    leagues: adapters.leagues,
-    leagueMemberships: adapters.leagueMemberships,
+    leagues: ports.leagues,
+    leagueMemberships: ports.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: adapters.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,
     closedYears: ports.leagueChampionshipYears,
     championshipService,
     championshipCalendarService,
-    leagueMemberships: adapters.leagueMemberships,
+    leagueMemberships: ports.leagueMemberships,
   });
-  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: adapters.leagueMemberships });
+  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: ports.leagueMemberships });
   // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
   // league save clears it, since it lists only switched-on leagues.
   const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
@@ -1225,7 +1230,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(platformLockProfilesModule, { prefix: '/api/v1/lock-profiles', platformLockProfiles: profiles.platformLockProfiles });
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: adapters.leagues }) });
+  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: ports.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<EventPageView[]>(publicReadTtlMs), pages: new ReadCache<EventPageReadView>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
@@ -1268,7 +1273,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
-    customers: new CustomerService({ now: now, reader: adapters.customers, logger: app.log }),
+    customers: new CustomerService({ now: now, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: adapters.contests, users: ports.users, logger: app.log }),
   });
   app.register(clientLogsModule, { prefix: '/api/v1/client-logs', clientLogService: new ClientLogService({ logger: app.log, now: now }) });
   app.register(providerWebhooksModule, {
@@ -1304,10 +1309,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     predictionService,
     squaresService,
     contests: adapters.contests,
-    leagues: adapters.leagues,
-    leagueMemberships: adapters.leagueMemberships,
+    leagues: ports.leagues,
+    leagueMemberships: ports.leagueMemberships,
   });
-  app.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', selectionService, predictionService, leagueMemberships: adapters.leagueMemberships });
+  app.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', selectionService, predictionService, leagueMemberships: ports.leagueMemberships });
 
 
   return {

@@ -5,9 +5,9 @@ import {
 } from '../../../packages/shared/domain';
 import type {
   LeagueMembershipRepository,
-  SquadDetails,
   SquadMembershipRepository,
   SquadRepository,
+  SquadWithSeats,
 } from '../../../packages/shared/db';
 import { SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
@@ -20,11 +20,12 @@ import {
   fakeUserRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
-import { LeagueRole, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
+import { LeagueRole, type LeagueMembership, type Squad, type SquadMembership, type User } from '../../../packages/shared/domain';
 import { commissionerActor, ownerActor } from '../../support/squad-actors';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { SquadStatus } from '@poolmaster/shared/domain';
+import { NO_CONTESTS_ENTERED } from '../../support/contest-deletes';
 import { NO_SAVED_HISTORY } from '../../support/open-championship-years';
 
 /**
@@ -45,14 +46,9 @@ function buildUser(overrides: Partial<User> & { id: string }): User {
   };
 }
 
-/** A squad as `findDetailsById` returns it: the row with its owners (#1165). */
-function squadDetails(
-  squad: Squad,
-  members: Array<{ membership: SquadMembership; user: User }> = [],
-  leagueRole: LeagueRole | null = LeagueRole.MEMBER,
-  leagueMembershipStatus: LeagueMembershipStatus | null = leagueRole === null ? null : LeagueMembershipStatus.ACTIVE,
-): SquadDetails {
-  return { ...squad, members: members.map((member) => ({ ...member, leagueRole, leagueMembershipStatus })) };
+/** A squad as `findWithSeatsById` returns it: the row with its seats (#1165). */
+function withSeats(squad: Squad, seats: SquadMembership[] = []): SquadWithSeats {
+  return { ...squad, seats };
 }
 
 function createLeagueMembershipRepo(
@@ -90,10 +86,12 @@ describe('SquadService', () => {
   };
 
   const userFindById = jest.fn();
-  const userRepo = fakeUserRepo({ findById: userFindById });
+  const userFindByIds = jest.fn();
+  const userRepo = fakeUserRepo({ findById: userFindById, findByIds: userFindByIds });
 
   beforeEach(() => {
     jest.resetAllMocks();
+    userFindByIds.mockResolvedValue([]);
   });
 
   it('creates a squad with a default name and creator membership', async () => {
@@ -108,7 +106,7 @@ describe('SquadService', () => {
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
       }),
-      findDetailsById: jest.fn().mockResolvedValue(squadDetails({
+      findWithSeatsById: jest.fn().mockResolvedValue(withSeats({
         id: 'squad-1',
         leagueId: 'league-1',
         createdBy: 'user-1',
@@ -118,17 +116,14 @@ describe('SquadService', () => {
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
       }, [{
-        membership: {
-          id: 'squad-membership-1',
-          squadId: 'squad-1',
-          leagueId: 'league-1',
-          userId: 'user-1',
-          status: SquadMembershipStatus.ACTIVE,
-          joinedAt: new Date('2026-04-07T00:00:00Z'),
-          createdAt: new Date('2026-04-07T00:00:00Z'),
-          updatedAt: new Date('2026-04-07T00:00:00Z'),
-        },
-        user: buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }),
+        id: 'squad-membership-1',
+        squadId: 'squad-1',
+        leagueId: 'league-1',
+        userId: 'user-1',
+        status: SquadMembershipStatus.ACTIVE,
+        joinedAt: new Date('2026-04-07T00:00:00Z'),
+        createdAt: new Date('2026-04-07T00:00:00Z'),
+        updatedAt: new Date('2026-04-07T00:00:00Z'),
       }])),
     });
     const squadMembershipRepo = createSquadMembershipRepo({
@@ -148,8 +143,9 @@ describe('SquadService', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
+    userFindByIds.mockResolvedValue([buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' })]);
 
-    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -168,7 +164,7 @@ describe('SquadService', () => {
   });
 
   it('rejects creating a second active squad in the same league', async () => {
-    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -197,7 +193,7 @@ describe('SquadService', () => {
 
   it('lists a league\'s squads with no viewer fields on them', async () => {
     const squadRepo = createSquadRepo({
-      findDetailsByLeague: jest.fn().mockResolvedValue([squadDetails({
+      findAllWithSeatsOfLeague: jest.fn().mockResolvedValue([withSeats({
         id: 'squad-1',
         leagueId: 'league-1',
         createdBy: 'user-2',
@@ -207,25 +203,23 @@ describe('SquadService', () => {
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
       }, [{
-        membership: {
-          id: 'membership-2',
-          squadId: 'squad-1',
-          leagueId: 'league-1',
-          userId: 'user-2',
-          status: SquadMembershipStatus.ACTIVE,
-          joinedAt: new Date('2026-04-07T00:00:00Z'),
-          createdAt: new Date('2026-04-07T00:00:00Z'),
-          updatedAt: new Date('2026-04-07T00:00:00Z'),
-        },
-        user: buildUser({ id: 'user-2', firstName: 'Fran', lastName: 'Lane' }),
+        id: 'membership-2',
+        squadId: 'squad-1',
+        leagueId: 'league-1',
+        userId: 'user-2',
+        status: SquadMembershipStatus.ACTIVE,
+        joinedAt: new Date('2026-04-07T00:00:00Z'),
+        createdAt: new Date('2026-04-07T00:00:00Z'),
+        updatedAt: new Date('2026-04-07T00:00:00Z'),
       }])]),
     });
+    userFindByIds.mockResolvedValue([buildUser({ id: 'user-2', firstName: 'Fran', lastName: 'Lane' })]);
     const squadMembershipRepo = createSquadMembershipRepo();
     const leagueMembershipRepo = createLeagueMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
 
-    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -246,21 +240,18 @@ describe('SquadService', () => {
     expect(result[0]).not.toHaveProperty('isRootAdmin');
   });
 
-  // #1165 — the team list and a team page each read their squads with owners in one
-  // repository call, rather than the squad, its memberships and every league user per team.
+  // #1165, #3997 — the team list and a team page read their squads with their seats, the owners'
+  // accounts and the owners' league roles, each once, rather than once per team.
   describe('reading squads with their owners', () => {
-    const owner = (squadId: string, userId: string, status: SquadMembershipStatus = SquadMembershipStatus.ACTIVE) => ({
-      membership: {
-        id: `membership-${userId}`,
-        squadId,
-        leagueId: 'league-1',
-        userId,
-        status,
-        joinedAt: new Date('2026-04-07T00:00:00Z'),
-        createdAt: new Date('2026-04-07T00:00:00Z'),
-        updatedAt: new Date('2026-04-07T00:00:00Z'),
-      },
-      user: buildUser({ id: userId, firstName: 'Owner', lastName: userId }),
+    const seat = (squadId: string, userId: string, status: SquadMembershipStatus = SquadMembershipStatus.ACTIVE): SquadMembership => ({
+      id: `membership-${userId}`,
+      squadId,
+      leagueId: 'league-1',
+      userId,
+      status,
+      joinedAt: new Date('2026-04-07T00:00:00Z'),
+      createdAt: new Date('2026-04-07T00:00:00Z'),
+      updatedAt: new Date('2026-04-07T00:00:00Z'),
     });
     const squadRow = (id: string, leagueId = 'league-1'): Squad => ({
       id,
@@ -272,47 +263,58 @@ describe('SquadService', () => {
       createdAt: new Date('2026-04-07T00:00:00Z'),
       updatedAt: new Date('2026-04-07T00:00:00Z'),
     });
+    const inLeague = (userId: string, role: LeagueRole, status: LeagueMembershipStatus = LeagueMembershipStatus.ACTIVE) =>
+      ({ ...baseMembership, id: `league-membership-${userId}`, userId, role, status });
 
-    function buildService(squadRepo: SquadRepository, squadMembershipRepo = createSquadMembershipRepo()) {
-      return new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    /** A service over the league's squads, the accounts seated on them and their memberships of the league. */
+    function reading(squads: SquadWithSeats[], leagueMemberships: LeagueMembership[] = []) {
+      const squadRepo = createSquadRepo({
+        findAllWithSeatsOfLeague: jest.fn().mockResolvedValue(squads),
+        findAllOfLeague: jest.fn().mockResolvedValue(squads),
+        findWithSeatsById: jest.fn().mockResolvedValue(squads[0] ?? null),
+      });
+      const squadMembershipRepo = createSquadMembershipRepo();
+      const leagueMembershipRepo = createLeagueMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
+        findByLeagueAndUsers: jest.fn().mockResolvedValue(leagueMemberships),
+      });
+      userFindByIds.mockImplementation(async (ids: readonly string[]) => ids.map((id) => buildUser({ id, firstName: 'Owner', lastName: id })));
+      const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
-        leagueMemberships: createLeagueMembershipRepo({
-          findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
-        }),
+        leagueMemberships: leagueMembershipRepo,
         users: userRepo,
         standings: fakeContestEntryStandingRepo(),
         squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
       });
+      return { service, squadRepo, squadMembershipRepo, leagueMembershipRepo };
     }
 
     it('names every squad of the league by id and name, an inactive one too, without reading any owner', async () => {
-      const squadRepo = createSquadRepo({
-        findAllOfLeague: jest.fn().mockResolvedValue([squadRow('squad-1'), { ...squadRow('squad-2'), status: SquadStatus.INACTIVE }]),
-        findDetailsByLeague: jest.fn(),
-      });
+      const { service, squadRepo } = reading([withSeats(squadRow('squad-1')), withSeats({ ...squadRow('squad-2'), status: SquadStatus.INACTIVE })]);
 
-      await expect(buildService(squadRepo).listSquadNames('league-1')).resolves.toEqual([
+      await expect(service.listSquadNames('league-1')).resolves.toEqual([
         { id: 'squad-1', name: 'Team squad-1' },
         { id: 'squad-2', name: 'Team squad-2' },
       ]);
-      expect(squadRepo.findDetailsByLeague).not.toHaveBeenCalled();
+      expect(squadRepo.findAllWithSeatsOfLeague).not.toHaveBeenCalled();
+      expect(userFindByIds).not.toHaveBeenCalled();
     });
 
-    it('lists every team with its owners from one repository read, however many teams there are', async () => {
-      const squadRepo = createSquadRepo({
-        findDetailsByLeague: jest.fn().mockResolvedValue([
-          squadDetails(squadRow('squad-1'), [owner('squad-1', 'user-1'), owner('squad-1', 'user-2', SquadMembershipStatus.INACTIVE)]),
-          squadDetails(squadRow('squad-2'), [owner('squad-2', 'user-3')]),
-          squadDetails(squadRow('squad-3')),
-        ]),
-      });
-      const squadMembershipRepo = createSquadMembershipRepo();
+    it('lists every team with its owners from one read of the teams, one of the accounts and one of the league roles, however many teams there are', async () => {
+      const { service, squadRepo, squadMembershipRepo, leagueMembershipRepo } = reading([
+        withSeats(squadRow('squad-1'), [seat('squad-1', 'user-1'), seat('squad-1', 'user-2', SquadMembershipStatus.INACTIVE)]),
+        withSeats(squadRow('squad-2'), [seat('squad-2', 'user-3')]),
+        withSeats(squadRow('squad-3')),
+      ]);
 
-      const result = await buildService(squadRepo, squadMembershipRepo).listSquads('league-1', 'user-1');
+      const result = await service.listSquads('league-1', 'user-1');
 
-      expect(squadRepo.findDetailsByLeague).toHaveBeenCalledTimes(1);
-      expect(squadRepo.findDetailsByLeague).toHaveBeenCalledWith('league-1');
+      expect(squadRepo.findAllWithSeatsOfLeague).toHaveBeenCalledTimes(1);
+      expect(squadRepo.findAllWithSeatsOfLeague).toHaveBeenCalledWith('league-1');
+      expect(userFindByIds.mock.calls).toEqual([[['user-1', 'user-2', 'user-3']]]);
+      expect(leagueMembershipRepo.findByLeagueAndUsers).toHaveBeenCalledTimes(1);
+      expect(leagueMembershipRepo.findByLeagueAndUsers).toHaveBeenCalledWith('league-1', ['user-1', 'user-2', 'user-3']);
       expect(squadRepo.findById).not.toHaveBeenCalled();
       expect(squadMembershipRepo.findBySquad).not.toHaveBeenCalled();
       expect(userRepo.findActiveByLeague).not.toHaveBeenCalled();
@@ -325,15 +327,12 @@ describe('SquadService', () => {
     });
 
     it('carries each owner\'s league role onto the team, null for an owner with no membership in the league (#1202)', async () => {
-      const squadRepo = createSquadRepo({
-        findDetailsByLeague: jest.fn().mockResolvedValue([
-          squadDetails(squadRow('squad-1'), [owner('squad-1', 'user-1')], LeagueRole.COMMISSIONER),
-          squadDetails(squadRow('squad-2'), [owner('squad-2', 'user-2')], LeagueRole.MEMBER),
-          squadDetails(squadRow('squad-3'), [owner('squad-3', 'user-3')], null),
-        ]),
-      });
+      const { service } = reading(
+        [withSeats(squadRow('squad-1'), [seat('squad-1', 'user-1')]), withSeats(squadRow('squad-2'), [seat('squad-2', 'user-2')]), withSeats(squadRow('squad-3'), [seat('squad-3', 'user-3')])],
+        [inLeague('user-2', LeagueRole.MEMBER), inLeague('user-1', LeagueRole.COMMISSIONER)],
+      );
 
-      const result = await buildService(squadRepo, createSquadMembershipRepo()).listSquads('league-1', 'user-1');
+      const result = await service.listSquads('league-1', 'user-1');
 
       expect(result.map((squad) => squad.members.map((member) => [member.userId, member.leagueRole]))).toEqual([
         [['user-1', LeagueRole.COMMISSIONER]],
@@ -343,16 +342,12 @@ describe('SquadService', () => {
     });
 
     it('says which role change each owner\'s league seat takes: promote an active member, demote an active commissioner, neither for a seat that left or is missing (#3134)', async () => {
-      const squadRepo = createSquadRepo({
-        findDetailsByLeague: jest.fn().mockResolvedValue([
-          squadDetails(squadRow('squad-1'), [owner('squad-1', 'user-1')], LeagueRole.COMMISSIONER),
-          squadDetails(squadRow('squad-2'), [owner('squad-2', 'user-2')], LeagueRole.MEMBER),
-          squadDetails(squadRow('squad-3'), [owner('squad-3', 'user-3')], LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE),
-          squadDetails(squadRow('squad-4'), [owner('squad-4', 'user-4')], null),
-        ]),
-      });
+      const { service } = reading(
+        ['1', '2', '3', '4'].map((n) => withSeats(squadRow(`squad-${n}`), [seat(`squad-${n}`, `user-${n}`)])),
+        [inLeague('user-1', LeagueRole.COMMISSIONER), inLeague('user-2', LeagueRole.MEMBER), inLeague('user-3', LeagueRole.MEMBER, LeagueMembershipStatus.INACTIVE)],
+      );
 
-      const result = await buildService(squadRepo, createSquadMembershipRepo()).listSquads('league-1', 'user-1');
+      const result = await service.listSquads('league-1', 'user-1');
 
       expect(result.map((squad) => squad.members.map((member) => [member.userId, member.canPromote, member.canDemote]))).toEqual([
         [['user-1', false, true]],
@@ -362,34 +357,35 @@ describe('SquadService', () => {
       ]);
     });
 
-    it('returns one team with its owners from a single read', async () => {
-      const squadRepo = createSquadRepo({
-        findDetailsById: jest.fn().mockResolvedValue(squadDetails(squadRow('squad-2'), [owner('squad-2', 'user-3')])),
-      });
+    it('returns one team with its owners from a single read of the team', async () => {
+      const { service, squadRepo } = reading([withSeats(squadRow('squad-2'), [seat('squad-2', 'user-3')])]);
 
-      const result = await buildService(squadRepo).getSquad('league-1', 'squad-2', 'user-1');
+      const result = await service.getSquad('league-1', 'squad-2', 'user-1');
 
-      expect(squadRepo.findDetailsById).toHaveBeenCalledTimes(1);
+      expect(squadRepo.findWithSeatsById).toHaveBeenCalledTimes(1);
       expect(squadRepo.findById).not.toHaveBeenCalled();
       expect(userRepo.findActiveByLeague).not.toHaveBeenCalled();
       expect(result.id).toBe('squad-2');
       expect(result.members.map((member) => member.user.id)).toEqual(['user-3']);
     });
 
-    it('answers not found for a team that belongs to another league', async () => {
-      const squadRepo = createSquadRepo({
-        findDetailsById: jest.fn().mockResolvedValue(squadDetails(squadRow('squad-9', 'league-2'))),
-      });
+    it('fails, naming the seat and the account, when a seat\'s account is not there', async () => {
+      const { service } = reading([withSeats(squadRow('squad-2'), [seat('squad-2', 'user-3')])]);
+      userFindByIds.mockResolvedValue([]);
 
-      await expect(buildService(squadRepo).getSquad('league-1', 'squad-9', 'user-1'))
-        .rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
+      await expect(service.getSquad('league-1', 'squad-2', 'user-1')).rejects.toThrow('Squad membership membership-user-3 names user user-3, who is not there.');
+    });
+
+    it('answers not found for a team that belongs to another league', async () => {
+      const { service } = reading([withSeats(squadRow('squad-9', 'league-2'))]);
+
+      await expect(service.getSquad('league-1', 'squad-9', 'user-1')).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
     });
 
     it('answers not found for a team that does not exist', async () => {
-      const squadRepo = createSquadRepo({ findDetailsById: jest.fn().mockResolvedValue(null) });
+      const { service } = reading([]);
 
-      await expect(buildService(squadRepo).getSquad('league-1', 'missing', 'user-1'))
-        .rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
+      await expect(service.getSquad('league-1', 'missing', 'user-1')).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
     });
   });
 
@@ -447,7 +443,7 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -542,7 +538,7 @@ describe('SquadService', () => {
         squadRepo,
         squadMembershipRepo,
         leagueMembershipRepo,
-        service: new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+        service: new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
           squads: squadRepo,
           squadMemberships: squadMembershipRepo,
           leagueMemberships: leagueMembershipRepo,
@@ -619,7 +615,7 @@ describe('SquadService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       }),
-      findDetailsById: jest.fn().mockResolvedValue(squadDetails({
+      findWithSeatsById: jest.fn().mockResolvedValue(withSeats({
         id: 'squad-1',
         leagueId: 'league-1',
         createdBy: 'user-2',
@@ -638,7 +634,7 @@ describe('SquadService', () => {
       }),
     });
 
-    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -682,7 +678,7 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -705,7 +701,7 @@ describe('SquadService', () => {
         .mockResolvedValueOnce(buildSquadRow({ name: "Derek Dorazio 2" }));
       const squadRepo = createSquadRepo({
         create,
-        findDetailsById: jest.fn().mockResolvedValue(squadDetails(buildSquadRow({ name: "Derek Dorazio 2" }))),
+        findWithSeatsById: jest.fn().mockResolvedValue(withSeats(buildSquadRow({ name: "Derek Dorazio 2" }))),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
@@ -726,7 +722,7 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -752,7 +748,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -771,7 +767,7 @@ describe('SquadService', () => {
       const squadRepo = createSquadRepo({
         findById: jest.fn().mockResolvedValue(buildSquadRow()),
         editDetails: jest.fn().mockResolvedValue(buildSquadRow()),
-        findDetailsById: jest.fn().mockResolvedValue(squadDetails(buildSquadRow())),
+        findWithSeatsById: jest.fn().mockResolvedValue(withSeats(buildSquadRow())),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findBySquad: jest.fn().mockResolvedValue([]),
@@ -780,7 +776,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -815,7 +811,7 @@ describe('SquadService', () => {
     const squadRepo = createSquadRepo({
       findById: findByIdMock,
       inactivateIfOwnerless: jest.fn().mockResolvedValue(true),
-      findDetailsById: jest.fn().mockResolvedValue(squadDetails({
+      findWithSeatsById: jest.fn().mockResolvedValue(withSeats({
         id: 'squad-1',
         leagueId: 'league-1',
         createdBy: 'user-1',
@@ -897,7 +893,7 @@ describe('SquadService', () => {
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
     });
-    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, contestDeletes: NO_CONTESTS_ENTERED, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,

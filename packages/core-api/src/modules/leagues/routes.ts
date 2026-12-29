@@ -48,11 +48,11 @@ export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedMod
   leagueFeatureSwitchService: LeagueFeatureSwitchService;
   leagueSetupGuideService: LeagueSetupGuideService;
   /** The league a route's path names: its access scope and the inactive-league refusal read it. */
-  leagues: LeagueRepository;
+  leagues: Pick<LeagueRepository, 'findById'>;
   /** The squad reads the league handlers answer with. */
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  users: UserRepository;
+  squads: Pick<SquadRepository, 'countActiveByLeague'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>;
+  users: Pick<UserRepository, 'findById'>;
 }
 
 export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptions): void {

@@ -4373,6 +4373,78 @@
       "key": "isChampionshipYearFrozen",
       "now": 0,
       "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CustomerReader",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PrismaCustomerReader",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "readLeagueFacts",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CustomerLeagueCommissioner",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CustomerLeagueRecord",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PaymentPayer",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "deleteLeagueCascade",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "deleteSquadCascade",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "deleteUserCascade",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lockEnteredContests",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDetailsById",
+      "now": 0,
+      "reason": "retired by #3997"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDetailsByLeague",
+      "now": 0,
+      "reason": "retired by #3997"
     }
   ]
 }

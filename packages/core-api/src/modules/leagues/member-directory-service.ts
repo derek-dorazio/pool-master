@@ -13,8 +13,8 @@ import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
  */
 export class MemberDirectoryService {
   constructor(
-    private readonly memberships: LeagueMembershipRepository,
-    private readonly users: UserRepository,
+    private readonly memberships: Pick<LeagueMembershipRepository, 'findByLeague'>,
+    private readonly users: Pick<UserRepository, 'findActiveByLeague'>,
   ) {}
 
   /**

@@ -22,17 +22,17 @@ export function appClientOver(prisma: PrismaClient): AppDatabase {
  * Every repository over `prisma`, built by the composition root's `buildAdapters` (#3307), with the
  * owners' named readers and writers beside them as the root hands them out (`modulePorts`), for a
  * shared test support file that holds its own client: the season suite's, the functional suite's
- * or an integration helper's. A league membership read here is never kept. The repositories refuse
+ * or an integration helper's. The repositories refuse
  * a write outside a unit of work, as the app's do: a support file that writes through them opens
  * one with `seedUnit`.
  */
 export function adaptersOver(prisma: PrismaClient) {
-  return modulePorts(buildAdapters(appClientOver(prisma), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }), ownersOver(prisma));
+  return modulePorts(buildAdapters(appClientOver(prisma)), ownersOver(prisma));
 }
 
-/** Each kind of data that has its one owner (#3975), over `prisma`, built by the composition root's `buildOwners`. */
+/** Each kind of data that has its one owner (#3975), over `prisma`, built by the composition root's `buildOwners`; a league membership read here is never kept. */
 export function ownersOver(prisma: PrismaClient): Owners {
-  return buildOwners(appClientOver(prisma));
+  return buildOwners(appClientOver(prisma), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
 }
 
 /**

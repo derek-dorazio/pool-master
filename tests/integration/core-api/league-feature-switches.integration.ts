@@ -7,20 +7,8 @@
 import { randomUUID } from 'crypto';
 import { LeagueFeatureSwitch, PlanFeature } from '@poolmaster/shared/domain';
 import { LeagueResponseSchema } from '@poolmaster/shared/dto';
-import {
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getAppPrisma, getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  type TestUserResult,
-  asWriteRoute,
-  integrationAdapters,
-  eachCallAsWriteRoute,
-} from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult, asWriteRoute, integrationAdapters, eachCallAsWriteRoute } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
-import { PrismaLeagueFeatureSwitchRepository } from '../../../packages/core-api/src/adapters';
 
 // No mocks.
 
@@ -89,7 +77,7 @@ describe('PrismaLeagueFeatureSwitchRepository.save', () => {
   it('[leaves-others] writes both switches on the one league and its guide step time once (updateLeague, updateLeaguesWhere), a later save keeping the first time and another league untouched', async () => {
     const prisma = getPrisma();
     const [{ league }, other] = await Promise.all([seedLeagueWithTeams(0), seedLeagueWithTeams(0)]);
-    const repo = eachCallAsWriteRoute(new PrismaLeagueFeatureSwitchRepository(getAppPrisma()), ['save']);
+    const repo = eachCallAsWriteRoute(integrationAdapters().leagueFeatureSwitches, ['save']);
     const first = new Date('2026-06-01T00:00:00Z');
 
     await repo.save(league.id, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF }, first);

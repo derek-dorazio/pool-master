@@ -15,7 +15,7 @@ import { isActiveLeague } from '@poolmaster/shared/domain';
 
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
-  favorites: LeagueFavoriteSportLeagueRepository;
+  favorites: Pick<LeagueFavoriteSportLeagueRepository, 'findByLeague' | 'saveEventEmailSettings'>;
   sportLeagues: Pick<SportLeagueRepository, 'findExistingIds'>;
   logger?: FastifyBaseLogger;
 }
@@ -30,7 +30,7 @@ export class LeagueEventEmailSettingsService {
    * which gives the favorites with the leagues it uses).
    */
   async favoritesOf(leagueId: string): Promise<string[]> {
-    return (await this.deps.favorites.findByLeague(leagueId)).map((favorite) => favorite.sportLeagueId);
+    return this.deps.favorites.findByLeague(leagueId);
   }
 
   /** Replaces the league's favorite sport leagues and delivery. Each id must be a sport league; repeats count once. */

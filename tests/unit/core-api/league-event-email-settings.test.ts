@@ -3,7 +3,7 @@
  * which sport leagues it favors, and one email per event or a weekly digest, against the
  * in-memory league world and a stand-in favorites store.
  */
-import { LeagueStatus, EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventEmailDelivery } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
@@ -19,7 +19,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const world = inMemoryLeagueWorld();
     const saved = new Map<string, string[]>();
     const favorites: LeagueFavoriteSportLeagueRepository = {
-      findByLeague: async (leagueId) => (saved.get(leagueId) ?? []).map((sportLeagueId) => ({ sportLeagueId, sport: Sport.GOLF })),
+      findByLeague: async (leagueId) => saved.get(leagueId) ?? [],
       findByLeagues: async () => new Map(),
       saveEventEmailSettings: async (leagueId, settings) => {
         saved.set(leagueId, [...settings.favoriteSportLeagueIds]);

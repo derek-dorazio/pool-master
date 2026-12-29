@@ -21,8 +21,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
     contests: { findWithDrawById: async (id) => (id === contest.id ? contest : null) },
     leagues: { findById: async (id) => (id === league.id ? league : null) },
     expansions: {
-      findState: async () => ({ expandedTo, entryCount: 20, paidCents: 0 }),
-      findHighestBands: async () => new Map(),
+      findState: async () => ({ expandedTo, paidCents: 0 }),
       expand: async (write): Promise<ContestExpansionWriteResult> => {
         if (options.leagueDeletedFirst) return { status: 'leagueGone' };
         if (options.leagueInactivatedFirst && !write.whileLeagueStatusIn.includes(LeagueStatus.INACTIVE)) return { status: 'leagueNotIn', leagueStatus: LeagueStatus.INACTIVE };
@@ -34,6 +33,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
         return { status: 'expanded', expandedTo };
       },
     },
+    entries: { countByContests: async (contestIds) => new Map(contestIds.map((contestId) => [contestId, 20])) },
     planEntitlements: planEntitlementsOver({ findById: async (id) => (id === league.id ? league : null) }),
     entryWindow: { areEntriesOpen: async () => options.entriesOpen ?? true },
     readConfig: () => options.config ?? BILLING_SETTINGS.defaults({}),

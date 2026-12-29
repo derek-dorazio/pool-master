@@ -41,7 +41,7 @@ export interface ContestManagementPorts {
   readonly contestConfigTemplates: ContestConfigTemplateRepository;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contests: ContestRepository;
-  readonly leagues: LeagueRepository;
+  readonly leagues: Pick<LeagueRepository, 'findById'>;
   /** Which championship years a league has closed (#3971): the Plan page counts the others. */
   readonly closedYears: ClosedYearReader;
   readonly playerTierSets: PlayerTierSetRepository;

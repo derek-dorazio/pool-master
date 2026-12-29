@@ -4,9 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ChampionshipCounting, PointsProfileKind } from '@poolmaster/shared/domain';
-import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { rowLocksOver } from '../../support/lock-code';
+import { asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { ALL_CONTESTS_PROFILE, CLOSED_ON_DEFAULTS, CUP_CONTESTS_PROFILE, emptyYearRecord, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../../support/points-profiles';
 
 beforeAll(() => setupIntegrationTests());
@@ -108,7 +106,7 @@ describe('points profiles (#2035)', () => {
 
   it('makes a league\'s own custom points with the league row naming it', async () => {
     const league = await seedLeague();
-    const leagues = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const leagues = integrationAdapters().leagues;
     const pointsProfiles = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
 
     const saved = await asWriteRoute(async () => leagues.replaceCupSettings(league.id, {

@@ -40,7 +40,7 @@ export interface EmailPorts {
   readonly emailMessages: EmailMessageRepository;
   readonly emailOptOuts: EmailOptOutRepository;
   readonly emailSuppressions: EmailSuppressionRepository;
-  readonly users: UserRepository;
+  readonly users: Pick<UserRepository, 'findById'>;
 }
 
 export function createEmailOutbox(options: {

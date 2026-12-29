@@ -131,17 +131,17 @@ const DEFAULT_INVITER_NAME = 'League commissioner';
 export interface InvitationServiceDeps {
   now: Clock;
   invitations: LeagueInvitationRepository;
-  memberships: LeagueMembershipRepository;
-  leagues: LeagueRepository;
+  memberships: Pick<LeagueMembershipRepository, 'lockLeague' | 'findByLeagueAndUser' | 'create' | 'rejoinAsMember'>;
+  leagues: Pick<LeagueRepository, 'findById'>;
   /** A joiner's team and seat, written with their membership and the invitation's use (#2405). */
-  squads: SquadRepository;
-  users: UserRepository;
+  squads: Pick<SquadRepository, 'findById' | 'create' | 'editDetails' | 'activate'>;
+  users: Pick<UserRepository, 'findById' | 'findActiveByLeague'>;
   /** The league's open contests, listed in the welcome email. */
   contests: Pick<ContestRepository, 'findOpenByLeague'>;
   /** A join's follow-ups (#3446): its commissioners' at-once email, written with the membership that joins. */
   domainEvents: Pick<DomainEvents, 'collectEach'>;
   /** The joiner's seat on their team, and that team's name for the welcome email. */
-  squadMemberships: SquadMembershipRepository;
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'findByLeagueAndUserWithSquadName' | 'create' | 'reactivate' | 'reseat'>;
   email: EmailService;
   logger?: FastifyBaseLogger;
   appBaseUrl?: string;

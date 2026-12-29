@@ -19,6 +19,7 @@ import type {
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
 import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import type { LeagueDelete } from './league-delete';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
@@ -80,14 +81,15 @@ export interface LeagueServiceDeps {
   now: Clock;
   /** The task's league membership cache, which a league delete forgets. */
   membershipCache: LeagueMembershipCache;
-  leagues: LeagueRepository;
-  memberships: LeagueMembershipRepository;
+  leagues: Pick<LeagueRepository, 'findById' | 'findByCode' | 'findByUser' | 'create' | 'replaceDetails' | 'replaceCupSettings' | 'inactivate' | 'activate'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByUser' | 'countActiveByLeagues' | 'findByLeagueAndUser' | 'create'>;
   /** A new league's first team and its owner's seat, written with the league and its commissioner (#2405). */
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  users: UserRepository;
+  squads: Pick<SquadRepository, 'findById' | 'create' | 'activate'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat'>;
+  users: Pick<UserRepository, 'findById'>;
   pointsProfiles: Pick<PointsProfileRepository, 'isPickableByLeague' | 'deleteUnlessUsed' | 'findOrCreateForLeague'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
+  leagueDelete: Pick<LeagueDelete, 'deleteInactive'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -503,7 +505,7 @@ export class LeagueService {
     // Nothing read while the delete runs is kept, and this task forgets the league's members (#1438).
     // The delete reads the status again behind the league's row lock (#3024): an activation that
     // committed since the read above leaves the league standing.
-    const deleted = await this.deps.membershipCache.writing(() => this.deps.leagues.deleteLeagueCascade(leagueId));
+    const deleted = await this.deps.membershipCache.writing(() => this.deps.leagueDelete.deleteInactive(leagueId));
     if (!deleted) {
       // Activated meanwhile, or deleted by another request that held the row first: 404 for that.
       await this.lostMove(leagueId, 'league.delete.requiresInactive', new LeagueOperationError(

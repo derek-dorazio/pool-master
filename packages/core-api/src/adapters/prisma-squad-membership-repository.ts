@@ -4,7 +4,7 @@ import type { SquadMembership, SquadMembershipStatusMove } from '@poolmaster/sha
 import { SQUAD_MEMBERSHIP_INITIAL_STATUS, SquadMembershipStatus as SharedSquadMembershipStatus } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /**
@@ -17,7 +17,7 @@ const SQUAD_MEMBERSHIP_UNIQUE_KEYS: readonly UniqueIndexKey[] = [
 ];
 
 export class PrismaSquadMembershipRepository implements SquadMembershipRepository {
-  constructor(private readonly prisma: RepositoryClient | RepositoryTransactionClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'squads'>, private readonly locks: RowLocks) {}
 
   async findBySquad(squadId: string): Promise<SquadMembership[]> {
     const rows = await this.prisma.squadMembership.findMany({
@@ -61,6 +61,10 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
       include: { squad: { select: { name: true } } },
     });
     return row ? { ...mapToSquadMembership(row), squadName: row.squad.name } : null;
+  }
+
+  async countOfUser(userId: string): Promise<number> {
+    return this.prisma.squadMembership.count({ where: { userId } });
   }
 
   async findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]> {

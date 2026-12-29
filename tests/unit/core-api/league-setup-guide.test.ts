@@ -13,14 +13,13 @@ const NEW_LEAGUE: LeagueSetupFacts = {
   hasMemberBeyondFirst: false,
   hasEmailInvitation: false,
   hasJoinLink: false,
-  hasContest: false,
   hasFavorite: false,
   championshipsChosenAt: null,
   settingsReviewedAt: null,
   dismissedAt: null,
 };
 
-function setup(initial: Partial<LeagueSetupFacts> | null = {}) {
+function setup(initial: Partial<LeagueSetupFacts> | null = {}, { hasContest = false }: { hasContest?: boolean } = {}) {
   const rows = new Map<string, LeagueSetupFacts>();
   if (initial) rows.set('league-1', { ...NEW_LEAGUE, ...initial });
   const guides: LeagueSetupGuideRepository = {
@@ -35,7 +34,7 @@ function setup(initial: Partial<LeagueSetupFacts> | null = {}) {
     },
   };
   let clock = new Date('2026-12-07T03:00:00Z');
-  const service = new LeagueSetupGuideService({ guides, now: () => clock });
+  const service = new LeagueSetupGuideService({ guides, contests: { hasAnyInLeague: async () => hasContest }, now: () => clock });
   return { rows, service, tick: (at: string) => { clock = new Date(at); } };
 }
 
@@ -75,7 +74,7 @@ describe('LeagueSetupGuideService', () => {
   });
 
   it('marks the contest step done by any contest in the league, a Set up draft included', async () => {
-    const guide = await setup({ hasContest: true }).service.read('league-1');
+    const guide = await setup({}, { hasContest: true }).service.read('league-1');
     expect(guide.steps[4]).toEqual({ step: LeagueSetupStep.CREATE_CONTEST, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP });
   });
 
@@ -89,7 +88,7 @@ describe('LeagueSetupGuideService', () => {
   });
 
   it('stops showing the guide once every step is done', async () => {
-    const guide = await setup({ hasJoinLink: true, hasContest: true, hasFavorite: true, championshipsChosenAt: new Date(), settingsReviewedAt: new Date() }).service.read('league-1');
+    const guide = await setup({ hasJoinLink: true, hasFavorite: true, championshipsChosenAt: new Date(), settingsReviewedAt: new Date() }, { hasContest: true }).service.read('league-1');
     expect(guide.isShown).toBe(false);
     expect(guide.steps.every((step) => step.isDone)).toBe(true);
   });

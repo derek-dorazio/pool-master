@@ -271,11 +271,11 @@ export interface ContestServiceDeps {
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
-  memberships: LeagueMembershipRepository;
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  leagues: LeagueRepository;
-  users: UserRepository;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
+  squads: Pick<SquadRepository, 'findById'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
+  leagues: Pick<LeagueRepository, 'findById'>;
+  users: Pick<UserRepository, 'findByIds'>;
   sportEvents: SportEventRepository;
   eventField: LeaderboardFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
