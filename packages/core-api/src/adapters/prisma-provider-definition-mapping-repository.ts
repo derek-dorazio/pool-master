@@ -7,7 +7,7 @@ import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
 import type { ConferenceCodeRows, LeaguePositionCode, LeagueSlotValue, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionValues, RosterPositionCode, SeedGroupValueRow, SlotPlacement } from '@poolmaster/shared/db';
 import { PositionProviderCodeMeaning, ProviderSyncKind, SlotProviderMatchType, type ProviderCode, type ProviderPlace, type ProviderSeasonType, type SlotNamePattern } from '@poolmaster/shared/domain';
 import { PLACE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
-import { ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
+import { NAMES_POSITION_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -88,7 +88,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
 
   async namesPosition(sportLeagueId: string, providerLeagueId: string): Promise<boolean> {
     const row = await this.prisma.sportLeaguePositionProviderMapping.findFirst({
-      where: { sportLeagueId, sportLeagueProviderMapping: { providerLeagueId }, meaning: PositionProviderCodeMeaning.NAMES_POSITION },
+      where: { sportLeagueId, sportLeagueProviderMapping: { providerLeagueId }, ...NAMES_POSITION_WHERE },
       select: { id: true },
     });
     return row !== null;
@@ -102,7 +102,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
   async findLeaguesNamingPositions(sportLeagueProviderMappingIds: readonly string[]): Promise<Set<string>> {
     if (sportLeagueProviderMappingIds.length === 0) return new Set();
     const rows = await this.prisma.sportLeaguePositionProviderMapping.findMany({
-      where: { sportLeagueProviderMappingId: { in: [...sportLeagueProviderMappingIds] } },
+      where: { sportLeagueProviderMappingId: { in: [...sportLeagueProviderMappingIds] }, ...NAMES_POSITION_WHERE },
       select: { sportLeagueId: true },
       distinct: ['sportLeagueId'],
     });

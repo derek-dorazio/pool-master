@@ -12,12 +12,11 @@
  */
 import type { Prisma } from '@prisma/client';
 import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_BAND_MS, hasSeasonSlotEnded, isSeasonSlotDue, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** Any client that reads Season slots, the sport catalog owner's included. */
-interface SlotReads {
-  sportLeagueSeasonCompetitionSlot: Pick<RepositoryClient['sportLeagueSeasonCompetitionSlot'], 'findMany'>;
-}
+type SlotReads = Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'> | Pick<ClientFor<'sportCatalog'>, 'sportLeagueSeasonCompetitionSlot'>;
 
 /**
  * The day-only synced slots within the band around `now` whose day has begun in their sport league's
