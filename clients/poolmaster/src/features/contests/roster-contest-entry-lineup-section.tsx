@@ -27,7 +27,6 @@ export function RosterContestEntryLineupSection({
   isBudget,
   isBusy,
   isEditable,
-  isMyEntry,
   isPreview = false,
   lineupSummary,
   noun,
@@ -35,7 +34,6 @@ export function RosterContestEntryLineupSection({
   onPick,
   pickError,
   pickedAtById,
-  picksHidden,
   selectionGroups,
   sport,
 }: {
@@ -48,7 +46,6 @@ export function RosterContestEntryLineupSection({
   isBudget: boolean;
   isBusy: boolean;
   isEditable: boolean;
-  isMyEntry: boolean;
   /** A setup's preview (#1612): nothing is saved, so the tiers count what is picked. */
   isPreview?: boolean;
   lineupSummary: NonNullable<SelectionStateResponse['lineupSummary']> | null;
@@ -61,7 +58,6 @@ export function RosterContestEntryLineupSection({
   pickError: string | null;
   /** When each picked participant was picked, so a full tier's swap drops the newest. */
   pickedAtById: ReadonlyMap<string, string>;
-  picksHidden: boolean;
   selectionGroups: SelectionGroup[];
   sport: Sport | null;
 }) {
@@ -84,14 +80,8 @@ export function RosterContestEntryLineupSection({
         <DrawLineup noun={noun} selectionState={drawState} />
       ) : (
         <div className="space-y-5">
-          {picksHidden ? (
-            <Notice data-testid="contest-entry-picks-hidden">
-              {displayString('page.contests.rosterPicksHidden')}
-            </Notice>
-          ) : null}
           {isBudget ? selectionGroups.map((group) => (isEditable ? (
             <BudgetLineupBuilder
-              canSelect={isMyEntry}
               sport={sport}
               group={group}
               isBusy={isBusy}
@@ -117,8 +107,7 @@ export function RosterContestEntryLineupSection({
 
             return (
               <EditableSelectionGroup
-                canSelect={isMyEntry}
-                sport={sport}
+                  sport={sport}
                 group={group}
                 isBusy={isBusy}
                 isExpanded={isExpanded}

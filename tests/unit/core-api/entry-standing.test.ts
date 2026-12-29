@@ -146,6 +146,31 @@ describe('what an opened row refuses', () => {
   });
 });
 
+describe('when an entry is read again', () => {
+  const settled = slotNamed('week-1', { status: SeasonSlotStatus.COMPLETED, gamesSettled: true });
+  const live = slotNamed('week-2', { status: SeasonSlotStatus.IN_PROGRESS });
+  const week = (id: string): PickEmLeaderboardEntryWeekDto => ({
+    contestSeasonSlotId: `slot-${id}`, sportEventId: `event-${id}`, submitted: true, points: 2, position: 1, tied: false, displayPosition: '1', weeklyWinner: false, correctPickCount: 2, missedPicks: [],
+  });
+  const { boards } = keptBoards({ PICK_EM: {
+    board: buildPickEmLeaderboard({ entries: [{ ...SECOND, totalPoints: 4, weeks: [week('week-1'), week('week-2')], currentWeekPicks: [] }] }),
+    detail: new Map([['slot-week-2', { games: new Map(), picksByEntry: new Map(), tiebreakerRevealed: false }]]),
+  } });
+
+  it('is half a minute on in a week still being played, and never on a timer in one that has settled', async () => {
+    const contest = contestOf(ContestType.PICK_EM, [settled, live]);
+
+    expect(await open(contest, { boards }, { slot: 1 })).toMatchObject({ answeredAt: NOW.toISOString(), checkAgainAt: new Date(NOW.getTime() + 30_000).toISOString() });
+    expect(await open(contest, { boards })).toMatchObject({ answeredAt: NOW.toISOString(), checkAgainAt: null });
+  });
+
+  it('is never once the contest is final', async () => {
+    const contest = contestOf(ContestType.PICK_EM, [settled], { status: ContestStatus.COMPLETED });
+
+    expect((await open(contest, { standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding() }) })).checkAgainAt).toBeNull();
+  });
+});
+
 describe('a lineup', () => {
   const golf = slotNamed('open');
   const next = slotNamed('masters');
@@ -170,10 +195,11 @@ describe('a lineup', () => {
     });
 
     expect(asked).toHaveLength(1);
+    expect(detail.checkAgainAt).not.toBeNull();
     expect(detail).toMatchObject({
       name: 'Hill Runners 1', squad: { name: 'Hill Runners' }, ...PLACE, totalText: '-9', slotResult: { displayPosition: '1', totalText: '-9' },
       picks: {
-        lineupValue: 'TIER', spend: null,
+        lineupValue: 'TIER', spend: null, roundNumbers: [1, 3], upsetBonus: false,
         picks: [{
           participantName: 'Name of scottie', totalText: '-9', tierNumber: 3, price: null, eventDisplayPosition: 'T4', standingStatus: 'ACTIVE',
           golf: { unplayedRoundNumbers: [3], rounds: [{ roundNumber: 1, scoreText: '67' }] },
@@ -225,7 +251,7 @@ describe('a lineup', () => {
       tiers: { pickValuesOfRows: async () => ({ byRowId: new Map([['scottie', { tierNumber: 1, price: 900 }], ['rory', { tierNumber: 1, price: 700 }]]), salaryCap: 5000 }) },
     });
 
-    expect(detail).toMatchObject({ ...PLACE, totalText: '-8', slotResult: { displayPosition: '1', totalText: '-8' }, picks: { lineupValue: 'PRICE', spend: { spent: 1600, salaryCap: 5000 } } });
+    expect(detail).toMatchObject({ ...PLACE, totalText: '-8', slotResult: { displayPosition: '1', totalText: '-8' }, picks: { lineupValue: 'PRICE', spend: { spent: 1600, salaryCap: 5000 }, roundNumbers: [1], upsetBonus: false } });
     if (detail.picks.kind !== LeaderboardKind.ROSTER) throw new Error('expected a lineup');
     // The saved values are shown, never the golfer's own standing (-3).
     expect(detail.picks.picks.map((pick) => [pick.participantName, pick.totalText, pick.isDropped, pick.eventDisplayPosition, pick.golf?.rounds.map((round) => round.scoreText)])).toEqual([
@@ -243,6 +269,8 @@ describe('a lineup', () => {
       }),
     });
 
+    // The event has settled, so its results are not read again though the contest is live.
+    expect(detail.checkAgainAt).toBeNull();
     expect([detail.totalText, detail.slotResult]).toEqual(['-9', { displayPosition: '1', totalText: '-8' }]);
   });
 

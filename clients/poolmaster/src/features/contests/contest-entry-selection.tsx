@@ -61,7 +61,6 @@ function getParticipantMetaSummary(participant: SelectionParticipant, sport: Spo
 }
 
 export function SelectionParticipantCard({
-  canSelect,
   group,
   isBusy,
   noun,
@@ -69,7 +68,6 @@ export function SelectionParticipantCard({
   participant,
   sport,
 }: {
-  canSelect: boolean;
   group: SelectionGroup;
   isBusy: boolean;
   /** What the event's sport calls a participant: "golfer", "horse". */
@@ -89,7 +87,6 @@ export function SelectionParticipantCard({
   // which the server allows, and otherwise the entry would be stuck holding them.
   const isDisabled =
     isBusy ||
-    !canSelect ||
     (!participant.isAvailable && !isSelected);
 
   let actionLabel = displayString('page.contests.tierSelectParticipant', { participant: noun.one });
@@ -192,7 +189,6 @@ function SelectedParticipantChips({ group }: { group: SelectionGroup }) {
 }
 
 export function EditableSelectionGroup({
-  canSelect,
   group,
   isBusy,
   isExpanded,
@@ -203,7 +199,6 @@ export function EditableSelectionGroup({
   setToggleRef,
   sport,
 }: {
-  canSelect: boolean;
   group: SelectionGroup;
   isBusy: boolean;
   isExpanded: boolean;
@@ -255,7 +250,6 @@ export function EditableSelectionGroup({
         <div className="space-y-3 p-4">
           {group.participants.map((participant) => (
             <SelectionParticipantCard
-              canSelect={canSelect}
               group={group}
               isBusy={isBusy}
               key={participant.sportEventParticipantId}

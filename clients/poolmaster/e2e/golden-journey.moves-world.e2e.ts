@@ -694,6 +694,13 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
     for (const pick of picks) {
       await expect(page.getByTestId(`contest-leaderboard-pick-${state.entryId}-${pick.pickId}`)).toBeVisible();
     }
+
+    // The entry's own page (#4105) shows the same picks to anyone in the league, and where it stands.
+    await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}/entries/${state.entryId}`);
+    await expect(page.getByTestId('entry-result-place')).toHaveText(/^T?\d/);
+    for (const pick of picks) {
+      await expect(page.getByTestId(`contest-leaderboard-pick-${state.entryId}-${pick.pickId}`)).toBeVisible();
+    }
   });
 
   await test.step('the new league and both new users are visible to the root admin', async () => {
@@ -937,6 +944,14 @@ test('act 6: completing the event settles the contest and freezes its standing a
     expect(read.entry.displayPosition).not.toBeNull();
     expectCountingPicksExplainTheTotal(read);
     return read;
+  });
+
+  await test.step('a pasted link to the settled entry opens its own page, with its place and its picks', async () => {
+    const sharedTab = await page.context().newPage();
+    await sharedTab.goto(`/league/${run.leagueCode}/contests/${state.contestId}/entries/${state.entryId}`);
+    await expect(sharedTab.getByTestId('entry-result-place')).toHaveText(/^T?\d/);
+    await expect(sharedTab.getByTestId('entry-standing-lineup').locator(`[data-testid^="contest-leaderboard-pick-${state.entryId}-"]`).first()).toBeVisible();
+    await sharedTab.close();
   });
 
   await test.step('the settled contest counts in its tour\'s cup: the Points race lists it as final, and the member\'s squad has points', async () => {

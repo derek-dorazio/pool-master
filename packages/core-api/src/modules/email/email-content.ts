@@ -40,15 +40,10 @@ export function buildContestUrl(appBaseUrl: string, leagueCode: string, contestI
 }
 
 /**
- * The contest's page opened at one entry (#1762): its row opened on the leaderboard, its bracket
- * in its dialog, its boxes marked on a squares board. For an email line that names one of the
- * reader's entries. Before the event starts the page opens only the viewer's own entries.
+ * One entry's own page, the one link to an entry in every state (#4105): its pick screen while its
+ * owner can still change its picks, else how its picks are doing. A squares entry's lands on its
+ * boxes on the contest's board. The page decides, so an email never asks whether the entry is done.
  */
-export function buildContestEntryUrl(appBaseUrl: string, leagueCode: string, contestId: string, entryId: string): string {
-  return `${buildContestUrl(appBaseUrl, leagueCode, contestId)}?entry=${encodeURIComponent(entryId)}`;
-}
-
-/** One entry's pick screen, where its owner changes it while picks are open. */
 export function buildEntryUrl(appBaseUrl: string, leagueCode: string, contestId: string, entryId: string): string {
   return `${buildContestUrl(appBaseUrl, leagueCode, contestId)}/entries/${encodeURIComponent(entryId)}`;
 }

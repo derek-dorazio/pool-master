@@ -81,7 +81,6 @@ export function BudgetSpendBar({ noun, summary }: { noun: SportNoun; summary: Bu
 }
 
 function BudgetParticipantRow({
-  canSelect,
   isBusy,
   isRosterFull,
   noun,
@@ -89,7 +88,6 @@ function BudgetParticipantRow({
   participant,
   sport,
 }: {
-  canSelect: boolean;
   isBusy: boolean;
   isRosterFull: boolean;
   noun: SportNoun;
@@ -101,7 +99,6 @@ function BudgetParticipantRow({
   const hasPrice = participant.price !== undefined && participant.price !== null;
   // A held participant stays tappable even after withdrawing: tapping again removes them.
   const isDisabled = isBusy
-    || !canSelect
     || (!isSelected && (!participant.isAvailable || !hasPrice || isRosterFull));
 
   let actionLabel = displayString('page.contests.budgetAddParticipant', { participant: noun.one });
@@ -139,7 +136,6 @@ function BudgetParticipantRow({
  * field as one price list, dearest first, that a name search narrows.
  */
 export function BudgetLineupBuilder({
-  canSelect,
   group,
   isBusy,
   noun,
@@ -147,7 +143,6 @@ export function BudgetLineupBuilder({
   sport,
   summary,
 }: {
-  canSelect: boolean;
   group: SelectionGroup;
   isBusy: boolean;
   /** What the event's sport calls a participant: "golfer", "horse". */
@@ -178,7 +173,7 @@ export function BudgetLineupBuilder({
               <Button
                 aria-label={displayString('page.contests.budgetRemoveName', { name: participant.participantName })}
                 data-testid={`contest-entry-selected-${participant.sportEventParticipantId}`}
-                disabled={isBusy || !canSelect}
+                disabled={isBusy}
                 key={participant.sportEventParticipantId}
                 onClick={() => onParticipantSelect(participant)}
                 size="sm"
@@ -206,7 +201,6 @@ export function BudgetLineupBuilder({
       <div className="space-y-3">
         {listed.map((participant) => (
           <BudgetParticipantRow
-            canSelect={canSelect}
             isBusy={isBusy}
             isRosterFull={isRosterFull}
             key={participant.sportEventParticipantId}

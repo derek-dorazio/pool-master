@@ -1,0 +1,363 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContestDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
+import { bindApiMocks } from '@/test/msw-api';
+import { ContestEntryPage } from './contest-entry-page';
+import { bracketContestFixture, bracketEntryFixture, bracketLeagueContextFixture, bracketStandingFixture } from './test/bracket-fixtures';
+import { pickEmContestFixture, pickEmEntryFixture, pickEmWeekFixture } from './test/pick-em-fixtures';
+import { pickEmPicks, rosterPicks, standingPick, standingWith, survivorPicks } from './test/entry-standing-fixtures';
+import { squaresContestFixture } from './test/squares-fixtures';
+
+// #4105: an entry has one page. While the API says its viewer can change the shown slot's picks it
+// is the pick screen; otherwise it is how the entry is doing there, from the one read of an entry.
+
+const mocks = vi.hoisted(() => ({
+  getContest: vi.fn(),
+  getContestEntry: vi.fn(),
+  getContestEntryStanding: vi.fn(),
+  getContestStatus: vi.fn(),
+  getGamePicks: vi.fn(),
+  getLeague: vi.fn(),
+  getSelectionState: vi.fn(),
+}));
+
+bindApiMocks(mocks);
+
+vi.mock('@/features/auth/auth-context', () => ({
+  useAuth: () => ({ isAuthenticated: true, isLoading: false, isRootAdmin: false, user: { id: 'user-1', isRootAdmin: false }, clearSession: vi.fn() }),
+}));
+
+function ContestDestination() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="contest-destination">{`${pathname}${search}`}</div>;
+}
+
+const REVEALED = { status: 'IN_PROGRESS' as const, startDate: '2026-01-10T18:00:00.000Z' };
+const event = (sportEventId: string, overrides: Partial<ContestDto['sportEvents'][number]> = {}): ContestDto['sportEvents'][number] => ({
+  sportEventId, name: sportEventId, weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', ...overrides,
+});
+
+/** entry-2, another member's, closed on its one slot unless `overrides` say otherwise. */
+function entryDetail(overrides: Partial<ContestEntryDetailDto> = {}): ContestEntryDetailDto {
+  const { entry } = bracketEntryFixture('entry-2');
+  return { ...entry, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }], ...overrides };
+}
+
+function renderEntry({ contest, entry = entryDetail(), standing }: { contest: ContestDto; entry?: ContestEntryDetailDto; standing?: ContestEntryStandingDetailDto }) {
+  mocks.getContest.mockResolvedValue({ data: { contest } });
+  mocks.getContestEntry.mockResolvedValue({ data: { contestId: 'contest-1', entry } });
+  if (standing) mocks.getContestEntryStanding.mockResolvedValue({ data: standing });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })}>
+      <MemoryRouter initialEntries={[`/league/BIGDAWGS/contests/contest-1/entries/${entry.id}`]}>
+        <Routes>
+          <Route element={<ContestEntryPage />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
+          <Route element={<ContestDestination />} path="/league/:leagueCode/contests/:contestId" />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const refusal = (code: string, status: number) => ({ error: { error: { code, message: 'Refused.' } }, status });
+
+beforeEach(() => {
+  mocks.getLeague.mockResolvedValue({ data: bracketLeagueContextFixture() });
+  // Nothing about the contest changes while a test watches it.
+  mocks.getContestStatus.mockResolvedValue(refusal('INTERNAL', 500));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  for (const mock of Object.values(mocks)) mock.mockReset();
+});
+
+describe('An entry\'s page once its picks have closed', () => {
+  const liveBracket = () => bracketContestFixture({ status: 'ACTIVE', sportEvents: [event('event-1', REVEALED)] });
+
+  it('shows whose bracket it is, where it stands and every pick read-only, from the one standing read and no pick sheet', async () => {
+    renderEntry({ contest: liveBracket(), standing: bracketStandingFixture() });
+
+    expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('1st');
+    expect(screen.getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
+    expect(screen.getByTestId('entry-result-team')).toHaveTextContent('Derek’s Great Golf Guys');
+    expect(screen.getByTestId('entry-result-total')).toHaveTextContent('12');
+    expect(screen.getByTestId('entry-result-max')).toHaveTextContent('20');
+    expect(screen.getByTestId('entry-result-champion')).toHaveTextContent('Duke');
+    expect(within(screen.getByTestId('bracket-board')).queryByRole('button', { pressed: false })).not.toBeInTheDocument();
+    // Radix tabs switch on the press, as a tap does.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'National Championship' }));
+    expect(screen.getByTestId('bracket-champion')).toHaveTextContent('Duke');
+    expect(screen.getByTestId('bracket-champion')).not.toHaveTextContent('Your champion');
+    expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
+    expect(screen.queryByText('Yours')).not.toBeInTheDocument();
+    expect(mocks.getContestEntryStanding.mock.calls.map(([call]) => call as unknown)).toEqual([
+      expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' }, query: { contestSeasonSlotId: 'contest-slot-event-1' } }),
+    ]);
+    expect(mocks.getGamePicks).not.toHaveBeenCalled();
+  });
+
+  it('marks the viewer\'s own bracket as theirs, a shared place with a T, and a champion who is out as wrong', async () => {
+    const standing = bracketStandingFixture({ id: 'entry-1', position: 2, tied: true });
+    if (standing.standing.kind !== 'BRACKET' || standing.standing.champion === null) throw new Error('expected a bracket with a champion');
+    renderEntry({
+      contest: liveBracket(),
+      entry: entryDetail({ id: 'entry-1', name: 'Derek’s Bracket' }),
+      standing: { ...standing, standing: { ...standing.standing, champion: { ...standing.standing.champion, outcome: 'BUSTED' } } },
+    });
+
+    expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('T2');
+    expect(screen.getByText('Yours')).toBeInTheDocument();
+    expect(screen.getByTestId('entry-result-champion')).toHaveAttribute('data-mark', 'wrong');
+  });
+
+  it('shows a dash for a place, points and champion the entry does not have yet', async () => {
+    renderEntry({
+      contest: liveBracket(),
+      standing: bracketStandingFixture({ position: null, displayPosition: null, totalText: null, standing: { kind: 'BRACKET', maxPossiblePoints: 0, champion: null } }),
+    });
+
+    expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('—');
+    expect(screen.getByTestId('entry-result-total')).toHaveTextContent('—');
+    expect(screen.queryByTestId('entry-result-champion')).not.toBeInTheDocument();
+  });
+
+  it('shows a lineup\'s picks with their scores, what a dropped pick means and what the lineup cost', async () => {
+    renderEntry({
+      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'BUDGET_PICK', contestFormat: 'ROSTER', sportEvents: [event('event-1', { ...REVEALED, participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' })] }),
+      standing: standingWith(rosterPicks({
+        spend: { spent: 48500, salaryCap: 50000 },
+        picks: [standingPick({ tierNumber: null, price: 9500 }), standingPick({ pickId: 'pick-2', participantName: 'Rory McIlroy', isDropped: true })],
+      }), { totalText: '-12' }),
+    });
+
+    expect(await screen.findByTestId('entry-standing-lineup')).toHaveTextContent('Scottie Scheffler');
+    expect(screen.getByTestId('entry-result-total')).toHaveTextContent('-12');
+    expect(screen.getByTestId('entry-standing-spend')).toHaveTextContent('Spent $48,500 of $50,000');
+    expect(screen.getByTestId('contest-leaderboard-dropped-note')).toBeInTheDocument();
+  });
+
+  it.each([['Player', true], ['Team', false]])('heads the picks %s when picksPlayers is %s, in the one sport whose competitors are teams', async (heading, picksPlayers) => {
+    renderEntry({
+      contest: bracketContestFixture({ picksPlayers, sport: 'BASKETBALL', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1', REVEALED)] }),
+      standing: standingWith(rosterPicks()),
+    });
+
+    expect(await screen.findByTestId('contest-leaderboard-column-headers')).toHaveTextContent(`Pos${heading}Tot`);
+  });
+
+  it('says an entry never submitted has no results, with nothing to try again', async () => {
+    mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 404));
+    renderEntry({ contest: liveBracket() });
+
+    expect(await screen.findByTestId('entry-result-not-submitted')).toHaveTextContent('This entry was not submitted, so it has no results.');
+    expect(screen.queryByRole('button', { name: /again/i })).not.toBeInTheDocument();
+  });
+
+  it('says picks are not revealed yet, with the way back and no retry, when the standing is refused before then', async () => {
+    mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_LEADERBOARD_PICKS_HIDDEN', 400));
+    renderEntry({ contest: liveBracket() });
+
+    const hidden = await screen.findByTestId('entry-result-error');
+    expect(hidden).toHaveTextContent('Scores appear once picks are revealed.');
+    expect(within(hidden).getByRole('link', { name: 'Back to the leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
+    expect(within(hidden).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('reads the standing again from Try again when its read failed', async () => {
+    mocks.getContestEntryStanding.mockResolvedValueOnce(refusal('INTERNAL', 500));
+    renderEntry({ contest: liveBracket() });
+
+    const failed = await screen.findByTestId('entry-result-error');
+    mocks.getContestEntryStanding.mockResolvedValue({ data: bracketStandingFixture() });
+    fireEvent.click(within(failed).getByRole('button'));
+
+    expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('1st');
+  });
+
+  it('offers the way back and no retry for an entry the contest does not have', async () => {
+    renderEntry({ contest: liveBracket() });
+    mocks.getContestEntry.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 404));
+
+    const missing = await screen.findByTestId('contest-entry-error');
+    expect(within(missing).getByRole('link', { name: 'Back to the leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
+    expect(within(missing).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says the contest cannot be found when its read says so', async () => {
+    renderEntry({ contest: liveBracket() });
+    mocks.getContest.mockResolvedValue(refusal('CONTEST_NOT_FOUND', 404));
+
+    expect(await screen.findByTestId('contest-page-not-found')).toBeInTheDocument();
+  });
+
+  it('opens a squares entry on the contest\'s own board, asking for no entry\'s standing', async () => {
+    renderEntry({ contest: squaresContestFixture({ status: 'ACTIVE' }), entry: entryDetail({ id: 'entry-7' }) });
+
+    expect(await screen.findByTestId('contest-destination')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
+    expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
+  });
+});
+
+describe('An entry\'s page before its picks are revealed', () => {
+  const closedLineup = (overrides: Partial<ContestDto> = {}) => bracketContestFixture({ sport: 'GOLF', status: 'OPEN', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1')], ...overrides });
+
+  it('shows another member\'s entry as its name and team alone, and asks for no picks', async () => {
+    renderEntry({ contest: closedLineup() });
+
+    expect(await screen.findByTestId('entry-result-hidden')).toHaveTextContent('This entry\'s picks stay hidden until the event starts.');
+    expect(screen.getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
+    expect(screen.getByTestId('entry-result-team')).toHaveTextContent('Derek’s Great Golf Guys');
+    expect(screen.queryByTestId('entry-result-picks')).not.toBeInTheDocument();
+    for (const read of [mocks.getContestEntryStanding, mocks.getSelectionState, mocks.getGamePicks]) expect(read).not.toHaveBeenCalled();
+  });
+
+  it('shows the viewer their own closed lineup from the entry\'s read, there being no standing yet', async () => {
+    renderEntry({
+      contest: closedLineup(),
+      entry: entryDetail({
+        id: 'entry-1',
+        lineupValue: 'TIER',
+        participants: [{ pickId: 'pick-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Scottie Scheffler', tierNumber: 1, price: null } as ContestEntryDetailDto['participants'][number]],
+      }),
+    });
+
+    expect(await screen.findByTestId('contest-entry-pick-entry-1-participant-1')).toHaveTextContent('Scottie Scheffler');
+    expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
+  });
+
+  it('tells the viewer their own closed bracket shows once picks are revealed', async () => {
+    renderEntry({ contest: closedLineup({ contestType: 'BRACKET', contestFormat: 'PREDICTION' }), entry: entryDetail({ id: 'entry-1' }) });
+
+    expect(await screen.findByTestId('entry-result-hidden')).toHaveTextContent('Scores appear once picks are revealed.');
+  });
+});
+
+describe('A weekly entry\'s page', () => {
+  const weeks = { sportEvents: [event('week-1', { ...REVEALED, name: 'Week 1' }), event('week-2', { name: 'Week 2' })], status: 'ACTIVE' as const };
+  const weeklyEntry = (overrides: Partial<ContestEntryDetailDto> = {}) => ({
+    ...pickEmEntryFixture('entry-1').entry,
+    slots: [
+      { contestSeasonSlotId: 'contest-slot-week-1', status: 'SUBMITTED' as const, canEdit: false },
+      { contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT' as const, canEdit: true },
+    ],
+    shownSlotId: 'contest-slot-week-2',
+    ...overrides,
+  });
+
+  it('opens on the week the API names as the pick screen, and turns to a played week as its result, reading that week only then', async () => {
+    mocks.getGamePicks.mockResolvedValue({ data: pickEmWeekFixture() });
+    renderEntry({ contest: pickEmContestFixture(weeks), entry: weeklyEntry(), standing: standingWith(pickEmPicks({ tiebreakerValue: 45 }), { slotResult: { displayPosition: 'T1', totalText: '1' } }) });
+
+    await screen.findByTestId('pick-em-entry-page');
+    expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('pick-em-week-switcher'), { target: { value: 'contest-slot-week-1' } });
+
+    const picks = await screen.findByTestId('entry-standing-pick-em');
+    expect(screen.queryByTestId('pick-em-entry-page')).not.toBeInTheDocument();
+    expect(within(picks).getByTestId('entry-standing-game-week2-game-1-pick-entry-2')).toHaveAttribute('data-outcome', 'CORRECT');
+    expect(within(picks).getByTestId('entry-standing-game-week2-game-2-pick-entry-2')).toHaveAttribute('data-outcome', 'BUSTED');
+    expect(screen.getByTestId('entry-result-right')).toHaveTextContent('1');
+    expect(screen.getByTestId('entry-result-slot-item')).toHaveTextContent('Week 1T1 · 1');
+    expect(screen.getByTestId('entry-standing-tiebreaker')).toHaveTextContent('45');
+    expect(screen.getByTestId('pick-em-week-switcher')).toHaveValue('contest-slot-week-1');
+    expect(mocks.getGamePicks).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a confidence week\'s picks each with its value under it', async () => {
+    const week = pickEmPicks();
+    renderEntry({
+      contest: pickEmContestFixture(weeks),
+      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
+      standing: standingWith({ ...week, picks: week.picks.map((pick, index) => ({ ...pick, confidence: 16 - index })) }),
+    });
+
+    expect(await screen.findByTestId('entry-standing-game-week2-game-1')).toHaveTextContent('16');
+    expect(screen.getByText('Confidence 16')).toBeInTheDocument();
+  });
+
+  it('says a week closed before the entry submitted it scores nothing', async () => {
+    renderEntry({
+      contest: pickEmContestFixture(weeks),
+      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1', slots: [{ contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT', canEdit: false }] }),
+      standing: standingWith(pickEmPicks({ picks: [] })),
+    });
+
+    expect(await screen.findByTestId('entry-result-missed-week')).toHaveTextContent('Not submitted before entries closed · scores nothing');
+    expect(screen.queryByTestId('entry-result-picks')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a lost life', survivorPicks(), true, 'KC at BUF', '✗ Lost 20–\u206024 · Life lost', 'In'],
+    ['the week it went out', survivorPicks({ outcome: 'ELIMINATED' }), false, 'KC at BUF', '✗ Lost 20–\u206024 · Out', 'Out'],
+    ['a week it missed', survivorPicks({ outcome: 'ELIMINATED', pick: null }), false, 'No pick', '✗ No pick · Out', 'Out'],
+  ])('shows a survivor entry %s: its game, how it went, and whether it is still in', async (_name, picks, alive, game, result, status) => {
+    renderEntry({
+      contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
+      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
+      standing: standingWith(picks, { totalText: '0', standing: { kind: 'SURVIVOR', alive } }),
+    });
+
+    expect(await screen.findByTestId('entry-standing-survivor')).toHaveTextContent(`${game}${result}`);
+    expect(screen.getByTestId('entry-result-status')).toHaveTextContent(new RegExp(`^${status}$`));
+  });
+
+  it('shows the viewer their own survivor week to come, with no pick in it', async () => {
+    renderEntry({
+      contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
+      entry: weeklyEntry({ slots: [{ contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT', canEdit: false }] }),
+      standing: standingWith(survivorPicks({ outcome: null, pick: null })),
+    });
+
+    expect(await screen.findByTestId('entry-standing-no-picks')).toHaveTextContent('No pick');
+  });
+
+  it('turns a two-event lineup to the event already played, leaving out one still to start', async () => {
+    const events = [event('race-1', { ...REVEALED, name: 'Race 1' }), event('race-2', { ...REVEALED, name: 'Race 2' }), event('race-3', { name: 'Race 3' })];
+    renderEntry({
+      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: events }),
+      entry: entryDetail({ slots: [{ contestSeasonSlotId: 'contest-slot-race-1', status: 'SUBMITTED', canEdit: false }], shownSlotId: 'contest-slot-race-2' }),
+      standing: standingWith(rosterPicks()),
+    });
+
+    const switcher = await screen.findByTestId('entry-result-event-switcher');
+    expect(within(switcher).getAllByRole('option')).toHaveLength(2);
+    fireEvent.change(switcher, { target: { value: 'race-1' } });
+
+    await waitFor(() => expect(mocks.getContestEntryStanding).toHaveBeenLastCalledWith(expect.objectContaining({ query: { contestSeasonSlotId: 'contest-slot-race-1' } })));
+  });
+});
+
+describe('How often an entry\'s page reads', () => {
+  const contest = (status: 'ACTIVE' | 'COMPLETED') => bracketContestFixture({ status, sportEvents: [event('event-1', REVEALED)] });
+
+  it('reads a settled entry once and its standing once, and nothing more however long the page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderEntry({ contest: contest('COMPLETED'), standing: bracketStandingFixture({ checkAgainAt: null }) });
+    await screen.findByTestId('entry-result-place');
+
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+
+    expect(mocks.getContestEntry).toHaveBeenCalledTimes(1);
+    expect(mocks.getContestEntryStanding).toHaveBeenCalledTimes(1);
+    expect(mocks.getContest).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a live entry\'s standing again when the API says to, counted from its answer, and the contest once it has settled', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderEntry({ contest: contest('ACTIVE'), standing: bracketStandingFixture() });
+    await screen.findByTestId('entry-result-place');
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(mocks.getContestEntryStanding).toHaveBeenCalledTimes(1);
+
+    mocks.getContestEntryStanding.mockResolvedValue({ data: bracketStandingFixture({ position: 3, checkAgainAt: null }) });
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+
+    await waitFor(() => expect(screen.getByTestId('entry-result-place')).toHaveTextContent('3rd'));
+    expect(mocks.getContest).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(mocks.getContestEntryStanding).toHaveBeenCalledTimes(2);
+  });
+});

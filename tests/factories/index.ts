@@ -373,6 +373,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> =
     squad: { id: 'squad-1', name: 'The Squad' },
     name: 'Entry 1',
     slots: [],
+    shownSlotId: null,
     tiebreakerValue: null,
     picksCount: 0,
     participants: [],

@@ -79,6 +79,16 @@ describe('toContestListResponse', () => {
     expect(response.contests.map((contest) => [contest.id, contest.membersPick])).toEqual([['draw', false], ['tiered', true]]);
   });
 
+  it('says whether each contest picks players: a Clutch Card does, a tiered contest picks the event\'s own competitors (#4105)', () => {
+    const response = toContestListResponse(
+      [buildContest({ id: 'card', contestType: ContestType.CLUTCH_CARD, sportEventIds: ['event-1'] }), buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })],
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), times: new Map(), canEnter: new Map(), entriesOpen: new Set() },
+      new Map([['event-1', masters]]),
+    );
+
+    expect(response.contests.map((contest) => [contest.id, contest.picksPlayers])).toEqual([['card', true], ['tiered', false]]);
+  });
+
   it('carries each event\'s scheduled end, and null for an event with none, so a contest\'s schedule needs no event read (#1198)', () => {
     const response = toContestListResponse(
       [buildContest({ id: 'majors', sportEventIds: ['event-1', 'event-2'] })],
@@ -471,9 +481,9 @@ describe('contest entry mappers', () => {
       .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
   });
 
-  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, and each slot\'s status and whether its picks can still change', () => {
+  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, each slot\'s status and whether its picks can still change, and the slot its page opens on', () => {
     const editable = row.slots[1].contestSeasonSlotId;
-    const dto = toContestEntryDetail(row, noPicks, new Set([editable]));
+    const dto = toContestEntryDetail(row, noPicks, { editableSlotIds: new Set([editable]), shownSlotId: editable });
 
     expect(dto).toMatchObject(toContestEntrySummary(row));
     expect(dto.participants).toEqual([]);
@@ -481,6 +491,7 @@ describe('contest entry mappers', () => {
     expect(dto.lineupValue).toBeNull();
     expect(dto.tiebreakerValue).toBeNull();
     expect(dto.slots).toEqual(row.slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status, canEdit: contestSeasonSlotId === editable })));
+    expect(dto.shownSlotId).toBe(editable);
   });
 
   it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
@@ -500,7 +511,7 @@ describe('contest entry mappers', () => {
         },
       ],
       spends: [{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }],
-    }, new Set());
+    }, { editableSlotIds: new Set(), shownSlotId: null });
 
     expect(dto.tiebreakerValue).toBe(140);
     expect(dto.participants.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
@@ -512,7 +523,7 @@ describe('contest entry mappers', () => {
   });
 
   it('wraps an entry for its write and detail responses, and a list of rows as the one list and nothing else', () => {
-    const entry = toContestEntryDetail(row, noPicks, new Set());
+    const entry = toContestEntryDetail(row, noPicks, { editableSlotIds: new Set(), shownSlotId: null });
     const listed = toContestEntrySummary(row);
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });

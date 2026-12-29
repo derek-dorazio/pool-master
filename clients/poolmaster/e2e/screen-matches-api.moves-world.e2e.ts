@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, GamePicksResponse, SaveGamePicksRequest, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import {
@@ -45,7 +45,9 @@ import { generatePassword } from './helpers/user-session';
  * statuses be checked. Its Live and Final steps start and play the loaded events, so it is a
  * world-moving spec (the `.moves-world.e2e.ts` suffix): it runs after every other spec, and a second
  * run needs the test data loaded again, which it says when it finds an event already played
- * (`rules/testing-rules.md` §6 *Two phases over the loaded world*). It writes
+ * (`rules/testing-rules.md` §6 *Two phases over the loaded world*). The member's bracket is filled
+ * and submitted too, and once Live and once Final its page is opened from the leaderboard row (#4105),
+ * this being the one spec that plays a bracket contest to its end. It writes
  * data, so it runs before merge only, never in the deploy gate.
  */
 
@@ -316,6 +318,44 @@ async function waitForStatus(state: World, status: string) {
   }
 }
 
+/** The member's bracket entry, filled round by round (each round offers the teams the picks before it send on) and submitted. */
+async function submitBracket(member: Viewer, row: Row): Promise<string> {
+  const { contest } = await member.call<ContestResponse>('get', `/api/v1/contests/${row.contestId}`);
+  const entryId = contest.myEntryIds?.at(0);
+  const entrySlotId = contest.coveredSlots.at(0)?.entrySlotId;
+  if (entryId === undefined || entrySlotId === undefined) throw new Error('the member has no bracket entry to fill');
+  const picksPath = `/api/v1/selections/${row.contestId}/entries/${entryId}/slots/${entrySlotId}`;
+  let sheet = await member.call<GamePicksResponse>('get', `${picksPath}/game-picks`);
+  while (sheet.pickedCount < sheet.gameCount) {
+    const picks = sheet.games.filter((game) => game.pick === null).flatMap((game): SaveGamePicksRequest['picks'] => {
+      const { sportEventRoundMatchId } = game;
+      const sides = game.sides.flatMap((side): SaveGamePicksRequest['picks'] => {
+        const team = side.predictedTeam ?? side.team;
+        if (team) return [{ sportEventRoundMatchId, sportEventParticipantId: team.sportEventParticipantId }];
+        return side.predictedFedSeat ? [{ sportEventRoundMatchId, fedSeasonSeatId: side.predictedFedSeat.seasonSeatId }] : [];
+      });
+      return sides.length === 2 ? sides.slice(0, 1) : [];
+    });
+    if (picks.length === 0) throw new Error(`the bracket offers no team to pick with ${sheet.gameCount - sheet.pickedCount} games left`);
+    sheet = await member.call<GamePicksResponse>('put', `${picksPath}/game-picks`, { picks });
+  }
+  if (sheet.tiebreaker) await member.call('put', `${picksPath}/game-picks`, { picks: [], tiebreakerValue: sheet.tiebreaker.min });
+  await member.call('post', `${picksPath}/game-picks/submit`, {});
+  return entryId;
+}
+
+/** Opens the member's bracket from its leaderboard row, onto the entry's own page, then the same address as a pasted link (#4105). */
+async function openBracketFromItsRow(member: Viewer, row: Row, entryId: string) {
+  const entryPath = `/league/${row.leagueCode}/contests/${row.contestId}/entries/${entryId}`;
+  const { page } = member;
+  await page.goto(`/league/${row.leagueCode}/contests/${row.contestId}`);
+  await page.getByTestId(`bracket-leaderboard-open-${entryId}`).click();
+  await expect(page).toHaveURL(new RegExp(`${entryPath}$`));
+  await expect(page.getByTestId('entry-result-place')).toHaveText(/^T?\d/);
+  await openHealthyScreen(page, entryPath, ['entry-result-page']);
+  await expect(page.getByTestId('bracket-board')).toBeVisible();
+}
+
 /** How each step moves every contest to its status, in the order a contest reaches them. */
 const MOVE_TO: Record<(typeof STATUSES)[number], (state: World) => Promise<void>> = {
   DRAFT: () => Promise.resolve(),
@@ -341,6 +381,9 @@ test('every contest type the API serves, in every status it reaches: each screen
     for (const [contestType, reason] of state.skipped) {
       test.info().annotations.push({ type: 'skipped row', description: `${contestType}: ${reason}` });
     }
+    let bracketEntryId: string | null = null;
+    const bracket = state.rows.find((row) => row.contestType === ContestType.BRACKET);
+    const member = state.viewers.find((viewer) => viewer.role === 'member');
     // Each status is a step, not a test, so a screen that fails in one still lets the next run.
     for (const status of STATUSES) {
       await test.step(`${status}: every row's screens`, async () => {
@@ -349,9 +392,12 @@ test('every contest type the API serves, in every status it reaches: each screen
         await checkEveryRow(state, status === 'OPEN' ? 'open, nobody entered' : status.toLowerCase());
         if (status === 'OPEN') {
           // A team at its entry limit is offered no new entry, which only the API knows (#2633).
-          const member = state.viewers.find((viewer) => viewer.role === 'member');
           for (const row of state.rows) await member?.call('post', `/api/v1/contests/${row.contestId}/entries/me`, {});
           await checkEveryRow(state, 'open, the member entered');
+          if (member && bracket) bracketEntryId = await submitBracket(member, bracket);
+        }
+        if (member && bracket && bracketEntryId !== null && (status === 'ACTIVE' || status === 'COMPLETED')) {
+          await openBracketFromItsRow(member, bracket, bracketEntryId);
         }
       });
     }

@@ -10,7 +10,7 @@
 
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ScoredContestEntryPickDto } from '@/lib/api';
-import type { LeaderboardDetailColumn, ScoringFamilyUi } from './types';
+import type { LeaderboardDetailColumn, LeaderboardPickDetail, ScoringFamilyUi } from './types';
 
 type CompositeStat = NonNullable<ScoredContestEntryPickDto['composite']>['stats'][number];
 
@@ -25,26 +25,32 @@ function compositeStatLine(stats: readonly CompositeStat[]): string | undefined 
   return stats.map(({ stat, value, points }) => `${String(value)} ${enumLabel('SportStat', stat).toLowerCase()} (${statPoints(points)})`).join(' · ');
 }
 
+/** A scored player's figures, wherever its pick is shown: a board's row or an entry opened alone. */
+type CompositeFigures = { gameCount: number; stats: readonly CompositeStat[] };
+
+export function compositeColumns(): LeaderboardDetailColumn[] {
+  return [{ key: 'games', label: displayString('page.contests.compositeGames'), testId: 'contest-leaderboard-games-header', width: 'minmax(56px,0.3fr)' }];
+}
+
+/** One player's row after its name: the points as the API shows them, the Games column and the stat line. */
+export function compositePickDetail(entryId: string, pickId: string, total: string | null, composite: CompositeFigures | null): LeaderboardPickDetail {
+  return {
+    total,
+    detailCells: [{
+      key: 'games',
+      testId: `contest-leaderboard-pick-games-${entryId}-${pickId}`,
+      text: composite ? String(composite.gameCount) : null,
+    }],
+    statLine: composite ? compositeStatLine(composite.stats) : undefined,
+  };
+}
+
 export const compositeTotalUi: ScoringFamilyUi = {
   leaderboard() {
-    const detailColumns: LeaderboardDetailColumn[] = [
-      { key: 'games', label: displayString('page.contests.compositeGames'), testId: 'contest-leaderboard-games-header', width: 'minmax(56px,0.3fr)' },
-    ];
     return {
-      detailColumns,
+      detailColumns: compositeColumns(),
       footnote: null,
-      pickDetail(entryId, pick) {
-        const composite = pick.composite;
-        return {
-          total: composite?.pointsText ?? null,
-          detailCells: [{
-            key: 'games',
-            testId: `contest-leaderboard-pick-games-${entryId}-${pick.pickId}`,
-            text: composite ? String(composite.gameCount) : null,
-          }],
-          statLine: composite ? compositeStatLine(composite.stats) : undefined,
-        };
-      },
+      pickDetail: (entryId, pick) => compositePickDetail(entryId, pick.pickId, pick.composite?.pointsText ?? null, pick.composite),
     };
   },
 };

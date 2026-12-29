@@ -189,6 +189,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
 export function bracketContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
     membersPick: true,
+    picksPlayers: false,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,
@@ -230,6 +231,8 @@ export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDe
       })),
       tiebreakerValue: 141,
     },
+    answeredAt: '2099-03-19T17:00:00.000Z',
+    checkAgainAt: '2099-03-19T17:00:30.000Z',
     ...overrides,
   };
 }
@@ -283,7 +286,8 @@ export function bracketEntryFixture(entryId: string, overrides: Partial<ContestE
     contestId: 'contest-1',
     squad: { id: squadId, name: squadName },
     name,
-    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, canEdit: false }],
+    slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, canEdit: true }],
+    shownSlotId: 'contest-slot-event-1',
     tiebreakerValue: null,
     picksCount: 0,
     participants: [],

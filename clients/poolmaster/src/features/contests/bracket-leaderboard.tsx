@@ -3,7 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ContestType, PickOutcome } from '@poolmaster/contract';
 import { Navigate } from 'react-router';
 import type { BracketLeaderboardResponse, ContestDto } from '@/lib/api';
-import { buildLeagueContestBracketPath } from '@/features/leagues/league-routing';
+import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { LinkButton, TeamLine } from '@/features/shared/ui';
 import { formatPoints } from './bracket-layout';
 import { contestScoreUnit } from './contest-sport';
@@ -59,7 +59,7 @@ function bracketColumns({
         data-testid={`${TEST_ID}-open-${row.entryId}`}
         size="xs"
         title={displayString('page.contests.boardViewBracket')}
-        to={buildLeagueContestBracketPath(leagueCode, contestId, row.entryId)}
+        to={buildLeagueContestEntryPath(leagueCode, contestId, row.entryId)}
         variant="icon"
       >
         <BracketIcon aria-hidden size={16} />
@@ -104,8 +104,8 @@ function bracketColumns({
 /**
  * A bracket contest's leaderboard (#721, #1753): place, the entry, its champion, points, right
  * picks and the most it can still reach. Each entry's bracket icon opens its whole bracket on
- * its own page (#4096), the tiebreaker with it, and a link naming an entry (`?entry=`) goes on to that page. It opens when the event starts, like every contest board;
- * before then the server refuses it and the page says picks are not revealed yet. Polled while
+ * the entry's page (#4105), the tiebreaker with it, and a link naming an entry (`?entry=`) goes on
+ * to that page. It opens when the event starts, like every contest board; before then the server refuses it and the page says picks are not revealed yet. Polled while
  * the contest is live, so places move with the results; once the contest settles the same read
  * serves the frozen standings.
  */
@@ -129,7 +129,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
   const shownEntries = shownQuery.data.entries;
   const linkedRow = shownEntries.find((entry) => entry.entryId === linkedEntry.entryId);
   if (linkedRow) {
-    return <Navigate replace to={buildLeagueContestBracketPath(leagueCode, contestId, linkedRow.entryId)} />;
+    return <Navigate replace to={buildLeagueContestEntryPath(leagueCode, contestId, linkedRow.entryId)} />;
   }
 
   return (

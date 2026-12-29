@@ -138,7 +138,7 @@ import { slotTiebreakerGame, weeklyTeamPicks } from '../scoring-families/head-to
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
-import { editableEntrySlots } from './entry-slot-edits';
+import { editableEntrySlots, entryPageSlot } from './entry-slot-edits';
 import { slotsTakingPicks } from './slots-taking-picks';
 import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorSeasonPick, type SurvivorSeasonWeek } from './survivor-standings';
@@ -970,7 +970,7 @@ export class ContestService {
     const entry = toContestEntryDetail(
       { ...withContestSlotOrder(row, context.contest), picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
-      await editableEntrySlots(this.deps, context.contest, row, isOwner, this.now()),
+      await this.entrySlotsShown(context.contest, row, isOwner),
     );
 
     return { entry };
@@ -2337,8 +2337,15 @@ export class ContestService {
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
-      await editableEntrySlots(this.deps, contest, row, true, this.now()),
+      await this.entrySlotsShown(contest, row, true),
     );
+  }
+
+  /** Which of the entry's slots the viewer may still change, and the one its page opens on for them. */
+  private async entrySlotsShown(contest: ContestWithDraw, entry: ContestEntry, own: boolean): Promise<{ editableSlotIds: ReadonlySet<string>; shownSlotId: string | null }> {
+    const now = this.now();
+    const editableSlotIds = await editableEntrySlots(this.deps, contest, entry, own, now);
+    return { editableSlotIds, shownSlotId: entryPageSlot(contest, editableSlotIds, now)?.contestSeasonSlotId ?? null };
   }
 
   /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */

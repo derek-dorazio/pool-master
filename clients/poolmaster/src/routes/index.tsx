@@ -314,10 +314,6 @@ export const router = createBrowserRouter([
             lazy: () => import('@/features/contests/contest-page').then((module) => ({ Component: module.ContestLeaderboardRedirect })),
           },
           {
-            path: 'league/:leagueCode/contests/:contestId/leaderboard/:entryId',
-            lazy: () => import('@/features/contests/bracket-standing-page').then((module) => ({ Component: module.BracketStandingPage })),
-          },
-          {
             path: 'league/:leagueCode/contests/:contestId/entries/:entryId',
             lazy: () => import('@/features/contests/contest-entry-page').then((module) => ({ Component: module.ContestEntryPage })),
           },

@@ -14,10 +14,9 @@ describe('entryStatusLine', () => {
     expect(entryFinishStatus({ closes: 'Thu 8:15 PM', hint: null, isSubmitted: true, locks })).toBe('✓ Submitted · each pick locks at its kickoff');
   });
 
-  it('says only the status once picks have closed, and that a hidden entry stays hidden', () => {
+  it('says only the status once picks have closed', () => {
     expect(entryStatusLine({ closes: 'Thu 8:15 PM', isOpen: false, status: 'SUBMITTED' })).toBe('Submitted');
     expect(entryStatusLine({ closes: 'Thu 8:15 PM', isOpen: false, status: 'DRAFT' })).toBe('Not submitted');
-    expect(entryStatusLine({ closes: 'Thu 8:15 PM', isOpen: true, status: null })).toBe('Hidden until the event starts');
   });
 });
 

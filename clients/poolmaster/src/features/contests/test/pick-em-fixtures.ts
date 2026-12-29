@@ -145,6 +145,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
 export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
     membersPick: true,
+    picksPlayers: false,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,
@@ -194,9 +195,10 @@ export function pickEmEntryFixture(entryId: string, overrides: Partial<ContestEn
     squad: { id: squadId, name: squadName },
     name,
     slots: [
-      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, canEdit: false },
-      { contestSeasonSlotId: 'contest-slot-week-2', status: week2, canEdit: false },
+      { contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT' as const, canEdit: true },
+      { contestSeasonSlotId: 'contest-slot-week-2', status: week2, canEdit: true },
     ],
+    shownSlotId: 'contest-slot-week-1',
     tiebreakerValue: null,
     picksCount: 0,
     participants: [],
