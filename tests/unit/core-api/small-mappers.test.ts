@@ -421,14 +421,20 @@ describe('sport catalog mappers', () => {
 });
 
 describe('the stored leaderboards answer with the board they hold', () => {
-  it('a bracket, pick\'em and survivor leaderboard read each answers with its board unchanged', () => {
-    const bracket = buildBracketLeaderboard();
+  it('a pick\'em and survivor leaderboard read each answers with its board unchanged', () => {
     const pickEm = buildPickEmLeaderboard();
     const survivor = buildSurvivorLeaderboard();
 
-    expect(toBracketLeaderboardReadResponse({ board: bracket })).toBe(bracket);
     expect(toPickEmLeaderboardReadResponse({ board: pickEm })).toBe(pickEm);
     expect(toSurvivorLeaderboardReadResponse({ board: survivor })).toBe(survivor);
+  });
+
+  it('a bracket leaderboard read answers with its board, when it was answered and when to ask again, or never for a final one', () => {
+    const board = buildBracketLeaderboard();
+    const soon = new Date(AT.getTime() + 30_000);
+
+    expect(toBracketLeaderboardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: soon } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: soon.toISOString() });
+    expect(toBracketLeaderboardReadResponse({ board, times: { answeredAt: AT, checkAgainAt: null } })).toEqual({ ...board, answeredAt: ISO, checkAgainAt: null });
   });
 });
 

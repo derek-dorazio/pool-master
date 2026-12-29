@@ -1,11 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { isApiErrorCode } from '@poolmaster/contract';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement } from 'react';
 import { ErrorState, LoadingState } from '@/features/shared/ui';
 import { ApiError, errorCodeMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
-import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
+import { leaderboardRefusalOf } from './contest-leaderboard';
 
 type BoardRead = Pick<UseQueryResult<unknown, unknown>, 'data' | 'error' | 'isError' | 'isLoading' | 'refetch'>;
 
@@ -48,13 +47,10 @@ export function useLeaderboardFallback(
   }
   if (isError || query.data === undefined) {
     // A refusal (picks hidden, not a member) will not change on a second read, so it offers no Retry.
-    const refusal = error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)
-      && LEADERBOARD_REFUSAL_CODES.includes(error.code)
-      ? errorCodeMessage(error.code)
-      : undefined;
+    const refusal = leaderboardRefusalOf(error);
     return (
       <ErrorState
-        body={refusal}
+        body={refusal ? errorCodeMessage(refusal) : undefined}
         onRetry={refusal ? null : () => void query.refetch()}
         testId={error instanceof ApiError && error.code ? `contest-leaderboard-error-${error.code}` : 'contest-leaderboard-error'}
         title={displayString('page.contests.leaderboardLoadFailed')}

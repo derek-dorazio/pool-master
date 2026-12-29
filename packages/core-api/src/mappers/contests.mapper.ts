@@ -155,6 +155,11 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
 
 export type ContestLeaderboardEventRow = Pick<ContestSportEventRow, 'id' | 'name' | 'weekName' | 'startDate' | 'status'> & { isRevealed: boolean };
 
+/** One of a contest's events as every leaderboard lists it. */
+export function toContestLeaderboardEvent({ id, name, weekName, startDate, status, isRevealed }: ContestLeaderboardEventRow): ContestLeaderboardResponse['events'][number] {
+  return { sportEventId: id, name, weekName, startDate: startDate.toISOString(), status, isRevealed };
+}
+
 export interface ContestLeaderboardModel {
   contestId: string;
   contestStatus: ContestStatus;
@@ -579,7 +584,7 @@ export function toContestLeaderboardResponse(
   return {
     contestId: leaderboard.contestId,
     contestStatus: leaderboard.contestStatus,
-    events: leaderboard.events.map(({ id, name, weekName, startDate, status, isRevealed }) => ({ sportEventId: id, name, weekName, startDate: startDate.toISOString(), status, isRevealed })),
+    events: leaderboard.events.map(toContestLeaderboardEvent),
     sportEventId: leaderboard.sportEventId,
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,

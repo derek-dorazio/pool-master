@@ -30,6 +30,14 @@ describe('narrowedEntries: the leaderboard narrowed to My entries and a search (
     expect(narrowedEntries(board, { search: 'albatross' })).toEqual([]);
   });
 
+  it('narrows a board of summary rows by their team and their entry and team names the same way (#4097)', () => {
+    const rows = board.map(({ entryId, entryName, squadId, squadName }) => ({ id: entryId, name: entryName, squad: { id: squadId, name: squadName } }));
+
+    expect(narrowedEntries(rows, { mineOf: 'team-b' })).toEqual([rows[1]]);
+    expect(narrowedEntries(rows, { search: 'eY' })).toEqual([rows[0], rows[2]]);
+    expect(narrowedEntries(rows, { search: 'OWL' })).toEqual([rows[1]]);
+  });
+
   it('searches only within the viewer\'s entries when both are asked', () => {
     expect(ids(narrowedEntries(board, { mineOf: 'team-b', search: 'b' }))).toEqual(['e2']);
     expect(narrowedEntries(board, { mineOf: 'team-b', search: 'eagle' })).toEqual([]);

@@ -329,7 +329,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           const board = bracketBoards.get(contest.id);
           if (!board) throw new Error('no bracket board');
           return {
-            leaderboard: { contestId: contest.id, contestStatus: contest.status, sportEventId: contest.sportEventIds[0] ?? '', eventCancelled: false, gameCount: 63, finalTotalPoints: null, entries: board.entries },
+            leaderboard: { contestId: contest.id, contestStatus: contest.status, events: [], standsLevel: false, eventCancelled: false, finalTotalPoints: null, entries: board.entries },
             live: null,
           };
         },
@@ -1155,8 +1155,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       displayPosition: String(position),
       points,
       maxPossiblePoints,
-      correctPickCount: 0,
-      tiebreakerValue: null,
       champion: champion ? { sportEventParticipantId: `sep-${champion.name}`, seedNumber: 1, ...champion } : null,
     };
   }

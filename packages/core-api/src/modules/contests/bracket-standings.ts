@@ -130,7 +130,6 @@ async function finalTotalOf(deps: Pick<BracketStandingsReadDeps, 'gameResults'>,
 
 /** What a settled bracket's board shows (#4052): all of it saved by its settle. */
 export interface SettledBracket {
-  gameCount: number;
   tiebreakerActual: number | null;
   /** Ranked, best first: every entry with a frozen standing. */
   entries: {
@@ -138,7 +137,6 @@ export interface SettledBracket {
     position: number;
     displayPosition: string;
     points: number;
-    correctPickCount: number;
     champion: BracketChampionPick | null;
   }[];
 }
@@ -153,8 +151,8 @@ export interface SettledBracketReadDeps {
 }
 
 /**
- * A completed bracket contest as its settle saved it (#4052): places, points, correct picks,
- * champion picks, the games counted and the final's total. No game of the event is read. Where no
+ * A completed bracket contest as its settle saved it (#4052): places, points,
+ * champion picks and the final's total. No game of the event is read. Where no
  * slot counted (#743) its settle ranked nobody, and every submitted entry shows unscored, level.
  * A saved row that is missing is refused, never worked out again.
  *
@@ -166,7 +164,7 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: 
   const entries = entrySlotId === null ? [] : await deps.entries.findSubmittedForSlot(contestId, entrySlotId);
   if (!countedForContest(contest)) {
     const level = scoreRankOf(1, entries.length > 1);
-    return { gameCount: 0, tiebreakerActual: null, entries: entries.map((entry) => ({ entry, ...level, points: 0, correctPickCount: 0, champion: null })) };
+    return { tiebreakerActual: null, entries: entries.map((entry) => ({ entry, ...level, points: 0, champion: null })) };
   }
   const [standings, champions, slots] = await Promise.all([
     deps.standings.findByContest(contestId),
@@ -184,7 +182,6 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: 
   const slot = atMostOne(slots, 'a settled bracket\'s slot values');
   if (slot === undefined) throw new Error(`Settled bracket contest ${contestId} saved no count of its games.`);
   return {
-    gameCount: slot.countedGameCount,
     tiebreakerActual: slot.tiebreakerActual,
     entries: standings.map((standing) => {
       const entry = entryOf.get(standing.contestEntryId);
@@ -199,7 +196,6 @@ export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: 
         position,
         displayPosition,
         points: totalScore,
-        correctPickCount,
         champion: pick === undefined || team?.name === undefined ? null : { sportEventParticipantId: pick.sportEventParticipantId, name: team.name, seedNumber: team.seedNumber, outcome: pick.result },
       };
     }),

@@ -20,11 +20,11 @@ export function ifNoneMatchHas(header: string | undefined, etag: string): boolea
  * Answers a leaderboard read with its ETag: 304 and no body when the reader already holds this
  * board, else the board mapped by `toResponse`.
  */
-export function sendLeaderboard<Board>(
+export function sendLeaderboard<Read extends LeaderboardRead<unknown>>(
   request: FastifyRequest,
   reply: FastifyReply,
-  read: LeaderboardRead<Board>,
-  toResponse: (read: LeaderboardRead<Board>) => unknown,
+  read: Read,
+  toResponse: (read: Read) => unknown,
 ): FastifyReply {
   const { etag } = read;
   reply.header('ETag', etag);

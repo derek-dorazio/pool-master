@@ -16,7 +16,7 @@ import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../supp
 import { testDomainEvents } from '../../support/domain-events';
 import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { expectDefined } from '../../support/expect-defined';
-import { expectEntryStanding } from '../../support/expect-entry-standing';
+import { expectEntryStanding } from '../../support/registered-schema';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { seasonTeamIdOf } from '../../support/season-team';

@@ -95,6 +95,7 @@ import {
 import { lineupValueShown, shownPickValue } from './entry-lineup';
 import { PickWindow, areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
+import { rowIdentityOf, type LeaderboardRow } from './leaderboard-narrowing';
 import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type StoredBoardOf } from './service';
 import { countedForContest, toSettledStanding } from './settled-contest-checks';
 
@@ -331,11 +332,7 @@ export class ContestEntryStandingService {
     if (!completed) {
       const { board, detail } = await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.BRACKET, DEFAULT_BOARD);
       const boardRow = boardRowOf(contest.id, board, entry);
-      const row: EntryStandingRow = {
-        ...placeOf(boardRow),
-        totalText: String(boardRow.points),
-        standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: boardRow.maxPossiblePoints, champion: boardRow.champion },
-      };
+      const row: EntryStandingRow = { ...placeOf(boardRow), totalText: boardRow.totalText, standing: boardRow.standing };
       if (detail !== null) return { row, shown: shownOf(detail.bracket, detail.picksByEntry.get(entry.id) ?? []) };
       // A completed bracket that counted for nothing keeps no live picks beside its board.
       const { bracket, picks } = await this.savedBracket(contest, entry, slot);
@@ -519,8 +516,8 @@ function eventOf(slot: ContestCoveredSlot): string {
 }
 
 /** The entry's row on a kept board; an entry with none has not submitted, so it has no row to open. */
-function boardRowOf<Row extends { entryId: string }>(contestId: string, board: { entries: readonly Row[] }, entry: Pick<ContestEntryWithSquad, 'id'>): Row {
-  const row = board.entries.find((each) => each.entryId === entry.id);
+function boardRowOf<Row extends LeaderboardRow>(contestId: string, board: { entries: readonly Row[] }, entry: Pick<ContestEntryWithSquad, 'id'>): Row {
+  const row = board.entries.find((each) => rowIdentityOf(each).entryId === entry.id);
   if (row === undefined) throw new ContestEntryNotFoundError(contestId, entry.id);
   return row;
 }

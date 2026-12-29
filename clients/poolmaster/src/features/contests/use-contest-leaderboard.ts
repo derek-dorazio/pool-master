@@ -14,8 +14,9 @@ import {
   getSurvivorLeaderboardQueryKey,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { leaderboardRefusalOf } from './contest-leaderboard';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
-import { useContestStatusOfBoard } from './use-contest-query';
+import { nextCheckIn, useContestStatusOfBoard } from './use-contest-query';
 
 /**
  * A contest's standings reads, whichever board its type has (the roster board on every event, a
@@ -109,17 +110,20 @@ function narrowableCadence(contestId: string, status: ContestStatus | null | und
 }
 
 /**
- * A bracket contest's leaderboard (#721), on the same cadence as the roster board: a bracket's
- * standings are their own read, since its entries are picks of games rather than a lineup.
+ * A bracket contest's leaderboard (#721), read again when its own answer says to (#4097): every
+ * 30 seconds while the contest is live, and not on a timer once it is final.
  */
 export function useBracketLeaderboardQuery(
   contestId: string,
-  status: ContestStatus | null | undefined,
   options: { enabled?: boolean; mine?: boolean } = {},
 ) {
   const board = useQuery({
     ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
-    ...narrowableCadence(contestId, status, options),
+    enabled: Boolean(contestId) && options.enabled !== false,
+    // With no answer there is no time to ask again at, so a read that fails is asked again now.
+    retry: (failures, error) => failures < 3 && leaderboardRefusalOf(error) === undefined,
+    refetchInterval: (read) => nextCheckIn(read.state.data),
+    ...(options.mine ? { placeholderData: keepPreviousData } : {}),
   });
   useContestStatusOfBoard(contestId, board);
   return board;
