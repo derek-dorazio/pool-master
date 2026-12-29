@@ -206,8 +206,6 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     sportEvents,
     sport: 'GOLF',
     entryCount: 0,
-    enteredSquadCount: 0,
-    allEntryCount: 0,
     myEntryIds: [],
     ...overrides,
     // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of

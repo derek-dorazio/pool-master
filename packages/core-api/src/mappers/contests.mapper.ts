@@ -4,6 +4,7 @@
 import type {
   ContestDto,
   ContestProgressDto,
+  ContestEntryReminderOfferDto,
   ContestCoveredSlotDto,
   ContestSportEventDto,
   ContestResponse,
@@ -30,7 +31,7 @@ import type { EventWeekName,
   ContestType,
   LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
-import type { ContestEntrySummaryRow, ContestEntryTotals, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
@@ -48,6 +49,7 @@ import {
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
+import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
 import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
@@ -248,9 +250,8 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntryFactsRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; entryReminder?: EntryReminderOffer | null; progress?: ContestProgressDto | null; detail?: ContestEntryFactsRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
-  const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
     id: contest.id,
     name: contest.name,
@@ -269,17 +270,16 @@ export function toContestDto(
     ...(opts.openPickSlotId === undefined ? {} : { openPickSlotId: opts.openPickSlotId }),
     sport: contest.sport,
     sportUrlSegment: contest.sportUrlSegment,
-    entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
-    enteredSquadCount: opts.detail?.totals.enteredSquadCount,
-    allEntryCount,
-    // The cap rule the entry create applies (#3133): screens read this, never the counts.
-    ...(allEntryCount === undefined ? {} : { isFull: !contestHasEntryRoom(allEntryCount, opts.entriesPerContest) }),
+    ...(opts.entryCount === undefined ? {} : { entryCount: opts.entryCount }),
+    // The cap rule the entry create applies (#3133): screens read this, never a count.
+    ...(opts.allEntryCount === undefined ? {} : { isFull: !contestHasEntryRoom(opts.allEntryCount, opts.entriesPerContest) }),
     myEntryIds: opts.detail?.myEntryIds,
     ...(opts.entriesOpen === undefined ? {} : { entriesOpen: opts.entriesOpen }),
     ...(opts.canEnter === undefined ? {} : { canEnter: opts.canEnter }),
     ...(opts.canWithdraw === undefined ? {} : { canWithdraw: opts.canWithdraw }),
     ...(opts.canEditPicks === undefined ? {} : { canEditPicks: opts.canEditPicks }),
     ...(opts.canManage === undefined ? {} : { canManage: opts.canManage }),
+    ...(opts.entryReminder === undefined ? {} : { entryReminder: opts.entryReminder && toContestEntryReminderOfferDto(opts.entryReminder) }),
     ...(opts.detail?.isPickingOver === undefined ? {} : { isPickingOver: opts.detail.isPickingOver }),
     ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     entriesPerContest: opts.entriesPerContest,
@@ -290,6 +290,11 @@ export function toContestDto(
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
   };
+}
+
+/** Whether the viewer may send the contest's entry reminder now (#4109). */
+function toContestEntryReminderOfferDto({ block, availableAgainAt }: EntryReminderOffer): ContestEntryReminderOfferDto {
+  return { block, availableAgainAt: availableAgainAt?.toISOString() ?? null };
 }
 
 /** The contest status check as the API answers it (#4095). */
@@ -309,12 +314,10 @@ export function toContestStatusResponse(check: ContestStatusCheck): ContestStatu
 }
 
 /**
- * What the single-contest read adds (#1197): the contest's entry totals and the viewer's entry
- * ids, the Season slot whose set each event's picks come from (#2044), by event id, and each
+ * What the single-contest read adds (#1197): the viewer's entry ids, the Season slot whose set each event's picks come from (#2044), by event id, and each
  * covered slot's pick window with whether picking is over (#2016).
  */
 export interface ContestEntryFactsRow {
-  totals: ContestEntryTotals;
   myEntryIds: string[];
   tierSetSeasonSlots?: ReadonlyMap<string, string>;
   /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */
@@ -323,11 +326,11 @@ export interface ContestEntryFactsRow {
   isPickingOver?: boolean;
 }
 
-/** One contest; the single-contest read passes its entry summary (#1197), the writes do not. */
+/** One contest; the single-contest read passes the viewer's entry ids (#1197), the writes do not. */
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
+  counts: { entriesPerContest: number | null; allEntryCount?: number; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; entryReminder?: EntryReminderOffer | null },
   detail?: ContestEntryFactsRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
@@ -371,11 +374,20 @@ export function toContestListResponse(
   };
 }
 
+/** A contest's entry list as the service answers it: its rows, and the two numbers beside them (#4108). */
+export interface ContestEntryListView {
+  entries: readonly ContestEntrySummaryRow[];
+  /** The teams that have entered, each once, worked out from the rows. */
+  enteredTeamCount: number;
+  /** The league's active teams. */
+  leagueTeamCount: number;
+}
+
 /**
  * An entry as a list row: its id and name and the team that made it.
  * Don't use for: one entry whole. Use `toContestEntryDetail`, which calls this.
  */
-export function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySummaryDto {
+function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySummaryDto {
   return {
     id: entry.id,
     name: entry.name,
@@ -387,7 +399,7 @@ export function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEnt
  * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
  * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup), and
  * which slots' picks the viewer may still change (`editableEntrySlots`).
- * Don't use for: a list of entries. Use `toContestEntrySummary`.
+ * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
   entry: ContestEntryRow & { squadName: string },
@@ -438,8 +450,8 @@ export function toContestEntryDetailResponse(
   return { contestId, entry };
 }
 
-export function toContestEntryListResponse(entries: ContestEntrySummaryDto[]): ContestEntryListResponse {
-  return { entries };
+export function toContestEntryListResponse({ entries, enteredTeamCount, leagueTeamCount }: ContestEntryListView): ContestEntryListResponse {
+  return { entries: entries.map(toContestEntrySummary), enteredTeamCount, leagueTeamCount };
 }
 
 /** The viewer's own squad's entries across a league's current contests (#1197). */

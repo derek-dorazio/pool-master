@@ -22,7 +22,7 @@ import type {
   ContestEntryStandingRepository,
   ContestRepository,
   ContestEntryRepository,
-  ContestEntryTotals,
+  ListedContestEntryRow,
   ContestEntryEdit,
   ContestEntryWithSquad,
   SportEventParticipantRepository,
@@ -69,6 +69,7 @@ import {
   contestRoundCoverage,
   isActiveAccount,
   isMatchDecided,
+  membersPick,
   isPredictionContestType,
   isSportEventStatusFinished,
   contestSetChoice,
@@ -105,10 +106,10 @@ import {
   PickWindowScope,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode } from '@poolmaster/contract';
-import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntrySummaryDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
   toContestEntryDetail,
-  toContestEntrySummary,
+  type ContestEntryListView,
   toContestLeaderboardResponse,
   type ContestEntryEventResultRow,
   type ContestEntryStandingRow,
@@ -778,42 +779,53 @@ export class ContestService {
 
   /**
    * Who has entered the contest, for its page before the leaderboard shows: the requester's own
-   * squad's entries first. Another squad's entry is listed once it has been submitted for one of
-   * the contest's slots: a draft shows only to its own squad (#1739).
-   * Returns: each entry's list row: its id and name and its team's id and name. No slots, no
-   * picks and no pick count; it reads no pick (#4084).
+   * squad's entries first, then entry-number order (`findListedEntries` says which are listed).
+   * Returns: each entry's list row, its id and name and its team's id and name; how many teams have
+   * entered, counted from those rows; and how many active teams the league has (#4108). No slots,
+   * no picks and no pick count; it reads no pick (#4084).
    * Don't use for: one entry's status or picks. Use `getEntryDetail`. Standings are the leaderboards.
    */
   async listEntries(
     contestId: string,
     userId: string,
-  ): Promise<{ entries: ContestEntrySummaryDto[] }> {
-    const context = await this.getEntryContext(contestId, userId, 'read');
-    const squadId = context.squadMembership?.squadId ?? null;
-    const rows = await this.deps.entries.findSummariesListedTo(contestId, squadId);
+  ): Promise<ContestEntryListView> {
+    const { contest, squadMembership } = await this.getEntryContext(contestId, userId, 'read');
+    const squadId = squadMembership?.squadId ?? null;
+    const [rows, leagueTeamCount] = await Promise.all([
+      this.findListedEntries(contest, squadId),
+      this.deps.squads.countActiveByLeague(contest.leagueId),
+    ]);
     return {
       entries: [
         ...rows.filter((row) => row.squadId === squadId),
         ...rows.filter((row) => row.squadId !== squadId),
-      ].map(toContestEntrySummary),
+      ],
+      enteredTeamCount: new Set(rows.filter((row) => row.hasEntered).map((row) => row.squadId)).size,
+      leagueTeamCount,
     };
   }
 
   /**
-   * What a single-contest read adds to the contest (#1197): its entries counted, and the ids of
-   * the viewer's own squad's entries, drafts included, in entry-number order. A viewer without
-   * an active squad in the league has none.
+   * The entries the contest's page lists to a viewer's squad, and whether each has entered. Where
+   * the members pick, another squad's entry is listed once it has been submitted for one of the
+   * contest's slots: a draft shows only to its own squad (#1739). Where they do not (a random
+   * draw), joining is entering, so every entry is listed (#4108). The one place that choice is made.
    */
-  async getContestEntrySummary(
-    contest: ContestRow,
-    userId: string,
-  ): Promise<{ totals: ContestEntryTotals; myEntryIds: string[] }> {
-    const [totals, myEntryIds] = await Promise.all([
-      this.deps.entries.countForContest(contest.id),
-      this.findActiveSquadId(contest.leagueId, userId)
-        .then((squadId) => (squadId ? this.deps.entries.findIdsByContestAndSquad(contest.id, squadId) : [])),
-    ]);
-    return { totals, myEntryIds };
+  private async findListedEntries(contest: ContestRow, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
+    if (membersPick(contest.contestType)) {
+      return this.deps.entries.findSummariesListedTo(contest.id, viewerSquadId);
+    }
+    return (await this.deps.entries.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
+  }
+
+  /**
+   * The ids of the viewer's own squad's entries in the contest, drafts included, in entry-number
+   * order (#1197): what a single-contest read adds. A viewer without an active squad in the
+   * league has none.
+   */
+  async findMyEntryIds(contest: Pick<ContestRow, 'id' | 'leagueId'>, userId: string): Promise<string[]> {
+    const squadId = await this.findActiveSquadId(contest.leagueId, userId);
+    return squadId === null ? [] : this.deps.entries.findIdsByContestAndSquad(contest.id, squadId);
   }
 
   /**

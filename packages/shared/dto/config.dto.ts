@@ -178,6 +178,10 @@ export const EmailConfigSchema = z.object({
     'How many hours before a contest\'s picks close each entry reminder goes, to members with '
     + 'nothing submitted (#845). Everyone gets each reminder at the same moment.',
   ),
+  manualEntryReminderWaitHours: z.number().int().min(1).max(168).describe(
+    'How many hours after a commissioner sends a contest\'s entry reminder by hand they can send '
+    + 'the next one for the same slot (#4109).',
+  ),
   standingsBufferMinutes: z.number().int().min(0).max(240).describe(
     'How many minutes after a round, week or event finishes its live standings email goes (#877), '
     + 'so a late score correction lands first.',

@@ -3687,6 +3687,8 @@ export const BackgroundJobType = {
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
+  /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */
+  SEND_CONTEST_ENTRY_REMINDER: 'SEND_CONTEST_ENTRY_REMINDER',
   /** Sends one Sweepstakes draw's receipts (#2853): queued by the receipts sweep, one job per draw still owing them. */
   SWEEPSTAKES_DRAW_RECEIPTS: 'SWEEPSTAKES_DRAW_RECEIPTS',
   /** Checks one OPEN championship year past its settle date (#2922): waits on its unfinished contests, queues its leagues' year ends, or settles it. Queued by the hourly year check, one job per due year. */
@@ -3978,6 +3980,8 @@ export const EmailSubjectKind = {
   SLOT_RESETTLE: 'SLOT_RESETTLE',
   /** A contest, its event, the job that told its new lock and the lock it told (#3440). */
   CONTEST_LOCK_MOVED: 'CONTEST_LOCK_MOVED',
+  /** A commissioner's manual send of a contest's entry reminder (#4109). */
+  CONTEST_ENTRY_REMINDER_SEND: 'CONTEST_ENTRY_REMINDER_SEND',
 } as const;
 export type EmailSubjectKind = (typeof EmailSubjectKind)[keyof typeof EmailSubjectKind];
 /** The order the values are declared in. */
@@ -4010,6 +4014,24 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
   [EmailSubjectKind.EVENT_COUNTDOWN]: 25,
   [EmailSubjectKind.SLOT_RESETTLE]: 26,
   [EmailSubjectKind.CONTEST_LOCK_MOVED]: 27,
+  [EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND]: 28,
+});
+
+/** Why a commissioner cannot send a contest's entry reminder now (#4109), before asking who is left to remind. */
+export const EntryReminderBlock = {
+  /** The contest takes no entries: it has not opened, or its entries have closed. */
+  ENTRIES_CLOSED: 'ENTRIES_CLOSED',
+  /** The league's plan leaves entry reminders out. */
+  NOT_IN_PLAN: 'NOT_IN_PLAN',
+  /** One was sent for the same slot, and the wait before the next has not passed. */
+  SENT_RECENTLY: 'SENT_RECENTLY',
+} as const;
+export type EntryReminderBlock = (typeof EntryReminderBlock)[keyof typeof EntryReminderBlock];
+/** The order they are checked in. */
+export const EntryReminderBlockOrder = explicitOrder<EntryReminderBlock>({
+  [EntryReminderBlock.ENTRIES_CLOSED]: 0,
+  [EntryReminderBlock.NOT_IN_PLAN]: 1,
+  [EntryReminderBlock.SENT_RECENTLY]: 2,
 });
 
 /** Why an address is on the email suppression list. */

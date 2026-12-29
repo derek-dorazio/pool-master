@@ -140,7 +140,7 @@ function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): C
   return fakeContestEntryRepo({
     findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
     findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
-    findSummariesListedTo: jest.fn().mockResolvedValue([{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad" }]),
+    findSummariesListedTo: jest.fn().mockResolvedValue([{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true }]),
     create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, nameOf, ...input }) => ({
       status: 'created',
       entry: {
@@ -1426,7 +1426,11 @@ describe('ContestService', () => {
 
       const result = await service.listEntries('contest-1', 'user-1');
 
-      expect(result.entries).toEqual([{ id: 'entry-1', name: "Derek's Squad 1", squad: { id: 'squad-1', name: "Derek's Squad" } }]);
+      expect(result).toEqual({
+        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true }],
+        enteredTeamCount: 1,
+        leagueTeamCount: 0,
+      });
       expect(entries.findSummariesListedTo).toHaveBeenCalledWith('contest-1', 'squad-1');
       expect(picks.findByEntriesWithParticipant).not.toHaveBeenCalled();
     });

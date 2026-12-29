@@ -196,7 +196,8 @@ import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../
 import { joinWelcomeJobHandler } from '../modules/leagues/join-welcome-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
-import { contestEntryRemindersJobHandler } from '../modules/notifications/entry-reminders-job-handler';
+import { EntryReminderSends } from '../modules/notifications/entry-reminder-sends';
+import { contestEntryRemindersJobHandler, sendContestEntryReminderJobHandler } from '../modules/notifications/entry-reminders-job-handler';
 import { contestLiveStandingsJobHandler, contestStandingsMomentJobHandler, sportEventLiveStandingsJobHandler } from '../modules/notifications/live-standings-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../modules/notifications/draft-event-notices-job-handler';
 import { scoringFamilyForEvent } from '../modules/scoring-families';
@@ -591,7 +592,18 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // starter, that finds what is due and queues a job for each; and the job's handler, given the
   // writers and the email sender, which goes only into the runner's table below.
   // Each contest's entry reminder check runs as its own job (#2848).
-  const entryReminders = createEntryReminders(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers });
+  const entryReminders = createEntryReminders(adapters, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, tiers, sends: ports.contestEntryReminderSends });
+  // A commissioner's manual entry reminder (#4109): the contest page's offer and the send.
+  const entryReminderSends = new EntryReminderSends({
+    contests: adapters.contests,
+    sends: ports.contestEntryReminderSends,
+    reminders: entryReminders,
+    planEntitlements,
+    readConfig: () => appSettings.get(EMAIL_SETTINGS),
+    domainEvents,
+    now,
+    logger: app.log,
+  });
   // Each draw's receipts are a job (#2853).
   const drawReceipts = buildDrawReceipts(adapters, { selections: selectionService, logger: app.log });
   // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
@@ -1053,6 +1065,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     REMAP_PROVIDER: { parts: (payload) => providerRemap.parts(payload) },
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
+    SEND_CONTEST_ENTRY_REMINDER: sendContestEntryReminderJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
@@ -1100,7 +1113,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueSetupGuideService,
     leagues: adapters.leagues,
     leagueMemberships: adapters.leagueMemberships,
-    squads: adapters.squads,
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
   });
@@ -1140,6 +1152,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
+    entryReminderSends,
     planEntitlements,
     contestService,
     contestManagementService,
@@ -1149,6 +1162,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestManagementModule, {
     prefix: '/api/v1/leagues/:id/contest-management',
     contestManagementService,
+    entryReminderSends,
     createContestMenu: new CreateContestMenuReader({
       sports: adapters.sports,
       sportLeagues: adapters.sportLeagues,
@@ -1160,6 +1174,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   app.register(contestsByIdModule, {
     prefix: '/api/v1/contests',
     contestService,
+    entryReminderSends,
     contests: adapters.contests,
     leagues: adapters.leagues,
     leagueMemberships: adapters.leagueMemberships,

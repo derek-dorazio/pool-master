@@ -66,13 +66,13 @@ describe('describeContestNextStep', () => {
   });
 
   it('follows the API\'s isFull alone, saying nothing rather than Full when the counts look full but the API says there is room', () => {
-    const countsLookFull: ContestDto = { ...open, entriesPerContest: 2, allEntryCount: 2, entryCount: 2, isFull: false, canEnter: false };
+    const countsLookFull: ContestDto = { ...open, entriesPerContest: 2, entryCount: 2, isFull: false, canEnter: false };
 
     expect(nextStep({ contest: countsLookFull })).toEqual({ kind: 'none' });
   });
 
   it('offers no Add entry to a team at its own entry limit in a contest with room, as the API says it cannot enter', () => {
-    const atTeamLimit: ContestDto = { ...open, entriesPerContest: 50, allEntryCount: 3, canEnter: false };
+    const atTeamLimit: ContestDto = { ...open, entriesPerContest: 50, canEnter: false };
 
     expect(nextStep({ contest: atTeamLimit, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({ kind: 'entered', canAddEntry: false });
   });

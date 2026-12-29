@@ -15,8 +15,8 @@ const notEntered = buildContest({ id: 'not-entered', name: 'NBA Finals Stars', s
 const entered = buildContest({ id: 'entered', name: 'CFP Championship Stars', status: ContestStatus.OPEN, entryCount: 2, canEnter: true, ...onEvent });
 const enteredTwice = buildContest({ id: 'entered-twice', name: 'Rose Bowl Pick\'em', status: ContestStatus.OPEN, entryCount: 4, canEnter: true, ...onEvent });
 const draftEntry = buildContest({ id: 'draft-entry', name: 'PGA Budget', status: ContestStatus.OPEN, canEnter: true, ...onEvent });
-const full = buildContest({ id: 'full', name: 'Masters Tiered', status: ContestStatus.OPEN, entriesPerContest: 100, entryCount: 100, allEntryCount: 100, isFull: true, ...onEvent });
-const fullAndIn = buildContest({ id: 'full-in', name: 'Daytona Budget', status: ContestStatus.OPEN, entriesPerContest: 2, entryCount: 2, allEntryCount: 2, isFull: true, ...onEvent });
+const full = buildContest({ id: 'full', name: 'Masters Tiered', status: ContestStatus.OPEN, entriesPerContest: 100, entryCount: 100, isFull: true, ...onEvent });
+const fullAndIn = buildContest({ id: 'full-in', name: 'Daytona Budget', status: ContestStatus.OPEN, entriesPerContest: 2, entryCount: 2, isFull: true, ...onEvent });
 const live = buildContest({ id: 'live', name: 'Week 12 Pick\'em', status: ContestStatus.ACTIVE, entryCount: 14 });
 const liveNotIn = buildContest({ id: 'live-not-in', name: 'NHL Playoffs pool', status: ContestStatus.ACTIVE, entryCount: 9 });
 const setUp = buildContest({ id: 'set-up', name: 'Super Bowl Squares', status: ContestStatus.DRAFT, sportEvents: [buildContestSportEvent({ startDate: '2027-01-20T12:00:00.000Z' })] });
@@ -128,7 +128,7 @@ describe('CurrentContestList', () => {
   });
 
   it('says Full, not Make your picks, on a contest the API answers is full, though few of its entries are submitted', () => {
-    const fullOfDrafts = buildContest({ id: 'drafts', name: 'Masters Budget', status: ContestStatus.OPEN, entriesPerContest: 3, entryCount: 1, allEntryCount: 3, isFull: true, ...onEvent });
+    const fullOfDrafts = buildContest({ id: 'drafts', name: 'Masters Budget', status: ContestStatus.OPEN, entriesPerContest: 3, entryCount: 1, isFull: true, ...onEvent });
     drawList({ contests: [fullOfDrafts] });
 
     expect(row('drafts').getByText('Full')).toBeInTheDocument();

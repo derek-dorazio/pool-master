@@ -16,6 +16,7 @@ import type {
   LeagueMembershipRepository,
   LeagueRepository,
   SquadMembershipRepository,
+  SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
@@ -27,6 +28,7 @@ import { LeagueStatus,
   LeagueRole,
   RosterPickResult,
   SquadMembershipStatus,
+  SquadStatus,
   SurvivorWeekCause,
   SurvivorWeekOutcome,
   entrySlotIdsOf,
@@ -41,6 +43,7 @@ import {
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
   PrismaSquadMembershipRepository,
+  PrismaSquadRepository,
   PrismaUserRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
@@ -62,12 +65,13 @@ interface EntriesWorld {
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueAndUser'>;
+  squads: Pick<SquadRepository, 'countActiveByLeague'>;
   leagues: Pick<LeagueRepository, 'findPage'>;
   users: Pick<UserRepository, 'findByIds' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
   league(options?: { isActive?: boolean }): Promise<string>;
   user(name?: { firstName: string; lastName: string }): Promise<string>;
   member(leagueId: string, userId: string, options?: { status?: LeagueMembershipStatus; role?: LeagueRole; joinedAt?: Date }): Promise<string>;
-  squad(leagueId: string, name?: string): Promise<string>;
+  squad(leagueId: string, name?: string, status?: SquadStatus): Promise<string>;
   seat(squadId: string, leagueId: string, userId: string, options?: { status?: SquadMembershipStatus; joinedAt?: Date }): Promise<string>;
   /** A contest on two events of its own, each its own slot. */
   contest(leagueId: string): Promise<{ contest: ContestWithDraw; eventIds: [string, string] }>;
@@ -104,6 +108,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
     slotStandings: asWriteRouteCalls(new PrismaContestEntrySlotStandingRepository(app)),
     memberships: asWriteRouteCalls(new PrismaLeagueMembershipRepository(app, leagueMembershipCache, rowLocksOver(app))),
     squadMemberships: asWriteRouteCalls(new PrismaSquadMembershipRepository(app, rowLocksOver(app))),
+    squads: asWriteRouteCalls(new PrismaSquadRepository(app, rowLocksOver(app))),
     leagues: asWriteRouteCalls(new PrismaLeagueRepository(app, rowLocksOver(app))),
     users: asWriteRouteCalls(new PrismaUserRepository(app, rowLocksOver(app))),
     league: async ({ isActive = true } = {}) => {
@@ -121,9 +126,9 @@ async function postgresWorld(): Promise<EntriesWorld> {
     },
     member: async (leagueId, userId, { status = LeagueMembershipStatus.ACTIVE, role = LeagueRole.MEMBER, joinedAt = JOINED } = {}) =>
       (await prisma.leagueMembership.create({ data: { leagueId, userId, status, role, joinedAt } })).id,
-    squad: async (leagueId, name = `Squad ${tag()}`) => {
+    squad: async (leagueId, name = `Squad ${tag()}`, status = SquadStatus.ACTIVE) => {
       const owner = (await createTestUser({ displayName: `Owner ${tag()}` })).user.id;
-      return (await prisma.squad.create({ data: { leagueId, createdBy: owner, name } })).id;
+      return (await prisma.squad.create({ data: { leagueId, createdBy: owner, name, status } })).id;
     },
     seat: async (squadId, leagueId, userId, { status = SquadMembershipStatus.ACTIVE, joinedAt = JOINED } = {}) =>
       (await prisma.squadMembership.create({ data: { squadId, leagueId, userId, status, joinedAt } })).id,
@@ -162,13 +167,14 @@ function inMemoryWorld(): EntriesWorld {
     slotStandings: world.slotStandingRepo(),
     memberships: world.membershipRepo(),
     squadMemberships: world.squadMembershipRepo(),
+    squads: world.squadRepo(),
     leagues: world.leagueRepo(),
     users: world.userRepo(),
     league: async ({ isActive = true } = {}) => world.addLeague({ status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE }).id,
     user: async (name) => world.addUser({ email: `contract-${tag()}@integration.test`, ...name }).id,
     member: async (leagueId, userId, { status = LeagueMembershipStatus.ACTIVE, role = LeagueRole.MEMBER, joinedAt = JOINED } = {}) =>
       world.addMember(leagueId, userId, { status, role, joinedAt }).id,
-    squad: async (leagueId, name = `Squad ${tag()}`) => world.addSquad(leagueId, name).id,
+    squad: async (leagueId, name = `Squad ${tag()}`, status = SquadStatus.ACTIVE) => world.addSquad(leagueId, name, { status }).id,
     seat: async (squadId, leagueId, userId, { status = SquadMembershipStatus.ACTIVE, joinedAt = JOINED } = {}) =>
       world.addSquadMember(squadId, userId, { leagueId, status, joinedAt }).id,
     contest: async (leagueId) => {
@@ -234,7 +240,7 @@ describeRepositoryContract<EntriesWorld>(
 
         await expect(w.entries.create({ contestId: contest.id, squadId: gone, nameOf: () => 'Late', contestSeasonSlotIds: entrySlotIdsOf(contest) }, NO_LIMITS))
           .resolves.toEqual({ status: 'squadGone' });
-        await expect(w.entries.countForContest(contest.id)).resolves.toMatchObject({ allEntryCount: 0 });
+        await expect(w.entries.findSummariesOfAll(contest.id)).resolves.toEqual([]);
       });
     });
 
@@ -448,7 +454,7 @@ describeRepositoryContract<EntriesWorld>(
     });
 
     describe('ContestEntryRepository.findSummariesListedTo', () => {
-      it('[with-squad] answers a viewer with a team the contest\'s submitted entries and that team\'s own drafts, by entry number, each with its team\'s name', async () => {
+      it('[with-squad] answers a viewer with a team the contest\'s submitted entries and that team\'s own drafts, by entry number, each with its team\'s name and whether it has entered', async () => {
         const w = world();
         const league = await w.league();
         const { contest } = await w.contest(league);
@@ -465,9 +471,9 @@ describeRepositoryContract<EntriesWorld>(
 
         const rows = await w.entries.findSummariesListedTo(contest.id, mine);
 
-        expect(rows.map((row) => [row.id, row.squadId, row.squadName])).toEqual([[myDraft, mine, 'Mine'], [theirSubmitted, theirs, 'Theirs']]);
+        expect(rows.map((row) => [row.id, row.squadId, row.squadName, row.hasEntered])).toEqual([[myDraft, mine, 'Mine', false], [theirSubmitted, theirs, 'Theirs', true]]);
         expect(ids(rows)).not.toContain(theirDraft);
-        expect(Object.keys(expectDefined(rows[0])).sort(byText)).toEqual(['id', 'name', 'squadId', 'squadName']);
+        expect(Object.keys(expectDefined(rows[0])).sort(byText)).toEqual(['hasEntered', 'id', 'name', 'squadId', 'squadName']);
       });
 
       it('[no-squad] answers a viewer with no team only the submitted entries, a draft of any team left out', async () => {
@@ -483,6 +489,27 @@ describeRepositoryContract<EntriesWorld>(
 
         expect(ids(rows)).toEqual([submitted]);
         expect(ids(rows)).not.toContain(draft);
+      });
+    });
+
+    describe('ContestEntryRepository.findSummariesOfAll', () => {
+      it('answers every entry of the contest, drafts of every team included, by entry number, each with its team\'s name and nothing of its status', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const one = await w.squad(league, 'One');
+        const two = await w.squad(league, 'Two');
+        const firstOfOne = await enter(w, contest, one);
+        const secondOfOne = await enter(w, contest, one);
+        const firstOfTwo = await enter(w, contest, two);
+        await w.submit(firstOfTwo, expectDefined(entrySlotIdsOf(contest)[0]));
+        const elsewhere = await enter(w, (await w.contest(league)).contest, one);
+
+        const rows = await w.entries.findSummariesOfAll(contest.id);
+
+        expect(rows.map((row) => [row.id, row.squadId, row.squadName])).toEqual([[firstOfOne, one, 'One'], [firstOfTwo, two, 'Two'], [secondOfOne, one, 'One']]);
+        expect(ids(rows)).not.toContain(elsewhere);
+        expect(Object.keys(expectDefined(rows[0])).sort(byText)).toEqual(['id', 'name', 'squadId', 'squadName']);
       });
     });
 
@@ -590,22 +617,6 @@ describeRepositoryContract<EntriesWorld>(
         await enter(w, (await w.contest(league)).contest, squad);
         const byContest = new Map([[one.id, [oneFirst, oneSecond]], [two.id, [twoFirst]]]);
         expect(ids(await w.entries.findBySquadAndContests(squad, [one.id, two.id]))).toEqual([one.id, two.id].sort(byText).flatMap((id) => byContest.get(id) ?? []));
-      });
-    });
-
-    describe('ContestEntryRepository.countForContest', () => {
-      it('counts every entry, the entries submitted on any slot and the teams with one', async () => {
-        const w = world();
-        const league = await w.league();
-        const { contest } = await w.contest(league);
-        const squad = await w.squad(league);
-        const [slot] = entrySlotIdsOf(contest);
-        const submitted = [await enter(w, contest, squad), await enter(w, contest, squad)];
-        await enter(w, contest, await w.squad(league));
-        for (const entry of submitted) await w.submit(entry, expectDefined(slot));
-        const { contest: other } = await w.contest(league);
-        await w.submit(await enter(w, other, squad), expectDefined(entrySlotIdsOf(other)[0]));
-        expect(await w.entries.countForContest(contest.id)).toEqual({ allEntryCount: 3, submittedEntryCount: 2, enteredSquadCount: 1 });
       });
     });
 
@@ -878,6 +889,19 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('SquadRepository.countActiveByLeague', () => {
+      it('counts the league\'s active squads, not an inactive one or another league\'s', async () => {
+        const w = world();
+        const league = await w.league();
+        await w.squad(league);
+        await w.squad(league);
+        await w.squad(league, 'Left', SquadStatus.INACTIVE);
+        await w.squad(await w.league());
+        expect(await w.squads.countActiveByLeague(league)).toBe(2);
+        expect(await w.squads.countActiveByLeague(await w.league())).toBe(0);
+      });
+    });
+
     describe('LeagueRepository.findPage', () => {
       it('[first-page] answers the leagues, active or not, in id order up to the limit', async () => {
         const w = world();
@@ -969,12 +993,13 @@ describe('ContestEntryRepository entrant reads, however many entries a contest h
     });
   });
 
-  it('ContestEntryRepository.findSummariesListedTo sends the same statements for 2 entries as for 20, with and without a viewer\'s team', async () => {
+  it('ContestEntryRepository.findSummariesListedTo and findSummariesOfAll send the same statements for 2 entries as for 20, with and without a viewer\'s team', async () => {
     await expectSameStatementCount({
       seed: submittedEntries,
       call: async ({ w, contestId }) => [
         ...await w.entries.findSummariesListedTo(contestId, null),
         ...await w.entries.findSummariesListedTo(contestId, randomUUID()),
+        ...await w.entries.findSummariesOfAll(contestId),
       ],
       rowsShown: (found) => found.length,
     });

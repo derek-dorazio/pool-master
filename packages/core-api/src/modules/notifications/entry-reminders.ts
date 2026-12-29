@@ -25,6 +25,11 @@
  * A squares contest's members claim boxes, so only members without a box are told, until the
  * game starts or the numbers are drawn, and nobody once the grid is full. Nothing is sent
  * within 6 hours of the contest opening, when the "New contest open" email has just gone out.
+ *
+ * A commissioner can also send one by hand while the contest takes entries (#4109): the same email
+ * to the same people, for the slot whose entries close next, whatever the hours left and however
+ * lately the contest opened. `EntryReminderSends` decides whether they may and writes the press;
+ * its job (`remindBySend`) works out who is told when it runs.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -35,6 +40,7 @@ import {
   type ContestEntryRoundMatchPredictionRepository,
   type ContestEntryPickRepository,
   type ContestEntryRepository,
+  type ContestEntryReminderSendRepository,
   type EntryToRemind,
   type ContestRepository,
   type ContestSquaresRepository,
@@ -54,6 +60,7 @@ import {
   contestEntrySlotStatus,
   getTieredRosterSize,
   picksSlotBySlot,
+  type ContestWithCoverage,
   type ContestWithDraw,
   type ContestCoveredSlot,
   survivorLivesOf,
@@ -65,6 +72,8 @@ import {
   type User,
   hasSportEventStarted,
   contestSetChoice,
+  currentCoveredSlot,
+  entryOnlySlotOf,
   EmailSubjectKind,
   soleItem,
   PickWindowScope,
@@ -129,7 +138,9 @@ export function dueReminderHours(closesAt: Date, reminderHours: readonly number[
 }
 
 export interface EntryReminderDeps {
-  contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck'>;
+  contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck' | 'findWithDrawById'>;
+  /** The manual send a job emails (#4109). */
+  sends: Pick<ContestEntryReminderSendRepository, 'findById'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** What the contest's entries pick by: its cutoff, a draft's roster size and which table its picks are in; and what its summary reads. */
   configurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest'> & ContestSummaryDeps['configurations'];
@@ -183,13 +194,16 @@ interface DueReminder {
   hours: number;
   /** The covered slot whose window just opened (18.C), named, for the opened notice; else null. */
   openedSlotName: string | null;
+  /** The commissioner's send this is (#4109); null for an automatic reminder. */
+  contestEntryReminderSendId: string | null;
   /** Whether the contest still takes entries, so members with none are told too. */
   entriesOpen: boolean;
   now: Date;
 }
 
-/** What a due reminder is about (#2418): its slot's opening, or its countdown on its slot or event. */
+/** What a due reminder is about (#2418): the manual send it is, its slot's opening, or its countdown on its slot or event. */
 function reminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_REMINDER'] {
+  if (due.contestEntryReminderSendId !== null) return { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: due.contestEntryReminderSendId };
   const contestId = due.contest.id;
   if (due.contestSeasonSlotId === null) {
     if (due.openedSlotName !== null) throw new Error('A slot\'s opened notice was due on an event\'s window');
@@ -203,6 +217,29 @@ function reminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_
 interface Recipient {
   user: User;
   standing: EntryReminderStanding;
+}
+
+/** Someone to remind, before the picks of their draft are counted. */
+interface Told extends Recipient {
+  /** Their one draft, whose progress the email gives; null with none or several. */
+  onlyDraft: EntryToRemind | null;
+}
+
+/** A reminder a commissioner may send by hand now (#4109). */
+export interface ManualReminder {
+  /** The covered slot it is for (`manualReminderSlotOf`). */
+  contestSeasonSlotId: string;
+  /** How many people it would go to now, by the rule an automatic one is sent by. */
+  countPeople(): Promise<number>;
+}
+
+/**
+ * The covered slot a reminder sent by hand now is for (#4109): in a contest picked slot by slot the
+ * one being picked, else the contest's one entry slot. The offer and the send both ask it, so the
+ * wait between two sends is counted on one slot. Null for a contest covering no slot.
+ */
+export function manualReminderSlotOf(contest: ContestWithCoverage, now: Date): string | null {
+  return picksSlotBySlot(contest) ? currentCoveredSlot(contest.coveredSlots, now)?.contestSeasonSlotId ?? null : entryOnlySlotOf(contest);
 }
 
 /** One contest's check, the CONTEST_ENTRY_REMINDERS job's handler (#2848). The sweep is `EntryRemindersSweep`. */
@@ -244,6 +281,66 @@ export class EntryReminders {
     }
   }
 
+  /** The reminder a commissioner may send for the contest by hand now, or null while it takes no entries. */
+  async findManual(contest: ContestWithDraw, now: Date): Promise<ManualReminder | null> {
+    const contestSeasonSlotId = manualReminderSlotOf(contest, now);
+    if (contestSeasonSlotId === null) return null;
+    const sportEvents = await this.deps.sportEvents.findContestEvents(contest.sportEventIds);
+    const deps = this.contestReads(sportEvents);
+    const reminder = await this.manualReminderOf(deps, contest, sportEvents, { contestSeasonSlotId, contestEntryReminderSendId: null }, now);
+    if (reminder === null) return null;
+    return {
+      contestSeasonSlotId,
+      countPeople: async () => {
+        const [league, entries] = await Promise.all([this.deps.leagues.findById(contest.leagueId), this.deps.entries.findToRemind(contest.id)]);
+        return league ? (await this.toldOf(deps, reminder, league, entries)).length : 0;
+      },
+    };
+  }
+
+  /**
+   * One manual send, the SEND_CONTEST_ENTRY_REMINDER job (#4109): emails whoever is still to be
+   * reminded as it runs, so someone who entered since the press gets nothing. Entries that have
+   * closed since leave nobody to remind, and no job row.
+   */
+  async remindBySend(contestEntryReminderSendId: string, now: Date): Promise<BackgroundJobAnswer> {
+    const send = await this.deps.sends.findById(contestEntryReminderSendId);
+    const contest = send === null ? null : await this.deps.contests.findWithDrawById(send.contestId);
+    if (send === null || contest === null) return DISCARD_BACKGROUND_JOB;
+    const sportEvents = await this.deps.sportEvents.findContestEvents(contest.sportEventIds);
+    const deps = this.contestReads(sportEvents);
+    const reminder = await this.manualReminderOf(deps, contest, sportEvents, { contestSeasonSlotId: send.contestSeasonSlotId, contestEntryReminderSendId: send.id }, now);
+    if (reminder === null) return DISCARD_BACKGROUND_JOB;
+    const people = await this.queueReminder(deps, reminder);
+    return { changedCount: people, result: { peopleReminded: people } };
+  }
+
+  /** The reminder of a manual send for one slot, or null once the contest takes no entries or the slot has closed. */
+  private async manualReminderOf(
+    deps: EntryReminderDeps,
+    contest: ContestWithDraw,
+    sportEvents: SportEvent[],
+    send: { contestSeasonSlotId: string; contestEntryReminderSendId: string | null },
+    now: Date,
+  ): Promise<DueReminder | null> {
+    const { rules, pool, open, entriesOpen } = await this.openWindowsOf(deps, contest, sportEvents, now);
+    if (!entriesOpen) return null;
+    const window = open
+      .filter((candidate) => candidate.entrySlotId === send.contestSeasonSlotId)
+      .reduce<(typeof open)[number] | null>((soonest, candidate) => (soonest === null || candidate.closesAt < soonest.closesAt ? candidate : soonest), null);
+    if (window === null) return null;
+    const { sportEvent, entrySlotId, contestSeasonSlotId, coverage, closesAt } = window;
+    return {
+      contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt,
+      // Whole hours left, for the email only; the last hour still says one, beside its closing time.
+      hours: Math.max(1, Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS)),
+      openedSlotName: null,
+      contestEntryReminderSendId: send.contestEntryReminderSendId,
+      entriesOpen,
+      now,
+    };
+  }
+
   /**
    * One contest's reads, shared by its windows: its rules, the events it already holds, and each
    * event's sport league and tiers, each read once.
@@ -261,6 +358,24 @@ export class EntryReminders {
     };
   }
 
+  /** The contest's pick windows, those still open, and whether it takes entries. */
+  private async openWindowsOf(deps: EntryReminderDeps, contest: ContestWithDraw, contestEvents: SportEvent[], now: Date) {
+    const rosterRules = await deps.configurations.findRosterRulesByContest(contest.id);
+    const rules = rosterRules?.rules;
+    const pool = rosterPickPoolOf(rosterRules?.coverageMode ?? null);
+    const cutoff = contestCutoff(rules, contest);
+    // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
+    // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
+    // event.
+    const windows = contestPickWindows(contest, rules, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
+    const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
+    // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
+    const open = windows.flatMap(({ window, ...scope }) => (
+      hasSportEventStarted(window, now) || window.startDate === null ? [] : [{ ...scope, closesAt: window.startDate }]
+    ));
+    return { rules, pool, cutoff, windows, open, entriesOpen };
+  }
+
   /**
    * The contest's reminders due now, and when its next one comes: the earliest reminder time
    * still ahead on an event whose picks are still open, or null when none is left.
@@ -272,23 +387,11 @@ export class EntryReminders {
     reminderHours: readonly number[],
     now: Date,
   ): Promise<{ due: DueReminder[]; next: Date | null }> {
-    const rosterRules = await deps.configurations.findRosterRulesByContest(contest.id);
-    const rules = rosterRules?.rules;
-    const pool = rosterPickPoolOf(rosterRules?.coverageMode ?? null);
-    const cutoff = contestCutoff(rules, contest);
+    const { rules, pool, cutoff, windows, open, entriesOpen } = await this.openWindowsOf(deps, contest, contestEvents, now);
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
-    // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
-    // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
-    // event.
-    const windows = contestPickWindows(contest, rules, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
-    const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
-    // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
-    const open = windows.flatMap(({ window, ...scope }) => (
-      hasSportEventStarted(window, now) || window.startDate === null ? [] : [{ ...scope, closesAt: window.startDate }]
-    ));
     const countdowns = open.flatMap(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage, closesAt }) => {
       const hours = dueReminderHours(closesAt, reminderHours, now);
-      return hours === null ? [] : [{ contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
+      return hours === null ? [] : [{ contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, contestEntryReminderSendId: null, entriesOpen, now }];
     });
     // The opened notice comes before the countdown: once a slot's first reminder is due, the
     // reminders tell of it instead.
@@ -303,6 +406,7 @@ export class EntryReminders {
           // Whole hours left, for the email only: not one of the reminder offsets.
           hours: Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS),
           openedSlotName: slotLabel(slot),
+          contestEntryReminderSendId: null,
           entriesOpen,
           now,
         })));
@@ -314,20 +418,21 @@ export class EntryReminders {
     return { due, next: ahead.length === 0 ? null : new Date(Math.min(...ahead)) };
   }
 
-  private async queueReminder(deps: EntryReminderDeps, due: DueReminder): Promise<void> {
+  /** Emails one reminder to everyone it is for; answers how many. */
+  private async queueReminder(deps: EntryReminderDeps, due: DueReminder): Promise<number> {
     const { contest, sportEvent } = due;
     const [league, summary, entries] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       summarizeContest(deps, contest),
       this.deps.entries.findToRemind(contest.id),
     ]);
-    if (!league) return;
+    if (!league) return 0;
     if (!summary) {
       this.deps.logger?.warn({
         action: 'email.entryReminders.skipped',
         data: { contestId: contest.id, leagueId: league.id, sportEventId: sportEvent.id },
       }, 'Skipped an entry reminder because the contest\'s rules or events are gone');
-      return;
+      return 0;
     }
     const recipients = await this.recipients(deps, due, league, entries);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
@@ -339,6 +444,8 @@ export class EntryReminders {
         to: emailRecipientOf(user),
         // The opened notice goes once per slot and person; each countdown once per offset.
         about: reminderAbout(due),
+        // A manual send's subject names only the send.
+        refs: { contestId: contest.id },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
           userName: formatPersonName(user),
@@ -351,6 +458,7 @@ export class EntryReminders {
           closesAt: due.closesAt,
           hoursBefore: due.hours,
           openedSlotName: due.openedSlotName,
+          sentByCommissioner: due.contestEntryReminderSendId !== null,
           standing,
           contestUrl,
         },
@@ -362,10 +470,21 @@ export class EntryReminders {
       action: 'email.entryReminders.due',
       data: { contestId: contest.id, leagueId: league.id, sportEventId: sportEvent.id, hours: due.hours, recipients: recipients.length },
     }, 'Entry reminder due; recorded for each recipient');
+    return recipients.length;
   }
 
-  /** The active members to remind, each once, with why they are told. */
+  /** The active members to remind, with how far along each one's only draft is. */
   private async recipients(deps: EntryReminderDeps, due: DueReminder, league: League, entries: EntryToRemind[]): Promise<Recipient[]> {
+    const told = await this.toldOf(deps, due, league, entries);
+    const progress = await this.draftProgress(deps, due, told.flatMap(({ onlyDraft }) => (onlyDraft === null ? [] : [onlyDraft])));
+    return told.map(({ user, standing, onlyDraft }) => {
+      const only = onlyDraft === null ? undefined : progress.get(onlyDraft.id);
+      return { user, standing: standing.kind === EntryReminderKind.DRAFT && only !== undefined ? { ...standing, progress: only } : standing };
+    });
+  }
+
+  /** The active members to remind, each once, with why they are told: who a send goes to, and who the count is of. */
+  private async toldOf(deps: EntryReminderDeps, due: DueReminder, league: League, entries: EntryToRemind[]): Promise<Told[]> {
     const owners = await this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]);
     const ownersBySquad = new Map<string, string[]>();
     for (const owner of owners) {
@@ -379,7 +498,7 @@ export class EntryReminders {
         const joined = new Set(entries.flatMap(ownersOf));
         return (await activeLeagueMembers(this.deps.users, league.id))
           .filter((user) => !joined.has(user.id))
-          .map((user) => ({ user, standing: { kind: EntryReminderKind.NOT_JOINED } }));
+          .map((user) => ({ user, standing: { kind: EntryReminderKind.NOT_JOINED }, onlyDraft: null }));
       }
       case ContestType.SQUARES: {
         if (!due.entriesOpen) return [];
@@ -390,7 +509,7 @@ export class EntryReminders {
         const holding = new Set(entries.filter((entry) => boxEntryIds.has(entry.id)).flatMap(ownersOf));
         return (await activeLeagueMembers(this.deps.users, league.id))
           .filter((user) => !holding.has(user.id))
-          .map((user) => ({ user, standing: { kind: EntryReminderKind.NO_BOX } }));
+          .map((user) => ({ user, standing: { kind: EntryReminderKind.NO_BOX }, onlyDraft: null }));
       }
       case ContestType.TIERED:
       case ContestType.BUDGET_PICK:
@@ -398,7 +517,7 @@ export class EntryReminders {
       case ContestType.BRACKET:
       case ContestType.SURVIVOR:
       case ContestType.CLUTCH_CARD:
-        return this.pickingRecipients(deps, due, league, entries, ownersOf);
+        return this.pickingTold(deps, due, league, entries, ownersOf);
     }
   }
 
@@ -406,13 +525,13 @@ export class EntryReminders {
    * In a format whose members pick: everyone while entries are open, else the owners of entries
    * still in play, less anyone with a submitted entry for the event.
    */
-  private async pickingRecipients(
+  private async pickingTold(
     deps: EntryReminderDeps,
     due: DueReminder,
     league: League,
     entries: EntryToRemind[],
     ownersOf: (entry: EntryToRemind) => string[],
-  ): Promise<Recipient[]> {
+  ): Promise<Told[]> {
     const out = due.contest.contestType === ContestType.SURVIVOR
       ? await this.survivorEntriesOut(deps, due, entries)
       : new Set<string>();
@@ -429,19 +548,11 @@ export class EntryReminders {
     const told = due.entriesOpen
       ? (await activeLeagueMembers(this.deps.users, league.id)).filter((user) => !submitted.has(user.id))
       : await this.deps.users.findActiveMembersAmong(league.id, [...drafts.keys()].filter((userId) => !submitted.has(userId)));
-    const progress = await this.draftProgress(deps, due, told.flatMap((user) => {
+    return told.map((user): Told => {
       const own = drafts.get(user.id) ?? [];
-      return own.length === 1 ? own : [];
-    }));
-    return told.map((user): Recipient => {
-      const own = drafts.get(user.id) ?? [];
-      if (own.length === 0) return { user, standing: { kind: EntryReminderKind.NOT_ENTERED } };
-      const onlyDraft = soleItem(own);
-      const only = onlyDraft === undefined ? undefined : progress.get(onlyDraft.id);
-      return {
-        user,
-        standing: { kind: EntryReminderKind.DRAFT, drafts: own.length, ...(only !== undefined && { progress: only }) },
-      };
+      return own.length === 0
+        ? { user, standing: { kind: EntryReminderKind.NOT_ENTERED }, onlyDraft: null }
+        : { user, standing: { kind: EntryReminderKind.DRAFT, drafts: own.length }, onlyDraft: soleItem(own) ?? null };
     });
   }
 

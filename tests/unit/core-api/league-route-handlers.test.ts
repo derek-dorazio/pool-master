@@ -12,7 +12,7 @@ import { LeagueNotFoundError, LeagueOperationError, LeagueService } from '../../
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
-import { fakeSquadMembershipRepo, fakeSquadRepo, fakeUserRepo } from '../../support/repo-fakes';
+import { fakeSquadMembershipRepo, fakeUserRepo } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
@@ -56,11 +56,9 @@ interface Repos { viewer?: boolean; squadEdge?: boolean }
 function handlersOver(service = leagueService(), plans = planService(), repos: Repos = {}) {
   const { viewer = true, squadEdge: hasEdge = true } = repos;
   const users = fakeUserRepo({ findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) });
-  const squads = fakeSquadRepo({ countActiveByLeague: () => Promise.resolve(5) });
   const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) });
   return createLeagueHandlers(
     stubInstance(LeagueService, service),
-    squads,
     squadMemberships,
     users,
     platinumEntitlements(),
@@ -132,7 +130,6 @@ describe('league create handler', () => {
         membership: { leagueId: 'league-1' },
         squadMembership: { squadId: 'squad-1', user: { id: 'user-1' } },
         squadName: 'The Squad',
-        activeTeamCount: 5,
       },
     });
   });
@@ -180,7 +177,6 @@ describe.each([
         membership: { leagueId: 'league-1', user: { id: 'user-1' } },
         squadMembership: { squadId: 'squad-1' },
         squadName: 'The Squad',
-        activeTeamCount: 5,
       },
     });
   });

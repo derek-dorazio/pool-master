@@ -251,6 +251,8 @@ export interface ContestEntryReminderEmailData {
    * notice (18.C): it says the picks are open and when they close, to the minute. Null for a countdown.
    */
   openedSlotName: string | null;
+  /** Whether a commissioner sent it by hand (#4109), which one line says; false for an automatic one. */
+  sentByCommissioner: boolean;
   standing: EntryReminderStanding;
   contestUrl: string;
 }
@@ -1820,10 +1822,12 @@ function renderContestEntryReminderEmail(
   const countdownLabel = displayString('email.contestEntryReminder.closesIn', { label: wording.closesLabel }, language);
   const left = timeLeft(data.hoursBefore, language);
   const soFar = displayString('email.contestEntryReminder.soFar', { count: data.entryCount }, language);
+  const sentBy = data.sentByCommissioner ? displayString('email.contestEntryReminder.sentByCommissioner', undefined, language) : null;
   const bodyBlocks = [
     countdown(countdownLabel, left, closesLine),
     paragraph(greeting(data.userName, language, escapeHtml)),
     paragraph(escapeHtml(wording.message)),
+    ...(sentBy === null ? [] : [paragraph(escapeHtml(sentBy))]),
     contestCard(data.format, data.contestName, data.rules, soFar),
     button(wording.action, data.contestUrl),
   ].join('');
@@ -1834,6 +1838,7 @@ function renderContestEntryReminderEmail(
     '',
     wording.message,
     '',
+    ...(sentBy === null ? [] : [sentBy, '']),
     ...contestCardLines(data.format, data.contestName, data.rules, soFar),
     '',
     `${wording.action}: ${data.contestUrl}`,

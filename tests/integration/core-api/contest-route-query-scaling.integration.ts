@@ -808,6 +808,17 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it("GET a contest's entries counts who has entered from its own rows: one statement on the entries and one count of the league's teams", async () => {
+    const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
+
+    const { result: response, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/entries`, commissioner));
+
+    expect(okBody(response, ContestEntryListResponseSchema)).toMatchObject({ enteredTeamCount: 2, leagueTeamCount: 2 });
+    // The entry list joins each row's team, so a count of teams is a statement on squads with no entries.
+    expect(statements.filter(({ sql }) => sql.includes('"contest_entries"'))).toHaveLength(1);
+    expect(statements.filter(({ sql }) => sql.includes('COUNT') && sql.includes('"squads"') && !sql.includes('"contest_entries"'))).toHaveLength(1);
+  });
+
   it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team alone", async () => {
     const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
     expect(await getPrisma().contestEntryPick.count({ where: { entry: { contestId: contest.id } } })).toBeGreaterThan(0);

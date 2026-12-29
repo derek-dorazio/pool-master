@@ -322,6 +322,9 @@ holds:
   (14 a second when production access is granted).
 - `entryReminderHours` ("Entry reminders"): how many hours before a contest's picks close each
   entry reminder goes, `[48, 24, 3]` by default, one to five whole numbers from 1 to 168.
+- `manualEntryReminderWaitHours` ("Reminders sent by hand"): how many hours after a commissioner
+  sends a contest's entry reminder by hand before they can send it again, 24 by default, from 1
+  to 168 (#4109). The automatic reminders are not affected.
 - `standingsBufferMinutes` ("Standings email delay"): how many minutes after a round, event or
   week finishes its live standings email goes, 30 by default, from 0 to 240, so a late score
   correction lands first.
@@ -611,6 +614,17 @@ Who is told depends on the format:
 - **Random draw** ("Entries close soon"): members not in it yet, while it takes entries. The
   draw deals the picks, so entrants have nothing to do.
 - **Squares** ("Boxes close soon"): members holding no box, until the game starts or the numbers are drawn, and nobody once the grid is full.
+
+**Sent by hand (#4109).** While a contest takes entries, its commissioner can send the same email
+from the contest page ("Send reminder", `sendContestEntryReminder`), on a plan with entry
+reminders. It goes once, to the people above who have not entered, for the slot whose entries
+close next, with a line saying a commissioner sent it. Neither the reminder hours nor the 6 quiet
+hours after opening apply to it, and it leaves the automatic reminders as they are. Each press
+writes a `contest_entry_reminder_sends` row and queues one `SEND_CONTEST_ENTRY_REMINDER` job in
+the same transaction; the emails' subject is that row, so each person gets one email a press. A
+press is refused within `manualEntryReminderWaitHours` of the slot's last one, without the plan
+feature, once entries close, and when nobody is left to remind. A member who turned contest
+updates off is counted in the answer but not emailed.
 
 Live standings emails (`CONTEST_STANDINGS`, #877) are not swept for (#2849). While a
 roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each moment it can report on, once that moment is

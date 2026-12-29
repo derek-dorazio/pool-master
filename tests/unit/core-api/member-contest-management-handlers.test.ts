@@ -23,6 +23,8 @@ const boom = new Error('database down');
 
 /** A menu reader no case here reads. */
 const NO_MENU = stubInstance(CreateContestMenuReader, {});
+/** The manual entry reminder, which only its own case sends. */
+const NO_SENDS = { send: () => Promise.reject(new Error('No case here sends a reminder')) };
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
   const membership = buildMembership({ userId: 'user-2' });
@@ -137,7 +139,7 @@ describe('contest management handlers', () => {
 
   it('answers each read and change with the contest, passing the path and body through', async () => {
     const fake = service();
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), NO_MENU, NO_SENDS);
 
     for (const name of names) {
       expect((await callHandler(handlers[name], requests[name]())).body).toEqual({ contest });
@@ -148,9 +150,19 @@ describe('contest management handlers', () => {
     expect(fake.setContestCoverage).toHaveBeenCalledWith('league-1', 'c1', { sportEventIds: ['e1'], startingSlotId: 's1' });
   });
 
+  it('sends the contest\'s entry reminder as the signed-in commissioner and answers how many people it was for', async () => {
+    const send = jest.fn((..._args: unknown[]) => Promise.resolve({ id: 'send-1', peopleCount: 22 }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service()), NO_MENU, { send });
+
+    const reply = await callHandler(handlers.sendContestEntryReminder, stubRequest({ params: { id: 'league-1', contestId: 'c1' }, authUser: authUser('commissioner-1') }));
+
+    expect(reply.body).toEqual({ id: 'send-1', consequence: { peopleCount: 22 } });
+    expect(send).toHaveBeenCalledWith('league-1', 'c1', 'commissioner-1');
+  });
+
   it('refuses a rules change whose place points rise with 400 FST_ERR_VALIDATION, naming the places, and changes nothing', async () => {
     const fake = service();
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, fake), NO_MENU, NO_SENDS);
     const rising = { ...tieredEdit, scoring: { ...tieredEdit.scoring, settings: { ...tieredEdit.scoring.settings, places: [{ place: 1, points: 3 }, { place: 2, points: 5 }] } } };
 
     const reply = await callHandler(handlers.updateContestConfiguration, stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: rising }));
@@ -163,13 +175,13 @@ describe('contest management handlers', () => {
   });
 
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open'))), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open'))), NO_MENU, NO_SENDS);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (name) => {
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(boom)), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, service(boom)), NO_MENU, NO_SENDS);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
@@ -178,7 +190,7 @@ describe('contest management handlers', () => {
     const event = { sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2027-01-09T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: 'Divisional round' };
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
     const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU, NO_SENDS);
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
 
@@ -196,7 +208,7 @@ describe('contest management handlers', () => {
       comingSoonWithinWeeks: 4,
       nextLaterStartDate: new Date(Date.UTC(2027, 1, 14)),
     }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listContestEvents }), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listContestEvents }), NO_MENU, NO_SENDS);
 
     const reply = await callHandler(handlers.listContestEvents, stubRequest({ params: { id: 'league-1', sportLeagueId: 'nfl' } }));
 
@@ -215,7 +227,7 @@ describe('contest management handlers', () => {
       sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }],
       overPlanCap: true,
     }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), NO_MENU);
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), NO_MENU, NO_SENDS);
 
     const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
 
@@ -235,7 +247,7 @@ describe('contest management handlers', () => {
       openingSportLeagueId: 'nfl',
       years: [{ championshipYear: 2026, sportLeagueIds: ['nfl'] }],
     }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, {}), stubInstance(CreateContestMenuReader, { menuOf }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, {}), stubInstance(CreateContestMenuReader, { menuOf }), NO_SENDS);
 
     const reply = await callHandler(handlers.getCreateContestMenu, stubRequest({ params: { id: 'league-1' } }));
 

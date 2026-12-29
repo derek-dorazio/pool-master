@@ -7,7 +7,6 @@ import {
   type ScoredContestEntryPickRow,
   toContestEntryDetailResponse,
   toContestEntryDetail,
-  toContestEntrySummary,
   toContestEntryListResponse,
   toContestEntryResponse,
   toContestLeaderboardResponse,
@@ -16,7 +15,7 @@ import {
   toContestResponse,
   toMyContestEntriesResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { ParticipantScore } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { buildContest, buildCoveredSlot, buildSportEventParticipantView } from '../../factories';
 import { golfRound } from '../../support/golf-rounds';
@@ -111,7 +110,7 @@ describe('toContestListResponse', () => {
       new Map([['event-1', masters]]),
     );
 
-    expect(response.contests[0]).toMatchObject({ allEntryCount: 10, entryCount: 4, entriesPerContest: 10 });
+    expect(response.contests[0]).toMatchObject({ isFull: true, entryCount: 4, entriesPerContest: 10 });
   });
 
   it('says a listed contest is full once every entry it holds, drafts included, reaches its cap, and never without a cap (#3133)', () => {
@@ -464,10 +463,12 @@ describe('contest entry mappers', () => {
     updatedAt: CREATED,
   };
 
+  /** The entry as the entry list answers it. */
+  const listRowOf = (entry: ContestEntrySummaryRow) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
   const noPicks = { lineupValue: null, participants: [], spends: [] };
 
   it('maps a list row to the entry\'s id, its name and its team, and nothing else', () => {
-    expect(toContestEntrySummary({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
+    expect(listRowOf({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
       .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
   });
 
@@ -475,7 +476,7 @@ describe('contest entry mappers', () => {
     const editable = row.slots[1].contestSeasonSlotId;
     const dto = toContestEntryDetail(row, noPicks, new Set([editable]));
 
-    expect(dto).toMatchObject(toContestEntrySummary(row));
+    expect(dto).toMatchObject(listRowOf(row));
     expect(dto.participants).toEqual([]);
     expect(dto.spends).toEqual([]);
     expect(dto.lineupValue).toBeNull();
@@ -511,13 +512,13 @@ describe('contest entry mappers', () => {
     expect(dto.spends).toEqual([{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }]);
   });
 
-  it('wraps an entry for its write and detail responses, and a list of rows as the one list and nothing else', () => {
+  it('wraps an entry for its write and detail responses, and a list of rows with the two numbers beside it', () => {
     const entry = toContestEntryDetail(row, noPicks, new Set());
-    const listed = toContestEntrySummary(row);
+    const listed = listRowOf(row);
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
     expect(toContestEntryDetailResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
-    expect(toContestEntryListResponse([listed, listed])).toEqual({ entries: [listed, listed] });
+    expect(toContestEntryListResponse({ entries: [row, row], enteredTeamCount: 1, leagueTeamCount: 4 })).toEqual({ entries: [listed, listed], enteredTeamCount: 1, leagueTeamCount: 4 });
   });
 
   it('answers each of the viewer\'s entries as its id, name and slot statuses, with its place', () => {

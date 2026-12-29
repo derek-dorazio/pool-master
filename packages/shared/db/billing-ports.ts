@@ -56,7 +56,7 @@ export interface ContestExpansionRepository {
    * it holds (drafts included) and what its expansions were paid. For `ContestExpansionService`
    * answering what a commissioner may buy next.
    * Don't use for: several contests' bands (`findHighestBands`), or counting entries for anything
-   * but the cap (`ContestEntryRepository.countForContest`).
+   * but the cap (`ContestEntryRepository.countByContests`).
    */
   findState(contestId: string): Promise<ContestExpansionState>;
   /** Each listed contest's highest expansion band; a contest never expanded is absent. */

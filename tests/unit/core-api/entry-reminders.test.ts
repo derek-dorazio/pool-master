@@ -5,12 +5,13 @@
  */
 import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
-import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
+import type { ContestEntryReminderSendRow, ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import { LeagueStatus,
   BackgroundJobType,
   BackgroundJobStatus,
   ContestEntryStatus,
   ContestStatus,
+  entryOnlySlotOf,
   LeagueMembershipStatus,
   MatchStatus,
   ContestType,
@@ -24,6 +25,7 @@ import { LeagueStatus,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { EntryRemindersSweep, EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
@@ -78,12 +80,15 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
   let predictions: ContestEntrySeasonPrediction[];
   let boxes: ContestEntrySquare[];
   let logger: ReturnType<typeof fakeLogger>;
+  /** The commissioners' manual sends (#4109), as their jobs read them. */
+  let sends: Map<string, ContestEntryReminderSendRow>;
   /** The sweeps' reads of rules and shared event data, as "<read>:<ids>". */
   let reads: string[];
   /** The job table the sweeps queue each contest's check on (#2848). */
   let jobRows: InMemoryBackgroundJobs;
 
   beforeEach(() => {
+    sends = new Map();
     reads = [];
     jobRows = inMemoryBackgroundJobs();
     world = new InMemoryContestWorld();
@@ -114,6 +119,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     });
     return new EntryReminders({
       contests: world.contestRepo(),
+      sends: { findById: async (id) => sends.get(id) ?? null },
       sportEvents: {
         findContestEvents: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
@@ -833,5 +839,92 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
 
     await sweep(reminders(config), before(CLOSES_AT, 48, 1));
     expect(outbox.rows).toHaveLength(1);
+  });
+
+  describe('a reminder a commissioner sends by hand (#4109)', () => {
+    /** The contest as its repository reads it now, and its reminder's job for a press on its entry slot. */
+    async function manualOn(contestId: string) {
+      const contest = expectDefined(await world.contestRepo().findWithDrawById(contestId), 'the contest');
+      return { contest, slotId: expectDefined(entryOnlySlotOf(contest), 'its entry slot') };
+    }
+    function press(id: string, contestId: string, contestSeasonSlotId: string): string {
+      sends.set(id, { id, contestId, contestSeasonSlotId });
+      return id;
+    }
+
+    it('counts and emails only the members with nothing submitted, days before the automatic reminders start, each email about the send and saying a commissioner sent it', async () => {
+      const league = world.addLeague({ name: 'Office League' });
+      const event = world.addSportEvent({ name: 'The Masters', startDate: CLOSES_AT });
+      const { id } = contestWithRules(league.id, { name: 'Masters Pick 6', sportEventIds: [event.id] });
+      const nora = member(league.id, 'Nora');
+      const dana = member(league.id, 'Dana');
+      const sam = member(league.id, 'Sam');
+      await enter(id, dana.squad.id);
+      await enter(id, sam.squad.id, event.id);
+      const at = before(CLOSES_AT, 100);
+      const service = reminders();
+      const { contest, slotId } = await manualOn(id);
+
+      const manual = expectDefined(await service.findManual(contest, at), 'the reminder');
+      expect(manual.contestSeasonSlotId).toBe(slotId);
+      await expect(manual.countPeople()).resolves.toBe(2);
+
+      const answer = await service.remindBySend(press('send-1', id, slotId), at);
+      expect(answer).toEqual({ changedCount: 2, result: { peopleReminded: 2 } });
+      expect(remindedUserIds()).toEqual([nora.user.id, dana.user.id].sort());
+      expect(abouts()).toEqual([1, 2].map(() => ({ kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: 'send-1' })));
+      expect(outbox.rows.every((row) => row.textBody?.includes('Your league\'s commissioner sent you this reminder.'))).toBe(true);
+    });
+
+    it('sends one press once however often its job runs, a second press again, and leaves the automatic reminder to go at its own time', async () => {
+      const league = world.addLeague();
+      const event = world.addSportEvent({ startDate: CLOSES_AT });
+      const { id } = contestWithRules(league.id, { sportEventIds: [event.id] });
+      member(league.id, 'Nora');
+      const service = reminders();
+      const { slotId } = await manualOn(id);
+
+      await service.remindBySend(press('send-1', id, slotId), before(CLOSES_AT, 100));
+      await service.remindBySend('send-1', before(CLOSES_AT, 99));
+      expect(outbox.rows).toHaveLength(1);
+
+      await service.remindBySend(press('send-2', id, slotId), before(CLOSES_AT, 72));
+      expect(outbox.rows).toHaveLength(2);
+
+      await sweep(service, before(CLOSES_AT, 48, 1));
+      expect(outbox.rows).toHaveLength(3);
+      expect(outbox.rows.at(-1)?.textBody).not.toContain('commissioner sent you');
+    });
+
+    it('goes within 6 hours of the contest opening, when an automatic reminder waits', async () => {
+      const league = world.addLeague();
+      const event = world.addSportEvent({ startDate: CLOSES_AT });
+      const at = before(CLOSES_AT, 48, 1);
+      const { id } = contestWithRules(league.id, { sportEventIds: [event.id], openedAt: new Date(at.getTime() - HOUR) });
+      member(league.id, 'Nora');
+      const service = reminders();
+      const { slotId } = await manualOn(id);
+
+      await sweep(service, at);
+      expect(outbox.rows).toEqual([]);
+      await service.remindBySend(press('send-1', id, slotId), at);
+      expect(outbox.rows).toHaveLength(1);
+    });
+
+    it('is not offered once entries close, and a press whose contest closed or went before its job ran emails nobody and leaves no job row', async () => {
+      const league = world.addLeague();
+      const event = world.addSportEvent({ startDate: CLOSES_AT });
+      const { id } = contestWithRules(league.id, { sportEventIds: [event.id] });
+      member(league.id, 'Nora');
+      const service = reminders();
+      const { contest, slotId } = await manualOn(id);
+
+      await expect(service.findManual(contest, CLOSES_AT)).resolves.toBeNull();
+      await expect(service.remindBySend(press('send-1', id, slotId), CLOSES_AT)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      await expect(service.remindBySend('no-such-send', before(CLOSES_AT, 48))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      world.contests.delete(id);
+      await expect(service.remindBySend('send-1', before(CLOSES_AT, 48))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      expect(outbox.rows).toEqual([]);
+    });
   });
 });

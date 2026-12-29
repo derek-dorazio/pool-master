@@ -9,6 +9,7 @@ import type {
   ChampionshipSeasonReader,
   ChampionshipYearRepository,
   ClosedYearReader,
+  ContestEntryReminderSendRepository,
   ContestFinishRepository,
   ContestYearReader,
   CrownedCupReader,
@@ -48,6 +49,7 @@ import { PrismaChampionshipEventReader } from '../adapters/prisma-championship-e
 import { PrismaChampionshipSeasonReader } from '../adapters/prisma-championship-season-reader';
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
+import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
 import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
@@ -245,13 +247,14 @@ function buildCupsOwner(client: ClientFor<'cups'>, locks: Pick<RowLocks, 'league
 
 /**
  * The contests owner: so far, a league's contests as its championship, history and cups ask about
- * them (#3998). Every other contest table's port moves here by its own ticket (#3975).
+ * them (#3998), and the entry reminders commissioners send by hand (#4109). Every other contest table's port moves here by its own ticket (#3975).
  */
-function buildContestsOwner(client: ClientFor<'contests'>) {
+function buildContestsOwner(client: ClientFor<'contests'>, deps: { readonly locks: Pick<RowLocks, 'contest'>; readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
-  return { finalContests, contestYears, cupContestRows };
+  const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, deps.locks, deps.jobQueue);
+  return { finalContests, contestYears, cupContestRows, contestEntryReminderSends };
 }
 
 /**
@@ -280,7 +283,7 @@ export function buildOwners(fullClient: AppDatabase) {
   const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
-  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient));
+  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient));
   const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
   const eventPages = buildEventPagesOwner(clientFor<'eventPages'>(repositoryClient));

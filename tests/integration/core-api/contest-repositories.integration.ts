@@ -230,7 +230,7 @@ async function byEvent(entry: ContestEntry) {
  */
 function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminders>[1], 'email' | 'readConfig'>) {
   const jobs = integrationBackgroundJobs();
-  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, appBaseUrl: 'https://app.example.test' });
+  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), sends: integrationOwners().contests.contestEntryReminderSends, ...options, appBaseUrl: 'https://app.example.test' });
   // The sweep is built apart, from its due read and the job starter only (#3415).
   const reminderSweep = integrationDueSweeps(getAppPrisma(), { jobs: jobs.queue, ...options }).ENTRY_REMINDERS;
   // One runner for every sweep, each job run at the time of the sweep that queued it.
@@ -2203,31 +2203,6 @@ describe('ContestEntryRepository', () => {
     await expect(repos().entries.findIdsByContestAndSquad(otherContest.id, squads[1].id)).resolves.toEqual([]);
   });
 
-  it("counts one contest's submitted entries, the squads that submitted one, and every entry with drafts (#1197)", async () => {
-    const { league, squads, event, suffix } = await createLeagueAndEvent();
-    const later = await createLaterEvent(suffix);
-    const contest = await createContest(league.id, [event.id, later.event.id], 'Totals', ContestStatus.ACTIVE, ContestType.PICK_EM);
-    const other = await createContest(league.id, event.id, 'Other Totals');
-    const first = await createEntry(contest.id, squads[0].id, 1, 'First');
-    const second = await createEntry(contest.id, squads[0].id, 2, 'Second');
-    await createEntry(contest.id, squads[1].id, 1, 'Draft');
-    await createEntry(other.id, squads[1].id, 1, 'Elsewhere');
-    await submitEntryEvent(first.id, event.id, new Date());
-    await submitEntryEvent(first.id, later.event.id, new Date());
-    await submitEntryEvent(second.id, later.event.id, new Date());
-
-    await expect(repos().entries.countForContest(contest.id)).resolves.toEqual({
-      submittedEntryCount: 2,
-      enteredSquadCount: 1,
-      allEntryCount: 3,
-    });
-    await expect(repos().entries.countForContest(randomUUID())).resolves.toEqual({
-      submittedEntryCount: 0,
-      enteredSquadCount: 0,
-      allEntryCount: 0,
-    });
-  });
-
   it("finds a squad's entries, drafts included and with its name, in the contests asked for only (#1197)", async () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Asked For');
@@ -3376,7 +3351,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
   it('CONTEST_ENTRY_REMINDERS [run-twice]: a contest\'s check run again at the same time sends no second reminder and leaves its next check as the first run set it', async () => {
     const { open, before } = await remindedContest('Twice Checked Pool');
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
-    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
+    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), sends: integrationOwners().contests.contestEntryReminderSends,
       email: emailServiceOver({ providerName: 'smtp', send }),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',

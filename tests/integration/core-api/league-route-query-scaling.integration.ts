@@ -150,16 +150,7 @@ async function seedUserPayments(payments: number) {
 }
 
 describe('league, team and user reads cost the same statements for 2 rows as for 20', () => {
-  it('GET a league: the same statements for 2 teams as for 20 (#1176)', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}',
-      seed: seedLeagueWithTeams,
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}`, commissioner),
-      rowsShown: (response) => okBody(response, LeagueContextResponseSchema).activeTeamCount,
-    });
-  });
-
-  it("GET a viewer's leagues, a league and a league by its code: read no contest and count no member, whatever the league holds (#3978, #4106)", async () => {
+  it("GET a viewer's leagues, a league and a league by its code: read no contest and count no member and no team, whatever the league holds (#3978, #4106, #4108)", async () => {
     const { league, commissioner } = await seedLeagueWithTeams(2);
     const reads = ['/api/v1/leagues/', `/api/v1/leagues/${league.id}`, `/api/v1/leagues/code/${league.leagueCode}`];
 
@@ -167,16 +158,28 @@ describe('league, team and user reads cost the same statements for 2 rows as for
       const { result, statements } = await recordStatements(() => get(url, commissioner));
 
       expect(result.statusCode).toBe(200);
-      expect(statements.filter(({ sql }) => sql.includes('"contests"') || (/count\(/i.test(sql) && sql.includes('"league_memberships"')))).toEqual([]);
+      expect(statements.filter(({ sql }) => sql.includes('"contests"') || (/count\(/i.test(sql) && (sql.includes('"league_memberships"') || sql.includes('"squads"'))))).toEqual([]);
     }
   });
 
-  it('GET a league by its code: the same statements for 2 teams as for 20 (#1176)', async () => {
-    await expectConstantQueries({
+  // The one list a league answers is its plan's features; what the league holds never sizes the read.
+  it('GET a league, by its id and by its code: a fixed number of statements, its only list the plan\'s features', async () => {
+    const { league, commissioner } = await seedLeagueWithTeams(2);
+    const featuresShown = (response: Parameters<typeof okBody>[0]) => okBody(response, LeagueContextResponseSchema).league.planEntitlements.features.length;
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/leagues/{id}',
+      fixedBy: 'the plan\'s features',
+      call: () => get(`/api/v1/leagues/${league.id}`, commissioner),
+      rowsShown: featuresShown,
+      statements: 4,
+    });
+    await expectFixedQueries({
       route: 'GET /api/v1/leagues/code/{leagueCode}',
-      seed: seedLeagueWithTeams,
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/code/${league.leagueCode}`, commissioner),
-      rowsShown: (response) => okBody(response, LeagueContextResponseSchema).activeTeamCount,
+      fixedBy: 'the plan\'s features',
+      call: () => get(`/api/v1/leagues/code/${league.leagueCode}`, commissioner),
+      rowsShown: featuresShown,
+      statements: 4,
     });
   });
 
@@ -239,7 +242,7 @@ describe('fixed-length lists cost the same statements every time', () => {
         expect(plans).toHaveLength(LEAGUE_PLANS.length);
         return plans.length;
       },
-      statements: 0,
+      statements: 4,
     });
   });
 

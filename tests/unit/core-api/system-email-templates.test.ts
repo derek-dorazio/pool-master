@@ -368,6 +368,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -390,6 +391,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-12-13T18:00:00.000Z'),
       hoursBefore: 80,
       openedSlotName: 'Week 15',
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -410,6 +412,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'Europe/London', locale: 'en-GB', hour12: false });
@@ -427,6 +430,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 24,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
     }, { timeZone: 'America/New_York' });
@@ -479,6 +483,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-10-22T00:15:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
       contestUrl: 'https://app.primetimecommissioner.com/league/OFFICE24/contests/contest-2',
     }, UTC);
@@ -735,6 +740,7 @@ describe('pool-master-98i system email templates', () => {
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
       openedSlotName: null,
+      sentByCommissioner: false,
       contestUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1',
     };
 
@@ -754,6 +760,19 @@ describe('pool-master-98i system email templates', () => {
       }, UTC);
 
       expect(message.text).toContain('You have 2 draft entries for The Masters. They won\'t count until you submit them.');
+    });
+
+    it('says the league\'s commissioner sent a reminder they sent by hand, in its text and its HTML, and an automatic one says nothing of it', () => {
+      const line = 'commissioner sent you this reminder.';
+      const data = { ...base, standing: { kind: EntryReminderKind.NOT_ENTERED } } as const;
+
+      const manual = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', { ...data, sentByCommissioner: true }, UTC);
+      expect(manual.text).toContain(line);
+      expect(manual.html).toContain(line);
+
+      const automatic = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', data, UTC);
+      expect(automatic.text).not.toContain(line);
+      expect(automatic.html).not.toContain(line);
     });
 
     it('asks a member not in a random draw to join it, since the draw deals the picks', () => {

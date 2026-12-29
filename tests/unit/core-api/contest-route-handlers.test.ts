@@ -5,7 +5,7 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestStatus, ContestType, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, EntryReminderBlock, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestListResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
@@ -21,6 +21,7 @@ import {
   ContestOperationError,
   ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
+import type { EntryReminderOffer } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
 import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { planEntitlementsOver } from '../../support/plan-entitlements';
@@ -38,7 +39,6 @@ const listed = { id: entry.id, name: entry.name, squad: entry.squad };
 /** The entry as the viewer's own entries read it. */
 const mine = { id: entry.id, contestId: entry.contestId, name: entry.name, slots: [] };
 const MY_PLACE = { entryId: 'entry-1', position: 3, tied: true, displayPosition: 'T3', isOut: false };
-const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
 const me = authUser('user-1');
 const etag = '"lb-board-key-hash"';
 const read = <Board>(board: Board) => ({ etag, board });
@@ -69,12 +69,12 @@ function contestService(overrides: Partial<ContestService> = {}) {
     })),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contestId: mine.contestId, entries: [{ entry: mine, place: MY_PLACE }], bestPlace: MY_PLACE }] })),
     getContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
+    findMyEntryIds: jest.fn((..._args: unknown[]) => Promise.resolve(['entry-1'])),
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
       contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
     })),
-    getContestEntrySummary: jest.fn((..._args: unknown[]) => Promise.resolve({ totals, myEntryIds: ['entry-1'] })),
     findTierSetSeasonSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['event-1', 'season-slot-1']]))),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [listed] })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name }], enteredTeamCount: 1, leagueTeamCount: 4 })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildContestLeaderboard()))),
     getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildBracketLeaderboard()))),
@@ -95,7 +95,9 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
     ...overrides,
   };
 }
-const handlersOver = (fake = contestService()) => createContestHandlers(asContests(fake));
+/** The commissioner's reminder offer: allowed, unless a test says otherwise. */
+const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
+const handlersOver = (fake = contestService(), offers = reminderOffers()) => createContestHandlers(asContests(fake), offers);
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
 /** The real plan entitlements, with league-1 on Pro under the shipped plan settings. */
@@ -105,14 +107,14 @@ const contestParams = { contestId: 'contest-1' };
 const entryParams = { contestId: 'contest-1', entryId: 'entry-1' };
 
 describe('contest read handlers', () => {
-  it('lists a league\'s contests for the reader, with entry counts drafts included, events, entry caps, live progress, the week taking picks now and whether each takes entries', async () => {
+  it('lists a league\'s contests for the reader, with submitted entry counts, events, entry caps, live progress, the week taking picks now and whether each takes entries', async () => {
     const fake = contestService();
 
     const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
     expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false });
     expect(reply.body).toMatchObject({ contests: [{
-      id: 'contest-1', entryCount: 3, allEntryCount: 5, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
+      id: 'contest-1', entryCount: 3, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), openPickSlotId: 'open-week', canEnter: true, entriesOpen: true,
     }] });
     // canEnter starts from the same read of which contests take entries (#2881).
@@ -158,7 +160,7 @@ describe('contest read handlers', () => {
 
     const reply = await callHandler(handlersOver(fake).getContest, stubRequest({ params: contestParams, authUser: me }));
 
-    expect(fake.getContestEntrySummary).toHaveBeenCalledWith(contest, 'user-1');
+    expect(fake.findMyEntryIds).toHaveBeenCalledWith(contest, 'user-1');
     expect(fake.findTierSetSeasonSlots).toHaveBeenCalledWith(contest);
     expect(fake.findSlotPickWindows).toHaveBeenCalledWith(contest, new Map([['event-1', masters]]));
     expect(reply).toMatchObject({ statusCode: 200, body: { contest: {
@@ -167,6 +169,20 @@ describe('contest read handlers', () => {
     } } });
     expect(fake.canManageContests).toHaveBeenCalledWith('league-1', expect.objectContaining({ userId: 'user-1' }));
     expect(fake.openPickSlotOf).toHaveBeenCalledWith(contest, expect.any(Map));
+  });
+
+  it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {
+    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT });
+    const request = () => stubRequest({ params: contestParams, authUser: me });
+
+    const commissioner = await callHandler(handlersOver(contestService({ canManageContests: () => Promise.resolve(true) }), offers).getContest, request());
+    expect(commissioner.body).toMatchObject({ contest: { canManage: true, entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: AT.toISOString() } } });
+    expect(offers.offerOf).toHaveBeenCalledWith(contest, true);
+
+    offers.offerOf.mockClear();
+    const member = await callHandler(handlersOver(contestService(), offers).getContest, request());
+    expect(member.body).toMatchObject({ contest: { canManage: false, entryReminder: null } });
+    expect(offers.offerOf).not.toHaveBeenCalled();
   });
 
   it('answers a contest with no entry cap with none', async () => {
@@ -198,13 +214,13 @@ describe('contest read handlers', () => {
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
   });
 
-  it('lists a contest\'s entries as the one list of rows and nothing else, and answers one entry whole', async () => {
+  it('lists a contest\'s entries as the one list of rows with how many of the league\'s teams have entered, and answers one entry whole', async () => {
     const handlers = handlersOver();
 
     const list = await callHandler(handlers.listEntries, stubRequest({ params: contestParams, authUser: me }));
     const one = await callHandler(handlers.getEntry, stubRequest({ params: entryParams, authUser: me }));
 
-    expect(list.body).toEqual({ entries: [listed] });
+    expect(list.body).toEqual({ entries: [listed], enteredTeamCount: 1, leagueTeamCount: 4 });
     expect(one.body).toEqual({ contestId: 'contest-1', entry });
   });
 });
