@@ -238,7 +238,7 @@ export interface SportLeagueRepository {
   /**
    * One sport league's settings (#3981), its own row whole. Null for an unknown league.
    * Called by: `SportLeagueService`, for a root admin's league settings and their edit.
-   * Don't use for: its name alone (`findNames`); the provider its syncs read (`findSyncProvidersOf`);
+   * Don't use for: its name alone (`findNames`); the provider its syncs read (`SportLeagueSyncReader.findSyncProvidersOf`);
    * what an automatic release or a player tier set asks (`findReleaseSettings`,
    * `findPlayerTierProfileId`).
    */
@@ -268,7 +268,7 @@ export interface SportLeagueRepository {
   /**
    * The league's name and current Season id, null while it has none (#3981). Null for an unknown league.
    * Called by: `SportLeagueService.createTestSlot`, which adds the slot to that Season.
-   * Don't use for: a sync's Season (`findSyncProvidersOf`).
+   * Don't use for: a sync's Season (`SportLeagueSyncReader.findSyncProvidersOf`).
    */
   findCurrentSeason(id: string): Promise<Pick<SportLeague, 'name' | 'currentSeasonId'> | null>;
   /**
@@ -317,7 +317,7 @@ export interface SportLeagueRepository {
    * a league whose events are not synced is left out. One read of the leagues' sync rows and one of
    * the mappings they name, however many leagues.
    * Called by: `LeaguePollSizes`, which asks the providers' owner for each one's poll size.
-   * Don't use for: the provider a sync will call, with its connection (`findFeedSource`); this
+   * Don't use for: the provider a sync will call, with its connection (`SportLeagueSyncReader.findFeedSource`); this
    * answers an id and nothing of the provider.
    */
   findEventsProviderLeagueIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
@@ -356,14 +356,14 @@ export interface SportLeagueRepository {
    * sport league id, in one read; an id with no league is left out.
    * Called by: `EventPageReader`, which addresses each event page by its league, and
    * `AdminOverridePlaces`, which names the league of each standing override.
-   * Don't use for: the league's settings or sync (`findSettings`, `findFeedSource`).
+   * Don't use for: the league's settings or sync (`findSettings`, `SportLeagueSyncReader.findFeedSource`).
    */
   findAddresses(ids: readonly string[]): Promise<Map<string, SportLeagueAddress>>;
   /**
    * The provider mappings to this provider league that some league's sync of `kind` reads (#3288),
    * by mapping id; empty when no league syncs the kind from it.
    * Called by: `ProviderDocumentService`, which asks the events' owner for the events they read.
-   * Don't use for: one league's own mappings (`findMappingDefinitions`).
+   * Don't use for: one league's own mappings (`SportLeagueSyncReader.findMappingDefinitions`).
    */
   findMappingIdsSyncing(providerLeagueId: string, kind: ProviderSyncKind): Promise<string[]>;
   /**
@@ -2651,7 +2651,7 @@ export interface SportLeagueSeasonRepository {
    * The sport league a Season slot is in and whether it is a test slot, or null for an unknown id
    * (#2004). Called by: deleting a test slot (`SportLeagueService.deleteTestSlot`), which refuses
    * another league's slot and a real one.
-   * Don't use for: what a slot is called (`findSlotAlone`), or the event on it (`SlotPlayReader.findEventIdOnSlot`).
+   * Don't use for: what a slot is called (`findSlotNames`), or the event on it (`SlotPlayReader.findEventIdOnSlot`).
    */
   findTestSlotFacts(seasonSlotId: string): Promise<TestSlotFacts | null>;
   /**
@@ -2693,11 +2693,6 @@ export interface SportLeagueSeasonRepository {
    */
   findDefaultListedSlotsOfSportLeaguesStartingBetween(sportLeagueIds: readonly string[], after: Date, by: Date): Promise<CurrentSeasonSlotRow[]>;
   /**
-   * One Season slot by itself, or null for an unknown id. Called by: the root admins' email about an
-   * automatic Re-settle, which names it. Don't use for: the event on it (`SlotPlayReader.findEventIdOnSlot`).
-   */
-  findSlotAlone(seasonSlotId: string): Promise<SportLeagueSeasonSlot | null>;
-  /**
    * The slot definitions these Season slots play, each once, in one read; an unknown id is left out,
    * and no ids read nothing. Called by: the commissioner notices about one set of slots, to find the
    * setups that list them. Don't use for: the slots themselves (`findCurrentSeasonSlots`).
@@ -2706,8 +2701,9 @@ export interface SportLeagueSeasonRepository {
   /**
    * What each of these Season slots is called (#3498), by slot id, in one read; an unknown id is
    * left out, and no ids read nothing.
-   * Called by: `AdminOverridePlaces`, which names the slot a standing override is on.
-   * Don't use for: a slot's dates or status (`findSlotAlone`).
+   * Called by: `AdminOverridePlaces`, which names the slot a standing override is on, and the root
+   * admins' email about an automatic Re-settle (`SlotResettleNotices`), which names the slot.
+   * Don't use for: a slot's dates (`findSlotStarts`) or its status (`SlotStatusRepository`).
    */
   findSlotNames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotName>>;
   /**
@@ -2732,16 +2728,35 @@ export interface SportLeagueSeasonRepository {
    * fixed number of reads however many slots.
    * Called by: `SyncSlotsReader`, which joins the event on each, its place at the provider and
    * whether a contest setup lists it.
-   * Don't use for: test slots, which this leaves out (`findTestSyncSlotRows`).
+   * Don't use for: test slots, which this leaves out (`findTestSyncSlotRows`); the slots a timed
+   * start is asked for (`findTimedStartSlotRows`) or a poll is (`findWeekPollSlotRows`).
    */
   findSyncSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSlotRow[]>;
   /**
    * The Season's test slots for its events sync (#3290), only where the provider mapping's provider
    * names our own keys (`Provider.namesOurKeys`): none for any other provider, whose feed never
    * reaches a test slot. One read. Called by: `SyncSlotsReader`.
-   * Don't use for: the Season's real slots (`findSyncSlotRows`).
+   * Don't use for: the Season's real slots (`findSyncSlotRows`), or the weeks a poll is asked for
+   * (`findWeekPollSlotRows`).
    */
   findTestSyncSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<TestSyncSlotRow[]>;
+  /**
+   * The Season's scheduled slots with a start (#2781), test slots left out, each with its status,
+   * its start and the tournament code the provider mapping was linked to it by (#2011): what a feed
+   * is asked a timed start for. One read. Called by: `SyncSlotsReader.findTimedStartSlots`.
+   * Don't use for: placing a feed's games in the slots (`findSyncSlotRows`), or their starts alone
+   * (`findSlotStarts`).
+   */
+  findTimedStartSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<TimedStartSlotRow[]>;
+  /**
+   * The Season's slots of a kind that takes a weekly poll (`kindTakesPoll`, #2165), each with its
+   * status and start, the test slots last: a test slot only where the provider mapping's provider
+   * names our own keys (#3290), as for `findTestSyncSlotRows`. One read.
+   * Called by: `SyncSlotsReader.findWeekPollSlots`.
+   * Don't use for: placing a feed's games in the slots (`findSyncSlotRows`, `findTestSyncSlotRows`),
+   * or a slot's poll (`WeekPollReader`).
+   */
+  findWeekPollSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<WeekPollSlotRow[]>;
   /**
    * Which sessions a league's provider mapping plays as Rounds (`playedSessionsOf`, #2045, #3290):
    * every session for a provider that names our own keys, otherwise the session types its mapping
@@ -2921,7 +2936,7 @@ export interface SlotDefinitionReader {
    * The league's provider mapping its events sync reads (#3288), when that mapping is to the
    * Provider; else null: a league may map several leagues of one Provider, and a name pattern on
    * another mapping would never be read. One read. Called by: `ProviderSyncFindingService`.
-   * Don't use for: the mappings its other syncs read (`SportLeagueRepository.findSyncProvidersOf`).
+   * Don't use for: the mappings its other syncs read (`SportLeagueSyncReader.findSyncProvidersOf`).
    */
   findEventsMappingAt(sportLeagueId: string, providerId: string): Promise<string | null>;
   /**
@@ -3167,6 +3182,16 @@ export interface SyncSlotRow extends TestSyncSlotRow, Pick<SyncSeasonSlot, 'link
   calendarWeek: CalendarWeek | null;
   /** The teams that hold its competition's conference this Season (#2052); null for a competition with no conference. */
   conferenceTeamIds: string[] | null;
+}
+
+/** A scheduled Season slot a feed may be asked a timed start for (`SportLeagueSeasonRepository.findTimedStartSlotRows`). */
+export interface TimedStartSlotRow extends Pick<SyncSeasonSlot, 'status' | 'startsAt' | 'startsAtPrecision' | 'linkedCode'> {
+  slotDefinitionId: string;
+}
+
+/** A Season slot whose kind takes a weekly poll (`SportLeagueSeasonRepository.findWeekPollSlotRows`). */
+export interface WeekPollSlotRow extends Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'startsAt' | 'testSlot'> {
+  slotDefinitionId: string;
 }
 
 /** What deleting a test slot checks of it first. */

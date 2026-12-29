@@ -33,8 +33,12 @@ export interface SportLeagueSyncReaderDeps {
 
 /** The provider league a mapping names: its foreign key says there is one. */
 function leagueOf<League>(leagues: ReadonlyMap<string, League>, { id, providerLeagueId }: SyncMappingRef): League {
+  return leagueNamedBy(leagues, providerLeagueId, `mapping ${id}`);
+}
+
+function leagueNamedBy<League>(leagues: ReadonlyMap<string, League>, providerLeagueId: string, namedBy: string): League {
   const league = leagues.get(providerLeagueId);
-  if (league === undefined) throw new Error(`No provider league ${providerLeagueId}, which mapping ${id} names`);
+  if (league === undefined) throw new Error(`No provider league ${providerLeagueId}, which ${namedBy} names`);
   return league;
 }
 
@@ -150,7 +154,7 @@ export class SportLeagueSyncReader {
   async findEventsProviderCodes(ids: readonly string[]): Promise<ReadonlyMap<string, ProviderCode>> {
     const providerLeagueIds = await this.deps.sportLeagues.findSyncedEventsProviderLeagueIds(ids);
     const providers = await this.deps.providers.findProvidersOfLeagues([...providerLeagueIds.values()]);
-    return new Map([...providerLeagueIds].map(([sportLeagueId, providerLeagueId]) => [sportLeagueId, leagueOf(providers, { id: `of ${sportLeagueId}`, providerLeagueId }).code]));
+    return new Map([...providerLeagueIds].map(([sportLeagueId, providerLeagueId]) => [sportLeagueId, leagueNamedBy(providers, providerLeagueId, `the events sync of sport league ${sportLeagueId}`).code]));
   }
 
   /**

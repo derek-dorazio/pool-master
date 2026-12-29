@@ -542,14 +542,14 @@ export class SportEventService {
 
   /**
    * The codes a Season's events sync asks its provider's timed starts for (#2781): the field
-   * window's slots not yet due, as `timedStartCodes` gives them from the Season's synced slots. Read
+   * window's slots not yet due, as `timedStartCodes` gives them from the Season's scheduled slots. Read
    * before the sync's unit of work opens (#3005), so the provider is asked outside it; the import
    * takes only those the slots still give. A slot its name places for the first time in the same
    * run is asked for on the next run. The league's time zone is the caller's, which has read the
    * league already.
    */
   async timedStartCodesOf(input: { timeZone: string; sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<string[]> {
-    const slots = await this.deps.syncSlots.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
+    const slots = await this.deps.syncSlots.findTimedStartSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId);
     return timedStartCodes(slots, input.timeZone, this.now());
   }
 

@@ -34,7 +34,7 @@ function setup({ rootAdmins = [buildUser({ firstName: 'Riley' }), buildUser({ fi
     users: { findActiveRootAdmins: async () => rootAdmins },
     email: emailServiceInto(outbox),
     sportEvents: { findNoticeEvents: async (ids) => (event !== null && ids.includes(event.id) ? [{ ...event, sportLeagueName: 'PGA Tour' }] : []) },
-    seasons: { findSlotAlone: async (id) => slots.find((each) => each.id === id) ?? null },
+    seasons: { findSlotNames: async (ids) => new Map(slots.filter((each) => ids.includes(each.id)).map((each) => [each.id, { name: each.label ?? each.name, slotKind: each.slotKind, weekNumber: each.weekNumber }])) },
     appBaseUrl: 'https://app.example.test',
     logger,
   });

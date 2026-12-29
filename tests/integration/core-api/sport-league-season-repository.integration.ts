@@ -7,7 +7,7 @@ import { StartPrecision } from '@poolmaster/shared/domain';
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { eventDatesFromSlots, LeaguePhase, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, ProviderCode } from '@poolmaster/shared/domain';
+import { eventDatesFromSlots, LeaguePhase, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { NextSeasonCreate } from '@poolmaster/shared/db';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -316,11 +316,30 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
     expect((await seasonRepository().findSyncSlotRows(s2026, randomUUID())).map((row) => row.linkedCode)).toEqual([null]);
   });
 
-  it('PrismaSportLeagueSeasonRepository.findTestSyncSlotRows answers the Season\'s test slots alone, and none for a provider that names its own keys', async () => {
+  it('PrismaSportLeagueSeasonRepository.findTimedStartSlotRows answers in one read the Season\'s scheduled slots with a start, each with the code kept for it at the mapping asked for, and leaves out a test slot, an undated slot and one under way (#2781)', async () => {
+    const { league, mappingId, s2026 } = await seasonedLeague();
+    const prisma = getPrisma();
+    const event = await createSlottedEvent(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: s2026, name: 'Three weeks', slots: [{ startsAt: STARTS }, { startsAt: STARTS }, { startsAt: STARTS }] });
+    await testSlotIdIn(prisma, league.id, s2026, STARTS);
+    const [waiting, undated, underWay] = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueCompetitionSlotId: true, startsAtPrecision: true }, orderBy: { id: 'asc' } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: expectDefined(undated).id }, data: { startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: expectDefined(underWay).id }, data: { status: SeasonSlotStatus.IN_PROGRESS } });
+    const { id, sportLeagueCompetitionSlotId, startsAtPrecision } = expectDefined(waiting);
+    await prisma.sportLeagueSeasonCompetitionSlotProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: id, sportLeagueProviderMappingId: mappingId, providerValue: 'R123' } });
+
+    const { result, statements } = await recordStatements(() => seasonRepository().findTimedStartSlotRows(s2026, mappingId));
+
+    expect(result).toEqual([{ slotDefinitionId: sportLeagueCompetitionSlotId, status: SeasonSlotStatus.SCHEDULED, startsAt: STARTS, startsAtPrecision, linkedCode: 'R123' }]);
+    expect(statements).toHaveLength(1);
+    expect((await seasonRepository().findTimedStartSlotRows(s2026, randomUUID())).map((row) => row.linkedCode)).toEqual([null]);
+    await expect(seasonRepository().findTimedStartSlotRows(randomUUID(), mappingId)).resolves.toEqual([]);
+  });
+
+  it('PrismaSportLeagueSeasonRepository.findTestSyncSlotRows and findWeekPollSlotRows answer the Season\'s test slots alone, and its slots of a kind that takes a weekly poll with the test ones last, the test slots of neither for a provider that names its own keys', async () => {
     const code = `nba-test-slots-${randomUUID().slice(0, 8)}`;
     const { league, mappingId, s2026 } = await seasonedLeague();
     const prisma = getPrisma();
-    await createSlottedEvent(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: s2026, name: 'Real event', slots: [{ startsAt: STARTS }] });
+    const event = await createSlottedEvent(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: s2026, name: 'Real event', slots: [{ startsAt: STARTS }, { startsAt: STARTS }] });
     const testSlotId = await testSlotIdIn(prisma, league.id, s2026, STARTS);
     const documents = await documentsLeague(code);
     try {
@@ -328,6 +347,20 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
 
       expect((await seasonRepository().findTestSyncSlotRows(s2026, documentsMappingId)).map((row) => [row.seasonSlotId, row.startsAt])).toEqual([[testSlotId, STARTS]]);
       expect(await seasonRepository().findTestSyncSlotRows(s2026, mappingId)).toEqual([]);
+
+      // Every slot here plays a tournament definition, which takes no poll, until one real slot's and the test slot's become weeks.
+      expect(await seasonRepository().findWeekPollSlotRows(s2026, documentsMappingId)).toEqual([]);
+      const week = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueCompetitionSlotId: true } });
+      const testSlot = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: testSlotId }, select: { sportLeagueCompetitionSlotId: true } });
+      for (const [index, id] of [week.sportLeagueCompetitionSlotId, testSlot.sportLeagueCompetitionSlotId].entries()) await prisma.sportLeagueCompetitionSlot.update({ where: { id }, data: { slotKind: SlotKind.WEEK, weekNumber: 90 + index, squaresEligible: false } });
+      const weekRow = { slotKind: SlotKind.WEEK, status: SeasonSlotStatus.SCHEDULED, startsAt: STARTS };
+      const real = { seasonSlotId: week.id, slotDefinitionId: week.sportLeagueCompetitionSlotId, ...weekRow, testSlot: false };
+
+      const polled = await recordStatements(() => seasonRepository().findWeekPollSlotRows(s2026, documentsMappingId));
+
+      expect(polled.result).toEqual([real, { seasonSlotId: testSlotId, slotDefinitionId: testSlot.sportLeagueCompetitionSlotId, ...weekRow, testSlot: true }]);
+      expect(polled.statements).toHaveLength(1);
+      expect(await seasonRepository().findWeekPollSlotRows(s2026, mappingId)).toEqual([real]);
     } finally {
       await selectSyncProvider(prisma, league.id, null);
       await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: documents.id } });

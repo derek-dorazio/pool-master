@@ -7,6 +7,7 @@
 
 import type {
   ContestConfigTemplateRepository,
+  DatedSlot,
   ProviderDefinitionMappingRepository,
   SlotPlayReader,
   SportLeagueParticipantProviderMappingRepository,
@@ -15,11 +16,17 @@ import type {
 } from '@poolmaster/shared/db';
 import { EventGrouping, vendorPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 
-/** What the events sync and the week poll sync read. */
-export type SyncSlotsReads = Pick<SyncSlotsReader, 'findSyncSlots' | 'findTestSyncSlots'>;
+/** What the events sync and the week poll sync read, each its own. */
+export type SyncSlotsReads = Pick<SyncSlotsReader, 'findSyncSlots' | 'findTestSyncSlots' | 'findTimedStartSlots' | 'findWeekPollSlots'>;
+
+/** A slot a sync may ask its provider a timed start for (`timedStartCodes`). */
+export type TimedStartSlot = Pick<SyncSeasonSlot, 'status' | 'startsAt' | 'startsAtPrecision' | 'linkedCode' | 'providerPlace'>;
+
+/** A slot a sync may ask its provider a weekly poll for (`weekPollPlan`). */
+export type WeekPollSlot = Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'startsAt' | 'providerPlace' | 'sportEventId' | 'datedByGames'>;
 
 export interface SyncSlotsReaderDeps {
-  seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlotRows' | 'findTestSyncSlotRows'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlotRows' | 'findTestSyncSlotRows' | 'findTimedStartSlotRows' | 'findWeekPollSlotRows'>;
   slotPlays: Pick<SlotPlayReader, 'findSlotsDatedByGames'>;
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findSlotPlacements'>;
   participantMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findEveryTeamFeedId'>;
@@ -29,14 +36,18 @@ export interface SyncSlotsReaderDeps {
 /** What a slot's event and the contest setups say of it, whichever kind of slot it is. */
 type SlotUse = Pick<SyncSeasonSlot, 'sportEventId' | 'datedByGames' | 'coveredByTemplate'>;
 
+/** The event on a slot and whether its Games date it; neither for a free slot. */
+const eventOn = (play: DatedSlot | undefined): Pick<SyncSeasonSlot, 'sportEventId' | 'datedByGames'> => ({ sportEventId: play?.sportEventId ?? null, datedByGames: play?.datedByGames ?? false });
+
 export class SyncSlotsReader {
   constructor(private readonly deps: SyncSlotsReaderDeps) {}
 
   /**
    * The Season's slots at a provider mapping of its league, test slots left out, by id. A fixed
-   * number of reads however many slots. Called by: the events sync (`SportEventService`) and
-   * `WeekPollSync`.
-   * Don't use for: test slots (`findTestSyncSlots`).
+   * number of reads however many slots. Called by: the events sync's import
+   * (`SportEventService.importProviderSeason`), which places a feed's games in them.
+   * Don't use for: test slots (`findTestSyncSlots`); which slots to ask a timed start for
+   * (`findTimedStartSlots`) or a poll for (`findWeekPollSlots`).
    */
   async findSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]> {
     const [rows, placements] = await Promise.all([
@@ -70,8 +81,9 @@ export class SyncSlotsReader {
   /**
    * The Season's test slots (#3290), only where the mapping's provider names our own keys: each is
    * placed by its own id, which the provider's document names it by, and by nothing else, as an
-   * event of its own. Called by: the events sync (`SportEventService`) and `WeekPollSync`.
-   * Don't use for: the Season's real slots (`findSyncSlots`).
+   * event of its own. Called by: the events sync's import (`SportEventService.importProviderSeason`).
+   * Don't use for: the Season's real slots (`findSyncSlots`), or which weeks to ask a poll for
+   * (`findWeekPollSlots`).
    */
   async findTestSyncSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<SyncSeasonSlot[]> {
     const rows = await this.deps.seasons.findTestSyncSlotRows(sportLeagueSeasonId, sportLeagueProviderMappingId);
@@ -93,6 +105,40 @@ export class SyncSlotsReader {
     }));
   }
 
+  /**
+   * The Season's slots a sync may ask its provider a timed start for (#2781), test slots left out:
+   * those scheduled with a start, each with the code or place the provider names it by. Called by:
+   * the events sync (`SportEventService.timedStartCodesOf`), before its unit of work.
+   * Don't use for: placing a feed's games in the slots (`findSyncSlots`).
+   */
+  async findTimedStartSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<TimedStartSlot[]> {
+    const [rows, placements] = await Promise.all([
+      this.deps.seasons.findTimedStartSlotRows(sportLeagueSeasonId, sportLeagueProviderMappingId),
+      this.deps.definitionMappings.findSlotPlacements(sportLeagueProviderMappingId),
+    ]);
+    return rows.map(({ slotDefinitionId, ...row }) => ({ ...row, providerPlace: placements.get(slotDefinitionId)?.place ?? null }));
+  }
+
+  /**
+   * The Season's week slots a sync may ask its provider a poll for (#2165), each with its status,
+   * its start, the place the provider names it by and the event on it with whether its Games date
+   * it; a test slot too where the provider names our own keys, by its own id (#3290). Called by:
+   * `WeekPollSync`.
+   * Don't use for: placing a feed's games in the slots (`findSyncSlots`, `findTestSyncSlots`).
+   */
+  async findWeekPollSlots(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<WeekPollSlot[]> {
+    const [rows, placements] = await Promise.all([
+      this.deps.seasons.findWeekPollSlotRows(sportLeagueSeasonId, sportLeagueProviderMappingId),
+      this.deps.definitionMappings.findSlotPlacements(sportLeagueProviderMappingId),
+    ]);
+    const dated = await this.deps.slotPlays.findSlotsDatedByGames(rows.map((row) => row.seasonSlotId));
+    return rows.map(({ slotDefinitionId, testSlot, ...row }) => ({
+      ...row,
+      providerPlace: testSlot ? vendorPlace(row.seasonSlotId) : placements.get(slotDefinitionId)?.place ?? null,
+      ...eventOn(dated.get(row.seasonSlotId)),
+    }));
+  }
+
   /** The event on each slot and whether a contest setup lists it, each asked once for all of them: the slots of one Season, so of one league. */
   private async usesOf(rows: readonly TestSyncSlotRow[]): Promise<(row: Pick<TestSyncSlotRow, 'seasonSlotId' | 'slotDefinitionId'>) => SlotUse> {
     const [first] = rows;
@@ -100,9 +146,6 @@ export class SyncSlotsReader {
       this.deps.slotPlays.findSlotsDatedByGames(rows.map((row) => row.seasonSlotId)),
       first === undefined ? new Set<string>() : this.deps.templates.findListedSlotDefinitionIds(first.sportLeagueId, rows.map((row) => row.slotDefinitionId)),
     ]);
-    return (row) => {
-      const play = dated.get(row.seasonSlotId);
-      return { sportEventId: play?.sportEventId ?? null, datedByGames: play?.datedByGames ?? false, coveredByTemplate: listed.has(row.slotDefinitionId) };
-    };
+    return (row) => ({ ...eventOn(dated.get(row.seasonSlotId)), coveredByTemplate: listed.has(row.slotDefinitionId) });
   }
 }

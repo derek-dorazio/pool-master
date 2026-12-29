@@ -715,7 +715,7 @@
     "findDetailsById": "epic #3975: #3997: SquadRepository.findWithSeatsById joined by squadDetailsOf",
     "findDetailsByLeague": "epic #3975: #3997: SquadRepository.findAllWithSeatsOfLeague joined by squadDetailsOf",
     "findSyncKindOffer": "epic #3975: #3994: ProviderDefinitionMappingRepository.namesPosition and ContestConfigTemplateRepository.offersPlayerPicks",
-    "findSlotsByIds": "epic #3975: #3994: SportLeagueSeasonRepository.findSlotAlone, or findDefinitionIdsOfSlots"
+    "findSlotsByIds": "epic #3975: #3994: SportLeagueSeasonRepository.findSlotNames, or findDefinitionIdsOfSlots"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
