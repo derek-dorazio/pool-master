@@ -264,7 +264,7 @@
     "teamParticipantId": "epic #1917: #2337 (21e): the roster row's seasonTeamId, its row in the Season's team list; a read names the team teamId",
     "RosterTeam": "epic #1917: #2337 (21e): the roster row's seasonTeam relation",
     "rosterPlayers": "epic #1917: #2337 (21e): SportLeagueSeasonTeam.rosterRows",
-    "teamIdByExternalId": "epic #1917: #2337 (21e): RosterIds.seasonTeamIdByExternalId",
+    "teamIdByExternalId": "epic #1917: #2337 (21e): BracketSeatRepository.findSeasonTeamIdsOf",
     "seatTeamsFromField": "epic #1917: #2182 (10h.2c.4): no sync seats a team; providerSeedChanges on a root admin's load",
     "standingsRefused": "epic #1917: #2182 (10h.2c.4): a load's refusal is PROVIDER_LEAGUE_REFUSED",
     "fieldSeedsOf": "epic #1917: #2182 (10h.2c.5): a seated field reads its seeds from its seats (readSeatSeeds); nothing copies them",
@@ -640,7 +640,12 @@
     "getEffectiveTiersForSportEvent": "epic #3988: #3988: SportEventTierService.getEffectiveTiersForSportEvents; the tier writes answer nothing",
     "offeredYears": "epic #3971: #4114: ChampionshipCalendarResponse.years, every one of them whatever the plan",
     "findOpenCupYears": "epic #3971: #4114: a cup's year is one of the calendar's years (its contests' own)",
-    "findYears": "epic #3971: #4114: a crowned cup's year is one of the calendar's years (ChampionshipCalendarResponse.years)"
+    "findYears": "epic #3971: #4114: a crowned cup's year is one of the calendar's years (ChampionshipCalendarResponse.years)",
+    "deleteUnlessOnAField": "epic #3975: #3994: SportLeagueParticipantRepository.lockForDelete, then .delete",
+    "findPlayersOfTeams": "epic #3975: #3994: SportLeagueRosterRepository.findFieldPlayersOfSeasonTeams",
+    "ourKeysMappingsOfLeague": "epic #3975: #3994: ourKeysParticipantRows of the ids SportLeagueRepository.findOurKeysProviderIds answers",
+    "playerByExternalId": "epic #3975: #3994: RosterIds.playerIdByExternalId",
+    "seasonTeamIdByExternalId": "epic #3975: #3994: BracketSeatRepository.findSeasonTeamIdsOf"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1280,5 +1285,10 @@
   "getEffectiveTiersForSportEvent": 0,
   "offeredYears": 0,
   "findOpenCupYears": 0,
-  "findYears": 0
+  "findYears": 0,
+  "deleteUnlessOnAField": 0,
+  "findPlayersOfTeams": 0,
+  "ourKeysMappingsOfLeague": 0,
+  "playerByExternalId": 0,
+  "seasonTeamIdByExternalId": 0
 }

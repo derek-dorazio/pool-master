@@ -7,8 +7,6 @@ import { StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind,
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
-  PrismaSportLeagueParticipantProviderMappingRepository,
-  PrismaSportLeagueParticipantRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventSlotParticipantValuationRepository,
   PrismaSportEventRepository,
@@ -60,7 +58,6 @@ import { newScoringConfigurationId, newScoringConfigurationIds } from '../../sup
 import { moveEventStatus } from '../../support/sport-event-status';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { rowLocksOver } from '../../support/lock-code';
 import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
@@ -92,8 +89,8 @@ function repos() {
     tiers: eachCallAsWriteRoute(new PrismaSportEventSlotTierRepository(getAppPrisma()), ['createMany']),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()),
     fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
-    participants: new PrismaSportLeagueParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    mappings: new PrismaSportLeagueParticipantProviderMappingRepository(getAppPrisma()),
+    participants: integrationOwners().participants.participants,
+    mappings: integrationOwners().participants.participantProviderMappings,
   };
 }
 

@@ -247,6 +247,14 @@ export interface SportLeagueRepository {
    */
   findSyncProvidersOf(id: string): Promise<SportLeagueSyncProviders | null>;
   /**
+   * The Provider rows some sync of the league reads that name a participant by our own id
+   * (#3288, `Provider.namesOurKeys`), each once: where a participant the league gains gets its own
+   * id too. One statement.
+   * Called by: the writers of a feed's new participants (`IngestionPersistence`, `LeagueRosterSync`).
+   * Don't use for: which provider a kind of sync reads (`findSyncProvidersOf`).
+   */
+  findOurKeysProviderIds(sportLeagueId: string): Promise<string[]>;
+  /**
    * These sport leagues' names, by id (#3981); an unknown id is left out. One statement.
    * Called by: the Activity page, the reminder, standings, contest summary and game picks receipt
    * emails, the cup and history pages, and the refusal that names a league still in use. An email
@@ -1512,6 +1520,12 @@ export interface SportEventParticipantRepository {
    * Don't use for: the row's status, seed or values. Use `findById`, or the pick sheet.
    */
   findSportEventIdOf(id: string): Promise<string | null>;
+  /**
+   * How many event fields hold the participant, in any year (#1400). One count.
+   * Called by: `ParticipantService.delete`, under the participant's lock, which refuses the delete of one a field holds.
+   * Don't use for: which events those are (`SportEventRepository.findIdsFielding`).
+   */
+  countByParticipant(participantId: string): Promise<number>;
   /**
    * The row of this id on the event's field, with its Season seat's seed: what a root admin's
    * change of one field row is checked on. Null for another event's row, and for a player row

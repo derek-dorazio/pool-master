@@ -141,11 +141,11 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
   /** Each status the sync asked the owner for, as `[event, Game, status, facts]`. */
   const fedStatusCalls = () => fed.calls.flatMap(([sportEventId, moves, facts]) => moves.map((move) => [sportEventId, move.gameId, move.status, facts]));
   const findByIds = jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEventParticipant({ id, sportEventId: EVENT_ID, participantId: id.replace('sep-', 'p-') })));
-  const findByProviderExternalIds = jest.fn(async (providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
+  const findByProviderExternalIds = jest.fn(async (_providerCode: ProviderCode, _scope: ProviderMappingScope, ids: readonly string[]) => ids
     .filter((id) => !unmappedTeams.includes(id))
     .map((externalId): SportLeagueParticipantProviderMapping => ({
       id: `map-${externalId}`, participantId: externalId.replace('bdl-', 'p-'), sportLeagueId: 'league-nfl', participantType: ParticipantType.TEAM,
-      providerId: 'provider-bdl', providerName: providerCode, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
+      providerId: 'provider-bdl', externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
     })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();

@@ -272,6 +272,15 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return (await this.findSyncProviders([id])).at(0) ?? null;
   }
 
+  async findOurKeysProviderIds(sportLeagueId: string): Promise<string[]> {
+    const mappings = await this.prisma.sportLeagueProviderMapping.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportLeagueId, syncKinds: { some: {} }, providerLeague: { provider: { namesOurKeys: true } } },
+      select: { providerLeague: { select: { providerId: true } } },
+    });
+    return [...new Set(mappings.map((mapping) => mapping.providerLeague.providerId))];
+  }
+
   async findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
     if (ids.length === 0) return new Map();
     const rows = await memoizedReadMany(this.prisma, ReadMemoKey.sportLeagueName, ids, (missing) => this.prisma.sportLeague.findMany({ where: { id: { in: [...missing] } }, select: { id: true, name: true } }));
@@ -2110,6 +2119,10 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async findSportEventIdOf(id: string): Promise<string | null> {
     const row = await this.prisma.sportEventParticipant.findUnique({ where: { id }, select: { sportEventId: true } });
     return row?.sportEventId ?? null;
+  }
+
+  async countByParticipant(participantId: string): Promise<number> {
+    return this.prisma.sportEventParticipant.count({ where: { participantId } });
   }
 
   async findOnField(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant | null> {

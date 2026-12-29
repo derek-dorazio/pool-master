@@ -37,7 +37,7 @@ function mapping(externalId: string): SportLeagueParticipantProviderMapping {
   return {
     id: `mapping-${externalId}`, createdAt: MAPPED_AT, updatedAt: MAPPED_AT, mappedAt: MAPPED_AT,
     participantId: `participant-${externalId}`, sportLeagueId: LEAGUE, participantType: ParticipantType.TEAM,
-    providerId: PROVIDER.id, providerName: 'BALLDONTLIE', externalId,
+    providerId: PROVIDER.id, externalId,
   };
 }
 

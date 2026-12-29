@@ -384,6 +384,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       identity: integrationIdentityMappings(integrationSyncFindings(getAppPrisma(), providerRows.rows)),
       // A re-map targets a provider league whose reader runs, as the switch does (#3288): no adapter is built here, so every one reads.
       providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
+      participants: integrationOwners().participants.participants,
       scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
       jobs: backgroundJobs.queue,
     }),

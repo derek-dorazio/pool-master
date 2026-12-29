@@ -182,6 +182,14 @@ export interface AdminOverrideRepository {
    * its own feed value, bounded as `closeManyByAdmin` is.
    */
   keepEachOverFeed(keeps: readonly AdminOverrideHeldKeep[], keep: Omit<AdminOverrideKeep, 'keptAgainstFeedValue'>): Promise<string[]>;
+  /**
+   * Removes every override of a participant about to be deleted: of its own facts (#3285) and of
+   * its box score stats (#3284). Their keys refuse the delete otherwise; their findings go with
+   * them. In the caller's unit of work.
+   * Called by: `ParticipantService.delete`.
+   * Don't use for: a root admin taking an override off (`closeByAdmin`), which keeps its record.
+   */
+  deleteOfParticipant(participantId: string): Promise<void>;
 }
 
 /**
@@ -194,7 +202,7 @@ export interface AdminOverrideSyncEffectWriter {
    * Closes or holds each override as its effect says, at `at`; one that no longer stands is left
    * as it is. One guarded write per effect: a standing override is rare, so a run has few or none.
    * Called by: the adapter of a fed fact's writer, inside that write's unit of work (the week poll
-   * writer, `PrismaWeekPollWriter.writeWeekPolls`).
+   * writer, and the participant and roster writers).
    * Don't use for: a root admin's own close or keep (`AdminOverrideRepository.closeByAdmin`,
    * `keepEachOverFeed`); a service never calls this, the fact's write does.
    */

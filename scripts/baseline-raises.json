@@ -4121,6 +4121,36 @@
       "key": "ListContestsQuery",
       "now": 0,
       "reason": "retired by #4066"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "deleteUnlessOnAField",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findPlayersOfTeams",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ourKeysMappingsOfLeague",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "playerByExternalId",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "seasonTeamIdByExternalId",
+      "now": 0,
+      "reason": "retired by #3994"
     }
   ]
 }

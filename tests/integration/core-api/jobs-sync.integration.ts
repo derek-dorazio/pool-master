@@ -14,7 +14,6 @@ import {
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
-import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
@@ -75,7 +74,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
       sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
       rosterSource: { listSeasonRoster },
-      rosters: new PrismaSportLeagueRosterRepository(appPrisma, rowLocksOver(appPrisma)),
+      rosters: integrationOwners(appPrisma).participants.sportLeagueRosters,
       ...integrationRosterParticipants(appPrisma),
       findings,
       runMarks: new FetchingJobRunMarks(rosterRunLedger, jobUnit),

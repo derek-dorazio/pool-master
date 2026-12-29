@@ -8,7 +8,7 @@
 import { participantNamesChangedOf } from '../../participants/participant-names-changed';
 import type { Clock } from '../../../core/clock';
 import { randomUUID } from 'node:crypto';
-import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ScopeLocks, SportLeagueRepository, FedFieldRow, FedFieldValues, FedParticipantChange, FedParticipantMapping, FieldSyncTarget, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, ProviderSettingsRepository, SportEventParticipantRepository, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   AdminOverrideLockScope,
@@ -47,10 +47,11 @@ import { ParticipantOverrides, participantFactsToWrite, type FedParticipantFacts
 
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
-  bracketSeats: SeasonTeamPorts & Pick<BracketSeatRepository, 'hasSeasonTeams'>;
+  bracketSeats: SeasonTeamPorts & Pick<BracketSeatRepository, 'hasSeasonTeams' | 'findSeasonTeamIdsOf'>;
   participants: Pick<SportLeagueParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
   participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findFedMappings'>;
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findOurKeysProviderIds'>;
   sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'> & EventResultsDeps['sportEvents'];
   /** The event's row, taken before a field sync's first write (#3113). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
@@ -174,7 +175,9 @@ export class IngestionPersistence {
     // A provider naming the same participant twice is taken at its last word, as it was when
     // each was written in turn.
     const latestByKey = new Map(participants.map((participant) => [providerKey(participant), participant]));
-    const mappings = await this.findMappings([...latestByKey.values()], league);
+    // Each mapping is keyed to its Provider row (#2040), read once here by the code of the adapter that named the participant.
+    const providerIds = await this.ports.providerSettings.findIdsByCodes([...new Set(participants.map((participant) => participant.providerCode))]);
+    const mappings = await this.findMappings([...latestByKey.values()], league, providerIds);
     const mappingByKey = new Map(mappings.map((mapping) => [providerKey(mapping), mapping]));
     const participantIdByKey = new Map(mappings.map((mapping) => [providerKey(mapping), mapping.participantId]));
 
@@ -221,8 +224,6 @@ export class IngestionPersistence {
     }
 
     if (unmapped.length > 0) {
-      // Each new participant's mapping is keyed to its Provider row (#2040), read once here.
-      const providerIds = await this.ports.providerSettings.findIdsByCodes(unmapped.map((participant) => participant.providerCode));
       // Each participant's id is chosen here, so its mapping names it without leaning on the
       // order the insert returns rows in (rules/domain-model-conventions-rules.md §17).
       const withIds = unmapped.map((participant) => ({ participant, participantId: randomUUID(), providerRowId: requireProviderId(providerIds, participant.providerCode) }));
@@ -240,6 +241,7 @@ export class IngestionPersistence {
       await this.ports.participants.addFedParticipants({
         sportLeague: league,
         participants: withIds.map(({ participant, participantId, providerRowId }) => ({ participantId, providerRowId, externalId: participant.externalId, values: participantValues(participant) })),
+        ourKeysProviderIds: await this.ports.sportLeagues.findOurKeysProviderIds(league.id),
         seenAt,
       }, followUps.flatMap((followUp) => followUp.jobs));
       for (const followUp of followUps) followUp.queued();
@@ -250,20 +252,23 @@ export class IngestionPersistence {
     return { count: latestByKey.size, participantIdByKey, rows: overrides.rows };
   }
 
-
-
   /**
    * The sport league's provider mappings of these participants, of the league's participant type,
-   * with their participant, in one query. Each mapping is keyed to its Provider row (#2040), read here by the code of the adapter
-   * that named the participant, and comes back under that provider's code.
+   * in one query, each under the code of the adapter that named the participant. A code with no
+   * Provider row has no mapping.
    */
-  private async findMappings(participants: readonly ProviderParticipant[], league: LeagueOfEvent): Promise<Array<FedParticipantMapping & { providerCode: ProviderCode }>> {
-    const externalIdsByCode = new Map<ProviderCode, string[]>();
+  private async findMappings(
+    participants: readonly ProviderParticipant[],
+    league: LeagueOfEvent,
+    providerIds: ReadonlyMap<ProviderCode, string>,
+  ): Promise<Array<FedParticipantMapping & { providerCode: ProviderCode }>> {
+    const externalIdsByProviderId = new Map<string, string[]>();
     for (const participant of participants) {
-      externalIdsByCode.set(participant.providerCode, [...(externalIdsByCode.get(participant.providerCode) ?? []), participant.externalId]);
+      const providerId = providerIds.get(participant.providerCode);
+      if (providerId !== undefined) externalIdsByProviderId.set(providerId, [...(externalIdsByProviderId.get(providerId) ?? []), participant.externalId]);
     }
-    const rows = await this.ports.participantProviderMappings.findFedMappings(league, externalIdsByCode);
-    return rows.map((mapping) => ({ ...mapping, providerCode: mapping.providerCode }));
+    const rows = await this.ports.participantProviderMappings.findFedMappings(league, externalIdsByProviderId);
+    return rows.flatMap((mapping) => [...providerIds].filter(([, id]) => id === mapping.providerId).map(([providerCode]) => ({ ...mapping, providerCode })));
   }
 
   /**
