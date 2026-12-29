@@ -7,16 +7,12 @@ import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventRow, CorrectionWindowLeagueRef, GameInPlayRow, GameNotStartedRow, OverdueGameRow, SlotMatchesPlayed, SyncDueEventReader, UndatedGameRow } from '@poolmaster/shared/db';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestStatus, DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { ACTIVE_CONTEST } from './prisma-active-contest';
 import { dayOnlyGamesDueInLeagues, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
+import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { eventOfSyncedLeagues, REAL_EVENT } from './prisma-synced-event';
 import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
-
-/** A contest open or live: one whose covered slots' starts still matter. */
-const ACTIVE_CONTEST: Prisma.ContestWhereInput = { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } };
-
-/** An active template of a contest type that picks players. */
-const PLAYER_PICK_TEMPLATE: Prisma.ContestConfigTemplateWhereInput = { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true };
 
 /**
  * A contest picking players whose slots' box scores are still read: open or live, or settled
@@ -54,7 +50,7 @@ export class PrismaSyncDueEventReader implements SyncDueEventReader {
               eventSlot: {
                 sportEvent: {
                   sportLeagueId: league.sportLeagueId,
-                  sportLeague: { contestConfigTemplates: { some: PLAYER_PICK_TEMPLATE } },
+                  sportLeague: { contestConfigTemplates: { some: BOX_SCORES_SYNC_RUNS_WHERE } },
                 },
                 seasonSlot: { contestSlots: { some: { contest: boxScoreReadingContest(league.correctionsSince) } } },
               },

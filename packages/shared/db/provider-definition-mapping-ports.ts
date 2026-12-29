@@ -93,7 +93,8 @@ export interface ProviderDefinitionMappingRepository {
   /**
    * The sport leagues of these provider mappings that name one of their positions by a code, so a
    * roster can sync from there (#2025). One read; none for no mappings.
-   * Called by: `SyncDueWorkReader`, for the rosters the sync tick queues.
+   * Called by: `SyncDueWorkReader`, for the rosters the sync tick queues; `SportLeaguePageReader`, for
+   * whether the League page's Syncs card shows a roster sync.
    * Don't use for: every league whose roster sync runs (`findLeaguesSyncingRoster`).
    */
   findLeaguesNamingPositions(sportLeagueProviderMappingIds: readonly string[]): Promise<Set<string>>;
@@ -159,7 +160,8 @@ export interface ProviderDefinitionMappingRepository {
    * Whether the mapping each league's events sync reads (#3288) places these slot definitions by a
    * date window or by confirmed games, by the definition's id; one placed neither way, or whose
    * league is not synced, is left out. One read however many leagues; none for no definitions.
-   * Called by: `UpcomingStartsReader`, for what a root admin sets on each slot it lists.
+   * Called by: `UpcomingStartsReader`, for what a root admin sets on each slot it lists;
+   * `SportLeaguePageReader`, for the same on the League page's Seasons.
    * Don't use for: a mapping already known (`findPlacedByWindow`, `findSlotPlacements`).
    */
   findEventsPlacements(slotDefinitionIds: readonly string[]): Promise<ReadonlyMap<string, Pick<SlotPlacement, 'byWindow' | 'byConfirmedGames'>>>;

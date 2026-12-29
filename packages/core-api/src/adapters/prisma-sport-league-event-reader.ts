@@ -45,6 +45,10 @@ export class PrismaSportLeagueEventReader implements SportLeagueEventReader {
     return event === null ? null : toPageEventRow(event, await eventNamesOf(this.prisma, [event]));
   }
 
+  async findEventSeason(sportEventId: string): Promise<Pick<SportLeaguePageEventRow, 'sportLeagueId' | 'sportLeagueSeasonId'> | null> {
+    return this.prisma.sportEvent.findUnique({ where: { id: sportEventId }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
+  }
+
   async findSlotEvents(sportEventIds: readonly string[]): Promise<SeasonSlotEvent[]> {
     if (sportEventIds.length === 0) return [];
     const events = await this.prisma.sportEvent.findMany({ where: { id: { in: [...sportEventIds] } }, select: { id: true, name: true, status: true, autoReleaseOutcome: true }, orderBy: { id: 'asc' } });

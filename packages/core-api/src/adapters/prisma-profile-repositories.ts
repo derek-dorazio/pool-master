@@ -125,6 +125,11 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
     return row ? toPlatformTierProfile(row) : null;
   }
 
+  async findSources(id: string): Promise<FieldOrderBasis[] | null> {
+    const row = await this.prisma.platformTierProfile.findUnique({ where: { id }, select: { sources: SOURCES_IN_ORDER } });
+    return row === null ? null : row.sources.map(({ basis }) => basis);
+  }
+
   async findBySportLeague(sportLeagueId: string): Promise<PlatformTierProfile | null> {
     // The league names exactly one, so the filter finds one row or, for an unknown league, none.
     const row = await this.prisma.platformTierProfile.findFirst({ where: { sportLeagues: { some: { id: sportLeagueId } } }, include: TIER_PROFILE_INCLUDE });

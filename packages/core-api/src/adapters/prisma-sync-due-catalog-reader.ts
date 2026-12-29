@@ -5,15 +5,13 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { CoveredSlotWithoutGamesView, LeagueSlotInProgressView, SeasonScheduleUnstatedView, SeasonSpanView, SlotAwaitingSettleRow, SlotInPlayOrderRow, SlotNoEventPlaysView, SlotWithoutStartRow, SyncDueCatalogReader } from '@poolmaster/shared/db';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, COMPLETE_SEASON_SCHEDULE_STATES, DECIDED_MATCH_STATUSES, MatchFormat, NOT_OVER_SEASON_SLOT_STATUSES, seasonSlotDueAt, seasonSlotEndsBy, SeasonSlotStatus, slotsDueFirstByLeague, StartPrecision } from '@poolmaster/shared/domain';
+import { COMPLETE_SEASON_SCHEDULE_STATES, DECIDED_MATCH_STATUSES, MatchFormat, NOT_OVER_SEASON_SLOT_STATUSES, seasonSlotDueAt, seasonSlotEndsBy, SeasonSlotStatus, slotsDueFirstByLeague, StartPrecision } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { ACTIVE_CONTEST } from './prisma-active-contest';
 import { dayOnlySlotsDueInBand, dayOnlySlotsEndedInBand, seasonSlotDueWhere, seasonSlotInProgressWhere, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import { eventOfSyncedLeagues } from './prisma-synced-event';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
-
-/** A contest open or live: one whose covered slots' starts still matter. */
-const ACTIVE_CONTEST: Prisma.ContestWhereInput = { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } };
 
 export class PrismaSyncDueCatalogReader implements SyncDueCatalogReader {
   constructor(private readonly prisma: ClientFor<'sportCatalog'>) {}

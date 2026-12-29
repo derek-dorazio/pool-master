@@ -296,7 +296,7 @@ describe('sport league handlers', () => {
     now: () => AT,
   });
   const pageLeague = {
-    id: 'sl1', sport: Sport.GOLF, isActive: true, timeZone: 'UTC', syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
+    id: 'sl1', sport: Sport.GOLF, isActive: true, timeZone: 'UTC', syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null,
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
   const page = new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),

@@ -151,7 +151,9 @@ export interface SlotPlayReader {
   findEventIdOnSlot(seasonSlotId: string): Promise<string | null>;
   /**
    * The event that plays each of these Season slots, by the slot's id; a free slot is not in the
-   * answer. One read however many. Called by: `SeasonSlotEventsReader`, whose slots a contest covers.
+   * answer. One read however many. Called by: `SeasonSlotEventsReader`, whose slots a contest covers;
+   * `SportLeaguePageReader`, for the event on each slot of the League page's Seasons; `SyncDueWorkReader`,
+   * for the event on each slot of a contest whose play order it works out.
    * Don't use for: one slot (`findEventIdOnSlot`).
    */
   findEventIdsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, string>>;

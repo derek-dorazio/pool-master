@@ -59,7 +59,7 @@ function league(overrides: Partial<SportLeaguePageLeague> = {}): SportLeaguePage
   return {
     id: 'mlb', sport: Sport.BASEBALL, isActive: true, timeZone: 'America/New_York',
     syncProviders: pageSyncProviders(CALLED_PROVIDER), autoReleaseDaysBeforeStart: 7,
-    tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], ...overrides,
+    ...overrides,
   };
 }
 
@@ -88,7 +88,7 @@ function fieldRow(overrides: Partial<SportEventPageFieldRow> = {}): SportEventPa
 }
 
 function eventPageFacts(overrides: Partial<SportEventPageFacts> = {}): SportEventPageFacts {
-  return { league: league(), event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
+  return { league: league(), tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], event: pageEvent(), latestRuns: [], field: [], eventPagePath: null, ...overrides };
 }
 
 const context = { scoresByWebhook: false, syncsRoster: false, readsBoxScores: false, rowsOf: 'LEAGUE' as const, now: NOW, documentDownloads: new Map<ProviderSyncKind, readonly ProviderDocumentDownload[]>() };
@@ -335,7 +335,7 @@ describe('buildSportEventOverview', () => {
   it('orders by the league tier profile\'s own first source, seed, though every participant has odds, and says the sources', () => {
     const sources = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING];
     const overview = buildSportEventOverview(eventPageFacts({
-      league: league({ tierSources: sources }),
+      tierSources: sources,
       field: [fieldRow({ oddsToWin: 5, seedNumber: 2 }), fieldRow({ id: 'sep2', oddsToWin: 12, seedNumber: 1 })],
     }), context);
 

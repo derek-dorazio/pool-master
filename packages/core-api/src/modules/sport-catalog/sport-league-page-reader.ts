@@ -68,8 +68,8 @@ export interface SportLeaguePageReaderDeps {
   providers: Pick<ProviderSettingsRepository, 'findSyncsCardLeagues' | 'findMappedLeagues'>;
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findSlotValuesOfLeague' | 'findPositionCodesOfLeague' | 'findConferenceCodesOfLeague' | 'findLeaguesNamingPositions' | 'findEventsPlacements'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findLatestOfLeague' | 'findLatestOfEvents'>;
-  tierProfiles: Pick<PlatformTierProfileRepository, 'findById'>;
-  templates: Pick<ContestConfigTemplateRepository, 'findPlayerPickLeagueIdsOf'>;
+  tierProfiles: Pick<PlatformTierProfileRepository, 'findSources'>;
+  templates: Pick<ContestConfigTemplateRepository, 'offersPlayerPicks'>;
   eventPages: Pick<EventPageReader, 'findActiveOfEvents'>;
 }
 
@@ -131,13 +131,13 @@ export class SportLeaguePageReader {
     const row = await this.deps.sportLeagues.findPageLeague(sportLeagueId);
     if (row === null) return null;
     const rosterMappingIds = row.syncs.filter(({ syncKind }) => syncKind === ProviderSyncKind.ROSTER).map(({ mapping }) => mapping.id);
-    const [league, latestRuns, namingPositions, playerPicks] = await Promise.all([
+    const [league, latestRuns, namingPositions, readsBoxScores] = await Promise.all([
       this.withProviders(row),
       this.deps.syncRuns.findLatestOfLeague(sportLeagueId),
       this.deps.definitionMappings.findLeaguesNamingPositions(rosterMappingIds),
-      this.deps.templates.findPlayerPickLeagueIdsOf([sportLeagueId]),
+      this.deps.templates.offersPlayerPicks(sportLeagueId),
     ]);
-    return { league, latestRuns, syncsRoster: namingPositions.has(sportLeagueId), readsBoxScores: playerPicks.has(sportLeagueId) };
+    return { league, latestRuns, syncsRoster: namingPositions.has(sportLeagueId), readsBoxScores };
   }
 
   /** What a league's Events grid is computed from; null for no such league. Called by: `SportLeaguePageService`. Don't use for: one event (`readEventPageFacts`). */
@@ -275,7 +275,7 @@ export class SportLeaguePageReader {
    * slot's player set (#2054); null for no such event. Called by: `SportLeaguePageService`.
    */
   async readEventPlayerField(sportEventId: string, seasonSlotId?: string): Promise<SportEventPlayerFieldRow[] | null> {
-    const event = await this.deps.events.findEvent(sportEventId);
+    const event = await this.deps.events.findEventSeason(sportEventId);
     if (event === null) return null;
     const [rows, tierNumberOf] = await Promise.all([
       this.deps.events.findPlayerRows(sportEventId),
@@ -314,14 +314,17 @@ export class SportLeaguePageReader {
     // Every event names a sport league (a foreign key), so it is there.
     if (row === null) return null;
     const participantIds = field.map((each) => each.participantId);
-    const [league, names, shownIds] = await Promise.all([
+    const [league, tierSources, names, shownIds] = await Promise.all([
       this.withProviders(row),
+      this.deps.tierProfiles.findSources(row.platformTierProfileId),
       this.namesOf(participantIds),
       this.deps.participantMappings.findShownIds(event.sportLeagueId, participantIds),
     ]);
+    if (tierSources === null) throw new Error(`Tier profile ${row.platformTierProfileId} was not found`);
     const page = pages.at(0);
     return {
       league,
+      tierSources,
       event: toPageEvent(event, league, timings),
       latestRuns: runs.get(sportEventId) ?? [],
       field: field.map((each) => ({
@@ -337,17 +340,12 @@ export class SportLeaguePageReader {
     };
   }
 
-  /** The league's row with the provider each of its syncs reads and what its tier profile orders a field by (#2160). */
-  private async withProviders({ syncs, platformTierProfileId, ...league }: SportLeaguePageLeagueRow): Promise<SportLeaguePageLeague> {
-    const [providerLeagues, profile] = await Promise.all([
-      this.deps.providers.findSyncsCardLeagues(syncs.map(({ mapping }) => mapping.providerLeagueId)),
-      this.deps.tierProfiles.findById(platformTierProfileId),
-    ]);
-    if (profile === null) throw new Error(`Tier profile ${platformTierProfileId} was not found`);
+  /** The league's row with the provider each of its syncs reads. */
+  private async withProviders({ syncs, id, sport, isActive, timeZone, autoReleaseDaysBeforeStart }: SportLeaguePageLeagueRow): Promise<SportLeaguePageLeague> {
+    const providerLeagues = await this.deps.providers.findSyncsCardLeagues(syncs.map(({ mapping }) => mapping.providerLeagueId));
     return {
-      ...league,
+      id, sport, isActive, timeZone, autoReleaseDaysBeforeStart,
       syncProviders: syncs.map(({ syncKind, mapping }) => ({ syncKind, mapping: { id: mapping.id, ...rowOf(providerLeagues, mapping.providerLeagueId, 'Provider league') } })),
-      tierSources: [...profile.sources],
     };
   }
 

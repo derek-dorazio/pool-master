@@ -47,7 +47,8 @@ export class EventPageReader {
   /**
    * The active pages showing a slot definition one of these events' Season slots is of, by sport
    * then display order. None for no events.
-   * Called by: `EventPageService.pagesByEvent`, for the pages emails link to.
+   * Called by: `EventPageService.pagesByEvent`, for the pages emails link to; `SportLeaguePageReader`,
+   * for the address the root admin's Event page shows.
    * Don't use for: a list of pages to show (`findActive`).
    */
   async findActiveOfEvents(sportEventIds: readonly string[]): Promise<EventPage[]> {
