@@ -216,11 +216,14 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(within(hidden).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('reads the standing again from Try again when its read failed', async () => {
-    mocks.getContestEntryStanding.mockResolvedValueOnce(refusal('INTERNAL', 500));
+  it('reads the standing again from Try again once its read has kept failing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.getContestEntryStanding.mockResolvedValue(refusal('INTERNAL', 500));
     renderEntry({ contest: liveBracket() });
+    await screen.findByTestId('entry-result-loading');
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
 
-    const failed = await screen.findByTestId('entry-result-error');
+    const failed = screen.getByTestId('entry-result-error');
     mocks.getContestEntryStanding.mockResolvedValue({ data: bracketStandingFixture() });
     fireEvent.click(within(failed).getByRole('button'));
 
@@ -460,6 +463,32 @@ describe('How often an entry\'s page reads', () => {
     expect(mocks.getContestEntry).toHaveBeenCalledTimes(1);
     expect(mocks.getContestEntryStanding).toHaveBeenCalledTimes(1);
     expect(mocks.getContest).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a live entry\'s standing again by itself when the first read fails, so it never waits on Try again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.getContestEntryStanding.mockResolvedValueOnce(refusal('INTERNAL', 500));
+    renderEntry({ contest: contest('ACTIVE') });
+    await screen.findByTestId('entry-result-loading');
+    mocks.getContestEntryStanding.mockResolvedValue({ data: bracketStandingFixture() });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('1st');
+    expect(mocks.getContestEntryStanding).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['an entry never submitted', 'CONTEST_ENTRY_NOT_FOUND', 404, 'entry-result-not-submitted'],
+    ['picks not revealed yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN', 400, 'entry-result-error'],
+  ])('reads the standing once when the answer is %s, since another read says the same', async (_case, code, status, testId) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.getContestEntryStanding.mockResolvedValue(refusal(code, status));
+    renderEntry({ contest: contest('ACTIVE') });
+    await screen.findByTestId(testId);
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(mocks.getContestEntryStanding).toHaveBeenCalledTimes(1);
   });
 
   it('reads a live entry\'s standing again when the API says to, counted from its answer, and the contest once it has settled', async () => {

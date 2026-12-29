@@ -14,6 +14,7 @@ import {
   getSurvivorLeaderboardQueryKey,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { hasErrorCode } from '@/lib/errors';
 import { leaderboardRefusalOf } from './contest-leaderboard';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { nextCheckIn, useContestOnceSettled, useContestStatusOfBoard } from './use-contest-query';
@@ -36,6 +37,15 @@ export function leaderboardReads(contestId: string) {
 }
 
 /**
+ * Whether to ask at once for a read again after it fails, where the answer sets the time of the
+ * next one: with no answer there is no such time, so the page would stay on its error. Not where
+ * the API refused: another read says the same.
+ */
+function isAskedAgainNow(failures: number, error: unknown): boolean {
+  return failures < 3 && leaderboardRefusalOf(error) === undefined && !hasErrorCode(error, 'CONTEST_ENTRY_NOT_FOUND');
+}
+
+/**
  * One entry's opened leaderboard row (#4096), or its own page: its place and total in the contest,
  * and its picks in one covered slot as the viewer may see them. Read again when the API says to,
  * and never once that slot has settled.
@@ -47,7 +57,7 @@ export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, e
 }) {
   const standing = useQuery({
     ...getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } }),
-    retry: false,
+    retry: isAskedAgainNow,
     refetchInterval: (read) => nextCheckIn(read.state.data),
   });
   useContestOnceSettled(contestId, standing.data);
@@ -122,8 +132,7 @@ export function useBracketLeaderboardQuery(
   const board = useQuery({
     ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
     enabled: Boolean(contestId) && options.enabled !== false,
-    // With no answer there is no time to ask again at, so a read that fails is asked again now.
-    retry: (failures, error) => failures < 3 && leaderboardRefusalOf(error) === undefined,
+    retry: isAskedAgainNow,
     refetchInterval: (read) => nextCheckIn(read.state.data),
     ...(options.mine ? { placeholderData: keepPreviousData } : {}),
   });
