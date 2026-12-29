@@ -24,7 +24,7 @@ import type {
   SquaresContestOnGame,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type EnteredContest, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, compareInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -209,18 +209,11 @@ const OPEN_CONTEST_WINDOW_SELECT = {
   },
 } as const satisfies Prisma.ContestSelect;
 
-/** A contest a team is in, with its covered slots' own rows and what puts them in play order (`EnteredContest`). */
-const ENTERED_CONTEST_SELECT = {
-  id: true,
-  status: true,
-  contestType: true,
-  seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER },
-} as const satisfies Prisma.ContestSelect;
-
 /** The contest with its draw, and its Season's sport (#2014) (`ContestWithSport`). */
 const CONTEST_WITH_SPORT_SELECT = {
   ...CONTEST_WITH_DRAW_SELECT,
-  sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
+  sportLeagueSeason: { select: { name: true, sportLeague: { select: { name: true, ...SPORT_LEAGUE_SPORT_SELECT } } } },
+  configuration: { select: { template: { select: TEMPLATE_COVERAGE_MODE_SELECT } } },
 } as const satisfies Prisma.ContestSelect;
 
 /**
@@ -394,15 +387,13 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(toOpenContestWindow);
   }
 
-  async findCurrentEnteredBySquad(squadId: string): Promise<EnteredContest[]> {
+  async findCurrentEnteredBySquad(squadId: string): Promise<ContestWithDraw[]> {
     const rows = await this.prisma.contest.findMany({
       where: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] }, entries: { some: { squadId } } },
       orderBy: { createdAt: 'desc' },
-      select: ENTERED_CONTEST_SELECT,
+      select: CONTEST_WITH_DRAW_SELECT,
     });
-    return rows.map(({ id, status, contestType, seasonSlots }) => ({
-      id, status, contestType, coveredSlots: inPlayOrder(seasonSlots).map((covered) => ({ contestSeasonSlotId: covered.id })),
-    }));
+    return rows.map(toContestWithDraw);
   }
 
   async findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]> {
@@ -1123,8 +1114,8 @@ function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CO
 }
 
 function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>): ContestWithSport {
-  const { sport } = row.sportLeagueSeason.sportLeague;
-  return { ...toContestWithDraw(row), sport: sport.sport, sportUrlSegment: sport.urlSegment };
+  const { name: seasonName, sportLeague } = row.sportLeagueSeason;
+  return { ...toContestWithDraw(row), sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment, seasonName, sportLeagueName: sportLeague.name, coverageMode: row.configuration?.template.coverageMode ?? null };
 }
 
 /** The different sports leagues of the league's contests in one season (#947), drafts included. */

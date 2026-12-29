@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus, ContestType, sportVocabulary } from '@poolmaster/contract';
-import type { ContestDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
+import type { ContestDetailDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import {
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
@@ -30,7 +30,7 @@ function NotOpenCard({
   tierCount,
 }: {
   configuration: ContestManagementDetailDto['configuration'];
-  contest: ContestDto;
+  contest: ContestDetailDto;
   event: SportEventDto;
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
@@ -84,7 +84,7 @@ function OpenCard({
   leagueCode,
   squadsYetToEnter,
 }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
   squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
@@ -136,7 +136,7 @@ function DrawOpenCard({
   event,
   leagueCode,
 }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
 }) {
@@ -204,7 +204,7 @@ function PlayedCard({
   isFinal,
   leagueCode,
 }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   isFinal: boolean;
   leagueCode: string;
 }) {
@@ -239,7 +239,7 @@ export function ContestStatusCard({
 }: {
   /** The contest's saved rules: a set-up contest previews its entry from them. */
   configuration: ContestManagementDetailDto['configuration'];
-  contest: ContestDto;
+  contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
   /** What holds a set-up contest's Open back now, the API's (#2015); null when it can open. */

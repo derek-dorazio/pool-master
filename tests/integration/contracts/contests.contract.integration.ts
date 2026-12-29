@@ -292,7 +292,7 @@ describeRepositoryContract<ContestsWorld>(
     });
 
     describe('ContestRepository.findWithSportById', () => {
-      it('answers the contest with its draw and its Season\'s sport and that sport\'s URL segment, and null for none', async () => {
+      it('answers the contest with its draw, its Season\'s sport and that sport\'s URL segment, its Season\'s and sport league\'s names and its template\'s coverage mode, and null for none', async () => {
         const w = world();
         const league = await w.league();
         const event = await w.event({ startDate: at(48) });
@@ -300,9 +300,28 @@ describeRepositoryContract<ContestsWorld>(
 
         const contest = await w.contests.findWithSportById(contestId);
 
-        expect(contest && Object.keys(contest).sort()).toEqual([...DRAW_KEYS, 'sport', 'sportUrlSegment'].sort());
-        expect(contest).toEqual({ ...await w.contests.findWithDrawById(contestId), sport: Sport.GOLF, sportUrlSegment: 'golf' });
+        expect(contest && Object.keys(contest).sort()).toEqual([...DRAW_KEYS, 'sport', 'sportUrlSegment', 'seasonName', 'sportLeagueName', 'coverageMode'].sort());
+        // Its Season's and sport league's names, and how its template covers the Season (#3980).
+        const { seasonName, sportLeagueName, ...rest } = expectDefined(contest ?? undefined);
+        expect(rest).toEqual({ ...await w.contests.findWithDrawById(contestId), sport: Sport.GOLF, sportUrlSegment: 'golf', coverageMode: null });
+        expect([typeof seasonName, typeof sportLeagueName]).toEqual(['string', 'string']);
         expect(await w.contests.findWithSportById(randomUUID())).toBeNull();
+      });
+
+      it('answers a configured contest\'s coverage mode as its template has it, and its Season\'s and sport league\'s own names', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const contestId = await w.contest(league, [event.id]);
+        await w.configure(contestId);
+
+        const contest = expectDefined(await w.contests.findWithSportById(contestId) ?? undefined);
+        const forEdit = expectDefined(await w.configurations.findForEditByContest(contestId) ?? undefined);
+
+        expect(forEdit.coverageMode).not.toBeNull();
+        expect(contest.coverageMode).toBe(forEdit.coverageMode);
+        expect(contest.seasonName.length).toBeGreaterThan(0);
+        expect(contest.sportLeagueName.length).toBeGreaterThan(0);
       });
     });
 

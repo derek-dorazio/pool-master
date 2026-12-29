@@ -1,69 +1,42 @@
 /**
- * League Home's derivations: which contests are heroes, a live hero's progress line, and the top
- * of a live leaderboard. Pure, so each rule is testable on its own.
+ * League Home's derivations: which contests are heroes, and the top of a live leaderboard. Pure, so each rule is testable on its own.
  */
 import { ContestStatus } from '@poolmaster/contract';
-import { displayString } from '@poolmaster/contract/display-strings';
-import type { BracketLeaderboardResponse, ContestDto, ContestEntryStandingDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
+import type { BracketLeaderboardResponse, ContestEntryStandingDto, ContestLeaderboardResponse, ContestSummaryDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { toBoardRow } from '@/features/contests/leaderboard-columns';
 import { shownCurrentContests } from '@/features/contests/current-contests';
-import { formatNumber } from '@/features/shared/ui';
 
 /** The most hero tiles Home shows: one row on a computer. */
 export const MAX_HOME_HEROES = 3;
 
 export type HomeContests = {
   /** Up to three: live contests first by start, then contests taking entries, soonest closing first. */
-  heroes: ContestDto[];
+  heroes: ContestSummaryDto[];
   /** Every other current contest, in the shared list's order (Open, Live, Set up). */
-  more: ContestDto[];
+  more: ContestSummaryDto[];
 };
 
 /**
  * Which of a league's current contests Home draws as heroes (#1763): every live contest and every
- * contest taking entries with room left, live first, then open by soonest closing, at most three.
- * A full contest, a set-up one and any beyond the three are in More contests.
+ * contest taking entries, live first, then open by soonest closing, at most three. A set-up one
+ * and any beyond the three are in More contests. Whether a contest is full is not a list's to
+ * say (#3980): a full one still shows, and the entry it refuses says why.
  */
 export function splitHomeContests(
-  contests: readonly ContestDto[],
+  contests: readonly ContestSummaryDto[],
   { showDrafts }: { showDrafts: boolean },
 ): HomeContests {
   // The API lists current contests each by start, soonest first (#3140), so both picks keep its order.
   const live = contests.filter((contest) => contest.status === ContestStatus.ACTIVE);
-  // Whether a contest takes entries (#2881) and whether it is full (#3133) are the API's answers.
-  const open = contests.filter((contest) => contest.entriesOpen === true && contest.isFull !== true);
+  // Whether a contest takes entries is the API's answer (#2881).
+  const open = contests.filter((contest) => contest.entriesOpen);
   const heroes = [...live, ...open].slice(0, MAX_HOME_HEROES);
   const heroIds = new Set(heroes.map((contest) => contest.id));
   return {
     heroes,
     more: shownCurrentContests(contests.filter((contest) => !heroIds.has(contest.id)), { showDrafts }),
   };
-}
-
-/** The progress line's words for each unit the contest list counts in, singular and plural. */
-const PROGRESS_LINE = {
-  EVENTS: 'word.contestProgressEvents',
-  GAMES: 'word.contestProgressGames',
-  WEEKS: 'word.contestProgressWeeks',
-  ROUNDS: 'word.contestProgressRounds',
-} as const satisfies Record<ContestProgressDto['unit'], string>;
-
-/**
- * A live hero's progress line from the contest list's own count (#1782): "9 of 14 games played",
- * "11 of 18 weeks played", "1 of 2 events played". Null where the server gives none: a contest not
- * live, one roster event (its leaderboard says more), or a single game.
- */
-export function describeLiveProgress(contest: Pick<ContestDto, 'progress'>, locale: string): string | null {
-  const progress = contest.progress;
-  if (!progress) {
-    return null;
-  }
-  return displayString(PROGRESS_LINE[progress.unit], {
-    count: progress.total,
-    played: formatNumber(progress.played, locale),
-    total: formatNumber(progress.total, locale),
-  }, locale);
 }
 
 export type StandingRow = {

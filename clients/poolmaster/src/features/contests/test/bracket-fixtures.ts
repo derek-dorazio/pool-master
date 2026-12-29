@@ -1,7 +1,7 @@
-import { withCoverage } from './covered-slots';
+import { buildContest } from './contest-admin-fixtures';
 import type {
   BracketLeaderboardResponse,
-  ContestDto,
+  ContestDetailDto,
   ContestEntryStandingDetailDto,
   ContestEntryDetailResponse,
   GamePicksResponse,
@@ -186,25 +186,20 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
 }
 
 /** A one-event basketball bracket contest, open and not started unless told otherwise. */
-export function bracketContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
-  return withCoverage({
-    membersPick: true,
-    picksPlayers: false,
+export function bracketContestFixture(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
+  return buildContest({
     id: 'contest-1',
     leagueId: 'league-1',
-    entriesPerContest: null,
     sport: 'BASKETBALL',
     name: 'Big Dawgs Bracket',
     status: 'OPEN',
     contestFormat: 'PREDICTION',
     contestType: 'BRACKET',
     myEntryIds: ['entry-1'],
-    // The API's answer (#2881) for an Open contest still to start: it takes entries.
-    entriesOpen: (overrides.status ?? 'OPEN') === 'OPEN' && !overrides.drawnAt,
     // The contest's lock and first start, as the API gives them (#3079).
     locksAt: BRACKET_LOCK,
     startsAt: BRACKET_START,
-    sportEvents: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: BRACKET_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
+    sportEvents: [{ tierSetSeasonSlotId: null, sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: BRACKET_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,
   });
 }

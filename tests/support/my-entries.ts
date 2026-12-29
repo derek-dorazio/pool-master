@@ -1,10 +1,9 @@
-import type { MyLeagueEntries } from '../../packages/core-api/src/modules/contests/service';
+import type { MyLeagueEntry } from '../../packages/core-api/src/modules/contests/service';
 
-/** The viewer's entries and their places, flattened across the contests the answer groups them by (#3317). */
-export function flatMyEntries(mine: MyLeagueEntries) {
-  const rows = mine.contests.flatMap((contest) => contest.entries);
+/** The viewer's entries and the places of those that have one, as `listMyLeagueEntries` answers them (#3317). */
+export function flatMyEntries(mine: readonly MyLeagueEntry[]) {
   return {
-    entries: rows.map(({ entry }) => entry),
-    places: rows.flatMap(({ place }) => (place === null ? [] : [place])),
+    entries: [...mine],
+    places: mine.flatMap(({ place }) => (place === null ? [] : [place])),
   };
 }

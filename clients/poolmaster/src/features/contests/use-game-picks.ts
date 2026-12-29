@@ -5,7 +5,7 @@ import {
   getGamePicksQueryKey,
   saveGamePicks,
   submitGamePicks,
-  type ContestDto,
+  type ContestDetailDto,
   type GamePicksResponse,
   type SaveGamePicksRequest,
 } from '@/lib/api';
@@ -27,7 +27,7 @@ const PICKS_NAMES = {
  * way each pick's mark moves with the results. An empty slot
  * id reads nothing.
  */
-export function gamePicksQueryOptions(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
+export function gamePicksQueryOptions(contest: Pick<ContestDetailDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
   const contestId = contest.id;
   return {
     ...getGamePicksOptions({ path: { contestId, entryId, contestSeasonSlotId } }),
@@ -56,7 +56,7 @@ export function useGamePicks({
 }: {
   /** The log actions' prefix, such as `bracket` for `bracket.save.failed`. */
   action: keyof typeof PICKS_NAMES;
-  contest: ContestDto;
+  contest: ContestDetailDto;
   entryId: string;
   /** The logger's feature, the page's name. */
   feature: string;
@@ -118,11 +118,11 @@ export function useGamePicks({
 }
 
 /** One entry's picks on one of the contest's game slots: the shared read. */
-export function useGamePicksQuery(contest: Pick<ContestDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
+export function useGamePicksQuery(contest: Pick<ContestDetailDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
   return useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
 }
 
 /** Several entries' picks on one game slot, in `entryIds` order: the shared read for each. */
-export function useGamePicksQueries(contest: Pick<ContestDto, 'id' | 'status'>, entryIds: readonly string[], contestSeasonSlotId: string) {
+export function useGamePicksQueries(contest: Pick<ContestDetailDto, 'id' | 'status'>, entryIds: readonly string[], contestSeasonSlotId: string) {
   return useQueries({ queries: entryIds.map((entryId) => gamePicksQueryOptions(contest, entryId, contestSeasonSlotId)) });
 }

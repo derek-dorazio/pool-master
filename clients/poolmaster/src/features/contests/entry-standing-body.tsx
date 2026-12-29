@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { formatDollars, LeaderboardKind, SurvivorWeekOutcome, type Sport } from '@poolmaster/contract';
-import type { ContestDto, ContestEntryStandingDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { describeBracketTiebreaker, formatPoints } from './bracket-layout';
 import { BracketView } from './bracket-view';
@@ -19,7 +19,7 @@ type PicksOf<Kind extends LeaderboardKind> = Extract<StandingPicks, { kind: Kind
 
 /** An entry's picks in the slot shown and how they are doing, as `getContestEntryStanding` answers them. */
 export interface EntryStandingBodyProps {
-  contest: Pick<ContestDto, 'coveredSlots' | 'picksPlayers' | 'sport'>;
+  contest: Pick<ContestDetailDto, 'coveredSlots' | 'picksPlayers' | 'sport'>;
   entry: Pick<ContestEntryStandingDetailDto, 'id' | 'contestSeasonSlotId' | 'picks'>;
   /** Whether the entry is the viewer's own team's: its bracket marks the picks as theirs. */
   isMine: boolean;
@@ -152,11 +152,11 @@ function SurvivorBody({ isMine, week }: { isMine: boolean; week: PicksOf<typeof 
  */
 export function EntryStandingBody({ contest, entry, isMine }: EntryStandingBodyProps) {
   const { contestSeasonSlotId, id, picks } = entry;
-  const sport = contest.sport ?? null;
+  const { sport } = contest;
   switch (picks.kind) {
     case LeaderboardKind.ROSTER: {
       const eventId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.sportEventId ?? '';
-      return sport === null ? null : <LineupBody entryId={id} eventId={eventId} lineup={picks} participant={contestRosterParticipantNoun(contest).one} sport={sport} />;
+      return <LineupBody entryId={id} eventId={eventId} lineup={picks} participant={contestRosterParticipantNoun(contest).one} sport={sport} />;
     }
     case LeaderboardKind.PICK_EM:
       return <PickEmBody entryId={id} slotId={contestSeasonSlotId} week={picks} />;

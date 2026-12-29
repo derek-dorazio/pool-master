@@ -4244,6 +4244,138 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "ContestDto",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestDtoSchema",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toContestDto",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestProgressDto",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestProgressDtoSchema",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MyContestEntriesResponse",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MyContestEntriesResponseSchema",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MyContestEntryDto",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MyContestEntryDtoSchema",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "toMyContestEntriesResponse",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findCanEnter",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLiveProgress",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findEntryChoices",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getContestEntrySummary",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countEntriesByContest",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countAllEntriesByContest",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countSubmittedByContests",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countPlayedInSeasonSlots",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotGamesPlayed",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotGamesPlayed",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EnteredContest",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "openPickSlotId",
+      "now": 0,
+      "reason": "retired by #3980"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ChampionshipRepository",
       "now": 0,
       "reason": "retired by #3998"

@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LineupValue } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
@@ -226,12 +226,14 @@ function primeMocks(opts?: {
   isFull?: boolean;
   /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
   canEnter?: boolean;
+  /** Why the API says the viewer cannot start an entry; none unless given. */
+  entryRefusal?: 'ENTRIES_CLOSED' | 'NO_TEAM' | 'TEAM_ENTRIES_USED' | 'CONTEST_FULL';
   /** Whether the API says the viewer can withdraw or rename their entries; while the contest is open and the team holds one unless given. */
   canWithdraw?: boolean;
   /** Whether the API says the viewer manages the contest; as their league role says unless given. */
   canManage?: boolean;
   /** The API's offer of the entry reminder to a commissioner; none, as for a member, unless given. */
-  entryReminder?: ContestDto['entryReminder'];
+  entryReminder?: ContestDetailDto['entryReminder'];
 }) {
   const contestStatus = opts?.contestStatus ?? 'OPEN';
     const entries = opts?.entries ?? [];
@@ -255,6 +257,7 @@ function primeMocks(opts?: {
         // The API's answer (#3133): the cap reached by every team's entries, drafts included.
         isFull: opts?.isFull ?? false,
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && opts?.isFull !== true),
+        entryRefusal: opts?.entryRefusal ?? null,
         canWithdraw: opts?.canWithdraw ?? (contestStatus === 'OPEN' && myEntries.length > 0),
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
         entriesOpen: contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime(),
@@ -1006,12 +1009,13 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   // #947 — the league's plan caps how many entries a contest takes, every squad's drafts included.
   describe('a contest at its entry limit', () => {
-    it('offers no new entry to a team at its own entry limit, though the contest has room, as the API says it cannot enter', async () => {
-      primeMocks({ entries: [MINE], entriesPerContest: 50, canEnter: false });
+    it('tells a team at its own entry limit that its entries are used and offers no new entry, though the contest has room, as the API says why it cannot enter', async () => {
+      primeMocks({ entries: [MINE], entriesPerContest: 50, canEnter: false, entryRefusal: 'TEAM_ENTRIES_USED' });
 
       renderContestBoard();
 
       await screen.findByTestId('contest-entry-picks-entry-1');
+      expect(screen.getByTestId('contest-board-entries-used')).toHaveTextContent(/^Your team has used all its entries in this contest\.$/);
       expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 50 entered$/);
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
@@ -1024,6 +1028,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
       expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 2 entered$/);
+      expect(screen.queryByTestId('contest-board-entries-used')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
     });
 

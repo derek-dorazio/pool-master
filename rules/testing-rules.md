@@ -1172,7 +1172,7 @@ that, and it caught nothing. Two kinds of browser test earn their place:
   tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
   at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick. The spec is
   `clients/poolmaster/e2e/screen-matches-api.moves-world.e2e.ts`. Its rows come from the contract
-  (`ContestDto`'s contest types and statuses), and every control that acts on a contest carries
+  (`ContestDetailDto`'s contest types and statuses), and every control that acts on a contest carries
   `data-action` naming the action, so the spec compares the set a screen offers with the set the
   API allows. A new action control gets a `data-action` and its rule in
   `e2e/helpers/screen-actions.ts`, read only from API answers; a screen showing a `data-action`

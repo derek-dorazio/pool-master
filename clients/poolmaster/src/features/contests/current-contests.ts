@@ -1,5 +1,5 @@
 import { ContestStatus } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestSummaryDto } from '@/lib/api';
 
 /**
  * A league's current contests as a list shows them (#1763): in the order the API lists them, Open
@@ -7,8 +7,8 @@ import type { ContestDto } from '@/lib/api';
  * not show it. The list never re-sorts them.
  */
 export function shownCurrentContests(
-  contests: readonly ContestDto[],
+  contests: readonly ContestSummaryDto[],
   { showDrafts }: { showDrafts: boolean },
-): ContestDto[] {
+): ContestSummaryDto[] {
   return contests.filter((contest) => showDrafts || contest.status !== ContestStatus.DRAFT);
 }
