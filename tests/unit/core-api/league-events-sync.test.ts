@@ -20,7 +20,6 @@ import {
   JobTrigger,
   Sport,
   SportEventParticipantStatus,
-  type SportLeague,
   ProviderEventIdKind,
   ProviderSeasonType,
   type ProviderDateSpan,
@@ -54,6 +53,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
+import type { WholeSportLeague } from '../../support/sport-league-reads';
 
 /** A Season import that met no root admin's start fill (#3498). */
 const NO_START_FILLS = { flags: [], closedOverrideIds: [], met: [] };
@@ -118,7 +118,7 @@ function sourceResolvesOf(findings: Record<SourceResolve, { mock: { calls: Reado
 }
 
 function build(options: {
-  leagues: SportLeague[];
+  leagues: WholeSportLeague[];
   /** Each league's Seasons, by league id; omitted, `seasonsOf()` for every league. */
   seasons?: Map<string, SyncableSportLeagueSeason[]>;
   listSeasonEvents?: ListSeasonEvents;
@@ -183,7 +183,7 @@ function build(options: {
     timedStartCodesOf: jest.fn(async (_input: { timeZone: string; sportLeagueSeasonId: string; sportLeagueProviderMappingId: string }): Promise<string[]> => options.timedStartCodes ?? []),
   };
   const sportLeagues = {
-    findById: jest.fn(async (id: string) => options.leagues.find((league) => league.id === id) ?? null),
+    findSyncProvidersOf: jest.fn(async (id: string) => options.leagues.find((league) => league.id === id) ?? null),
   };
   const seasons = {
     findForSync: jest.fn(async (sportLeagueId: string) => options.seasons?.get(sportLeagueId) ?? []),
@@ -257,7 +257,7 @@ function build(options: {
 const stillHeld = () => Promise.resolve(true);
 
 /** A synced league with last, this and next Season, this one current; `seasons` holds them by league. */
-function syncedLeague(seasons: Map<string, SyncableSportLeagueSeason[]>, overrides: Partial<SportLeague> = {}, own = seasonsOf()): SportLeague {
+function syncedLeague(seasons: Map<string, SyncableSportLeagueSeason[]>, overrides: Partial<WholeSportLeague> = {}, own = seasonsOf()): WholeSportLeague {
   const league = buildSportLeague({
     id: randomUUID(),
     name: 'PGA TOUR',

@@ -114,7 +114,6 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
-    sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasonRepo,
     rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),

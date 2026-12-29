@@ -87,7 +87,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
       findLeagueParticipantIds: async () => new Set(missing === 'player' ? [] : [PLAYER]),
     },
     sportLeagues: {
-      findById: async (id: string) => buildSportLeague({ id, syncProviders: boxScoreProvider === null ? [] : [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: buildProviderMapping({ providerCode: boxScoreProvider }) }] }),
+      findSyncProvidersOf: async (id: string) => buildSportLeague({ id, syncProviders: boxScoreProvider === null ? [] : [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: buildProviderMapping({ providerCode: boxScoreProvider }) }] }),
     },
     writer: { writeAdminStats, emptyAdminStat },
     overrides,

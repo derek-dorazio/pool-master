@@ -1274,7 +1274,7 @@ function seededLeagueReader(sportId: string) {
   const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   return async (name: string) => {
     const { id } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { sportId_name: { sportId, name } }, select: { id: true } });
-    return sportLeagues.findById(id);
+    return sportLeagues.findSettings(id);
   };
 }
 

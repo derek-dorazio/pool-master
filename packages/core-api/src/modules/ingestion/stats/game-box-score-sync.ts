@@ -23,7 +23,7 @@ import type { ProviderSyncFindingService } from '../findings/provider-sync-findi
 import { GamePlayerStatWriter, type GamePlayerStatWrite, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 
 export interface GameBoxScoreSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findFeedReference' | 'findFeedScope'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
@@ -101,7 +101,7 @@ export class GameBoxScoreSync {
 
   /** Reads the box scores of these Games of the league's event from its provider; a Game its provider has no id for is not read. Writes nothing. */
   async read(sportLeagueId: string, sportEventId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<GameBoxScoreRead> {
-    const sportLeague = await this.options.sportLeagues.findById(sportLeagueId);
+    const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(sportLeagueId);
     if (!sportLeague) throw new GameBoxScoreSyncError(`Sport league ${sportLeagueId} was not found.`);
     const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (mapping === null) throw new GameBoxScoreSyncError(`No provider syncs ${sportLeague.name}, so it has no box scores.`);

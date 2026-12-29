@@ -32,7 +32,7 @@ import {
   type ProviderSyncFindingStatusChange,
   type ProviderSyncKind,
   type ProviderSyncRun,
-  type SportLeague,
+  type SportLeagueSyncProviders,
   groupFindingsIntoRows,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -322,7 +322,7 @@ export class ProviderSyncFindingService {
    * One statement for every Provider, whatever the number of Providers and leagues (#3150).
    */
   async checkWebhookSecrets(input: {
-    syncedLeagues: readonly Pick<SportLeague, 'id' | 'syncProviders'>[];
+    syncedLeagues: readonly Pick<SportLeagueSyncProviders, 'id' | 'syncProviders'>[];
     isMissingSecret: (provider: ProviderSettings) => boolean;
   }): Promise<void> {
     const raises: ProviderSyncFindingRaise[] = [];

@@ -28,9 +28,9 @@ import type {
   SportEventRepository,
   SportEventEdit,
   SportEventFactValues,
+  SportLeagueEventDefaults,
   SportLeagueRepository,
   SportLeagueSeasonRepository,
-  SportRepository,
   ScopeLocks,
   SyncedSlotsRecord,
   UnitOfWork,
@@ -69,11 +69,9 @@ import {
   SeasonSlotStatus,
   takesAnEvent,
   type ReleaseCheckKey,
-  type Sport,
   type SportEvent,
   SportEventStatus,
   type ContestType,
-  type SportLeague,
   type SportEventTierSlot,
   tierSetSlotOf,
   type SportLeagueSeasonSlot,
@@ -492,8 +490,7 @@ export interface SportEventServiceDeps {
   unitOfWork: Pick<UnitOfWork, 'runOrUndo'>;
   /** What a create, a release, a switch-on or the events sync moves in each event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite' | 'afterResults' | 'writeAndDerive'>;
-  sportLeagues: SportLeagueRepository;
-  sports: SportRepository;
+  sportLeagues: Pick<SportLeagueRepository, 'findEventDefaults' | 'findReleaseSettings'>;
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
@@ -593,7 +590,7 @@ export class SportEventService {
      */
     timedStarts?: readonly ProviderTimedStart[];
   }): Promise<ProviderSeasonImport> {
-    const { sportLeague } = await this.resolveSportLeague(input.sportLeagueId);
+    const sportLeague = await this.requireEventDefaults(input.sportLeagueId);
     const now = this.now();
     const listsSessions = input.providerEvents.some((providerEvent) => providerEvent.sessions !== undefined);
     const namesFormats = input.providerEvents.some((providerEvent) => providerEvent.format !== undefined);
@@ -1440,7 +1437,7 @@ export class SportEventService {
     if (event.status !== SportEventStatus.DRAFT) return ReleaseAttemptSkipReason.NOT_DRAFT;
     if (!isProviderSyncedEvent(event)) return ReleaseAttemptSkipReason.NOT_SYNCED;
     const [sportLeague, slots] = await Promise.all([
-      this.deps.sportLeagues.findById(event.sportLeagueId),
+      this.deps.sportLeagues.findReleaseSettings(event.sportLeagueId),
       this.deps.sportEvents.findSlots([event.id]).then((byEvent) => byEvent.get(event.id) ?? []),
     ]);
     const days = sportLeague?.isActive ? sportLeague.autoReleaseDaysBeforeStart : null;
@@ -1512,7 +1509,7 @@ export class SportEventService {
         format: event.format ?? null,
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
-      this.deps.sportLeagues.findById(event.sportLeagueId),
+      this.deps.sportLeagues.findReleaseSettings(event.sportLeagueId),
     ]);
     const now = this.now();
     return evaluateReleaseChecks({
@@ -1618,7 +1615,7 @@ export class SportEventService {
    * rather than read back.
    */
   private async createEditions(
-    sportLeague: SportLeague,
+    sportLeague: SportLeagueEventDefaults,
     editions: readonly NewEdition[],
     /** The Season slots the editions cover (a test event's one), for their summaries. */
     slots: readonly SportLeagueSeasonSlot[] = [],
@@ -1685,18 +1682,11 @@ export class SportEventService {
     });
   }
 
-  /** The sport league and the sport it belongs to. */
-  private async resolveSportLeague(sportLeagueId: string): Promise<{ sportLeague: SportLeague; sport: Sport }> {
-    const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
-    if (!sportLeague) {
-      throw new SportEventError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    }
-    const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport;
-    // The sport league's sport is a foreign key: none is a broken row (a 500).
-    if (sport === undefined) {
-      throw new Error(`Sport league ${sportLeagueId} belongs to no known sport.`);
-    }
-    return { sportLeague, sport };
+  /** What the league's new events start with; 404 SPORT_LEAGUE_NOT_FOUND. */
+  private async requireEventDefaults(sportLeagueId: string): Promise<SportLeagueEventDefaults> {
+    const defaults = await this.deps.sportLeagues.findEventDefaults(sportLeagueId);
+    if (defaults === null) throw new SportEventError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    return defaults;
   }
 
   private now(): Date {

@@ -11,10 +11,10 @@ import {
   setupCheckFindingKinds,
   SportLeagueSetupCheckKey,
   SportLeagueSetupCheckState,
-  type SportLeague,
   type SportLeagueSeasonDetail,
 } from '@poolmaster/shared/domain';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
+import type { WholeSportLeague } from '../../support/sport-league-reads';
 import { SportLeagueSetupChecksService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-setup-checks';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import type { ProviderSyncFindingRepository } from '@poolmaster/shared/db';
@@ -32,11 +32,11 @@ function season(mappingIds: string[], endsInDays: number): SportLeagueSeasonDeta
   };
 }
 
-function harness(league: SportLeague | null, seasons: SportLeagueSeasonDetail[] | null = []) {
+function harness(league: WholeSportLeague | null, seasons: SportLeagueSeasonDetail[] | null = []) {
   const readSeasons = jest.fn(async () => seasons);
   const findOpenOfLeagueKinds = jest.fn<ProviderSyncFindingRepository['findOpenOfLeagueKinds']>(async () => [{ kind: ProviderSyncFindingKind.SEASON_MISSING, count: 2, firstFindingId: 'finding-1', firstSeasonSlotId: null, firstSeenAt: new Date('2027-01-01T00:00:00Z') }]);
   const service = new SportLeagueSetupChecksService({
-    sportLeagues: { findById: async () => league },
+    sportLeagues: { findSyncProvidersOf: async () => league },
     seasons: { readSeasons },
     findings: { findOpenOfLeagueKinds },
     schedule: { getConfig: async () => ({ nextSeasonLeadDays: 60 }) as IngestionScheduleConfig },

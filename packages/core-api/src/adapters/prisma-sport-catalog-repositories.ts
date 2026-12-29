@@ -84,6 +84,8 @@ import type {
   SportEventFactsWrite,
   EventSyncedLeague,
   SportLeagueFilters,
+  SportLeagueEventDefaults,
+  SportLeagueReleaseSettings,
   SportLeagueRepository,
   SportLeagueEdit,
   SportLeagueUses,
@@ -124,6 +126,7 @@ import type {
   SportEventPickSetSlot,
   SportEventTierSlot,
   SportLeague,
+  SportLeagueSyncProviders,
   SportLeagueSeasonSlot,
   PlayOrderSlot,
   SlotPricing,
@@ -151,13 +154,15 @@ import type { RowLocks } from './row-locks';
 
 type Db = RepositoryClient;
 
-type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SYNC_PROVIDER_SELECT }>;
+/** A sport league as its syncs read it (`SportLeagueSyncProviders`). */
+const SPORT_LEAGUE_SYNC_SELECT = { id: true, sportId: true, name: true, currentSeasonId: true, timeZone: true, isActive: true, ...SYNC_PROVIDER_SELECT } as const satisfies Prisma.SportLeagueSelect;
 
 /**
  * A synced league's sync rows per kind (#3288), each mapping with what its provider league paces
  * (#3384); the events sync's mapping paces the league.
  */
-const EVENT_SYNCED_INCLUDE = {
+const EVENT_SYNCED_SELECT = {
+  id: true, sportId: true, name: true, currentSeasonId: true, timeZone: true, isActive: true,
   syncProviders: {
     select: {
       syncKind: true,
@@ -180,18 +185,19 @@ const EVENT_SYNCED_INCLUDE = {
     },
     orderBy: { syncKind: 'asc' },
   },
-} satisfies Prisma.SportLeagueInclude;
+} satisfies Prisma.SportLeagueSelect;
 
-type EventSyncedLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof EVENT_SYNCED_INCLUDE }>;
+type EventSyncedLeagueRow = Prisma.SportLeagueGetPayload<{ select: typeof EVENT_SYNCED_SELECT }>;
 
 /** The league with its events sync's provider league's pace. `SYNCED_LEAGUE` answers only leagues with an events sync; the check narrows the type. */
 function toEventSyncedLeague(row: EventSyncedLeagueRow): EventSyncedLeague[] {
-  const league = toSportLeague(row);
+  const { id, sportId, name, currentSeasonId, timeZone, isActive } = row;
   const events = syncMappingRowOf(row, ProviderSyncKind.EVENTS);
   if (events === null) return [];
   const { isEnabled, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, syncExpectations, provider } = events.providerLeague;
   return [{
-    ...league,
+    id, sportId, name, currentSeasonId, timeZone, isActive,
+    syncProviders: toSyncProviders(row),
     eventsMapping: toSelectedProviderMapping(events),
     providerLeaguePace: {
       isEnabled,
@@ -243,27 +249,50 @@ async function ensureProviderMapping(prisma: Pick<RepositoryTransactionClient, '
 export class PrismaSportLeagueRepository implements SportLeagueRepository {
   constructor(private readonly prisma: Db, private readonly locks: RowLocks) {}
 
-  async findById(id: string): Promise<SportLeague | null> {
-    return memoizedRead(this.prisma, `${ReadMemoKey.sportLeague}${id}`, async () => {
-      const row = await this.prisma.sportLeague.findUnique({ where: { id }, include: SYNC_PROVIDER_SELECT });
+  async existsById(id: string): Promise<boolean> {
+    return (await this.prisma.sportLeague.findUnique({ where: { id }, select: { id: true } })) !== null;
+  }
+
+  async findSettings(id: string): Promise<SportLeague | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.sportLeagueSettings}${id}`, async () => {
+      const row = await this.prisma.sportLeague.findUnique({ where: { id } });
       return row ? toSportLeague(row) : null;
     });
   }
 
-  async findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    if (ids.length === 0) return new Map();
-    const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } });
-    return new Map(rows.map((row) => [row.id, row.name]));
+  async findSyncProviders(ids: readonly string[]): Promise<SportLeagueSyncProviders[]> {
+    if (ids.length === 0) return [];
+    return memoizedReadMany(this.prisma, ReadMemoKey.sportLeagueSyncProviders, ids, async (missing) => {
+      const rows = await this.prisma.sportLeague.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...missing] } }, select: SPORT_LEAGUE_SYNC_SELECT });
+      return rows.map(toSportLeagueSyncProviders);
+    });
   }
 
-  async findByIds(ids: readonly string[]): Promise<SportLeague[]> {
-    if (ids.length === 0) {
-      return [];
-    }
-    return memoizedReadMany(this.prisma, ReadMemoKey.sportLeague, ids, async (missing) => {
-      const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...missing] } }, include: SYNC_PROVIDER_SELECT });
-      return rows.map(toSportLeague);
-    });
+  async findSyncProvidersOf(id: string): Promise<SportLeagueSyncProviders | null> {
+    return (await this.findSyncProviders([id])).at(0) ?? null;
+  }
+
+  async findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await memoizedReadMany(this.prisma, ReadMemoKey.sportLeagueName, ids, (missing) => this.prisma.sportLeague.findMany({ where: { id: { in: [...missing] } }, select: { id: true, name: true } }));
+    return new Map(rows.map(({ id, name }) => [id, name]));
+  }
+
+  async findReleaseSettings(id: string): Promise<SportLeagueReleaseSettings | null> {
+    return memoizedRead(this.prisma, `${ReadMemoKey.sportLeagueReleaseSettings}${id}`, () => this.prisma.sportLeague.findUnique({ where: { id }, select: { isActive: true, autoReleaseDaysBeforeStart: true, timeZone: true } }));
+  }
+
+  async findEventDefaults(id: string): Promise<SportLeagueEventDefaults | null> {
+    return this.prisma.sportLeague.findUnique({ where: { id }, select: { id: true, timeZone: true, platformTierProfileId: true } });
+  }
+
+  async findCurrentSeason(id: string): Promise<Pick<SportLeague, 'name' | 'currentSeasonId'> | null> {
+    return this.prisma.sportLeague.findUnique({ where: { id }, select: { name: true, currentSeasonId: true } });
+  }
+
+  async findPlayerTierProfileId(id: string): Promise<string | null> {
+    const row = await this.prisma.sportLeague.findUnique({ where: { id }, select: { playerPlatformTierProfileId: true } });
+    return row?.playerPlatformTierProfileId ?? null;
   }
 
   async findAll(filters: SportLeagueFilters): Promise<SportLeague[]> {
@@ -271,7 +300,6 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       where: {
         ...(filters.sportId !== undefined && { sportId: filters.sportId }),
       },
-      include: SYNC_PROVIDER_SELECT,
       orderBy: SPORT_LEAGUE_ORDER,
     });
     return rows.map(toSportLeague);
@@ -280,7 +308,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async findEventSynced(): Promise<EventSyncedLeague[]> {
     const rows = await this.prisma.sportLeague.findMany({
       where: SYNCED_LEAGUE,
-      include: EVENT_SYNCED_INCLUDE,
+      select: EVENT_SYNCED_SELECT,
       orderBy: { name: 'asc' },
     });
     return rows.flatMap(toEventSyncedLeague);
@@ -298,7 +326,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(updates.platformLockProfileId !== undefined && { platformLockProfileId: updates.platformLockProfileId }),
         ...(updates.playerPlatformTierProfileId !== undefined && { playerPlatformTierProfileId: updates.playerPlatformTierProfileId }),
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
-    const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT });
+    const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportLeague.update({ where: { id }, data });
     // A sport event's read carries its sport league's settings, so those are forgotten too.
     return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => (jobs.length > 0
       ? this.prisma.$transaction(async (tx) => {
@@ -312,14 +340,14 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async setActive(id: string, isActive: boolean): Promise<SportLeague> {
     // Written only when it changes, so a repeat switch leaves the row, and its updatedAt, as it was.
     await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.updateMany({ where: { id, isActive: !isActive }, data: { isActive } }));
-    return toSportLeague(await this.prisma.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT }));
+    return toSportLeague(await this.prisma.sportLeague.findUniqueOrThrow({ where: { id } }));
   }
 
-  async setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague> {
+  async setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<void> {
     const { syncKinds, providerLeagueId } = write;
     // A provider league to sync from is mapped when it is not yet, then named by each kind's row,
     // in one transaction (#1997, #3288); null removes those kinds' rows and keeps the mapping.
-    const row = await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.$transaction(async (tx) => {
+    await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.$transaction(async (tx) => {
       await tx.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: id, syncKind: { in: [...syncKinds] } } });
       if (providerLeagueId !== null) {
         const sportLeagueProviderMappingId = await ensureProviderMapping(tx, id, providerLeagueId);
@@ -327,9 +355,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
           data: syncKinds.map((syncKind) => ({ sportLeagueId: id, syncKind, sportLeagueProviderMappingId })),
         });
       }
-      return tx.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT });
     }));
-    return toSportLeague(row);
   }
 
   async ensureMapping(id: string, providerLeagueId: string): Promise<string> {
@@ -2987,7 +3013,11 @@ function toSport(row: Prisma.SportGetPayload<object>): SportConfig {
   };
 }
 
-function toSportLeague(row: SportLeagueRow): SportLeague {
+function toSportLeagueSyncProviders({ syncProviders, ...row }: Prisma.SportLeagueGetPayload<{ select: typeof SPORT_LEAGUE_SYNC_SELECT }>): SportLeagueSyncProviders {
+  return { ...row, syncProviders: toSyncProviders({ syncProviders }) };
+}
+
+function toSportLeague(row: Prisma.SportLeagueGetPayload<object>): SportLeague {
   return {
     id: row.id,
     sportId: row.sportId,
@@ -2996,7 +3026,6 @@ function toSportLeague(row: SportLeagueRow): SportLeague {
     currentSeasonId: row.currentSeasonId,
     timeZone: row.timeZone,
     isActive: row.isActive,
-    syncProviders: toSyncProviders(row),
     autoReleaseDaysBeforeStart: row.autoReleaseDaysBeforeStart,
     platformTierProfileId: row.platformTierProfileId,
     platformPricingProfileId: row.platformPricingProfileId,

@@ -118,7 +118,10 @@ export function syncKindsOffered(offer: SyncKindOffer): ProviderSyncKind[] {
   });
 }
 
-/** A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League. */
+/**
+ * A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's
+ * League. Its own row; the provider each of its syncs reads is `SportLeagueSyncProviders`.
+ */
 export interface SportLeague extends DomainEntity {
   sportId: string;
   name: string;
@@ -132,11 +135,6 @@ export interface SportLeague extends DomainEntity {
   /** The IANA time zone its calendar weeks break in (#2003). Set by migration. */
   timeZone: string;
   isActive: boolean;
-  /**
-   * The provider mapping each synced kind reads (#3288; domain-model-concepts §1 *The sync owns
-   * events*): read through `syncProviderOf`. None: the league is not synced.
-   */
-  syncProviders: readonly SportLeagueSyncKindProvider[];
   /**
    * How many days before its start a synced DRAFT event is released on its own once every ready
    * check passes (#1823); null releases only by hand. 1 to 30, 7 for a new league.
@@ -184,6 +182,21 @@ export interface SportLeague extends DomainEntity {
    */
   participantType: ParticipantType;
   scoringFamily: ScoringFamily;
+}
+
+/**
+ * A sport league as its syncs read it (#3981): which provider mapping each synced kind reads, with
+ * what a sync names, dates and picks its Season by. Read by the syncs, the checks of how a league is
+ * fed, and the root admin screens that show or change it.
+ *
+ * Don't use for: a league's name on a screen or in an email, or its settings (`SportLeague`).
+ */
+export interface SportLeagueSyncProviders extends Pick<SportLeague, 'id' | 'sportId' | 'name' | 'currentSeasonId' | 'timeZone' | 'isActive'> {
+  /**
+   * The provider mapping each synced kind reads (#3288; domain-model-concepts §1 *The sync owns
+   * events*): read through `syncProviderOf`. None: the league is not synced.
+   */
+  syncProviders: readonly SportLeagueSyncKindProvider[];
 }
 
 /**

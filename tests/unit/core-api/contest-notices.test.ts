@@ -33,7 +33,6 @@ import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions,
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { gameReadersOver, inMemoryMatchReads, noGames } from '../../support/in-memory-match-reads';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { buildSportLeague } from '../../factories';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 
@@ -100,9 +99,9 @@ describe('ContestNotices', () => {
         },
       },
       sportLeagues: {
-        findById: async (id) => {
-          eventReads.push(`sportLeague:${id}`);
-          return buildSportLeague({ name: 'PGA Tour' });
+        findNames: async (ids) => {
+          eventReads.push(...ids.map((id) => `sportLeague:${id}`));
+          return new Map(ids.map((id) => [id, 'PGA Tour']));
         },
       },
       // How many games an event has, asked of the event games reader over the same matches (#3964).

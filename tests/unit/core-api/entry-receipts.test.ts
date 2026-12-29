@@ -24,7 +24,6 @@ import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-se
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { namedSlotOfRound } from '../../support/round-slots';
-import { buildSportLeague } from '../../factories';
 
 /** The names of the slots a bracket's rounds are played in, first to final, as a test sets them (#2006). */
 let slotNames: readonly string[] = [];
@@ -152,7 +151,7 @@ describe('EntryReceipts', () => {
     return new EntryReceipts({
       leagues: world.leagueRepo(),
       ...reads,
-      sportLeagues: { findById: async () => buildSportLeague({ name: 'NFL' }) },
+      sportLeagues: { findNames: async (ids) => new Map(ids.map((id) => [id, 'NFL'])) },
       sportEvents: world.sportEventRepo(),
       email,
       appBaseUrl: 'https://app.example.test/',

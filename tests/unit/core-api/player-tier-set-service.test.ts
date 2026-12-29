@@ -28,6 +28,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { sportLeagueReadsOf } from '../../support/sport-league-reads';
 
 // The one builder of a league's player tier sets (#2030): which slots it builds, who is in each
 // set, and the order and tiers they take. What the writes do in Postgres is asserted in
@@ -108,7 +109,7 @@ function serviceOver(setup: Setup = {}) {
   const domainEvents = new RecordingDomainEvents();
   const deps: PlayerTierSetServiceDeps = {
     now: () => NOW,
-    sportLeagues: { findById: async () => (setup.league === 'missing' ? null : buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })) },
+    sportLeagues: sportLeagueReadsOf(setup.league === 'missing' ? [] : [buildSportLeague({ id: 'league-1', playerPlatformTierProfileId: setup.profileId === undefined ? PROFILE.id : setup.profileId })]),
     platformTierProfiles: { findById: async (id) => (id === PROFILE.id ? { ...PROFILE, sources: setup.sources ?? PROFILE.sources } : null) },
     // The due slots by the one rule, as the adapter answers them (player-tier-sets.integration).
     sportEvents: { findPlayerSetDue: async (_sportLeagueId, ratedAsOfSeasonSlotId, now) => {
