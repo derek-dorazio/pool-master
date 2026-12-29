@@ -253,12 +253,14 @@ export function bracketEntryFixture(entryId: string, overrides: Partial<ContestE
   const entry = (id: string, squadId: string, squadName: string, name: string) => ({
     id,
     contestId: 'contest-1',
-    squadId,
-    squadName,
+    squad: { id: squadId, name: squadName },
     name,
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const }],
     tiebreakerValue: null,
     picksCount: 0,
+    participants: [],
+    lineupValue: null,
+    spends: [],
     createdAt: '2099-03-01T12:00:00.000Z',
     updatedAt: '2099-03-01T12:00:00.000Z',
   });

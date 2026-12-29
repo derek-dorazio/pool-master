@@ -637,7 +637,13 @@
     "ProviderDocumentEventTarget": "epic #3975: #3999: SportEventOfLeague",
     "ProviderDocumentGameTarget": "epic #3975: #3999: GameNamedAtProvider",
     "getEffectiveTiersAndValuations": "epic #3988: #3988: SportEventTierService.roomPickSet (a contest's pick room) or previewPickSet (a setup's preview)",
-    "getEffectiveTiersForSportEvent": "epic #3988: #3988: SportEventTierService.getEffectiveTiersForSportEvents; the tier writes answer nothing"
+    "getEffectiveTiersForSportEvent": "epic #3988: #3988: SportEventTierService.getEffectiveTiersForSportEvents; the tier writes answer nothing",
+    "ContestEntryDto": "epic #4085: #4084: ContestEntrySummaryDto (list rows) and ContestEntryDetailDto (by id)",
+    "ContestEntryDtoSchema": "epic #4085: #4084: ContestEntrySummaryDtoSchema and ContestEntryDetailDtoSchema",
+    "toContestEntryDto": "epic #4085: #4084: toContestEntrySummary and toContestEntryDetail",
+    "loadEntryDetailDtos": "epic #4085: #4084: the list reads ContestEntryRepository.findSummariesListedTo; one entry is ContestService.getEntryDetail",
+    "loadEntryDtoById": "epic #4085: #4084: ContestService.loadOwnEntryDetail",
+    "countByEntries": "epic #4085: #4084: an entry's pick count is on its Detail (getContestEntry)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1274,5 +1280,11 @@
   "ProviderDocumentEventTarget": 0,
   "ProviderDocumentGameTarget": 0,
   "getEffectiveTiersAndValuations": 0,
-  "getEffectiveTiersForSportEvent": 0
+  "getEffectiveTiersForSportEvent": 0,
+  "ContestEntryDto": 0,
+  "ContestEntryDtoSchema": 0,
+  "toContestEntryDto": 0,
+  "loadEntryDetailDtos": 0,
+  "loadEntryDtoById": 0,
+  "countByEntries": 0
 }

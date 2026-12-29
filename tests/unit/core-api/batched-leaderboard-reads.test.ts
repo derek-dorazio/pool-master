@@ -1,4 +1,4 @@
-import { ContestEntryStatus, hasSubmittedAnySlot, RosterPickResult, SurvivorWeekCause, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, RosterPickResult, SurvivorWeekCause, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type {
   ContestEntryEventPick,
   ContestEntrySeasonPrediction,
@@ -62,7 +62,7 @@ function ports() {
       findSettledSeasonTeamPicks: jest.fn(async (ids: readonly string[]) => ids.map((contestSeasonSlotId) => ({ contestSeasonSlotId, pickId: `season-pick-${contestSeasonSlotId}`, result: RosterPickResult.COUNTED, scoredValue: 1 }))),
     },
     entries: { ...world.entryRepo(), findByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId))),
-      findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && hasSubmittedAnySlot(row))) },
+      findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
     picks: { ...world.pickRepo(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
     predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),

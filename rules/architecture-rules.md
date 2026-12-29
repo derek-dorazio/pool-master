@@ -146,22 +146,41 @@ of them adds nothing this section refuses, and does not have to convert it.
 How the shapes are documented is `service-rules.md` §4 *Contract Documentation Requirement*.
 
 **What the types hold, and what they do not.** The entity answers are built by four builders in
-`packages/shared/dto` (#4084): `summarySchema`, `detailSchema`, one for one-shape entities, and
-`listResponse`. In the terms of `architecture-principles.md` §3 *How a rule is enforced* this is
-step 4, a type, over step 2, the contract. Until #4084 lands them, a new or changed list writes
-the same shapes by hand and review holds the rest.
+`packages/shared/dto/summary-detail.ts`: `summarySchema`, `detailSchema`, `oneShapeSchema` for
+one-shape entities, and `listResponse`. In the terms of `architecture-principles.md` §3 *How a
+rule is enforced* this is step 4, a type, over step 2, the contract. Each builder registers the
+schema under its name (`FooSummaryDto`, `FooDetailDto`, `FooDto`, `FooListResponse`: any other
+ending does not compile) and writes its description from a typed `doc`, and `listResponse` writes
+the list route's `Purpose:`, `Returns:`, `Detail:`, `Don't use for:` and `Loads:` lines, so the
+route gives as its own `description` only the order, the filters and who may call it. A named
+reference (`namedRef`: another row's id and name, a 1:1 read) is the one nested object a row's
+own fields may hold. The contest entry list is the first use (`ContestEntrySummaryDto`,
+`ContestEntryDetailDto`, `listContestEntries`); `tests/unit/shared/summary-detail.test.ts` and
+`tests/unit/core-api/typed-routes.test.ts` hold a case for each refusal.
 
 - **Held by the types.** A Summary refuses every array, every optional field and every nested
   object other than a named reference, unless it is declared in the schema's
   `loadedFromElsewhere` member: `{ kind: CHILD_JOIN, from, why }`, or
   `{ kind: AGGREGATE | BRANCH, from, why, decision }`, where `from` is a model name and
   `decision` names the entry in the decisions log. So each one is visible in the diff and found
-  by one search. `listResponse` takes only a Summary or a one-shape row, so an envelope it builds
-  cannot carry Details. A Detail is built by extending its Summary. A route file on the typed
-  route declaration #4084 adds takes only an envelope `listResponse` built as the 200 of a
-  `list…` route.
+  by one search. `from` is typed to the keys of the model owner table
+  (`packages/shared/db/model-owners.ts`). `listResponse` takes only a Summary or a one-shape row,
+  so an envelope it builds cannot carry Details, and it carries the one list and nothing else
+  (until #4108 gives it declared envelope members: plain values only, each either worked out
+  from the rows of the same answer or declared as loaded from elsewhere, and never a second
+  list). A Detail is built by extending its Summary: it holds no optional field either, and a
+  field its Summary already holds is refused, so a Detail cannot replace one. A route file on
+  the typed route declaration (`typedRoutes`, `packages/core-api/src/core/typed-routes.ts`) takes
+  only the reference `listResponseRef` makes from such an envelope as the 200 of a `list…` route.
+  To see which routes are lists, the typed declaration takes only a literal operation id: a
+  schema held in a plain constant, or a route given an explicit type argument, does not compile,
+  and request types go on the handler's own parameter.
+  A field both a row's own and declared as loaded, and a declaration with a blank reason or
+  decision, are refused when the module loads.
 - **Not held by the types.** The compiler cannot tell a field put in the wrong member, nor an
-  approved entry from one nobody approved. Review reads each `decision` against the decisions log
+  approved entry from one nobody approved, nor what a declared field's own schema holds inside:
+  a list declared under one `CHILD_JOIN` may itself carry a grandchild list or an optional field,
+  so review opens each declared schema. Review reads each `decision` against the decisions log
   (`review-triggers.md` §11 *Reviewing data access*), and the repeating whole-code scan lists
   every entry. Nor do the types see what the query loads: the read's return type and its purpose
   comment say that (§5 *Every data call says what it is for*), and the query scaling test
@@ -879,7 +898,8 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 **One owner loads each kind of data (#3975).** Every Prisma model has exactly one owner, named in
-the `ModelOwners` type (`composition/model-owners.ts`): a table keyed by `Prisma.ModelName`, so a new model
+the model owner table (`packages/shared/db/model-owners.ts`, checked against `Prisma.ModelName` in
+`composition/model-owners.ts`), so a new model
 does not compile until it is given one, and there is no shared or catch-all owner. An owner's
 adapters are built in one place, its builder in `composition/owners.ts`, which is handed
 `ClientFor<owner>`: the repository client with that owner's model delegates and no other, so a

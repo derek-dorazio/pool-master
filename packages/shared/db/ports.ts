@@ -1649,6 +1649,17 @@ export interface ContestEntryWithSquad extends ContestEntry {
 }
 
 /**
+ * The row of a contest's entry list (`ContestEntrySummaryDto`, #4085): an entry's id and name, and
+ * the id and name of the team that made it. None of its slots or picks.
+ */
+export interface ContestEntrySummaryRow {
+  id: string;
+  name: string;
+  squadId: string;
+  squadName: string;
+}
+
+/**
  * An entry write the contest's draw may have closed (#644). Creating and deleting an entry take
  * the contest row lock, as recording a draw does, so a write and a draw never interleave: the
  * one that runs second sees the other.
@@ -1735,11 +1746,11 @@ export interface ContestEntryRepository {
   findToRemind(contestId: string): Promise<EntryToRemind[]>;
   /**
    * Every entry of the contest, drafts included, with its slot rows and its squad's name, in
-   * entry-number order, then creation order: the contest's entry list, a roster contest's board (an
-   * entry a later event's pick change sent back to a draft keeps its settled events there), and the
-   * receipts of a drawn contest. Each shows the team's name.
-   * Don't use for: a settle, which names no team (`findToSettleSlot`, `findToSettleWeeks`); a
-   * pick'em or a survivor board (`findSubmittedWithSquad`) or a bracket's (`findSubmittedForSlot`),
+   * entry-number order, then creation order: a roster contest's board (an entry a later event's pick
+   * change sent back to a draft keeps its settled events there), and the receipts of a drawn contest.
+   * Each shows the team's name.
+   * Don't use for: the contest's entry list (`findSummariesListedTo`); a settle, which names no team
+   * (`findToSettleSlot`, `findToSettleWeeks`); a pick'em or a survivor board (`findSubmittedWithSquad`) or a bracket's (`findSubmittedForSlot`),
    * which list submitted entries alone; entries by name with no slot row
    * (`findNamesByContest`, `findNamesByContestWithSquad`); or several contests
    * (`findByContestsWithSquad`).
@@ -1792,6 +1803,21 @@ export interface ContestEntryRepository {
    * board, which reads the slot rows (`findByContestWithSquad`).
    */
   findNamesByContestWithSquad(contestId: string): Promise<EntryNameWithSquad[]>;
+  /**
+   * The entries a viewer sees listed on the contest's page before its leaderboard shows (#4084):
+   * every entry that submitted at least one slot, and the drafts of the viewer's own squad, in
+   * entry-number order, then creation order.
+   * Returns: the summary row of each (`ContestEntrySummaryRow`): its id and name and its squad's id
+   * and name (a 1:1 read). No slot rows and no picks. One statement.
+   * Cases:
+   * - with-squad: submitted entries, and the viewer's squad's drafts
+   * - no-squad: submitted entries only, for a viewer with no squad in the league
+   *
+   * Don't use for: an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
+   * one entry at a time), or a board (`findSubmittedWithSquad`,
+   * `findSubmittedForSlot`; a roster contest's, `findByContestWithSquad`).
+   */
+  findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]>;
   /**
    * The entries that submitted at least one slot of the contest, in no order: whom a contest
    * notice counts as its entrants (#481).

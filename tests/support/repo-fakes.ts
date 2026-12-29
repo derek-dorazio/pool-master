@@ -711,6 +711,7 @@ export function fakeContestEntryRepo(
     findNamesByContestWithSquad: many(),
     findByContestsWithSquad: many(),
     findSubmittedByContestsWithSquad: many(),
+    findSummariesListedTo: many(),
     findEntrants: many(),
     findEntrantsOfSlot: many(),
     findWithTiebreakerGuessOnSlot: many(),
@@ -750,7 +751,6 @@ export function fakeContestEntryPickRepo(
     findByEntriesAndEvents: many(),
     findByEntriesWithParticipant: many(),
     findByEntriesInEvent: many(),
-    countByEntries: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
   // One event's counts, by default those of the picks the fake's own pick read answers there,

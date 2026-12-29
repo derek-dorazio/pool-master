@@ -81,6 +81,7 @@ export type {
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryTotals,
+  ContestEntrySummaryRow,
   ContestEntryWithSquad,
   EntryName,
   EntryNameWithSquad,
@@ -477,3 +478,4 @@ export type {
   ProviderDefinitionMappingRows,
   ProviderDefinitionMappingTarget,
 } from './provider-definition-mapping-ports';
+export type { ModelName, ModelOwners, Owner } from './model-owners';

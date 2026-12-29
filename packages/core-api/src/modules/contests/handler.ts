@@ -167,10 +167,7 @@ export function createContestHandlers(contestService: ContestService) {
         userId,
         entryCount: result.entries.length,
       }, 'contest entries list route completed');
-      return toContestEntryListResponse({
-        contestId: request.params.contestId,
-        entries: result.entries,
-      });
+      return toContestEntryListResponse(result.entries);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest entries list route missing contest');

@@ -130,11 +130,6 @@ export function contestEntrySlotSubmittedAt(
   return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.submittedAt ?? null;
 }
 
-/** Whether the entry has submitted at least one slot: what makes it count as an entry (#481). */
-export function hasSubmittedAnySlot(entry: EntrySlotStatuses): boolean {
-  return entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED);
-}
-
 /**
  * How many events a contest of each contest type may cover: 1 for a type played on one event,
  * null for a type that may cover several. A random draw deals one event's field, a bracket (#721)

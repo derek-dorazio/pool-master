@@ -137,6 +137,7 @@ function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): C
   return fakeContestEntryRepo({
     findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
     findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
+    findSummariesListedTo: jest.fn().mockResolvedValue([{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad" }]),
     create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, nameOf, ...input }) => ({
       status: 'created',
       entry: {
@@ -1280,7 +1281,7 @@ describe('ContestService', () => {
       expect([limits.entriesPerContest(null), limits.entriesPerContest(200), limits.entriesPerContest(1000)]).toEqual([500, 500, 1000]);
     });
 
-    it('lists the reader\'s own squad\'s entry with its squad name for pre-draft contest views', async () => {
+    it('lists the entries shown to the reader\'s squad, each as its id, its name and its team, reading no pick', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.DRAFT });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1289,6 +1290,8 @@ describe('ContestService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
       });
+      const entries = createMockEntryRepo();
+      const picks = fakeContestEntryPickRepo({ findByEntriesWithParticipant: jest.fn() });
       const service = buildService({
         contests: contestRepo,
         configurations: createMockContestConfigurationRepo(),
@@ -1306,12 +1309,15 @@ describe('ContestService', () => {
             updatedAt: new Date('2026-01-01'),
           }),
         }),
-        entries: createMockEntryRepo(),
+        entries,
+        picks,
       });
 
       const result = await service.listEntries('contest-1', 'user-1');
 
-      expect(result.entries[0]).toMatchObject({ id: 'entry-1', squadId: 'squad-1', squadName: "Derek's Squad" });
+      expect(result.entries).toEqual([{ id: 'entry-1', name: "Derek's Squad 1", squad: { id: 'squad-1', name: "Derek's Squad" } }]);
+      expect(entries.findSummariesListedTo).toHaveBeenCalledWith('contest-1', 'squad-1');
+      expect(picks.findByEntriesWithParticipant).not.toHaveBeenCalled();
     });
 
     it('places every entry of a live board with no score yet level, sharing 1st as "T1" with the level score, the one place every screen reads (#1768, #2632)', async () => {
@@ -2167,7 +2173,6 @@ describe('ContestService', () => {
         }),
         entries: entryRepo,
         picks: fakeContestEntryPickRepo({
-          countByEntries: jest.fn().mockResolvedValue(new Map([['entry-1', 1]])),
           findByEntriesWithParticipant: jest.fn().mockResolvedValue([
             buildReceiptPick('pick-1', 'sport-event-participant-1', 'participant-1', 'Rory McIlroy', '2026-01-01T12:00:00.000Z'),
           ]),
@@ -2195,10 +2200,8 @@ describe('ContestService', () => {
         squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
         entries: createMockEntryRepo({
           findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
-          findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
         }),
         picks: fakeContestEntryPickRepo({
-          countByEntries: jest.fn().mockResolvedValue(new Map([['entry-1', 2]])),
           findByEntriesWithParticipant: jest.fn().mockResolvedValue([
             buildReceiptPick('pick-1', 'sep-1', 'participant-1', 'Rory McIlroy', '2026-05-01T00:00:00.000Z'),
             buildReceiptPick('pick-2', 'sep-2', 'participant-2', 'Scottie Scheffler', '2026-05-01T00:00:00.000Z'),
@@ -2217,7 +2220,7 @@ describe('ContestService', () => {
 
       const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-      expect(entry.participants?.map((pick) => [pick.participantName, pick.tierNumber])).toEqual([['Scottie Scheffler', 1], ['Rory McIlroy', 2]]);
+      expect(entry.participants.map((pick) => [pick.participantName, pick.tierNumber])).toEqual([['Scottie Scheffler', 1], ['Rory McIlroy', 2]]);
       expect(entry.spends).toEqual([]);
       expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
       expect(pickValuesForSportEvents).toHaveBeenCalledWith(['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD });
@@ -2230,10 +2233,10 @@ describe('ContestService', () => {
       }]]));
       const service = lineupService(ContestType.BUDGET_PICK, pickValuesForSportEvents);
 
-      const { entries } = await service.listEntries('contest-1', 'user-1');
+      const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-      expect(entries[0]?.participants?.map((pick) => [pick.participantName, pick.price])).toEqual([['Rory McIlroy', 12_000], ['Scottie Scheffler', 9_500]]);
-      expect(entries[0]?.spends).toEqual([{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }]);
+      expect(entry.participants.map((pick) => [pick.participantName, pick.price])).toEqual([['Rory McIlroy', 12_000], ['Scottie Scheffler', 9_500]]);
+      expect(entry.spends).toEqual([{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }]);
       expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
     });
 
@@ -2241,9 +2244,9 @@ describe('ContestService', () => {
       const pickValuesForSportEvents = jest.fn();
       const service = lineupService(ContestType.RANDOM_DRAW, pickValuesForSportEvents);
 
-      const { entries } = await service.listEntries('contest-1', 'user-1');
+      const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-      expect(entries[0]?.participants?.map((pick) => [pick.participantName, pick.tierNumber, pick.price])).toEqual([['Rory McIlroy', null, null], ['Scottie Scheffler', null, null]]);
+      expect(entry.participants.map((pick) => [pick.participantName, pick.tierNumber, pick.price])).toEqual([['Rory McIlroy', null, null], ['Scottie Scheffler', null, null]]);
       expect(pickValuesForSportEvents).not.toHaveBeenCalled();
     });
   });
@@ -3163,27 +3166,31 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     expect(gameLocks).not.toHaveBeenCalled();
   });
 
-  it('keeps a live squares contest\'s other squads\' boxes hidden in its entry list until its game kicks off, after the event itself has started', async () => {
+  it('keeps another squad\'s picks in a live squares contest out of its entry read until its game kicks off, after the event itself has started', async () => {
     const live = { ...squares, status: ContestStatus.ACTIVE };
     const findRulesByContest = jest.fn().mockResolvedValue({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 });
     const { readers, gameLocks, gameTimes } = watchedGames([
       legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),
     ]);
-    const listAt = (now: Date) => buildService({
+    const readAt = (now: Date) => buildService({
       contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(live) }),
       configurations: createMockContestConfigurationRepo({ findRulesByContest }),
       ...readers,
       memberships: createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
       }),
-      // The reader is on another team than the listed entry's, so its boxes show only once revealed.
+      // The reader is on another team than the entry's, so its picks show only once revealed.
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue({ ...ACTIVE_SQUAD_MEMBERSHIP, squadId: 'squad-2' }) }),
+      entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue({ ...DEFAULT_ENTRY_WITH_SQUAD, contestId: live.id }) }),
+      picks: fakeContestEntryPickRepo({
+        findByEntriesWithParticipant: jest.fn().mockResolvedValue([buildReceiptPick('pick-1', 'sep-1', 'participant-1', 'Rory McIlroy', '2026-05-01T00:00:00.000Z')]),
+      }),
       now: () => now,
-    }).listEntries(live.id, 'user-1');
+    }).getEntryDetail(live.id, 'entry-1', 'user-1');
 
-    const othersPicks = async (now: Date) => (await listAt(now)).entries.map((entry) => entry.participants);
-    expect(await othersPicks(new Date(KICKOFF.getTime() - 60_000))).toEqual([undefined]);
-    expect(await othersPicks(new Date(KICKOFF.getTime() + 60_000))).toEqual([[]]);
+    const othersPicks = async (now: Date) => (await readAt(now)).entry.participants.map((pick) => pick.pickId);
+    expect(await othersPicks(new Date(KICKOFF.getTime() - 60_000))).toEqual([]);
+    expect(await othersPicks(new Date(KICKOFF.getTime() + 60_000))).toEqual(['pick-1']);
     expect(gameLocks).toHaveBeenCalledWith(['game-1-g1']);
     expect(gameTimes).not.toHaveBeenCalled();
   });
