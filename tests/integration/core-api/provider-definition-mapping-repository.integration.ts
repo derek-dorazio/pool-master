@@ -312,6 +312,20 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
     await expect(repository().namesPosition(other.league.id, providerLeagueId)).resolves.toBe(false);
   });
 
+  it('leaves a league whose only code states no position out of the leagues that sync a roster, beside one whose code names a position', async () => {
+    const prisma = getPrisma();
+    const [stating, naming] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
+    const leagueIds = [stating.league.id, naming.league.id];
+    const mappingIds = [stating.sportLeagueProviderMappingId, naming.sportLeagueProviderMappingId];
+    await prisma.sportLeaguePositionProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: stating.league.id, sportLeagueProviderMappingId: stating.sportLeagueProviderMappingId, meaning: 'STATES_NO_POSITION', providerCode: 'NONE' } });
+    await repository().addMissing(naming.league.id, [naming.sportLeagueProviderMappingId], ownKeyRows(naming));
+
+    await expect(repository().findLeaguesNamingPositions(mappingIds)).resolves.toEqual(new Set([naming.league.id]));
+    const syncing = await repository().findLeaguesSyncingRoster();
+    expect(leagueIds.filter((id) => syncing.has(id))).toEqual([naming.league.id]);
+  });
+
   it('PrismaProviderDefinitionMappingRepository.findPlacedByWindow and isPlacedByConfirmedGames answer for the mapping asked alone, each by its own kind of placement, and read nothing for no definitions', async () => {
     const prisma = getPrisma();
     const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];

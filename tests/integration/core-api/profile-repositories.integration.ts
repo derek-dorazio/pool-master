@@ -222,6 +222,15 @@ describe('PrismaPlatformTierProfileRepository', () => {
     await expect(repo.findBySportLeague(randomUUID())).resolves.toBeNull();
   });
 
+  it('reads one tier profile\'s sources in the order they decide, another profile\'s left out, and null for an unknown id', async () => {
+    const idOf = async (code: string) => (await getPrisma().platformTierProfile.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
+    const { platformTierProfiles } = integrationOwners().profiles;
+
+    await expect(platformTierProfiles.findSources(await idOf('TIERS_6_OF_10'))).resolves.toEqual(ODDS_FIRST);
+    await expect(platformTierProfiles.findSources(await idOf('PLAYOFF_SEEDS_1_4_REST'))).resolves.toEqual(SEED_FIRST);
+    await expect(platformTierProfiles.findSources(randomUUID())).resolves.toBeNull();
+  });
+
   it('answers a create onto a name another tier profile has with nameTaken, writing nothing', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
     const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
@@ -290,15 +299,6 @@ describe('PrismaPlatformPricingProfileRepository', () => {
 });
 
 describe('PrismaPlatformPricingProfileRepository.exists', () => {
-  it('reads one tier profile\'s sources in the order they decide, another profile\'s left out, and null for an unknown id', async () => {
-    const idOf = async (code: string) => (await getPrisma().platformTierProfile.findUniqueOrThrow({ where: { code }, select: { id: true } })).id;
-    const { platformTierProfiles } = integrationOwners().profiles;
-
-    await expect(platformTierProfiles.findSources(await idOf('TIERS_6_OF_10'))).resolves.toEqual(ODDS_FIRST);
-    await expect(platformTierProfiles.findSources(await idOf('PLAYOFF_SEEDS_1_4_REST'))).resolves.toEqual(SEED_FIRST);
-    await expect(platformTierProfiles.findSources(randomUUID())).resolves.toBeNull();
-  });
-
   it('says a stored pricing profile exists and an unknown id does not', async () => {
     const standard = await getPrisma().platformPricingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
     const { platformPricingProfiles } = integrationOwners().profiles;

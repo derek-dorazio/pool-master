@@ -79,20 +79,22 @@ export interface ProviderDefinitionMappingRepository {
   findPositionCodes(sportLeagueProviderMappingId: string): Promise<RosterPositionCode[]>;
   /**
    * Whether the league's mapping to this provider league names one of its positions by a code, so its
-   * roster can sync from there (`syncKindsOffered`, #3288); no while there is no mapping. One read.
+   * roster can sync from there (`syncKindsOffered`, #3288); a code stating no position does not count.
+   * No while there is no mapping. One read.
    * Called by: `SportLeagueService.selectSyncProviders`.
    * Don't use for: the codes themselves (`findPositionCodes`).
    */
   namesPosition(sportLeagueId: string, providerLeagueId: string): Promise<boolean>;
   /**
-   * The sport leagues whose roster sync runs (#2025, #3478): the mapping it reads has a position
-   * code. One read. Called by: `SportLeagueOverviewReader`.
+   * The sport leagues whose roster sync runs (#2025, #3478): the mapping it reads names one of
+   * its positions by a code; a code stating no position does not count (#4175). One read. Called by: `SportLeagueOverviewReader`.
    * Don't use for: whether a provider league could give one league its roster (`namesPosition`).
    */
   findLeaguesSyncingRoster(): Promise<Set<string>>;
   /**
    * The sport leagues of these provider mappings that name one of their positions by a code, so a
-   * roster can sync from there (#2025). One read; none for no mappings.
+   * roster can sync from there (#2025); a code stating no position does not count (#4175). One read;
+   * none for no mappings.
    * Called by: `SyncDueWorkReader`, for the rosters the sync tick queues; `SportLeaguePageReader`, for
    * whether the League page's Syncs card shows a roster sync.
    * Don't use for: every league whose roster sync runs (`findLeaguesSyncingRoster`).
