@@ -228,6 +228,35 @@ describe('PrismaProviderSettingsRepository reads of the rows as they are now (#3
     await expect(repository().findPlayoffSeedSource(randomUUID())).resolves.toBeNull();
   });
 
+  it('findMappedLeagues, findPacedLeagues, findLeaguesToCall and findProvidersOfLeagues each answer the leagues named by id with their provider, leave out an id no league has, and no ids answer none (#3994)', async () => {
+    const provider = await seededProvider();
+    const [first, second] = provider.leagues;
+    const ids = [first.id, second.id, randomUUID()];
+
+    const mapped = await repository().findMappedLeagues(ids);
+    const paced = await repository().findPacedLeagues(ids);
+    const called = await repository().findLeaguesToCall(ids);
+
+    expect(mapped.get(first.id)).toEqual({
+      providerLeagueId: first.id, providerLeagueCode: first.code, providerLeagueName: first.name, providerLeagueListsPlayers: first.listsPlayers, providerLeagueStatCorrectionHours: first.statCorrectionHours,
+      providerCode: provider.code, providerName: provider.name, providerRowId: provider.id, providerIsEnabled: provider.isEnabled, providerHasPlayerStats: provider.hasPlayerStats, providerSyncStart: provider.syncStart,
+    });
+    expect(paced.get(first.id)).toMatchObject({ mapped: mapped.get(first.id), pace: { typicalGameMinutes: first.typicalGameMinutes, quietAfterMinutes: first.quietAfterMinutes, provider: { syncStart: provider.syncStart } } });
+    expect(called.get(first.id)).toEqual(await repository().findLeagueById(first.id).then((found) => found && { provider: found.provider, league: expect.objectContaining({ id: first.id, code: first.code, sport: found.league.sport }) as unknown }));
+    await expect(repository().findProvidersOfLeagues(ids)).resolves.toEqual(new Map([first, second].map((league) => [league.id, { id: provider.id, code: provider.code, name: provider.name, namesOurKeys: provider.namesOurKeys }])));
+    expect([mapped.size, paced.size, called.size]).toEqual([2, 2, 2]);
+    await expect(Promise.all([repository().findMappedLeagues([]), repository().findPacedLeagues([]), repository().findLeaguesToCall([]), repository().findProvidersOfLeagues([])])).resolves.toEqual([new Map(), new Map(), new Map(), new Map()]);
+  });
+
+  it('findLeagueRef answers the ids of the league of that code under that provider, and null under another provider or for a code it has none of (#3994)', async () => {
+    const provider = await seededProvider();
+    const [league] = provider.leagues;
+
+    await expect(repository().findLeagueRef(ProviderCode.BALLDONTLIE, league.code)).resolves.toEqual({ id: league.id, providerId: provider.id });
+    await expect(repository().findLeagueRef(ProviderCode.POOLMASTER, league.code)).resolves.toBeNull();
+    await expect(repository().findLeagueRef(ProviderCode.BALLDONTLIE, 'no-such-league')).resolves.toBeNull();
+  });
+
   it('findLeagueByCode answers the league of that code under that provider with its provider, and null under another provider or for a code it has none of', async () => {
     await withLeague(async ({ providerId, id, code }) => {
       await expect(repository().findLeagueByCode(ProviderCode.POOLMASTER, code)).resolves.toMatchObject({ provider: { id: providerId }, league: { id, code } });

@@ -14,7 +14,7 @@
  * fails nothing of it is kept, and the run is marked FAILED after the rollback.
  */
 
-import type { ProviderSyncRunOfJob, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncRunOfJob } from '@poolmaster/shared/db';
 import {
   syncProviderOf,
   ProviderSyncKind,
@@ -27,9 +27,10 @@ import type { GameBoxScoreRead, GameBoxScoreSync } from './game-box-score-sync';
 import type { GamePlayerStatWriteCounts } from './game-player-stat-writer';
 import { emptySyncWriteDiagnostics, syncChangedRows } from '../core/sync-write-diagnostics';
 import type { SyncEventBoxScoresJobPayload } from './event-box-score-sync-job';
+import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 
 export interface EventBoxScoreSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   boxScores: Pick<GameBoxScoreSync, 'read' | 'write'>;
   /** Starts the job's run and fails it (#2617, #1828): the run's own marks, each committed at once, apart from the job's writes. */
   runMarks: Pick<FetchingJobRunMarks, 'start'>;

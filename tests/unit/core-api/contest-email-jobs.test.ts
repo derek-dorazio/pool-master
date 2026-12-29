@@ -2,8 +2,8 @@
  * The contest started and final results email jobs (#1387): each reads again what the request
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
-import type { ContestEntryStandingResult, ContestEntryWithSquad, GameLock, SlotTiebreakerState, SportEventNotice } from '@poolmaster/shared/db';
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, MatchStatus, PickWindowScope, SlotPollStatus, SportEventStatus, type ContestRules } from '@poolmaster/shared/domain';
+import type { ContestEntryStandingResult, ContestEntryWithSquad, GameLock, SlotTiebreakerRuleRow, SportEventNotice } from '@poolmaster/shared/db';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, MatchStatus, PickWindowScope, SportEventStatus, type ContestRules } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -29,14 +29,14 @@ const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate
 const TIERED_RULES = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 };
 
 /** One slot of the event as the tiebreaker read gives it, with its tiebreaker game. */
-function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | null, gameStartsAt: Date | null = null): SlotTiebreakerState {
+function slotWithTiebreaker(seasonSlotId: string, tiebreakerGameId: string | null, gameStartsAt: Date | null = null): SlotTiebreakerRuleRow {
   const games = tiebreakerGameId === null ? [] : [{
-    id: tiebreakerGameId, scheduledDate: gameStartsAt, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: `match-${tiebreakerGameId}`, gameNumber: 1, ranked: false,
+    id: tiebreakerGameId, scheduledDate: gameStartsAt, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: `match-${tiebreakerGameId}`, gameNumber: 1, participantIds: [],
   }];
-  return { sportEventId: 'sport-event-1', sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games };
+  return { sportEventId: 'sport-event-1', sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, tiebreakerGameId, chosen: null, games };
 }
 
-function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: typeof SPORT_EVENT | null; slots?: SlotTiebreakerState[]; toldStart?: Date; gameLocks?: GameLock[]; rules?: ContestRules } = {}) {
+function setup(options: { contest?: ReturnType<typeof buildContest> | null; sportEvent?: typeof SPORT_EVENT | null; slots?: SlotTiebreakerRuleRow[]; toldStart?: Date; gameLocks?: GameLock[]; rules?: ContestRules } = {}) {
   const contest = options.contest === undefined ? buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, contestType: ContestType.SQUARES }) : options.contest;
   const sportEvent = options.sportEvent === undefined ? SPORT_EVENT : options.sportEvent;
   const logger = fakeLogger();

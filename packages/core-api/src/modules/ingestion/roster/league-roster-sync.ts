@@ -38,7 +38,7 @@ import { participantNamesChangedOf } from '../../participants/participant-names-
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, BracketSeatRepository, ProviderDefinitionMappingRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, BracketSeatRepository, ProviderDefinitionMappingRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -62,12 +62,13 @@ import type { ProviderSyncFindingService } from '../findings/provider-sync-findi
 import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
+import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 
 /** The provider's refusals a retry cannot fix, as the events sync has them. */
 const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT_FOUND', 'SPORT_LEAGUE_NOT_SYNCED', 'PROVIDER_LEAGUE_REFUSED', 'PROVIDER_LEAGUE_UNKNOWN']);
 
 export interface LeagueRosterSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf' | 'findOurKeysProviderIds'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf' | 'findOurKeysProviderIds'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: Pick<SportLeagueRosterRepository, 'findRosterIds' | 'applyRoster'>;

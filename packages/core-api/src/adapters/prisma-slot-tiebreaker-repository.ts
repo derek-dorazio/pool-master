@@ -5,11 +5,9 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { SlotTiebreakerChoice, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite, TiebreakerGameStart } from '@poolmaster/shared/db';
-import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { gameKickoffOf, MatchStatus, ProviderSyncKind, slotTakesPoll, type SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
-import type { RepositoryClient } from '../core/repository-client';
+import type { BackgroundJobRepository, SlotTiebreakerChoiceRow, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleRow, SlotTiebreakerWrite, TiebreakerGameStart } from '@poolmaster/shared/db';
+import { gameKickoffOf, MatchStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 
 /** A Game's kickoff and status, which its match still decides in part (`playOf`). */
 const GAME_PLAY_SELECT = {
@@ -34,14 +32,13 @@ const SLOT_COLUMNS = {
   tiebreakerGameChosenByUserId: true,
 } as const satisfies Prisma.SportEventSlotSelect;
 
-/** What a root admin chooses a slot's tiebreaker game from: the slot, its lock and its games. */
+/** What a root admin chooses a slot's tiebreaker game from: the slot and its games. */
 const SLOT_CHOICE_SELECT = {
   ...SLOT_COLUMNS,
   games: { select: GAME_PLAY_SELECT, orderBy: [...GAMES_IN_ORDER] },
-  seasonSlot: { select: { locksAt: true } },
 } as const satisfies Prisma.SportEventSlotSelect;
 
-/** What the rule chooses a slot's tiebreaker game from: the slot, its games and its league's poll. */
+/** What the rule chooses a slot's tiebreaker game from: the slot and its games. */
 const SLOT_TIEBREAKER_SELECT = {
   ...SLOT_COLUMNS,
   // The slot's own games with what the rule weighs, in the same read (#3830).
@@ -51,16 +48,6 @@ const SLOT_TIEBREAKER_SELECT = {
       match: { select: { scheduledDate: true, status: true, sportEventRound: { select: { roundNumber: true } }, sides: { select: { sportEventParticipant: { select: { participantId: true } } } } } },
     },
     orderBy: [...GAMES_IN_ORDER],
-  },
-  seasonSlot: {
-    select: {
-      sportLeagueId: true,
-      locksAt: true,
-      // A week of a league whose feed sends a poll takes one (#2165): its stored rows, if any.
-      definition: { select: { slotKind: true } },
-      season: { select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeague: { select: { pollRankCount: true } } }) } } } },
-      pollRanks: { select: { participantId: true } },
-    },
   },
 } as const satisfies Prisma.SportEventSlotSelect;
 
@@ -73,57 +60,56 @@ function playOf({ match, ...game }: Pick<Prisma.SportEventRoundMatchGameGetPaylo
   return { scheduledDate: gameKickoffOf(game, match), status: match.status === MatchStatus.CANCELLED ? MatchStatus.CANCELLED : game.status };
 }
 
-function toSlotTiebreakerChoice(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_CHOICE_SELECT }>): SlotTiebreakerChoice {
+function toSlotTiebreakerChoiceRow(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_CHOICE_SELECT }>): SlotTiebreakerChoiceRow {
   return {
     sportEventId: slot.sportEventId,
     sportEventSlotId: slot.id,
     seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId,
     tiebreakerGameId: slot.tiebreakerGameId,
     chosen: slot.tiebreakerGameChosenAt === null ? null : { at: slot.tiebreakerGameChosenAt, byUserId: slot.tiebreakerGameChosenByUserId },
-    locksAt: slot.seasonSlot.locksAt,
     games: slot.games.map(({ id, sportEventRoundMatchId, gameNumber, movedToGameId, ...play }) => ({
       id, sportEventRoundMatchId, gameNumber, moved: movedToGameId !== null, ...playOf({ gameNumber, ...play }),
     })),
   };
 }
 
-function toSlotTiebreakerState(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_TIEBREAKER_SELECT }>): SlotTiebreakerState {
-  const ranked = new Set(slot.seasonSlot.pollRanks.map((rank) => rank.participantId));
+function toSlotTiebreakerRuleRow(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_TIEBREAKER_SELECT }>): SlotTiebreakerRuleRow {
   return {
-    ...toSlotTiebreakerChoice(slot),
-    sportLeagueId: slot.seasonSlot.sportLeagueId,
-    pollStatus: pollStatusOf(slot.seasonSlot),
+    ...toSlotTiebreakerChoiceRow(slot),
     games: slot.games.map(({ id, sportEventRoundMatchId, gameNumber, movedToGameId, match, ...play }) => ({
       id, sportEventRoundMatchId, gameNumber, moved: movedToGameId !== null, ...playOf({ gameNumber, match, ...play }),
       roundNumber: match.sportEventRound.roundNumber,
-      ranked: match.sides.some((side) => side.sportEventParticipant !== null && ranked.has(side.sportEventParticipant.participantId)),
+      participantIds: match.sides.flatMap((side) => (side.sportEventParticipant === null ? [] : [side.sportEventParticipant.participantId])),
     })),
   };
 }
 
 export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(
+    private readonly prisma: ClientFor<'events'>,
+    private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
+  ) {}
 
-  async findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerState[]> {
+  async findBySportEvents(sportEventIds: readonly string[]): Promise<SlotTiebreakerRuleRow[]> {
     if (sportEventIds.length === 0) return [];
     // One read: the events' slots, each with its games (#3830).
     const slots = await this.prisma.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: SLOT_TIEBREAKER_SELECT, orderBy: { id: 'asc' } });
-    return slots.map(toSlotTiebreakerState);
+    return slots.map(toSlotTiebreakerRuleRow);
   }
 
-  async findRuleSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerState | null> {
+  async findRuleSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerRuleRow | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: SLOT_TIEBREAKER_SELECT });
-    return slot === null ? null : toSlotTiebreakerState(slot);
+    return slot === null ? null : toSlotTiebreakerRuleRow(slot);
   }
 
-  async findChoice(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerChoice | null> {
+  async findChoice(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerChoiceRow | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: SLOT_CHOICE_SELECT });
-    return slot === null ? null : toSlotTiebreakerChoice(slot);
+    return slot === null ? null : toSlotTiebreakerChoiceRow(slot);
   }
 
-  async findChoicesByEvent(sportEventId: string): Promise<SlotTiebreakerChoice[]> {
+  async findChoicesByEvent(sportEventId: string): Promise<SlotTiebreakerChoiceRow[]> {
     const slots = await this.prisma.sportEventSlot.findMany({ where: { sportEventId }, select: SLOT_CHOICE_SELECT, orderBy: { id: 'asc' } });
-    return slots.map(toSlotTiebreakerChoice);
+    return slots.map(toSlotTiebreakerChoiceRow);
   }
 
   async findTiebreakerGame(sportEventId: string, seasonSlotId: string): Promise<TiebreakerGameStart | null> {
@@ -163,15 +149,8 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
         });
         if (count === 1) written.push(write);
       }
-      if (written.length > 0) await insertBackgroundJobs(tx, await followUps(written));
+      if (written.length > 0) await this.jobQueue.enqueueAll(await followUps(written));
       return written;
     });
   }
-}
-
-/** Whether a Season slot takes a weekly poll (#2165): a week of a league whose feed sends one; set once its rows are stored. */
-function pollStatusOf(seasonSlot: { definition: { slotKind: SlotKind }; season: { sportLeague: { syncProviders: readonly { sportLeagueProviderMapping: { providerLeague: { pollRankCount: number | null } } }[] } }; pollRanks: readonly unknown[] }): SlotPollStatus {
-  const polled = slotTakesPoll(seasonSlot.definition.slotKind, kindMappingOf(seasonSlot.season.sportLeague.syncProviders)?.providerLeague.pollRankCount ?? null);
-  if (!polled) return SlotPollStatus.NOT_POLLED;
-  return seasonSlot.pollRanks.length > 0 ? SlotPollStatus.SET : SlotPollStatus.AWAITED;
 }

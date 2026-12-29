@@ -27,8 +27,9 @@ export class LeaguePollSizes {
    * The poll size of each of these sport leagues, by sport league id; a league whose feed sends no
    * poll, or whose events are not synced, is left out. One call to each owner however many leagues (three
    * statements), and none to the providers when no league asked about is synced.
-   * Called by: contest setups and event page offers (each offer's top N bound), and contest
-   * creation and rules edits (refusing a top N the league's poll cannot rank).
+   * Called by: contest setups and event page offers (each offer's top N bound), contest
+   * creation and rules edits (refusing a top N the league's poll cannot rank), and
+   * `SlotTiebreakerReader` (whether a week waits on a poll).
    * Don't use for: a caller that holds a Season and not its league (`ofSeason`).
    */
   async ofLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>> {

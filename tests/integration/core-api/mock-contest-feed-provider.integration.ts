@@ -54,7 +54,6 @@ const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEve
 import { readStoredSyncRunDetails } from '../../support/sync-run-payload';
 import {
   PrismaSportEventRepository,
-  PrismaSportLeagueRepository,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { forgetKeptLeaderboard } from '../../support/kept-reads';
@@ -64,7 +63,6 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
@@ -748,7 +746,7 @@ describe('mock contest feed provider event-first verification', () => {
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: integrationOwners().ingestion.providerSyncRuns,
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       providerSettings: providerRowsReading([]),
       webhooks: { isOn: () => false, isSecretSet: () => false },
       jobHistory: integrationOwners().jobQueue.backgroundJobs,
@@ -762,7 +760,7 @@ describe('mock contest feed provider event-first verification', () => {
     });
     const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork,
       jobHistory: integrationOwners().jobQueue.backgroundJobs,
       jobs: backgroundJobs.queue,
@@ -891,7 +889,7 @@ describe('mock contest feed provider event-first verification', () => {
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: integrationOwners().ingestion.providerSyncRuns,
-      sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+      sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       providerSettings: providerRowsReading([]),
       webhooks: { isOn: () => false, isSecretSet: () => false },
       jobHistory: integrationOwners().jobQueue.backgroundJobs,

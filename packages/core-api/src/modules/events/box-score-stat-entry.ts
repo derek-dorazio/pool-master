@@ -12,7 +12,7 @@
  * places the line by its one rule and scores the Game's players with it, once per request.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueRepository, StatGame } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantRepository, StatGame } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -22,6 +22,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 import { handFactSourceOf } from './admin-entry-source';
 import { SportEventError } from './errors';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 const GAME_PLAYER_STAT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PLAYER_STAT];
 
@@ -46,9 +47,10 @@ function lineOf(rows: ReadonlyArray<{ stat: SportStat; value: number }>): Player
 
 export interface BoxScoreStatEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findRowById'>;
-  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats' | 'findLeagueParticipantIds'>;
+  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findIdsInLeague'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   entries: Pick<AdminOverrideEntries, 'recordMany' | 'lockFor'>;
@@ -145,7 +147,7 @@ export class BoxScoreStatEntry {
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const [games, inLeague] = await Promise.all([
       this.deps.stats.findStatGames({ sportLeagueId: event.sportLeagueId, providerCode: null, sportEventRoundMatchGameIds: [gameId] }),
-      this.deps.stats.findLeagueParticipantIds({ sportLeagueId: event.sportLeagueId, participantIds: [participantId] }),
+      this.deps.participants.findIdsInLeague(event.sportLeagueId, [participantId]),
     ]);
     const game = games.find((each) => each.sportEventId === sportEventId);
     if (game === undefined) throw new SportEventError(`Game ${gameId} is not in event ${sportEventId}.`, 'BOX_SCORE_GAME_NOT_FOUND', 404);

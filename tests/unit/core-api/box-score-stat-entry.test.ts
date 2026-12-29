@@ -26,7 +26,7 @@ const ADMIN = { userId: 'admin-1', note: NOTE };
 const GAME: StatGame = {
   sportEventRoundMatchGameId: GAME_ID, sportEventRoundMatchId: 'match-1', sportEventId: EVENT_ID, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: 'season-1',
   providerGameId: '7001', sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-1' }], seasonSlotId: SLOT_ID,
-  coveredBySettledPlayerPickContest: false, completedAt: NOW, finalBoxScoreRead: true,
+  completedAt: NOW, finalBoxScoreRead: true,
 };
 
 /** One of the player's stat rows in the Game, as stored. */
@@ -84,8 +84,8 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     stats: {
       findStatGames: async () => (missing === 'game' ? [] : [GAME]),
       findStats: async (keys) => { steps.push('read stats'); return rows.filter((row) => keys.some((key) => key.participantId === row.participantId && key.stat === row.stat)); },
-      findLeagueParticipantIds: async () => new Set(missing === 'player' ? [] : [PLAYER]),
     },
+    participants: { findIdsInLeague: async () => new Set(missing === 'player' ? [] : [PLAYER]) },
     sportLeagues: {
       findSyncProvidersOf: async (id: string) => buildSportLeague({ id, syncProviders: boxScoreProvider === null ? [] : [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: buildProviderMapping({ providerCode: boxScoreProvider }) }] }),
     },

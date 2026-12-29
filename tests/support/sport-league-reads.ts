@@ -1,21 +1,22 @@
 /**
  * Test support: a sport league with everything any league read answers, and the named league reads
- * (`SportLeagueRepository`, #3981) answered from a list of such leagues, as the adapter answers them
+ * (`SportLeagueRepository` and `SportLeagueSyncReader`, #3981) answered from a list of such leagues, as the adapter answers them
  * from its rows. A test whose service asks for a league holds the league once and hands over
  * `sportLeagueReadsOf`, so it need not know which of the reads the service uses.
  */
 import type { SportLeagueRepository } from '@poolmaster/shared/db';
 import type { SportLeague, SportLeagueSyncProviders } from '@poolmaster/shared/domain';
+import type { SportLeagueSyncReads } from '../../packages/core-api/src/modules/sport-catalog/sport-league-sync-reader';
 
 /** A league's settings with the provider each of its syncs reads: what the reads below are cut from. */
 export type WholeSportLeague = SportLeague & Pick<SportLeagueSyncProviders, 'syncProviders'>;
 
-/** The reads of sport leagues by their ids. */
+/** The reads of sport leagues by their ids: the sport catalog's, and which provider each league's syncs read. */
 export type SportLeagueReads = Pick<
   SportLeagueRepository,
-  | 'existsById' | 'findExistingIds' | 'findSettings' | 'findSyncProviders' | 'findSyncProvidersOf' | 'findNames'
+  | 'existsById' | 'findExistingIds' | 'findSettings' | 'findNames'
   | 'findReleaseSettings' | 'findEventDefaults' | 'findCurrentSeason' | 'findPlayerTierProfileId'
->;
+> & Pick<SportLeagueSyncReads, 'findSyncProviders' | 'findSyncProvidersOf'>;
 
 /** The league as its settings: without the providers, which are a read of their own. */
 export function sportLeagueSettingsOf({ syncProviders: _syncProviders, ...settings }: WholeSportLeague): SportLeague {

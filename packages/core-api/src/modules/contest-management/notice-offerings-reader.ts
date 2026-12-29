@@ -10,7 +10,8 @@
  * slots: no notice shows them.
  */
 import { SlotKind, type OfferedTemplate, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateRepository, CurrentSeasonSlot, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ContestConfigTemplateRepository, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { eventLevelOfferingsOf, offeringEventChecks, withTeams, type ContestOffering } from './offerings';
 import { checkedAgainstEvents, offeredOf, type OfferingStepDeps } from './offerings-reader';
@@ -19,7 +20,9 @@ import { slotSetKey } from './slot-set';
 
 export interface NoticeOfferingsReaderDeps extends OfferingStepDeps {
   templates: Pick<ContestConfigTemplateRepository, 'findActiveDefaultsListing'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findDefaultListedSlotsStartingBetween' | 'findDefaultListedSlotsOfSportLeaguesStartingBetween' | 'findCurrentSeasonSlots' | 'findSlotsByIds' | 'findFirstSetUpWeekSlotIds'>;
+  seasons: Pick<SeasonSlotEventsReads, 'findDefaultListedSlotsStartingBetween' | 'findDefaultListedSlotsOfSportLeaguesStartingBetween' | 'findCurrentSeasonSlots'>;
+  /** Which slot definitions slots play, and a competition's first week an active setup lists (#3955). */
+  slots: Pick<SportLeagueSeasonRepository, 'findFirstSetUpWeekSlotIds' | 'findDefinitionIdsOfSlots'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
   /** The checked events' matches as their shape, read once for the bracket and knockout checks: no Game and no slot team. */
   eventGames: Pick<EventGamesReads, 'eventShapes'>;
@@ -108,8 +111,7 @@ export class NoticeOfferingsReader {
    * `ofEvent`).
    */
   async readSlotSet({ now, seasonSlotIds }: { now: Date; seasonSlotIds: readonly string[] }): Promise<NoticeSetupsRead> {
-    const setSlots = await this.deps.seasons.findSlotsByIds(seasonSlotIds);
-    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveDefaultsListing([...new Set(setSlots.map(({ slot }) => slot.slotDefinitionId))]));
+    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveDefaultsListing(await this.deps.slots.findDefinitionIdsOfSlots(seasonSlotIds)));
     const seasonSlots = await this.seasonSlotsOf(templates);
     const inSet = new Set(seasonSlotIds);
     const key = slotSetKey(seasonSlotIds);
@@ -180,7 +182,7 @@ export class NoticeOfferingsReader {
       const covered = offering.seasonSlotIds.map((id) => slotsById.get(id));
       return covered.every((row) => row?.slot.slotKind === SlotKind.WEEK) ? covered.flatMap((row) => (row === undefined ? [] : [row.seasonCompetitionId])) : [];
     }))];
-    return new Set(competitionIds.length === 0 ? [] : await this.deps.seasons.findFirstSetUpWeekSlotIds(competitionIds));
+    return new Set(competitionIds.length === 0 ? [] : await this.deps.slots.findFirstSetUpWeekSlotIds(competitionIds));
   }
 }
 

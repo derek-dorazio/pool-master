@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, calendarWeek, ProviderEventIdKind, SeasonSlotStatus, gameOverdueExpectedEnd, JobTrigger, OVERDUE_AFTER_MS, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
-import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -104,7 +104,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule: {
       listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return providerSeasonId in slates ? [slateOf(providerSeasonId, slates[providerSeasonId])] : []; },

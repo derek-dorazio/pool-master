@@ -37,7 +37,6 @@ import {
   SportLeagueOverviewListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { syncRunOutcome } from '../../support/sync-run-payload';
@@ -58,7 +57,6 @@ import { sportPlay } from '../../support/sport-play';
 import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK, outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
@@ -725,7 +723,7 @@ describe('the rate-limit finding', () => {
         now: () => new Date(clock),
       }),
       providers,
-      syncedLeagues: async () => (await new PrismaSportLeagueRepository(app, rowLocksOver(app)).findEventSynced()).filter((each) => each.id === league.id),
+      syncedLeagues: async () => (await integrationAdapters(app).sportLeagueSyncs.findEventSynced()).filter((each) => each.id === league.id),
       unitOfWork: new PrismaUnitOfWork(app, JOB_UNIT_OF_WORK),
       now: () => new Date(clock),
       logger,

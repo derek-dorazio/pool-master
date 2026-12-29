@@ -67,6 +67,7 @@ import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { playerPickTemplate } from '../../support/player-pick-template';
 import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { dateSyncedSlot } from '../../support/test-slots';
@@ -1546,6 +1547,32 @@ describe('ContestConfigTemplateRepository', () => {
     expect(offered.has(lpga.id)).toBe(false);
   });
 
+  it('PrismaContestConfigTemplateRepository.offersPlayerPicks is yes only for a league with an active template of a contest picking players', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    const repository = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+    await createTemplate('tiered-only', [], 1, lpga.id);
+    const cardId = await playerPickTemplate(getPrisma(), pga.id);
+
+    await expect(repository.offersPlayerPicks(pga.id)).resolves.toBe(true);
+    await expect(repository.offersPlayerPicks(lpga.id)).resolves.toBe(false);
+    await switchOff(cardId);
+    await expect(repository.offersPlayerPicks(pga.id)).resolves.toBe(false);
+  });
+
+  it('PrismaContestConfigTemplateRepository.findListedSlotDefinitionIds names the slot definitions asked for that an active template lists, once each, leaving out one only a switched-off template lists and one none lists', async () => {
+    const { pga } = await createGolfLeagues();
+    const definition = (key: string) => keyedSlotDefinitionId(getPrisma(), pga.id, key);
+    const [masters, open, retired, free] = [await definition('MASTERS'), await definition('US_OPEN'), await definition('RETIRED'), await definition('FREE')];
+    await createTemplate('lists-one', [masters], 1, pga.id);
+    await createTemplate('lists-both', [masters, open], 2, pga.id);
+    await switchOff((await createTemplate('lists-retired', [retired], 3, pga.id)).id);
+    const repository = asWriteRouteCalls(new PrismaContestConfigTemplateRepository(getAppPrisma()));
+
+    await expect(repository.findListedSlotDefinitionIds(pga.id, [masters, retired, free])).resolves.toEqual(new Set([masters]));
+    await expect(repository.findListedSlotDefinitionIds(pga.id, [masters, open])).resolves.toEqual(new Set([masters, open]));
+    await expect(repository.findListedSlotDefinitionIds(pga.id, [])).resolves.toEqual(new Set());
+  });
+
   it('findCatalogEntries returns every switched-on sport league\'s active setups in the catalog order, defaults first, with their league and sport, leaving out a switched-off setup and a switched-off league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('pga-second', [], 2, pga.id);
@@ -1635,7 +1662,7 @@ describe('ContestConfigTemplateRepository', () => {
     await createTemplate('week-2-other', [await week(2)], 1, pga.id, { pickEm: true });
     await switchOff((await createTemplate('week-3-retired', [await week(3)], 0, pga.id, { isDefault: true })).id);
 
-    const found = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findDefaultListedSlotsStartingBetween(now, inDays(14));
+    const found = await integrationAdapters().seasonSlotEvents.findDefaultListedSlotsStartingBetween(now, inDays(14));
 
     expect(found.filter((row) => row.sportEventId === event.id).map((row) => row.slot.weekNumber)).toEqual([1]);
   });
@@ -1656,7 +1683,7 @@ describe('ContestConfigTemplateRepository', () => {
     };
     const pgaEvent = await eventOf(pga.id);
     const lpgaEvent = await eventOf(lpga.id);
-    const repository = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const repository = integrationAdapters().seasonSlotEvents;
 
     const found = await repository.findDefaultListedSlotsOfSportLeaguesStartingBetween([pga.id], now, inDays(14));
 

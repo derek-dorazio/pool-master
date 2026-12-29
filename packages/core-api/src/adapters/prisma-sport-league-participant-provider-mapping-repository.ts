@@ -50,8 +50,13 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
   }
 
   async findTeamFeedIds(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, string>> {
-    if (participantIds.length === 0) return new Map();
-    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
+    // The lowest id last, so it is the one kept.
+    return new Map((await this.findEveryTeamFeedId(participantIds, sportLeagueProviderMappingId)).map((row) => [row.participantId, row.externalId]));
+  }
+
+  async findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>> {
+    if (participantIds.length === 0) return [];
+    return this.prisma.sportLeagueParticipantProviderMapping.findMany({
       where: {
         participantId: { in: [...new Set(participantIds)] },
         participantType: ParticipantType.TEAM,
@@ -60,8 +65,6 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
       select: { participantId: true, externalId: true },
       orderBy: { externalId: 'desc' },
     });
-    // The lowest id last, so it is the one kept.
-    return new Map(rows.map((row) => [row.participantId, row.externalId]));
   }
 
   async hasMapping(participantId: string): Promise<boolean> {
@@ -71,6 +74,15 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
   async findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId } });
     return rows.map(mapToMapping);
+  }
+
+  async findOfKindInLeague({ sportLeagueId, providerCode, participantType, externalIds }: { sportLeagueId: string; providerCode: ProviderCode; participantType: ParticipantType; externalIds: readonly string[] }): Promise<ReadonlyMap<string, string>> {
+    if (externalIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
+      where: { sportLeagueId, provider: { code: providerCode }, participantType, externalId: { in: [...new Set(externalIds)] } },
+      select: PARTICIPANT_AT_PROVIDER,
+    });
+    return new Map(rows.map((row) => [row.externalId, row.participantId]));
   }
 
   async findByExternalIdsOnEvent(sportEventId: string, providerCode: ProviderCode, externalIds: readonly string[]): Promise<ParticipantAtProvider[]> {

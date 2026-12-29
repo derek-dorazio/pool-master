@@ -1011,9 +1011,9 @@ export interface SportLeagueParticipantRepository {
    */
   findByIds(ids: readonly string[]): Promise<SportLeagueParticipant[]>;
   /**
-   * Which of these participants are the sport league's: what a list of teams sent for one league
-   * is checked by.
-   * Called by: `WeekPollFillService`.
+   * Which of these participants are the sport league's: what a list of teams sent for one league,
+   * or a player whose stats are entered on one of its events, is checked by.
+   * Called by: `WeekPollFillService`, `BoxScoreStatEntry`.
    * Don't use for: what the participants are called or hold (`findByIds`).
    */
   findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>>;
@@ -1174,10 +1174,27 @@ export interface SportLeagueParticipantProviderMappingRepository {
    */
   findTeamFeedIds(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, string>>;
   /**
+   * Every id these teams have at that provider, each with its team: a team mapped twice has both,
+   * since a feed's game may name either. One read. Called by: `SyncSlotsReader`, telling a
+   * conference's games from another's (#2052).
+   * Don't use for: the one id a team is shown or seated by (`findTeamFeedIds`).
+   */
+  findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>>;
+  /**
    * The participant's provider ids, for its root admin page.
    * Don't use for: matching a feed's ids during a sync (`findByExternalIdsOnEvent`).
    */
   findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]>;
+  /**
+   * Which participants of one kind these ids of a provider name in the sport league, by the
+   * provider's id: a team league's rostered players as well as its teams (#2025). An id nothing of
+   * the kind is mapped from is left out. One read however many ids, and no ids read nothing.
+   * Returns: one participant id a feed id.
+   * Called by: `GamePlayerStatWriter`, for the players and the teams a box score's lines name.
+   * Don't use for: a league's own competitors alone (`findByExternalIdsInLeague`,
+   * `findByExternalIdsOnEvent`).
+   */
+  findOfKindInLeague(asked: { sportLeagueId: string; providerCode: ProviderCode; participantType: ParticipantType; externalIds: readonly string[] }): Promise<ReadonlyMap<string, string>>;
   /**
    * Which participants these identifiers of a provider name in the sport league of the event being
    * synced (#1853): a feed id names one participant per sport league. The provider is named by its

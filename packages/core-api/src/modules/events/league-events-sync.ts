@@ -43,7 +43,7 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   type ProviderPlace, type ProviderTimedStart, type SeasonScheduleState, AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, ScopeLocks, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { RatingWeekSlot, SportLeagueSeasonRepository, ScopeLocks, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -67,6 +67,7 @@ import type { SeasonScheduleStateService } from '../sport-catalog/season-schedul
 import type { CoveredEventUnlisted, ProviderEventsKeptCurrent, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
 import { tellSettledEventStartJob } from './settled-start-job';
 import type { WeekPollRead, WeekPollSync } from './week-poll-sync';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /**
  * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
@@ -83,7 +84,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 };
 
 export interface LeagueEventsSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync' | 'findSeasonForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>;
   /** Whether each read Season's schedule is complete, as its feed states it (#2644), against a root admin's fill. */

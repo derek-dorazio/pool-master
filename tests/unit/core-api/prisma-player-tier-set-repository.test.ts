@@ -8,18 +8,21 @@ import { expect } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import { SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { PrismaPlayerTierSetRepository } from '../../../packages/core-api/src/adapters/prisma-player-tier-set-repository';
-import { asAppClient } from '../../support/prisma-double';
+import { asOwnerClient } from '../../support/prisma-double';
 
 const SLOT = { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-slot-1', slotDefinitionId: 'definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, tierLayout: null, pricing: null };
 
+/** No write here starts a job. */
+const NO_JOBS = { enqueueAll: jest.fn().mockResolvedValue([]) };
+
 function failingWrite(error: Error) {
-  return new PrismaPlayerTierSetRepository(asAppClient({ $transaction: jest.fn().mockRejectedValue(error) }));
+  return new PrismaPlayerTierSetRepository(asOwnerClient<'events'>({ $transaction: jest.fn().mockRejectedValue(error) }), NO_JOBS);
 }
 
 describe('PrismaPlayerTierSetRepository', () => {
   it('asks the database nothing for no slots', async () => {
     const findMany = jest.fn();
-    const repository = new PrismaPlayerTierSetRepository(asAppClient({ sportEventSlotTier: { findMany } }));
+    const repository = new PrismaPlayerTierSetRepository(asOwnerClient<'events'>({ sportEventSlotTier: { findMany } }), NO_JOBS);
 
     expect(await repository.findBuiltSlotIds([])).toEqual(new Set());
     expect(findMany).not.toHaveBeenCalled();
@@ -30,7 +33,7 @@ describe('PrismaPlayerTierSetRepository', () => {
       { id: 'row-a', participantId: 'a', teamSportEventParticipantId: 'team-1' },
       { id: 'row-b', participantId: 'b', teamSportEventParticipantId: null },
     ]);
-    const repository = new PrismaPlayerTierSetRepository(asAppClient({ sportEventParticipant: { findMany } }));
+    const repository = new PrismaPlayerTierSetRepository(asOwnerClient<'events'>({ sportEventParticipant: { findMany } }), NO_JOBS);
 
     expect(await repository.findActivePlayerRows('event-1')).toEqual([{ sportEventParticipantId: 'row-a', participantId: 'a', teamSportEventParticipantId: 'team-1' }]);
   });
@@ -43,7 +46,7 @@ describe('PrismaPlayerTierSetRepository', () => {
       sportEventSlotTier: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([{ id: 'tier-id-1', tierNumber: 1 }]) },
       sportEventSlotParticipantValuation: { createMany: valuations },
     };
-    const repository = new PrismaPlayerTierSetRepository(asAppClient({ $transaction: jest.fn(async (write: (client: typeof tx) => Promise<unknown>) => write(tx)) }));
+    const repository = new PrismaPlayerTierSetRepository(asOwnerClient<'events'>({ $transaction: jest.fn(async (write: (client: typeof tx) => Promise<unknown>) => write(tx)) }), NO_JOBS);
 
     expect(await repository.writeSet({
       slot: SLOT,

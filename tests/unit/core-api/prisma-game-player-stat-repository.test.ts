@@ -8,8 +8,9 @@ import { expect } from '@jest/globals';
 import { AdminOverrideCloseReason, ProviderCode, SportStat } from '@poolmaster/shared/domain';
 import type { GamePlayerStatRow } from '@poolmaster/shared/db';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
+import { PrismaAdminOverrideSyncEffectWriter } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { JOB_UNIT_OF_WORK, unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
-import { asAppClient } from '../../support/prisma-double';
+import { asAppClient, asOwnerClient } from '../../support/prisma-double';
 import { rowLocksOver } from '../../support/lock-code';
 import { withUnitOfWork } from '../../support/unit-of-work';
 
@@ -33,7 +34,7 @@ function repository(held: Array<{ id: string; participantId: string; stat: Sport
   const adminOverride = { deleteMany: jest.fn(async (_args: unknown) => ({ count: 0 })), updateMany: jest.fn(async (_args: unknown) => ({ count: 1 })) };
   const executeRaw = jest.fn(async () => 0);
   const prisma = asAppClient(withUnitOfWork({ sportEventRoundMatchGamePlayerStat: stat, adminOverride, $executeRaw: executeRaw }));
-  const repo = new PrismaGamePlayerStatRepository(prisma, rowLocksOver(prisma));
+  const repo = new PrismaGamePlayerStatRepository(asOwnerClient<'events'>(prisma), rowLocksOver(prisma), new PrismaAdminOverrideSyncEffectWriter(asOwnerClient<'adminOverrides'>(prisma)));
   /** Runs the write in a unit of work, as the writer's job or route does. */
   const inUnit = <Result>(work: () => Promise<Result>) => unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
   return { repo, stat, adminOverride, executeRaw, inUnit };
@@ -141,41 +142,38 @@ describe('PrismaGamePlayerStatRepository.findGameStats', () => {
 });
 
 describe('PrismaGamePlayerStatRepository.findStatGames', () => {
-  const game = (overrides: { providerMappings?: Array<{ externalId: string }>; sideParticipantId?: string | null; settled?: boolean; finalBoxScoreAt?: Date | null }) => ({
+  const game = (overrides: { providerMappings?: Array<{ externalId: string }>; sideParticipantId?: string | null; finalBoxScoreAt?: Date | null }) => ({
     id: GAME_ID, sportEventId: 'event-1', sportEventRoundMatchId: 'match-1', completedAt: AT, finalBoxScoreAt: overrides.finalBoxScoreAt ?? null,
     providerMappings: overrides.providerMappings ?? [],
     match: { sportEvent: { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' }, sides: [{ id: 'side-1', sportEventParticipant: overrides.sideParticipantId === null ? null : { participantId: overrides.sideParticipantId ?? 'team-1' } }] },
-    eventSlot: { seasonSlot: { id: 'season-slot-1', contestSlots: overrides.settled === true ? [{ id: 'contest-slot-1' }] : [] } },
+    eventSlot: { sportLeagueSeasonCompetitionSlotId: 'season-slot-1' },
   });
 
-  it('answers each Game with its provider id, its sides\' participants, its slot and whether a settled player pick contest covers it and its final box score was read', async () => {
-    const findMany = jest.fn(async (_args: unknown) => [game({ providerMappings: [{ externalId: '7001' }], settled: true, finalBoxScoreAt: AT })]);
-    const repo = new PrismaGamePlayerStatRepository(asAppClient({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})));
+  it('answers each Game with its provider id, its sides\' participants, its slot and whether its final box score was read', async () => {
+    const findMany = jest.fn(async (_args: unknown) => [game({ providerMappings: [{ externalId: '7001' }], finalBoxScoreAt: AT })]);
+    const repo = new PrismaGamePlayerStatRepository(asOwnerClient<'events'>({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})), { applySyncEffects: jest.fn() });
 
     await expect(repo.findStatGames({ sportLeagueId: 'league-1', providerCode: ProviderCode.BALLDONTLIE, sportEventRoundMatchGameIds: [GAME_ID] })).resolves.toEqual([{
       sportEventRoundMatchGameId: GAME_ID, sportEventRoundMatchId: 'match-1', sportEventId: 'event-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1',
       providerGameId: '7001', sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-1' }], seasonSlotId: 'season-slot-1',
-      coveredBySettledPlayerPickContest: true, completedAt: AT, finalBoxScoreRead: true,
+      completedAt: AT, finalBoxScoreRead: true,
     }]);
   });
 
   it('answers a test Game, written by no provider, with no provider id, a side with no participant yet as null, and asks nothing for no Games', async () => {
     const findMany = jest.fn(async (_args: unknown) => [game({ sideParticipantId: null })]);
-    const repo = new PrismaGamePlayerStatRepository(asAppClient({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})));
+    const repo = new PrismaGamePlayerStatRepository(asOwnerClient<'events'>({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})), { applySyncEffects: jest.fn() });
 
     const [found] = await repo.findStatGames({ sportLeagueId: 'league-1', providerCode: null, sportEventRoundMatchGameIds: [GAME_ID] });
 
-    expect(found).toMatchObject({ providerGameId: null, sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: null }], coveredBySettledPlayerPickContest: false, finalBoxScoreRead: false });
+    expect(found).toMatchObject({ providerGameId: null, sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: null }], finalBoxScoreRead: false });
     await expect(repo.findStatGames({ sportLeagueId: 'league-1', providerCode: null, sportEventRoundMatchGameIds: [] })).resolves.toEqual([]);
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
-  it('asks nothing for no players, teams or slots', async () => {
-    const repo = new PrismaGamePlayerStatRepository(asAppClient({}), rowLocksOver(asAppClient({})));
+  it('asks nothing for no slots', async () => {
+    const repo = new PrismaGamePlayerStatRepository(asOwnerClient<'events'>({}), rowLocksOver(asAppClient({})), { applySyncEffects: jest.fn() });
 
-    await expect(repo.findLeagueParticipantIds({ sportLeagueId: 'league-1', participantIds: [] })).resolves.toEqual(new Set());
-    await expect(repo.findStatPlayers({ sportLeagueId: 'league-1', providerCode: ProviderCode.BALLDONTLIE, playerExternalIds: [] })).resolves.toEqual(new Map());
-    await expect(repo.findStatTeams({ sportLeagueId: 'league-1', providerCode: ProviderCode.BALLDONTLIE, teamExternalIds: [] })).resolves.toEqual(new Map());
     await expect(repo.findLatestFinalBoxScoreAt([])).resolves.toBeNull();
     await expect(repo.findFinalBoxScoreAwaitedGames([])).resolves.toEqual([]);
   });

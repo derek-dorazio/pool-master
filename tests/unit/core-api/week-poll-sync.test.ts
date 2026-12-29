@@ -43,7 +43,7 @@ function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?
   const fills = input.fills ?? [];
   const polled = new Set([...(input.polled ?? []), ...fills.map(({ override }) => override.subjectId)]);
   const options: WeekPollSyncOptions = {
-    seasons: { findSyncSlots: jest.fn(async () => input.slots ?? [slot()]), findTestSyncSlots: jest.fn(async () => []) },
+    slots: { findSyncSlots: jest.fn(async () => input.slots ?? [slot()]), findTestSyncSlots: jest.fn(async () => []) },
     pollSizes: seasonPollSizeOf(input.pollRankCount === undefined ? 25 : input.pollRankCount).pollSizes,
     polls: { findPolledSeasonSlotIds: jest.fn(async () => polled),
       findWeekPolls: jest.fn(async () => new Map(fills.map(({ override, ranks }) => [override.subjectId, ranks] as const))) },
@@ -219,7 +219,7 @@ describe('a Season\'s weekly polls in the events sync', () => {
     const { options, runOnce } = syncOver({ pollRankCount: null });
 
     expect(await runOnce()).toEqual({ rows: [] });
-    expect(options.seasons.findSyncSlots).not.toHaveBeenCalled();
+    expect(options.slots.findSyncSlots).not.toHaveBeenCalled();
     expect(options.schedule.listWeekPolls).not.toHaveBeenCalled();
   });
 

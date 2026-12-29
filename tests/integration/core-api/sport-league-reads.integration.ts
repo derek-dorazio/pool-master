@@ -20,6 +20,7 @@ afterAll(async () => {
 });
 
 const leagues = () => integrationAdapters().sportLeagues;
+const syncs = () => integrationAdapters().sportLeagueSyncs;
 
 function insertLeague(name = `Reads Tour ${randomUUID().slice(0, 8)}`) {
   return insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name, championshipYear: 2026 });
@@ -38,17 +39,17 @@ describe('SportLeagueRepository — what each read answers', () => {
     await expect(leagues().findSettings(randomUUID())).resolves.toBeNull();
   });
 
-  it('findSyncProvidersOf answers the provider mapping each sync reads, none for an unsynced league, and null for an id no league has', async () => {
+  it('SportLeagueSyncReader.findSyncProvidersOf answers the provider mapping each sync reads, none for an unsynced league, and null for an id no league has', async () => {
     const synced = await insertLeague();
     const unsynced = await insertLeague();
     const mappingId = await syncLeagueTo(getPrisma(), synced.id, 'pga');
 
-    const read = expectDefined(await leagues().findSyncProvidersOf(synced.id));
+    const read = expectDefined(await syncs().findSyncProvidersOf(synced.id));
 
     expect(read.name).toBe(synced.name);
     expect(read.syncProviders).toContainEqual({ syncKind: ProviderSyncKind.EVENTS, mapping: expect.objectContaining({ id: mappingId, providerLeagueCode: 'pga', providerCode: ProviderCode.BALLDONTLIE }) as unknown });
-    await expect(leagues().findSyncProvidersOf(unsynced.id)).resolves.toMatchObject({ id: unsynced.id, syncProviders: [] });
-    await expect(leagues().findSyncProvidersOf(randomUUID())).resolves.toBeNull();
+    await expect(syncs().findSyncProvidersOf(unsynced.id)).resolves.toMatchObject({ id: unsynced.id, syncProviders: [] });
+    await expect(syncs().findSyncProvidersOf(randomUUID())).resolves.toBeNull();
   });
 
   it('findNames answers each league\'s name by its id and findExistingIds which ids are leagues, both leaving out an id no league has', async () => {
@@ -81,11 +82,46 @@ describe('SportLeagueRepository — what each read answers', () => {
   });
 });
 
+describe('SportLeagueRepository — what each sync read answers', () => {
+  it('findSyncRows answers the mapping each kind of sync reads in the kinds\' order, none for an unsynced league, and leaves out an id no league has', async () => {
+    const [synced, unsynced] = [await insertLeague(), await insertLeague()];
+    const mappingId = await syncLeagueTo(getPrisma(), synced.id, 'pga');
+    const { providerLeagueId } = await getPrisma().sportLeagueProviderMapping.findUniqueOrThrow({ where: { id: mappingId } });
+
+    const rows = new Map((await leagues().findSyncRows([synced.id, unsynced.id, randomUUID()])).map((row) => [row.id, row]));
+
+    expect(rows.size).toBe(2);
+    expect(rows.get(synced.id)?.syncs).toEqual(Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: { id: mappingId, providerLeagueId } })));
+    expect(rows.get(unsynced.id)?.syncs).toEqual([]);
+    await expect(leagues().findSyncRows([])).resolves.toEqual([]);
+  });
+
+  it('findSyncedRows, findSyncedReading and findSyncedEventsProviderLeagueIds answer an active synced league, and leave out one switched off and one not synced', async () => {
+    const [synced, off, unsynced] = [await insertLeague(), await insertLeague(), await insertLeague()];
+    const mappingId = await syncLeagueTo(getPrisma(), synced.id, 'pga');
+    await syncLeagueTo(getPrisma(), off.id, 'pga');
+    await getPrisma().sportLeague.update({ where: { id: off.id }, data: { isActive: false } });
+    const { providerLeagueId } = await getPrisma().sportLeagueProviderMapping.findUniqueOrThrow({ where: { id: mappingId } });
+    const ours = [synced.id, off.id, unsynced.id];
+
+    expect((await leagues().findSyncedRows()).map((row) => row.id).filter((id) => ours.includes(id))).toEqual([synced.id]);
+    expect((await leagues().findSyncedReading(providerLeagueId, ProviderSyncKind.SCORES)).filter((id) => ours.includes(id))).toEqual([synced.id]);
+    await expect(leagues().findSyncedEventsProviderLeagueIds([...ours, randomUUID()])).resolves.toEqual(new Map([[synced.id, providerLeagueId]]));
+    await expect(leagues().findSyncedEventsProviderLeagueIds([])).resolves.toEqual(new Map());
+    await expect(leagues().findSyncedProviderLeagueIds(synced.id)).resolves.toEqual([providerLeagueId]);
+    await expect(leagues().findSyncedProviderLeagueIds(unsynced.id)).resolves.toEqual([]);
+  });
+
+  it('findFeedLeague answers null for an id no league has', async () => {
+    await expect(leagues().findFeedLeague(randomUUID())).resolves.toBeNull();
+  });
+});
+
 describe('SportLeagueRepository — statements per read', () => {
   const POINT_READS: Record<string, (reads: SportLeagueRepository, id: string) => Promise<unknown>> = {
     existsById: (reads, id) => reads.existsById(id),
     findSettings: (reads, id) => reads.findSettings(id),
-    findSyncProvidersOf: (reads, id) => reads.findSyncProvidersOf(id),
+    findFeedLeague: (reads, id) => reads.findFeedLeague(id),
     findReleaseSettings: (reads, id) => reads.findReleaseSettings(id),
     findEventDefaults: (reads, id) => reads.findEventDefaults(id),
     findCurrentSeason: (reads, id) => reads.findCurrentSeason(id),
@@ -101,7 +137,8 @@ describe('SportLeagueRepository — statements per read', () => {
   });
 
   const LIST_READS: Record<string, (reads: SportLeagueRepository, ids: string[]) => Promise<number>> = {
-    findSyncProviders: async (reads, ids) => (await reads.findSyncProviders(ids)).filter((league) => league.syncProviders.length > 0).length,
+    findSyncRows: async (reads, ids) => (await reads.findSyncRows(ids)).filter((league) => league.syncs.length > 0).length,
+    findSyncedEventsProviderLeagueIds: async (reads, ids) => (await reads.findSyncedEventsProviderLeagueIds(ids)).size,
     findNames: async (reads, ids) => (await reads.findNames(ids)).size,
     findExistingIds: async (reads, ids) => (await reads.findExistingIds(ids)).length,
   };

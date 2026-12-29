@@ -39,7 +39,7 @@ import {
   type AdminOverrideSyncEffect,
   type WeekPollAsk,
 } from '@poolmaster/shared/domain';
-import type { AdminOverrideRepository, SportLeagueParticipantProviderMappingRepository, WeekPollReader, WeekPollWriter, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SportLeagueParticipantProviderMappingRepository, WeekPollReader, WeekPollWriter } from '@poolmaster/shared/db';
 import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteDecision } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type WeekPollRank } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -49,10 +49,11 @@ import { EventWrite, type EventDerivations } from './event-derivations';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import type { SyncSlotsReads } from './sync-slots-reader';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 
 interface WeekPollSyncOptions {
-  seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlots' | 'findTestSyncSlots'>;
+  slots: SyncSlotsReads;
   /** How many teams the Season's league's poll ranks; a league with no size takes no poll. */
   pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
   polls: Pick<WeekPollReader, 'findPolledSeasonSlotIds' | 'findWeekPolls'>;
@@ -114,8 +115,8 @@ export class WeekPollSync {
     const pollRankCount = await this.options.pollSizes.ofSeason(season.id);
     if (pollRankCount === null) return noWeekPollRead(season.id);
     const [slots, testSlots] = await Promise.all([
-      this.options.seasons.findSyncSlots(season.id, provider.sportLeagueProviderMappingId),
-      this.options.seasons.findTestSyncSlots(season.id, provider.sportLeagueProviderMappingId),
+      this.options.slots.findSyncSlots(season.id, provider.sportLeagueProviderMappingId),
+      this.options.slots.findTestSyncSlots(season.id, provider.sportLeagueProviderMappingId),
     ]);
     const all = [...slots, ...testSlots];
     const slotIds = all.map((slot) => slot.seasonSlotId);

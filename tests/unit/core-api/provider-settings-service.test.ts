@@ -34,9 +34,15 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
     findIdsByCodes: (codes) => Promise.resolve(new Map(rows.filter((row) => codes.includes(row.code)).map((row) => [row.code, row.id]))),
     findPollRankCounts: () => { throw new Error('The provider settings service reads no poll size'); },
     findPlayerDataOfLeagues: () => { throw new Error('The provider settings service reads no league\'s player data by itself'); },
+    findMappedLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
+    findPacedLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
+    findLeaguesToCall: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
+    findProvidersOfLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
+    findLeagueRef: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
     findPlayoffSeedSource: () => { throw new Error('The provider settings service reads no playoff seeds'); },
     holdProviderOfLeague: () => { throw new Error('The provider settings service holds no provider by itself'); },
     holdForStatsEdit: () => { throw new Error('The provider settings service holds no provider by itself'); },
+    findBoxScoreWaits: () => { throw new Error('The provider settings service reads no box score wait by itself'); },
     findStatCorrectionHours: () => { throw new Error('The provider settings service reads no correction window by itself'); },
     edit: (id, updates) => {
       const row = rows.find((each) => each.id === id);
