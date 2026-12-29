@@ -65,6 +65,7 @@ import { mockFn } from '../../support/mock-fn';
 import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { SettledBoardParts } from '../../../packages/core-api/src/modules/contests/settled-board-parts';
 import { LeaderboardKind } from '@poolmaster/contract';
 import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
@@ -284,6 +285,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     tiers: tierReads(),
     // A fake key read reports newer results each time (repo-fakes), so with no late board sent every read computes.
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(100),
+    settledBoardParts: new SettledBoardParts(100),
     leaderboardCacheMaxStaleMs: 0,
     contestStatusCache: new ReadCache(0),
     ...deps,
@@ -2889,7 +2891,7 @@ describe('ContestService boards read for emails and my entries', () => {
   });
 
   it.each([
-    { name: 'pick\'em', read: (service: ContestService, contest: Contest) => service.pickEmLeaderboardOf(contest) },
+    { name: 'pick\'em', read: (service: ContestService, contest: Contest) => service.pickEmLeaderboardOf(contest, new Set()) },
     { name: 'survivor', read: (service: ContestService, contest: Contest) => service.survivorLeaderboardOf(contest, new Set()) },
   ])('refuses a $name board for its emails on a contest of another contest type with CONTEST_FORMAT_MISMATCH', async ({ read }) => {
     await expect(read(buildService(), activeContest({ contestType: ContestType.TIERED }))).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });

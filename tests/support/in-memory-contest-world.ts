@@ -56,6 +56,7 @@ import type {
   User,
   ContestEntryRoundMatchPrediction,
 } from '@poolmaster/shared/domain';
+import { sumSlotStandingsByEntry } from './slot-totals';
 import { LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
@@ -98,6 +99,7 @@ import { contestCutoff, ContestCutoffKind, cutoffTiming } from '../../packages/c
 import { planEntitlementsOver } from './plan-entitlements';
 import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { SettledBoardParts } from '../../packages/core-api/src/modules/contests/settled-board-parts';
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -1173,6 +1175,10 @@ export class InMemoryContestWorld {
       findByContests: async (contestIds) =>
         [...this.slotStandings.values()].filter((row) => contestIds.includes(row.contestId))
           .sort((left, right) => compareIds(left.contestId, right.contestId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
+      findOfContestInSlots: async (contestId, contestSeasonSlotIds) =>
+        [...this.slotStandings.values()].filter((row) => row.contestId === contestId && contestSeasonSlotIds.includes(row.contestSeasonSlotId))
+          .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
+      sumByEntryOfContest: async (contestId, contestSeasonSlotIds) => sumSlotStandingsByEntry([...this.slotStandings.values()].filter((row) => row.contestId === contestId && contestSeasonSlotIds.includes(row.contestSeasonSlotId))),
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
@@ -1259,6 +1265,7 @@ export class InMemoryContestWorld {
       ...noGames(),
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
+      settledBoardParts: new SettledBoardParts(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,
       // Keeps no status check past its read, so a test sees each write at once.
       contestStatusCache: new ReadCache(0),
