@@ -141,7 +141,7 @@ export async function seedSeasonOfTwoWeeks({ teams = 1 }: { teams?: 1 | 2 } = {}
   const weekInput = (slot: typeof week1Slot) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slot).contestSeasonSlotId, actorUserId: owner.userId });
   /** Each week's status on the entry's own row for it. */
   const statuses = async () => {
-    const stored = expectDefined(await integrationAdapters(getAppPrisma()).contestEntries.findByIdWithSquad(entry.id));
+    const stored = expectDefined(await integrationAdapters(getAppPrisma()).entriesWithSquads.findByIdWithSquad(entry.id));
     return contest.coveredSlots.map((slot) => contestEntrySlotStatus(stored, slot.contestSeasonSlotId));
   };
   return { event, contest, entry, commissioner: seeded.commissioner, rivalOf, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };

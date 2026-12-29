@@ -50,6 +50,7 @@
  * Do NOT put assertions or test-specific data here. This is scaffolding — the behaviour
  * under test belongs in the test.
  */
+import type { EntryWithSquadReads } from '../../packages/core-api/src/modules/contest-entries';
 import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import type {
   ContestCreate,
@@ -311,6 +312,7 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
   return {
     findById: one(),
     findByIds: many(),
+    findNames: jest.fn().mockResolvedValue(new Map()),
     findAllOfLeague: many(),
     findWithSeatsById: one(),
     findAllWithSeatsOfLeague: many(),
@@ -749,28 +751,39 @@ export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
   };
 }
 
+/** The entries as `EntriesWithSquads` answers them, each with its team's name. */
+export function fakeEntriesWithSquads(overrides: Partial<EntryWithSquadReads> = {}): EntryWithSquadReads {
+  return {
+    findByIdWithSquad: one(),
+    findOnRosterBoard: many(),
+    findOnRosterBoards: many(),
+    findSubmittedWithSquad: many(),
+    findSubmittedForSlot: many(),
+    findSubmittedByContestsWithSquad: many(),
+    findNamesByContestWithSquad: many(),
+    findSummariesListedTo: many(),
+    findSummariesOfAll: many(),
+    findSummariesOnGrid: many(),
+    ...overrides,
+  };
+}
+
 export function fakeContestEntryRepo(
   overrides: Partial<ContestEntryRepository> = {},
 ): ContestEntryRepository {
   return {
     findById: one(),
-    findByIdWithSquad: one(),
     findByContest: many(),
     findToDeal: many(),
     findToRemind: many(),
-    findByContestWithSquad: many(),
-    findSubmittedWithSquad: many(),
-    findSubmittedForSlot: many(),
-    findToSettleSlot: many(),
-    findToSettleWeeks: many(),
+    findOnRosterBoards: many(),
+    findSubmitted: many(),
+    findSubmittedOfSlot: many(),
+    findSubmittedOfContests: many(),
     findNamesByContest: many(),
     findNameInContest: one(),
-    findNamesByContestWithSquad: many(),
-    findByContestsWithSquad: many(),
-    findSubmittedByContestsWithSquad: many(),
-    findSummariesListedTo: many(),
-    findSummariesOfAll: many(),
-    findSummariesOnGrid: many(),
+    findListedTo: many(),
+    findListedOnGrid: many(),
     findEntrants: many(),
     findEntrantsOfSlot: many(),
     findWithTiebreakerGuessOnSlot: many(),

@@ -55,6 +55,7 @@ import {
   hasSportEventStarted,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import type {
   BracketSeatRepository,
   ContestConfigurationRepository,
@@ -123,6 +124,8 @@ export interface SelectionServiceDeps {
   contests: ContestRepository;
   configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
   entries: ContestEntryRepository;
+  /** What a drawn contest's receipts name each entry's team by. */
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findSubmittedWithSquad'>;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -693,7 +696,7 @@ export class SelectionService {
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries, sheet] = await Promise.all([
       this.deps.configurations.findPickSetupByContest(contestId),
-      this.deps.entries.findByContestWithSquad(contestId),
+      this.deps.entriesWithSquads.findSubmittedWithSquad(contestId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
       this.deps.tiers.getPickSheet(drawnEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);

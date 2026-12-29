@@ -145,6 +145,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),
+    entriesWithSquads: world.entriesWithSquads(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
     ...games.gameReaders(),

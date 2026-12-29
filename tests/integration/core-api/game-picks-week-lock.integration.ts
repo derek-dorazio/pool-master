@@ -17,7 +17,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -72,7 +71,8 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
-    entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    entries: integrationAdapters().contestEntries,
+    entriesWithSquads: integrationAdapters().entriesWithSquads,
     squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
@@ -144,7 +144,7 @@ async function seedPickedWeek() {
   const week = { contestId: contest.id, entryId: entry.id, contestSeasonSlotId, actorUserId: owner.userId };
   /** The week as it was left: its status, and how many of its games have a pick. */
   const stored = async () => {
-    const after = expectDefined(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByIdWithSquad(entry.id));
+    const after = expectDefined(await integrationAdapters().entriesWithSquads.findByIdWithSquad(entry.id));
     return {
       status: contestEntrySlotStatus(after, contestSeasonSlotId),
       pickedCount: await prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } }),
@@ -233,7 +233,7 @@ async function seedSameTeamTwice() {
   const weekOf = (index: number) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slotIds[index]), actorUserId: owner.userId });
   /** Each week's status, in week order. */
   const statuses = async () => {
-    const after = expectDefined(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByIdWithSquad(entry.id));
+    const after = expectDefined(await integrationAdapters().entriesWithSquads.findByIdWithSquad(entry.id));
     return slotIds.map((slotId) => contestEntrySlotStatus(after, slotId));
   };
   return { weekOf, statuses };

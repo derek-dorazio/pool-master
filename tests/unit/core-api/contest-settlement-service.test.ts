@@ -259,7 +259,7 @@ function world({
     }),
     entries: fakeContestEntryRepo({
       lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(!goneWithItsLeague),
-      findToSettleSlot: mockFn<ContestEntryRepository['findToSettleSlot']>(async (_contestId, contestSeasonSlotId) =>
+      findSubmittedOfSlot: mockFn<ContestEntryRepository['findSubmittedOfSlot']>(async (_contestId, contestSeasonSlotId) =>
         entries.filter((row) => row.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'))),
       findNamesByContest: mockFn<ContestEntryRepository['findNamesByContest']>(async () => entries),
     }),

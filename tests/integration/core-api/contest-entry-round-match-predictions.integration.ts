@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { Contest, SettledPickResult, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
-  PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
@@ -44,7 +43,8 @@ beforeEach(() => cleanupTestData());
 function repos() {
   return {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    entries: new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    entries: integrationAdapters().contestEntries,
+    entriesWithSquads: integrationAdapters().entriesWithSquads,
     predictions: asWriteRouteCalls(integrationAdapters().contestEntryRoundMatchPredictions),
     gamePicks: asWriteRouteCalls(integrationAdapters().gamePicks),
   };
@@ -416,7 +416,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { entry } = await createPickEmEntry([event.id]);
     const pick = { sportEventRoundMatchId: game(1).id, sportEventParticipantId: expectDefined(sideParticipantId(game(1), 2)), fedSeasonSeatId: null, sideNumber: 2, confidence: null };
-    const reread = async () => weekStatus(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), event.id);
+    const reread = async () => weekStatus(expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id)), event.id);
 
     await writePicks(repos().gamePicks, { contestEntryId: entry.id, sportEventId: event.id, saves: [], clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: AT });
     expect(await reread()).toEqual({ status: ContestEntryStatus.SUBMITTED, submittedAt: AT });
@@ -456,7 +456,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     })).rejects.toThrow();
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, event.id)).resolves.toEqual([]);
-    expect(weekStatus(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.DRAFT);
+    expect(weekStatus(expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.DRAFT);
   });
 
   it('writes the contest\'s standings job in the same change as the submitted week (#1466)', async () => {
@@ -471,7 +471,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
 
     await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: job.dedupeKey }, select: { type: true, payload: true, status: true } }))
       .resolves.toEqual([{ type: job.type, payload: job.payload, status: 'QUEUED' }]);
-    expect(weekStatus(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.SUBMITTED);
+    expect(weekStatus(expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.SUBMITTED);
   });
 
   it('writes none of a submit, picks and status included, when its standings job cannot be written (#1466)', async () => {
@@ -484,7 +484,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     }))).rejects.toThrow();
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, event.id)).resolves.toEqual([]);
-    expect(weekStatus(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.DRAFT);
+    expect(weekStatus(expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id)), event.id).status).toBe(ContestEntryStatus.DRAFT);
     await expect(getPrisma().backgroundJob.count({ where: { dedupeKey: contestLiveStandingsJob(contest.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(0);
   });
 });
@@ -872,7 +872,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
   it('writes the tiebreaker onto the entry\'s row for the event with the picks, leaves it alone when a save gives none, and clears it with null', async () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { entry } = await createPickEmEntry([event.id]);
-    const tiebreaker = async () => contestEntrySlotTiebreaker(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), slotOf(event.id));
+    const tiebreaker = async () => contestEntrySlotTiebreaker(expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id)), slotOf(event.id));
 
     await writePicks(repos().gamePicks, {
       contestEntryId: entry.id, sportEventId: event.id, clearedMatchIds: [], slotStatus: null, at: AT, saves: [homePick(game(1))], tiebreakerValue: 141,
@@ -896,7 +896,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
       contestEntryId: entry.id, sportEventId: week1.event.id, clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), at: LATER, saves: [],
     });
 
-    const stored = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
+    const stored = expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id));
     expect(contestEntrySlotTiebreaker(stored, slotOf(week1.event.id))).toBe(41);
     expect(contestEntrySlotTiebreaker(stored, slotOf(week2.event.id))).toBe(38);
     expect(contestEntrySlotStatus(stored, slotOf(week1.event.id))).toBe(ContestEntryStatus.SUBMITTED);
@@ -911,7 +911,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
       saves: [{ ...homePick(game(1)), confidence: 0 }],
     })).rejects.toThrow();
 
-    expect(contestEntrySlotTiebreaker(expectDefined(await repos().entries.findByIdWithSquad(entry.id)), slotOf(event.id))).toBeNull();
+    expect(contestEntrySlotTiebreaker(expectDefined(await repos().entriesWithSquads.findByIdWithSquad(entry.id)), slotOf(event.id))).toBeNull();
   });
 });
 

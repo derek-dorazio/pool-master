@@ -4,7 +4,6 @@ import type { AppDatabase } from '../core/unit-of-work';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
-  ContestEntryRepository,
   ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
@@ -26,7 +25,6 @@ import type {
   SyncDueWorkReader,
   UpcomingStartsReader,
 } from '@poolmaster/shared/db';
-import { PrismaContestEntryRepository } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
@@ -59,7 +57,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
   const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
-  const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma, locks);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
@@ -84,7 +81,6 @@ export function buildAdapters(fullClient: AppDatabase) {
     contests,
     contestConfigurations,
     contestConfigTemplates,
-    contestEntries,
     playerRatings,
     gamePlayerScores,
     sportLeagues,

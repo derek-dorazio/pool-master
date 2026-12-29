@@ -38,7 +38,7 @@ import { zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/sch
 import { sideLineBody } from '../../support/match-requests';
 import type { AdminOverrideResponse, CallOffEventRoundResponse, EnterGameStatusResponse, GameScoreUpdate, RoundCallOffResponse } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
@@ -163,7 +163,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
   });
   const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
   const weekStatus = async (week: Week) => contestEntrySlotStatus(
-    expectDefined(await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findByIdWithSquad(entry.id)),
+    expectDefined(await integrationAdapters().entriesWithSquads.findByIdWithSquad(entry.id)),
     slotOf(week),
   );
   const picksOf = (game: Game) => prisma.contestEntryRoundMatchPrediction.findMany({

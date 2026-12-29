@@ -40,6 +40,7 @@ import type {
   WeekPollReader,
   SettledSlotPick,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import type {
   Contest,
@@ -270,6 +271,8 @@ export interface ContestServiceDeps {
   contests: ContestRepository;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
+  /** The contest's entries with their teams' names (#3995). */
+  entriesWithSquads: EntryWithSquadReads;
   picks: Pick<RosterPickReads, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
   gamePicks: GamePickReads;
@@ -875,12 +878,12 @@ export class ContestService {
    */
   private async findListedEntries(contest: ContestRow, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
     if (contest.contestType === ContestType.SQUARES) {
-      return this.deps.entries.findSummariesOnGrid(contest.id, viewerSquadId);
+      return this.deps.entriesWithSquads.findSummariesOnGrid(contest.id, viewerSquadId);
     }
     if (membersPick(contest.contestType)) {
-      return this.deps.entries.findSummariesListedTo(contest.id, viewerSquadId);
+      return this.deps.entriesWithSquads.findSummariesListedTo(contest.id, viewerSquadId);
     }
-    return (await this.deps.entries.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
+    return (await this.deps.entriesWithSquads.findSummariesOfAll(contest.id)).map((row) => ({ ...row, hasEntered: true }));
   }
 
   /**
@@ -1033,7 +1036,7 @@ export class ContestService {
     const context = await this.getEntryContext(contestId, requesterUserId, 'read');
     const requesterSquadId = context.squadMembership?.squadId ?? null;
 
-    const found = await this.deps.entries.findByIdWithSquad(entryId);
+    const found = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     const row = found?.contestId === contestId ? found : null;
     if (!row) {
       throw new ContestEntryNotFoundError(contestId, entryId);
@@ -1237,7 +1240,7 @@ export class ContestService {
     // cancelled. A settled event answers from its frozen standings alone, and a completed contest
     // scores none live: an event of it with nothing saved counted for nothing (#4052).
     const completed = contest.status === ContestStatus.COMPLETED;
-    const contestEntries = await this.deps.entries.findByContestWithSquad(contestId);
+    const contestEntries = await this.deps.entriesWithSquads.findOnRosterBoard(contestId);
     const scoredLive = revealed.filter((event) => event.id === shownEvent.id
       || (!completed && !settledByEvent.has(event.id) && event.status !== SportEventStatus.CANCELLED));
     const picks = await loadEventPicks(this.deps, contestEntries.map((entry) => entry.id), scoredLive.map((event) => event.id));
@@ -1459,7 +1462,7 @@ export class ContestService {
     }
     let standings: BracketStandings<ContestEntryWithSquad>;
     try {
-      standings = await loadBracketStandings(this.deps, contest, event, (id, slotId) => this.deps.entries.findSubmittedForSlot(id, slotId));
+      standings = await loadBracketStandings(this.deps, contest, event, (id, slotId) => this.deps.entriesWithSquads.findSubmittedForSlot(id, slotId));
     } catch (error) {
       if (!(error instanceof BracketScoringUnavailableError)) throw error;
       this.logger.error({ contestId, reason: error.reason }, 'bracket leaderboard refused: the contest cannot be scored');
@@ -1523,7 +1526,7 @@ export class ContestService {
     const now = this.now();
     const [events, counted, frozenWeeks, settledSlots] = await Promise.all([
       this.findContestEvents(contest),
-      this.deps.entries.findSubmittedWithSquad(contestId),
+      this.deps.entriesWithSquads.findSubmittedWithSquad(contestId),
       this.deps.slotStandings.findByContest(contestId),
       this.deps.slotStandings.findSettledGameSlots([contestId]),
     ]);
@@ -1777,7 +1780,7 @@ export class ContestService {
     // The weeks being played show their games' scores, so their results are read, each week's own (#4052).
     const readOpenGames: OpenWeekGamesRead<SportEventRoundMatchResults> = async (open) =>
       (await Promise.all(open.map(({ sportEventId, seasonSlotId }) => this.deps.gameResults.slotResults(sportEventId, seasonSlotId)))).flat();
-    const counted = await this.deps.entries.findSubmittedWithSquad(contestId);
+    const counted = await this.deps.entriesWithSquads.findSubmittedWithSquad(contestId);
     const season = await loadSurvivorSeason(this.deps, contest, counted, now, rules.lives, readOpenGames);
     if (contest.status === ContestStatus.COMPLETED) requireSettledWeeks(contest, season.weeks);
     // The games of the picks a settled or cancelled week shows: who played where, and no score.
@@ -2386,7 +2389,7 @@ export class ContestService {
    * Don't use for: a read by anyone else, who sees only revealed picks. Use `getEntryDetail`.
    */
   private async loadOwnEntryDetail(entryId: string, contest: ContestWithDraw): Promise<ContestEntryDetailDto> {
-    const row = await this.deps.entries.findByIdWithSquad(entryId);
+    const row = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     if (!row) {
       throw new ContestEntryOperationError(
         `Contest entry not found: ${entryId}`,

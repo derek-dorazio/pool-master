@@ -27,7 +27,7 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import {
-  fakeContestConfigurationRepo, fakeRosterPicks, fakeContestEntryRepo, fakeContestEntrySlotStandingRepo, fakeContestEntryStandingRepo, fakeContestRepo, fakeSportEventParticipantRepo, fakeSportEventRepo,
+  fakeContestConfigurationRepo, fakeRosterPicks, fakeEntriesWithSquads, fakeContestEntrySlotStandingRepo, fakeContestEntryStandingRepo, fakeContestRepo, fakeSportEventParticipantRepo, fakeSportEventRepo,
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
 
@@ -90,7 +90,7 @@ function open(contest: ContestWithDraw, deps: Partial<ContestEntryStandingServic
   const service = new ContestEntryStandingService({
     boards: keptBoards({}).boards,
     contests: fakeContestRepo({ findWithDrawById: async (id) => (id === contest.id ? contest : null) }),
-    entries: fakeContestEntryRepo({ findByIdWithSquad: async () => entry }),
+    entriesWithSquads: fakeEntriesWithSquads({ findByIdWithSquad: async () => entry }),
     squadMemberships: fakeSquadMembershipRepo({
       findByLeagueAndUser: async (leagueId, userId) => (userId === OWNER ? { id: 'membership-1', leagueId, userId, squadId: 'squad-1', status: 'ACTIVE', joinedAt: NOW, createdAt: NOW, updatedAt: NOW } : null),
     }),

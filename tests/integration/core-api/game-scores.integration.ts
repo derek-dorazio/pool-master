@@ -15,7 +15,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaContestConfigurationRepository, PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -1476,7 +1476,8 @@ describe('period scores from the feed (#2476)', () => {
       return new SquaresService({
         contests: new PrismaContestRepository(prisma, rowLocksOver(prisma)),
         configurations: new PrismaContestConfigurationRepository(prisma),
-        entries: new PrismaContestEntryRepository(prisma, rowLocksOver(prisma)),
+        entries: integrationAdapters(prisma).contestEntries,
+        entriesWithSquads: integrationAdapters(prisma).entriesWithSquads,
         memberships: integrationAdapters(prisma).leagueMemberships,
         squadMemberships: integrationAdapters(prisma).squadMemberships,
         gameResults: createGameResultsReader(integrationAdapters(prisma)),

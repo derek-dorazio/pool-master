@@ -731,7 +731,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     contests: adapters.contests,
     leagues: ports.leagues,
     expansions: ports.contestExpansions,
-    entries: adapters.contestEntries,
+    entries: owners.contests.contestEntries,
     planEntitlements,
     entryWindow: contestService,
     readConfig: () => appSettings.get(BILLING_SETTINGS),

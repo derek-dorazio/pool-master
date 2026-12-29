@@ -695,6 +695,14 @@ export interface SquadRepository {
    */
   findByIds(ids: readonly string[]): Promise<Squad[]>;
   /**
+   * What the squads with these ids are called, active or not, by id: the teams of a contest's
+   * entries on its boards, its entry list and its emails (#3995). An id with no squad is left out.
+   * Called by: `EntriesWithSquads`.
+   * Don't use for: one squad (`findById`, which a request reads once), or anything besides the name
+   * (`findByIds`).
+   */
+  findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
    * Every squad of the league, inactive ones too, oldest first: what the championship, the cups
    * and the history name a stored squad id by, and what a team picker offers, since a squad that has
    * gone inactive keeps its places.
@@ -1843,7 +1851,10 @@ export interface ContestEntrySummaryRow {
   squadName: string;
 }
 
-/** A listed entry, and whether it has entered: one of its slots is submitted (#481), or in a squares contest it holds a box (#4108). */
+/** An entry with whether it has entered: one of its slots is submitted (#481), or in a squares contest it holds a box (#4108). */
+export type ListedEntryRow = Pick<ContestEntry, 'id' | 'name' | 'squadId'> & { hasEntered: boolean };
+
+/** A listed entry with its team's name. */
 export interface ListedContestEntryRow extends ContestEntrySummaryRow {
   hasEntered: boolean;
 }
@@ -1893,28 +1904,21 @@ export interface ContestEntryRepository {
    * One entry with its slot rows (its status per covered slot), and no squad: what a pick change is
    * checked against (#3973), and what a game pick screen, a pick save and a voided week's reopen
    * read (#3989).
-   * Don't use for: anything that names whose entry it is. Use `findByIdWithSquad`.
+   * Don't use for: anything that names whose entry it is. Use `EntriesWithSquads.findByIdWithSquad`.
    */
   findById(id: string): Promise<ContestEntry | null>;
   /**
-   * One entry with its squad's name: for an entry's own page and edits, and a game pick submit,
-   * whose receipt names the squad (#3989).
-   * Don't use for: a contest's entries (`findByContestWithSquad`), one squad's entries
-   * (`findBySquadAndContests`), or a pick screen or pick change, which never names the squad (`findById`).
-   */
-  findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
-  /**
    * The contest's entries with their slot rows and no squad, in creation order, then id: the
    * selection room, which lists entries in this order (#324) and names no team.
-   * Don't use for: anything else that reads a contest's entries. Each has its own read: a board
-   * (`findByContestWithSquad`), a draw (`findToDeal`), a reminder (`findToRemind`), a settle
-   * (`findToSettleSlot`, `findToSettleWeeks`), or entries by name (`findNamesByContest`).
+   * Don't use for: anything else that reads a contest's entries. Each has its own read: a roster
+   * board (`findOnRosterBoards`), a draw (`findToDeal`), a reminder (`findToRemind`), the entries
+   * that submitted (`findSubmitted`, `findSubmittedOfSlot`), or entries by name (`findNamesByContest`).
    */
   findByContest(contestId: string): Promise<ContestEntry[]>;
   /**
    * The contest's entries with their slot rows and no squad (#3973), in no order: what a random
    * draw deals to and submits. One statement.
-   * Don't use for: anything that shows whose entry it is (`findByContestWithSquad`), or the
+   * Don't use for: anything that shows whose entry it is (`EntriesWithSquads`), or the
    * selection room, which lists entries in order (`findByContest`).
    */
   findToDeal(contestId: string): Promise<ContestEntry[]>;
@@ -1926,54 +1930,50 @@ export interface ContestEntryRepository {
    */
   findToRemind(contestId: string): Promise<EntryToRemind[]>;
   /**
-   * Every entry of the contest, drafts included, with its slot rows and its squad's name, in
-   * entry-number order, then creation order: a roster contest's board (an entry a later event's pick
-   * change sent back to a draft keeps its settled events there), and the receipts of a drawn contest.
-   * Each shows the team's name.
-   * Don't use for: the contest's entry list (`findSummariesListedTo`); a settle, which names no team
-   * (`findToSettleSlot`, `findToSettleWeeks`); a pick'em or a survivor board (`findSubmittedWithSquad`) or a bracket's (`findSubmittedForSlot`),
-   * which list submitted entries alone; entries by name with no slot row
-   * (`findNamesByContest`, `findNamesByContestWithSquad`); or several contests
-   * (`findByContestsWithSquad`).
+   * The entries on the boards of the roster contests named: the ones that submitted, and the ones
+   * a settle has saved a result for, whatever their status now (a later event's pick change sends an
+   * entry back to a draft, and it keeps its settled events). By contest, then in entry-number order,
+   * then creation order.
+   * Returns: each entry with its slot rows and its team's id. An entry that never submitted, and so
+   * is on no board, is left out. One statement for the entries and one for their slots, however many
+   * contests.
+   * Called by: `EntriesWithSquads`, which names the teams.
+   * Don't use for: a pick'em, survivor or bracket board, whose saved results are of submitted
+   * entries alone (`findSubmitted`, `findSubmittedOfSlot`).
    */
-  findByContestWithSquad(contestId: string): Promise<ContestEntryWithSquad[]>;
+  findOnRosterBoards(contestIds: readonly string[]): Promise<ContestEntry[]>;
   /**
-   * The entries that submitted at least one slot of the contest, with their slot rows and their
-   * squad's name, in entry-number order, then creation order: a pick'em or a survivor contest's
-   * board, live or settled, which an entry that never submitted a week is not on (#3990).
-   * Don't use for: settling the weeks (`findToSettleWeeks`), a bracket's board
-   * (`findSubmittedForSlot`), who is in and nothing more (`findEntrants`), or several contests
-   * (`findSubmittedByContestsWithSquad`).
+   * The entries that submitted at least one slot of the contest, with their slot rows, in
+   * entry-number order, then creation order: what a settle of a pick'em or a survivor contest scores
+   * week by week (#3990), and the entries on such a contest's board. An entry that never submitted a
+   * week counts in none.
+   * Called by: `ContestSettlementService`, and `EntriesWithSquads`, which names the teams for a board.
+   * Don't use for: who is in and nothing more (`findEntrants`), one covered slot
+   * (`findSubmittedOfSlot`), or several contests (`findSubmittedOfContests`).
    */
-  findSubmittedWithSquad(contestId: string): Promise<ContestEntryWithSquad[]>;
+  findSubmitted(contestId: string): Promise<ContestEntry[]>;
   /**
    * The entries that submitted this one covered slot of the contest (#481, #2016), with their slot
-   * rows and their squad's name, in entry-number order, then creation order: a bracket's board, live
-   * or settled, which shows each entry's team and its guess on the slot.
-   * Don't use for: settling the slot (`findToSettleSlot`), or who is in and nothing more
-   * (`findEntrantsOfSlot`).
+   * rows, in entry-number order, then creation order: what a settle of a bracket or a roster contest,
+   * whose entries hold one row, scores and freezes (#3990), and the entries on a bracket's board.
+   * Called by: `ContestSettlementService`, and `EntriesWithSquads`, which names the teams for a board.
+   * Don't use for: who is in and nothing more (`findEntrantsOfSlot`), or a contest played week by
+   * week (`findSubmitted`).
    */
-  findSubmittedForSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntryWithSquad[]>;
+  findSubmittedOfSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntry[]>;
   /**
-   * The entries that submitted this one covered slot of the contest, with their slot rows and no
-   * squad, in entry-number order, then creation order: what a settle of a bracket or a roster
-   * contest, whose entries hold one row, scores and freezes (#3990).
-   * Don't use for: a board, which shows each entry's team (`findSubmittedForSlot`), or a contest
-   * settled week by week (`findToSettleWeeks`).
+   * The entries of each contest that submitted at least one of its slots, in one read (#3990): by
+   * contest, then in `findSubmitted`'s order. The pick'em, survivor and bracket boards worked out
+   * together.
+   * Called by: `EntriesWithSquads`, which names the teams.
+   * Don't use for: one contest (`findSubmitted`), or roster contests' boards (`findOnRosterBoards`).
    */
-  findToSettleSlot(contestId: string, contestSeasonSlotId: string): Promise<ContestEntry[]>;
-  /**
-   * The entries that submitted at least one slot of the contest, with their slot rows and no squad,
-   * in entry-number order, then creation order: what a settle of a pick'em or a survivor contest
-   * scores, week by week (#3990). An entry that never submitted a week counts in none.
-   * Don't use for: a board, which shows each entry's team (`findSubmittedWithSquad`), or a contest
-   * whose entries hold one row (`findToSettleSlot`).
-   */
-  findToSettleWeeks(contestId: string): Promise<ContestEntry[]>;
+  findSubmittedOfContests(contestIds: readonly string[]): Promise<ContestEntry[]>;
   /**
    * Every entry of the contest by its number, name and team id, in entry-number order, then creation
-   * order, and nothing it holds: a settle's totals and final places, and the squares grid (#3990).
-   * Don't use for: anything that shows the team's name (`findNamesByContestWithSquad`), or that asks
+   * order, and nothing it holds: a settle's totals and final places, the squares grid (#3990), and the entry list of a contest whose
+   * members make no picks (#4108).
+   * Don't use for: anything that shows the team's name (`EntriesWithSquads`), or that asks
    * what an entry submitted.
    */
   findNamesByContest(contestId: string): Promise<EntryName[]>;
@@ -1985,54 +1985,39 @@ export interface ContestEntryRepository {
    */
   findNameInContest(contestId: string, entryId: string): Promise<EntryName | null>;
   /**
-   * As `findNamesByContest`, each with its squad's name: the final results email and the receipts of
-   * a squares draw, which name each entry's team and read no slot row (#3990).
-   * Don't use for: a settle or the squares grid, which name no team (`findNamesByContest`), or a
-   * board, which reads the slot rows (`findByContestWithSquad`).
-   */
-  findNamesByContestWithSquad(contestId: string): Promise<EntryNameWithSquad[]>;
-  /**
    * The entries a viewer sees listed on the contest's page before its leaderboard shows (#4084):
    * every entry that submitted at least one slot, and the drafts of the viewer's own squad, in
    * entry-number order, then creation order.
-   * Returns: the summary row of each and whether it has entered (`ListedContestEntryRow`). No slot
+   * Returns: each entry's id, name and team id, and whether it has entered (`ListedEntryRow`). No slot
    * rows and no picks. One statement.
+   * Called by: `EntriesWithSquads`, which names the teams.
    * Cases:
    * - with-squad: submitted entries, and the viewer's squad's drafts
    * - no-squad: submitted entries only, for a viewer with no squad in the league
    *
    * Don't use for: a contest whose members make no picks, where every entry is listed to everyone
-   * (`findSummariesOfAll`), or a squares contest, whose entries are submitted only at its draw
-   * (`findSummariesOnGrid`); an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
-   * one entry at a time), or a board (`findSubmittedWithSquad`,
-   * `findSubmittedForSlot`; a roster contest's, `findByContestWithSquad`).
+   * (`findNamesByContest`), or a squares contest, whose entries are submitted only at its draw
+   * (`findListedOnGrid`); an entry's status, picks or pick count (`findById` and the pick reads,
+   * one entry at a time), or a board (`findSubmitted`, `findSubmittedOfSlot`; a roster contest's,
+   * `findOnRosterBoards`).
    */
-  findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]>;
-  /**
-   * Every entry of the contest, in entry-number order, then creation order (#4108): the entry list
-   * of a contest whose members make no picks (a random draw), where joining is entering, so no
-   * entry is anyone's unfinished draft.
-   * Returns: the summary row of each (`ContestEntrySummaryRow`). No slot rows and no picks. One
-   * statement.
-   * Don't use for: a contest whose members pick: another team's draft is not theirs to see
-   * (`findSummariesListedTo`).
-   */
-  findSummariesOfAll(contestId: string): Promise<ContestEntrySummaryRow[]>;
+  findListedTo(contestId: string, viewerSquadId: string | null): Promise<ListedEntryRow[]>;
   /**
    * The entries of a squares contest a viewer sees listed (#4108): every entry holding a box, and the
    * viewer's own squad's entries, in entry-number order, then creation order. A squares entry is
    * submitted only when the grid is drawn, so holding a box is having entered, the rule the entry
    * reminder goes by.
-   * Returns: the summary row of each and whether it holds a box (`ListedContestEntryRow`). The boxes
-   * are counted inside the one statement, so none is read.
+   * Returns: each entry's id, name and team id, and whether it holds a box (`ListedEntryRow`). The
+   * boxes are counted inside the one statement, so none is read.
+   * Called by: `EntriesWithSquads`, which names the teams.
    * Cases:
    * - with-squad: entries holding a box, and the viewer's squad's entries without one
    * - no-squad: entries holding a box only, for a viewer with no squad in the league
    *
-   * Don't use for: any other contest type (`findSummariesListedTo`, `findSummariesOfAll`), or who holds
+   * Don't use for: any other contest type (`findListedTo`, `findNamesByContest`), or who holds
    * which box (`ContestSquaresRepository.findSquares`).
    */
-  findSummariesOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]>;
+  findListedOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedEntryRow[]>;
   /**
    * The entries that submitted at least one slot of the contest, in no order: whom a contest
    * notice counts as its entrants (#481).
@@ -2051,44 +2036,30 @@ export interface ContestEntryRepository {
    * Don't use for: the guesses themselves, which are secret until the slot locks.
    */
   findWithTiebreakerGuessOnSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
-  /**
-   * Every entry of each contest, in one read (#1315): by contest, then in `findByContestWithSquad`'s
-   * order. The roster contests' boards worked out together.
-   * Don't use for: one contest (`findByContestWithSquad`), boards that list submitted entries alone
-   * (`findSubmittedByContestsWithSquad`), or one squad's entries (`findBySquadAndContests`).
-   */
-  findByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
-  /**
-   * The entries of each contest that submitted at least one of its slots, in one read (#3990): by
-   * contest, then in `findSubmittedWithSquad`'s order. The pick'em, survivor and bracket boards
-   * worked out together.
-   * Don't use for: one contest (`findSubmittedWithSquad`), or a roster contest's board
-   * (`findByContestsWithSquad`).
-   */
-  findSubmittedByContestsWithSquad(contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
   /** The squad's entries in one contest, drafts included, in entry-number order (#1167). */
   findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]>;
   /** The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197). */
   findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]>;
   /**
    * The squad's entries in the contests, drafts included, in entry-number order within each
-   * contest (#1197): one read for a squad's entries across a league's current contests.
-   * Don't use for: every squad's entries (`findByContestsWithSquad`), or one entry
-   * (`findByIdWithSquad`).
+   * contest (#1197): one read for a squad's entries across a league's current contests. Every row is
+   * the asked squad's, so none names it.
+   * Don't use for: every squad's entries (`findOnRosterBoards`, `findSubmittedOfContests`), or one
+   * entry (`findById`).
    */
-  findBySquadAndContests(squadId: string, contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
+  findBySquadAndContests(squadId: string, contestIds: readonly string[]): Promise<ContestEntry[]>;
   /**
    * How many entries one contest holds, drafts included, which is what its entry cap counts (#3997).
    * Returns: the number alone; 0 for a contest with none or that is gone.
    * Called by: `ContestExpansionService`, for the contest's expansion page.
    * Don't use for: the number of entries shown for a contest, which leaves drafts out, or its
-   * entered teams (`findSummariesListedTo`); several contests (`countByContests`).
+   * entered teams (`findListedTo`); several contests (`countByContests`).
    */
   countAllOfContest(contestId: string): Promise<number>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
    * Don't use for: one contest's own number (`countAllOfContest`), or how many teams have entered a
-   * contest, which its entry list answers from its own rows (`findSummariesListedTo`).
+   * contest, which its entry list answers from its own rows (`findListedTo`).
    */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**

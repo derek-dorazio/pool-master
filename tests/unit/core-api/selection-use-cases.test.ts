@@ -23,6 +23,7 @@ import {
   fakeContestConfigurationRepo,
   fakeRosterPicks,
   fakeContestEntryRepo,
+  fakeEntriesWithSquads,
   fakeContestRepo,
   fakeLeagueMembershipRepo,
   fakeParticipantRepo,
@@ -242,6 +243,7 @@ function buildWorld(options: WorldOptions = {}) {
     now: () => NOW,
     contests: fakeContestRepo({ findWithSportById: async (id: string) => (id === CONTEST_ID ? testSlotsLockedAtEventStart(contest, [sportEvent]) : null) }),
     configurations: fakeContestConfigurationRepo({ findForEditByContest: async () => configuration }),
+    entriesWithSquads: fakeEntriesWithSquads(),
     entries: fakeContestEntryRepo({ findByContest: async () => entries }),
     memberships: fakeLeagueMembershipRepo({
       findByLeagueAndUser: async (leagueId: string, userId: string) =>

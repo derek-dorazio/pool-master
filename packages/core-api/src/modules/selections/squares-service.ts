@@ -32,6 +32,7 @@ import type {
   SportEventParticipantRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import {
   ContestStatus,
   MatchStatus,
@@ -71,7 +72,9 @@ export type SquaresAutoDrawOutcome = 'drawn' | 'alreadyDrawn' | 'notDue' | 'clos
 export interface SquaresServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
-  entries: Pick<ContestEntryRepository, 'findNameInContest' | 'findNamesByContest' | 'findNamesByContestWithSquad'>;
+  entries: Pick<ContestEntryRepository, 'findNameInContest' | 'findNamesByContest'>;
+  /** What a draw's receipts name each entry's team by. */
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findNamesByContestWithSquad'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquadAndUser'>;
   gameResults: Pick<GameResultsReads, 'gameResult'>;
@@ -335,7 +338,7 @@ export class SquaresService {
     // The draw read the boxes under the contest lock, so every box claimed or cleared before it is
     // in them; the entries are read after it, with their teams' names, which the receipts carry. The
     // rest is as loaded (#1201).
-    const entries = await this.deps.entries.findNamesByContestWithSquad(contestId);
+    const entries = await this.deps.entriesWithSquads.findNamesByContestWithSquad(contestId);
     const board = await this.buildBoard({ ...context, squares: drawnBoxes, entries, draw });
     await this.deps.receipts?.squaresDrawn({ board, entries, sportEventId: context.sportEventId });
     return { outcome: 'drawn', board };

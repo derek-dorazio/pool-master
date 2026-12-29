@@ -742,7 +742,16 @@
     "slotGamesPlayed": "epic #4085: #3980: no list row carries games played",
     "SlotGamesPlayed": "epic #4085: #3980: no list row carries games played",
     "EnteredContest": "epic #4085: #3980: ContestRepository.findCurrentEnteredBySquad answers ContestWithDraw rows",
-    "openPickSlotId": "epic #4085: #3980: MyContestEntrySummaryDto.openPickSlot, on the viewer's own entry rows"
+    "openPickSlotId": "epic #4085: #3980: MyContestEntrySummaryDto.openPickSlot, on the viewer's own entry rows",
+    "findEntryEvent": "epic #3975: #3995: ContestEntryPickWriter.findEntrySlot under the lock, and RosterPicks.findOfEntryInEvent",
+    "findDealtSlot": "epic #3975: #3995: the draw's receiptsContestSeasonSlotId, which the caller names",
+    "FieldRowPickWrite": "epic #3975: #3995: MemberPickWrite, one pickedId whichever pool",
+    "SeasonTeamPickWrite": "epic #3975: #3995: MemberPickWrite, one pickedId whichever pool",
+    "EntryEventUnderLock": "epic #3975: #3995: EntrySlotUnderLock",
+    "findToSettleSlot": "epic #3975: #3995: ContestEntryRepository.findSubmittedOfSlot",
+    "findToSettleWeeks": "epic #3975: #3995: ContestEntryRepository.findSubmitted",
+    "findByContestWithSquad": "epic #3975: #3995: EntriesWithSquads.findOnRosterBoard, and findSubmittedWithSquad for a draw's receipts",
+    "findByContestsWithSquad": "epic #3975: #3995: EntriesWithSquads.findOnRosterBoards"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1484,5 +1493,14 @@
   "slotGamesPlayed": 0,
   "SlotGamesPlayed": 0,
   "EnteredContest": 0,
-  "openPickSlotId": 0
+  "openPickSlotId": 0,
+  "findEntryEvent": 0,
+  "findDealtSlot": 0,
+  "FieldRowPickWrite": 0,
+  "SeasonTeamPickWrite": 0,
+  "EntryEventUnderLock": 0,
+  "findToSettleSlot": 0,
+  "findToSettleWeeks": 0,
+  "findByContestWithSquad": 0,
+  "findByContestsWithSquad": 0
 }

@@ -102,6 +102,7 @@ import type {
   SquadMembershipRepository,
   ScopeLocks,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import type { EventResults } from '../events/event-derivations';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
@@ -134,7 +135,9 @@ import type { GamePicks } from '../contest-entry-picks/game-picks';
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest' | 'findGamePickRulesByContest'>;
-  entries: Pick<ContestEntryRepository, 'findById' | 'findByIdWithSquad'>;
+  entries: Pick<ContestEntryRepository, 'findById'>;
+  /** What a submit's receipt names the entry's team by. */
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findByIdWithSquad'>;
   /** Whether the viewer owns the entry's team; every owner of it only for a submit, whose receipt goes to them all. */
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById'>;
@@ -1214,7 +1217,7 @@ export class PredictionService {
    */
   private async weekForSubmit(input: GamePicksInput): Promise<SubmitWeek> {
     const week = await this.addressedWeekOf(input);
-    const entry = this.entryOfContest(await this.deps.entries.findByIdWithSquad(input.entryId), input);
+    const entry = this.entryOfContest(await this.deps.entriesWithSquads.findByIdWithSquad(input.entryId), input);
     const [shown, squadMemberships] = await Promise.all([this.shownWeekOf(week, entry), this.deps.squadMemberships.findBySquad(entry.squadId)]);
     return { ...shown, entry, squadMemberships, ownEntry: squadMemberships.some((membership) => membership.userId === input.actorUserId) };
   }

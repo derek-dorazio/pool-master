@@ -28,7 +28,7 @@ import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
-import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -302,7 +302,7 @@ describe('a draw racing an entry write', () => {
     // Another connection recording a draw, holding the contest's lock while it writes the draw's row.
     const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => drawRecordedOnAnotherConnection(tx, { contestId: fixture.contestId, drawnByUserId: fixture.userId }));
     const holderPid = await holder.ready;
-    const created = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create({
+    const created = integrationAdapters().contestEntries.create({
       contestId: fixture.contestId,
       squadId: firstEntry.squadId,
       nameOf: () => 'Late Entry',
@@ -322,7 +322,7 @@ describe('a draw racing an entry write', () => {
     // Another connection recording a draw, holding the contest's lock while it writes the draw's row.
     const holder = holdContestLocks(prisma, [fixture.contestId], (tx) => drawRecordedOnAnotherConnection(tx, { contestId: fixture.contestId, drawnByUserId: fixture.userId }));
     const holderPid = await holder.ready;
-    const deleted = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).delete(first);
+    const deleted = integrationAdapters().contestEntries.delete(first);
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
     expect(await deleted).toEqual({ status: 'contestDrawn' });

@@ -122,6 +122,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   const repos = {
     contests: world.contestRepo(),
     entries: world.entryRepo(),
+    entriesWithSquads: world.entriesWithSquads(),
     matches: games.matchRepo(),
     field: games.fieldRepo(),
     squares: squares.repo(),
@@ -130,6 +131,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     contests: repos.contests,
     configurations: world.configurationRepo(),
     entries: repos.entries,
+    entriesWithSquads: repos.entriesWithSquads,
     memberships: world.membershipRepo(),
     squadMemberships: world.squadMembershipRepo(),
     gameResults: gameReadersOver(repos.matches).gameResults,
@@ -477,7 +479,7 @@ describe('SquaresService drawing the numbers', () => {
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     const contestReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
     const entryReads = jest.spyOn(context.repos.entries, 'findNamesByContest');
-    const receiptEntryReads = jest.spyOn(context.repos.entries, 'findNamesByContestWithSquad');
+    const receiptEntryReads = jest.spyOn(context.repos.entriesWithSquads, 'findNamesByContestWithSquad');
     const boxReads = jest.spyOn(context.repos.squares, 'findSquares');
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
 

@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestType, ParticipantType, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, withFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -313,7 +313,7 @@ describe('removals take an entry\'s Season-team picks (#2971)', () => {
       { entryId: second, sportLeagueSeasonTeamId: fixture.seasonTeamIds[1], isAutoPicked: true },
     ] });
 
-    const result = await asWriteRoute(() => new PrismaContestEntryRepository(getAppPrisma(), locks()).delete(first));
+    const result = await asWriteRoute(() => integrationAdapters().contestEntries.delete(first));
 
     expect(result).toEqual({ status: 'deleted' });
     expect((await seasonPicksOf(fixture.contestId)).map((pick) => pick.entryId)).toEqual([second]);

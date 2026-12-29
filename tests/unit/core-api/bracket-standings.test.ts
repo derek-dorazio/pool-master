@@ -149,7 +149,7 @@ const rows = (standings: Awaited<ReturnType<typeof loadBracketStandings>>) =>
   standings.entries.map((standing) => [standing.entry.name, standing.score.points, standing.score.maxPossiblePoints, standing.displayPosition]);
 
 /** The contest's standings, over its submitted entries read as a settle reads them. */
-const standingsOf = ({ deps, contest, sportEvent, world }: ReturnType<typeof setup>) => loadBracketStandings(deps, contest, sportEvent, (contestId, slotId) => world.entryRepo().findToSettleSlot(contestId, slotId));
+const standingsOf = ({ deps, contest, sportEvent, world }: ReturnType<typeof setup>) => loadBracketStandings(deps, contest, sportEvent, (contestId, slotId) => world.entryRepo().findSubmittedOfSlot(contestId, slotId));
 
 /** What a bracket's row says beside its total. */
 function bracketOf({ standing }: ContestEntryStandingSummaryDto) {

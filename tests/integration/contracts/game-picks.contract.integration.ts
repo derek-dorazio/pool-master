@@ -29,7 +29,6 @@ import {
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import {
-  PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -100,7 +99,7 @@ async function postgresWorld(): Promise<PicksWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
   const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
-  const entries = asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app)));
+  const entries = asWriteRouteCalls(integrationAdapters(app).contestEntries);
   const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(app));
   const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(app));
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.

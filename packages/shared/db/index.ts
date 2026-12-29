@@ -88,6 +88,7 @@ export type {
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntrySummaryRow,
   ListedContestEntryRow,
+  ListedEntryRow,
   ContestEntryWithSquad,
   EntryName,
   EntryNameWithSquad,

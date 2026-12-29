@@ -75,8 +75,8 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const settledSurvivorWeeks = batchedByKey((entryIds) => deps.slotStandings.findSettledSurvivorWeeks(entryIds), (week) => week.contestEntryId);
   const settledPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledPicks(slotIds), (pick) => pick.contestSeasonSlotId);
   const settledSeasonTeamPicks = batchedByKey((slotIds) => deps.slotStandings.findSettledSeasonTeamPicks(slotIds), (pick) => pick.contestSeasonSlotId);
-  const entries = batchedByKey((contestIds) => deps.entries.findByContestsWithSquad(contestIds), (entry) => entry.contestId);
-  const submittedEntries = batchedByKey((contestIds) => deps.entries.findSubmittedByContestsWithSquad(contestIds), (entry) => entry.contestId);
+  const entries = batchedByKey((contestIds) => deps.entriesWithSquads.findOnRosterBoards(contestIds), (entry) => entry.contestId);
+  const submittedEntries = batchedByKey((contestIds) => deps.entriesWithSquads.findSubmittedByContestsWithSquad(contestIds), (entry) => entry.contestId);
   const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
   const sportEvents = batchedByIds((ids) => deps.sportEvents.findContestEvents(ids), (event) => event.id);
   const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
@@ -108,8 +108,8 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findSettledPicks: (slotIds) => loadEach(settledPicks, slotIds),
       findSettledSeasonTeamPicks: (slotIds) => loadEach(settledSeasonTeamPicks, slotIds),
     }),
-    entries: withReads(deps.entries, {
-      findByContestWithSquad: (contestId) => entries.load(contestId),
+    entriesWithSquads: withReads(deps.entriesWithSquads, {
+      findOnRosterBoard: (contestId) => entries.load(contestId),
       findSubmittedWithSquad: (contestId) => submittedEntries.load(contestId),
       findSubmittedForSlot: async (contestId, contestSeasonSlotId) =>
         (await submittedEntries.load(contestId)).filter((entry) => contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED),

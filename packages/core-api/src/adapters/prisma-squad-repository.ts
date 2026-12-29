@@ -35,6 +35,12 @@ export class PrismaSquadRepository implements SquadRepository {
     return rows.map(mapToSquad);
   }
 
+  async findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.squad.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } });
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async findAllOfLeague(leagueId: string): Promise<Squad[]> {
     const rows = await this.prisma.squad.findMany({ where: { leagueId }, orderBy: { createdAt: 'asc' } });
     return rows.map(mapToSquad);

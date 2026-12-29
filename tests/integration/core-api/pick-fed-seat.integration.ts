@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
-import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
@@ -43,7 +43,7 @@ async function seatPickBracket() {
   const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
     leagueId: league.id, sportEventIds: [fixture.event.id], name: `Bracket ${suffix}`, status: ContestStatus.OPEN, contestType: ContestType.BRACKET,
   });
-  const created = await new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).create(
+  const created = await integrationAdapters().contestEntries.create(
     { contestId: contest.id, squadId: squad.id, nameOf: () => 'Seat Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) },
     { entriesPerContest: () => null, entriesPerSquad: null },
   );

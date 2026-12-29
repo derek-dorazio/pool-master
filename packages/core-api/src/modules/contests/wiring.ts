@@ -49,6 +49,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import type { GamePickReads } from '../contest-entry-picks/game-picks';
 import type { RosterPickReads } from '../contest-entry-picks/roster-picks';
 
@@ -59,6 +60,7 @@ export interface ContestPorts {
   readonly championshipYears: ChampionshipYearFrozenRead;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntries: ContestEntryRepository;
+  readonly entriesWithSquads: EntryWithSquadReads;
   readonly rosterPicks: RosterPickReads;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly gamePicks: GamePickReads;
@@ -123,7 +125,7 @@ const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 const contestStatusCacheTtlMs = readContestStatusCacheTtlMs(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'contestEntries' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'contestEntries' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -137,6 +139,7 @@ export function createContestService(
     now: systemClock,
     ...createContestLeaderboardReadDeps(ports),
     entries: ports.contestEntries,
+    entriesWithSquads: ports.entriesWithSquads,
     contests: ports.contests,
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
@@ -163,7 +166,7 @@ export function createContestService(
 
 /** One entry's row opened on its contest's leaderboard (#4096), off the boards the one contest service keeps. */
 export function createContestEntryStandingService(
-  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'contestEntries' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
+  ports: Pick<ContestPorts, 'eventBracketSeats' | 'contestConfigurations' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
   logger: FastifyBaseLogger,
   options: { boards: Pick<ContestService, 'keptBoardOf'>; tiers: Pick<SportEventTierService, 'pickValuesOfRows'> },
 ): ContestEntryStandingService {
@@ -173,7 +176,7 @@ export function createContestEntryStandingService(
     eventField: createEventFieldReader(ports),
     boards: options.boards,
     contests: ports.contests,
-    entries: ports.contestEntries,
+    entriesWithSquads: ports.entriesWithSquads,
     squadMemberships: ports.squadMemberships,
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,

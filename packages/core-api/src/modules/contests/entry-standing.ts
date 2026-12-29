@@ -39,7 +39,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
-  type ContestEntryRepository,
+  
   type ContestEntryRoundMatchPredictionRepository,
   type ContestEntrySlotStandingRepository,
   type ContestEntrySlotStandingResult,
@@ -53,6 +53,7 @@ import {
   type SportLeagueParticipantRepository,
   type SquadMembershipRepository,
 } from '@poolmaster/shared/db';
+import type { EntryWithSquadReads } from '../contest-entries';
 import type { ContestEntryStandingDetailDto } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import type { EventGamesReads } from '../events/event-games-reader';
@@ -109,7 +110,7 @@ export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboard
   /** The boards the leaderboards answer from, kept by their one cache. */
   boards: Pick<ContestService, 'keptBoardOf'>;
   contests: Pick<ContestRepository, 'findWithDrawById'>;
-  entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
+  entriesWithSquads: Pick<EntryWithSquadReads, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   standings: Pick<ContestEntryStandingRepository, 'findOfEntry' | 'findSettledChampionOfEntry' | 'findSettledSurvivorSeasonOfEntry'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findOfEntryInSlot' | 'findSettledPicksOfEntry' | 'findSettledSeasonTeamPicksOfEntry' | 'findSettledSurvivorOutcomeOfEntry' | 'findSlotsSettled'>;
@@ -167,7 +168,7 @@ export class ContestEntryStandingService {
     }
     const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
     if (slot === undefined) throw new ContestOperationError('That slot is not one this contest covers.', 'CONTEST_SLOT_NOT_IN_CONTEST');
-    const entry = await this.deps.entries.findByIdWithSquad(entryId);
+    const entry = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     if (entry?.contestId !== contestId) throw new ContestEntryNotFoundError(contestId, entryId);
 
     const opened: OpenedRow = { contest, entry, slot, completed: contest.status === ContestStatus.COMPLETED && countedForContest(contest) };

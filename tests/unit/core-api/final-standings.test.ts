@@ -23,7 +23,8 @@ function standing(contestEntryId: string, position: number | null): ContestEntry
 function deps(standings: ContestEntryStandingResult[], entries: ContestEntryWithSquad[], configurations = fakeContestConfigurationRepo()): FinalStandingsReadDeps & FinalPlacesReadDeps {
   return {
     standings: { findByContest: async () => standings },
-    entries: { findNamesByContest: async () => entries, findNamesByContestWithSquad: async () => entries },
+    entries: { findNamesByContest: async () => entries },
+    entriesWithSquads: { findNamesByContestWithSquad: async () => entries },
     configurations,
   };
 }

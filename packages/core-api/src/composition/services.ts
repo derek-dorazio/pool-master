@@ -16,6 +16,7 @@ import { AuthService } from '../modules/auth/auth-service';
 import { PasswordChangedNotifier } from '../modules/auth/password-changed-notifier';
 import { UserService } from '../modules/users/user-service';
 import type { EmailService } from '../modules/email';
+import { EntriesWithSquads } from '../modules/contest-entries';
 import { ContestEntryPickService, GamePicks, RosterPicks } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
 import { ParticipantFactEntries } from '../modules/participants/participant-fact-entries';
@@ -94,7 +95,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'gamePicks' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'entriesWithSquads' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'gamePicks' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -103,6 +104,7 @@ export function buildPredictionService(adapters: ModulePorts, deps: Omit<Predict
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
     entries: adapters.contestEntries,
+    entriesWithSquads: adapters.entriesWithSquads,
     squadMemberships: adapters.squadMemberships,
     sportEvents: adapters.sportEvents,
     eventGames: createEventGamesReader(adapters),
@@ -122,12 +124,13 @@ export function buildLeagueDelete(ports: ModulePorts): LeagueDelete {
   return new LeagueDelete({ leagues: ports.leagues, squads: ports.squads, contests: ports.contestDeletes, closedYears: ports.leagueChampionshipYears, cups: ports.cups });
 }
 
-export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
+export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresServiceDeps, 'contests' | 'configurations' | 'entries' | 'entriesWithSquads' | 'memberships' | 'squadMemberships' | 'gameResults' | 'field' | 'participants' | 'squares' | 'standings'>): SquaresService {
   return new SquaresService({
     ...deps,
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
     entries: adapters.contestEntries,
+    entriesWithSquads: adapters.entriesWithSquads,
     memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
     gameResults: createGameResultsReader(adapters),
@@ -138,12 +141,13 @@ export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresSer
   });
 }
 
-export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'entriesWithSquads' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
     entries: adapters.contestEntries,
+    entriesWithSquads: adapters.entriesWithSquads,
     memberships: adapters.leagueMemberships,
     squadMemberships: adapters.squadMemberships,
     squads: adapters.squads,
@@ -508,6 +512,11 @@ function buildGamePicks(owners: Owners): GamePicks {
   return new GamePicks({ picks: owners.contests.contestEntryRoundMatchPredictions, play: owners.events.pickedPlays });
 }
 
+/** Entries with their teams' names (#3995): joined from the contests' and the squads' owners. */
+function buildEntriesWithSquads(owners: Owners): EntriesWithSquads {
+  return new EntriesWithSquads({ entries: owners.contests.contestEntries, squads: owners.squads.squads });
+}
+
 /** Entries' roster picks with who each is (#3995): joined from the contests', the events', the sport catalog's and the participants' owners. */
 function buildRosterPicks(owners: Owners): RosterPicks {
   return new RosterPicks({ picks: owners.contests.contestEntryPicks, play: owners.events.pickedPlays, seasonTeams: owners.sportCatalog.bracketSeats, participants: owners.participants.participants });
@@ -575,6 +584,7 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     trophyContests: buildTrophyContests(owners),
     clutchCardOfferings: buildClutchCardOfferings(owners),
     eventBracketSeats: buildEventBracketSeats(owners),
+    entriesWithSquads: buildEntriesWithSquads(owners),
     gamePicks: buildGamePicks(owners),
     rosterPicks: buildRosterPicks(owners),
     seasonSlotSeats: buildSeasonSlotSeats(owners),
