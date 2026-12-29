@@ -441,6 +441,13 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   use of a component marked retiring is a finding.
 - **No explainer text** — a sentence that says how something works sits behind the (?) help
   icon, not in the page body or in a `description` prop.
+- **Cups, trophies and championships in their place** — does the diff show one, or read one, on a
+  page outside the places `ux-rules.md` §12 item 20 lists? Without the owner's yes for that page,
+  it blocks the merge.
+- **One place to change a setting** — does another page already write this setting? Then the new
+  control is a link to that page (`ux-rules.md` §12 item 5).
+- **Greyed, not hidden** — is a section, setting, row or choice left out of the page when the
+  plan lacks it? It stays, greyed with the plan note (`ux-rules.md` §12 item 13).
 
 ## 9. Reviewing for hard-coded rules
 
@@ -688,7 +695,12 @@ see:
       a "no" (`rules/architecture-rules.md` §5 *Every data call says what it is for*). A rule's
       number is checked by the server, which sends the answer.
     - **Is a new route file on the typed route declaration**, and did a module that moved onto it
-      move whole? The older form still compiles.
+      move whole? The older form still compiles. And does the operation id of a route that answers
+      a list start with `list`? The types know a list route only by that name.
+    - **Does a contest over several weeks load one of them?** The answer carries totals and the slot
+      asked for, no array of weeks on each entry, and a board's read loads no other settled slot's
+      picks or games (`rules/ux-rules.md` §15 *Showing More* item 9). A slot still being played, and
+      what a pick screen's rules need, are fine.
     - **Is every load declared?** Read the query itself against the declarations: a join the
       schema does not declare is invisible to the types.
     - **Does the list page read the list once?** The web diff calls no detail read per row, in a
@@ -696,3 +708,8 @@ see:
       the row is opened.
     - **Do the descriptions carry their lines** (`rules/service-rules.md` §4 *Contract
       Documentation Requirement*), so the next agent can tell the list call from the detail call?
+11. **A page that repeats a read.** Does the time to ask again come from the answer, with no
+    interval, threshold or status test in the web? Is it worked out for each request and not kept in
+    a cache? Does the page repeat only a read about its own subject, and a second one only for what
+    the first cannot carry? Each "no" blocks the merge (`rules/architecture-rules.md` §2 *The server
+    says when to check again*).
