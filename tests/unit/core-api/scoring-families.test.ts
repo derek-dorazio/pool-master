@@ -2,20 +2,15 @@ import { sportPlay } from '../../support/sport-play';
 import { NO_FINDINGS_RAISED } from '../../support/no-settled-slots';
 import { testDomainEvents } from '../../support/domain-events';
 import {
-  BoardLayout,
   CompetitionFieldSource,
   SPORT_DEFINITIONS,
   ScoringFamily,
-  Sport,
   SportEventStatus,
   ScoringDefinition,
   assertNever,
   type ContestScoringSettings,
   type SportLeagueEvent, ProviderCode } from '@poolmaster/shared/domain';
-import {
-  getScoringFamilyModule,
-  scoringFamilyForEvent,
-} from '../../../packages/core-api/src/modules/scoring-families';
+import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import { expectDefined } from '../../support/expect-defined';
 import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/season-slot-select';
 import { asAppClient } from '../../support/prisma-double';
@@ -48,16 +43,12 @@ const EVENT_BY_SCORING_FAMILY = new Map<ScoringFamily, SportLeagueEvent>(
 );
 
 describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
-  const module = getScoringFamilyModule(family);
   // A family is only reached through an event whose sport names it, so it is exercised as one.
   const event = expectDefined(EVENT_BY_SCORING_FAMILY.get(family), `an event scored by ${family}`);
+  const module = scoringFamilyForEvent(event);
 
   it('scores an empty field as no participants', () => {
     expect(module.scoreField([], { ...event, rounds: [], matches: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
-  });
-
-  it('is the module an event of its sport league resolves to', () => {
-    expect(scoringFamilyForEvent(event)).toBe(module);
   });
 });
 
@@ -66,17 +57,17 @@ const portsOver = (prisma: ReturnType<typeof asAppClient>) => modulePorts(buildA
 
 describe('stroke play', () => {
   it('accepts GOLF live scores, the category its golf round rows are written from', () => {
-    expect(getScoringFamilyModule(ScoringFamily.STROKE_PLAY).liveScores?.category).toBe('GOLF');
+    expect(scoringFamilyForEvent({ scoringFamily: ScoringFamily.STROKE_PLAY }).liveScores?.category).toBe('GOLF');
   });
 });
 
 describe('head to head', () => {
   it('accepts game scores, and only game scores, so the score publisher skips a golf batch for a bracket event (#1496)', () => {
-    expect(getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD).liveScores?.category).toBe('GAME');
+    expect(scoringFamilyForEvent({ scoringFamily: ScoringFamily.HEAD_TO_HEAD }).liveScores?.category).toBe('GAME');
   });
 
   it('writes a GAME batch against the event\'s own matches and Games, reading each once, and reports a batch with no games as nothing written', async () => {
-    const writer = getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD).liveScores;
+    const writer = scoringFamilyForEvent({ scoringFamily: ScoringFamily.HEAD_TO_HEAD }).liveScores;
     if (writer?.category !== 'GAME') throw new Error('head to head takes GAME live scores');
     const findMany = jest.fn().mockResolvedValue([]);
     const findGames = jest.fn().mockResolvedValue([]);
@@ -100,11 +91,11 @@ describe('head to head', () => {
 
 describe('finish position', () => {
   it('accepts RACE live scores, so the score publisher hands a race feed\'s sessions to it and skips any other category', () => {
-    expect(getScoringFamilyModule(ScoringFamily.FINISH_POSITION).liveScores?.category).toBe('RACE');
+    expect(scoringFamilyForEvent({ scoringFamily: ScoringFamily.FINISH_POSITION }).liveScores?.category).toBe('RACE');
   });
 
   it('writes a RACE batch through the race result service, reading which sessions the event\'s league plays once, and writes nothing when its scores sync reads no provider', async () => {
-    const writer = getScoringFamilyModule(ScoringFamily.FINISH_POSITION).liveScores;
+    const writer = scoringFamilyForEvent({ scoringFamily: ScoringFamily.FINISH_POSITION }).liveScores;
     if (writer?.category !== 'RACE') throw new Error('finish position takes RACE live scores');
     const findScoresMapping = jest.fn().mockResolvedValue(null);
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
@@ -125,7 +116,7 @@ describe('a refused batch\'s count of results that differ (#3798)', () => {
   const EVENT = { id: 'event-1', fieldSource: CompetitionFieldSource.FEED };
 
   it('counts a GAME batch with no final game as none differing, reading none of the event\'s matches', async () => {
-    const writer = getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD).liveScores;
+    const writer = scoringFamilyForEvent({ scoringFamily: ScoringFamily.HEAD_TO_HEAD }).liveScores;
     if (writer?.category !== 'GAME') throw new Error('head to head takes GAME live scores');
     const findMany = jest.fn().mockResolvedValue([]);
 
@@ -134,7 +125,7 @@ describe('a refused batch\'s count of results that differ (#3798)', () => {
   });
 
   it('counts a GOLF batch with no round as none differing, reading none of the event\'s rounds', async () => {
-    const writer = getScoringFamilyModule(ScoringFamily.STROKE_PLAY).liveScores;
+    const writer = scoringFamilyForEvent({ scoringFamily: ScoringFamily.STROKE_PLAY }).liveScores;
     if (writer?.category !== 'GOLF') throw new Error('stroke play takes GOLF live scores');
     const findMany = jest.fn().mockResolvedValue([]);
 
@@ -143,28 +134,12 @@ describe('a refused batch\'s count of results that differ (#3798)', () => {
   });
 
   it('counts a RACE batch whose scores sync reads no provider as none differing, reading which sessions the league plays once', async () => {
-    const writer = getScoringFamilyModule(ScoringFamily.FINISH_POSITION).liveScores;
+    const writer = scoringFamilyForEvent({ scoringFamily: ScoringFamily.FINISH_POSITION }).liveScores;
     if (writer?.category !== 'RACE') throw new Error('finish position takes RACE live scores');
     const findScoresMapping = jest.fn().mockResolvedValue(null);
     const session = { providerSessionId: '5503', sessionType: 'Race', startsAt: '2025-05-25T13:00:00.000Z', isOfficial: true, runners: [{ participantExternalId: '31', status: 'FINISHED' as const, position: 1 }] };
 
     await expect(writer.differsFromStored(deps(asAppClient({ sportLeagueProviderMapping: { findFirst: findScoresMapping } })), EVENT, { category: 'RACE', externalEventId: 'f1-1108', sessions: [session] })).resolves.toBe(0);
     expect(findScoresMapping).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('scoring family registry', () => {
-  it('resolves an event to the module of its sport league\'s scoring family, whatever the sport', () => {
-    for (const family of Object.values(ScoringFamily)) {
-      expect(scoringFamilyForEvent({ sport: Sport.GOLF, scoringFamily: family })).toBe(getScoringFamilyModule(family));
-    }
-  });
-
-  it('lays a head-to-head board out as matchups and a stroke-play or finish-position board as a field', () => {
-    expect(Object.fromEntries(Object.values(ScoringFamily).map((family) => [family, getScoringFamilyModule(family).boardLayout]))).toEqual({
-      [ScoringFamily.HEAD_TO_HEAD]: BoardLayout.MATCHUPS,
-      [ScoringFamily.STROKE_PLAY]: BoardLayout.FIELD,
-      [ScoringFamily.FINISH_POSITION]: BoardLayout.FIELD,
-    });
   });
 });

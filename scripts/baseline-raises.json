@@ -3,6 +3,36 @@
   "raises": [
     {
       "file": "scripts/retired-names.json",
+      "key": "ContestEntryStandingDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ScoredContestEntryPickDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryEventResultDto",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BoardLayout",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SCORING_FAMILY_UI",
+      "now": 0,
+      "reason": "retired by #4097"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "hasLiveContest",
       "now": 0,
       "reason": "retired by #4112"

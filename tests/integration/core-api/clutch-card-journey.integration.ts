@@ -310,7 +310,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
     async liveTotal() {
       const live = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard`, headers: commissioner.headers });
       expect(live.statusCode).toBe(200);
-      return scoreOfText(expectDefined(live.json<ContestLeaderboardResponse>().entries.find((entry) => entry.entryId === entryId)).totalScoreText);
+      return scoreOfText(expectDefined(live.json<ContestLeaderboardResponse>().entries.find((entry) => entry.id === entryId)).totalText);
     },
     /** An entry's frozen total and place: the commissioner's unless another is named. */
     async frozen(contestEntryId = entryId) {

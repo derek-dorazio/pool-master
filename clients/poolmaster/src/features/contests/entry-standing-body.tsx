@@ -56,7 +56,7 @@ function LineupBody({ entryId, eventId, lineup, participant, sport }: { entryId:
       <LineupColumns testId="entry-standing-lineup">
         <LineupColumnHeads columns={view.columns} participant={participant} />
         <div className="divide-y divide-border">
-          {view.rows.map((pick) => <LineupPickRow columns={view.columns} entryId={entryId} key={pick.pickId} pick={pick} showStats />)}
+          {view.rows.map((pick) => <LineupPickRow columns={view.columns} entryId={entryId} key={pick.pickId} pick={pick} />)}
         </div>
       </LineupColumns>
       {spend === null ? null : (

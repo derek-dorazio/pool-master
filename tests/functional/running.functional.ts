@@ -159,12 +159,11 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
       [commissionerEntryId]: { totalScore: 34, displayPosition: '1' },
       [memberEntryId]: { totalScore: 27, displayPosition: '2' },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ id: string; displayPosition: string | null; totalText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.id, { totalScore: scoreOfText(entry.totalText), displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
-    expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
-    expect(board.entries.map((entry) => entry.entryId)).toEqual([commissionerEntryId, memberEntryId]);
+    expect(board.entries.map((entry) => entry.id)).toEqual([commissionerEntryId, memberEntryId]);
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
     expect(expectDefined((await getContest({ client: member.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);

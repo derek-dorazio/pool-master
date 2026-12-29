@@ -864,22 +864,6 @@ export const ScoringDefinitionOrder = explicitOrder<ScoringDefinition>({
 });
 
 /**
- * How a contest leaderboard lays out the shown event (#2020): FIELD ranks the event's field by
- * its scores, as golf and races are; MATCHUPS shows each picked team's games, as an event scored
- * by head-to-head matches is. The API sets it from the event's scoring family.
- */
-export const BoardLayout = {
-  FIELD: 'FIELD',
-  MATCHUPS: 'MATCHUPS',
-} as const;
-export type BoardLayout = (typeof BoardLayout)[keyof typeof BoardLayout];
-/** The order the values are declared in. */
-export const BoardLayoutOrder = explicitOrder<BoardLayout>({
-  [BoardLayout.FIELD]: 0,
-  [BoardLayout.MATCHUPS]: 1,
-});
-
-/**
  * Which leaderboard a contest has, by how its entries pick (#4096): the discriminator of what a
  * row and its detail hold for the type (`ContestEntryStandingSummaryDto`, `ContestEntryStandingDetailDto`).
  * ROSTER covers every contest that picks a lineup (tiered, budget, random draw, Clutch Card).
