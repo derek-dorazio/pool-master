@@ -803,6 +803,21 @@ describe('Championships › Points race', () => {
     expect(screen.queryByRole('columnheader', { name: /If it ended now/ })).not.toBeInTheDocument();
   });
 
+  it('reads the cup again when it was crowned before the press, so its final standings replace the button and no error shows', async () => {
+    primeViewer();
+    getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'CUP_CROWNED', message: 'The cup is crowned' } } });
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    const button = await screen.findByTestId('cup-projection-show');
+    listCupsMock.mockResolvedValue(apiSuccess({ cups: [{ ...buildRunningCup(), isProjectionOffered: false, status: 'CROWNED' }] }));
+    fireEvent.click(button);
+
+    await waitFor(() => expect(screen.queryByTestId('cup-projection-show')).not.toBeInTheDocument());
+    expect(screen.queryByTestId('cup-projection-error')).not.toBeInTheDocument();
+    expect(getCupProjectionMock).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the standings and says so when the projection cannot be worked out', async () => {
     primeViewer();
     getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
