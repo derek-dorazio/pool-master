@@ -4,6 +4,7 @@
  * the same contract cases as the Prisma adapter (contracts/background-jobs.contract.integration).
  */
 
+import { unexercised } from './unexercised';
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, canCloseBackgroundJob, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { JobStartMissingError, JobStarts, WEBHOOK_START } from '../../packages/core-api/src/core/job-start';
@@ -97,6 +98,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, attempts: claim.attempts - 1, lastError: undefined, errorType: undefined, leaseUntil: undefined })),
     markFailed: (claim, { error, errorType, completedAt }) =>
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.FAILED, lastError: error, errorType, completedAt, leaseUntil: undefined })),
+    findLatestRemap: unexercised('BackgroundJobRepository.findLatestRemap'),
     requeueFailed: (jobId, now) => {
       const row = rows.find((candidate) => candidate.id === jobId);
       if (!row) return Promise.resolve({ outcome: 'NOT_FOUND' as const });

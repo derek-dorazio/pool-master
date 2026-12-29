@@ -3,7 +3,7 @@
  * (`sport_league_season_team_roster_players`), the players they name and those players' feed ids.
  */
 
-import type { RosteredPlayer, RosterIds, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
+import type { RosteredPlayer, SeasonRosterRow, RosterIds, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { ParticipantStatus, ParticipantType } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant, type ParticipantWriterDeps } from './prisma-sport-league-participant-repository';
 import { ourKeysParticipantRows } from './prisma-sync-provider';
@@ -20,6 +20,20 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
       select: { participantId: true, seasonTeamId: true },
     });
     return rows.map((row) => ({ playerParticipantId: row.participantId, seasonTeamId: row.seasonTeamId }));
+  }
+
+  async findRowsOfSeason(sportLeagueSeasonId: string): Promise<SeasonRosterRow[]> {
+    const rows = await this.prisma.sportLeagueSeasonTeamRosterPlayer.findMany({
+      where: { sportLeagueSeasonId },
+      select: { participantId: true, seasonTeamId: true, sportLeaguePositionId: true, lastSeenAt: true, rating: true, ratingAsOfSeasonSlotId: true },
+    });
+    return rows.map(({ sportLeaguePositionId, ...row }) => ({ ...row, positionId: sportLeaguePositionId }));
+  }
+
+  async findPositionIds(sportLeagueSeasonId: string, playerParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (playerParticipantIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonTeamRosterPlayer.findMany({ where: { sportLeagueSeasonId, participantId: { in: [...playerParticipantIds] } }, select: { participantId: true, sportLeaguePositionId: true } });
+    return new Map(rows.map((row) => [row.participantId, row.sportLeaguePositionId]));
   }
 
   async findRosterIds(input: {

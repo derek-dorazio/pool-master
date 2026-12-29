@@ -28,7 +28,6 @@ import {
   PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
@@ -142,7 +141,7 @@ function remapService(now: () => Date = () => NOW) {
 function remapServiceBuilt(now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
   return new ProviderRemapService({
-    remap: eachCallAsWriteRoute(new PrismaProviderRemapRepository(prisma), ['writePlayerMappings', 'writeGameMappings']),
+    remap: eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']),
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     // The new provider league's reads, as test data: within one provider nothing reads them.
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
@@ -167,7 +166,7 @@ async function runRemapJob(
 ): Promise<void> {
   const jobs = integrationBackgroundJobs(getAppPrisma());
   const service = new ProviderRemapService({
-    remap: eachCallAsWriteRoute(new PrismaProviderRemapRepository(getAppPrisma()), ['writePlayerMappings', 'writeGameMappings']),
+    remap: eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
@@ -444,7 +443,7 @@ describe('The re-map\'s reads (#2032)', () => {
     const small = await footballLeague();
     const large = await footballLeague();
     const prisma = getPrisma();
-    const repository = eachCallAsWriteRoute(new PrismaProviderRemapRepository(getAppPrisma()), ['writePlayerMappings', 'writeGameMappings']);
+    const repository = eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']);
     const seed = async (league: Awaited<ReturnType<typeof footballLeague>>, count: number) => {
       for (let index = 0; index < count; index += 1) {
         await positionMappedAt(league.id, `P${String(index)}`, [league.currentMappingId]);
@@ -523,7 +522,7 @@ async function mappedGame(league: Awaited<ReturnType<typeof footballLeague>>, ex
 
 /** The league's current and next mappings as the re-map reads them. */
 async function remapMappings(league: Awaited<ReturnType<typeof footballLeague>>) {
-  const repository = eachCallAsWriteRoute(new PrismaProviderRemapRepository(getAppPrisma()), ['writePlayerMappings', 'writeGameMappings']);
+  const repository = eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']);
   return {
     repository,
     from: expectDefined(await repository.findMapping(league.id, league.currentMappingId), 'current mapping'),
@@ -629,7 +628,7 @@ describe('REMAP_PROVIDER job', () => {
 
     await whileTableRefuses(prisma, 'sport_league_season_competition_slot_game_provider_mappings', 'INSERT', () => runRemapJob(league));
 
-    const latest = await eachCallAsWriteRoute(new PrismaProviderRemapRepository(getAppPrisma()), ['writePlayerMappings', 'writeGameMappings']).findLatestRemap(league.id, league.nextProviderLeagueId);
+    const latest = await eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']).findLatestRemap(league.id, league.nextProviderLeagueId);
     expect(latest?.status).not.toBe(BackgroundJobStatus.SUCCEEDED);
     await expect(switchToNext()).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
     expect(await syncMappingIdOf(prisma, league.id)).toBe(league.currentMappingId);

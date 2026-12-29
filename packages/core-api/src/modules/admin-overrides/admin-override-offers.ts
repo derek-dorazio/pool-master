@@ -8,8 +8,9 @@
  */
 
 import type { SlotStartTargetsReads } from '../events/slot-start-targets-reader';
+import type { UpcomingStartsReader } from '../ingestion/upcoming-starts-reader';
 import type { FrozenPlaces } from '../championship/frozen-places';
-import type { AdminOverrideRepository, EventSlotState, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, EventSlotState, StartFindingGameView } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,

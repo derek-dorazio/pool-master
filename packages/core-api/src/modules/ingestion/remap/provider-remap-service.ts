@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, ScopeLocks, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
+import type { ProviderDefinitionMappingCounts, ScopeLocks, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
 import { AdminOverrideFact, AdminOverrideLockScope, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
@@ -9,6 +9,7 @@ import type { ProviderRosterPlayer, ProviderSeasonGame } from '../core/provider-
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { ProviderIdentityMappingService } from '../provider-identity-mapping-service';
 import type { SportLeagueService } from '../../sport-catalog/sport-league-service';
+import type { ProviderRemapRows } from './provider-remap-rows';
 import { remapProviderJob, type RemapProviderJobPayload } from './provider-remap-job-requests';
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 import { isRemapTarget } from './remap-target';
@@ -19,7 +20,7 @@ import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync
 
 export interface ProviderRemapServiceDeps {
   /** The switch, not the re-map, reads the newest re-map's status. */
-  remap: Omit<ProviderRemapRepository, 'findLatestRemap'>;
+  remap: Pick<ProviderRemapRows, 'findMapping' | 'findMappingOfProviderLeague' | 'findSeasonIds' | 'findKickoffOverridesAt' | 'findMissingDataMappings' | 'findGamesToRemap' | 'findEventsUnmappedAt' | 'findPlayersToRemap' | 'writePlayerMappings' | 'findConfirmedSlotGamesToRemap' | 'writeConfirmedSlotGames' | 'writeGameMappings'>;
   sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagueOfProviderNotSeenSince'>;

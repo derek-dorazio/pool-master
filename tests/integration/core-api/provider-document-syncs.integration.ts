@@ -24,7 +24,6 @@ import { linkedProviderEvent } from '../../support/event-edition';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../../support/override-held-deletes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -376,7 +375,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(testEventLeft.scores.map((row) => [row.name, row.score, row.scoreToPar])).toEqual([['Ada Stone', 70, -2], ['Bea Lake', 72, 0]]);
 
     // Its scores loaded, it still counts as no real play: Upcoming starts, ratings, cups and the championship year leave it out.
-    const upcoming = await new PrismaUpcomingStartsReader(getAppPrisma()).findUpcomingStarts({ from: new Date(), to: new Date(Date.now() + 30 * DAY) });
+    const upcoming = await integrationAdapters().upcomingStarts.findUpcomingStarts({ from: new Date(), to: new Date(Date.now() + 30 * DAY) });
     expect(upcoming.map((slot) => slot.seasonSlotId)).not.toContain(documentsTest);
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: documentsTest }, data: { status: SeasonSlotStatus.COMPLETED } });
     await expect(integrationAdapters().ratingFacts.findAsOfSeasonSlotId(fromDocuments.sportLeagueId)).resolves.toBeNull();

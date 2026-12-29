@@ -8,8 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { AutoReleaseCheckOutcome, ContestType, PositionProviderCodeMeaning, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { SportLeagueOverviewListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
-import { asJobUnit, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -32,15 +31,16 @@ beforeEach(() => cleanupTestData());
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 /**
- * The overview's reads with every relation it reads present, however many leagues, events, runs and
- * findings there are; each league's sync provider is its events sync row (#3288), that row's
- * mapping, its provider league and that league's provider, one read each (#3366). The day-only
- * slots near now come first, so the next start passes over one whose day has begun (#3097). The next
- * start reads each precision's earliest slot apart, one read each on the (precision, start) index,
- * so a day-only slot is judged by its local day, not its stored 00:00 UTC (#3537). The leagues
- * whose roster and box score syncs run are one read each (#3478).
+ * The overview's reads, however many leagues, events, runs and findings there are (#3994): the
+ * leagues with their Seasons and sync mappings, the provider leagues those name, the leagues with a
+ * run, the failed syncs, the finding counts, the held drafts, the event counts, the test slots
+ * still to start, and the leagues whose roster and box score syncs run (#3478) are one read each.
+ * The next starts are three: the day-only slots near now come first, so the next start passes over
+ * one whose day has begun (#3097), then each precision's earliest slot, one read each on the
+ * (precision, start) index, so a day-only slot is judged by its local day, not its stored 00:00 UTC
+ * (#3537).
  */
-const STATEMENTS = 18;
+const STATEMENTS = 13;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY_MS);
 
@@ -79,7 +79,7 @@ async function event(sportLeagueId: string, { championshipYear, ...input }: { ch
   return created;
 }
 
-describe('PrismaSportLeagueOverviewReader', () => {
+describe('SportLeagueOverviewReader', () => {
   it('gathers the leagues that have synced, each league\'s failed syncs, held drafts, open findings, the current Season\'s span and next start, in a fixed number of indexed reads', async () => {
     const prisma = getPrisma();
     const tour = await sportLeague('Overview Tour', { synced: true });
@@ -134,7 +134,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
       ],
     });
 
-    const { result: facts, statements } = await recordStatements(() => new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW));
+    const { result: facts, statements } = await recordStatements(() => integrationAdapters().sportLeagueOverviews.readFacts(NOW));
 
     expect(facts.leagues).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: tour.id, sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 5, name: tour.name, syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }),
@@ -161,7 +161,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     // The cancelled event is not the next start.
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: earliest.startDate, precision: StartPrecision.DATE_TIME });
     expectAtMostStatements(statements, STATEMENTS);
-    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'SportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
   });
 
   it('reads a league\'s next start from its slots still to come: one whose posted start passed an hour ago has started and is not next, the later one is (#2977)', async () => {
@@ -170,7 +170,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const next = await event(tour.id, { championshipYear: 2027, startDate: days(8) });
     await event(tour.id, { championshipYear: 2027, startDate: days(-3), status: 'COMPLETED' });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: next.startDate, precision: StartPrecision.DATE_TIME });
   });
@@ -182,7 +182,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     await setEventSlotsStatusByHand(getPrisma(), feedEarly.id, SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
     await event(tour.id, { championshipYear: 2027, startDate: days(8) });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: feedEarly.startDate, precision: StartPrecision.DATE_TIME });
   });
@@ -196,7 +196,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     await dateSyncedSlot(prisma, dayOnlySlot.id, { startsAt: new Date('2027-04-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: days(6) });
     const timed = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T02:00:00Z') });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: timed.startDate, precision: StartPrecision.DATE_TIME });
   });
@@ -209,7 +209,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const dayOnlySlot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: dayOnly.id } }, select: { id: true } });
     await dateSyncedSlot(prisma, dayOnlySlot.id, { startsAt: new Date('2027-04-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: days(6) });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: new Date('2027-04-20T00:00:00Z'), precision: StartPrecision.DATE });
   });
@@ -224,7 +224,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     // New York's 20 April begins at 04:00 UTC.
     const timed = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T04:00:00Z') });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: timed.startDate, precision: StartPrecision.DATE_TIME });
   });
@@ -244,7 +244,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const cancelledTour = await sportLeague('Test Cancelled Tour');
     await testEvent(cancelledTour.id, { startDate: days(5), status: 'CANCELLED' });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.get(upcomingTour.id)).toEqual({ at: upcoming.startDate, precision: StartPrecision.DATE_TIME });
     expect(facts.nextEventStarts.has(cancelledTour.id)).toBe(false);
@@ -256,7 +256,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const played = await event(tour.id, { championshipYear: 2027, startDate: days(-20) });
     await linkUndatedSyncedSlot(getPrisma(), played);
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.nextEventStarts.has(tour.id)).toBe(false);
   });
@@ -272,7 +272,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     for (const sportLeagueId of [runsBoth.id, runsNeither.id]) await copyContestSetups(prisma, { fromSportLeagueName: 'NBA', toSportLeagueId: sportLeagueId });
     await prisma.contestConfigTemplate.updateMany({ where: { sportLeagueId: runsNeither.id, contestType: ContestType.CLUTCH_CARD }, data: { active: false } });
     try {
-      const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+      const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
       expect(facts.leagues.find((league) => league.id === runsBoth.id)).toMatchObject({ syncsRoster: true, readsBoxScores: true });
       expect(facts.leagues.find((league) => league.id === runsNeither.id)).toMatchObject({ syncsRoster: false, readsBoxScores: false });
@@ -286,7 +286,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
   it('reads no league as synced and no failed sync when no run names a sport league', async () => {
     await sportLeague('Quiet Tour');
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
 
     expect(facts.leaguesWithSyncRuns.size).toBe(0);
     expect(facts.failedSyncs).toEqual([]);
@@ -297,7 +297,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const placed = await sportLeague('Order Zed');
     await getPrisma().sportLeague.update({ where: { id: placed.id }, data: { displayOrder: 1 } });
 
-    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    const facts = await integrationAdapters().sportLeagueOverviews.readFacts(NOW);
     // A place among its sport's leagues keeps a league from the cleanup: this test's goes.
     await getPrisma().sportLeague.update({ where: { id: placed.id }, data: { displayOrder: null } });
 

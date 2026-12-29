@@ -9,7 +9,6 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { eventDatesFromSlots, LeaguePhase, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { NextSeasonCreate } from '@poolmaster/shared/db';
-import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { cleanupTestData, eachCallAsWriteRoute, asWriteRoute, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -372,9 +371,9 @@ const NFL_ID = 'f91f2566-1978-4171-a706-ae417c4d601a';
 /** College football: its bowls and conference championships are placed by confirmed games (#2349). */
 const NCAA_FOOTBALL_ID = '37b259d2-b681-4ca5-94d4-894d5e9bcc10';
 
-describe('PrismaSportLeaguePageReader.readSeasons', () => {
+describe('SportLeaguePageReader.readSeasons', () => {
   it('gives each of the NFL\'s Seasons its phases, each with its one competition named by the phase (a competition the migration gave no slots an empty list), and BALLDONTLIE\'s id for it by provider', async () => {
-    const seasons = expectDefinedSeasons(await new PrismaSportLeaguePageReader(getAppPrisma()).readSeasons(NFL_ID));
+    const seasons = expectDefinedSeasons(await integrationAdapters().sportLeaguePages.readSeasons(NFL_ID));
 
     expect(seasons.filter((season) => season.isCurrent)).toHaveLength(1);
     const phases = seasons.flatMap((season) => season.phases);
@@ -392,7 +391,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
     const eventsMappingId = await syncMappingIdOf(prisma, NCAA_FOOTBALL_ID);
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: NCAA_FOOTBALL_ID }, select: { id: true } });
     await selectSyncProvider(prisma, NCAA_FOOTBALL_ID, mapping.id);
-    const seasons = await new PrismaSportLeaguePageReader(getAppPrisma()).readSeasons(NCAA_FOOTBALL_ID)
+    const seasons = await integrationAdapters().sportLeaguePages.readSeasons(NCAA_FOOTBALL_ID)
       .finally(() => selectSyncProvider(prisma, NCAA_FOOTBALL_ID, eventsMappingId));
     const slots = expectDefinedSeasons(seasons).flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)));
 
@@ -471,7 +470,7 @@ describe('PrismaSportLeaguePageReader.readSeasons', () => {
     const { league } = await seasonedLeague();
     await putBackCurrentSeasons(getPrisma(), new Map([[league.id, null]]));
     await getPrisma().sportLeagueSeason.deleteMany({ where: { sportLeagueId: league.id } });
-    const reader = new PrismaSportLeaguePageReader(getAppPrisma());
+    const reader = integrationAdapters().sportLeaguePages;
 
     await expect(reader.readSeasons(league.id)).resolves.toEqual([]);
     await expect(reader.readSeasons(randomUUID())).resolves.toBeNull();
