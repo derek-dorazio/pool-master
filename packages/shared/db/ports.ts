@@ -342,6 +342,9 @@ export interface LeagueFavoriteSportLeagueRepository {
   saveEventEmailSettings(leagueId: string, settings: { favoriteSportLeagueIds: readonly string[]; eventEmailDelivery: EventEmailDelivery }): Promise<void>;
 }
 
+/** What a league is called. */
+export type LeagueName = Pick<League, 'id' | 'leagueCode' | 'name'>;
+
 export interface LeagueRepository {
   /**
    * One league's own row, flat: no relation, no computed field. For a status check (`isActiveLeague`),
@@ -356,6 +359,13 @@ export interface LeagueRepository {
    * Don't use for: one league (`findById`), or the user's leagues (`findByUser`).
    */
   findByIds(ids: readonly string[]): Promise<League[]>;
+  /**
+   * What each league named is called, by its name and its code, in no particular order; an id with
+   * no league is left out. For a list a root admin reads of rows from many leagues.
+   * Called by: `SportEventContestService.listContests`, `SlotResettleService` (the root admins' email).
+   * Don't use for: a league's status, plan or settings (`findByIds`).
+   */
+  findNames(ids: readonly string[]): Promise<LeagueName[]>;
   /**
    * The league holding this league code: create's taken-code check and opening a league by its code
    * (members only).

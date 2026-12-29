@@ -33,11 +33,11 @@ import { LeagueStatus,
   type ContestWithDraw,
   type SettledSurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
-import { PrismaContestEntryPickRepository, PrismaContestEntryRepository, PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryPickRepository, PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { writeEntryTiebreaker } from '../../../packages/core-api/src/adapters/contest-entry-slot-status';
 import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
@@ -91,8 +91,8 @@ async function postgresWorld(): Promise<EntriesWorld> {
     contests,
     entries: asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app))),
     picks: asWriteRouteCalls(new PrismaContestEntryPickRepository(app)),
-    standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(app)),
-    slotStandings: asWriteRouteCalls(new PrismaContestEntrySlotStandingRepository(app)),
+    standings: asWriteRouteCalls(integrationOwners(app).contests.contestEntryStandings),
+    slotStandings: asWriteRouteCalls(integrationOwners(app).contests.contestEntrySlotStandings),
     memberships: asWriteRouteCalls(integrationAdapters(app).leagueMemberships),
     squadMemberships: asWriteRouteCalls(integrationAdapters(app).squadMemberships),
     leagues: asWriteRouteCalls(integrationAdapters(app).leagues),

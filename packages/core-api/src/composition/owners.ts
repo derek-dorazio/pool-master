@@ -10,8 +10,12 @@ import type {
   ChampionshipYearRepository,
   ClosedYearReader,
   ContestDeletes,
+  ContestEntrySlotStandingRepository,
+  ContestEntryStandingRepository,
   ContestExpansionRepository,
   ContestFinishRepository,
+  ContestResettleRepository,
+  ContestSquaresRepository,
   ContestYearReader,
   CrownedCupReader,
   CupContestReader,
@@ -47,12 +51,14 @@ import type {
   RefreshTokenRepository,
   ScopeLocks,
   Owner,
+  SportEventContestReader,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
   SportLeagueRosterRepository,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
+  StandingsEmailPositionRepository,
   UserCredentialsRepository,
   UserRepository,
   WeekPollReader,
@@ -66,8 +72,11 @@ import { PrismaChampionshipSeasonReader } from '../adapters/prisma-championship-
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
+import { PrismaStandingsEmailPositionRepository } from '../adapters/prisma-contest-entry-repository';
+import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
+import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
 import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
 import { PrismaCupContestReader } from '../adapters/prisma-cup-contest-reader';
@@ -101,9 +110,11 @@ import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepository
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
+import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository, type ParticipantWriterDeps } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
+import { PrismaSquaresRepository } from '../adapters/prisma-squares-repository';
 import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
 import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
 import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
@@ -341,16 +352,32 @@ function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, '
   return { contestExpansions, leaguePayments };
 }
 
+/** What the contests owner is handed besides its client. */
+export interface ContestsOwnerDeps {
+  readonly locks: Pick<RowLocks, 'contest' | 'contests'>;
+  /** The job queue owner's write of the jobs that follow a contest's settlement or Re-settle. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+}
+
 /**
  * The contests owner: so far, a league's contests as its championship, history and cups ask about
- * them (#3998), and what a league's or a squad's delete does to them (#3997). Every other contest table's port moves here by its own ticket (#3975).
+ * them (#3998), what a league's or a squad's delete does to them (#3997), and a contest's saved
+ * results, squares and Re-settle with the contests on an event (#3995). A league or a competitor
+ * these name is asked of its owner by id. Every other contest table's port moves here by the rest
+ * of #3995.
  */
-function buildContestsOwner(client: ClientFor<'contests'>, locks: Pick<RowLocks, 'contests'>) {
+function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue }: ContestsOwnerDeps) {
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, locks);
-  return { finalContests, contestYears, cupContestRows, contestDeletes };
+  const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);
+  const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(client, jobQueue);
+  const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(client);
+  const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(client, jobQueue);
+  const squares: ContestSquaresRepository = new PrismaSquaresRepository(client, locks);
+  const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(client);
+  return { finalContests, contestYears, cupContestRows, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests };
 }
 
 /**
@@ -382,7 +409,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
-  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), locks);
+  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient));
   const users = buildUsersOwner(clientFor<'users'>(repositoryClient), locks);
   const auth = buildAuthOwner(clientFor<'auth'>(repositoryClient));

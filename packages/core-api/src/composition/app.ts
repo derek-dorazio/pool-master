@@ -550,7 +550,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
     now: now,
     unitOfWork: jobUnitOfWork,
-    squares: adapters.squares,
+    squares: ports.squares,
     jobs: backgroundJobs,
     jobLock,
     sweeps,
@@ -696,7 +696,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     squadMemberships: ports.squadMemberships,
     leagueMemberships: ports.leagueMemberships,
     users: ports.users,
-    standings: adapters.contestEntryStandings,
+    standings: ports.contestEntryStandings,
     closedYears: ports.leagueChampionshipYears,
     cups: ports.cups,
     contestDeletes: ports.contestDeletes,

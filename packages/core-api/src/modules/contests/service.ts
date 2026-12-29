@@ -278,8 +278,8 @@ export interface ContestServiceDeps {
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A survivor leaderboard's opponents' field rows, for their teams (#1757). */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
-  standings: ContestEntryStandingRepository;
-  slotStandings: ContestEntrySlotStandingRepository;
+  standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions'>;
+  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findByContests' | 'findSettledGameSlots' | 'findSettledPicks' | 'findSettledSeasonTeamPicks' | 'findSettledSurvivorWeeks'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squads: Pick<SquadRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;

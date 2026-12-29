@@ -21,6 +21,7 @@ import type {
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
 import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, ContestEntryStatus, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import { createEntrySlotsAndReturn, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
@@ -352,7 +353,7 @@ async function isContestDrawn(tx: RepositoryTransactionClient, contestId: string
  * (#877, #3122), so recording it leaves the entry, and the update time its receipts read, as it was.
  */
 export class PrismaStandingsEmailPositionRepository implements StandingsEmailPositionRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>) {}
 
   async findByContest(contestId: string): Promise<Map<string, number>> {
     const rows = await this.prisma.contestEntryStandingsEmailPosition.findMany({

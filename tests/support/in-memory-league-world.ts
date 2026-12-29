@@ -238,6 +238,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findById: async (id) => leagues.get(id),
     lockForYearClose: async (id) => leagues.get(id) !== null,
     findByIds: unexercised('LeagueRepository.findByIds'),
+    findNames: unexercised('LeagueRepository.findNames'),
     holdForDelete: unexercised('LeagueRepository.holdForDelete'),
     deleteHeld: unexercised('LeagueRepository.deleteHeld'),
     findAllForCustomers: unexercised('LeagueRepository.findAllForCustomers'),

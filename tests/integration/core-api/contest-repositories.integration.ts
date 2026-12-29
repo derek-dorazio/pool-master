@@ -8,12 +8,9 @@ import {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
   PrismaContestEntryPickRepository,
-  PrismaContestEntrySlotStandingRepository,
   PrismaContestEntryRepository,
-  PrismaContestEntryStandingRepository,
   PrismaContestRepository,
   type PrismaEmailMessageRepository,
-  PrismaStandingsEmailPositionRepository,
   coversEventWhere,
 } from '../../../packages/core-api/src/adapters';
 import { LOCK_LIMIT, recordStatements, statementCounts, statementShape, StatementVerb, statementsOn, expectCountsWithin } from '../statement-log';
@@ -98,8 +95,8 @@ function repos() {
     contests: asWriteRouteCalls(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
     entries: asWriteRouteCalls(new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
     picks: asWriteRouteCalls(new PrismaContestEntryPickRepository(getAppPrisma())),
-    standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(getAppPrisma())),
-    slotStandings: asWriteRouteCalls(new PrismaContestEntrySlotStandingRepository(getAppPrisma())),
+    standings: asWriteRouteCalls(integrationOwners().contests.contestEntryStandings),
+    slotStandings: asWriteRouteCalls(integrationOwners().contests.contestEntrySlotStandings),
   };
 }
 
@@ -2315,7 +2312,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     const leader = await createEntry(contest.id, squads[0].id, 1, 'Leader');
     const unscored = await createEntry(contest.id, squads[1].id, 1, 'Unscored');
     const elsewhere = await createEntry(other.id, squads[0].id, 1, 'Elsewhere');
-    return { contest, other, leader, unscored, elsewhere, positions: asWriteRouteCalls(new PrismaStandingsEmailPositionRepository(getAppPrisma())) };
+    return { contest, other, leader, unscored, elsewhere, positions: asWriteRouteCalls(integrationOwners().contests.standingsEmailPositions) };
   }
 
   it('records each entry\'s place and reads back only the contest\'s placed entries, an entry placed null having none, even when none is placed', async () => {
@@ -2380,7 +2377,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     await positions.record([{ contestEntryId: elsewhere.id, position: 4 }]);
 
     await positions.record([{ contestEntryId: leader.id, position: 1 }]);
-    const { statements } = await recordStatements(() => new PrismaStandingsEmailPositionRepository(getAppPrisma()).record([]));
+    const { statements } = await recordStatements(() => integrationOwners().contests.standingsEmailPositions.record([]));
 
     expect(statements).toEqual([]);
     await expect(positions.findByContest(contest.id)).resolves.toEqual(new Map([[leader.id, 1]]));
@@ -2783,7 +2780,7 @@ describe('ContestEntryStandingRepository', () => {
         createMany: target.contestEntryStanding.createMany.bind(target.contestEntryStanding),
       },
     });
-    const settlement = new PrismaContestEntryStandingRepository(racing);
+    const settlement = integrationOwners(racing).contests.contestEntryStandings;
 
     await asWriteRoute(() => Promise.all([settlement.upsertMany(contest.id, writes), settlement.upsertMany(contest.id, writes)]));
 

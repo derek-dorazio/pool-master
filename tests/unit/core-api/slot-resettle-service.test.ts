@@ -5,7 +5,7 @@
  */
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
-import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
+import type { ContestResettleRepository, LeagueName, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -30,10 +30,10 @@ const LATER = new Date(REQUESTED.getTime() + 60_000);
 const EARLIER = new Date(REQUESTED.getTime() - 60_000);
 
 function candidate(contestId: string, { resettledAt = null }: { resettledAt?: Date | null } = {}): ResettleCandidate {
-  return { contestId, contestName: `Pool ${contestId}`, contestType: ContestType.PICK_EM, leagueId: 'league-1', leagueName: 'Office', championshipYear: 2026, resettledAt };
+  return { contestId, contestName: `Pool ${contestId}`, leagueId: 'league-1', resettledAt };
 }
 
-function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('contest-a')], resettledAt = null, now = REQUESTED, matchStatuses = [], years = OPEN_CHAMPIONSHIP_YEARS }: {
+function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('contest-a')], resettledAt = null, now = REQUESTED, matchStatuses = [], years = OPEN_CHAMPIONSHIP_YEARS, leagues = [{ id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }] }: {
   status?: SeasonSlotStatus;
   candidates?: ResettleCandidate[];
   resettledAt?: Date | null;
@@ -42,6 +42,8 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   matchStatuses?: MatchStatus[];
   /** Whether the slot's championship year takes no change any more (#4017). */
   years?: ChampionshipYearFrozenRead;
+  /** The leagues still there, by what they are called. */
+  leagues?: LeagueName[];
 } = {}) {
   const slot: SlotStatusState = { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
   const jobRows = inMemoryBackgroundJobs();
@@ -64,6 +66,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     sportEvents: { findScoringFamily: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
     notices,
     resettles,
+    leagues: { findNames: async (ids) => leagues.filter((league) => ids.includes(league.id)) },
     queued: jobRows,
     settlement,
     findings,
@@ -155,7 +158,7 @@ describe('a root admin\'s Re-settle of a slot', () => {
     expect(consequence.resettles.contests).toBe(1);
     // The request counts, and the job lists, by the one filter: the slot's COMPLETED squares contests.
     expect(live.resettles.countCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }]]);
-    expect(live.resettles.findCandidates.mock.calls).toEqual([[SLOT, { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }]]);
+    expect(live.resettles.findCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }]]);
   });
 
   it('reaches every contest covering a COMPLETED slot, unnarrowed', async () => {
@@ -165,7 +168,7 @@ describe('a root admin\'s Re-settle of a slot', () => {
     await done.service.resettleSlotContests(slotPayload);
 
     expect(done.resettles.countCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT }), undefined]]);
-    expect(done.resettles.findCandidates.mock.calls).toEqual([[SLOT, undefined]]);
+    expect(done.resettles.findCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), undefined]]);
   });
 
   it('refuses with 409 CHAMPIONSHIP_YEAR_CLOSED once the slot\'s championship year has begun to close, queueing nothing, and previews it as not re-settleable', async () => {
@@ -466,6 +469,14 @@ describe('the close job of a correction\'s Re-settle', () => {
       ],
       requestedAt: REQUESTED,
     });
+  });
+
+  it('leaves out of the root admins\' lines a contest whose league was deleted after the contests were read', async () => {
+    const { service, notices } = setup({ now: LATER, candidates: [candidate('contest-a', { resettledAt: LATER })], leagues: [] });
+
+    await service.closeResettledSlotFindings(correctionClose);
+
+    expect(notices.tellRootAdmins).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'RESETTLED', contests: [] }));
   });
 
   it('tells no one while it waits for a contest', async () => {

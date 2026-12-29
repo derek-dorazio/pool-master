@@ -257,6 +257,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
   return {
     findById: one(),
     findByIds: many(),
+    findNames: many(),
     findByCode: one(),
     findPage: many(),
     findByUser: many(),

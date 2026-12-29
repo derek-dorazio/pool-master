@@ -19,13 +19,9 @@ export { PrismaEmailOptOutRepository } from './prisma-email-opt-out-repository';
 export { PrismaEmailSuppressionRepository } from './prisma-email-suppression-repository';
 export { PrismaPlatformRuntimeConfigRepository } from './prisma-platform-runtime-config-repository';
 export { PrismaProviderSyncRunRepository } from './prisma-provider-sync-run-repository';
-export { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository } from './prisma-contest-entry-repository';
+export { PrismaContestEntryRepository } from './prisma-contest-entry-repository';
 export { PrismaContestEntryPickRepository } from './prisma-contest-entry-pick-repository';
 export { PrismaContestEntryRoundMatchPredictionRepository } from './prisma-contest-entry-round-match-prediction-repository';
-export {
-  PrismaContestEntrySlotStandingRepository,
-  PrismaContestEntryStandingRepository,
-} from './prisma-contest-entry-standing-repository';
 export {
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -44,7 +40,6 @@ export { PrismaFieldGameRepository } from './prisma-field-game-repositories';
 export { PrismaContestEntryPickWriter } from './prisma-contest-entry-pick-writer';
 export { moveEntrySlotStatus, moveEntrySlotStatusOf } from './contest-entry-slot-status';
 export { deleteContestConfigurations } from './contest-configuration-delete';
-export { PrismaSquaresRepository } from './prisma-squares-repository';
 export { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from './prisma-profile-repositories';
 export { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from './prisma-points-profile-repositories';
 export { PrismaPlatformRatingProfileRepository } from './prisma-platform-rating-profile-repository';
