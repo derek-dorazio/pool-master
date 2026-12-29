@@ -174,6 +174,7 @@ describe('Team history › one year', () => {
   it('shows the place alone in an open year, the gap and movement, the medal counts, each cup, and the contests the answer carries', async () => {
     prime();
     getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory({
+      cups: { lockedBy: null, places: [buildSquadCup({}, { movement: 2 })] },
       contests: { areCounted: true, results: [buildContestResult({ squadFinish: { place: 2, tied: false, displayPlace: '2', points: 800 } })] },
     }) }));
 
@@ -184,7 +185,7 @@ describe('Team history › one year', () => {
     expect(screen.getByTestId('team-year-championship')).toHaveTextContent('▲1');
     expect(screen.getByTestId('team-year-tile-played')).toHaveTextContent('2');
     expect(screen.getByText('Yours')).toBeInTheDocument();
-    expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('1st · 160 points');
+    expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('1st · 160 points · ▲2');
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveAttribute('href', `${LEAGUE}/championships/2026/race/cups/cup-1/squads/team-1`);
     expect(screen.getByTestId('team-year-contests-heading')).toHaveTextContent('Contests Casey Crushers played in 2026');
     expect(screen.getByTestId('team-year-contest-contest-1')).toHaveTextContent('2 · 80 pts');
