@@ -474,8 +474,9 @@ export interface CupDefinition {
 export interface Cup {
   id: string;
   leagueId: string;
-  championshipYear: number;
   sportLeagueId: string;
+  /** The Season it adds up, whose championship year is the cup's. */
+  sportLeagueSeasonId: string;
   /** Which of the sport league's cups it is. */
   cupDefinitionId: string;
   status: CupStatus;
@@ -516,7 +517,7 @@ export interface ContestSquadFinish {
   rankedEntryCount: number;
 }
 
-/** A finish as read, with when its contest settled (`Contest.settledAt`), the one completion time. */
+/** A finish with when its contest settled (`Contest.settledAt`), the one completion time, as an open year's standings order it. */
 export interface SettledContestSquadFinish extends ContestSquadFinish {
   settledAt: Date;
 }

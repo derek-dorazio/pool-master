@@ -248,8 +248,9 @@ export interface SportLeagueRepository {
   /**
    * These sport leagues' names, by id (#3981); an unknown id is left out. One statement.
    * Called by: the Activity page, the reminder, standings, contest summary and game picks receipt
-   * emails, the cup and history pages, and the refusal that names a league still in use. An email
-   * headed by an event has its league's name already (`SportEventRepository.findNoticeEvents`).
+   * emails, and the refusal that names a league still in use. An email headed by an event has its
+   * league's name already (`SportEventRepository.findNoticeEvents`), and a championship, cup or
+   * history page reads it with the contest's Season (`ChampionshipSeasonReader.findIdentities`).
    * Don't use for: a league's web address (`findAddresses`) or anything it is set to (`findSettings`).
    */
   findNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;

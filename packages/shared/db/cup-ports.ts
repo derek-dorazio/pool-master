@@ -1,26 +1,18 @@
-import type {
-  ContestStatus,
-  Cup,
-  EventNameFields,
-  CupCountingContest,
-  CupDefinition,
-  CupStanding,
-  ContestType,
-  SeasonScheduleState,
-  SeasonSlotStatus,
-  SquadContestFinish,
-} from '../domain';
+import type { ContestStatus, ContestType, Cup, CupCountingContest, CupDefinition, CupStanding } from '../domain';
 
 /** Which cup: one per league, Season and cup definition (#841, #2036). */
-export type CupKey = Pick<Cup, 'leagueId' | 'championshipYear' | 'sportLeagueId' | 'cupDefinitionId'>;
+export type CupKey = Pick<Cup, 'leagueId' | 'sportLeagueId' | 'sportLeagueSeasonId' | 'cupDefinitionId'>;
 
 /**
  * One of the league's contests in a cup's Season as an open cup's places are worked out from it:
  * what the counting rule (`contestCountsInCup`) reads, since a Season's cups each count only some of
- * its contests, and when it went final.
+ * its contests, and when it went final. `CupContests` answers it.
  */
 export interface CountableCupContest extends CupCountingContest {
   id: string;
+  /** The Season whose cups can count it. */
+  sportLeagueSeasonId: string;
+  name: string;
   status: ContestStatus;
   contestType: ContestType;
   /** When it went COMPLETED; null before. */
@@ -29,73 +21,54 @@ export interface CountableCupContest extends CupCountingContest {
 
 /** One of the league's contests in a cup's Season as the Cups page lists it. */
 export interface OpenCupContest extends CountableCupContest {
-  name: string;
   /** When its first event starts. */
   firstEventStartsAt: Date;
 }
 
-/** One of the league's contests, with the Season whose cups can count it. */
-export interface LeagueCupContest {
+/** A contest with the league whose cups can count it. */
+export interface LeagueCupContest extends CountableCupContest {
   leagueId: string;
-  championshipYear: number;
-  sportLeagueId: string;
-  contest: OpenCupContest;
 }
 
-/**
- * One squad's finish in a settled contest as the cup scores it: the championship's row for it
- * (#863), written once at settlement, so the cup and the championship read the same finish.
- */
-export interface CupContestFinish extends SquadContestFinish {
-  contestId: string;
-}
-
-/**
- * One real Season slot a cup's definition can cover (#2036): what crowning waits on and when a cup
- * is expected to crown. Test slots are left out; no cup waits on them.
- */
-export interface CupSeasonSlot {
-  /** Its slot definition, which a LISTED_SLOTS cup lists. */
-  slotDefinitionId: string;
-  status: SeasonSlotStatus;
-  /** When its last Game ends, else its published window's end; null while neither is known. */
-  endsAt: Date | null;
-  /** The calendar day it is played until ("2026-02-08"), when its end states that day alone; null when it states a time, or nothing. */
-  lastDay: string | null;
-  /** The name of the event that plays it ("Tour Championship"), a week event's by its parts (#2314); null before one is made. */
-  event: EventNameFields | null;
-}
-
-/**
- * A Season as a cup's crowning reads it (#2644): whether its schedule is complete, and its real
- * slots. An all-slots cup crowns only once the schedule is complete and every slot has finished.
- */
-export interface CupSeason {
-  sportLeagueId: string;
-  championshipYear: number;
-  /** Whether its schedule is complete (`SportLeagueSeason.scheduleState`); null while no source has said. */
-  scheduleState: SeasonScheduleState | null;
-  slots: CupSeasonSlot[];
+/** A cup's definition with the Season the cup adds up: what one of a league's cups counts (`contestCountsInCup`). */
+export interface CupCountingRule {
+  sportLeagueSeasonId: string;
+  definition: CupDefinition;
 }
 
 /** `CupRepository.crown`'s answer. */
 export type CupCrownResult = { status: 'crowned'; cup: Cup } | { status: 'notCrowned' } | { status: 'standingsOutOfDate' };
 
 /**
- * The cups a league has, what an open cup's standings are worked out from, and the crowning (#841).
- * A crowned cup's pages read `CrownedCupReader`.
+ * The cups a league has, which contests their definitions count, and the crowning (#841). A cup
+ * names its Season by id, and the contests, finishes and slots an open one is worked out from are
+ * their owners' (`OpenCupReader` joins them). A crowned cup's pages read `CrownedCupReader`.
  */
 export interface CupRepository {
   /** The league's cup for the Season and definition, made when it has none: a cup is never set up by hand. */
   ensure(key: CupKey): Promise<Cup>;
-  /** The cups the sport leagues' Seasons can have, each with its listed slots and contest types. */
-  findDefinitions(sportLeagueIds: readonly string[]): Promise<CupDefinition[]>;
   /**
-   * The sport leagues' Seasons, each with whether its schedule is complete and its real slots with
-   * their status and end (#2644): what a cup's crowning waits on. Every slot of each Season, which
-   * the service narrows to the ones a cup covers. One read; a Season not found is left out.
+   * The cup definitions with these ids, each with its listed slots and contest types: what each of
+   * the open cups a page shows counts, and is called by. One read however many; no ids read nothing.
+   * Returns: each definition's own columns, its slots' ids and its contest types.
+   * Don't use for: the cups a new contest may need (`findDefinitionsOfSeason`).
    */
-  findSeasons(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'championshipYear'>>): Promise<CupSeason[]>;
+  findDefinitions(ids: readonly string[]): Promise<CupDefinition[]>;
+  /**
+   * Every cup a Season can have, each with its listed slots and contest types: which of them a
+   * contest of the Season counts in, to make its cups or to find them.
+   * Returns: as `findDefinitions`.
+   * Don't use for: the definitions of cups already read (`findDefinitions`).
+   */
+  findDefinitionsOfSeason(sportLeagueSeasonId: string): Promise<CupDefinition[]>;
+  /**
+   * What each of the league's cups of these championship years counts, open and crowned: which of
+   * its contests are cup contests (#2035), through `CupContests.findIdsCountedInCups`. No years read
+   * nothing.
+   * Returns: each cup's Season id and its definition; not the cup.
+   * Don't use for: the cups (`findByLeagueSeason`, `findOpenByLeagueYear`).
+   */
+  findCountingRules(leagueId: string, championshipYears: readonly number[]): Promise<CupCountingRule[]>;
   /**
    * The open all-slots cups, of every league, on the Season (#2644): the ones its stated schedule can crown.
    * Don't use for: the cups one slot counts toward (`findOpenCupsCoveringSlot`).
@@ -104,66 +77,59 @@ export interface CupRepository {
   /** How many open all-slots cups, of every league, are on the Season (#2644): one count. */
   countOpenAllSlotsCupsOfSeason(sportLeagueSeasonId: string): Promise<number>;
   /**
+   * How many of the league's cups of one championship year are OPEN (#2036): the crowning job crowns
+   * each once every slot it covers is finished and every contest it counts is final, and the year's
+   * close waits for it. One count.
+   * Don't use for: the cups (`findOpenByLeagueYear`).
+   */
+  countOpenByLeagueYear(leagueId: string, championshipYear: number): Promise<number>;
+  /**
    * The open cups, of every league, on the Season slot's Season whose definition covers its slot definition.
    * Don't use for: the cups a Season's whole schedule can crown (`findOpenAllSlotsCupsOfSeason`).
    */
   findOpenCupsCoveringSlot(seasonSlotId: string): Promise<Cup[]>;
   /**
-   * One contest as a cup reads it, with its league and Season; null when it is gone.
-   * Don't use for: the league's cup contests (`findContestsOfSeasons`).
-   */
-  findLeagueContest(contestId: string): Promise<LeagueCupContest | null>;
-  /**
    * One cup's own row, open or crowned, for an open cup's page and its crowning job.
-   * Don't use for: the league's open cups (`findOpenByLeagueYear`), what a crowned cup's pages show
-   * (`CrownedCupReader`), or the contests a cup counts (`findContestsOfSeasons`).
+   * Don't use for: the league's open cups (`findOpenByLeagueYear`), or what a crowned cup's pages
+   * show (`CrownedCupReader`).
    */
   findById(id: string): Promise<Cup | null>;
   /**
-   * The league's cups of one season, open and crowned, oldest first: which of them a contest counts
-   * in (`CupService.cupsCountingContest`).
+   * The league's cups of one sports league Season, open and crowned, oldest first: which of them a
+   * contest counts in (`CupService.cupsCountingContest`).
    * Don't use for: a page of a season's cups (`findOpenByLeagueYear` and `CrownedCupReader`), or one
    * cup (`findById`).
    */
-  findByLeagueSeason(leagueId: string, championshipYear: number): Promise<Cup[]>;
+  findByLeagueSeason(leagueId: string, sportLeagueSeasonId: string): Promise<Cup[]>;
   /**
-   * The league's open cups of one season, oldest first: the ones whose standings are worked out on read.
-   * Don't use for: its crowned cups (`CrownedCupReader.findCupsOfYear`), or every season
+   * The league's open cups of one championship year, oldest first: the ones whose standings are
+   * worked out on read.
+   * Don't use for: its crowned cups (`CrownedCupReader.findCupsOfYear`), or every year
    * (`findOpenByLeague`).
    */
   findOpenByLeagueYear(leagueId: string, championshipYear: number): Promise<Cup[]>;
   /**
    * The league's open cups of every season, oldest first: the open part of the All years summary and
-   * of a squad's whole history.
+   * of a squad's whole history, and with their Seasons' contests what the year picker offers.
    * Don't use for: one season (`findOpenByLeagueYear`), or its crowned cups (`CrownedCupReader`).
    */
   findOpenByLeague(leagueId: string): Promise<Cup[]>;
   /**
-   * The league's contests of the Seasons named, drafts left out, by first event start: every one,
-   * which the service narrows to those a cup's definition counts. One read however many Seasons.
-   * Don't use for: places without the contests' list (`findCountableContestsOfSeasons`), one
-   * contest (`findLeagueContest`), or a crowned cup's contests (`CrownedCupReader`).
-   */
-  findContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<LeagueCupContest[]>;
-  /**
-   * What decides whether each of the league's contests of the Seasons named counts in a cup and when
-   * it went final, in no order: the same contests `findContestsOfSeasons` lists, so a page of many
-   * cups' places agrees with the Cups page. One read however many Seasons.
-   * Don't use for: the Cups page or a crowning, which name and date each contest (`findContestsOfSeasons`).
-   */
-  findCountableContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<Array<Pick<LeagueCupContest, 'championshipYear' | 'sportLeagueId'> & { contest: CountableCupContest }>>;
-  /** Each squad's settled finish in the contests, from its best entry. */
-  findFinishes(contestIds: readonly string[]): Promise<CupContestFinish[]>;
-  /**
-   * Crowns an OPEN cup: freezes its standings, the points profile they were scored on, and its
-   * own record of the contests it counted with each squad's points in each (#3971), and copies
-   * onto the cup the parts of its name as its Season, sports league and definition read inside
+   * Crowns an OPEN cup: freezes its standings, the points profile they were scored on, its own
+   * record of the contests it counted with each squad's points in each (#3971), and the parts of its
+   * name: the crowning's Season year and sports league, and its definition's as they read inside
    * the transaction, all in one transaction, written once. Cases:
    * - crowned: the cup, crowned
    * - notCrowned: it was already crowned, or it is gone, so two crownings never both write
    * - standingsOutOfDate: a team the standings name is gone (#3592); nothing written
    */
   crown(cupId: string, crowning: CupCrowningRecord): Promise<CupCrownResult>;
+  /**
+   * How many crowned cups' saved standings name the squad (#4017): with the closed years' own count
+   * (`LeagueChampionshipYearRepository.countSavedHistoryOfSquad`), whether a squad's delete is
+   * refused. One count.
+   */
+  countSavedStandingsOfSquad(squadId: string): Promise<number>;
 }
 
 /** One squad's finish and points in a contest a crowned cup counted, as the crowning writes it (#3971). */
@@ -196,6 +162,9 @@ export interface CrownedCupContestRecord {
 export interface CupCrowningRecord {
   crownedAt: Date;
   pointsProfileId: string;
+  /** Its Season's championship year and its sports league's name, which the cup copies as the first parts of its name. */
+  championshipYear: number;
+  sportLeagueName: string;
   standings: readonly CupStanding[];
   contests: readonly CrownedCupContestRecord[];
 }

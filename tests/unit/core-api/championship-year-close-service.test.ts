@@ -1,34 +1,35 @@
 /**
  * The year-end job (#2021, #2666): a league's year closes once nothing in it is unfinished, is
  * stored once with its whole record (#3971: each squad's final place and tallies, every final
- * contest and each squad's finish in it), and never reopens. The repository is an in-memory stand-in for its port; what
+ * contest and each squad's finish in it), and never reopens. Its ports are in-memory stand-ins; what
  * the year state counts is tested against Postgres.
  */
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
-import type { ChampionshipYearState, LeagueChampionshipYearCloseResult, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, YearCloseContest, YearCloseSquad } from '@poolmaster/shared/db';
-import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
-import { BackgroundJobType, ClosedYearFinishOutcome, ContestResultCount, ContestType, pointsOf, SquadStatus, TemplateCoverageMode, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { ContestYearCounts, LeagueChampionshipYearKey, LeagueChampionshipYearRecord, LeagueChampionshipYearRepository, YearCloseContest } from '@poolmaster/shared/db';
+import { ChampionshipYearCloseService, type ChampionshipYearCloseServiceDeps } from '../../../packages/core-api/src/modules/championship/year-close-service';
+import { BackgroundJobType, ClosedYearFinishOutcome, ContestResultCount, ContestType, pointsOf, TemplateCoverageMode, type BackgroundJobRequest, type Squad } from '@poolmaster/shared/domain';
 import { testDomainEvents } from '../../support/domain-events';
-import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
-import { buildLeague } from '../../factories';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
+import { buildLeague, buildSquad } from '../../factories';
 
 const NOW = new Date('2026-02-10T12:00:00.000Z');
 const LATER = new Date('2026-03-01T12:00:00.000Z');
 const NFL_2025: LeagueChampionshipYearKey = { leagueId: 'league-1', championshipYear: 2025 };
 
-const OPEN_STATE: ChampionshipYearState = { contestCount: 2, unfinishedContestCount: 0, uncrownedCupCount: 0 };
+/** What the close asks of a year before it closes it: its contests, and its cups still to crown. */
+type YearState = ContestYearCounts & { uncrownedCupCount: number };
 
-/** The port over a few rows: when each closed year closed and its record, and each year's state. */
-class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository, 'readCalendarInput' | 'readCurrentYearInput'> {
+const OPEN_STATE: YearState = { contestCount: 2, unfinishedContestCount: 0, uncrownedCupCount: 0 };
+
+/** The close's ports over a few rows: when each closed year closed and its record, and each year's state. */
+class InMemoryChampionshipYears implements LeagueChampionshipYearRepository {
   closed = new Map<string, Date>();
-  states = new Map<string, ChampionshipYearState>();
+  states = new Map<string, YearState>();
   records = new Map<string, LeagueChampionshipYearRecord>();
   /** The year's final contests, as `readCloseContests` answers them. */
   contests: YearCloseContest[] = [];
-  /** The league's squads, as `readCloseSquads` answers them. */
-  squads: YearCloseSquad[] = ['Ann', 'Bo', 'Cy'].map((name) => ({ id: name.toLowerCase(), name, status: SquadStatus.ACTIVE }));
-  /** The profile ids the league row holds when the close writes; a record scored on others is refused. */
-  leagueProfileIds = { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id };
+  /** The league's squads. */
+  squads: Squad[] = ['Ann', 'Bo', 'Cy'].map((name) => buildSquad({ id: name.toLowerCase(), name, leagueId: 'league-1' }));
   /** The follow-up jobs each close wrote with it. */
   jobs: BackgroundJobRequest[] = [];
 
@@ -36,7 +37,7 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
     return `${leagueId}:${String(championshipYear)}`;
   }
 
-  setState(key: LeagueChampionshipYearKey, state: Partial<ChampionshipYearState>): void {
+  setState(key: LeagueChampionshipYearKey, state: Partial<YearState>): void {
     this.states.set(this.keyOf(key), { ...OPEN_STATE, ...state });
   }
 
@@ -44,30 +45,34 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
     return this.closed.has(this.keyOf(key));
   }
 
-  async readYearState(key: LeagueChampionshipYearKey): Promise<ChampionshipYearState> {
+  private stateOf(key: LeagueChampionshipYearKey): YearState {
     return this.states.get(this.keyOf(key)) ?? { contestCount: 0, unfinishedContestCount: 0, uncrownedCupCount: 0 };
   }
+
+  /** What the close asks the contests', the cups' and the squads' owners of the year. */
+  readonly yearReads: Pick<ChampionshipYearCloseServiceDeps, 'contestYears' | 'cups' | 'contests' | 'squads'> = {
+    contestYears: {
+      countOfYear: async (key) => {
+        const { contestCount, unfinishedContestCount } = this.stateOf(key);
+        return { contestCount, unfinishedContestCount };
+      },
+    },
+    cups: { countOpenByLeagueYear: async (leagueId, championshipYear) => this.stateOf({ leagueId, championshipYear }).uncrownedCupCount },
+    contests: { readCloseContests: async () => this.contests },
+    squads: { findAllOfLeague: async () => this.squads },
+  };
 
   /** Not asked by a close: the squad delete's question (`squads/service.ts`). */
   async countSavedHistoryOfSquad(): Promise<number> {
     return 0;
   }
 
-  async readCloseContests(): Promise<YearCloseContest[]> {
-    return this.contests;
-  }
-
-  async readCloseSquads(): Promise<YearCloseSquad[]> {
-    return this.squads;
-  }
-
-  async close(key: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<LeagueChampionshipYearCloseResult> {
-    if (record.platformPointsProfileId !== this.leagueProfileIds.platformPointsProfileId || record.platformChampionshipProfileId !== this.leagueProfileIds.platformChampionshipProfileId) return 'profilesChanged';
-    if (this.closed.has(this.keyOf(key))) return 'alreadyClosed';
+  async close(key: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
+    if (this.closed.has(this.keyOf(key))) return false;
     this.jobs.push(...jobs);
     this.records.set(this.keyOf(key), record);
     this.closed.set(this.keyOf(key), closedAt);
-    return 'closed';
+    return true;
   }
 }
 
@@ -75,17 +80,17 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
 const PROFILES = {
   pointsProfiles: { findByIds: async () => [STANDARD_PROFILE] },
   championshipProfiles: { findByIds: async () => [ALL_CONTESTS_PROFILE] },
-  cupContests: { findCupContestIds: async () => new Set<string>() },
+  cupContests: { findIdsCountedInCups: async () => new Set<string>() },
 };
 
 // The year-end job closes the year (#3414).
 function build(now = NOW) {
   const years = new InMemoryChampionshipYears();
-  return { years, service: calledVia(new ChampionshipYearCloseService({ years, leagues: LEAGUES, ...PROFILES, domainEvents: testDomainEvents(), now: () => now }), viaJobHandler) };
+  return { years, service: calledVia(new ChampionshipYearCloseService({ years, ...years.yearReads, leagues: LEAGUES, ...PROFILES, domainEvents: testDomainEvents(), now: () => now }), viaJobHandler) };
 }
 
 /** The league as its row reads: on the default profiles. */
-const LEAGUES = { lockForYearClose: async () => true, findById: async (id: string) => buildLeague({ id, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }) };
+const LEAGUES = { lockForYearClose: async () => true, findById: async (id: string) => buildLeague({ id, cupName: 'Office Cup', platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }) };
 
 /** The Masters tiered contest, final, with Ann's team 1st and Bo's entered but not ranked. */
 const MASTERS: YearCloseContest = {
@@ -126,7 +131,7 @@ describe('ChampionshipYearCloseService (#2021, #2666)', () => {
   it('refuses to close a league whose row names a profile that is gone', async () => {
     const years = new InMemoryChampionshipYears();
     years.setState(NFL_2025, {});
-    const service = calledVia(new ChampionshipYearCloseService({ years, leagues: LEAGUES, ...PROFILES, pointsProfiles: { findByIds: async () => [] }, domainEvents: testDomainEvents(), now: () => NOW }), viaJobHandler);
+    const service = calledVia(new ChampionshipYearCloseService({ years, ...years.yearReads, leagues: LEAGUES, ...PROFILES, pointsProfiles: { findByIds: async () => [] }, domainEvents: testDomainEvents(), now: () => NOW }), viaJobHandler);
 
     await expect(service.closeYear(NFL_2025)).rejects.toThrow(/profile that was not found/);
     expect([...years.closed]).toEqual([]);
@@ -142,6 +147,7 @@ describe('ChampionshipYearCloseService (#2021, #2666)', () => {
     expect(years.records.get('league-1:2025')).toMatchObject({
       platformPointsProfileId: STANDARD_PROFILE.id,
       platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
+      cupName: 'Office Cup',
       contests: [{
         contestId: 'masters-tiered',
         contestName: 'Masters Tiered',
@@ -163,20 +169,34 @@ describe('ChampionshipYearCloseService (#2021, #2666)', () => {
     });
   });
 
-  it('writes nothing and leaves the year open when the league\'s profiles changed between the scoring and the write, so the frozen ids never disagree with the frozen points', async () => {
+  it('holds the league\'s row before it reads the profiles and the name the record freezes, so neither can change between the scoring and the write', async () => {
+    const years = new InMemoryChampionshipYears();
+    years.setState(NFL_2025, {});
+    const asked: string[] = [];
+    const leagues: ChampionshipYearCloseServiceDeps['leagues'] = {
+      lockForYearClose: async () => { asked.push('locked'); return true; },
+      findById: async (id) => { asked.push('read'); return LEAGUES.findById(id); },
+    };
+    const service = calledVia(new ChampionshipYearCloseService({ years, ...years.yearReads, leagues, ...PROFILES, domainEvents: testDomainEvents(), now: () => NOW }), viaJobHandler);
+
+    await expect(service.closeYear(NFL_2025)).resolves.toBe(true);
+    expect(asked).toEqual(['locked', 'read']);
+  });
+
+  it('answers that nothing closed when another run closed the year first', async () => {
     const { years, service } = build();
     years.setState(NFL_2025, {});
-    years.leagueProfileIds = { ...years.leagueProfileIds, platformPointsProfileId: TOP_TEN_PROFILE.id };
+    years.isClosed = async () => false;
+    await service.closeYear(NFL_2025);
 
     await expect(service.closeYear(NFL_2025)).resolves.toBe(false);
-    expect([...years.closed]).toEqual([]);
-    expect(years.jobs).toEqual([]);
+    expect(years.jobs).toHaveLength(1);
   });
 
   it('leaves the year open when its league is gone', async () => {
     const years = new InMemoryChampionshipYears();
     years.setState(NFL_2025, {});
-    const service = calledVia(new ChampionshipYearCloseService({ years, leagues: { lockForYearClose: async () => false, findById: async () => null }, ...PROFILES, domainEvents: testDomainEvents(), now: () => NOW }), viaJobHandler);
+    const service = calledVia(new ChampionshipYearCloseService({ years, ...years.yearReads, leagues: { lockForYearClose: async () => false, findById: async () => null }, ...PROFILES, domainEvents: testDomainEvents(), now: () => NOW }), viaJobHandler);
 
     await expect(service.closeYear(NFL_2025)).resolves.toBe(false);
     expect([...years.closed]).toEqual([]);
@@ -220,7 +240,7 @@ describe('ChampionshipYearCloseService (#2021, #2666)', () => {
     await service.closeYear(NFL_2025);
 
     years.setState(NFL_2025, { unfinishedContestCount: 1 });
-    const later = calledVia(new ChampionshipYearCloseService({ years, leagues: LEAGUES, ...PROFILES, domainEvents: testDomainEvents(), now: () => LATER }), viaJobHandler);
+    const later = calledVia(new ChampionshipYearCloseService({ years, ...years.yearReads, leagues: LEAGUES, ...PROFILES, domainEvents: testDomainEvents(), now: () => LATER }), viaJobHandler);
 
     await expect(later.closeYear(NFL_2025)).resolves.toBe(false);
     expect([...years.closed]).toEqual([['league-1:2025', NOW]]);

@@ -9,24 +9,22 @@
  */
 import { randomUUID } from 'node:crypto';
 import { CupTrophy } from '@poolmaster/shared/domain';
-import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { asWriteRoute,
   cleanupTestData,
   createTestUser,
   ensureSeasonCupDefinition,
   getApp,
-  getAppPrisma,
-  getPrisma,
+    getPrisma,
+  integrationOwners,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { holdTransaction, waitUntilBlockedThrough } from '../contest-lock';
-import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
+import { FIXTURE_TOUR_NAME, fixtureSeasonId, freshEventEdition } from '../../support/event-edition';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { expectDefined } from '../../support/expect-defined';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -34,7 +32,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const cups = () => new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+const cups = () => integrationOwners().cups.cups;
 /** The commissioner's permanent delete of the league, through the real route. */
 const deleteLeague = (leagueId: string, leagueCode: string, headers: Record<string, string>) =>
   getApp().inject({ method: 'DELETE', url: `/api/v1/leagues/${leagueId}`, headers, payload: { leagueCode } });
@@ -55,11 +53,13 @@ async function openCupInInactiveLeague() {
     await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Birdies ${suffix}`, status: 'INACTIVE' } }),
   ];
   const { sportLeagueId } = await freshEventEdition(prisma, { championshipYear: 2026 });
-  await fixtureSeasonId(prisma, sportLeagueId, 2026);
-  const cup = await asWriteRoute(async () => cups().ensure({ leagueId: league.id, championshipYear: 2026, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) }));
+  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeagueId, 2026);
+  const cup = await asWriteRoute(async () => cups().ensure({ leagueId: league.id, sportLeagueId, sportLeagueSeasonId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) }));
   const crowning = {
     crownedAt: new Date('2026-09-30T12:00:00.000Z'),
     pointsProfileId: STANDARD_PROFILE.id,
+    championshipYear: 2026,
+    sportLeagueName: FIXTURE_TOUR_NAME,
     contests: [],
     standings: teams.map((team, index) => ({
       cupId: cup.id, squadId: team.id, position: index + 1, displayPosition: String(index + 1), points: 1000 - index * 200, wins: index === 0 ? 1 : 0, podiums: 1, contestsCounted: 1,

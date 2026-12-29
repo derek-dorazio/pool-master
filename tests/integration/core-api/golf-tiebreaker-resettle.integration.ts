@@ -11,11 +11,11 @@
  */
 import { expect } from '@jest/globals';
 import { ContestEntryStatus, ContestStatus, ContestType, CupStatus, LeaguePlan, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, TiebreakerKind } from '@poolmaster/shared/domain';
-import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { moveEventStart } from '../../support/clock-passes';
+import { FIXTURE_TOUR_NAME } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
@@ -26,15 +26,14 @@ import {
   drainBackgroundJobs,
   ensureSeasonCupDefinition,
   getApp,
-  getAppPrisma,
-  getPrisma,
+    getPrisma,
+  integrationOwners,
   integrationAdminSlotStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
   eachCallAsWriteRoute,
 } from '../helpers';
 import { seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -239,8 +238,8 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     await golf.scoreField([-10, -4, -2, 1]);
     await golf.moveSlot(SeasonSlotStatus.COMPLETED);
     const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: golf.contest.sportLeagueSeasonId }, select: { sportLeagueId: true } });
-    const cup = await eachCallAsWriteRoute(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['ensure']).ensure({
-      leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma),
+    const cup = await eachCallAsWriteRoute(integrationOwners().cups.cups, ['ensure']).ensure({
+      leagueId: golf.contest.leagueId, sportLeagueId, sportLeagueSeasonId: golf.contest.sportLeagueSeasonId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma),
     });
     /** Each team's place in the contest and points in the open cup, from the squad points route, in entry order. */
     const cupPoints = async () => Promise.all(golf.entries.map(async ({ squad, headers }) => {
@@ -275,11 +274,11 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     // The league's Season Cup counted the contest and was crowned on its first settlement.
     const prisma = getPrisma();
     const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: golf.contest.sportLeagueSeasonId }, select: { sportLeagueId: true } });
-    const cups = eachCallAsWriteRoute(new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['ensure']);
-    const cup = await cups.ensure({ leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
+    const cups = eachCallAsWriteRoute(integrationOwners().cups.cups, ['ensure']);
+    const cup = await cups.ensure({ leagueId: golf.contest.leagueId, sportLeagueId, sportLeagueSeasonId: golf.contest.sportLeagueSeasonId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
     const winner = expectDefined(golf.entries[0]).squad.id;
     await cups.crown(cup.id, {
-      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, contests: [],
+      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, championshipYear: golf.contest.championshipYear, sportLeagueName: FIXTURE_TOUR_NAME, contests: [],
       standings: [{ cupId: cup.id, squadId: winner, position: 1, displayPosition: '1', points: 10, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
     });
     const crownedStandings = () => prisma.cupStanding.findMany({ where: { cupId: cup.id }, select: { squadId: true, position: true, points: true } });

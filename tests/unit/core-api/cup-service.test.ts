@@ -4,7 +4,6 @@
  * breakdown holds; which cups a Season's definitions make and count (#2036), and when one is due
  * to crown.
  */
-import type { CupKey } from '@poolmaster/shared/db';
 import {
   ContestStatus,
   CupContestCount,
@@ -23,8 +22,8 @@ import {
 import { buildCupService } from '../../../packages/core-api/src/composition/services';
 import type { OpenYears } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
 import type { CupService } from '../../../packages/core-api/src/modules/cups/service';
-import { InMemoryCups, seasonCupDefinition, type InMemoryCupContest } from '../../support/in-memory-cups';
-import { fakeSportLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
+import { InMemoryCups, seasonCupDefinition, type InMemoryCupContest, type InMemorySeasonKey } from '../../support/in-memory-cups';
+import { fakeSquadRepo } from '../../support/repo-fakes';
 import { ALL_CONTESTS_PROFILE, scoringOn, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { expectDefined } from '../../support/expect-defined';
 
@@ -63,26 +62,27 @@ const EAGLES = squad('eagles', 'Eagles');
 const BIRDIES = squad('birdies', 'Birdies');
 const BOGEYS = squad('bogeys', 'Bogeys');
 
-/** What a CupService reads: the fake's cups, leagues and profiles, the squads, and each live contest's places as they stand. */
 /** One cup as its season's Cups page reads it: the season list, found by id. */
 async function cupViewOf(service: CupService, cups: InMemoryCups, cupId: string) {
   const cup = expectDefined(cups.cups.find((row) => row.id === cupId));
-  return expectDefined((await service.listSeasonCups(cup.leagueId, cup.championshipYear)).find((view) => view.cup.id === cupId));
+  return expectDefined((await service.listSeasonCups(cup.leagueId, expectDefined(cups.seasons.find((season) => season.id === cup.sportLeagueSeasonId)).championshipYear)).find((view) => view.cup.id === cupId));
 }
 
+/** What a CupService reads: the fake's cups and what they ask of other owners, its leagues and profiles, the squads, and each live contest's places as they stand. */
 function serviceDeps(cups: InMemoryCups, squads: Squad[] = [EAGLES, BIRDIES, BOGEYS], live = new Map<string, RankedContestEntry[]>()) {
   return {
     cups,
     crownedCups: cups.crownedCups,
+    cupContests: cups.cupContests,
+    contestFinishes: cups.contestFinishes,
+    championshipSeasons: cups.championshipSeasons,
+    championshipEvents: cups.championshipEvents,
     leagues: cups.leagues,
     pointsProfiles: cups.pointsProfiles,
     liveContests: { livePositionsOfMany: async (contestIds: readonly string[]) => new Map(contestIds.map((contestId) => [contestId, live.get(contestId) ?? []])) },
     squads: fakeSquadRepo({
       findAllOfLeague: jest.fn().mockResolvedValue(squads),
       findById: jest.fn().mockImplementation(async (id: string) => squads.find((candidate) => candidate.id === id) ?? null),
-    }),
-    sportLeagues: fakeSportLeagueRepo({
-      findNames: jest.fn().mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, id === PGA ? 'PGA Tour' : 'NFL']))),
     }),
     now: () => CROWNED_AT,
   };
@@ -100,7 +100,8 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   const deps = serviceDeps(cups, squads, live);
   const service = buildCupService(deps, deps);
   /** The league's Season Cup of the key's Season and sports league, as contest creation makes it. */
-  const ensure = (key: Omit<CupKey, 'cupDefinitionId'>, cupDefinitionId = seasonCupDefinition(key.sportLeagueId).id) => cups.ensure({ ...key, cupDefinitionId });
+  const ensure = ({ leagueId, sportLeagueId, championshipYear }: InMemorySeasonKey & { leagueId: string }, cupDefinitionId = seasonCupDefinition(sportLeagueId).id) =>
+    cups.ensure({ leagueId, sportLeagueId, sportLeagueSeasonId: cups.season(sportLeagueId, championshipYear).id, cupDefinitionId });
   /** Crowns the cup as the crowning job does once it is due, and reads it back. */
   const crown = async (cupId: string) => {
     const cup = cups.cups.find((row) => row.id === cupId);
@@ -424,7 +425,7 @@ describe('CupService (#841)', () => {
 
   /** What a history page reads of the league's open years, on the finishes the cups' contests settled with. */
   async function openYearsOf(cups: InMemoryCups): Promise<OpenYears> {
-    const finishes = await cups.findFinishes(cups.contests.map((row) => row.id));
+    const finishes = await cups.contestFinishes.findOfContests(cups.contests.map((row) => row.id));
     return {
       leagueId: LEAGUE,
       cupName: 'Pool Cup',
@@ -719,7 +720,7 @@ describe('CupService (#841)', () => {
 
       cups.addLeague(LEAGUE, TOP_TEN_PROFILE);
       cups.contests.splice(0, cups.contests.length, ...cups.contests.filter((row) => row.id !== 'open').map((row) => ({ ...row, name: 'Renamed' })));
-      cups.finishes.splice(0, cups.finishes.length, { contestId: 'masters', squadId: 'bogeys', place: 1, tiedCount: 1, rankedEntryCount: 1 });
+      cups.finishes.splice(0, cups.finishes.length, { leagueId: LEAGUE, championshipYear: 2026, contestId: 'masters', squadId: 'bogeys', place: 1, tiedCount: 1, rankedEntryCount: 1 });
       cups.definitions.splice(0, cups.definitions.length, { ...PGA_SEASON_CUP, nameKind: CupName.MAJORS });
       contest('late', [['bogeys', 1]], { completedAt: new Date('2026-10-05T20:00:00.000Z') });
 
