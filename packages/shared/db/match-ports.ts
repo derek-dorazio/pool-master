@@ -516,8 +516,8 @@ export interface SportEventRoundMatchRepository {
   findResultsByGameIds(gameIds: readonly string[]): Promise<GameResult[]>;
   /**
    * One match with every Game of it and their results (#4052), or null when there is no such match.
-   * For the one match an edit changed, as its answer shows it, and for a series counted again after
-   * one of its Games' scores was corrected, which reads the other Games.
+   * For a series counted again after one of its Games' scores was corrected, which reads the other
+   * Games.
    *
    * Don't use for: one Game (use `findResultsByGameIds`); a match found by walking an event; several
    * matches, one call after another (use `findResultsInRound`, or `findResultsBySportEvent`).
@@ -543,9 +543,8 @@ export interface SportEventRoundMatchRepository {
    * every Game with both sides' scores, shoot-out and period scores. One event only: no read
    * answers several events' scores, and a caller that needs kickoffs, locks or statuses asks for
    * the schedule. A golf round's or a race's FIELD match is no part of them: it is read as its
-   * side results (#2008). Called by the result writers (a score write, the bracket's advance), by the
-   * leaderboard and settlement of a contest scoring teams by the games they win (#3985), and,
-   * from #3964's game results reader, by standings, settlement and the event results route.
+   * side results (#2008). Called by the result writers (a score write, the bracket's advance), and by
+   * the leaderboard and settlement of a contest scoring teams by the games they win (#3985). No route answers it.
    *
    * Don't use for: a Game's lock (use `findGameLocks`), or any question that reads no score: who
    * is seated (`findSeatedFieldRowIds`), how many games (`countBySportEvents`), named slots'

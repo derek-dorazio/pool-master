@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
+import type { SportEventScheduleResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
@@ -125,7 +125,7 @@ test('act 1: the root admin finds two loaded Premier League matchweeks released 
     const week1 = await loadedEvent(api, headers, WEEKS[0]);
     if (week1.weekNumber === null) throw new Error('the first matchweek has no week number');
     journey.week1Number = week1.weekNumber;
-    const { matches } = await (await expectOk(api.get(`/api/v1/events/${week1.id}/bracket`, { headers }), 'read week 1\'s games')).json() as SportEventBracketResponse;
+    const { matches } = await (await expectOk(api.get(`/api/v1/events/${week1.id}/schedule`, { headers }), 'read week 1\'s games')).json() as SportEventScheduleResponse;
     // Every game the set's field states for the week is one to pick.
     expect(matches).toHaveLength((loadedFieldOf(WEEKS[0]).games ?? []).length);
     journey.week1Picks = matches.map((match) => {

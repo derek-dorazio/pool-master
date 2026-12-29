@@ -1618,6 +1618,7 @@ describe('ContestService', () => {
           ]),
         }),
         eventField: fieldReads(leaderboardField, leaderboardPlayers),
+        tiers: tierReads({ countTiersOfSet: async (_sportEventId, { setKind }) => (setKind === TierSetKind.PLAYER ? 2 : 5) }),
         compositeTotals: { findCompositeTotals },
       });
 
@@ -2526,6 +2527,27 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     expect(field).not.toHaveBeenCalled();
     expect(findByEntriesAndEvents.mock.calls.flatMap(([, sportEventIds]) => sportEventIds)).toEqual([]);
     expect(countTiersOfSet).toHaveBeenCalledWith('event-1', expect.objectContaining({ setKind: TierSetKind.FIELD }));
+  });
+
+  it('says how many picks a full entry holds while the event is played from the set its contest picks from, not from the tiers the event\'s own set places its field in (#4176)', async () => {
+    const countTiersOfSet = mockFn<ContestServiceDeps['tiers']['countTiersOfSet']>(async () => 3);
+    const inTier = (id: string, sportEventSlotTierId: string) => ({ ...buildGolfFieldView({ id, participantName: id, eventScoreToPar: -4, eventStrokes: 140, status: 'ACTIVE' }), valuation: { sportEventSlotTierId } });
+    const liveBoard = (rules: NonNullable<ContestConfiguration['rules']>) => buildService({
+      contests: contestRepoFor({ status: ContestStatus.ACTIVE, contestType: rules.contestType, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status: SeasonSlotStatus.IN_PROGRESS }] }),
+      memberships: member(),
+      configurations: configuration({ rules }),
+      entries: createMockEntryRepo({ findByContestWithSquad: jest.fn().mockResolvedValue([{ ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1' }]) }),
+      eventField: fieldReads(jest.fn().mockResolvedValue([inTier('sep-1', 'event-tier-1'), inTier('sep-2', 'event-tier-2')])),
+      tiers: tierReads({ countTiersOfSet }),
+    }).getLeaderboard('contest-1', 'user-1');
+
+    const { board } = await liveBoard({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 });
+
+    expect(board.countingRule.pickCount).toBe(6);
+    expect(countTiersOfSet).toHaveBeenCalledTimes(1);
+    // A budget entry's size is its rules' own: no tier is counted for it.
+    expect((await liveBoard({ contestType: ContestType.BUDGET_PICK, rosterSize: 5, countedScores: 4 })).board.countingRule.pickCount).toBe(5);
+    expect(countTiersOfSet).toHaveBeenCalledTimes(1);
   });
 
   describe('a contest of several events', () => {

@@ -32,7 +32,7 @@ const listCurrentContestsMock = vi.fn();
 const listCupsMock = vi.fn();
 const getCurrentChampionshipYearMock = vi.fn();
 const listRecentlyFinalContestsMock = vi.fn();
-const getEventBracketMock = vi.fn();
+const getEventScheduleMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
 const refreshTokenMock = vi.fn();
 const getPickEmLeaderboardMock = vi.fn();
@@ -49,7 +49,7 @@ bindApiMocks({
   listCups: listCupsMock,
   getCurrentChampionshipYear: getCurrentChampionshipYearMock,
   listRecentlyFinalContests: listRecentlyFinalContestsMock,
-  getEventBracket: getEventBracketMock,
+  getEventSchedule: getEventScheduleMock,
   getLeagueSquad: getLeagueSquadMock,
   refreshToken: refreshTokenMock,
   getPickEmLeaderboard: getPickEmLeaderboardMock,
@@ -231,7 +231,7 @@ afterEach(() => {
   for (const mock of [
     getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock,
     listMyContestEntriesMock, listCurrentContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
-    listRecentlyFinalContestsMock, getEventBracketMock, getCurrentChampionshipYearMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
+    listRecentlyFinalContestsMock, getEventScheduleMock, getCurrentChampionshipYearMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
   ]) {
     mock.mockReset();
   }
@@ -585,7 +585,7 @@ describe('League Home', () => {
     expect(getContestLeaderboardMock).toHaveBeenCalledTimes(2);
     // One read of the recent finals, whatever years they count in; no games read.
     expect(listRecentlyFinalContestsMock).toHaveBeenCalledTimes(1);
-    expect(getEventBracketMock).not.toHaveBeenCalled();
+    expect(getEventScheduleMock).not.toHaveBeenCalled();
   });
 
   it('lists the recent finals the API answers in More contests, in its order, each with the team\'s finish, keeping no window of its own', async () => {

@@ -222,7 +222,7 @@ function fakes() {
       enter: fn({ place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' }),
     },
     bracket: {
-      listBracket: fn([]),
+      listSchedule: fn([]),
       loadBracket: fn({ kept: [] }),
       updateMatch: fn(undefined),
       setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
@@ -298,8 +298,8 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     const event = await callHandler(handlers.getEvent, stubRequest({ params, authUser: member }));
     await callHandler(handlers.getEvent, stubRequest({ params, authUser: admin }));
-    const bracket = await callHandler(handlers.getEventBracket, stubRequest({ params }));
-    await callHandler(handlers.getEventBracket, stubRequest({ params, authUser: admin }));
+    const bracket = await callHandler(handlers.getEventSchedule, stubRequest({ params }));
+    await callHandler(handlers.getEventSchedule, stubRequest({ params, authUser: admin }));
 
     expect(event.body).toMatchObject({ event: { id: EVENT_ID } });
     expect(services.sportEvents.requireReleasedSummary.mock.calls).toEqual([[EVENT_ID]]);

@@ -1,3 +1,4 @@
+import { gameOneScores } from '../support/game-results';
 import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
@@ -7,7 +8,7 @@ import {
   generateInviteLink,
   getContest,
   getEvent,
-  getEventBracket,
+  getEventSchedule,
   listContestConfigTemplates,
   listEventParticipants,
   openContest,
@@ -88,21 +89,24 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
       expect(field).toHaveLength(128);
       expect(field.filter((row) => row.seedNumber !== null)).toHaveLength(seeded);
 
-      const bracket = expectDefined((await getEventBracket({ client: a, path: { eventId } })).data).matches.map(withHomeAwayRead);
+      const bracket = expectDefined((await getEventSchedule({ client: a, path: { eventId } })).data).matches.map(withHomeAwayRead);
       expect(bracket).toHaveLength(127);
       // 64 first-round matches, halving each round to the final.
       expect([1, 2, 3, 4, 5, 6, 7].map((round) => bracket.filter((match) => match.roundNumber === round).length)).toEqual([64, 32, 16, 8, 4, 2, 1]);
       expect(bracket.every((match) => match.status === MatchStatus.COMPLETED)).toBe(true);
       const final = expectDefined(bracket.find((match) => match.roundNumber === 7));
       const nameOf = (rowId: string | null) => expectDefined(field.find((row) => row.id === rowId)).participant.name;
+      const sets = await gameOneScores(a, final);
       const [winnerRow, loserRow, winnerSets, loserSets] = final.winnerSide === 'HOME'
-        ? [final.homeSportEventParticipantId, final.awaySportEventParticipantId, final.homeScore, final.awayScore]
-        : [final.awaySportEventParticipantId, final.homeSportEventParticipantId, final.awayScore, final.homeScore];
+        ? [final.homeSportEventParticipantId, final.awaySportEventParticipantId, sets.homeScore, sets.awayScore]
+        : [final.awaySportEventParticipantId, final.homeSportEventParticipantId, sets.awayScore, sets.homeScore];
       expect([nameOf(winnerRow), nameOf(loserRow), winnerSets, loserSets]).toEqual([champion, runnerUp, ...finalScore]);
 
       if (tour === 'atp') {
         // A men's match is best of five, so a winner short of three sets is one whose opponent retired.
-        const shortWins = bracket.filter((match) => Math.max(match.homeScore ?? 0, match.awayScore ?? 0) < 3)
+        const scored: (typeof bracket[number] & Awaited<ReturnType<typeof gameOneScores>>)[] = [];
+        for (const match of bracket) scored.push({ ...match, ...(await gameOneScores(a, match)) });
+        const shortWins = scored.filter((match) => Math.max(match.homeScore ?? 0, match.awayScore ?? 0) < 3)
           .map((match) => [match.roundNumber, nameOf(match.winnerSide === 'HOME' ? match.homeSportEventParticipantId : match.awaySportEventParticipantId), match.homeScore, match.awayScore]);
         expect(shortWins).toEqual([[1, 'Dane Sweeny', 2, 0], [5, 'Karen Khachanov', 2, 0]]);
       }

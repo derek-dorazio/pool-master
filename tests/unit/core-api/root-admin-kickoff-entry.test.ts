@@ -10,7 +10,7 @@ import type { SportEventBracketService } from '../../../packages/core-api/src/mo
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
-import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
+import { gameReadersOver, inMemoryMatchReads, scheduleOf } from '../../support/in-memory-match-reads';
 import { expectDefined } from '../../support/expect-defined';
 import { standingOverrideOn } from '../../support/standing-overrides';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -87,7 +87,7 @@ describe('RootAdminKickoffEntry', () => {
   it('writes Game 1\'s kickoff on its match as a time of day and opens a FILL override on the Game with the admin, the moment and the note', async () => {
     const { kickoffEntry, match, updateMatch, applySync, opened, closed, gameOneId } = entry();
 
-    await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toBe(match);
+    await expect(kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN)).resolves.toEqual(scheduleOf(match));
 
     expect(updateMatch).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: KICKOFF, precision: StartPrecision.DATE_TIME }, source: ADMIN } });
     expect(applySync).not.toHaveBeenCalled();

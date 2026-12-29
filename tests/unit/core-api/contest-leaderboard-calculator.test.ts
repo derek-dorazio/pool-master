@@ -10,7 +10,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   settledContestEntryStandings,
-  tiersInPlay,
   applySettledContestTotals,
   oneSlotPlaces,
   rankContestTotals,
@@ -319,13 +318,6 @@ describe('a full entry\'s pick count, the M of "best N of M"', () => {
   it('is unknown for a contest with no lineup rules', () => {
     expect(resolveLineupSize(null, 0)).toBeNull();
     expect(resolveLineupSize({ contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }, 0)).toBeNull();
-  });
-
-  it('counts the tiers in play as those the field is placed in, an unplaced row in none', () => {
-    const placedIn = (sportEventSlotTierId: string | null) => ({ valuation: sportEventSlotTierId === null ? null : { sportEventSlotTierId } }) as Parameters<typeof tiersInPlay>[0][number];
-
-    expect(tiersInPlay(['t1', 't1', 't2', 't3', null].map(placedIn))).toBe(3);
-    expect(tiersInPlay([null, null].map(placedIn))).toBe(0);
   });
 });
 

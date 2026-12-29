@@ -11,7 +11,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, ContestStatus, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, ContestStatus, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
@@ -20,7 +20,6 @@ import type { MatchResultService } from '../scoring-families/head-to-head/match-
 import { SportEventError } from './errors';
 import { handFactSourceOf } from './admin-entry-source';
 import type { EventGamesReads } from './event-games-reader';
-import type { GameResultsReads } from './game-results-reader';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
@@ -30,10 +29,8 @@ const UNENDED_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, Conte
 export interface GameStatusEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
   results: Pick<MatchResultService, 'enterGameStatus'>;
-  /** The Game as it stands before the entry: what its status was. */
-  eventGames: Pick<EventGamesReads, 'scheduledGames'>;
-  /** The match the entry changed, which it answers. */
-  gameResults: Pick<GameResultsReads, 'matchResults'>;
+  /** The Game as it stands before the entry, which says what its status was, and the match the entry changed, which it answers. */
+  eventGames: Pick<EventGamesReads, 'scheduledGames' | 'matchSchedule'>;
   /** The standing picks a cancelled game reaches, and the squares contests on it the cancellation ends. */
   contests: Pick<ContestRepository, 'countCancellationReach'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
@@ -56,7 +53,7 @@ export class GameStatusEntry {
    * ADMIN_OVERRIDE_REMOVE_TO_RESTORE for the status a standing correction's removal writes. Returns
    * the match the entry changed, and what the cancellation reached, counted before the write.
    */
-  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ match: SportEventRoundMatchResults; entry: GameCancelledEntryConsequence }> {
+  async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ match: SportEventRoundMatchSchedule; entry: GameCancelledEntryConsequence }> {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
       throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
     }
@@ -84,7 +81,7 @@ export class GameStatusEntry {
     await this.deps.results.enterGameStatus(sportEventId, gameId, status);
     const override = await this.deps.entries.record(lock, subject, decision, source, this.deps.now());
     this.deps.logger?.info({ sportEventId, gameId, status, adminOverrideId: override.id }, 'A root admin entered a Game\'s status; the feed leaves it to the admin');
-    return { match: await this.deps.gameResults.matchResults(match.id), entry };
+    return { match: await this.deps.eventGames.matchSchedule(match.id), entry };
   }
 
   /** The Game named, read under its event's lock, with its match (404 BRACKET_MATCH_NOT_FOUND for one that is not the event's). */

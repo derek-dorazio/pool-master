@@ -1,3 +1,4 @@
+import { gameOneScores } from '../support/game-results';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
@@ -6,7 +7,7 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
-  getEventBracket,
+  getEventSchedule,
   getGamePicks,
   getPickEmLeaderboard,
   getSurvivorLeaderboard,
@@ -20,7 +21,7 @@ import {
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
   type GamePicksResponse,
   type SportEventRoundMatchDto,
 } from '@poolmaster/shared/dto';
@@ -82,7 +83,7 @@ type Game = SportEventRoundMatchDto & HomeAwayRead;
 
 /** The event's games, each read in home and away beside its sides. */
 async function gamesOf(eventId: string): Promise<Game[]> {
-  return expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: admin.client, path: { eventId } })).data).matches.map(withHomeAwayRead);
+  return expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: admin.client, path: { eventId } })).data).matches.map(withHomeAwayRead);
 }
 
 /** The event's field, as a lookup of each row's team name. */
@@ -205,7 +206,8 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
     const week = await contestWeek(NFL_WEEK_1, tag);
     const { played, nameOf } = week;
     const last = expectDefined(played.games.at(-1));
-    const lastTotal = expectDefined(last.homeScore) + expectDefined(last.awayScore);
+    const lastScores = await gameOneScores(admin.client, last);
+    const lastTotal = expectDefined(lastScores.homeScore) + expectDefined(lastScores.awayScore);
     const homeWins = played.games.filter((game) => game.winnerSide === MatchSide.HOME).length;
 
     const contest = await openWeekContest(week, tag, ContestType.PICK_EM);

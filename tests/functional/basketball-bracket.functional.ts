@@ -1,13 +1,13 @@
 import { deleteTestSportLeagues } from '../support/test-slots';
 import {
-  getEventBracket,
+  getEventSchedule,
   getEvent,
   releaseEvent,
   removeEventParticipant,
 } from '@poolmaster/contract/sdk';
 import { HomeAway, isAtPlace, MatchSideOutcome, MatchStatus, type MatchPlace } from '@poolmaster/shared/domain';
 import {
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
 } from '@poolmaster/shared/dto';
 import {
   awaitEventJobsStopped,
@@ -105,7 +105,7 @@ describe('SDK Functional: Basketball bracket', () => {
     const rowOf = (name: keyof typeof SEED) => row(SEED[name]);
 
     // --- The bracket reads back round by round --------------------------------------------------
-    const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const bracket = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     expect(bracket.map((match) => [match.matchNumber, match.roundNumber, match.status])).toEqual([
       [1, 1, MatchStatus.SCHEDULED], [2, 1, MatchStatus.SCHEDULED], [1, 2, MatchStatus.SCHEDULED],
     ]);
@@ -114,7 +114,7 @@ describe('SDK Functional: Basketball bracket', () => {
     expect(bracket.filter((match) => match.advancesTo?.matchId === final.id).map((match) => match.advancesTo?.sideNumber ?? 0).sort((left, right) => left - right))
       .toEqual([1, 2]);
     expect(final.sides.map((side) => [side.sideNumber, side.sportEventParticipantId, side.outcome])).toEqual([[1, null, MatchSideOutcome.PENDING], [2, null, MatchSideOutcome.PENDING]]);
-    expect(final.games.map((game) => [game.gameNumber, game.isFinal, game.sideResults.map((result) => result.homeAway)])).toEqual([[1, false, [HomeAway.NONE, HomeAway.NONE]]]);
+    expect(final.games.map((game) => [game.gameNumber, game.isFinal, game.sides.map((side) => side.homeAway)])).toEqual([[1, false, [HomeAway.NONE, HomeAway.NONE]]]);
 
     const release = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect(release.error).toBeUndefined();
@@ -129,7 +129,7 @@ describe('SDK Functional: Basketball bracket', () => {
     // The feed restates Duke and Texas's game as started just now: the released game takes the time.
     const before = expectDefined(bracket.find((match) => isAtPlace(match, at(1, 1)))).scheduledDate;
     await kickOff([at(1, 1)]);
-    const moved = expectDefined(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches.find((match) => isAtPlace(match, at(1, 1))));
+    const moved = expectDefined(expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches.find((match) => isAtPlace(match, at(1, 1))));
     expect(moved.scheduledDate).not.toBe(before);
     expect(Date.parse(expectDefined(moved.scheduledDate))).toBeLessThanOrEqual(Date.now());
   });

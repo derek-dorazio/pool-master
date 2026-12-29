@@ -38,7 +38,8 @@ import type {
   EnterGameStatusResponse,
   SaveGameSideLineRequest,
   SaveGameSideLineResponse,
-  SportEventBracketResponse,
+  GameResultResponse,
+  SportEventScheduleResponse,
   SportEventRoundMatchResponse,
   SportEventRoundMatchupsResponse,
   SquaresGameChoicesResponse,
@@ -48,6 +49,7 @@ import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffR
 import { ProviderSyncKind, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapSportEventRoundMatchToDto,
+  toGameResultDto,
   mapBracketTeamsToResponse,
   mapFieldTeamsToResponse,
   mapSportEventParticipantToDto,
@@ -383,14 +385,21 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: toSettledResultEntryDto(entry) };
     },
 
-    getEventBracket: async (request: FastifyRequest<EventParams>): Promise<SportEventBracketResponse> => {
-      // As in getEvent: a draft's bracket is a 404 to anyone but a root admin.
+    getEventSchedule: async (request: FastifyRequest<EventParams>): Promise<SportEventScheduleResponse> => {
+      // As in getEvent: a draft's games are a 404 to anyone but a root admin.
       await requireVisibleEvent(request);
-      return { matches: (await bracket.listBracket(request.params.eventId)).map(mapSportEventRoundMatchToDto) };
+      return { matches: (await bracket.listSchedule(request.params.eventId)).map(mapSportEventRoundMatchToDto) };
+    },
+
+    getGameResult: async (request: FastifyRequest<{ Params: { eventId: string; gameId: string } }>): Promise<GameResultResponse> => {
+      // As in getEventSchedule: a draft's games are a 404 to anyone but a root admin.
+      await requireVisibleEvent(request);
+      const { eventId, gameId } = request.params;
+      return { result: toGameResultDto(await bracket.getGameResult(eventId, gameId)) };
     },
 
     listEventSquaresGames: async (request: FastifyRequest<EventParams>): Promise<SquaresGameChoicesResponse> => {
-      // As in getEventBracket: a draft's games are a 404 to anyone but a root admin.
+      // As in getEventSchedule: a draft's games are a 404 to anyone but a root admin.
       await requireVisibleEvent(request);
       return toSquaresGameChoicesResponse(await bracket.listSquaresGameChoices(request.params.eventId));
     },

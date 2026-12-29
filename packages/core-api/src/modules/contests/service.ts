@@ -159,7 +159,6 @@ import {
   resolveContestCountingRule,
   hasUpsetBonus,
   resolveLineupSize,
-  tiersInPlay,
   resolveContestScoringDefinition,
   type ContestEntryEventScore,
   type ContestScoringResolutionFailure,
@@ -1330,7 +1329,7 @@ export class ContestService {
       scoringFamily: shownEvent.scoringFamily,
       scoringDefinitionId,
       // #1740 — M of "best N of M": the picks a full entry holds, said once in the header.
-      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.rules, live ? tiersInPlay(shown.field) : await this.savedTierCount(contest, shownEvent.id)) },
+      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.rules, await this.pickedTierCount(contest, shownEvent.id)) },
       // #1748 — whether the board has an Upset column, which members cannot read from the settings.
       upsetBonus: hasUpsetBonus(scoring.scoring),
       unplayedRoundToPar: unplayedRoundToParOf(scoring.scoring),
@@ -1343,8 +1342,8 @@ export class ContestService {
     return { leaderboard, live, validUntil: nextReveal };
   }
 
-  /** How many tiers the set the contest picked an event's lineups from has (#4159), asked without its field; 0 for a contest that picks by no tier. */
-  private async savedTierCount(contest: ContestWithDraw, sportEventId: string): Promise<number> {
+  /** How many tiers the set the contest picks an event's lineups from has (#4159, #4176), live or settled, asked without its field; 0 for a contest that picks by no tier. */
+  private async pickedTierCount(contest: ContestWithDraw, sportEventId: string): Promise<number> {
     return picksByTier(contest.contestType)
       ? this.deps.tiers.countTiersOfSet(sportEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
       : 0;

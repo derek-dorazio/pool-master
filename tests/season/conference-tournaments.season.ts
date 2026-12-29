@@ -10,7 +10,7 @@
  * (at home, 75 to 60). See `season.season.ts` for what the suite proves and `README.md` for how a
  * run is built.
  */
-import { getEventBracket, getSeasonSlotBracketSeats, listEventParticipants, listSportLeagueSeasons, setSeasonSlotBracketSeats, setSeasonSlotWindow } from '@poolmaster/contract/sdk';
+import { getEventSchedule, getSeasonSlotBracketSeats, listEventParticipants, listSportLeagueSeasons, setSeasonSlotBracketSeats, setSeasonSlotWindow } from '@poolmaster/contract/sdk';
 import { must } from './harness';
 import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type SeasonSlot, type SyncedLeague } from './journey';
 import { REFERENCE_OPENERS } from './ncaa-tournament';
@@ -180,7 +180,7 @@ test('two conference tournaments, one opening with a linked play-in, the other w
   expect([active.vendor.unscripted, active.vendor.violations, active.vendor.failures]).toEqual([[], [], []]);
   for (const play of plays) {
     // Every game the vendor sent for the tournament is a final match of its bracket.
-    const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId: play.eventId ?? '' } }), `Read ${play.code}'s bracket`);
+    const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId: play.eventId ?? '' } }), `Read ${play.code}'s bracket`);
     expect([matches.length, matches.every((match) => match.isFinal)]).toEqual([play.games.length, true]);
   }
   const allSlots = new Set(plays.flatMap((play) => play.rounds.map((slot) => slot.id)));
@@ -236,7 +236,7 @@ async function openingPairs(active: SeasonRun, opening: SeasonSlot, teamOfSeed: 
 
 /** The next round: each match of the bracket still to play whose two sides are known and which has no game among the tournament's `played` yet, the better seed first. */
 async function nextRound(active: SeasonRun, world: NcaaTournamentWorld, eventId: string, seedOf: ReadonlyMap<number, number>, played: readonly NcaaGameRow[]): Promise<Array<[NcaaTeam, NcaaTeam]>> {
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId } }), 'Read the bracket');
   const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
   const teamOf = (fieldRowId: string | null) => {
     const name = participants.find((each) => each.id === fieldRowId)?.participant.name;

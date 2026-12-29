@@ -18,7 +18,7 @@ const {
   listLeaguePlansMock,
   getContestMock,
   getEventMock,
-  getEventBracketMock,
+  getEventScheduleMock,
   getGamePicksMock,
   withdrawContestEntryMock,
   getContestEntryMock,
@@ -48,7 +48,7 @@ const {
     listLeaguePlansMock: vi.fn(),
     getContestMock: vi.fn(),
     getEventMock: vi.fn(),
-    getEventBracketMock: vi.fn(),
+    getEventScheduleMock: vi.fn(),
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
     getSquaresBoardMock: vi.fn(),
@@ -71,7 +71,7 @@ bindApiMocks({
   getContestEntry: getContestEntryMock,
   getEvent: getEventMock,
   // #1751 — the viewer's pick'em entry opens to the week's games and its picks on them.
-  getEventBracket: getEventBracketMock,
+  getEventSchedule: getEventScheduleMock,
   getGamePicks: getGamePicksMock,
   // #202 — the contest board reads the league BY ID for the viewer's own squad membership. It
   // used to list every squad in the league and scan each one's members for the signed-in user.
@@ -360,7 +360,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     withdrawContestEntryMock.mockReset();
     getContestMock.mockReset();
     getEventMock.mockReset();
-    getEventBracketMock.mockReset();
+    getEventScheduleMock.mockReset();
     getGamePicksMock.mockReset();
     listContestEntriesMock.mockReset();
     listEventFieldTeamsMock.mockReset();
@@ -672,7 +672,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-value-entry-1-/).map((cell) => cell.textContent)).toEqual(['KC', '—', 'GB']));
     expect(within(picks).getByTestId('contest-entry-pick-entry-1-week2-game-1')).toHaveTextContent('BUF at KC');
     // The games, their teams and results come with the picks: no event read of its own.
-    expect(getEventBracketMock).not.toHaveBeenCalled();
+    expect(getEventScheduleMock).not.toHaveBeenCalled();
     expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
     expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } }));
     expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();

@@ -1205,7 +1205,7 @@ picked the read that was nearest, nothing on the read said what it was for, and 
 - **`Don't use for:`, wherever two calls could be confused.** A call with a near neighbour (the
   same rows at another depth, the same fact at another moment, a list and its by-id detail)
   carries a line starting `Don't use for:` that names the wrong use and the call to use instead:
-  `Don't use for: scores. Use the game results reader's eventResults.` The neighbour carries the
+  `Don't use for: scores. Use the game results reader's slotResults.` The neighbour carries the
   line pointing back. A route's description and a model's `///` carry it the same way.
 - **Pick the call by its purpose, never by what it happens to return.** A caller whose need is
   not the call's stated purpose does not use it, even when the data is in there. It uses the

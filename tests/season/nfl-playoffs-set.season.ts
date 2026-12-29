@@ -8,8 +8,9 @@
  * groups and seats, seed-range tiers, quarter periods and contest setups) are the migrations' own:
  * nothing here copies or makes one.
  */
+import { gameResultOf } from '../support/game-results';
 import {
-  autoAssignEventSlotTiers, getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listSportLeagues,
+  autoAssignEventSlotTiers, getContest, getContestLeaderboard, getEvent, getEventSchedule, listContestConfigTemplates, listEventParticipants, listSportLeagues,
   releaseEvent, saveGameSideLine, selectContestPick, submitContestEntry, updateEventParticipantGolfRoundScore,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
@@ -150,18 +151,20 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   expect((await openFindings(a)).filter((finding) => finding.kind === 'SLOT_CHANGED_AFTER_COMPLETED')).toEqual([]);
 
   // --- The Super Bowl's quarter scores (#772): Seattle 3-0, 9-0, 12-0 and 29-13 -------------------
-  const bracketOf = async () => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;
+  const bracketOf = async () => (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bracket')).matches;
   const superBowlOf = async () => {
     const match = (await bracketOf()).find((each) => each.roundNumber === 4 && each.matchNumber === 1);
     const game = match?.games[0];
     const seattle = match?.sides.find((side) => side.sportEventParticipantId === rowOf('Seattle Seahawks'));
     const newEngland = match?.sides.find((side) => side.sportEventParticipantId === rowOf('New England Patriots'));
     if (match === undefined || game === undefined || seattle === undefined || newEngland === undefined) throw new Error('The Super Bowl is not Seattle against New England');
-    const quartersOf = (sideNumber: number) => game.sideResults.find((side) => side.sideNumber === sideNumber)?.periodScores.map((period) => period.score);
-    return { gameId: game.id, isNeutralSite: match.isNeutralSite, status: match.status, seattle, newEngland, seattleQuarters: quartersOf(seattle.sideNumber), newEnglandQuarters: quartersOf(newEngland.sideNumber) };
+    const { sideResults } = await gameResultOf(a, eventId, game.id);
+    const resultOf = (sideNumber: number) => sideResults.find((side) => side.sideNumber === sideNumber);
+    const quartersOf = (sideNumber: number) => resultOf(sideNumber)?.periodScores.map((period) => period.score);
+    return { gameId: game.id, isNeutralSite: match.isNeutralSite, status: match.status, seattle, newEngland, seattleScore: resultOf(seattle.sideNumber)?.score, newEnglandScore: resultOf(newEngland.sideNumber)?.score, seattleQuarters: quartersOf(seattle.sideNumber), newEnglandQuarters: quartersOf(newEngland.sideNumber) };
   };
   const superBowl = await superBowlOf();
-  expect([superBowl.seattle.score, superBowl.newEngland.score]).toEqual([29, 13]);
+  expect([superBowl.seattleScore, superBowl.newEnglandScore]).toEqual([29, 13]);
   const asLoaded = { seattleQuarters: [3, 9, 12, 29], newEnglandQuarters: [0, 0, 0, 13] };
   expect(superBowl).toMatchObject(asLoaded);
 

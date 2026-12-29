@@ -663,6 +663,7 @@ export function createSportEventServices(
       sportEvents: events,
       results: matchResults,
       gameResults: createGameResultsReader(ports),
+      eventGames: createEventGamesReader(ports),
       games: ports.sportEventRoundMatchGames,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
@@ -674,7 +675,6 @@ export function createSportEventServices(
       sportEvents: events,
       results: matchResults,
       eventGames: createEventGamesReader(ports),
-      gameResults: createGameResultsReader(ports),
       contests: ports.contests,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
@@ -697,7 +697,6 @@ export function createSportEventServices(
     kickoffEntries: new RootAdminKickoffEntry({
       sportEvents: events,
       eventGames: createEventGamesReader(ports),
-      gameResults: createGameResultsReader(ports),
       bracket,
       derivations,
       games: ports.sportEventRoundMatchGames,

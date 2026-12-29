@@ -6,7 +6,7 @@
  * Every league's reference rows (rounds, seats, play-in links, periods, setups) are the
  * migrations' own.
  */
-import { getEvent, getEventBracket, getSeasonSlotBracketSeats, listContestConfigTemplates, listEventParticipants, releaseEvent } from '@poolmaster/contract/sdk';
+import { getEvent, getEventSchedule, getSeasonSlotBracketSeats, listContestConfigTemplates, listEventParticipants, releaseEvent } from '@poolmaster/contract/sdk';
 import { ContestFormat } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome, type DocumentSet } from '@poolmaster/test-data-documents';
 import { loadCommittedSet, loadedBoxScoreLines, playCommittedSet, statedBoxScoreLines } from './committed-set';
@@ -77,7 +77,7 @@ test.each([
   expect(await loadedAgain(committed)).toEqual([]);
 
   await playedToTheEnd(committed, sportLeagueId);
-  const bracket = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;
+  const bracket = (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bracket')).matches;
   expect(bracket).toHaveLength(67);
   expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
   // Each First Four game's winner is carried onto the round-of-64 side it advances to.

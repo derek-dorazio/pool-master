@@ -20,7 +20,7 @@ import {
   claimSquaresBox,
   drawSquaresNumbers,
   getContestLeaderboard,
-  getEventBracket,
+  getEventSchedule,
   getSeasonSlotBracketSeats,
   getSquaresBoard,
   listEventParticipants,
@@ -471,7 +471,7 @@ async function seatTheField(active: SeasonRun, world: NcaaTournamentWorld, round
 
 /** A later wave: each match of the event's bracket still to play whose two sides are known and whose game is not yet played. */
 async function bracketMatches(active: SeasonRun, world: NcaaTournamentWorld, eventId: string, tournament: readonly SeasonSlot[], seedOf: ReadonlyMap<number, number>): Promise<WaveMatch[]> {
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId } }), 'Read the bracket');
   const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
   const entrant = (fieldRowId: string | null) => {
     const row = participants.find((each) => each.id === fieldRowId);

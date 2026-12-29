@@ -10,7 +10,7 @@ import type { ZodType } from 'zod';
  * journey that already holds a live response checks its contract here instead of rebuilding the
  * same state in a contract-verification suite:
  *
- *     const bracket = expectMatchesSchema(SportEventBracketResponseSchema, loaded.data);
+ *     const bracket = expectMatchesSchema(SportEventScheduleResponseSchema, loaded.data);
  *
  * `scripts/check-contract-verification.mjs` counts a call to this helper as the schema's check.
  */

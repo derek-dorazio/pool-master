@@ -104,6 +104,12 @@ function picksOn(...pickedMatchIds: string[]): typeof NO_PICKS_ON_EVENT {
   return { predictions: { hasAnyOnMatch: async (sportEventRoundMatchId) => pickedMatchIds.includes(sportEventRoundMatchId) } };
 }
 
+/** A match's spread from the home side, side 2: side 1 holds its opposite. */
+function homeSpreadOf(match: Parameters<typeof matchSpread>[0]): number | null {
+  const spread = matchSpread(match);
+  return spread === null ? null : 0 - spread;
+}
+
 function bracketOf(context: ReturnType<typeof setup>): HomeAwayBracketInput[] {
   return fourTeamBracket({ duke: context.duke.id, vermont: context.vermont.id, houston: context.houston.id, texas: context.texas.id });
 }
@@ -183,14 +189,28 @@ describe('SportEventBracketService.loadBracket', () => {
 
     await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context)))))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
-    await expect(context.service.listBracket(context.event.id))
+    await expect(context.service.listSchedule(context.event.id))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET' });
   });
 
   it('refuses (404 EVENT_NOT_FOUND) an event that does not exist', async () => {
     const { service } = setup();
 
-    await expect(service.listBracket('no-such-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.listSchedule('no-such-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('answers one Game\'s result by its id, and refuses (404 BRACKET_MATCH_NOT_FOUND) a Game that is not the event\'s', async () => {
+    const context = setup();
+    await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
+    const [match] = await context.service.listSchedule(context.event.id);
+    const gameId = expectDefined(match.games[0]).id;
+    const other = context.store.addEvent({ ...context.event, id: 'another-event' });
+
+    const found = await context.service.getGameResult(context.event.id, gameId);
+
+    expect([found.game.id, found.match.id]).toEqual([gameId, match.id]);
+    await expect(context.service.getGameResult(context.event.id, 'no-such-game')).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(context.service.getGameResult(other.id, gameId)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });
 });
 
@@ -348,8 +368,8 @@ describe('SportEventBracketService.updateMatch', () => {
     const context = setup();
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
-    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3.5))).homeSpread).toBe(-3.5);
-    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(null))).homeSpread).toBe(null);
+    expect(homeSpreadOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3.5)))).toBe(-3.5);
+    expect(homeSpreadOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(null)))).toBe(null);
   });
 
   it('changes a game\'s spread after release while no entry has picked the game', async () => {
@@ -357,7 +377,7 @@ describe('SportEventBracketService.updateMatch', () => {
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
-    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(7))).homeSpread).toBe(7);
+    expect(homeSpreadOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(7)))).toBe(7);
   });
 
   it('refuses (422 MATCH_SPREAD_REQUIRED) clearing a game\'s spread after release, even with no picks, keeping the spread', async () => {
@@ -431,7 +451,7 @@ describe('SportEventBracketService.updateMatch', () => {
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
-    expect(homeAwayOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3))).homeSpread).toBe(-3);
+    expect(homeSpreadOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3)))).toBe(-3);
   });
 
   it('writes the spread the feed states on a match the load holds, once: the same spread stated again writes nothing', async () => {

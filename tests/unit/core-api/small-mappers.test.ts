@@ -51,7 +51,7 @@ import {
   mapSportToDto,
   toSeasonSlotStartResponse,
 } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
-import { mapSportEventRoundMatchToDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
+import { mapSportEventRoundMatchToDto, toGameResultDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
 import { toLiveSurvivorPick } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
@@ -106,7 +106,7 @@ describe('mapSportLeaguePositionToDto', () => {
 });
 
 describe('mapSportEventRoundMatchToDto', () => {
-  it('sends the scheduled date as ISO, each side with its team, outcome, summed score and spread, and Game 1\'s side results with where each played and their running period scores', () => {
+  it('sends the scheduled date as ISO, each side with its team, outcome and spread, and Game 1 with where each side plays it, and no score at any depth', () => {
     const dto = mapSportEventRoundMatchToDto(match({
       status: 'COMPLETED',
       winnerSide: MatchSide.HOME,
@@ -118,22 +118,14 @@ describe('mapSportEventRoundMatchToDto', () => {
 
     expect(dto.scheduledDate).toBe(ISO);
     expect(dto.sides).toEqual([
-      { sideNumber: AWAY_SIDE, sportEventParticipantId: 'a', outcome: MatchSideOutcome.LOST, score: 3, spread: 3.5 },
-      { sideNumber: HOME_SIDE, sportEventParticipantId: 'h', outcome: MatchSideOutcome.WON, score: 10, spread: null },
+      { sideNumber: AWAY_SIDE, sportEventParticipantId: 'a', outcome: MatchSideOutcome.LOST, spread: 3.5 },
+      { sideNumber: HOME_SIDE, sportEventParticipantId: 'h', outcome: MatchSideOutcome.WON, spread: null },
     ]);
-    expect(dto.games.map((game) => [game.gameNumber, game.isFinal, game.sideResults])).toEqual([[1, true, [
-      { sideNumber: AWAY_SIDE, score: 3, homeAway: HomeAway.AWAY, shootoutScore: null, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }] },
-      { sideNumber: HOME_SIDE, score: 10, homeAway: HomeAway.HOME, shootoutScore: null, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] },
+    expect(dto.games.map((game) => [game.gameNumber, game.isFinal, game.sides])).toEqual([[1, true, [
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME },
     ]]]);
-  });
-
-  it('sends a level knockout game\'s shoot-out apart from its score and its periods', () => {
-    const dto = mapSportEventRoundMatchToDto(match({ status: 'COMPLETED', winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1, homeShootoutScore: 3, awayShootoutScore: 4 }));
-
-    expect(expectDefined(dto.games[0]).sideResults.map((result) => [result.sideNumber, result.score, result.shootoutScore, result.periodScores])).toEqual([
-      [AWAY_SIDE, 1, 4, []],
-      [HOME_SIDE, 1, 3, []],
-    ]);
+    expect(JSON.stringify(dto)).not.toMatch(/score/i);
   });
 
   it('sends where the winner moves on to as the next match and its side number, and none for the final', () => {
@@ -150,17 +142,42 @@ describe('mapSportEventRoundMatchToDto', () => {
     expect(mapSportEventRoundMatchToDto(match({ completedAt: null })).completedAt).toBeNull();
   });
 
-  it('sends no games and no side scores for a match that has no Game 1 yet', () => {
+  it('sends no games for a match that has no Game 1 yet', () => {
     const dto = mapSportEventRoundMatchToDto({ ...match(), games: [] });
 
-    expect([dto.games, dto.sides.map((side) => side.score)]).toEqual([[], [null, null]]);
+    expect(dto.games).toEqual([]);
+  });
+});
+
+describe('toGameResultDto', () => {
+  /** Game 1's result of a match, as its read by id answers it. */
+  function resultOf({ games, ...shape }: ReturnType<typeof match>) {
+    return toGameResultDto({ match: shape, game: expectDefined(games[0]) });
+  }
+
+  it('sends each side\'s score, where it played and its running period scores', () => {
+    const result = resultOf(match({ status: 'COMPLETED', winnerSide: MatchSide.HOME, homeScore: 10, awayScore: 3, periodScores: [{ periodNumber: 1, homeScore: 7, awayScore: 3 }] }));
+
+    expect(result.sideResults).toEqual([
+      { sideNumber: AWAY_SIDE, score: 3, homeAway: HomeAway.AWAY, shootoutScore: null, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }] },
+      { sideNumber: HOME_SIDE, score: 10, homeAway: HomeAway.HOME, shootoutScore: null, periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }] },
+    ]);
+  });
+
+  it('sends a level knockout game\'s shoot-out apart from its score and its periods', () => {
+    const dto = resultOf(match({ status: 'COMPLETED', winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1, homeShootoutScore: 3, awayShootoutScore: 4 }));
+
+    expect(dto.sideResults.map((result) => [result.sideNumber, result.score, result.shootoutScore, result.periodScores])).toEqual([
+      [AWAY_SIDE, 1, 4, []],
+      [HOME_SIDE, 1, 3, []],
+    ]);
   });
 
   it('sends a side with no result in Game 1 as 0 in the other side\'s running period scores, and no side result of its own', () => {
     const played = match({ periodScores: [{ periodNumber: 1, homeScore: 7, awayScore: 3 }] });
     const homeOnly = { ...played, games: played.games.map((game) => ({ ...game, sideResults: game.sideResults.filter((result) => result.sideNumber === HOME_SIDE) })) };
 
-    expect(expectDefined(mapSportEventRoundMatchToDto(homeOnly).games[0]).sideResults.map((result) => [result.sideNumber, result.periodScores])).toEqual([
+    expect(resultOf(homeOnly).sideResults.map((result) => [result.sideNumber, result.periodScores])).toEqual([
       [HOME_SIDE, [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }]],
     ]);
   });

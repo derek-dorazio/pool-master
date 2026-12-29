@@ -766,7 +766,11 @@
     "openPickSlotId": "epic #4085: #3980: MyContestEntrySummaryDto.openPickSlot, on the viewer's own entry rows",
     "canEnter": "epic #4085: #4148: ContestDetailDto.entryRefusal, null when the viewer can enter",
     "findOpenPickSlots": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
-    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by"
+    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
+    "getEventBracket": "epic #3964: #4177: getEventSchedule, and getGameResult for one game's score",
+    "SportEventBracketResponse": "epic #3964: #4177: SportEventScheduleResponse",
+    "SportEventBracketResponseSchema": "epic #3964: #4177: SportEventScheduleResponseSchema",
+    "tiersInPlay": "epic #3964: #4176: countTiersOfSet, the count of the set the contest picks from"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1532,5 +1536,9 @@
   "openPickSlotId": 0,
   "canEnter": 0,
   "findOpenPickSlots": 0,
-  "openPickSlotOf": 0
+  "openPickSlotOf": 0,
+  "getEventBracket": 0,
+  "SportEventBracketResponse": 0,
+  "SportEventBracketResponseSchema": 0,
+  "tiersInPlay": 0
 }

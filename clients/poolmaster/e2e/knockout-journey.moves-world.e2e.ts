@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
+import type { SportEventScheduleResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { readOpenedLineup, type OpenedPick } from './helpers/opened-lineup';
 import { adminSignIn, logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
@@ -144,7 +144,7 @@ test('act 1: the root admin finds the loaded NBA playoffs released for contests,
     expect(participants.map((row) => row.seedNumber).filter((seed) => seed === null)).toEqual([]);
     expect(participants.filter((row) => row.valuation?.sportEventTierId == null)).toEqual([]);
 
-    const { matches } = (await (await expectOk(api.get(`/api/v1/events/${event.id}/bracket`, { headers }), 'read the bracket')).json()) as SportEventBracketResponse;
+    const { matches } = (await (await expectOk(api.get(`/api/v1/events/${event.id}/schedule`, { headers }), 'read the bracket')).json()) as SportEventScheduleResponse;
     journey.roundOfSlotKind = Object.fromEntries(matches.map((match) => [match.slot.slotKind, match.roundNumber]));
     journey.picks = picksOf(participants, seriesResults(participants, journey.roundOfSlotKind));
   } finally {

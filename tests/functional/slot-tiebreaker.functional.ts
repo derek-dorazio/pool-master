@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   chooseEventSlotTiebreakerGame,
   getEvent,
-  getEventBracket,
+  getEventSchedule,
   listEventParticipants,
   listEventSlotTiebreakers,
 } from '@poolmaster/contract/sdk';
@@ -69,7 +69,7 @@ describe('SDK Functional: a slot\'s tiebreaker game', () => {
     const seasonSlotId = expectDefined(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.slots[0], 'the event\'s slot').id;
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
     const rowOf = (team: string) => expectDefined(field.find((row) => row.participant.name === `${team} ${RUN}`), team).id;
-    const { matches } = expectDefined((await getEventBracket({ client: a, path: { eventId } })).data);
+    const { matches } = expectDefined((await getEventSchedule({ client: a, path: { eventId } })).data);
     const matchOf = (home: string) => expectDefined(matches.find((match) => match.sides.some((side) => side.sportEventParticipantId === rowOf(home))), home).id;
     const earlyMatchId = matchOf('Owls');
     const futureMatchId = matchOf('Crows');

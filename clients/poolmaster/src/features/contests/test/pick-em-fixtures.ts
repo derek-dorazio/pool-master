@@ -5,12 +5,10 @@ import type {
   ContestEntryDetailResponse,
   GamePicksResponse,
   PickEmBoardGameDto, PickEmLeaderboardResponse,
-  SportEventRoundMatchDto,
   EventFieldTeamDto,
   SurvivorLeaderboardResponse,
 } from '@/lib/api';
 import { awayAtHomeSides } from './game-pick-sides';
-import { homeAwayMatchFixture, type HomeAwayMatchFixture } from './match-fixtures';
 import { PLAYOFF_ROUND_SLOTS, weekSlot } from './round-slots';
 
 /**
@@ -386,31 +384,6 @@ export function eventFieldTeamsFixture(): EventFieldTeamDto[] {
     id: team.sportEventParticipantId,
     participant: { id: team.participantId, name: team.name, shortName: team.shortName },
   }));
-}
-
-/**
- * Week 2's games as the event's games read returns them (`week2-game-1` to 3): the Bills at the
- * Chiefs and the Cowboys at the Eagles on Sunday, the Bears at the Packers on Monday night.
- * `overrides` are applied by game number.
- */
-export function week2EventGamesFixture(overrides: Partial<Record<1 | 2 | 3, HomeAwayMatchFixture>> = {}): SportEventRoundMatchDto[] {
-  const eventGame = (matchNumber: 1 | 2 | 3, kickoff: string, away: Team, home: Team): SportEventRoundMatchDto => homeAwayMatchFixture({
-    id: `week2-game-${String(matchNumber)}`,
-    sportEventId: 'week-2',
-    roundNumber: 1,
-    slot: weekSlot(2),
-    matchNumber,
-    home: home.sportEventParticipantId,
-    away: away.sportEventParticipantId,
-    isNeutralSite: false,
-    scheduledDate: kickoff,
-    ...overrides[matchNumber],
-  });
-  return [
-    eventGame(3, '2099-09-22T00:15:00.000Z', NFL_TEAMS.bears, NFL_TEAMS.packers),
-    eventGame(1, WEEK_2_START, NFL_TEAMS.bills, NFL_TEAMS.chiefs),
-    eventGame(2, '2099-09-20T20:25:00.000Z', NFL_TEAMS.cowboys, NFL_TEAMS.eagles),
-  ];
 }
 
 type BoardGame = PickEmBoardGameDto;
