@@ -1911,9 +1911,10 @@ export class ContestService {
    * are open on its events (`eventsById`, already read): start one (`findCanEnter`), and withdraw one of their team's entries (#2673), by the
    * rule `withdrawEntry` applies: the team holds an entry (`myEntryIds`, as the contest read gives
    * them) and the contest's entries are open, which is until its entry cutoff, for every contest
-   * type. The web offers "Withdraw" on each of the viewer's entries only on this answer. Their
-   * entries' picks and names change by the same rule (`updateEntry`, #2873), so `canEditPicks`
-   * is that answer too: the web offers ✎ on the viewer's own entries only on it.
+   * type. An entry is renamed by the same rule (`updateEntry`, #2873), so the web offers both
+   * "Withdraw" and ✎ on each of the viewer's entries on this one answer.
+   * Don't use for: whether a slot's picks can change, which a week picked later still allows once
+   * these have closed (`editableEntrySlots`).
    */
   async findEntryChoices(
     contest: ContestWithDraw,
@@ -1921,12 +1922,11 @@ export class ContestService {
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
     myEntryIds: readonly string[],
     eventsById: ReadonlyMap<string, SportEvent>,
-  ): Promise<{ entriesOpen: boolean; canEnter: boolean; canWithdraw: boolean; canEditPicks: boolean }> {
+  ): Promise<{ entriesOpen: boolean; canEnter: boolean; canWithdraw: boolean }> {
     const open = await this.filterEntriesOpen([contest], eventsById);
     const canEnter = await this.findCanEnter([contest], userId, counts, open);
     const entriesOpen = open.length > 0;
-    const ownEntriesOpen = myEntryIds.length > 0 && entriesOpen;
-    return { entriesOpen, canEnter: canEnter.get(contest.id) ?? false, canWithdraw: ownEntriesOpen, canEditPicks: ownEntriesOpen };
+    return { entriesOpen, canEnter: canEnter.get(contest.id) ?? false, canWithdraw: myEntryIds.length > 0 && entriesOpen };
   }
 
   /**
