@@ -385,6 +385,23 @@ describe('LeagueService — championship settings', () => {
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'New Cup', platformPointsProfileId: TOP_TEN_PROFILE.id });
   });
 
+  it.each([
+    ['a new championship name', { cupName: 'New Cup' }],
+    ['another points profile', { platformPointsProfileId: TOP_TEN_PROFILE.id }],
+    ['custom points', { platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }],
+    ['another choice of contests counted', { platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id }],
+  ])('refuses %s with PLAN_FEATURE_NOT_INCLUDED naming CUP_SETTINGS when the plan lacks it, and saves the settings sent as they stand', async (_case, change) => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague({ cupName: 'Old Cup' });
+    const asHeld = settings({ cupName: 'Old Cup', platformPointsProfileId: league.platformPointsProfileId, platformChampionshipProfileId: league.platformChampionshipProfileId, hallOfLameVisible: league.hallOfLameVisible });
+    const service = serviceFor(world);
+
+    await expect(service.updateCupSettings(league.id, { ...asHeld, ...change }, new Set()))
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature: PlanFeature.CUP_SETTINGS });
+    expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: league.platformPointsProfileId });
+    await expect(service.updateCupSettings(league.id, asHeld, new Set())).resolves.toMatchObject({ cupName: 'Old Cup' });
+  });
+
   it('refuses championship settings on an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague({ status: LeagueStatus.INACTIVE, cupName: 'Frozen Cup' });

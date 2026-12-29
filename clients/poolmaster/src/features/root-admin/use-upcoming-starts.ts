@@ -11,14 +11,14 @@ export function upcomingStartReads(): QueryKey[] {
   return [listUpcomingStartsQueryKey()];
 }
 
-/** How often the page reads the watch again, so a start passing with no change shows within a minute. */
-const UPCOMING_STARTS_REFRESH_MS = 60_000;
-
-/** Starting soon (#3067, #3308): every synced slot and Game starting within the horizon, read whole and again each minute. */
+/**
+ * Starting soon (#3067, #3308): every synced slot and Game starting within the horizon, read whole
+ * when the page opens, after the admin's own action, and when they come back to the browser tab.
+ */
 export function useUpcomingStartsQuery(horizon: StartWatchHorizon) {
   return useQuery({
     ...listUpcomingStartsOptions({ query: { horizon } }),
-    refetchInterval: UPCOMING_STARTS_REFRESH_MS,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 }

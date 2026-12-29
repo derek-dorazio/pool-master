@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
 import { ManageLandingRedirect, RootAdminManageLayout } from './root-admin-manage-layout';
@@ -16,6 +16,10 @@ bindApiMocks(mocks);
 beforeEach(() => {
   mocks.countProviderSyncFindings.mockReset();
   mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 3, sportLeagues: [], withoutSportLeague: 0 } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 function LocationProbe() {
@@ -90,6 +94,23 @@ describe('RootAdminManageLayout', () => {
     const findings = screen.getByTestId('root-admin-manage-menu-findings');
     expect(findings).toHaveAttribute('aria-current', 'page');
     expect(await within(findings).findByText('3')).toBeInTheDocument();
+  });
+
+  it('reads the findings count once however long a Manage page stays open, and again when the admin comes back to it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderManage('/manage/plans');
+    const findings = screen.getByTestId('root-admin-manage-menu-findings');
+    await within(findings).findByText('3');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+    });
+    expect(mocks.countProviderSyncFindings).toHaveBeenCalledTimes(1);
+
+    mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 5, sportLeagues: [], withoutSportLeague: 0 } });
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+    expect(await within(findings).findByText('5')).toBeInTheDocument();
+    expect(mocks.countProviderSyncFindings).toHaveBeenCalledTimes(2);
   });
 
   it('shows Manage on the tools frame: a band with the way out, then the menu Sports to Pricing as top tabs, marking the open one', () => {

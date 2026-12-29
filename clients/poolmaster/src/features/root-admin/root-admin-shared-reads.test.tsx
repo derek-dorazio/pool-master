@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { getEventBracketQueryKey, getEventQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
+import { getEventBracketQueryKey, getEventQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey, countProviderSyncFindingsQueryKey } from '@/lib/api';
 import { useProvidersQuery } from './use-providers-query';
 import { useUpdateSportLeague } from './use-update-sport-league';
 import {
@@ -109,6 +109,8 @@ describe('useUpdateSportLeague', () => {
     expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'pga' }, body: { name: 'PGA TOUR' } }));
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: listSportLeagueOverviewsQueryKey() });
+    // Leaving a provider resolves findings, so the menu's count is read again.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: countProviderSyncFindingsQueryKey() });
   });
 });
 
@@ -145,6 +147,19 @@ describe('a root admin\'s event writes reach the commissioner\'s and member\'s c
     await Promise.all(fieldWriteKeys(EVENT).map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })));
 
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it.each([
+    ['a field or slot status save', fieldWriteKeys],
+    ['a tier or price auto-assign', valuationWriteKeys],
+    ['an edit of the event', eventWriteKeys],
+  ])('marks the Findings count stale after %s, which can raise or resolve a finding', async (_write, keysOf) => {
+    const queryClient = newClient();
+    queryClient.setQueryData(countProviderSyncFindingsQueryKey(), {});
+
+    await Promise.all(keysOf(EVENT).map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })));
+
+    expect(queryClient.getQueryState(countProviderSyncFindingsQueryKey())?.isInvalidated).toBe(true);
   });
 
   it('marks them stale after a tier or price auto-assign', async () => {

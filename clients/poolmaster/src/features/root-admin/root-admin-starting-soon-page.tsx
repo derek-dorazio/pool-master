@@ -50,7 +50,7 @@ function horizonOf(value: string | null): StartWatchHorizon {
  * the Upcoming starts page. Every synced Season slot and Game posted to start within the next 2
  * days, or the next 7, or holding an open start finding, each slot with its Games under it, the
  * red lines (a start missing, or passed with the feed still saying scheduled) pinned to the top.
- * Every fact and action is the API's; the page reads it again each minute. Root admin, desktop only.
+ * Every fact and action is the API's; the page reads it when it opens and when the admin comes back to it. Root admin, desktop only.
  */
 export function RootAdminStartingSoonPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -113,8 +113,8 @@ export function RootAdminStartingSoonPage() {
             started lately, and anything
             holding an open start finding whatever its start. Red lines, pinned to
             the top, need a look now: no start time posted, or a start passed with the feed still
-            saying scheduled. Each line&apos;s ⋯ holds what can be done about it. The page reads it again
-            every minute.
+            saying scheduled. Each line&apos;s ⋯ holds what can be done about it. The page reads it
+            when it opens, after your own changes, and when you come back to this browser tab.
           </>
         )}
         helpLabel="About starting soon"

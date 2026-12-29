@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
@@ -8,10 +8,12 @@ import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
 import { getLeagueByCodeQueryKey, listCustomerLeaguesQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
+import { setupGuideReads } from './use-league-setup-guide';
 import { championshipReads } from '@/features/championships/use-championship-query';
 import { cupReads } from '@/features/championships/use-cups-query';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { EditChampionshipSettingsPage } from '@/features/championships/edit-championship-settings-page';
+import { OPENED_FROM_SETUP_GUIDE_STATE } from './league-routing';
 import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan-page';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
@@ -50,7 +52,7 @@ const listLeaguePlansMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
 const listSportLeaguesMock = vi.fn();
 const refreshTokenMock = vi.fn();
-const updateLeagueCupSettingsMock = vi.fn();
+const updateLeagueChampionshipSettingsMock = vi.fn();
 const getCurrentChampionshipYearMock = vi.fn();
 const listChampionshipProfilesMock = vi.fn();
 const updateLeagueDetailsMock = vi.fn();
@@ -59,7 +61,6 @@ const updateLeaguePlanMock = vi.fn();
 const getLeagueSetupGuideMock = vi.fn();
 const confirmLeagueSetupSettingsMock = vi.fn();
 const getLeagueFavoriteSportLeaguesMock = vi.fn();
-const updateLeagueFeatureSwitchesMock = vi.fn();
 
 bindApiMocks({
   activateLeague: activateLeagueMock,
@@ -76,12 +77,11 @@ bindApiMocks({
   listLeagueSquads: listLeagueSquadsMock,
   listSportLeagues: listSportLeaguesMock,
   refreshToken: refreshTokenMock,
-  updateLeagueCupSettings: updateLeagueCupSettingsMock,
+  updateLeagueChampionshipSettings: updateLeagueChampionshipSettingsMock,
   getCurrentChampionshipYear: getCurrentChampionshipYearMock,
   listChampionshipProfiles: listChampionshipProfilesMock,
   updateLeagueDetails: updateLeagueDetailsMock,
   updateLeagueEventEmailSettings: updateLeagueEventEmailSettingsMock,
-  updateLeagueFeatureSwitches: updateLeagueFeatureSwitchesMock,
   updateLeaguePlan: updateLeaguePlanMock,
   getLeagueSetupGuide: getLeagueSetupGuideMock,
   confirmLeagueSetupSettings: confirmLeagueSetupSettingsMock,
@@ -99,7 +99,7 @@ function HistoryProbe() {
   );
 }
 
-function renderCommissionerTools(path: string | string[] = '/league/BIGDAWGS/admin') {
+function renderCommissionerTools(path: InitialEntry | InitialEntry[] = '/league/BIGDAWGS/admin') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const entries = Array.isArray(path) ? path : [path];
   const view = render(
@@ -197,10 +197,10 @@ function primeMocks({
 
 afterEach(() => {
   for (const mock of [
-    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock, updateLeagueFeatureSwitchesMock,
+    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listSportLeaguesMock,
-    refreshTokenMock, updateLeagueCupSettingsMock, getCurrentChampionshipYearMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
+    refreshTokenMock, updateLeagueChampionshipSettingsMock, getCurrentChampionshipYearMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
     updateLeaguePlanMock, getLeagueSetupGuideMock, confirmLeagueSetupSettingsMock,
   ]) {
     mock.mockReset();
@@ -731,32 +731,27 @@ describe('Edit league dialog', () => {
 });
 
 describe('Championship settings', () => {
-  it('shows the championship name, the points profile and the contests counted on League settings, named from the profiles the API lists, with an Edit to change them', async () => {
-    primeMocks();
+  it.each([
+    ['a plan with every championship feature', undefined],
+    ['a plan with none', ['EMAIL_CONTEST_OPENED' as const]],
+  ])('shows one Championships row on League settings on %s, opening Championship settings, and reads nothing about championships', async (_plan, features) => {
+    primeMocks(features ? { league: { planEntitlements: buildPlanEntitlements({ features }) } } : undefined);
+    primeLockedPlanList();
 
     renderCommissionerTools();
 
     const championships = within(await screen.findByTestId('league-settings-championships'));
-    expect(championships.getByTestId('league-settings-cup-name')).toHaveTextContent('Big Dawgs Cup');
-    expect(await championships.findByText('Standard')).toBeInTheDocument();
-    expect(championships.getByTestId('league-settings-contests-counted')).toHaveTextContent('All contests');
+    expect(championships.getAllByRole('listitem')).toHaveLength(1);
     expect(championships.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/championships/edit');
-    expect(listChampionshipProfilesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, query: { year: 2026 } }));
-  });
-
-  it("lists the league's own custom points in order on League settings", async () => {
-    const own = buildCustomPointsProfile([10, 6, 3]);
-    const profiles = buildChampionshipProfiles();
-    primeMocks({ league: { platformPointsProfileId: own.id }, profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] } });
-
-    renderCommissionerTools();
-
-    expect(await screen.findByText('Custom: 10, 6, 3')).toBeInTheDocument();
+    await screen.findByTestId('league-settings-commissioners');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(listChampionshipProfilesMock).not.toHaveBeenCalled();
+    expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
   });
 
   it('saves a renamed championship on custom points in one request, previewing what each place earns, and returns to League settings', async () => {
     primeMocks();
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl', platformPointsProfileId: 'custom-profile-1' }))));
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl', platformPointsProfileId: 'custom-profile-1' }))));
     const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -769,10 +764,12 @@ describe('Championship settings', () => {
     expect(screen.queryByTestId('championship-points-preview-4th')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalledTimes(1));
-    expect(updateLeagueCupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalledTimes(1));
+    expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
       body: {
+        championshipSwitch: 'ON',
+        cupsSwitch: 'ON',
         cupName: 'Dawg Bowl',
         platformPointsProfileId: null,
         customPoints: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }],
@@ -782,16 +779,32 @@ describe('Championship settings', () => {
     }));
     expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     // Open cups and the open year score on the profiles as they stand, so they are read again.
-    for (const queryKey of [...cupReads('league-1'), ...championshipReads('league-1')]) {
+    for (const queryKey of [...cupReads('league-1'), ...championshipReads('league-1'), ...setupGuideReads('league-1')]) {
       expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey }));
     }
+  });
+
+  it('returns to League Home, where the setup guide is, on save and on cancel when the guide opened the page', async () => {
+    primeMocks();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl' }))));
+    const fromGuide = { pathname: '/league/BIGDAWGS/admin/championships/edit', state: OPENED_FROM_SETUP_GUIDE_STATE };
+    const view = renderCommissionerTools(fromGuide);
+
+    fireEvent.change(await screen.findByLabelText('Championship name'), { target: { value: 'Dawg Bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
+    view.unmount();
+
+    renderCommissionerTools(fromGuide);
+    fireEvent.click(await screen.findByRole('link', { name: 'Cancel' }));
+    expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
   });
 
   it('starts on the league\'s own custom points, sends none when switched to Top ten, and previews the profile\'s points the API sent', async () => {
     const own = buildCustomPointsProfile([5, 2]);
     const profiles = buildChampionshipProfiles();
     primeMocks({ league: { platformPointsProfileId: own.id }, profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] } });
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' }))));
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002' }))));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
@@ -802,14 +815,14 @@ describe('Championship settings', () => {
     expect(screen.getByTestId('championship-points-preview-10th')).toHaveTextContent('1');
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalled());
-    expect(updateLeagueCupSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002', customPoints: null } });
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformPointsProfileId: 'a0000000-0000-4000-8000-000000000002', customPoints: null } });
   });
 
   it('says how many of the year\'s final contests each counting choice counts, warns when Cup contests counts none, and saves the choice', async () => {
     const profiles = buildChampionshipProfiles();
     primeMocks({ profiles: { ...profiles, championshipProfiles: profiles.championshipProfiles.map((profile) => (profile.code === 'CUP_CONTESTS' ? { ...profile, countedContestCount: 0 } : profile)) } });
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000002' }))));
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000002' }))));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
@@ -820,24 +833,25 @@ describe('Championship settings', () => {
     expect(screen.getByTestId('championship-counting-none-note')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalled());
-    expect(updateLeagueCupSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000002' } });
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000002' } });
   });
 
-  it('hides the Hall of Lame for the whole league when the commissioner unticks it, and League settings says so', async () => {
+  it('hides the Hall of Lame for the whole league when the commissioner unticks it', async () => {
     primeMocks();
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ hallOfLameVisible: false }))));
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ hallOfLameVisible: false }))));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
     const hallOfLame = await screen.findByTestId('edit-championships-hall-of-lame');
     expect(hallOfLame).toBeChecked();
     fireEvent.click(hallOfLame);
-    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ hallOfLameVisible: false }))));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: {
+        championshipSwitch: 'ON',
+        cupsSwitch: 'ON',
         cupName: 'Big Dawgs Cup',
         platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
         customPoints: null,
@@ -845,7 +859,7 @@ describe('Championship settings', () => {
         hallOfLameVisible: false,
       },
     })));
-    expect(await screen.findByTestId('league-settings-hall-of-lame')).toHaveTextContent('Hidden');
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
   });
 
   it('blocks saving custom points that are not whole numbers and says why next to the field with the bound the API sent, sending nothing', async () => {
@@ -859,12 +873,12 @@ describe('Championship settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     expect(await screen.findByText("Each place's points must be a whole number from 0 to 1000.")).toBeInTheDocument();
-    expect(updateLeagueCupSettingsMock).not.toHaveBeenCalled();
+    expect(updateLeagueChampionshipSettingsMock).not.toHaveBeenCalled();
   });
 
   it('stays on the form with the reason when saving fails', async () => {
     primeMocks();
-    updateLeagueCupSettingsMock.mockResolvedValue({
+    updateLeagueChampionshipSettingsMock.mockResolvedValue({
       error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', message: 'A place never earns more than the place above it.' } },
     });
 
@@ -896,20 +910,6 @@ describe('Championship settings', () => {
     expect(screen.queryByTestId('edit-championships-page')).not.toBeInTheDocument();
   });
 
-  it('keeps Championships on League settings as a locked section naming the lowest plan with it, linking to the plans instead of Edit', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
-    primeLockedPlanList();
-
-    renderCommissionerTools();
-
-    const championships = within(await screen.findByTestId('league-settings-championships'));
-    expect(championships.getByRole('heading', { name: 'Championships' })).toBeInTheDocument();
-    expect(await championships.findByText('Included with Premium.')).toBeInTheDocument();
-    expect(championships.getByRole('link', { name: /See plans/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-    expect(championships.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(championships.queryByTestId('league-settings-points-table')).not.toBeInTheDocument();
-  });
-
   it('reads no plan list on League settings when the plan includes every section, since nothing is locked', async () => {
     primeMocks();
 
@@ -927,47 +927,115 @@ describe('Championship settings', () => {
 
     renderCommissionerTools();
 
-    const championships = within(await screen.findByTestId('league-settings-championships'));
-    expect(championships.getByText('Loading...')).toBeInTheDocument();
-    expect(championships.queryByText('Not included in your league\'s plan.')).not.toBeInTheDocument();
+    const eventEmails = within(await screen.findByTestId('league-settings-event-email-plans'));
+    expect(eventEmails.getByText('Loading...')).toBeInTheDocument();
+    expect(eventEmails.queryByText('Not included in your league\'s plan.')).not.toBeInTheDocument();
     answer(lockedPlanList());
 
-    expect(await championships.findByText('Included with Premium.')).toBeInTheDocument();
+    expect(await eventEmails.findByText('Included with Pro.')).toBeInTheDocument();
   });
 
-  it('says only that the plan leaves Championships out when the plans cannot be read', async () => {
+  it('says only that the plan leaves Event emails out when the plans cannot be read', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
     listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
 
     renderCommissionerTools();
 
-    const championships = within(await screen.findByTestId('league-settings-championships'));
-    expect(await championships.findByText('Not included in your league\'s plan.')).toBeInTheDocument();
-    expect(championships.getByRole('link', { name: /See plans/ })).toBeInTheDocument();
+    const eventEmails = within(await screen.findByTestId('league-settings-event-email-plans'));
+    expect(await eventEmails.findByText('Not included in your league\'s plan.')).toBeInTheDocument();
+    expect(eventEmails.getByRole('link', { name: /See plans/ })).toBeInTheDocument();
   });
 
-  it('shows the locked note on Edit championships on a plan without championship settings', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
+  it('opens on a plan with no championship features with every setting shown greyed beside the lowest plan that has it, and saves them as they stand', async () => {
+    const own = buildCustomPointsProfile([5, 2]);
+    const profiles = buildChampionshipProfiles();
+    primeMocks({
+      league: { platformPointsProfileId: own.id, planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) },
+      profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] },
+    });
+    primeLockedPlanList();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
-    expect(await screen.findByTestId('plan-locked-CUP_SETTINGS')).toHaveTextContent('Championship settings');
-    expect(screen.queryByTestId('edit-championships-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('edit-championships-championship')).toBeDisabled();
+    expect(screen.getByTestId('edit-championships-cups')).toBeDisabled();
+    expect(screen.getByLabelText('Championship name')).toBeDisabled();
+    expect(screen.getByTestId('edit-championships-points-TOP_TEN')).toBeDisabled();
+    expect(screen.getByLabelText('Custom points')).toBeDisabled();
+    expect(screen.getByTestId('edit-championships-counting-CUP_CONTESTS')).toBeDisabled();
+    expect(screen.getByTestId('edit-championships-hall-of-lame')).toBeDisabled();
+    for (const part of ['name', 'points', 'counting']) {
+      const note = within(screen.getByTestId(`edit-championships-${part}-plan`));
+      expect(await note.findByText('Included with Premium.')).toBeInTheDocument();
+      expect(note.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
+    }
+    for (const part of ['championship', 'cups', 'hall-of-lame']) {
+      expect(screen.getByTestId(`edit-championships-${part}-plan`)).toHaveTextContent('Included with Platinum.');
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Big Dawgs Cup', platformPointsProfileId: own.id, customPoints: null, hallOfLameVisible: true },
+    });
   });
 
-  it('offers no Hall of Lame switch without the record book, and saves the setting as it stands', async () => {
-    primeMocks({ league: { hallOfLameVisible: false, planEntitlements: buildPlanEntitlements({ features: ['CUP_SETTINGS'] }) } });
-    updateLeagueCupSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ hallOfLameVisible: false }))));
+  it('greys only the Hall of Lame without the record book, and saves it as it stands', async () => {
+    primeMocks({ league: { hallOfLameVisible: false, planEntitlements: buildPlanEntitlements({ features: ['CHAMPIONSHIP', 'CUP_STANDINGS', 'CUP_SETTINGS'] }) } });
+    primeLockedPlanList();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ hallOfLameVisible: false }))));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save settings' }));
-    expect(screen.queryByTestId('edit-championships-hall-of-lame')).not.toBeInTheDocument();
-    await waitFor(() => expect(updateLeagueCupSettingsMock).toHaveBeenCalled());
-    expect(updateLeagueCupSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { cupName: 'Big Dawgs Cup', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001', customPoints: null, hallOfLameVisible: false } });
+    expect(await screen.findByTestId('edit-championships-hall-of-lame')).toBeDisabled();
+    expect(screen.getByTestId('edit-championships-hall-of-lame-plan')).toBeInTheDocument();
+    expect(screen.getByTestId('edit-championships-cups')).toBeEnabled();
+    expect(screen.getByLabelText('Championship name')).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { cupName: 'Big Dawgs Cup', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001', customPoints: null, hallOfLameVisible: false } });
   });
 
-  it('sends a commissioner who opens Edit championships on an inactive league back to the read-only settings', async () => {
+  it('turns cups off with the page\'s one save, saying nothing is deleted, with the championship kept on', async () => {
+    primeMocks();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupsSwitch: 'OFF' }))));
+
+    renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
+
+    const cups = await screen.findByTestId('edit-championships-cups');
+    expect(cups).toBeChecked();
+    expect(screen.getByTestId('edit-championships-championship')).toBeChecked();
+    expect(screen.getByText(/A year-long race for the Big Dawgs Cup/)).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-championships-off-note')).not.toBeInTheDocument();
+    fireEvent.click(cups);
+    expect(screen.getByTestId('edit-championships-off-note')).toHaveTextContent('What you turn off is hidden, not deleted. Scores keep counting');
+    expect(updateLeagueChampionshipSettingsMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalledTimes(1));
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ path: { id: 'league-1' }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } });
+  });
+
+  it('shows a switched-off championship as off and not greyed, and turns it on again', async () => {
+    primeMocks({ league: { championshipSwitch: 'OFF', planEntitlements: buildPlanEntitlements({ features: Object.values(PlanFeature).filter((feature) => feature !== 'CHAMPIONSHIP'), switchedOff: ['CHAMPIONSHIP'] }) } });
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
+
+    renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
+
+    const championship = await screen.findByTestId('edit-championships-championship');
+    expect(championship).not.toBeChecked();
+    expect(championship).toBeEnabled();
+    expect(screen.queryByTestId('edit-championships-championship-plan')).not.toBeInTheDocument();
+    expect(screen.getByTestId('edit-championships-off-note')).toBeInTheDocument();
+    fireEvent.click(championship);
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() => expect(updateLeagueChampionshipSettingsMock).toHaveBeenCalled());
+    expect(updateLeagueChampionshipSettingsMock.mock.lastCall?.[0]).toMatchObject({ body: { championshipSwitch: 'ON', cupsSwitch: 'ON' } });
+  });
+
+  it('sends a commissioner who opens Championship settings on an inactive league back to the read-only settings', async () => {
     primeMocks({ isActive: false });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
@@ -1251,12 +1319,12 @@ describe('League plan', () => {
       'Masters Tiers Pool34 entries', 'Open Draft25 entries', 'Derby Draw22 entries',
     ]);
     expect(confirm.getByTestId('league-plan-confirm-contests-more')).toHaveTextContent('And 1 more.');
-    expect(confirm.getByTestId('league-plan-confirm-hidden')).toHaveTextContent('Hidden on Free');
-    // Why they are hidden, not lost, sits behind the label's (?), not on the page.
+    expect(confirm.getByTestId('league-plan-confirm-locked')).toHaveTextContent('Locked on Free');
+    // Why they are locked, not lost, sits behind the label's (?), not on the page.
     expect(confirm.queryByText('They come back as they were when you move up again.')).not.toBeInTheDocument();
-    expect(confirm.getByTestId('league-plan-confirm-hidden-help')).toBeInTheDocument();
+    expect(confirm.getByTestId('league-plan-confirm-locked-help')).toBeInTheDocument();
     expect(confirm.getByTestId('league-plan-confirm-sport-leagues')).toHaveTextContent('2026\'s contests use 2 sports leagues: PGA Tour, NBA. Free allows 1 a year, so new contests in 2026 can use only these.');
-    expect(within(confirm.getByTestId('league-plan-confirm-hidden')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['League championship']);
+    expect(within(confirm.getByTestId('league-plan-confirm-locked')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['League championship']);
     expect(updateLeaguePlanMock).not.toHaveBeenCalled();
   });
 
@@ -1273,7 +1341,7 @@ describe('League plan', () => {
     expect(confirm.getByText('Move to Premium?')).toBeInTheDocument();
     expect(confirm.queryByTestId('league-plan-confirm-entries')).not.toBeInTheDocument();
     expect(confirm.queryByTestId('league-plan-confirm-sport-leagues')).not.toBeInTheDocument();
-    expect(confirm.queryByTestId('league-plan-confirm-hidden')).not.toBeInTheDocument();
+    expect(confirm.queryByTestId('league-plan-confirm-locked')).not.toBeInTheDocument();
   });
 
   it('moves the league to the confirmed plan in one request and shows it as Your plan', async () => {
@@ -1549,14 +1617,17 @@ describe('Favorite sports and event emails', () => {
     }));
   });
 
-  it('offers no weekly digest on a plan without "Coming up soon", and saves an email for each event even if the digest was chosen before', async () => {
+  it('greys the delivery choice with the plan that has it on a plan without "Coming up soon", and saves an email for each event even if the digest was chosen before', async () => {
     primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
+    primeLockedPlanList();
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     const view = renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
     await screen.findByTestId('edit-event-emails-page');
-    expect(screen.queryByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).not.toBeInTheDocument();
+    expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
+    expect(screen.getByTestId('edit-event-emails-delivery-PER_EVENT')).toBeDisabled();
+    expect(await within(screen.getByTestId('edit-event-emails-delivery-plan')).findByText('Included with Platinum.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await waitFor(() => expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { favoriteSportLeagueIds: [], eventEmailDelivery: 'PER_EVENT' },
@@ -1565,7 +1636,10 @@ describe('Favorite sports and event emails', () => {
 
     renderCommissionerTools();
     await screen.findByTestId('league-settings-event-emails-sport-leagues');
-    expect(screen.queryByTestId('league-settings-event-emails-delivery')).not.toBeInTheDocument();
+    const delivery = within(screen.getByTestId('league-settings-event-emails-delivery'));
+    expect(await delivery.findByText('Included with Platinum.')).toBeInTheDocument();
+    expect(delivery.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
+    expect(delivery.queryByText('Weekly digest')).not.toBeInTheDocument();
   });
 
   it('stays on the form with the reason when saving fails', async () => {
@@ -1622,7 +1696,7 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. They come first when you set up contests.');
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).not.toHaveTextContent('email');
-    expect(screen.queryByTestId('edit-event-emails-delivery')).not.toBeInTheDocument();
+    expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
   });
 
   it('offers the choice on a plan with only "Ready for contests", promising only that email there and on League settings', async () => {
@@ -1672,58 +1746,5 @@ describe('Favorite sports and event emails', () => {
     expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
     expect(screen.getByTestId('league-settings-event-emails-edit')).toHaveAttribute('aria-disabled', 'true');
-  });
-});
-
-describe('Championship and cups switches (issue 2667)', () => {
-  it('shows both switches on, each with what it is, and saves a flip of cups to off with the championship kept on', async () => {
-    primeMocks();
-    const saved = buildLeague({ cupsSwitch: 'OFF', planEntitlements: buildPlanEntitlements({ features: Object.values(PlanFeature).filter((feature) => feature !== 'CUP_STANDINGS' && feature !== 'TROPHY_SHELF'), switchedOff: ['CUP_STANDINGS', 'TROPHY_SHELF'] }) });
-    updateLeagueFeatureSwitchesMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(saved)));
-
-    renderCommissionerTools();
-
-    const card = within(await screen.findByTestId('league-settings-switches'));
-    expect(card.getByTestId('league-settings-switch-row-championship')).toHaveTextContent('A year-long race for the');
-    expect(card.getByTestId('league-settings-switch-championship')).toBeChecked();
-    expect(card.getByTestId('league-settings-switch-cups')).toBeChecked();
-    fireEvent.click(card.getByTestId('league-settings-switch-cups'));
-
-    await waitFor(() => expect(updateLeagueFeatureSwitchesMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { id: 'league-1' },
-      body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' },
-    })));
-    await waitFor(() => expect(screen.getByTestId('league-settings-switch-cups')).not.toBeChecked());
-    expect(screen.getByTestId('league-settings-switch-championship')).toBeChecked();
-  });
-
-  it('keeps a switched-off part\'s switch, off, so it can be turned on again', async () => {
-    primeMocks({ league: { championshipSwitch: 'OFF', planEntitlements: buildPlanEntitlements({ features: Object.values(PlanFeature).filter((feature) => feature !== 'CHAMPIONSHIP'), switchedOff: ['CHAMPIONSHIP'] }) } });
-
-    renderCommissionerTools();
-
-    expect(await screen.findByTestId('league-settings-switch-championship')).not.toBeChecked();
-  });
-
-  it('shows the reason and keeps the switch as it was when saving fails', async () => {
-    primeMocks();
-    updateLeagueFeatureSwitchesMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'read-only' } } });
-
-    renderCommissionerTools();
-
-    fireEvent.click(await screen.findByTestId('league-settings-switch-championship'));
-
-    expect(await screen.findByTestId('league-settings-switches-error')).toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-switch-championship')).toBeChecked();
-  });
-
-  it('leaves the card out on a plan with neither the championship nor cups', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
-    primeLockedPlanList();
-
-    renderCommissionerTools();
-
-    await screen.findByTestId('league-settings-page');
-    expect(screen.queryByTestId('league-settings-switches')).not.toBeInTheDocument();
   });
 });
