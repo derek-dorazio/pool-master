@@ -67,6 +67,21 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     });
   }
 
+  async findTeamsOfFeedIds({ sportLeagueId, sportLeagueProviderMappingId }: { sportLeagueId: string; sportLeagueProviderMappingId: string }, externalIds: readonly string[]): Promise<Array<{ externalId: string; participantId: string; name: string }>> {
+    if (externalIds.length === 0) return [];
+    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
+      relationLoadStrategy: 'join',
+      where: {
+        sportLeagueId,
+        externalId: { in: [...new Set(externalIds)] },
+        participantType: ParticipantType.TEAM,
+        provider: { leagues: { some: { sportLeagues: { some: { id: sportLeagueProviderMappingId } } } } },
+      },
+      select: { externalId: true, participantId: true, participant: { select: { name: true } } },
+    });
+    return rows.map(({ participant, ...row }) => ({ ...row, name: participant.name }));
+  }
+
   async hasMapping(participantId: string): Promise<boolean> {
     return (await this.prisma.sportLeagueParticipantProviderMapping.findFirst({ where: { participantId }, select: { id: true } })) !== null;
   }

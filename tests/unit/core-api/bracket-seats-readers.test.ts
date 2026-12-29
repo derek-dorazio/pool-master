@@ -89,7 +89,7 @@ describe('SeasonSlotSeatsReader', () => {
         findSeatedPairs: async () => [{ seasonSlotId: 'slot-1', participantIds: ['team-a', 'team-b'] }],
       },
       slotPlays: {
-        findEventOnSlot: async () => ({ id: 'event-1', isDraft: true }),
+        findEventOnSlot: async () => ({ id: 'event-1', sportLeagueSeasonId: 'season', isDraft: true }),
         findPairedMatches: async () => [{ seasonSlotId: 'slot-2', participantIds: ['team-b', 'unmapped'] }, { seasonSlotId: 'slot-2', participantIds: ['team-b', 'team-a'] }],
       },
       participants: { findNamesInOrder: async (ids) => ['team-a', 'team-b'].filter((id) => ids.includes(id)).map((id) => ({ id, name: id.toUpperCase() })) },

@@ -25,4 +25,12 @@ describe('PrismaPlatformLockProfileRepository', () => {
     await expect(repository.findById(stored[0].id)).resolves.toEqual(stored[0]);
     await expect(repository.findById(randomUUID())).resolves.toBeNull();
   });
+
+  it('PrismaPlatformLockProfileRepository.findByIds answers the profiles asked for, by id, leaving out an id no profile has, and none for none', async () => {
+    const repository = integrationOwners().profiles.platformLockProfiles;
+    const [first] = await repository.findAll();
+
+    await expect(repository.findByIds([first.id, randomUUID()])).resolves.toEqual(new Map([[first.id, first]]));
+    await expect(repository.findByIds([])).resolves.toEqual(new Map());
+  });
 });

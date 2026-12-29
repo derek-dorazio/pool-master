@@ -4,7 +4,8 @@
  * else its window, writing only the locks that move and never one that has passed.
  */
 import { expect } from '@jest/globals';
-import type { EventLockGame, EventLockSlot, EventLocks, LockWrites } from '@poolmaster/shared/db';
+import type { EventLockGame, GameLockWrites, SlotLockWrites } from '@poolmaster/shared/db';
+import type { EventLocks, EventLockSlot } from '../../../packages/core-api/src/modules/events/event-locks-reader';
 import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { DomainEventType, type ContestLocksMoved, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
@@ -35,7 +36,7 @@ function slot(overrides: Partial<EventLockSlot> = {}): EventLockSlot {
 }
 
 function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
-  const written: LockWrites[] = [];
+  const written: Array<SlotLockWrites & Pick<GameLockWrites, 'games'>> = [];
   const steps: string[] = [];
   const event: EventLocks | null = slots === null ? null : {
     sportEventId: 'event-week-5',
@@ -52,9 +53,9 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
       lock: async (scope) => { steps.push(`lock ${scope.kind}`); },
       lockEach: async (kind, ids) => { steps.push(`lock each ${kind} ${ids.join(',')}`); },
     },
-    seasons: {
+    eventLocks: {
       findEventLocks: async (sportEventIds) => { steps.push('read'); return event === null ? [] : sportEventIds.map((sportEventId) => ({ ...event, sportEventId })); },
-      findSlotLocks: async (sportEventId, seasonSlotId) => {
+      findSlotLocks: async ({ sportEventId, seasonSlotId }) => {
         steps.push(`read slot ${seasonSlotId}`);
         const slots = event?.slots.filter((each) => each.seasonSlotId === seasonSlotId) ?? [];
         return event === null || slots.length === 0 ? null : { ...event, sportEventId, slots };
@@ -65,7 +66,15 @@ function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
         return event === null || slots.length === 0 ? null : { ...event, sportEventId, slots };
       },
       findUnfinishedEventLocks: async (sportLeagueId) => { steps.push(`read unfinished ${sportLeagueId}`); return event === null ? [] : [event]; },
-      writeLocks: async (writes) => { steps.push('write'); written.push(writes); },
+    },
+    // One entry in `written` per move: the slots' locks with the jobs of both, then the Games'.
+    seasons: { writeSlotLocks: async (writes) => { steps.push('write'); written.push({ ...writes, games: [] }); } },
+    slotPlayWriter: {
+      writeGameLocks: async ({ games, now }) => {
+        const move = written.at(-1);
+        if (move === undefined || move.now !== now) throw new Error('A move writes its slots\' locks first, by the same clock.');
+        written.splice(-1, 1, { ...move, games });
+      },
     },
     sportEvents: { existsById: async () => event !== null },
     schedule: {

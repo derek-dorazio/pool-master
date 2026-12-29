@@ -5,8 +5,8 @@
  */
 import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
 import type { ConferenceCodeRows, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, RosterPositionCode, SeedGroupValueRow, SlotPlacement } from '@poolmaster/shared/db';
-import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderCode, type ProviderPlace, type SlotNamePattern } from '@poolmaster/shared/domain';
-import { PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderCode, type ProviderPlace, type ProviderSeasonType, type SlotNamePattern } from '@poolmaster/shared/domain';
+import { PLACE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -94,6 +94,35 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       byConfirmedGames: placesByConfirmedGames(row.matchType),
       byCalendarWeek: row.matchType === PrismaSlotProviderMatchType.CALENDAR_WEEK,
     }] as const));
+  }
+
+  findSeasonTypes(sportLeagueProviderMappingId: string): Promise<ProviderSeasonType[]> {
+    return readMappedSeasonTypes(this.prisma, sportLeagueProviderMappingId);
+  }
+
+  async findPlacedByCalendarWeek(sportLeagueProviderMappingId: string): Promise<string[]> {
+    const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
+      where: { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK },
+      select: { sportLeagueCompetitionSlotId: true },
+    });
+    return rows.map((row) => row.sportLeagueCompetitionSlotId);
+  }
+
+  async findPlacedByWindow(sportLeagueProviderMappingId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
+    if (slotDefinitionIds.length === 0) return new Set();
+    const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
+      where: { sportLeagueProviderMappingId, sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] }, matchType: { in: [...WINDOW_PLACED_MATCH_TYPES] } },
+      select: { sportLeagueCompetitionSlotId: true },
+    });
+    return new Set(rows.map((row) => row.sportLeagueCompetitionSlotId));
+  }
+
+  async isPlacedByConfirmedGames(sportLeagueProviderMappingId: string, slotDefinitionId: string): Promise<boolean> {
+    const row = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findFirst({
+      where: { sportLeagueProviderMappingId, sportLeagueCompetitionSlotId: slotDefinitionId, matchType: { in: [...CONFIRMED_GAMES_MATCH_TYPES] } },
+      select: { id: true },
+    });
+    return row !== null;
   }
 
   async findSlotNamePatterns(sportLeagueProviderMappingId: string): Promise<SlotNamePattern[]> {

@@ -126,7 +126,7 @@ export class SeasonSlotSeatsReader {
     return {
       ...slot,
       seasonSlotId,
-      event,
+      event: event === null ? null : { id: event.id, isDraft: event.isDraft },
       teams: names.map(({ id, name }) => ({ participantId: id, name, conferenceId: conferenceOf.get(id) ?? null, feedId: feedIds.get(id) ?? null })),
       providerSeeds: seedSource?.playoffSeeds ?? ProviderPlayoffSeeds.NOT_SENT,
       providerSeasonId: eventsMapping?.providerSeasonId ?? null,

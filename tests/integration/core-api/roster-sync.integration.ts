@@ -9,8 +9,6 @@ import { zAdminOverrideActionResponse, zAdminOverrideResponse, zErrorEnvelope } 
 import { randomUUID } from 'node:crypto';
 import { type BackgroundJobOutcome, AdminOverrideFact, AdminOverrideKind, JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
-import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { expectSameStatementCount } from '../query-scaling';
@@ -22,7 +20,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork, asJobUnit, integrationIdentityMappings } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
-import { rowLocksOver } from '../../support/lock-code';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** A roster write that met no standing override of a player's name (#3285). */
@@ -77,7 +74,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
-    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
+    seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
     rosterSource: { listSeasonRoster: async () => roster() },
     rosters: integrationOwners().participants.sportLeagueRosters,
     ...integrationRosterParticipants(getAppPrisma()),
@@ -130,12 +127,11 @@ describe('the roster sync', () => {
     ]);
     await run(league.id);
     const app = getAppPrisma();
-    const locks = rowLocksOver(app);
     const names = async (ids: readonly string[]) => (await prisma.sportLeagueParticipant.findMany({ where: { id: { in: [...ids] } }, select: { name: true } })).map((row) => row.name);
 
     const seasonTeamIds = await integrationAdapters(app).bracketSeats.findSeasonTeamIdsOf(seasonId, [chiefs.id]);
     const fieldRows = await integrationOwners(app).participants.sportLeagueRosters.findFieldPlayersOfSeasonTeams(seasonId, [...seasonTeamIds.values()]);
-    const rated = await new PrismaPlayerRatingRepository(app, locks).findRosterRows(seasonId);
+    const rated = await integrationAdapters(app).ratingFacts.findRosterRows(league.id, seasonId);
 
     expect(await names(fieldRows.map((row) => row.playerParticipantId))).toEqual(['Patrick Mahomes']);
     expect(await names(rated.map((row) => row.participantId))).toEqual(['Patrick Mahomes']);

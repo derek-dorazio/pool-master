@@ -1,12 +1,12 @@
 import { expect } from '@jest/globals';
-import { ProviderCode, ProviderSeasonType, SeasonScheduleState, StartPrecision, seasonPlace, type ProviderWeekPoll } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSeasonType, SeasonScheduleState, StartPrecision, seasonPlace, type ProviderDateSpan, type ProviderWeekPoll } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
 } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import type { SeasonSlateScope, SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { ProviderDefinitionMappingRepository, SportLeagueFeedSource, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 import type { SportLeagueSyncReads } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-sync-reader';
@@ -43,19 +43,21 @@ function leagueRow(providerLeagueCode: string | null, extra: Record<string, unkn
   } as SportLeagueFeedSource;
 }
 
-/** The reader's two ports over one set of reads, which a test looks at together. */
-function portsOf<Reads extends Pick<SportLeagueSyncReads, 'findFeedSource'> & Pick<SportLeagueRepository, 'findSeasonSlateScope'>>(reads: Reads) {
-  return { ...reads, syncs: reads, sportLeagues: reads };
+/** The reader's ports over one set of reads, which a test looks at together. */
+type SlateReads = Pick<ProviderDefinitionMappingRepository, 'findSeasonTypes'> & Pick<SportLeagueSeasonRepository, 'findDateWindowSpan'>;
+function portsOf<Reads extends Pick<SportLeagueSyncReads, 'findFeedSource'> & SlateReads>(reads: Reads) {
+  return { ...reads, syncs: reads, definitionMappings: reads, seasons: reads };
 }
 
 /**
- * The sport league reads the reader makes: the league as a sync reads its provider, and what its
- * Season's slate is asked for by (no season types and no window unless given).
+ * The reads the reader makes: the league as a sync reads its provider, and what its Season's slate
+ * is asked for by (no season types and no window unless given).
  */
-function prismaOf(league: SportLeagueFeedSource | null, scope: Partial<SeasonSlateScope> = {}) {
+function prismaOf(league: SportLeagueFeedSource | null, slate: { seasonTypes?: ProviderSeasonType[]; dateWindow?: ProviderDateSpan } = {}) {
   return portsOf({
     findFeedSource: jest.fn(async (_id: string) => league),
-    findSeasonSlateScope: jest.fn(async (_mappingId: string, _providerSeasonId: string): Promise<SeasonSlateScope> => ({ seasonTypes: [], dateWindow: null, ...scope })),
+    findSeasonTypes: jest.fn(async (_mappingId: string) => slate.seasonTypes ?? []),
+    findDateWindowSpan: jest.fn(async (_mappingId: string, _providerSeasonId: string) => slate.dateWindow ?? null),
   });
 }
 
@@ -117,7 +119,8 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
     await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
 
-    expect(prisma.findSeasonSlateScope).toHaveBeenCalledWith('mapping-1', '2027');
+    expect(prisma.findSeasonTypes).toHaveBeenCalledWith('mapping-1');
+    expect(prisma.findDateWindowSpan).toHaveBeenCalledWith('mapping-1', '2027');
     expect(provider.getUpcomingEvents).toHaveBeenCalledWith('GOLF', undefined, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027', seasonTypes: ['REGULAR_SEASON', 'POSTSEASON'], dateWindow: null });
   });
 

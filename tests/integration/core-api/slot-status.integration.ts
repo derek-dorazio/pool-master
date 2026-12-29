@@ -374,12 +374,12 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await expect(slots.findSlots([])).resolves.toEqual([]);
   });
 
-  it('PrismaSlotPlayReader.findEventOnSlot and findEventIdOnSlot name the event that plays the slot and whether it is a draft, and null for a slot no event plays', async () => {
+  it('PrismaSlotPlayReader.findEventOnSlot and findEventIdOnSlot name the event that plays the slot, its Season and whether it is a draft, and null for a slot no event plays', async () => {
     const [released, draft] = [await week(1), await week(1, 'DRAFT')];
     const { slotPlays } = integrationAdapters();
 
-    await expect(slotPlays.findEventOnSlot(released.seasonSlotId)).resolves.toEqual({ id: released.event.id, isDraft: false });
-    await expect(slotPlays.findEventOnSlot(draft.seasonSlotId)).resolves.toEqual({ id: draft.event.id, isDraft: true });
+    await expect(slotPlays.findEventOnSlot(released.seasonSlotId)).resolves.toEqual({ id: released.event.id, sportLeagueSeasonId: released.event.sportLeagueSeasonId, isDraft: false });
+    await expect(slotPlays.findEventOnSlot(draft.seasonSlotId)).resolves.toEqual({ id: draft.event.id, sportLeagueSeasonId: draft.event.sportLeagueSeasonId, isDraft: true });
     await expect(slotPlays.findEventIdOnSlot(draft.seasonSlotId)).resolves.toBe(draft.event.id);
     await expect(slotPlays.findEventOnSlot(randomUUID())).resolves.toBeNull();
     await expect(slotPlays.findEventIdOnSlot(randomUUID())).resolves.toBeNull();
@@ -683,7 +683,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const other = await week(1);
     const before = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } });
 
-    await asWriteRoute(() => updateSeasonSlotsWhere(getAppPrisma(), { id: mine.seasonSlotId }, { endsAt: LATER, endsAtPrecision: StartPrecision.DATE_TIME }));
+    await asWriteRoute(() => updateSeasonSlotsWhere(asOwnerClient<'sportCatalog'>(getAppPrisma()), { id: mine.seasonSlotId }, { endsAt: LATER, endsAtPrecision: StartPrecision.DATE_TIME }));
 
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: mine.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual({ status: before.status, endsAt: LATER });
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual(before);
@@ -695,12 +695,12 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const set = await week(1);
     const window = (status: SlotWindowStatus) => ({ startsAt: KICKOFF, endsAt: LATER, status });
     await asWriteRoute(() => getAppPrisma().$transaction([
-      writeSlotWindow(getAppPrisma(), mine.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
-      writeSlotWindow(getAppPrisma(), other.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
-      writeSlotWindow(getAppPrisma(), set.seasonSlotId, window(SlotWindowStatus.CONFIRMED)),
+      writeSlotWindow(asOwnerClient<'sportCatalog'>(getAppPrisma()), mine.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
+      writeSlotWindow(asOwnerClient<'sportCatalog'>(getAppPrisma()), other.seasonSlotId, window(SlotWindowStatus.TENTATIVE)),
+      writeSlotWindow(asOwnerClient<'sportCatalog'>(getAppPrisma()), set.seasonSlotId, window(SlotWindowStatus.CONFIRMED)),
     ]));
 
-    const { count } = await asWriteRoute(() => moveSlotWindowStatus(getAppPrisma(), [mine.seasonSlotId, set.seasonSlotId], { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED }));
+    const { count } = await asWriteRoute(() => moveSlotWindowStatus(asOwnerClient<'sportCatalog'>(getAppPrisma()), [mine.seasonSlotId, set.seasonSlotId], { from: [SlotWindowStatus.TENTATIVE], to: SlotWindowStatus.CONFIRMED }));
 
     expect(count).toBe(1);
     const rows = await getPrisma().sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [mine.seasonSlotId, other.seasonSlotId, set.seasonSlotId] } }, select: { id: true, windowStatus: true } });

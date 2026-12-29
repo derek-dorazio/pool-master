@@ -23,6 +23,10 @@ const PAGE_ORDER = [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { displ
 export class PrismaEventPageRepository implements EventPageRepository {
   constructor(private readonly prisma: ClientFor<'eventPages'>) {}
 
+  async countOfSportLeague(sportLeagueId: string): Promise<number> {
+    return this.prisma.eventPage.count({ where: { sportLeagueId } });
+  }
+
   async findByUrlSegments(lookup: EventPageLookup): Promise<EventPageRow | null> {
     // The page segment is unique site-wide (#2414); the sport segment, and the sport league's
     // when the address names one, must also be the page's.

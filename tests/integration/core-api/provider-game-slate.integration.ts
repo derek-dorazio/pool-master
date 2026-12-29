@@ -25,7 +25,6 @@ import { describeScalingDifference, expectConstantQueries, expectSameStatementCo
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { dateOnly, timed } from '../../support/timed-starts';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
@@ -210,7 +209,7 @@ async function codedRound(games: number, { seasonSlate = false }: { seasonSlate?
   await prisma.sportLeagueParticipantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
   await prisma.sportEventParticipant.createMany({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });
   // The games kick off in two windows, as a slate's games share a few kickoff times: the load's
-  // derivation writes one lock update per distinct kickoff (`writeLocks`, batching per-row values
+  // derivation writes one lock update per distinct kickoff (`writeGameLocks`, batching per-row values
   // is #2834), so a scaling case holds the windows fixed and measures what grows with the games.
   const coded = (index: number, slotPlace: ProviderPlace): ProviderScheduledGame => ({
     games: [{ providerGameId: `${externalId}-game-${String(index)}`, gameNumber: 1 }], slotPlace,
@@ -265,10 +264,10 @@ async function windowedTournament() {
     ],
   });
   // A root admin enters each matchday's window, tentative until the sync places a game in it.
-  const seasons = eachCallAsWriteRoute(new PrismaSportLeagueSeasonRepository(getAppPrisma()), ['setSlotWindow']);
+  const seasons = eachCallAsWriteRoute(integrationAdapters(getAppPrisma()).sportLeagueSeasons, ['setSlotWindow']);
   await Promise.all(WINDOWS.map((window, index) => seasons.setSlotWindow(seasonSlots[index].id, { startsAt: window.startsAt, endsAt: window.endsAt, status: SlotWindowStatus.TENTATIVE }, [])));
   // The windows confirmed, as the events sync confirms a window its provider's games fall in.
-  await eachCallAsWriteRoute(new PrismaSportLeagueSeasonRepository(getAppPrisma()), ['setSlotWindow']).recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id), startFills: { at: new Date(), effects: [] }, jobs: [] });
+  await eachCallAsWriteRoute(integrationAdapters(getAppPrisma()).sportLeagueSeasons, ['recordSyncedSlots']).recordSyncedSlots({ slotDates: [], confirmedWindows: WINDOWS.map((_, index) => seasonSlots[index].id), startFills: { at: new Date(), effects: [] }, jobs: [] });
   const teams = ['Argentina', 'Brazil', 'France', 'Japan'].map((name) => `${externalId}-${name}`);
   const participants = await prisma.sportLeagueParticipant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
   await prisma.sportLeagueParticipantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });

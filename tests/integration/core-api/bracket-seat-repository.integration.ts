@@ -11,7 +11,6 @@ import { randomUUID } from 'node:crypto';
 import { eventDatesFromSlots, ProviderPlayoffSeeds, SlotKind, SlotPairing, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { readSeatSeeds } from '../../../packages/core-api/src/adapters/seat-seeds';
 import { expectDefined } from '../../support/expect-defined';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { asWriteRouteCalls, asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -345,7 +344,7 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
       const seats = asWriteRouteCalls(seatsOver(getAppPrisma()));
       const playoff = await seatedPlayoff(1);
       const semifinal = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.semifinalId }, select: { sportLeagueCompetitionSlotId: true } });
-      const testSlot = await asWriteRouteCalls(new PrismaSportLeagueSeasonRepository(getAppPrisma())).createTestSlot({
+      const testSlot = await asWriteRouteCalls(integrationAdapters(getAppPrisma()).sportLeagueSeasons).createTestSlot({
         sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
         label: 'Seat test', start: { at: new Date('2027-01-10T00:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null,
       });
@@ -454,7 +453,7 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
       const playoff = await seatedPlayoff(1);
       const semifinal = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: playoff.semifinalId }, select: { sportLeagueCompetitionSlotId: true } });
       const createAnother = async () => {
-        const created = await asWriteRouteCalls(new PrismaSportLeagueSeasonRepository(getAppPrisma())).createTestSlot({
+        const created = await asWriteRouteCalls(integrationAdapters(getAppPrisma()).sportLeagueSeasons).createTestSlot({
           sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, slotDefinitionId: semifinal.sportLeagueCompetitionSlotId,
           label: `Case ${randomUUID().slice(0, 8)}`, start: { at: new Date('2027-01-10T00:00:00Z'), precision: StartPrecision.DATE_TIME }, end: null,
         });
@@ -491,7 +490,7 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
         data: { sportLeagueId: playoff.sportLeagueId, sportLeagueSeasonId: playoff.sportLeagueSeasonId, name: 'Case test event', startDate: expectDefined(eventDatesFromSlots([{ startsAt: new Date('2027-01-10T00:00:00Z'), endsAt: null, endsAtPrecision: null }])).startDate },
       });
       const playedBy = (seasonSlotId: string) => ({ sportEventId: event.id, sportLeagueSeasonId: playoff.sportLeagueSeasonId, seasonSlotId });
-      await asWriteRouteCalls(new PrismaSportLeagueSeasonRepository(getAppPrisma())).recordSyncedSlots({ eventSlots: [playedBy(testSlotId), playedBy(otherTestSlotId)], slotDates: [], confirmedWindows: [], startFills: { at: new Date(), effects: [] }, jobs: [] });
+      await asWriteRouteCalls(integrationAdapters(getAppPrisma()).slotPlayWriter).takeSlots([playedBy(testSlotId), playedBy(otherTestSlotId)]);
 
       const read = await asWriteRouteCalls(seatsOver(getAppPrisma())).findForSeasonSlot(testSlotId);
 

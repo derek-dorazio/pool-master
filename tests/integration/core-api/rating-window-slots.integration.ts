@@ -10,15 +10,14 @@ import { expect } from '@jest/globals';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { randomUUID } from 'node:crypto';
 import { calendarWeek, ParticipantType, Sport, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaPlayerRatingRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { freshEventEdition } from '../../support/event-edition';
 import { OPENER_2026, OPENER_2027, TIME_ZONE, weeklyLeague } from '../../support/weekly-league';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, asWriteRoute } from '../helpers';
+import { integrationAdapters, cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, asWriteRoute } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -42,7 +41,7 @@ describe('the rating store\'s unfilled calendar-week slots', () => {
     const sportEventId = await eventOn(league.id, current, weeks[2027].get(1) ?? '');
     await setSlotStatusByHand(getPrisma(), [weeks[2026].get(2) ?? ''], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
 
-    const slots = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current);
+    const slots = await integrationAdapters().ratingFacts.findUnfilledWeekSlots(league.id, current);
 
     expect(slots.sort((left, right) => left.week.startsAt.getTime() - right.week.startsAt.getTime())).toEqual([
       { seasonSlotId: weeks[2026].get(1), sportLeagueSeasonId: expect.any(String), week: calendarWeek(OPENER_2026, TIME_ZONE, 1), event: null },
@@ -56,14 +55,14 @@ describe('the rating store\'s unfilled calendar-week slots', () => {
   it('reads none before a competition\'s first game is read, and none for a league no provider syncs', async () => {
     const unread = await weeklyLeague(getPrisma(), { weeks: 2, firstGameRead: false });
     const unsynced = await weeklyLeague(getPrisma(), { weeks: 2, synced: false });
-    const repository = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = integrationAdapters().ratingFacts;
 
     await expect(repository.findUnfilledWeekSlots(unread.league.id, unread.current)).resolves.toEqual([]);
     await expect(repository.findUnfilledWeekSlots(unsynced.league.id, unsynced.current)).resolves.toEqual([]);
   });
 
   it('reads in the same statements for 2 weeks as for 20', async () => {
-    const repository = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = integrationAdapters().ratingFacts;
     const small = await weeklyLeague(getPrisma(), { weeks: 3 });
     const large = await weeklyLeague(getPrisma(), { weeks: 21 });
 
@@ -92,7 +91,7 @@ describe('the rating service\'s window slots', () => {
     });
     // Mid-week 2 of 2027: its week has not ended, so it is not named yet.
     const now = new Date('2026-10-28T12:00:00Z');
-    const service = new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents(), findings: integrationSyncFindings(), now: () => now });
+    const service = new PlayerRatingService({ facts: integrationAdapters().ratingFacts, ratings: integrationAdapters().playerRatings, domainEvents: testDomainEvents(), findings: integrationSyncFindings(), now: () => now });
 
     const named = await service.windowSlotsNeeded(league.id);
 

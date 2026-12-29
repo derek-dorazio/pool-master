@@ -21,7 +21,7 @@ import { ourKeysParticipantRows } from './prisma-sync-provider';
 /** What the participants owner's fact writers are handed of other owners, each called in the write's own unit of work. */
 export interface ParticipantWriterDeps {
   /** The locks on the participants' and their roster rows. */
-  readonly locks: Pick<RowLocks, 'participant' | 'participantsForOverrides' | 'seasonRosterRowsOfPlayers'>;
+  readonly locks: Pick<RowLocks, 'participant' | 'participantsForOverrides' | 'rosterRows' | 'seasonRosterRowsOfPlayers'>;
   /** The job queue owner's write of what follows a change. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
   /** The admin overrides owner's write of what a feed's values do to the overrides they met. */

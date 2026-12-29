@@ -14,12 +14,11 @@ import {
   ProviderCode,
   SeasonSlotStatus,
   Sport,
+  SLOT_START_SYNC_KINDS,
   SportEventStatus,
   StartPrecision,
 } from '@poolmaster/shared/domain';
 import { zStandingAdminOverridesResponse, zAdminOverrideActionResponse, zErrorEnvelope, zSeasonSlotStartConsequenceDto, zSeasonSlotStartResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
-import { SeasonSlotDatesService } from '../../../packages/core-api/src/modules/events/season-slot-dates-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { seedFootballWeek } from '../list-route-seeds';
@@ -29,6 +28,7 @@ import { createEventOnSlots } from '../../support/slotted-events';
 import { selectSyncProvider } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { recordStatements } from '../statement-log';
+import { expectSameStatementCount } from '../query-scaling';
 import {
   asWriteRoute,
   cleanupTestData,
@@ -37,11 +37,11 @@ import {
   getAppPrisma,
   getPrisma,
   integrationAdapters,
-  integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
   viaJobUnit,
   withoutJsonBodyHeaders,
+  integrationSeasonSlotDates,
 } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -53,7 +53,41 @@ beforeEach(() => cleanupTestData());
 
 const DAY = new Date(Date.UTC(2027, 3, 8));
 const TEE_TIME = new Date(Date.UTC(2027, 3, 8, 12, 40));
+const WEEK = 7 * 86_400_000;
 const NOTE = 'The tour published its first tee time.';
+
+/**
+ * Runs `use` with a golf league at the PoolMaster provider, which names our keys as the test data
+ * provider does and is always seeded. `load` marks an event as one loaded there as documents: the
+ * event holds the id its load wrote, and every sync of its league reads that provider.
+ */
+async function withLoadedDocuments(use: (load: (sportLeagueId: string, sportEventId: string) => Promise<void>) => Promise<void>): Promise<void> {
+  const prisma = getPrisma();
+  const ourKeys = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+  const code = `td-${randomUUID().slice(0, 12)}`;
+  const providerLeague = await prisma.providerLeague.create({
+    data: {
+      provider: { connect: { id: ourKeys.id } }, code, name: `Test data ${code}`, sport: { connect: { sport: Sport.GOLF } },
+      webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
+    },
+    select: { id: true },
+  });
+  const loadedEventIds: string[] = [];
+  try {
+    await use(async (sportLeagueId, sportEventId) => {
+      loadedEventIds.push(sportEventId);
+      const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: providerLeague.id }, select: { id: true } });
+      await selectSyncProvider(prisma, sportLeagueId, mapping.id);
+      await prisma.sportEventProviderMapping.create({ data: { sportEventId, providerId: ourKeys.id, sportLeagueProviderMappingId: mapping.id, externalId: sportEventId } });
+    });
+  } finally {
+    await prisma.adminOverride.deleteMany({ where: { seasonSlot: { eventSlot: { sportEventId: { in: loadedEventIds } } } } });
+    await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+    await prisma.sportEventProviderMapping.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
+    await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: providerLeague.id } });
+    await prisma.providerLeague.delete({ where: { id: providerLeague.id } });
+  }
+}
 
 /** A golf league's synced slot of its own, its start the day only the feed sent, and a root admin. */
 async function dayOnlySlot(options: { isTestData?: boolean } = {}) {
@@ -137,24 +171,12 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
     const timed = await dayOnlySlot({ isTestData: true });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: timed.seasonSlotId }, data: { startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME } });
     const byHand = await dayOnlySlot({ isTestData: true });
-    // The PoolMaster provider names our keys, as the test data provider does; it is always seeded.
-    const ourKeys = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
-    const code = `td-${randomUUID().slice(0, 12)}`;
-    const providerLeague = await prisma.providerLeague.create({
-      data: {
-        provider: { connect: { id: ourKeys.id } }, code, name: `Test data ${code}`, sport: { connect: { sport: Sport.GOLF } },
-        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
-      },
-      select: { id: true },
-    });
-    try {
+    await withLoadedDocuments(async (load) => {
       // The loaded slots' events hold the ids their load wrote at it, and every sync of their leagues reads it; the hand-made one's event holds none.
       for (const slot of [loaded, timed, byHand]) {
-        const event = await createEventOnSlots(prisma, { name: `Open ${code}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [slot.seasonSlotId] });
+        const event = await createEventOnSlots(prisma, { name: `Open ${slot.seasonSlotId}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [slot.seasonSlotId] });
         if (slot === byHand) continue;
-        const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: slot.sportLeagueId, providerLeagueId: providerLeague.id }, select: { id: true } });
-        await selectSyncProvider(prisma, slot.sportLeagueId, mapping.id);
-        await prisma.sportEventProviderMapping.create({ data: { sportEventId: event.id, providerId: ourKeys.id, sportLeagueProviderMappingId: mapping.id, externalId: event.id } });
+        await load(slot.sportLeagueId, event.id);
       }
 
       const responses = [await enter(loaded.url, loaded.admin.headers), await enter(timed.url, timed.admin.headers), await enter(byHand.url, byHand.admin.headers)];
@@ -166,13 +188,31 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
       ]);
       await expect(slotStart(loaded.seasonSlotId)).resolves.toMatchObject({ startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME });
       await expect(slotStart(byHand.seasonSlotId)).resolves.toMatchObject({ startsAt: DAY, startsAtPrecision: StartPrecision.DATE });
-    } finally {
-      await prisma.adminOverride.deleteMany({ where: { seasonSlotId: loaded.seasonSlotId } });
-      await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
-      await prisma.sportEventProviderMapping.deleteMany({ where: { sportLeagueProviderMapping: { providerLeagueId: providerLeague.id } } });
-      await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: providerLeague.id } });
-      await prisma.providerLeague.delete({ where: { id: providerLeague.id } });
-    }
+    });
+  });
+
+  it('enters a start on a test slot loaded as documents in the same number of statements whether its event has 2 slots or 20 (#3994)', async () => {
+    const prisma = getPrisma();
+    await withLoadedDocuments(async (load) => {
+      await expectSameStatementCount({
+        route: 'PUT /api/v1/events/season-slots/{seasonSlotId}/start',
+        seed: async (slots) => {
+          const slot = await dayOnlySlot({ isTestData: true });
+          const others: string[] = [];
+          for (let week = 1; week < slots; week += 1) {
+            others.push(await testSlotIdIn(prisma, slot.sportLeagueId, slot.sportLeagueSeasonId, new Date(DAY.getTime() + week * WEEK), new Date(DAY.getTime() + week * WEEK), true));
+          }
+          const event = await createEventOnSlots(prisma, { name: `Open ${slot.seasonSlotId}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [slot.seasonSlotId, ...others] });
+          await load(slot.sportLeagueId, event.id);
+          return { ...slot, eventSlots: 1 + others.length };
+        },
+        call: async ({ url, admin, eventSlots }) => ({ entered: await enter(url, admin.headers), eventSlots }),
+        rowsShown: ({ entered, eventSlots }) => {
+          expect(entered.statusCode).toBe(200);
+          return eventSlots;
+        },
+      });
+    });
   });
 
   it('refuses a slot with a Game placed in it with 409 SEASON_SLOT_START_GAMES_PLACED, writing nothing, since its Game carries the kickoff', async () => {
@@ -211,8 +251,9 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
     const { url, admin, sportLeagueId } = await dayOnlySlot();
     await enter(url, admin.headers);
 
-    await asWriteRoute(() => integrationAdapters().sportLeagues.deleteUnlessUsed(sportLeagueId));
+    const removed = await getApp().inject({ method: 'DELETE', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: withoutJsonBodyHeaders(admin.headers) });
 
+    expect(removed.statusCode).toBe(204);
     await expect(getPrisma().sportLeague.count({ where: { id: sportLeagueId } })).resolves.toBe(0);
   });
 });
@@ -224,13 +265,12 @@ describe('PrismaSportLeagueSeasonRepository.recordSyncedSlots with a start fill 
     const fed = new Date(Date.UTC(2027, 3, 8, 11, 0));
     const at = new Date();
 
-    await new PrismaSportLeagueSeasonRepository(getAppPrisma()).recordSyncedSlots({
-      eventSlots: [],
+    await asWriteRoute(() => integrationAdapters(getAppPrisma()).sportLeagueSeasons.recordSyncedSlots({
       slotDates: [{ seasonSlotId, startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(Date.UTC(2027, 3, 11)), endsAtPrecision: StartPrecision.DATE, read: { startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME } }],
       confirmedWindows: [],
       startFills: { at, effects: [{ seasonSlotId, overrideId: adminOverrideId, effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: { at: TEE_TIME.toISOString(), precision: StartPrecision.DATE_TIME } }] },
       jobs: [],
-    });
+    }));
 
     await expect(slotStart(seasonSlotId)).resolves.toMatchObject({ startsAt: fed, startsAtPrecision: StartPrecision.DATE_TIME });
     await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: adminOverrideId }, select: { status: true, closeReason: true } }))
@@ -265,12 +305,8 @@ describe('A slot dated from its Games and a root admin\'s start entered at the s
   function slotDates(afterFillsRead: () => Promise<void> = async () => undefined) {
     const prisma = getAppPrisma();
     const { adminOverrides } = integrationAdapters(prisma);
-    return new SeasonSlotDatesService({
-      seasons: new PrismaSportLeagueSeasonRepository(prisma),
-      overrides: { standingOverridesOn: async (subject, ids) => { const fills = await adminOverrides.standingOverridesOn(subject, ids); await afterFillsRead(); return fills; } },
-      domainEvents: testDomainEvents(),
-      findings: integrationSyncFindings(prisma),
-      now: () => new Date(),
+    return integrationSeasonSlotDates(prisma, testDomainEvents(), {
+      standingOverridesOn: async (subject, ids) => { const fills = await adminOverrides.standingOverridesOn(subject, ids); await afterFillsRead(); return fills; },
     });
   }
   const fillOf = (seasonSlotId: string) => getPrisma().adminOverride.findFirstOrThrow({ where: { seasonSlotId }, select: { status: true, closeReason: true } });
@@ -336,7 +372,7 @@ describe('PrismaSportLeagueSeasonRepository.writeSlotStart (#3498)', () => {
     const other = await dayOnlySlot();
     const otherBefore = await slotStart(other.seasonSlotId);
     const ends = new Date(Date.UTC(2027, 3, 11));
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     await asWriteRoute(() => seasons.writeSlotStart({ seasonSlotId, start: { at: TEE_TIME, precision: StartPrecision.DATE_TIME }, end: { at: ends, precision: StartPrecision.DATE }, jobs: [] }));
     await expect(slotStart(seasonSlotId)).resolves.toEqual({ startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: ends, endsAtPrecision: StartPrecision.DATE });
@@ -347,17 +383,42 @@ describe('PrismaSportLeagueSeasonRepository.writeSlotStart (#3498)', () => {
   });
 });
 
-describe('PrismaSportLeagueSeasonRepository.findSlotStartTargets (#3498)', () => {
+describe('SlotStartTargetsReader.findTargets, over PrismaSportLeagueSeasonRepository.findSlotStartFacts and PrismaSlotPlayReader.findSlotStartPlays (#3498)', () => {
   it('reads each slot\'s start, end, status and whether a Game is placed in it, leaving out a slot not found', async () => {
     const { seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();
 
-    const targets = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSlotStartTargets([seasonSlotId, randomUUID()]);
+    const targets = await integrationAdapters(getAppPrisma()).slotStartTargets.findTargets([seasonSlotId, randomUUID()]);
 
     expect(targets).toEqual([{
       seasonSlotId, sportLeagueId, sportLeagueSeasonId, datedByHand: false, status: SeasonSlotStatus.SCHEDULED,
       start: { at: DAY, precision: StartPrecision.DATE }, end: { at: new Date(Date.UTC(2027, 3, 11)), precision: StartPrecision.DATE },
       sportEventId: null, hasPlacedGames: false,
     }]);
+  });
+
+  it('findSlotStartPlays answers each played slot\'s event with whether a sync that dates slots feeds it at our own keys, in one read however many, leaving out a free slot and reading nothing for none (#3994)', async () => {
+    const prisma = getPrisma();
+    const [loaded, byHand, free] = [await dayOnlySlot({ isTestData: true }), await dayOnlySlot({ isTestData: true }), await dayOnlySlot()];
+    const { slotPlays } = integrationAdapters(getAppPrisma());
+    await withLoadedDocuments(async (load) => {
+      const [loadedEvent, byHandEvent] = [await eventOn(loaded), await eventOn(byHand)];
+      await load(loaded.sportLeagueId, loadedEvent.id);
+
+      const { result, statements } = await recordStatements(() => slotPlays.findSlotStartPlays([loaded.seasonSlotId, byHand.seasonSlotId, free.seasonSlotId, randomUUID()], SLOT_START_SYNC_KINDS));
+      const otherKind = await slotPlays.findSlotStartPlays([loaded.seasonSlotId], []);
+      const none = await recordStatements(() => slotPlays.findSlotStartPlays([], SLOT_START_SYNC_KINDS));
+
+      expect(result).toEqual(new Map([
+        [loaded.seasonSlotId, { sportEventId: loadedEvent.id, hasPlacedGames: false, fedAtOurKeys: true }],
+        [byHand.seasonSlotId, { sportEventId: byHandEvent.id, hasPlacedGames: false, fedAtOurKeys: false }],
+      ]));
+      expect(otherKind.get(loaded.seasonSlotId)?.fedAtOurKeys).toBe(false);
+      expect([statements.length, none.statements.length]).toEqual([1, 0]);
+    });
+
+    function eventOn(slot: Awaited<ReturnType<typeof dayOnlySlot>>) {
+      return createEventOnSlots(prisma, { name: `Open ${slot.seasonSlotId}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [slot.seasonSlotId] });
+    }
   });
 });
 
@@ -369,7 +430,7 @@ describe('PrismaSportLeagueSeasonRepository.findSlotNames and findSeasonNames (#
     const { definition } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slot.seasonSlotId }, select: { definition: { select: { name: true, slotKind: true, weekNumber: true } } } });
     const { label } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: testSlot.seasonSlotId }, select: { label: true } });
     const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: slot.sportLeagueSeasonId }, select: { name: true } });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const slots = await recordStatements(() => seasons.findSlotNames([slot.seasonSlotId, testSlot.seasonSlotId, slot.seasonSlotId, randomUUID()]));
     const names = await recordStatements(() => seasons.findSeasonNames([slot.sportLeagueSeasonId, slot.sportLeagueSeasonId, randomUUID()]));
@@ -390,7 +451,7 @@ describe('PrismaSportLeagueSeasonRepository.findSlotStarts (#3994)', () => {
   it('answers each slot\'s start with its precision, null for one with none, in one read however many, leaving out an unknown id and reading nothing for none', async () => {
     const [dated, undated] = [await dayOnlySlot(), await dayOnlySlot()];
     await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: undated.seasonSlotId }, data: { startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null } });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const { result, statements } = await recordStatements(() => seasons.findSlotStarts([dated.seasonSlotId, undated.seasonSlotId, dated.seasonSlotId, randomUUID()]));
     const none = await recordStatements(() => seasons.findSlotStarts([]));
@@ -404,7 +465,7 @@ describe('PrismaSportLeagueSeasonRepository.findDefinitionIdsOfSlots (#3994)', (
   it('answers the definitions several slots play, each once, in one read, leaving out ids with no row and reading nothing for none', async () => {
     const [slot, other] = [await dayOnlySlot(), await dayOnlySlot()];
     const definitionIdOf = async (id: string) => (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId;
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const played = await recordStatements(() => seasons.findDefinitionIdsOfSlots([slot.seasonSlotId, slot.seasonSlotId, other.seasonSlotId, randomUUID()]));
     const none = await recordStatements(() => seasons.findDefinitionIdsOfSlots([]));
@@ -421,7 +482,7 @@ describe('PrismaSportLeagueSeasonRepository.findSlotLockKinds and findSlotLockTi
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: locked.seasonSlotId }, data: { locksAt: DAY, lockSource: 'WINDOW' } });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { locksAt: null, lockSource: null } });
     const { definition: { slotKind } } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: locked.seasonSlotId }, select: { definition: { select: { slotKind: true } } } });
-    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
     const found = await recordStatements(() => seasons.findSlotLockKinds([locked.seasonSlotId, open.seasonSlotId, locked.seasonSlotId, randomUUID()]));
     const none = await recordStatements(() => seasons.findSlotLockKinds([]));

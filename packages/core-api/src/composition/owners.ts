@@ -43,6 +43,7 @@ import type {
   PlatformLockProfileRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
+  PlayerRatingRepository,
   PlatformRuntimeConfigRepository,
   PlatformScoringProfileRepository,
   PlatformTierProfileRepository,
@@ -67,7 +68,9 @@ import type {
   SportEventContestReader,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
+  SportLeagueRepository,
   SportLeagueRosterRepository,
+  SportLeagueSeasonRepository,
   SportRepository,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
@@ -117,6 +120,7 @@ import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setu
 import { PrismaPasswordResetTokenRepository } from '../adapters/prisma-password-reset-token-repository';
 import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
 import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
+import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
 import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
@@ -135,12 +139,13 @@ import { PrismaSeatPickVoidWriter } from '../adapters/prisma-seat-pick-void-writ
 import { PrismaSlotDefinitionReader } from '../adapters/prisma-slot-definition-reader';
 import { PrismaSlotPlayReader, PrismaSlotPlayWriter } from '../adapters/prisma-slot-play-reader';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
-import { PrismaSportRepository } from '../adapters/prisma-sport-catalog-repositories';
+import { PrismaSportLeagueRepository, PrismaSportRepository } from '../adapters/prisma-sport-catalog-repositories';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
 import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository, type ParticipantWriterDeps } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
+import { PrismaSportLeagueSeasonRepository } from '../adapters/prisma-sport-league-season-repository';
 import { PrismaSquaresRepository } from '../adapters/prisma-squares-repository';
 import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
 import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
@@ -273,7 +278,8 @@ function buildParticipantsOwner(client: ClientFor<'participants'>, deps: Partici
   const participants: SportLeagueParticipantRepository = new PrismaSportLeagueParticipantRepository(client, deps);
   const participantProviderMappings: SportLeagueParticipantProviderMappingRepository = new PrismaSportLeagueParticipantProviderMappingRepository(client, deps.jobQueue);
   const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(client, deps);
-  return { participants, participantProviderMappings, sportLeagueRosters };
+  const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(client, deps);
+  return { participants, participantProviderMappings, sportLeagueRosters, playerRatings };
 }
 
 /** What the platform owner is handed besides its client. */
@@ -430,15 +436,18 @@ export interface SportCatalogOwnerDeps {
   /** The job queue owner's write of the jobs a slot's change starts. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
   /** The provider data owner's write that closes the findings about a slot that has finished. */
-  readonly findings: Pick<ProviderSyncFindingRepository, 'resolveOpenOfSlotFinish'>;
+  readonly findings: Pick<ProviderSyncFindingRepository, 'resolveOpenOfSlotFinish' | 'resolveOpenOfSeason' | 'resolveOpenOfLeagues'>;
+  /** The admin overrides owner's write of what a feed's schedule or slot start does to the root admins' values it met. */
+  readonly overrideSyncEffects: AdminOverrideSyncEffectWriter;
+  /** The championship owner's year, which a new Season names. */
+  readonly championshipYears: Pick<ChampionshipYearRepository, 'ensure'>;
 }
 
 /**
  * The sport catalog owner: the sports, the Seasons and their slots as a championship year, a cup and
  * a trophy ask about them (#3998), and each slot's definition, status and bracket seats, with a
  * Season competition's status and which leagues have what a Clutch Card reads (#3994). What an event
- * has played in a slot, a team's name and what a provider sends are their owners'. The leagues and
- * the Seasons move here next (#3994).
+ * has played in a slot, a team's name and what a provider sends are their owners'.
  */
 function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCatalogOwnerDeps) {
   const championshipSeasons: ChampionshipSeasonReader = new PrismaChampionshipSeasonReader(client);
@@ -448,7 +457,9 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(client, deps.locks);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(client, deps.jobQueue);
   const clutchCardLeagues: ClutchCardLeagueRepository = new PrismaClutchCardLeagueRepository(client, deps.locks);
-  return { championshipSeasons, sports, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues };
+  const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(client, deps);
+  const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(client, deps);
+  return { championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues };
 }
 
 /** What the caller hands every owner's builder. */
@@ -482,7 +493,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
-  const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, findings: ingestion.providerSyncFindings });
+  const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, findings: ingestion.providerSyncFindings, overrideSyncEffects: adminOverrides.syncEffects, championshipYears: championship.championshipYears });
   return { adminOverrides, events, participants, championship, cups, contests, sportCatalog, users, auth, leagues, squads, billing, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 

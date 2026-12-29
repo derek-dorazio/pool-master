@@ -112,7 +112,8 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
-import type { SeasonSlotDatesService } from './season-slot-dates-service';
+import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
+import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot-dates-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { fedSlotStarts, fedSlotStartsWritten, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
@@ -496,7 +497,9 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'findSlotStarts'>;
+  /** Which sessions a league plays as Rounds (#2045). */
+  playedSessions: Pick<PlayedSessionsReads, 'ofMapping'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findScoredFormats' | 'linkNameMatchedSlots' | 'findSlotStarts'>;
   /** The Season's slots the events sync places games in. */
   syncSlots: SyncSlotsReads;
   /** The names a provider mapping places a league's tournaments on its slots by (#2011): the provider data owner's. */
@@ -608,7 +611,7 @@ export class SportEventService {
       this.deps.syncSlots.findTestSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       this.deps.slotNamePatterns.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
-      listsSessions ? this.deps.seasons.findPlayedSessions(input.sportLeagueProviderMappingId) : NO_PLAYED_SESSIONS,
+      listsSessions ? this.deps.playedSessions.ofMapping(input.sportLeagueProviderMappingId) : NO_PLAYED_SESSIONS,
       // Only a slate that names formats reads which of them its league's provider scores (#2430).
       namesFormats ? this.deps.seasons.findScoredFormats(input.sportLeagueProviderMappingId) : [],
     ]);
@@ -657,7 +660,7 @@ export class SportEventService {
     const skipped: ProviderSeasonImport['skipped'] = [];
     const roundCountMismatches: ProviderSeasonImport['roundCountMismatches'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
-    const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
+    const eventSlots: SeasonSlotDatesWrite['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
     /** Each event playing a slot the plays dated (#2689). */
     const rescheduledEvents = new Set<string>();

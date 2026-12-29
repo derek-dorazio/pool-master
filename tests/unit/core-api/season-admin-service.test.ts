@@ -7,7 +7,8 @@ import { mockFn } from '../../support/mock-fn';
 import { inMemoryBackgroundJobs, calledVia, viaAdmin, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
-import { BackgroundJobType, ProviderSyncStart } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncStart, type MappedProviderLeague } from '@poolmaster/shared/domain';
+import { buildProviderMapping } from '../../factories';
 import { instanceOf } from '../../support/narrow';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 
@@ -17,6 +18,7 @@ import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/event
 
 const LEAGUE_ID = 'league-1';
 const MAPPING_ID = 'mapping-1';
+const PROVIDER_LEAGUE_ID = 'provider-league-1';
 
 function season(championshipYear: number, overrides: Partial<NextSeasonFactsSeason> = {}): NextSeasonFactsSeason {
   return {
@@ -30,13 +32,12 @@ function season(championshipYear: number, overrides: Partial<NextSeasonFactsSeas
   };
 }
 
-function build(options: { seasons?: NextSeasonFactsSeason[]; eventsMappingId?: string | null; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null; idFacts?: SeasonProviderIdFacts | null; idOutcome?: SeasonProviderIdAddOutcome } = {}) {
+function build(options: { seasons?: NextSeasonFactsSeason[]; synced?: boolean; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null; idFacts?: SeasonProviderIdFacts | null; idOutcome?: SeasonProviderIdAddOutcome } = {}) {
   const seasons = options.seasons ?? [season(2026), season(2022)];
   const facts: NextSeasonFacts = {
     sportLeagueId: LEAGUE_ID,
     sportLeagueName: 'FIFA World Cup',
-    eventsMappingId: options.eventsMappingId === undefined ? MAPPING_ID : options.eventsMappingId,
-    eventsSyncStart: options.eventsMappingId === null ? null : ProviderSyncStart.SCHEDULED,
+    eventsMapping: options.synced === false ? null : { id: MAPPING_ID, providerLeagueId: PROVIDER_LEAGUE_ID },
     seasons,
   };
   const writes: Array<{ input: NextSeasonCreate; jobs: readonly unknown[] }> = [];
@@ -65,11 +66,17 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; eventsMappingId?: s
   const logger = fakeLogger();
   const service = calledVia(new SeasonAdminService({
     seasons: repo,
+    providers: { findMappedLeagues: async (ids) => new Map(ids.map((id) => [id, providerLeagueOf(id)])) },
     domainEvents,
     logger,
     now: () => options.now ?? new Date('2026-12-05T12:00:00Z'),
   }), viaAdmin());
   return { service, repo, writes, idWrites, domainEvents, queued, job, logger };
+}
+
+/** The provider league the league's events sync reads, whose provider's syncs the clock starts. */
+function providerLeagueOf(providerLeagueId: string): MappedProviderLeague {
+  return buildProviderMapping({ providerLeagueId, providerSyncStart: ProviderSyncStart.SCHEDULED });
 }
 
 /** A Season added by #1995, with no id yet at the league's other provider league. */
@@ -175,7 +182,7 @@ describe('SeasonAdminService.create', () => {
   });
 
   it('refuses a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED, since a Season is read only through its provider', async () => {
-    const { service, repo } = build({ eventsMappingId: null });
+    const { service, repo } = build({ synced: false });
 
     expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
     expect(repo.createNextSeason).not.toHaveBeenCalled();

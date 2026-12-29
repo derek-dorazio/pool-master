@@ -1,5 +1,7 @@
 import { jest } from '@jest/globals';
-import type { EventLocks, SeasonSlotStartTarget, SeasonSlotStartWrite } from '@poolmaster/shared/db';
+import type { SeasonSlotStartWrite } from '@poolmaster/shared/db';
+import type { SeasonSlotStartTarget } from '../../../packages/core-api/src/modules/events/slot-start-targets-reader';
+import type { EventLocks } from '../../../packages/core-api/src/modules/events/event-locks-reader';
 import {
   AdminOverrideFact,
   AdminOverrideKind,
@@ -32,6 +34,8 @@ const EVENT_ID = 'event-masters';
 const NOW = new Date('2027-04-01T12:00:00.000Z');
 const DAY = new Date('2027-04-08T00:00:00.000Z');
 const TEE_TIME = new Date('2027-04-08T12:40:00.000Z');
+/** Five minutes before the entered start, by the league's lock profile. */
+const LOCKS_AT = new Date(TEE_TIME.getTime() - 5 * 60_000);
 const ADMIN: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: 'admin-1', note: 'The tournament published its first tee time.' };
 const dayOnly = { at: DAY, precision: StartPrecision.DATE };
 const timed = (at: Date) => ({ at, precision: StartPrecision.DATE_TIME });
@@ -76,11 +80,21 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
   const service = calledVia(new SeasonSlotStartService({
     years: OPEN_CHAMPIONSHIP_YEARS,
-    seasons: {
-      findSlotStartTargets: async () => { reads += 1; return slot === null ? [] : [slot]; },
-      writeSlotStart: async ({ jobs, ...write }) => { writes.push(write); writtenJobs.push(jobs.map((job) => job.type)); },
-      findSlotLocks: async () => eventLocks(),
+    slotPlays: {
+      findEventOnSlot: async () => {
+        reads += 1;
+        return slot === null || slot.sportEventId === null ? null : { id: slot.sportEventId, sportLeagueSeasonId: slot.sportLeagueSeasonId, isDraft: false };
+      },
+      findEventIdOnSlot: async () => slot?.sportEventId ?? null,
     },
+    slotTargets: { findTarget: async () => { reads += 1; return slot; } },
+    seasons: {
+      writeSlotStart: async ({ jobs, ...write }) => { writes.push(write); writtenJobs.push(jobs.map((job) => job.type)); },
+      findSlotStartFacts: async () => (slot === null ? [] : [{ ...slot, isTestData: false }]),
+      // What the write's own lock refresh left the slot with.
+      findSlotLockTimes: async (ids) => new Map(writes.length === 0 ? [] : ids.map((id) => [id, LOCKS_AT] as const)),
+    },
+    eventLocks: { findSlotLocks: async () => eventLocks() },
     sportEvents: { countContests },
     overrides,
     entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
@@ -102,7 +116,9 @@ describe('SeasonSlotStartService', () => {
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.SEASON_SLOT_START, subjectId: SLOT_ID }, kind: AdminOverrideKind.FILL, note: ADMIN.note }]);
     // The slot whose start moved, never the event's others (#4124).
     expect([derivations.startsEntered, derivations.calls]).toEqual([[{ sportEventId: EVENT_ID, seasonSlotId: SLOT_ID }], []]);
-    expect([entered.start, entered.adminOverrideId, entered.consequence.contestCount]).toEqual([timed(TEE_TIME), 'opened', 3]);
+    expect([entered.start, entered.adminOverrideId]).toEqual([timed(TEE_TIME), 'opened']);
+    // The lock the write left the slot with, not one worked out again.
+    expect(entered.consequence).toEqual({ contestCount: 3, locksAt: LOCKS_AT, locksAtOnce: false });
   });
 
   it('says the slot\'s dates moved with the start it writes, which clears the event pages once it commits, and says nothing when a removal finds the start already that (#3884)', async () => {
@@ -138,13 +154,13 @@ describe('SeasonSlotStartService', () => {
     expect(writes[0]?.end).toEqual(timed(TEE_TIME));
   });
 
-  it('previews what the entry does by the same function the entry answers with, saving nothing: the contests on the slot\'s event and that they lock at once when the start has passed', async () => {
+  it('previews what the entry will do, saving nothing: the contests on the slot\'s event and that they lock at once when the start has passed', async () => {
     const later = entry();
     const passed = entry();
 
     const [ahead, atOnce] = [await later.service.preview(SLOT_ID, TEE_TIME), await passed.service.preview(SLOT_ID, new Date('2027-03-30T12:00:00.000Z'))];
 
-    expect([ahead.contestCount, ahead.locksAt, ahead.locksAtOnce, atOnce.locksAtOnce]).toEqual([3, new Date(TEE_TIME.getTime() - 5 * 60_000), false, true]);
+    expect([ahead.contestCount, ahead.locksAt, ahead.locksAtOnce, atOnce.locksAtOnce]).toEqual([3, LOCKS_AT, false, true]);
     expect([later.writes, later.opened, passed.writes]).toEqual([[], [], []]);
   });
 

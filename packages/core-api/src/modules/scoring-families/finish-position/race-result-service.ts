@@ -16,6 +16,7 @@
  * lock, and a runner the decision keeps is left out of the write, its stored result standing in the
  * event's standing. The admin's own write of one runner is `correctResult`.
  */
+import type { PlayedSessionsReads } from '../../sport-catalog/played-sessions-reader';
 import { AdminOverrideLockScope, type ProviderCode,
   AdminOverrideFact,
   type AdminOverrideSyncEffect,
@@ -28,6 +29,8 @@ import { AdminOverrideLockScope, type ProviderCode,
   ParticipantStandingStatus,
   type GameSideStatus as GameSideStatusValue,
   sessionRounds,
+  NO_PLAYED_SESSIONS,
+  type PlayedSessions,
   SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
@@ -43,7 +46,6 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
-  SportLeagueSeasonRepository,
   SportLeagueParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -85,14 +87,14 @@ export class RaceResultError extends Error {
 }
 
 export interface RaceResultServiceDeps {
-  events: Pick<SportEventRepository, 'findScoringFamily' | 'findSport'>;
+  events: Pick<SportEventRepository, 'findScoringFamily' | 'findSport' | 'findRowById'>;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The participants' provider mappings, which the feed's runners resolve through (#2045). */
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
   /** The event's Rounds, which the feed's sessions are written to (#2045). */
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** The session types the event's league plays as Rounds: its session type provider mappings. */
-  sessionTypes: Pick<SportLeagueSeasonRepository, 'findEventPlayedSessions'>;
+  playedSessions: Pick<PlayedSessionsReads, 'ofScoresSync'>;
   /** The race's FIELD Game: its side results and status (#2008). */
   fieldGames: Pick<FieldGameRepository, 'findResults' | 'findStandings' | 'applyResults'>;
   /** The standing overrides of the runners' results a feed write meets (#3284): read once per write, under the event's lock. */
@@ -126,12 +128,12 @@ export class RaceResultService {
    * How many of a batch's runners finish differently from the stored results (#3798), for a batch
    * the publisher refuses (an event past its correction window, every Game of it decided): each
    * runner of a session the event plays, placed on its field as the writer places it
-   * (`finishesOf`), by the writer's own comparison (`finishDiffers`). It writes nothing. Five
-   * statements: the league's played sessions, then the event's rounds, the runners' mappings, its
+   * (`finishesOf`), by the writer's own comparison (`finishDiffers`). It writes nothing. Seven
+   * statements: the event's league and its played sessions (three), then the event's rounds, the runners' mappings, its
    * field and its stored results.
    */
   async countFinishesDiffering(sportEventId: string, sessions: readonly RaceSessionUpdate[], providerCode: ProviderCode): Promise<number> {
-    const playedSessions = await this.deps.sessionTypes.findEventPlayedSessions(sportEventId);
+    const playedSessions = await this.playedSessionsOf(sportEventId);
     const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions);
     if (played.length === 0) return 0;
     const externalIds = [...new Set(played.flatMap(({ session }) => session.runners.map((runner) => runner.participantExternalId)))];
@@ -151,8 +153,14 @@ export class RaceResultService {
     }, 0);
   }
 
+  /** The sessions the event's league plays as Rounds, at the provider its scores sync reads; none for no such event. */
+  private async playedSessionsOf(sportEventId: string): Promise<PlayedSessions> {
+    const event = await this.deps.events.findRowById(sportEventId);
+    return event === null ? NO_PLAYED_SESSIONS : this.deps.playedSessions.ofScoresSync(event.sportLeagueId);
+  }
+
   /**
-   * The feed's results for the event (#2045): each session its league plays (`findEventPlayedSessions`) is the Round
+   * The feed's results for the event (#2045): each session its league plays (`PlayedSessionsReader`) is the Round
    * `sessionRounds` numbers it, and a session for a Round the event does not have is skipped. Each
    * runner is resolved through its provider mapping to the event's field: one with no mapping is
    * skipped and answered in `unmappedExternalIds`, one mapped but not on the field is skipped and
@@ -165,7 +173,7 @@ export class RaceResultService {
     sessions: readonly RaceSessionUpdate[],
     providerCode: ProviderCode,
   ): Promise<RaceSessionPersistenceResult> {
-    const playedSessions = await this.deps.sessionTypes.findEventPlayedSessions(sportEventId);
+    const playedSessions = await this.playedSessionsOf(sportEventId);
     const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions);
     const updatesReturned = sessions.reduce((total, session) => total + session.runners.length, 0);
     if (played.length === 0) {

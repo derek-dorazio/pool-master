@@ -4,6 +4,7 @@
  * (`SportEventRoundMatchGamePlayerScore`).
  */
 
+import type { RatingGameScores } from './player-rating-ports';
 import type { SportStat } from '../domain';
 
 /** A Game to score, with every profile it is scored under. */
@@ -82,6 +83,12 @@ export interface GamePlayerScoreRepository {
    * reads, however many players or Games.
    */
   findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]>;
+  /**
+   * Which of these Games have score rows under one composite, and each player's score in them. One
+   * read; none for no Games. Called by: `RatingFactsReader`, for a rating window's Games.
+   * Don't use for: a contest's totals (`findCompositeTotals`), or the rows a scoring replaces (`findGameScores`).
+   */
+  findScoresUnder(platformScoringProfileId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<RatingGameScores>;
   /**
    * The score rows each Game holds under the profiles named for it, as `replaceGameScores` would
    * replace them (#2809): a scoring that would write the same rows writes nothing. One read.

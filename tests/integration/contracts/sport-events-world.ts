@@ -21,6 +21,7 @@ import type {
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
   SportLeagueRepository,
+  SlotPlayWriter,
   SportLeagueSeasonRepository,
   SportRepository,
 } from '@poolmaster/shared/db';
@@ -97,7 +98,7 @@ export interface SportEventsWorld {
   matches: SportEventRoundMatchRepository;
   games: SportEventRoundMatchGameRepository;
   fieldGames: FieldGameRepository;
-  seasonSlots: Pick<SportLeagueSeasonRepository, 'recordSyncedSlots'>;
+  seasonSlots: Pick<SportLeagueSeasonRepository, 'recordSyncedSlots'> & Pick<SlotPlayWriter, 'takeSlots'>;
   syncSlots: SyncSlotsReads;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
@@ -162,7 +163,10 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     matches: asWriteRouteCalls(integrationAdapters(app).sportEventRoundMatches),
     games: asWriteRouteCalls(integrationAdapters(app).sportEventRoundMatchGames),
     fieldGames: asWriteRouteCalls(integrationAdapters(app).fieldGames),
-    seasonSlots: asWriteRouteCalls(integrationAdapters(app).sportLeagueSeasons),
+    seasonSlots: {
+      recordSyncedSlots: (input) => asWriteRouteCalls(integrationAdapters(app).sportLeagueSeasons).recordSyncedSlots(input),
+      takeSlots: (slots) => asWriteRouteCalls(integrationAdapters(app).slotPlayWriter).takeSlots(slots),
+    },
     syncSlots: integrationAdapters(app).syncSlots,
     tiers: asWriteRouteCalls(integrationAdapters(app).sportEventSlotTiers),
     valuations: asWriteRouteCalls(integrationAdapters(app).sportEventSlotParticipantValuations),

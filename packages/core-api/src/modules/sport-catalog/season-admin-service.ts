@@ -14,13 +14,15 @@ import type { Clock } from '../../core/clock';
 import { addCalendarYears } from '../../core/calendar';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
-import type { NextSeasonFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { NextSeasonFacts, ProviderSettingsRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { currentSeasonOf } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events/domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportCatalogError } from './errors';
 
 export interface SeasonAdminServiceDeps {
+  /** What starts the syncs of the provider the league's events come from (#3393). */
+  providers: Pick<ProviderSettingsRepository, 'findMappedLeagues'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
@@ -75,9 +77,8 @@ export class SeasonAdminService {
    */
   async create(sportLeagueId: string, input: NextSeasonInput, userId: string): Promise<string> {
     const facts = await this.requireFacts(sportLeagueId);
-    const mappingId = facts.eventsMappingId;
-    const syncStart = facts.eventsSyncStart;
-    if (mappingId === null || syncStart === null) {
+    const { eventsMapping } = facts;
+    if (eventsMapping === null) {
       throw new SportCatalogError(`${facts.sportLeagueName} has no feed, so it takes no Season.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
     }
     if (input.endsAt.getTime() <= input.startsAt.getTime()) {
@@ -109,11 +110,14 @@ export class SeasonAdminService {
 
     const sportLeagueSeasonId = randomUUID();
     const currentSeasonId = await this.currentSeasonAfter(sportLeagueId, { id: sportLeagueSeasonId, startsAt: input.startsAt, endsAt: input.endsAt });
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart });
+    // A new Season's events sync is queued only when the clock starts the provider's syncs.
+    const providerLeague = (await this.deps.providers.findMappedLeagues([eventsMapping.providerLeagueId])).get(eventsMapping.providerLeagueId);
+    if (providerLeague === undefined) throw new Error(`No provider league ${eventsMapping.providerLeagueId}, which sport league ${sportLeagueId} syncs from`);
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart: providerLeague.providerSyncStart });
     const outcome = await this.deps.seasons.createNextSeason({
       id: sportLeagueSeasonId,
       sportLeagueId,
-      sportLeagueProviderMappingId: mappingId,
+      sportLeagueProviderMappingId: eventsMapping.id,
       ...input,
       ...(currentSeasonId === undefined ? {} : { currentSeasonId }),
       createdAt: this.deps.now(),

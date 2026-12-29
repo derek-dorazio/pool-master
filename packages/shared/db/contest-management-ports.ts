@@ -199,6 +199,12 @@ export interface ContestConfigurationRepository {
 
 export interface ContestConfigTemplateRepository {
   /**
+   * How many contest setups the sport league has. One count.
+   * Called by: `SportLeagueService.deleteSportLeague`, which refuses while there is any.
+   * Don't use for: what they offer (`findOfferedContestTypes`).
+   */
+  countOfSportLeague(sportLeagueId: string): Promise<number>;
+  /**
    * One contest setup (template) with its settings, for creating a contest from it, an event page's
    * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
    * against it, and the root admin's template edit.
