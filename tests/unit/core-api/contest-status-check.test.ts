@@ -1,12 +1,17 @@
 import { ContestStatus, ContestType, SeasonSlotStatus, type ContestStatusSource } from '@poolmaster/shared/domain';
-import { contestCheckAgainAt, contestStatusFactsOf, readContestStatusCacheTtlMs } from '../../../packages/core-api/src/modules/contests/contest-status-check';
+import { contestStatusCheckOf, contestStatusFactsOf, readContestStatusCacheTtlMs } from '../../../packages/core-api/src/modules/contests/contest-status-check';
 
 const LOCK = new Date('2026-04-09T11:35:00.000Z');
 const START = new Date('2026-04-09T11:40:00.000Z');
 const MINUTE = 60_000;
 const beforeLock = (minutes: number, seconds = 0) => new Date(LOCK.getTime() - minutes * MINUTE - seconds * 1000);
 
-describe('contestCheckAgainAt: when a page should check a contest again', () => {
+/** When a contest of that status and lock, asked at `now`, says to be asked again. */
+function contestCheckAgainAt({ status, locksAt }: { status: ContestStatus; locksAt: Date | null }, now: Date): Date | null {
+  return contestStatusCheckOf({ id: 'contest-1', status, updatedAt: beforeLock(60) }, { locksAt, startsAt: START, drawnAt: null }, now).checkAgainAt;
+}
+
+describe('contestStatusCheckOf: when a page should check a contest again', () => {
   const open = { status: ContestStatus.OPEN, locksAt: LOCK };
 
   it.each([

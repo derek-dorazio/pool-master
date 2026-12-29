@@ -72,7 +72,7 @@ export function contestStatusCheckOf(contest: Pick<ContestRow, 'id' | 'status' |
  * live (its leaderboard is read on its own clock) or final, it has no lock yet, or it is still in
  * Set up past its lock, which takes no draft live.
  */
-export function contestCheckAgainAt({ status, locksAt }: Pick<ContestStatusCheck, 'status' | 'locksAt'>, now: Date): Date | null {
+function contestCheckAgainAt({ status, locksAt }: Pick<ContestStatusCheck, 'status' | 'locksAt'>, now: Date): Date | null {
   if (locksAt === null || status === ContestStatus.ACTIVE || status === ContestStatus.COMPLETED) return null;
   if (status === ContestStatus.DRAFT && locksAt.getTime() <= now.getTime()) return null;
   const watchedFrom = locksAt.getTime() - WATCH_BEFORE_LOCK_MS;
