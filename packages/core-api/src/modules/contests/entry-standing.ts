@@ -40,7 +40,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
-  
   type ContestEntryRoundMatchPredictionRepository,
   type ContestEntrySlotStandingRepository,
   type ContestEntrySlotStandingResult,

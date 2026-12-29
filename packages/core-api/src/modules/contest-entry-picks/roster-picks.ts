@@ -84,9 +84,10 @@ export class RosterPicks {
   /**
    * Every pick one contest's entries hold, with who each is: a Season-team pick listed once, as its
    * team's row in the first of `sportEventIds` whose field holds it (the contest's events, in play
-   * order).
-   * Don't use for: one event's picks, a lineup (#713) or a room's (`findByEntriesInEvent`), or one
-   * event's counts (`ContestEntryPickRepository.countByEntriesInEvent`).
+   * order). Both pick tables are read, though an entry holds picks in one alone: which one is in the
+   * contest's configuration, which no caller holds, and asking for it would cost the call it saves.
+   * Don't use for: an entry of a contest with no roster, which holds none; one event's picks,
+   * a lineup (#713) or a room's (`findByEntriesInEvent`); or one event's counts (`ContestEntryPickRepository.countByEntriesInEvent`).
    */
   async findByEntriesWithParticipant(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPickWithParticipant[]> {
     const [fieldPicks, seasonTeamPicks] = await Promise.all([

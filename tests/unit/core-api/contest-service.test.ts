@@ -3185,33 +3185,22 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     expect(gameLocks).not.toHaveBeenCalled();
   });
 
-  it('keeps another squad\'s picks in a live squares contest out of its entry read until its game kicks off, after the event itself has started', async () => {
-    const live = { ...squares, status: ContestStatus.ACTIVE };
-    const findRulesByContest = jest.fn().mockResolvedValue({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 });
-    const { readers, gameLocks, gameTimes } = watchedGames([
-      legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),
-    ]);
-    const readAt = (now: Date) => buildService({
-      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(live) }),
-      configurations: createMockContestConfigurationRepo({ findRulesByContest }),
-      ...readers,
+  it.each([ContestType.PICK_EM, ContestType.SURVIVOR, ContestType.BRACKET, ContestType.SQUARES])('asks for no roster pick of an entry in a %s contest, which holds none', async (contestType) => {
+    const contest = { ...squares, contestType, status: ContestStatus.ACTIVE };
+    const findByEntriesWithParticipant = jest.fn().mockResolvedValue([]);
+    const { entry } = await buildService({
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
       memberships: createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
       }),
-      // The reader is on another team than the entry's, so its picks show only once revealed.
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue({ ...ACTIVE_SQUAD_MEMBERSHIP, squadId: 'squad-2' }) }),
-      entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue({ ...DEFAULT_ENTRY_WITH_SQUAD, contestId: live.id }) }),
-      picks: fakeRosterPicks({
-        findByEntriesWithParticipant: jest.fn().mockResolvedValue([buildReceiptPick('pick-1', 'sep-1', 'participant-1', 'Rory McIlroy', '2026-05-01T00:00:00.000Z')]),
-      }),
-      now: () => now,
-    }).getEntryDetail(live.id, 'entry-1', 'user-1');
+      entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue({ ...DEFAULT_ENTRY_WITH_SQUAD, contestId: contest.id }) }),
+      picks: fakeRosterPicks({ findByEntriesWithParticipant }),
+      now: () => KICKOFF,
+    }).getEntryDetail(contest.id, 'entry-1', 'user-1');
 
-    const othersPicks = async (now: Date) => (await readAt(now)).entry.participants.map((pick) => pick.pickId);
-    expect(await othersPicks(new Date(KICKOFF.getTime() - 60_000))).toEqual([]);
-    expect(await othersPicks(new Date(KICKOFF.getTime() + 60_000))).toEqual(['pick-1']);
-    expect(gameLocks).toHaveBeenCalledWith(['game-1-g1']);
-    expect(gameTimes).not.toHaveBeenCalled();
+    expect(entry.participants).toEqual([]);
+    expect(findByEntriesWithParticipant).not.toHaveBeenCalled();
   });
 
   it.each<[string, ContestType, number]>([

@@ -74,6 +74,7 @@ import {
   enteredBy,
   EnteredBy,
   isPredictionContestType,
+  isRosterContestType,
   isSportEventStatusFinished,
   contestSetChoice,
   tierSetKindOf,
@@ -1013,11 +1014,11 @@ export class ContestService {
 
     // pool-master-dxd.13 — non-owning squad members see an entry's picks only in the events
     // whose picks are revealed (#713), so none before any is; owning squad members see all of
-    // their own picks regardless of contest status.
+    // their own picks regardless of contest status. With no pick to hide, no reveal is asked.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
-    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id], context.contest.sportEventIds);
+    const picks = await this.rosterPicksOf(row.id, context.contest);
     const events = await this.findEntryEvents(context.contest, isOwner);
-    const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest, events);
+    const revealedEventIds = isOwner || picks.length === 0 ? null : await this.findRevealedEventIds(context.contest, events);
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
 
     const entry = toContestEntryDetail(
@@ -2274,12 +2275,21 @@ export class ContestService {
       );
     }
 
-    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id], contest.sportEventIds);
+    const picks = await this.rosterPicksOf(row.id, contest);
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
       await this.entrySlotsShown(contest, await this.findEntryEvents(contest, true), row, true),
     );
+  }
+
+  /**
+   * Every roster pick one entry holds, for its page and the answer of its own edit. Only a roster
+   * contest's entry holds any, so nothing is asked for an entry of any other contest type.
+   * Don't use for: an entry's game picks, which its pick screen reads.
+   */
+  private async rosterPicksOf(entryId: string, contest: ContestWithDraw): Promise<ContestEntryPickWithParticipant[]> {
+    return isRosterContestType(contest.contestType) ? this.deps.picks.findByEntriesWithParticipant([entryId], contest.sportEventIds) : [];
   }
 
   /**

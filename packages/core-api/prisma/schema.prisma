@@ -5361,13 +5361,13 @@ model ContestEntryPickResult {
 /// a roster pick that no single event's field row can stand for, since the team's row in a later
 /// event (a knockout not yet seated) does not exist when the pick is made. Its own table, not a
 /// second nullable parent on `ContestEntryPick`. Read in an event as that team's field row there
-/// (`ContestEntryPickRepository`, the one place that resolves it); in a covered event whose field
+/// (`RosterPicks`, the one place that resolves it); in a covered event whose field
 /// holds no row for the team it is read as the Season team itself, scores nothing there, and is
 /// shown as out once that event's field is known whole. An entry holds a Season team at most once. The
 /// service keeps the team one of the contest's Season's, and an entry's picks in one table only:
 /// this one in a SEASON contest, `ContestEntryPick` in every other. A whole-Season random draw
 /// deals it; a whole-Season tiered or budget member picks it (#3075), choosing the team's field row
-/// in the first covered slot's set, which the pick writer turns into its Season team.
+/// in the first covered slot's set, which `ContestEntryPickService` turns into its Season team.
 /// Definitive for: a roster pick of one Season team by an entry.
 model ContestEntrySeasonTeamPick {
   id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
