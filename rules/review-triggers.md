@@ -698,7 +698,7 @@ see:
       move whole? The older form still compiles. And does the operation id of a route that answers
       a list start with `list`? The types know a list route only by that name.
     - **Does a contest over several weeks load one of them?** The answer carries totals and the slot
-      asked for, no array of weeks on each entry, and a board's read loads no earlier settled slot's
+      asked for, no array of weeks on each entry, and a board's read loads no other settled slot's
       picks or games (`rules/ux-rules.md` §15 *Showing More* item 9). A slot still being played, and
       what a pick screen's rules need, are fine.
     - **Is every load declared?** Read the query itself against the declarations: a join the

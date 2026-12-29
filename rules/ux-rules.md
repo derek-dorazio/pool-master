@@ -962,8 +962,8 @@ extra text answers:
    that opens it (a tab, a switcher, an expand), one at a time. The API holds the same line: the
    answer carries the totals and the one slot asked for by id, never an array of weeks on each
    entry (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). A
-   board's read loads no earlier settled slot's picks or games: the total comes from the results
-   saved for settled slots, plus any slot still being played. A pick screen reads what its rules
+   board's read loads no earlier settled slot's picks or games, other than those of the slot
+   asked for: the total comes from the results saved for settled slots, plus any slot still being played. A pick screen reads what its rules
    need from earlier slots, such as the teams a survivor entry has used. It is one rule for every
    contest type and every league. The boards that still send every week move with #4098; nothing new is built that way.
 
