@@ -2,9 +2,8 @@ import {
   getChampionship,
   getCupSquadPoints,
   getHistorySummary,
-  getSquadHistory,
-  getSquadRecurringContests,
-  getSquadYear,
+  getSquadAllTimeHistory,
+  getSquadYearHistory,
   listCups,
   listLeagueSquads,
   listPerpetualTrophies,
@@ -16,7 +15,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { CUP_CONTESTS_PROFILE } from '../support/points-profiles';
-import { SquadYearResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
+import { SquadAllTimeHistoryResponseSchema, SquadYearHistoryResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -26,7 +25,7 @@ import { z } from 'zod';
 
 // Hiding features by plan end to end (#948): on Free, every championship, cup and history route
 // answers 403 PLAN_FEATURE_NOT_INCLUDED naming the feature it lacks, while contest results stay
-// open. Pro opens the championship, cups, trophies and past years but not All years or the
+// open. A team's two history pages (#4122) answer on every plan and lock section by section. Pro opens the championship, cups, trophies and past years but not All years or the
 // record book. A root admin is held to the league's plan too. Up on Premium, everything opens
 // again: nothing was deleted.
 
@@ -81,13 +80,22 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       // not have answers 404.
       squadPoints: outcome(await getCupSquadPoints({ throwOnError: false, client: as, path: { id: league.id, cupId: UNKNOWN_CUP, squadId } })),
       trophies: outcome(await listPerpetualTrophies({ throwOnError: false, client: as, path })),
-      squadHistory: outcome(await getSquadHistory({ throwOnError: false, client: as, path: { id: league.id, squadId } })),
-      squadRecurringContests: outcome(await getSquadRecurringContests({ throwOnError: false, client: as, path: { id: league.id, squadId } })),
       summary: outcome(await getHistorySummary({ throwOnError: false, client: as, path })),
       records: outcome(await listRecords({ throwOnError: false, client: as, path })),
       finishedContests: outcome(await listYearFinishedContests({ throwOnError: false, client: as, path, query: { year: YEAR } })),
       contestResults: outcome(await listYearContests({ throwOnError: false, client: as, path, query: { year: YEAR } })),
     });
+
+    /** What locks each section of the team's two history pages. */
+    const teamLocks = async () => {
+      const { championship, cups, contests } = SquadYearHistoryResponseSchema.parse(expectDefined((await getSquadYearHistory({ client, path: { id: league.id, squadId }, query: { year: YEAR } })).data)).squadYearHistory;
+      const { trophyCase, recurringContests, records, years } = SquadAllTimeHistoryResponseSchema.parse(expectDefined((await getSquadAllTimeHistory({ client, path: { id: league.id, squadId } })).data)).squadAllTimeHistory;
+      return {
+        championship: championship.lockedBy, cups: cups.lockedBy, areContestsCounted: contests.areCounted,
+        trophyCase: trophyCase.lockedBy, recurringContests: recurringContests.lockedBy, records: records.lockedBy, years: years.lockedBy,
+      };
+    };
+    const teamsLastYear = async () => outcome(await getSquadYearHistory({ throwOnError: false, client, path: { id: league.id, squadId }, query: { year: YEAR - 1 } }));
 
     // --- Free: only contest results ----------------------------------------------------------
     await moveTo(LeaguePlan.FREE);
@@ -98,8 +106,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       lastYearsCups: locked(PlanFeature.CUP_STANDINGS),
       squadPoints: locked(PlanFeature.CUP_STANDINGS),
       trophies: locked(PlanFeature.TROPHY_SHELF),
-      squadHistory: locked(PlanFeature.TROPHY_SHELF),
-      squadRecurringContests: locked(PlanFeature.TROPHY_SHELF),
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
       records: locked(PlanFeature.RECORD_BOOK),
       finishedContests: { status: 200 },
@@ -113,11 +119,13 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     expect(await saveSettings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 9 }] })).toEqual(locked(PlanFeature.CUP_SETTINGS));
     expect(await saveSettings({ platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id })).toEqual(locked(PlanFeature.CUP_SETTINGS));
     expect(await saveSettings({ hallOfLameVisible: false })).toEqual(locked(PlanFeature.RECORD_BOOK));
-    // The squad page keeps its contests; its championship and cup rows are hidden, not refused.
-    const freeSquadYear = await getSquadYear({ client, path: { id: league.id, squadId }, query: { year: YEAR } });
-    expect(SquadYearResponseSchema.parse(expectDefined(freeSquadYear.data)).squadYear).toMatchObject({ championship: null, cups: [] });
-    expect(outcome(await getSquadYear({ throwOnError: false, client, path: { id: league.id, squadId }, query: { year: YEAR - 1 } })))
-      .toEqual(locked(PlanFeature.PAST_YEARS));
+    // A team's history pages answer on any plan, each section naming what locks it; a year that is
+    // over is refused whole.
+    expect(await teamLocks()).toEqual({
+      championship: PlanFeature.CHAMPIONSHIP, cups: PlanFeature.CUP_STANDINGS, areContestsCounted: false,
+      trophyCase: PlanFeature.TROPHY_SHELF, recurringContests: PlanFeature.TROPHY_SHELF, records: PlanFeature.RECORD_BOOK, years: PlanFeature.PAST_YEARS,
+    });
+    expect(await teamsLastYear()).toEqual(locked(PlanFeature.PAST_YEARS));
 
     // A root admin outside the league sees what its members see.
     const admin = await buildRegisteredUser({ displayName: 'Plan Gate Admin' });
@@ -133,13 +141,16 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       lastYearsCups: { status: 200 },
       squadPoints: { status: 404 },
       trophies: { status: 200 },
-      squadHistory: { status: 200 },
-      squadRecurringContests: { status: 200 },
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
       records: locked(PlanFeature.RECORD_BOOK),
       finishedContests: { status: 200 },
       contestResults: { status: 200 },
     });
+    expect(await teamLocks()).toEqual({
+      championship: null, cups: null, areContestsCounted: true,
+      trophyCase: null, recurringContests: null, records: PlanFeature.RECORD_BOOK, years: null,
+    });
+    expect(await teamsLastYear()).toEqual({ status: 200 });
     // Championship settings save, but the Hall of Lame switch belongs to the record book.
     expect(await saveSettings({ cupName: 'Gate Cup' })).toEqual({ status: 200 });
     expect(await saveSettings({ hallOfLameVisible: false })).toEqual(locked(PlanFeature.RECORD_BOOK));
@@ -148,6 +159,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     await moveTo(LeaguePlan.PREMIUM);
     const premium = await views();
     expect(Object.values(premium).filter((view) => view.status === 403)).toEqual([]);
+    expect((await teamLocks()).records).toBeNull();
     expect(await saveSettings({ hallOfLameVisible: false })).toEqual({ status: 200 });
   });
 });

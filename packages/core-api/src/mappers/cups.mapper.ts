@@ -48,6 +48,7 @@ export function toCupDto(view: CupView): CupDto {
     expectedCrowningDay: view.expectedCrowning?.lastDay ?? null,
     expectedCrowningEvent: view.expectedCrowning?.event == null ? null : { name: view.expectedCrowning.event.name, weekName: view.expectedCrowning.event.weekName },
     isRecentlyCrowned: view.isRecentlyCrowned,
+    isProjectionOffered: view.isProjectionOffered,
     standings: view.standings.map(toCupStandingRowDto),
     contests: view.contests.map((row) => ({
       id: row.id,
@@ -86,6 +87,7 @@ export function toCupSquadPointsDto(view: CupSquadPointsView): CupSquadPointsDto
 export function toCupProjectionDto(view: CupProjectionView): CupProjectionDto {
   return {
     cupId: view.cup.id,
+    asOf: view.asOf.toISOString(),
     contests: view.contests.map((contest) => ({ contestId: contest.id, name: contest.name })),
     standings: view.standings.map((row) => ({
       squadId: row.squad.id,

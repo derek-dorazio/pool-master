@@ -1,7 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueRole, SquadStatus } from '@poolmaster/contract';
 import { Navigate, useParams } from 'react-router';
-import { SquadHistorySection } from '@/features/championships/squad-history-section';
 import {
   buildLeagueAdminTeamPath,
   buildLeagueTeamPath,
@@ -20,12 +19,13 @@ import {
 } from '@/features/shared/ui';
 import { formatOwnerCount, getActiveOwners } from './team-directory';
 import { TeamAvatar } from './team-avatar';
+import { TeamHistoryLink } from './team-history-link';
 import { teamLoadState } from './team-load-state';
 import { useLeagueSquadQuery } from './use-league-squad-query';
 
 /**
- * Another team's page: read-only for every member, with its owners and its year in the
- * championship and cups (#872). The viewer's own team opens My team, and a commissioner manages a
+ * Another team's page: read-only for every member, with its owners and the way to its
+ * trophies and history under Championships (#4122). The viewer's own team opens My team, and a commissioner manages a
  * team from Commissioner tools.
  */
 export function TeamPage() {
@@ -84,7 +84,7 @@ export function TeamPage() {
         )}
       </SectionCard>
 
-      <SquadHistorySection leagueCode={leagueCode} leagueId={leagueId} squad={team} />
+      <TeamHistoryLink leagueCode={leagueCode} teamId={team.id} />
     </section>
   );
 }

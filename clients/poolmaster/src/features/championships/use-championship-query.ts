@@ -8,14 +8,12 @@ import {
   getCurrentChampionshipYearQueryKey,
   getHistorySummaryOptions,
   getHistorySummaryQueryKey,
-  getSquadHistoryOptions,
-  getSquadHistoryQueryKey,
+  getSquadAllTimeHistoryOptions,
+  getSquadAllTimeHistoryQueryKey,
   getSquadLatestContestsOptions,
   getSquadLatestContestsQueryKey,
-  getSquadRecurringContestsOptions,
-  getSquadRecurringContestsQueryKey,
-  getSquadYearOptions,
-  getSquadYearQueryKey,
+  getSquadYearHistoryOptions,
+  getSquadYearHistoryQueryKey,
   listChampionshipProfilesOptions,
   listChampionshipProfilesQueryKey,
   listPerpetualTrophiesOptions,
@@ -56,9 +54,8 @@ export function championshipReads(leagueId: string) {
     readsOf(getSquadLatestContestsQueryKey, ofLeague),
     readsOf(getHistorySummaryQueryKey, ofLeague),
     readsOf(listRecordsQueryKey, ofLeague),
-    readsOf(getSquadYearQueryKey, ofLeague),
-    readsOf(getSquadHistoryQueryKey, ofLeague),
-    readsOf(getSquadRecurringContestsQueryKey, ofLeague),
+    readsOf(getSquadYearHistoryQueryKey, ofLeague),
+    readsOf(getSquadAllTimeHistoryQueryKey, ofLeague),
     readsOf(listPerpetualTrophiesQueryKey, ofLeague),
   ];
 }
@@ -191,35 +188,22 @@ export function useRecordsQuery(leagueId: string) {
   });
 }
 
-/** One squad's year for its squad page (#872): its championship row and its cup rows. Waits while `year` is null. */
-export function useSquadYearQuery(leagueId: string, squadId: string, year: number | null) {
+/** One team's year (#4122): its championship and cup places and its contests, each section on or locked. */
+export function useSquadYearHistoryQuery(leagueId: string, squadId: string, year: number) {
   return useQuery({
-    ...readWhenKnown(getSquadYearOptions, year === null ? null : { path: { id: leagueId, squadId }, query: { year } }),
-    select: (answer) => answer.squadYear,
-    enabled: Boolean(leagueId) && Boolean(squadId),
+    ...getSquadYearHistoryOptions({ path: { id: leagueId, squadId }, query: { year } }),
+    select: (answer) => answer.squadYearHistory,
+    enabled: Boolean(leagueId),
     retry: false,
   });
 }
 
-/** One squad's whole history (#872): its contest medals, trophy shelf, and every year's rows. */
-export function useSquadHistoryQuery(leagueId: string, squadId: string) {
+/** One team's history over every year (#4122): trophy case, recurring contests, records and years, each on or locked. */
+export function useSquadAllTimeHistoryQuery(leagueId: string, squadId: string) {
   return useQuery({
-    ...getSquadHistoryOptions({ path: { id: leagueId, squadId } }),
-    select: (answer) => answer.squadHistory,
-    enabled: Boolean(leagueId) && Boolean(squadId),
-    retry: false,
-  });
-}
-
-/**
- * One squad's place in each recurring contest, Season by Season (#1996), by sport league: what
- * its team page's recurring-contest picker offers and shows.
- */
-export function useSquadRecurringContestsQuery(leagueId: string, squadId: string) {
-  return useQuery({
-    ...getSquadRecurringContestsOptions({ path: { id: leagueId, squadId } }),
-    select: (answer) => answer.sportLeagues,
-    enabled: Boolean(leagueId) && Boolean(squadId),
+    ...getSquadAllTimeHistoryOptions({ path: { id: leagueId, squadId } }),
+    select: (answer) => answer.squadAllTimeHistory,
+    enabled: Boolean(leagueId),
     retry: false,
   });
 }

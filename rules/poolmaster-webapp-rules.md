@@ -24,6 +24,11 @@ domain types, DTOs, mappers, route names, SDK calls — and never introduce "tea
 contract layer (`domain-model-conventions-rules.md` §12 *Squad, never team, in the contract
 layer*). `features/teams/` is the screen side and calls `*Squad*` SDK operations throughout.
 
+A team has two sets of pages. **Its own page** (My team, or another team's) is the team
+today: its name, its owners, its entries and its past contests. **Its history** (places,
+trophies, records, past years) is under Championships, for any member and any team of the
+league (`ux-rules.md` §12 item 9), and is never repeated on the team's own page.
+
 **Slot is never shown either.** A slot is the model's word for one position in a competition
 (`domain-model-concepts.md` §2 *The sport side: definitions*). On screen it is always what it
 is: "Week 14", "the Divisional round", "the semifinals", "the Masters", read from its kind's

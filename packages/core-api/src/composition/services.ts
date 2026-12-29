@@ -178,16 +178,16 @@ function buildOpenChampionshipReader(ports: Omit<OpenChampionshipReaderDeps, 'fi
 }
 
 /** What reading and making a league's cups takes, open or crowned (#841). */
-type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Omit<OpenCupReaderDeps, 'cups' | 'liveContests'> & Pick<CupServiceDeps, 'squads'> & {
+type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Omit<OpenCupReaderDeps, 'cups' | 'liveContests' | 'now'> & Pick<CupServiceDeps, 'squads'> & {
   cups: CupServiceDeps['cups'] & OpenCupReaderDeps['cups'];
 };
 
 /** A league's cups, read by one reader once crowned and another while open (#4016). */
-export function buildCupService(ports: CupPorts, deps: Pick<CrownedCupHistoryDeps, 'now'> & Pick<OpenCupReaderDeps, 'liveContests'> & Pick<CupServiceDeps, 'logger'>): CupService {
+export function buildCupService(ports: CupPorts, deps: Pick<OpenCupReaderDeps, 'liveContests' | 'now'> & Pick<CupServiceDeps, 'logger'>): CupService {
   return new CupService({
     logger: deps.logger,
     crowned: new CrownedCupHistory({ crownedCups: ports.crownedCups, now: deps.now }),
-    open: new OpenCupReader({ cups: ports.cups, leagues: ports.leagues, pointsProfiles: ports.pointsProfiles, liveContests: deps.liveContests, sportLeagues: ports.sportLeagues }),
+    open: new OpenCupReader({ cups: ports.cups, leagues: ports.leagues, pointsProfiles: ports.pointsProfiles, liveContests: deps.liveContests, sportLeagues: ports.sportLeagues, now: deps.now }),
     cups: ports.cups,
     squads: ports.squads,
   });

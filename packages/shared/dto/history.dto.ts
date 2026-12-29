@@ -2,10 +2,10 @@
  * League history (#837): the contests that went final in a championship year, for the drill-through
  * under the finish matrix, read from each contest's stored finishes so a squad's list or a matrix
  * cell's list holds exactly as many contests as the matrix counts; the All years summary; and one
- * squad's year for its squad page (#872).
+ * squad's history, a year at a time and all time (#4122).
  */
 import { z } from 'zod';
-import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus, CupTrophy, RecordType, ContestType, SummaryTile, TrophyKind } from '@poolmaster/shared/domain';
+import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus, CupTrophy, PlanFeature, RecordType, ContestType, SummaryTile, TrophyKind } from '@poolmaster/shared/domain';
 import { ChampionshipSquadDtoSchema, ChampionshipStandingRowDtoSchema } from './championship.dto';
 import { CupPlaceDtoSchema } from './cups.dto';
 import { DateTimeSchema } from './common.dto';
@@ -118,15 +118,15 @@ export const HistorySummaryResponseSchema = z.object({
 }).describe('The league\'s All years summary.');
 export type HistorySummaryResponse = z.infer<typeof HistorySummaryResponseSchema>;
 
-export const GetSquadYearQuerySchema = z.object({
+export const GetSquadYearHistoryQuerySchema = z.object({
   year: z.number().int().min(2000).max(9999).describe('The championship year, such as 2026; the cups read are the season with this year.'),
 }).describe('Which year of the squad to read.');
-export type GetSquadYearQuery = z.infer<typeof GetSquadYearQuerySchema>;
+export type GetSquadYearHistoryQuery = z.infer<typeof GetSquadYearHistoryQuerySchema>;
 
 export const SquadChampionshipDtoSchema = z.object({
   name: z.string().describe('The championship\'s name: "2026 Derek\'s Pool Cup".'),
   isOver: z.boolean().describe('True once the league\'s year is closed (#2021): the place is final.'),
-  squadCount: z.number().int().describe('Squads in the standings, for "3rd of 12".'),
+  squadCount: z.number().int().nullable().describe('Squads in the standings a closed year saved, for "3rd of 12"; null while the year is open, where a place is shown alone.'),
   pointsBehindLeader: z.number().int().describe('Tenths of a point behind 1st; 0 for a squad in 1st.'),
   contestsCounted: z.number().int().describe('Counted contests that went final in the year, league-wide.'),
   contestsToGo: z.number().int().describe('For the current year, the league\'s open and live contests that will count once final; 0 for any other year.'),
@@ -140,24 +140,36 @@ export const SquadCupDtoSchema = z.object({
   name: z.string().describe('The cup\'s name: "2026 PGA Tour Cup".'),
   status: z.enum(CupStatus),
   contestsCounted: z.number().int().describe('The cup\'s contests that counted, so the client can leave off a cup not yet on show.'),
-  squadCount: z.number().int().describe('Squads in the cup\'s standings.'),
+  squadCount: z.number().int().nullable().describe('Squads in the cup\'s standings, once the year is closed; null while it is open, where a place is shown alone.'),
   standing: CupPlaceDtoSchema.describe('The squad\'s row of the cup\'s standings.'),
 }).describe('One squad\'s place in a cup.');
 export type SquadCupDto = z.infer<typeof SquadCupDtoSchema>;
 
-export const SquadYearDtoSchema = z.object({
+const LockedBySchema = z.enum(PlanFeature).nullable().describe('The feature the league lacks that keeps the section off: not in its plan, or switched off by a commissioner (the league\'s `planEntitlements.switchedOff` says which). The section is then empty and shows the feature\'s note. Null when the section is on.');
+
+const SquadYearHistoryDtoSchema = z.object({
   squadId: z.uuid(),
+  squadName: z.string().describe('The squad\'s current name.'),
   year: z.number().int(),
   isOver: z.boolean().describe('True once the league\'s year is closed (#2021): its places are final. False while it is open, "so far".'),
-  championship: SquadChampionshipDtoSchema.nullable().describe('Its championship row; null for an inactive squad that placed in nothing that year.'),
-  cups: z.array(SquadCupDtoSchema).describe('Every cup of the season the squad has a row in, by sports league name.'),
-}).describe('One squad\'s year: its championship row and its cup rows, the same rows the league pages show.');
-export type SquadYearDto = z.infer<typeof SquadYearDtoSchema>;
+  championship: z.object({
+    lockedBy: LockedBySchema,
+    place: SquadChampionshipDtoSchema.nullable().describe('Its championship row; null when locked, and for an inactive squad that placed in nothing that year.'),
+  }).describe('The squad in the league championship of the year.'),
+  cups: z.object({
+    lockedBy: LockedBySchema,
+    places: z.array(SquadCupDtoSchema).describe('Every cup of the season the squad has a row in, by sports league name; empty when locked.'),
+  }).describe('The squad in the year\'s cups.'),
+  contests: z.object({
+    areCounted: z.boolean().describe('True when the list is the contests that counted in the championship and the squad placed in, as its finish matrix counts them. False when the league has no championship: then every final contest the squad entered.'),
+    results: z.array(ContestResultSummaryDtoSchema).describe('Newest final first, then by name, each with the squad\'s finish.'),
+  }).describe('The squad\'s contests of the year, for every member whatever the plan.'),
+}).describe('One squad\'s year, for its Team history page: each section on, or locked by the feature the league lacks.');
+export type SquadYearHistoryDto = z.infer<typeof SquadYearHistoryDtoSchema>;
 
-export const SquadYearResponseSchema = z.object({
-  squadYear: SquadYearDtoSchema,
+export const SquadYearHistoryResponseSchema = z.object({
+  squadYearHistory: SquadYearHistoryDtoSchema,
 }).describe('One squad\'s year.');
-export type SquadYearResponse = z.infer<typeof SquadYearResponseSchema>;
 
 export const SquadMedalsDtoSchema = z.object({
   firsts: z.number().int().describe('Contests the squad finished 1st in, every year, counted or not.'),
@@ -199,20 +211,6 @@ const SquadPerpetualPlateDtoSchema = z.object({
   trophy: PerpetualTrophyDtoSchema.omit({ plates: true }).describe('The perpetual trophy the plate is on.'),
   plate: PerpetualTrophyPlateDtoSchema,
 }).describe('One perpetual trophy plate a squad\'s name is on (#3140).');
-
-export const SquadHistoryDtoSchema = z.object({
-  squadId: z.uuid(),
-  medals: SquadMedalsDtoSchema,
-  trophies: z.array(SquadTrophyDtoSchema).describe('Newest year first; within a year the championship first, then cups by sports league name.'),
-  years: z.array(SquadYearDtoSchema).describe('The squad\'s year for every year the league has a championship or a cup season in, newest first.'),
-  plates: z.array(SquadPerpetualPlateDtoSchema).describe('Every perpetual trophy plate the squad\'s name is on (`listPerpetualTrophies`), newest Season first, then in the trophies\' order; a client keeps this order.'),
-}).describe('A squad\'s whole history in the league.');
-export type SquadHistoryDto = z.infer<typeof SquadHistoryDtoSchema>;
-
-export const SquadHistoryResponseSchema = z.object({
-  squadHistory: SquadHistoryDtoSchema,
-}).describe('A squad\'s whole history in the league.');
-export type SquadHistoryResponse = z.infer<typeof SquadHistoryResponseSchema>;
 
 export const RecordHolderDtoSchema = z.object({
   squad: ChampionshipSquadDtoSchema,
@@ -276,9 +274,64 @@ const RecurringSportLeagueDtoSchema = z.object({
 }).describe('A sport league the league runs recurring contests in.');
 export type RecurringSportLeagueDto = z.infer<typeof RecurringSportLeagueDtoSchema>;
 
-export const SquadRecurringContestsResponseSchema = z.object({
-  sportLeagues: z.array(RecurringSportLeagueDtoSchema).describe('In sport league name order; only those with a recurring contest that has finishes.'),
-}).describe('A squad\'s history in each recurring contest, by sport league.');
+const HeldRecordDtoSchema = z.object({
+  type: z.enum(RecordType).describe('The record, as `listRecords` names it.'),
+  value: z.number().int().describe('Its best value: championships, years in a row, wins, contests in a row or ranked entries, by the record\'s type.'),
+  holdings: z.array(z.object({
+    year: RecordHolderDtoSchema.shape.year,
+    contestName: RecordHolderDtoSchema.shape.contestName,
+  }).describe('One time the squad set the value.')).min(1).describe('Each time the squad set it, newest year first.'),
+}).describe('One record a squad holds, outright or shared.');
+export type HeldRecordDto = z.infer<typeof HeldRecordDtoSchema>;
+
+const PlaceShownDtoSchema = z.object({
+  position: z.number().int().min(1).describe('1 best.'),
+  tied: z.boolean().describe('Whether another squad shares it.'),
+}).describe('A place in a championship or a cup.');
+
+const SquadYearLineDtoSchema = z.object({
+  year: z.number().int(),
+  isOver: z.boolean().describe('True once the league\'s year is closed (#2021); false while it is open, "so far".'),
+  championship: z.object({
+    place: PlaceShownDtoSchema,
+    squadCount: SquadChampionshipDtoSchema.shape.squadCount,
+  }).nullable().describe('Its championship place; null when it placed in nothing that counted, or the league has no championship.'),
+  cups: z.array(z.object({
+    cupId: z.uuid(),
+    name: z.string().describe('The cup\'s name: "2025 NFL Cup".'),
+    place: PlaceShownDtoSchema,
+    trophy: z.enum(CupTrophy).nullable().describe('The trophy it took from a crowned cup; null for none.'),
+  })).describe('The cups it placed in, by sports league name; empty when the league has no cups.'),
+}).describe('One year a squad placed in.');
+export type SquadYearLineDto = z.infer<typeof SquadYearLineDtoSchema>;
+
+const SquadAllTimeHistoryDtoSchema = z.object({
+  squadId: z.uuid(),
+  squadName: z.string().describe('The squad\'s current name.'),
+  trophyCase: z.object({
+    lockedBy: LockedBySchema,
+    medals: SquadMedalsDtoSchema.nullable().describe('Null when locked.'),
+    trophies: z.array(SquadTrophyDtoSchema).describe('Newest year first; within a year the championship first, then cups by sports league name.'),
+    plates: z.array(SquadPerpetualPlateDtoSchema).describe('Every perpetual trophy plate the squad\'s name is on (`listPerpetualTrophies`), newest Season first, then in the trophies\' order; a client keeps this order.'),
+  }).describe('Its contest medals, the championships and cups it finished on the podium of, and its perpetual trophy plates.'),
+  recurringContests: z.object({
+    lockedBy: LockedBySchema,
+    sportLeagues: z.array(RecurringSportLeagueDtoSchema).describe('In sport league name order; only those with a recurring contest that has finishes.'),
+  }).describe('Its place, Season by Season, in each contest the league runs again every Season (#1996).'),
+  records: z.object({
+    lockedBy: LockedBySchema,
+    held: z.array(HeldRecordDtoSchema).describe('In RecordType order; empty when it holds none.'),
+  }).describe('The league records it holds, as `listRecords` ranks them.'),
+  years: z.object({
+    lockedBy: LockedBySchema,
+    placed: z.array(SquadYearLineDtoSchema).describe('Newest first; a year it placed in nothing is left out.'),
+  }).describe('Each year it placed in, one line a year.'),
+}).describe('A squad\'s history over every year of the league, for its All time page: each section on, or locked by the feature the league lacks.');
+export type SquadAllTimeHistoryDto = z.infer<typeof SquadAllTimeHistoryDtoSchema>;
+
+export const SquadAllTimeHistoryResponseSchema = z.object({
+  squadAllTimeHistory: SquadAllTimeHistoryDtoSchema,
+}).describe('A squad\'s history over every year of the league.');
 
 registerSchema('ListYearContestsQuery', ListYearContestsQuerySchema);
 registerSchema('ListSquadCountedContestsQuery', ListSquadCountedContestsQuerySchema);
@@ -289,7 +342,6 @@ registerSchema('RecurringContestFinishDto', RecurringContestFinishDtoSchema);
 registerSchema('RecurringContestSeasonDto', RecurringContestSeasonDtoSchema);
 registerSchema('RecurringContestHistoryDto', RecurringContestHistoryDtoSchema);
 registerSchema('RecurringSportLeagueDto', RecurringSportLeagueDtoSchema);
-registerSchema('SquadRecurringContestsResponse', SquadRecurringContestsResponseSchema);
 registerSchema('ContestResultSquadFinishDto', ContestResultSquadFinishDtoSchema);
 registerSchema('FinishedContestDto', FinishedContestDtoSchema);
 registerSchema('FinishedContestListResponse', FinishedContestListResponseSchema);
@@ -301,15 +353,11 @@ registerSchema('HistoryCupDto', HistoryCupDtoSchema);
 registerSchema('HistoryYearDto', HistoryYearDtoSchema);
 registerSchema('HistorySummaryDto', HistorySummaryDtoSchema);
 registerSchema('HistorySummaryResponse', HistorySummaryResponseSchema);
-registerSchema('GetSquadYearQuery', GetSquadYearQuerySchema);
+registerSchema('GetSquadYearHistoryQuery', GetSquadYearHistoryQuerySchema);
 registerSchema('SquadChampionshipDto', SquadChampionshipDtoSchema);
 registerSchema('SquadCupDto', SquadCupDtoSchema);
-registerSchema('SquadYearDto', SquadYearDtoSchema);
-registerSchema('SquadYearResponse', SquadYearResponseSchema);
 registerSchema('SquadMedalsDto', SquadMedalsDtoSchema);
 registerSchema('SquadTrophyDto', SquadTrophyDtoSchema);
-registerSchema('SquadHistoryDto', SquadHistoryDtoSchema);
-registerSchema('SquadHistoryResponse', SquadHistoryResponseSchema);
 registerSchema('RecordHolderDto', RecordHolderDtoSchema);
 registerSchema('RecordStandDto', RecordStandDtoSchema);
 registerSchema('RecordDto', RecordDtoSchema);
@@ -318,3 +366,9 @@ registerSchema('PerpetualTrophyPlateDto', PerpetualTrophyPlateDtoSchema);
 registerSchema('SquadPerpetualPlateDto', SquadPerpetualPlateDtoSchema);
 registerSchema('PerpetualTrophyDto', PerpetualTrophyDtoSchema);
 registerSchema('PerpetualTrophyListResponse', PerpetualTrophyListResponseSchema);
+registerSchema('SquadYearHistoryDto', SquadYearHistoryDtoSchema);
+registerSchema('SquadYearHistoryResponse', SquadYearHistoryResponseSchema);
+registerSchema('HeldRecordDto', HeldRecordDtoSchema);
+registerSchema('SquadYearLineDto', SquadYearLineDtoSchema);
+registerSchema('SquadAllTimeHistoryDto', SquadAllTimeHistoryDtoSchema);
+registerSchema('SquadAllTimeHistoryResponse', SquadAllTimeHistoryResponseSchema);
