@@ -41,10 +41,10 @@ const event = (sportEventId: string, overrides: Partial<ContestDetailDto['sportE
   sportEventId, name: sportEventId, weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', tierSetSeasonSlotId: null, ...overrides,
 });
 
-/** entry-2, another member's, closed on its one slot unless `overrides` say otherwise. */
+/** entry-2, another member's, with results on its one slot unless `overrides` say otherwise. */
 function entryDetail(overrides: Partial<ContestEntryDetailDto> = {}): ContestEntryDetailDto {
   const { entry } = bracketEntryFixture('entry-2');
-  return { ...entry, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }], ...overrides };
+  return { ...entry, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'NOT_OWN_ENTRY' }], resultSlotIds: ['contest-slot-event-1'], ...overrides };
 }
 
 function renderEntry({ contest, entry = entryDetail(), standing }: { contest: ContestDetailDto; entry?: ContestEntryDetailDto; standing?: ContestEntryStandingDetailDto }) {
@@ -257,10 +257,14 @@ describe('An entry\'s page once its picks have closed', () => {
 describe('An entry\'s page before its picks are revealed', () => {
   const closedLineup = (overrides: Partial<ContestDetailDto> = {}) => bracketContestFixture({ sport: 'GOLF', status: 'OPEN', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1')], ...overrides });
 
-  it('shows another member\'s entry as its name and team alone, and asks for no picks', async () => {
-    renderEntry({ contest: closedLineup() });
+  const closedOwn = (overrides: Partial<ContestEntryDetailDto> = {}) => entryDetail({
+    id: 'entry-1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'LOCKED' }], resultSlotIds: [], ...overrides,
+  });
 
-    expect(await screen.findByTestId('entry-result-hidden')).toHaveTextContent('This entry\'s picks stay hidden until the event starts.');
+  it('shows another member\'s entry as its name and team alone, and asks for no picks', async () => {
+    renderEntry({ contest: closedLineup(), entry: entryDetail({ resultSlotIds: [] }) });
+
+    expect(await screen.findByTestId('entry-result-no-results')).toHaveTextContent('This entry’s picks stay hidden until the event starts.');
     expect(screen.getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
     expect(screen.getByTestId('entry-result-team')).toHaveTextContent('Derek’s Great Golf Guys');
     expect(screen.queryByTestId('entry-result-picks')).not.toBeInTheDocument();
@@ -270,8 +274,7 @@ describe('An entry\'s page before its picks are revealed', () => {
   it('shows the viewer their own closed lineup from the entry\'s read, there being no standing yet', async () => {
     renderEntry({
       contest: closedLineup(),
-      entry: entryDetail({
-        id: 'entry-1',
+      entry: closedOwn({
         lineupValue: 'TIER',
         participants: [{ pickId: 'pick-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Scottie Scheffler', tierNumber: 1, price: null } as ContestEntryDetailDto['participants'][number]],
       }),
@@ -281,31 +284,31 @@ describe('An entry\'s page before its picks are revealed', () => {
     expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
   });
 
-  it.each([['set', '2099-01-10T18:00:00.000Z'], ['not set yet', null]])('shows the viewer their drawn entry\'s dealt golfers, with nothing to rename or submit, once the draw has run, its lock %s', async (_lock, closesAt) => {
-    const drawn = closedLineup({ contestType: 'RANDOM_DRAW', drawnAt: '2099-01-08T15:00:00.000Z' });
+  it('shows the viewer their drawn entry from its standing, which the draw reveals before the event starts, with nothing to rename or submit', async () => {
     renderEntry({
-      contest: { ...drawn, coveredSlots: drawn.coveredSlots.map((slot) => ({ ...slot, closesAt })) },
-      entry: entryDetail({
-        id: 'entry-1',
-        lineupValue: null,
-        participants: [
-          { pickId: 'pick-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Scottie Scheffler', tierNumber: null, price: null },
-          { pickId: 'pick-2', sportEventId: 'event-1', participantId: 'participant-2', participantName: 'Jordan Spieth', tierNumber: null, price: null },
-        ] as ContestEntryDetailDto['participants'],
-      }),
+      contest: closedLineup({ contestType: 'RANDOM_DRAW', drawnAt: '2099-01-08T15:00:00.000Z' }),
+      entry: closedOwn({ slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'DRAWN' }], resultSlotIds: ['contest-slot-event-1'] }),
+      standing: standingWith(rosterPicks()),
     });
 
-    expect(await screen.findByTestId('contest-entry-pick-entry-1-participant-1')).toHaveTextContent(/^Scottie Scheffler$/);
-    expect(screen.getByTestId('contest-entry-pick-entry-1-participant-2')).toHaveTextContent(/^Jordan Spieth$/);
-    expect(screen.queryByTestId('entry-result-not-open')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('entry-result-picks')).toBeInTheDocument();
+    expect(screen.queryByTestId('entry-result-no-results')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
     expect(mocks.getSelectionState).not.toHaveBeenCalled();
   });
 
-  it('tells the viewer their own closed bracket shows once picks are revealed', async () => {
-    renderEntry({ contest: closedLineup({ contestType: 'BRACKET', contestFormat: 'PREDICTION' }), entry: entryDetail({ id: 'entry-1' }) });
+  it.each([
+    ['the picks have locked', 'LOCKED', 'Picks are locked. Scores appear once picks are revealed.'],
+    ['the event has no lock yet', 'NO_LOCK_YET', 'Opens once the game time is set'],
+    ['it was never submitted', 'NOT_SUBMITTED_IN_TIME', 'Not submitted before entries closed.'],
+  ] as const)('tells the viewer why there is nothing in their own bracket to pick or read when %s, reading no standing', async (_state, editRefusal, words) => {
+    renderEntry({
+      contest: closedLineup({ contestType: 'BRACKET', contestFormat: 'PREDICTION' }),
+      entry: closedOwn({ slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', editRefusal }] }),
+    });
 
-    expect(await screen.findByTestId('entry-result-hidden')).toHaveTextContent('Scores appear once picks are revealed.');
+    expect(await screen.findByTestId('entry-result-no-results')).toHaveTextContent(words);
+    expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
   });
 });
 
@@ -314,10 +317,11 @@ describe('A weekly entry\'s page', () => {
   const weeklyEntry = (overrides: Partial<ContestEntryDetailDto> = {}) => ({
     ...pickEmEntryFixture('entry-1').entry,
     slots: [
-      { contestSeasonSlotId: 'contest-slot-week-1', status: 'SUBMITTED' as const, canEdit: false },
-      { contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT' as const, canEdit: true },
+      { contestSeasonSlotId: 'contest-slot-week-1', status: 'SUBMITTED' as const, editRefusal: 'LOCKED' as const },
+      { contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT' as const, editRefusal: null },
     ],
     shownSlotId: 'contest-slot-week-2',
+    resultSlotIds: ['contest-slot-week-1'],
     ...overrides,
   });
 
@@ -377,7 +381,7 @@ describe('A weekly entry\'s page', () => {
   it('says a week closed before the entry submitted it scores nothing', async () => {
     renderEntry({
       contest: pickEmContestFixture(weeks),
-      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1', slots: [{ contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT', canEdit: false }] }),
+      entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1', slots: [{ contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT', editRefusal: 'NOT_SUBMITTED_IN_TIME' }] }),
       standing: standingWith(pickEmPicks({ picks: [] })),
     });
 
@@ -403,7 +407,7 @@ describe('A weekly entry\'s page', () => {
   it('shows the viewer their own survivor week to come, with no pick in it', async () => {
     renderEntry({
       contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
-      entry: weeklyEntry({ slots: [{ contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT', canEdit: false }] }),
+      entry: weeklyEntry({ slots: [{ contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT', editRefusal: 'ENTRY_OUT' }], resultSlotIds: ['contest-slot-week-1', 'contest-slot-week-2'] }),
       standing: standingWith(survivorPicks({ outcome: null, pick: null })),
     });
 
@@ -422,15 +426,16 @@ describe('A weekly entry\'s page', () => {
     expect(within(week).queryByTestId('entry-standing-survivor-result')).not.toBeInTheDocument();
   });
 
-  it.each(['OPEN', 'ACTIVE'] as const)('says the viewer\'s own week with no game times yet opens once they are set, reading no standing, in a contest that is %s', async (status) => {
-    const contest = pickEmContestFixture({ ...weeks, status });
+  it.each([
+    ['its games have no time yet', 'NO_LOCK_YET', 'Opens once the game time is set'],
+    ['the entry went out before it, though its games have no time either', 'ENTRY_OUT', 'This entry is out, so it makes no more picks.'],
+  ] as const)('says why the viewer\'s own week with no results cannot be picked when %s, reading no standing', async (_state, editRefusal, words) => {
     renderEntry({
-      contest: { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, closesAt: slot.contestSeasonSlotId === 'contest-slot-week-2' ? null : '2026-01-10T18:00:00.000Z' })) },
-      entry: weeklyEntry({ slots: [{ contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT', canEdit: false }] }),
+      contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
+      entry: weeklyEntry({ slots: [{ contestSeasonSlotId: 'contest-slot-week-2', status: 'DRAFT', editRefusal }] }),
     });
 
-    expect(await screen.findByTestId('entry-result-not-open')).toHaveTextContent('Opens once the game time is set');
-    expect(screen.queryByTestId('entry-result-hidden')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('entry-result-no-results')).toHaveTextContent(words);
     expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
   });
 
@@ -438,7 +443,7 @@ describe('A weekly entry\'s page', () => {
     const events = [event('race-1', { ...REVEALED, name: 'Race 1' }), event('race-2', { ...REVEALED, name: 'Race 2' }), event('race-3', { name: 'Race 3' })];
     renderEntry({
       contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: events }),
-      entry: entryDetail({ slots: [{ contestSeasonSlotId: 'contest-slot-race-1', status: 'SUBMITTED', canEdit: false }], shownSlotId: 'contest-slot-race-2' }),
+      entry: entryDetail({ slots: [{ contestSeasonSlotId: 'contest-slot-race-1', status: 'SUBMITTED', editRefusal: 'LOCKED' }], shownSlotId: 'contest-slot-race-2', resultSlotIds: ['contest-slot-race-1', 'contest-slot-race-2'] }),
       standing: standingWith(rosterPicks()),
     });
 

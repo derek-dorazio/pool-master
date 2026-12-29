@@ -105,7 +105,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     entryCount,
     entriesPerContest: null as number | null,
     isFull: false,
-    canEnter: status === 'OPEN',
+    entryRefusal: status === 'OPEN' ? null : 'ENTRIES_CLOSED',
     entriesOpen: status === 'OPEN',
   };
 }
@@ -433,7 +433,7 @@ describe('League Home', () => {
   });
 
   it('draws a full open contest as a hero like any other, offering Make your picks: the list does not say a contest is full', async () => {
-    primeMocks({ contests: [{ ...contest('full', 'Masters Tiered', 'OPEN', 'event-full', 100), entriesPerContest: 100, isFull: true, canEnter: false }] });
+    primeMocks({ contests: [{ ...contest('full', 'Masters Tiered', 'OPEN', 'event-full', 100), entriesPerContest: 100, isFull: true, entryRefusal: 'CONTEST_FULL' }] });
 
     renderLeagueHome();
 

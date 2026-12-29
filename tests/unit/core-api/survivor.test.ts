@@ -38,11 +38,12 @@ import {
   storedContestRules,
   PickOutcome,
   SurvivorWeekCause,
+  SlotPicksRefusal,
 } from '@poolmaster/shared/domain';
 import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
-import { editableEntrySlots } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
+import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorSavedWeek, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
 import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
@@ -1650,12 +1651,16 @@ describe('A survivor contest with two lives', () => {
   });
 });
 
-describe('editableEntrySlots — the weeks a team may still change its survivor pick for (#4110)', () => {
-  const editable = async (context: Context, name: string, now: Date, own = true) => {
-    const contest = expectDefined(await context.world.contestRepo().findWithDrawById(context.contest.id));
-    const slots = await editableEntrySlots(context.deps, contest, expectDefined(context.world.entries.get(`entry-${name}`)), own, now);
-    return [context.week1, context.week2, context.week3].flatMap((week, index) => (slots.has(context.slotOf(week.id)) ? [index + 1] : []));
+describe('entrySlotRefusals — the weeks a team may still change its survivor pick for (#4110)', () => {
+  const refusals = async (context: Context, name: string, now: Date, { own = true, undated = [] }: { own?: boolean; undated?: string[] } = {}) => {
+    const read = expectDefined(await context.world.contestRepo().findWithDrawById(context.contest.id));
+    const contest = { ...read, coveredSlots: read.coveredSlots.map((slot) => (undated.includes(slot.sportEventId ?? '') ? { ...slot, startsAt: null, locksAt: null } : slot)) };
+    const events = await context.world.sportEventRepo().findContestEvents(contest.sportEventIds);
+    const slots = await entrySlotRefusals(context.deps, contest, events, expectDefined(context.world.entries.get(`entry-${name}`)), own, now);
+    return [context.week1, context.week2, context.week3].map((week) => slots.get(context.slotOf(week.id)));
   };
+  const editable = async (context: Context, name: string, now: Date, own = true) => (
+    (await refusals(context, name, now, { own })).flatMap((refusal, index) => (refusal === null ? [index + 1] : [])));
 
   it('is every week before the first lock, for the team alone', async () => {
     const context = setup();
@@ -1691,5 +1696,27 @@ describe('editableEntrySlots — the weeks a team may still change its survivor 
     const context = setup();
 
     expect(await editable(context, 'alice', later(WEEK_3, 25))).toEqual([]);
+  });
+
+  it('says a pick whose game has locked is locked, and a later week open', async () => {
+    const context = setup();
+
+    expect(await refusals(context, 'alice', later(WEEK_1, 1))).toEqual([SlotPicksRefusal.PICK_LOCKED, null, null]);
+  });
+
+  it('says a team that went out is out in every later week, one with no time yet and one that has locked among them, and that the week it lost has locked', async () => {
+    const context = setup();
+    context.playWeek1();
+
+    const { LOCKED, ENTRY_OUT } = SlotPicksRefusal;
+    expect(await refusals(context, 'cara', later(WEEK_1, 30), { undated: [context.week3.id] })).toEqual([LOCKED, ENTRY_OUT, ENTRY_OUT]);
+    expect(await refusals(context, 'cara', later(WEEK_3, 25))).toEqual([LOCKED, ENTRY_OUT, ENTRY_OUT]);
+  });
+
+  it('refuses to answer for a survivor contest with no survivor rules', async () => {
+    const context = setup();
+    jest.spyOn(context.deps.configurations, 'findRulesByContest').mockResolvedValue(null);
+
+    await expect(refusals(context, 'alice', later(WEEK_1, 1))).rejects.toThrow('has no survivor rules');
   });
 });

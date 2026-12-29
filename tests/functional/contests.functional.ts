@@ -511,7 +511,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     // A team with no entry yet can enter, as the contest's own read says, with no reason against (#2633, #3980).
-    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest).toMatchObject({ canEnter: true, entryRefusal: null });
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest).toMatchObject({ entryRefusal: null });
     // And it takes entries, on both reads (#2881).
     expect((await getContest({ client: commissioner.client, path: { contestId } })).data.contest.entriesOpen).toBe(true);
     expect((await listCurrentContests({ client: commissioner.client, path: { id: league.id } })).data.contests.find((contest) => contest.id === contestId)?.entriesOpen).toBe(true);
@@ -557,7 +557,6 @@ describe('SDK Functional: Contests and Entries', () => {
     // At its one entry the team is at its limit, so no read offers another, as the create refuses one (#2633).
     expect(contestWithEntry.data.contest).toMatchObject({
       myEntryIds: [enterResponse.data.entry.id],
-      canEnter: false,
       entryRefusal: 'TEAM_ENTRIES_USED',
     });
     expect(contestWithEntry.data.contest).not.toHaveProperty('entryCount');
@@ -577,7 +576,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const listedRow = listedWithEntry.data.contests.find((contest) => contest.id === contestId);
     expect(listedRow?.entriesOpen).toBe(true);
     expect(listedRow).not.toHaveProperty('entryCount');
-    expect(listedRow).not.toHaveProperty('canEnter');
+    expect(listedRow).not.toHaveProperty('entryRefusal');
 
     const leaveResponse = await withdrawContestEntry({
       client: commissioner.client,
@@ -1016,7 +1015,7 @@ describe('SDK Functional: Contests and Entries', () => {
     // Withdrawing goes until the entry cutoff, picks made or not (#2673): the entry goes with its pick.
     expect(leaveAfterSelectionResponse.response?.status).toBe(200);
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
-    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEnter: true });
+    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, entryRefusal: null });
   });
 
   // pool-master-dxd.13 — pre-event-start, non-owning squad members must not
