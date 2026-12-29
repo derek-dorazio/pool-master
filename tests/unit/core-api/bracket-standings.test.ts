@@ -20,12 +20,14 @@ import {
   PlayInLinkTargetKind,
   PlayInOutcome,
   ContestType,
+  LeaderboardKind,
   SportEventStatus,
   contestEntrySlotTiebreaker,
   type ContestEntry,
   type ContestScoring,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
+import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import {
@@ -148,6 +150,12 @@ const rows = (standings: Awaited<ReturnType<typeof loadBracketStandings>>) =>
 
 /** The contest's standings, over its submitted entries read as a settle reads them. */
 const standingsOf = ({ deps, contest, sportEvent, world }: ReturnType<typeof setup>) => loadBracketStandings(deps, contest, sportEvent, (contestId, slotId) => world.entryRepo().findToSettleSlot(contestId, slotId));
+
+/** What a bracket's row says beside its total. */
+function bracketOf({ standing }: ContestEntryStandingSummaryDto) {
+  if (standing.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket row');
+  return standing;
+}
 
 describe('loadBracketStandings', () => {
   it('scores only the entries that submitted, sharing a place between level entries while the final is unplayed', async () => {
@@ -331,7 +339,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const frozen = [...context.world.standings.values()]
       .sort((left, right) => (left.position ?? Infinity) - (right.position ?? Infinity))
       .map((row) => [row.contestEntryId, row.totalScore, row.displayPosition]);
-    expect(frozen).toEqual(live.board.entries.map((row) => [row.entryId, row.points, row.displayPosition]));
+    expect(frozen).toEqual(live.board.entries.map((row) => [row.id, Number(row.totalText), row.displayPosition]));
   });
 
   it('reads the bracket\'s matchups and field once for each bracket contest it settles, and the final\'s score only for the one with a tiebreaker', async () => {
@@ -556,23 +564,41 @@ describe('ContestService.getBracketLeaderboard', () => {
     expect(await refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id))).toBe(lost);
   });
 
-  it('answers the live standings once the event is under way: points, most possible, correct picks, tiebreakers and each entry\'s champion pick', async () => {
+  it('answers the live standings once the event is under way: points, most possible and each entry\'s champion pick, in place order', async () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
 
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
-    expect(leaderboard).toMatchObject({ contestId: context.contest.id, sportEventId: context.sportEvent.id, eventCancelled: false, gameCount: 7, finalTotalPoints: null });
-    expect(leaderboard.entries.map((row) => [row.entryName, row.displayPosition, row.points, row.maxPossiblePoints, row.correctPickCount, row.tiebreakerValue])).toEqual([
-      ['Alice', 'T1', 8, 12, 6, 140],
-      ['Bob', 'T1', 8, 12, 6, 120],
-      ['Cara', '3', 5, 9, 4, 150],
+    expect(leaderboard).toMatchObject({ contestId: context.contest.id, events: [expect.objectContaining({ sportEventId: context.sportEvent.id })], eventCancelled: false, finalTotalPoints: null });
+    expect(leaderboard.entries.map((row) => [row.name, row.displayPosition, row.totalText, bracketOf(row).maxPossiblePoints])).toEqual([
+      ['Alice', 'T1', '8', 12],
+      ['Bob', 'T1', '8', 12],
+      ['Cara', '3', '5', 9],
     ]);
-    expect(leaderboard.entries.map((row) => [row.entryName, row.champion])).toEqual([
+    expect(leaderboard.entries.map((row) => [row.name, bracketOf(row).champion])).toEqual([
       ['Alice', { sportEventParticipantId: 'T1', name: 'Team T1', seedNumber: 1, outcome: PickOutcome.PENDING }],
       ['Bob', { sportEventParticipantId: 'T1', name: 'Team T1', seedNumber: 1, outcome: PickOutcome.PENDING }],
       ['Cara', { sportEventParticipantId: 'T2', name: 'Team T2', seedNumber: 2, outcome: PickOutcome.PENDING }],
     ]);
+  });
+
+  it('says it stands level until a pick comes true, and is read again 30 seconds after each answer while live and never once final', async () => {
+    const context = setup();
+    const read = () => context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id);
+    const inHalfAMinute = { answeredAt: DURING, checkAgainAt: new Date(DURING.getTime() + 30_000) };
+
+    const before = await read();
+    expect([before.board.standsLevel, before.times]).toEqual([true, inHalfAMinute]);
+
+    context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
+    const live = await read();
+    expect([live.board.standsLevel, live.times]).toEqual([false, inHalfAMinute]);
+
+    context.completeEvent();
+    await context.settle();
+    const final = await read();
+    expect([final.board.contestStatus, final.board.standsLevel, final.times]).toEqual([ContestStatus.COMPLETED, false, { answeredAt: expect.any(Date), checkAgainAt: null }]);
   });
 
   it('answers a COMPLETED contest from the standings frozen at settlement, so a later result correction changes no place or points', async () => {
@@ -586,15 +612,15 @@ describe('ContestService.getBracketLeaderboard', () => {
 
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
-    expect(leaderboard.entries.map((row) => [row.entryName, row.displayPosition, row.points, row.maxPossiblePoints])).toEqual([
-      ['Alice', '1', 12, 12],
-      ['Bob', '2', 12, 12],
-      ['Cara', '3', 5, 5],
+    expect(leaderboard.entries.map((row) => [row.name, row.displayPosition, row.totalText, bracketOf(row).maxPossiblePoints])).toEqual([
+      ['Alice', '1', '12', 12],
+      ['Bob', '2', '12', 12],
+      ['Cara', '3', '5', 5],
     ]);
-    // Neither do the correct counts, the champions nor the final's total: each was saved with the bracket.
+    // Neither do the champions nor the final's total: each was saved with the bracket.
     expect(leaderboard).toEqual(settled);
-    expect(leaderboard).toMatchObject({ gameCount: 7, finalTotalPoints: 136 });
-    expect(leaderboard.entries.map((row) => [row.correctPickCount, row.champion?.outcome])).toEqual([[7, PickOutcome.CORRECT], [7, PickOutcome.CORRECT], [4, PickOutcome.BUSTED]]);
+    expect(leaderboard).toMatchObject({ finalTotalPoints: 136 });
+    expect(leaderboard.entries.map((row) => bracketOf(row).champion?.outcome)).toEqual([PickOutcome.CORRECT, PickOutcome.CORRECT, PickOutcome.BUSTED]);
   });
 
   it('shows no champion for an entry that settled with no pick on the final, and none\'s seed when its team has none', async () => {
@@ -607,7 +633,7 @@ describe('ContestService.getBracketLeaderboard', () => {
 
     const settled = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
-    const championsOf = (board: typeof live) => Object.fromEntries(board.entries.map((row) => [row.entryName, row.champion]));
+    const championsOf = (board: typeof live) => Object.fromEntries(board.entries.map((row) => [row.name, bracketOf(row).champion]));
     const noSeed = { sportEventParticipantId: 'T1', name: 'Team T1', seedNumber: null, outcome: PickOutcome.CORRECT };
     expect(championsOf(settled)).toEqual({ Alice: noSeed, Bob: noSeed, Cara: expect.objectContaining({ sportEventParticipantId: 'T2' }), Eve: null });
     expect(championsOf(live)).toEqual(championsOf(settled));
@@ -639,8 +665,8 @@ describe('ContestService.getBracketLeaderboard', () => {
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
-    expect(leaderboard).toMatchObject({ eventCancelled: true, gameCount: 0, finalTotalPoints: null });
-    expect(leaderboard.entries.map((row) => [row.entryName, row.displayPosition, row.points, row.champion])).toEqual([['Alice', 'T1', 0, null], ['Bob', 'T1', 0, null], ['Cara', 'T1', 0, null]]);
+    expect(leaderboard).toMatchObject({ eventCancelled: true, finalTotalPoints: null });
+    expect(leaderboard.entries.map((row) => [row.name, row.displayPosition, row.totalText, bracketOf(row).champion])).toEqual([['Alice', 'T1', '0', null], ['Bob', 'T1', '0', null], ['Cara', 'T1', '0', null]]);
   });
 
   it('answers a bracket whose event was cancelled with every entry unscored and level, reading none of its games, since a cancelled event counts for nothing', async () => {
@@ -652,11 +678,11 @@ describe('ContestService.getBracketLeaderboard', () => {
     const shapeReads = jest.spyOn(context.deps.eventGames, 'eventShapes');
     const leaderboard = (await context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id)).board;
 
-    expect(leaderboard).toMatchObject({ eventCancelled: true, gameCount: 0, finalTotalPoints: null });
-    expect(leaderboard.entries.map((row) => [row.entryName, row.points, row.maxPossiblePoints, row.correctPickCount])).toEqual([
-      ['Alice', 0, 0, 0],
-      ['Bob', 0, 0, 0],
-      ['Cara', 0, 0, 0],
+    expect(leaderboard).toMatchObject({ eventCancelled: true, finalTotalPoints: null });
+    expect(leaderboard.entries.map((row) => [row.name, row.totalText, bracketOf(row).maxPossiblePoints])).toEqual([
+      ['Alice', '0', 0],
+      ['Bob', '0', 0],
+      ['Cara', '0', 0],
     ]);
     expect(leaderboard.entries.map((row) => row.displayPosition)).toEqual(['T1', 'T1', 'T1']);
     expect(shapeReads).not.toHaveBeenCalled();

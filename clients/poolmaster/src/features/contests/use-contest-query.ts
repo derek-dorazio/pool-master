@@ -28,7 +28,7 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
  * (`answeredAt`), so a device whose clock is wrong still waits the right time. False when it wants
  * no more checks. A wait longer than a timer keeps ends early, and the next answer sets the rest.
  */
-function nextCheckIn(check: ContestStatusDto | undefined): number | false {
+export function nextCheckIn(check: Pick<ContestStatusDto, 'answeredAt' | 'checkAgainAt'> | undefined): number | false {
   if (!check?.checkAgainAt) return false;
   return Math.min(Date.parse(check.checkAgainAt) - Date.parse(check.answeredAt), LONGEST_TIMER_MS);
 }

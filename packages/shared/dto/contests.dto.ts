@@ -325,7 +325,7 @@ export const ContestCountingRuleDtoSchema = z.object({
 }).describe('How an entry\'s picks combine into its total.');
 export type ContestCountingRuleDto = z.infer<typeof ContestCountingRuleDtoSchema>;
 
-const ContestLeaderboardEventDtoSchema = z.object({
+export const ContestLeaderboardEventDtoSchema = z.object({
   sportEventId: z.string().describe('The event: what the board is asked for to show its picks, and what an entry\'s `events` name.'),
   ...EVENT_NAME_FIELDS,
   startDate: z.iso.datetime().describe('The event\'s scheduled start.'),

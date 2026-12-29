@@ -23,10 +23,10 @@ import type {
   User,
 } from '@poolmaster/shared/domain/types';
 import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
-  BracketLeaderboardResponse,
   ContestEntryDetailDto,
   ContestConfigTemplateDto,
   ContestLeaderboardResponse,
@@ -413,9 +413,13 @@ export function buildContestLeaderboard(overrides: Partial<ContestLeaderboardRes
   };
 }
 
-/** A bracket contest's leaderboard before any entry submits. */
-export function buildBracketLeaderboard(overrides: Partial<BracketLeaderboardResponse> = {}): BracketLeaderboardResponse {
-  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, sportEventId: 'event-1', eventCancelled: false, gameCount: 0, finalTotalPoints: null, entries: [], ...overrides };
+/** A bracket contest's kept leaderboard before any entry submits. */
+export function buildBracketLeaderboard(overrides: Partial<BracketBoard> = {}): BracketBoard {
+  return {
+    contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: true,
+    events: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: '2026-03-19T16:15:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
+    eventCancelled: false, finalTotalPoints: null, entries: [], ...overrides,
+  };
 }
 
 /** A straight-up pick'em contest's leaderboard with no weeks and no entries. */

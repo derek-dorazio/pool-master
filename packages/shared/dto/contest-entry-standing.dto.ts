@@ -1,6 +1,6 @@
 /**
  * One entry's place on its contest's leaderboard (#4096), whatever the contest type: the row every
- * board lists (`ContestEntryStandingSummaryDto`, which the boards move onto in #4097) and the row
+ * board lists (`ContestEntryStandingSummaryDto`, which the boards move onto in #4097, the bracket's first) and the row
  * opened (`ContestEntryStandingDetailDto`). What only some contest types have is one member, a union
  * by `LeaderboardKind`: `standing` on the row, `picks` on the detail.
  *
@@ -46,7 +46,7 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
   }).describe('A contest that picks a lineup (tiered, budget, random draw, Clutch Card): nothing beside the total.'),
 ]).describe('What only the contest\'s type of leaderboard shows of an entry, by `kind`.');
 
-const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
+export const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
   id: z.string().describe('The entry\'s id.'),
   name: z.string().describe('The entry\'s name, as its team gave it.'),
   squad: namedRef('The team that made the entry.'),
@@ -68,6 +68,7 @@ const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStanding
   leavesOut: 'picks, results or places in one covered slot',
   detail: 'ContestEntryStandingDetailDto',
 });
+export type ContestEntryStandingSummaryDto = z.infer<typeof ContestEntryStandingSummaryDtoSchema>;
 
 // --- A lineup's picks in the shown slot ---
 

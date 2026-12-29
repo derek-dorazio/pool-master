@@ -16,7 +16,7 @@ import { passSlotKickoffs } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { expectEntryStanding } from '../../support/expect-entry-standing';
+import { expectEntryStanding } from '../../support/registered-schema';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -207,12 +207,16 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
     await settle(seasonSlotIds);
     expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
 
-    const board = await expectCorrectionMovesNothing(async () => (await freshService().getBracketLeaderboard(contest.id, viewerId)).board, event.id, played);
+    // The board also names its event with its status as it stands, which the correction moves.
+    const board = await expectCorrectionMovesNothing(async () => {
+      const { entries, eventCancelled, finalTotalPoints, standsLevel } = (await freshService().getBracketLeaderboard(contest.id, viewerId)).board;
+      return { entries, eventCancelled, finalTotalPoints, standsLevel };
+    }, event.id, played);
 
-    expect([board.gameCount, board.entries.map((entry) => [entry.entryName, entry.position, entry.correctPickCount, entry.champion?.outcome])]).toEqual([3, [
-      ['Entry 1', 1, 3, 'CORRECT'],
-      ['Entry 2', 2, 2, 'BUSTED'],
-    ]]);
+    expect(board.entries.map((entry) => [entry.name, entry.position, entry.standing.kind === 'BRACKET' && entry.standing.champion?.outcome])).toEqual([
+      ['Entry 1', 1, 'CORRECT'],
+      ['Entry 2', 2, 'BUSTED'],
+    ]);
   });
 });
 

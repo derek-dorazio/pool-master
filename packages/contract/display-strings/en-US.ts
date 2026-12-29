@@ -4674,7 +4674,6 @@ export const enUS = {
       headerRules: 'Rules',
       boardChampion: 'Champion',
       boardPts: 'Pts',
-      boardRight: 'Right',
       boardMax: 'Max',
       createLeagueLoading: 'League detail is still loading.',
       createChooseReadyEvent: 'Choose a contest-ready event for the contest.',

@@ -10,7 +10,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
-  BracketLeaderboardEntryDto, ContestEntryStandingDto, PickEmLeaderboardEntryDto, PickEmLeaderboardEntryWeekDto, SurvivorLeaderboardEntryDto, SurvivorLeaderboardEntryWeekDto,
+  ContestEntryStandingDto, ContestEntryStandingSummaryDto, PickEmLeaderboardEntryDto, PickEmLeaderboardEntryWeekDto, SurvivorLeaderboardEntryDto, SurvivorLeaderboardEntryWeekDto,
 } from '@poolmaster/shared/dto';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
 import type { PickEmBoardGameRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
@@ -309,13 +309,13 @@ describe('a bracket', () => {
       ],
     },
   };
-  const boardRow: BracketLeaderboardEntryDto = { ...SECOND, points: 5, maxPossiblePoints: 9, correctPickCount: 3, tiebreakerValue: null, champion: null };
+  const boardRow: ContestEntryStandingSummaryDto = { id: SECOND.entryId, name: SECOND.entryName, squad: { id: SECOND.squadId, name: SECOND.squadName }, ...PLACE, totalText: '5', standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 9, champion: null } };
 
   it('in play, is a slice of the kept board and the picks kept with it', async () => {
     const live: LiveBracket = { bracket: { games: matches, matches, teams, seedOf: EIGHT_SEEDS, withdrawn: new Set<string>(), fedSeats: [], reseedByes: [] }, picksByEntry: new Map() };
     const detail = await open(contestOf(ContestType.BRACKET, [bracketSlot]), { boards: keptBoards({ BRACKET: { board: buildBracketLeaderboard({ entries: [boardRow] }), detail: live } }).boards });
 
-    expect(detail).toMatchObject({ ...PLACE, totalText: '5', standing: { maxPossiblePoints: 9, champion: null }, slotResult: null, picks: { tiebreakerValue: 41 } });
+    expect(detail).toMatchObject({ id: SECOND.entryId, name: SECOND.entryName, squad: { id: SECOND.squadId, name: SECOND.squadName }, ...PLACE, totalText: '5', standing: { maxPossiblePoints: 9, champion: null }, slotResult: null, picks: { tiebreakerValue: 41 } });
     expect(detail.picks.kind === LeaderboardKind.BRACKET && detail.picks.games.map((game) => game.pick)).toEqual(Array.from({ length: 7 }, () => null));
   });
 

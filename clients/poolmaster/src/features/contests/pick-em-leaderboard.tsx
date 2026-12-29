@@ -177,7 +177,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
         hasMine={ownEntryIds.length > 0}
         summaryColumns={[totalColumn<PickEmRow>(TEST_ID, { format: formatPoints, header: displayString('page.contests.lbSeason'), id: 'total', value: (row) => row.totalPoints })]}
         testIdPrefix={TEST_ID}
-        trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.totalPoints} testId="pick-em-leaderboard-my-best" />}
+        trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} testId="pick-em-leaderboard-my-best" total={(entry) => formatPoints(entry.totalPoints)} />}
         weekCell={(entry, week) => <WeekCell entry={entry} week={week} />}
         weekHeading={weekHeading}
         weekId={(week) => week.contestSeasonSlotId}

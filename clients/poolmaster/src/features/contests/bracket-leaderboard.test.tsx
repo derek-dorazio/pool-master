@@ -105,7 +105,7 @@ describe('Bracket contest leaderboard', () => {
     }
   });
 
-  it('ranks a bracket contest\'s entries from the bracket board with place, entry with its bracket icon and (i), champion, points, right picks and most possible, and never reads the roster board', async () => {
+  it('ranks a bracket contest\'s entries from the bracket board with place, entry with its bracket icon and (i), champion, points and most possible, and never reads the roster board', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
     renderLeaderboard();
@@ -119,13 +119,12 @@ describe('Bracket contest leaderboard', () => {
     expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveTextContent('1Duke');
     expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveAttribute('data-mark', 'none');
     expect(within(leader).getByTestId('bracket-leaderboard-points-entry-2')).toHaveTextContent('12');
-    expect(within(leader).getByTestId('bracket-leaderboard-right-entry-2')).toHaveTextContent('5');
     expect(within(leader).getByTestId('bracket-leaderboard-max-entry-2')).toHaveTextContent('20');
-    expect(screen.getAllByRole('columnheader').map((header) => header.textContent.replace(/[^A-Za-z]/g, ''))).toEqual(['Place', 'Entry', 'Champion', 'Pts', 'Right', 'Max']);
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent.replace(/[^A-Za-z]/g, ''))).toEqual(['Place', 'Entry', 'Champion', 'Pts', 'Max']);
 
     const mine = screen.getByTestId('bracket-leaderboard-row-entry-1');
     expect(mine).toHaveTextContent('Yours');
-    expect(screen.getByTestId('bracket-leaderboard-my-best')).toHaveTextContent('Your best: 2 · Derek’s Bracket, 8 pts');
+    expect(screen.getByTestId('bracket-leaderboard-my-best')).toHaveTextContent('Your best: 2 · Derek’s Bracket, 8');
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
   });
 
@@ -182,7 +181,7 @@ describe('Bracket contest leaderboard', () => {
     const board = bracketLeaderboardFixture();
     // The API's answer to My entries (#3173): the viewer's entry-1 alone; its narrowing has its own tests.
     getBracketLeaderboardMock.mockImplementation((options: unknown) => Promise.resolve({
-      data: JSON.stringify(options).includes('"mine"') ? { ...board, entries: board.entries.filter((entry) => entry.entryId === 'entry-1') } : board,
+      data: JSON.stringify(options).includes('"mine"') ? { ...board, entries: board.entries.filter((entry) => entry.id === 'entry-1') } : board,
     }));
     renderLeaderboard('?mine=1&entry=entry-2');
 
@@ -216,9 +215,10 @@ describe('Bracket contest leaderboard', () => {
 
   it('says a cancelled event scores nothing in the shared schedule notice, with no settled note and no winners, once the contest is Final', async () => {
     primeMocks();
+    const board = bracketLeaderboardFixture();
     const contest = bracketContestFixture({ status: 'COMPLETED' });
     getContestMock.mockResolvedValue({ data: { contest: { ...contest, sportEvents: contest.sportEvents.map((event) => ({ ...event, status: 'CANCELLED' as const })) } } });
-    getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture({ eventCancelled: true, gameCount: 0 }) });
+    getBracketLeaderboardMock.mockResolvedValue({ data: { ...board, eventCancelled: true, events: board.events.map((event) => ({ ...event, status: 'CANCELLED' as const })) } });
     renderLeaderboard();
 
     expect(await screen.findByTestId('contest-schedule-notice')).toHaveTextContent('March Madness cancelled: no points.');

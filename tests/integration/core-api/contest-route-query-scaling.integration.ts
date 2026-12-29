@@ -20,7 +20,6 @@ import {
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
 import {
-  BracketLeaderboardResponseSchema,
   ContestConfigTemplateListResponseSchema,
   ContestEntryDetailResponseSchema,
   ContestEntryListResponseSchema,
@@ -48,7 +47,7 @@ import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestReposito
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
-import { expectEntryStanding } from '../../support/expect-entry-standing';
+import { bracketLeaderboardSchema, expectEntryStanding } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
@@ -1310,7 +1309,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/bracket-leaderboard',
       seed: seedBracketContest,
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/bracket-leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, BracketLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, bracketLeaderboardSchema).entries.length,
     });
   });
 
@@ -1320,7 +1319,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/bracket-leaderboard',
       seed: seedBracketContest,
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/bracket-leaderboard?mine=true`, commissioner),
-      rowsShown: (response) => okBody(response, BracketLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, bracketLeaderboardSchema).entries.length,
     });
   });
 
@@ -1396,7 +1395,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
   const KINDS = [
     ['lineup in a live event', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedRosterContest({ entries, events: 1 }), -1],
     ['team lineup in a live knockout week', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedTeamRosterContest({ games: 2, entries }), -1],
-    ['bracket under way', 'bracket-leaderboard', BracketLeaderboardResponseSchema, seedBracketContest, -1],
+    ['bracket under way', 'bracket-leaderboard', bracketLeaderboardSchema, seedBracketContest, -1],
     ["pick'em entry in the week under way", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), -1],
     ["pick'em entry in a settled week", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 0],
     ['survivor entry in the week under way', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), -1],
@@ -1412,7 +1411,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     const { reads, beyond } = await readsBeyondEntry(twenty.statements, twenty.entryId);
     expect(reads).toBeGreaterThan(0);
     expect(beyond.filter((statement) => !statementParams(statement).includes(twenty.slotId))).toEqual([]);
-    const boardRow = expectDefined(twenty.board.entries.find((entry) => entry.entryId === twenty.entryId));
+    const boardRow = expectDefined(twenty.board.entries.find((entry) => ('id' in entry ? entry.id : entry.entryId) === twenty.entryId));
     expect([twenty.detail.id, twenty.detail.position, twenty.detail.tied, twenty.detail.displayPosition]).toEqual([twenty.entryId, boardRow.position, boardRow.tied, boardRow.displayPosition]);
   });
 
@@ -1455,7 +1454,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
   });
 
   it("shows a bracket's picks round by round over the teams really playing, each with how it stands", async () => {
-    const { detail } = await openedOnKeptBoard(await seedBracketContest(2), 'bracket-leaderboard', BracketLeaderboardResponseSchema, -1);
+    const { detail } = await openedOnKeptBoard(await seedBracketContest(2), 'bracket-leaderboard', bracketLeaderboardSchema, -1);
 
     if (detail.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
     expect(detail.slotResult).toBeNull();

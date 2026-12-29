@@ -106,7 +106,7 @@ import {
   PickWindowScope,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode } from '@poolmaster/contract';
-import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntrySummaryDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntrySummaryDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
   toContestEntryDetail,
   toContestEntrySummary,
@@ -115,8 +115,9 @@ import {
   type ContestEntryStandingRow,
   type ContestLeaderboardEntryRow,
   type ContestLeaderboardModel,
+  type ContestLeaderboardEventRow,
 } from '../../mappers/contests.mapper';
-import { toBracketLeaderboardResponse, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
+import { toBracketBoard, type BracketBoard, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
 import { toPickEmLeaderboardResponse, type PickEmBoardGameRow, type PickEmLeaderboardEntryPickRow, type PickEmLeaderboardEntryRow, type PickEmLeaderboardMissedPickRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
 import type { ShownBracketPick } from './bracket-sheet';
@@ -129,10 +130,10 @@ import {
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
-import { contestStatusCheckOf, contestStatusFactsOf, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
+import { boardCheckTimesOf, contestStatusCheckOf, contestStatusFactsOf, type BoardCheckTimes, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
 import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, settledWeekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekStandings } from './pick-em-standings';
-import { narrowedEntries } from './leaderboard-narrowing';
+import { narrowedEntries, rowIdentityOf, type LeaderboardRow } from './leaderboard-narrowing';
 import { boardCurrentWeek, boardCurrentWeekLive, contestWeeksOf } from './contest-weeks';
 import { slotTiebreakerGame, weeklyTeamPicks } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
@@ -318,7 +319,7 @@ export interface ComputedLeaderboard {
 /** A computed board, tagged with the leaderboard it is (#1435): a contest has one kind of board. */
 interface StoredBoards {
   [LeaderboardKind.ROSTER]: ContestLeaderboardResponse;
-  [LeaderboardKind.BRACKET]: BracketLeaderboardResponse;
+  [LeaderboardKind.BRACKET]: BracketBoard;
   [LeaderboardKind.PICK_EM]: PickEmLeaderboardResponse;
   [LeaderboardKind.SURVIVOR]: SurvivorLeaderboardResponse;
 }
@@ -999,7 +1000,7 @@ export class ContestService {
    * takes after its board is found or computed: the kept board stays whole for every reader, and
    * the viewer's team is read only when My entries is asked.
    */
-  private async narrowedRead<Board extends { entries: Array<{ squadId: string; entryName: string; squadName: string }> }>(
+  private async narrowedRead<Board extends { entries: LeaderboardRow[] }>(
     head: ContestRow,
     requesterUserId: string,
     read: LeaderboardRead<Board>,
@@ -1066,7 +1067,7 @@ export class ContestService {
       case LeaderboardKind.BRACKET: {
         // Every pick of a bracket is revealed at once, when it starts; only results change it after.
         const { leaderboard, live } = await this.bracketStandingsOf(contest);
-        return { board: { kind, board: toBracketLeaderboardResponse(leaderboard), detail: live }, validUntil: null };
+        return { board: { kind, board: toBracketBoard(leaderboard), detail: live }, validUntil: null };
       }
       case LeaderboardKind.PICK_EM: {
         const { leaderboard, liveWeeks, validUntil } = await this.pickEmBoardOf(contest);
@@ -1283,7 +1284,7 @@ export class ContestService {
       contestStatus: contest.status,
       // Right for as long as the board is kept: a status move gives its event a new results
       // version, and the board is not sent from the next reveal on (`validUntil`).
-      events: reveals.map(({ event, reveal }) => ({ id: event.id, name: event.name, weekName: event.weekName, startDate: event.startDate, status: event.status, isRevealed: reveal.revealed })),
+      events: reveals.map(({ event, reveal }) => boardEventOf(event, reveal.revealed)),
       sportEventId: shownEvent.id,
       sport: shownEvent.sport,
       participantType: shownEvent.participantType,
@@ -1320,9 +1321,10 @@ export class ContestService {
    * answers from what its settle saved (`loadSettledBracket`), so a later result correction
    * changes nothing on it.
    */
-  async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketLeaderboardResponse>> {
+  async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketBoard> & { times: BoardCheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
-    return this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.BRACKET, DEFAULT_BOARD), narrowing);
+    const read = await this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.BRACKET, DEFAULT_BOARD), narrowing);
+    return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
   }
 
   /**
@@ -1346,14 +1348,15 @@ export class ContestService {
         'CONTEST_LEADERBOARD_PICKS_HIDDEN',
       );
     }
-    const boardOf = (gameCount: number, finalTotalPoints: number | null, entries: BracketLeaderboardEntryRow[], live: LiveBracket | null) => ({
+    const boardOf = (finalTotalPoints: number | null, entries: BracketLeaderboardEntryRow[], standsLevel: boolean, live: LiveBracket | null) => ({
       live,
       leaderboard: {
         contestId,
         contestStatus: contest.status,
-        sportEventId: event.id,
+        // The board is refused until its event's picks are revealed.
+        events: [boardEventOf(event, true)],
+        standsLevel,
         eventCancelled: event.status === SportEventStatus.CANCELLED,
-        gameCount,
         finalTotalPoints,
         entries: entries.sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName)),
       },
@@ -1367,14 +1370,13 @@ export class ContestService {
       squadName: entry.squadName,
       position,
       displayPosition,
-      tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)),
       champion,
     });
     if (contest.status === ContestStatus.COMPLETED) {
       const settled = await loadSettledBracket(this.deps, contest);
-      return boardOf(settled.gameCount, settled.tiebreakerActual, settled.entries.map((standing) => ({
-        ...rowOf(standing), points: standing.points, maxPossiblePoints: standing.points, correctPickCount: standing.correctPickCount,
-      })), null);
+      return boardOf(settled.tiebreakerActual, settled.entries.map((standing) => ({
+        ...rowOf(standing), points: standing.points, maxPossiblePoints: standing.points,
+      })), false, null);
     }
     let standings: BracketStandings<ContestEntryWithSquad>;
     try {
@@ -1385,9 +1387,12 @@ export class ContestService {
       // A contest scored by another definition than knockout round points is one a bracket does not rank.
       throw leaderboardScoringRefusal(contestId, error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason);
     }
-    return boardOf(standings.gameCount, standings.tiebreakerActual, standings.entries.map((standing) => ({
-      ...rowOf(standing), points: standing.score.points, maxPossiblePoints: standing.score.maxPossiblePoints, correctPickCount: standing.score.correctPickCount,
-    })), liveBracketOf(standings));
+    // Level until a pick comes true: a pick on a round worth no points is right too.
+    const standsLevel = contest.status === ContestStatus.ACTIVE && standings.entries.length > 0
+      && standings.entries.every(({ score }) => score.points === 0 && score.correctPickCount === 0);
+    return boardOf(standings.tiebreakerActual, standings.entries.map((standing) => ({
+      ...rowOf(standing), points: standing.score.points, maxPossiblePoints: standing.score.maxPossiblePoints,
+    })), standsLevel, liveBracketOf(standings));
   }
 
   /**
@@ -2551,7 +2556,12 @@ function latestAsOf(scores: readonly ParticipantScore[]): Date | null {
  * `survivorRun` the board, the standings and the reminders share; on every other board none is.
  */
 function liveBoardRowsOf(board: StoredBoards[LeaderboardKind]): LiveBoardRow[] {
-  return board.entries.map((row) => ({ ...row, isOut: 'alive' in row && !row.alive }));
+  return board.entries.map((row: StoredBoards[LeaderboardKind]['entries'][number]) => ({ ...rowIdentityOf(row), position: row.position, tied: row.tied, displayPosition: row.displayPosition, isOut: 'alive' in row && !row.alive }));
+}
+
+/** One of a contest's events as its leaderboard lists it. */
+function boardEventOf({ id, name, weekName, startDate, status }: SportEvent, isRevealed: boolean): ContestLeaderboardEventRow {
+  return { id, name, weekName, startDate, status, isRevealed };
 }
 
 /** What a bracket being played keeps beside its board (#4096): its games, and each entry's standing picks as just scored. */

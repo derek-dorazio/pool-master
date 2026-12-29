@@ -6,6 +6,7 @@ import { ContestStatus } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { BracketLeaderboardResponse, ContestDto, ContestEntryStandingDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
+import { toBoardRow } from '@/features/contests/leaderboard-columns';
 import { shownCurrentContests } from '@/features/contests/current-contests';
 import { formatNumber } from '@/features/shared/ui';
 
@@ -109,7 +110,7 @@ export function buildBracketTopStandings(
   mySquadId: string | null,
   limit = HERO_STANDINGS,
 ): TopStandings {
-  return rankedTopOf(response.entries, (entry) => String(entry.points), mySquadId, limit);
+  return rankedTopOf(response.entries.map(toBoardRow), (entry) => entry.totalText, mySquadId, limit);
 }
 
 /** The top `limit` entries of a pick'em contest's season board (#2616), by points. */
@@ -134,7 +135,7 @@ export function buildSurvivorTopStandings(
 type RankedBoardEntry = Pick<ContestEntryStandingDto, 'entryId' | 'entryName' | 'squadId' | 'displayPosition'>;
 
 /** The top `limit` entries of a board that ranks its entries itself, with the total each shows. */
-function rankedTopOf<Entry extends RankedBoardEntry>(entries: readonly Entry[], totalOf: (entry: Entry) => string, mySquadId: string | null, limit: number): TopStandings {
+function rankedTopOf<Entry extends RankedBoardEntry>(entries: readonly Entry[], totalOf: (entry: Entry) => string | null, mySquadId: string | null, limit: number): TopStandings {
   return topOf(entries.map((entry): StandingRow => ({
     entryId: entry.entryId,
     isMine: mySquadId !== null && entry.squadId === mySquadId,
