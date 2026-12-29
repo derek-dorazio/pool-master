@@ -52,8 +52,8 @@ function providerRowOfLeague(league: WholeSportLeague): ProviderRowRef {
 }
 
 const POSITION_CODES: RosterPositionCode[] = [
-  { providerCode: 'QB', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: QB, isFieldEligible: true },
-  { providerCode: 'K', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: K, isFieldEligible: false },
+  { providerCode: 'QB', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: QB },
+  { providerCode: 'K', meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: K },
   { providerCode: 'NA', meaning: PositionProviderCodeMeaning.STATES_NO_POSITION },
 ];
 
@@ -62,6 +62,10 @@ function build(options: {
   seasons?: SyncableSportLeagueSeason[];
   current?: 'first' | 'none';
   ids?: Partial<RosterIds>;
+  /** What the known players' rows call them, by participant id. */
+  names?: Readonly<Record<string, string>>;
+  /** The Season team of each team participant the Season lists; the Chiefs' alone by default. */
+  seasonTeams?: ReadonlyMap<string, string>;
   listSeasonRoster?: jest.Mock;
   heldForMapping?: string[];
   years?: typeof OPEN_CHAMPIONSHIP_YEARS;
@@ -71,22 +75,21 @@ function build(options: {
     id: randomUUID(),
     name: 'NFL',
     currentSeasonId: options.current === 'none' ? null : seasons[0].id,
-    syncProviders: syncedBy(buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' })),
+    syncProviders: syncedBy(buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl', providerRowId: 'provider-row' })),
   });
   const writes: RosterWrite[] = [];
   const rosters: SportLeagueRosterRepository = {
-    findPositionCodes: jest.fn(async () => POSITION_CODES),
-    findPlayersOfTeams: jest.fn(async () => { throw new Error('The roster sync reads no event\'s players.'); }),
+    findFieldPlayersOfSeasonTeams: jest.fn(async () => { throw new Error('The roster sync reads no event\'s players.'); }),
     findRosterIds: jest.fn(async () => ({
-      providerId: 'provider-row',
       participantIdByTeamExternalId: new Map([['17', 'participant-kc']]),
-      seasonTeamIdByExternalId: new Map([['17', KC]]),
-      playerByExternalId: new Map(),
+      playerIdByExternalId: new Map(),
       rowByPlayerId: new Map(),
       ...options.ids,
     })),
     applyRoster: jest.fn(async (write: RosterWrite) => { writes.push(write); }),
   };
+  const findSeasonTeamIdsOf = jest.fn(async (_sportLeagueSeasonId: string, participantIds: readonly string[]) => new Map([...(options.seasonTeams ?? new Map([['participant-kc', KC]]))].filter(([participantId]) => participantIds.includes(participantId))));
+  const findOurKeysProviderIds = jest.fn(async () => ['our-keys-provider']);
   const listSeasonRoster = options.listSeasonRoster ?? jest.fn(async () => options.roster ?? []);
   const findings = {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
@@ -103,14 +106,14 @@ function build(options: {
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
     years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
-    sportLeagues: { findSyncProvidersOf: jest.fn(async () => league) },
+    sportLeagues: { findSyncProvidersOf: jest.fn(async () => league), findOurKeysProviderIds },
     seasons: { findSeasonForSync: jest.fn(async (at: { sportLeagueSeasonId: string }) => seasons.find((each) => each.id === at.sportLeagueSeasonId) ?? null) },
     rosterSource: { listSeasonRoster },
     rosters,
+    seasonTeams: { findSeasonTeamIdsOf },
+    positionCodes: { findPositionCodes: jest.fn(async () => POSITION_CODES) },
     // The players the roster already holds, as their rows hold them; no root admin's override stands on any.
-    participants: { findByIds: jest.fn(async (participantIds: readonly string[]) => [...(options.ids?.playerByExternalId ?? new Map<string, { participantId: string; name: string }>()).values()]
-      .filter((known) => participantIds.includes(known.participantId))
-      .map((known) => buildParticipant({ id: known.participantId, name: known.name }))) },
+    participants: { findByIds: jest.fn(async (participantIds: readonly string[]) => participantIds.map((id) => buildParticipant({ id, name: options.names?.[id] ?? id }))) },
     adminOverrides: { standingOverridesToWrite: jest.fn(async () => []) },
     findings,
     runMarks: new FetchingJobRunMarks(runLedger, passThroughUnitOfWork),
@@ -119,7 +122,7 @@ function build(options: {
     now: () => NOW,
   });
   const run = (context: { jobId?: string; attempt?: number } = {}) => fetchThenWrite(sync.fetch({ sportLeagueId: league.id }, { jobId: context.jobId ?? randomUUID(), attempt: context.attempt ?? 1, trigger: JobTrigger.SCHEDULE })) as Promise<BackgroundJobOutcome>;
-  return { run, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collectAll };
+  return { run, findOurKeysProviderIds, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collectAll };
 }
 
 describe('LeagueRosterSync', () => {
@@ -181,6 +184,7 @@ describe('LeagueRosterSync', () => {
     expect(write.movedRows).toEqual([]);
     expect(write.seenPlayerIds).toEqual([write.newPlayers[0].participantId]);
     expect(write.seenAt).toEqual(NOW);
+    expect([write.providerId, write.ourKeysProviderIds]).toEqual(['provider-row', ['our-keys-provider']]);
     expect(collectAll).toHaveBeenCalledWith([expect.objectContaining({ externalIds: ['33'], provider: providerRowOfLeague(league) })]);
     expect(outcome).toMatchObject({ changedCount: 2, result: { listed: 1, rostered: 1, written: { total: 2, created: 2 } } });
     const participantId = write.newPlayers[0].participantId;
@@ -206,7 +210,8 @@ describe('LeagueRosterSync', () => {
   it('makes no participant for a new player a provider switch\'s re-map left for a root admin to map, a NOT_MATCHED change row, while a known one held the same way is still rostered', async () => {
     const { run, writes, findings, league, syncRuns } = build({
       roster: [player('33'), player('34'), player('12')],
-      ids: { playerByExternalId: new Map([['12', { participantId: 'known-12', name: 'Player 12' }]]) },
+      ids: { playerIdByExternalId: new Map([['12', 'known-12']]) },
+      names: { 'known-12': 'Player 12' },
       heldForMapping: ['33', '12'],
     });
 
@@ -422,13 +427,11 @@ describe('LeagueRosterSync', () => {
   });
 
   it('keeps a known player\'s row as it is when the team and position have not changed, renames them when the feed does, and moves them on a trade', async () => {
-    const same = { participantId: 'p-same', name: 'Player 41' };
-    const renamed = { participantId: 'p-renamed', name: 'Old Name' };
-    const traded = { participantId: 'p-traded', name: 'Player 43' };
-    const { run, writes } = build({
+    const { run, writes, findOurKeysProviderIds } = build({
       roster: [player('41'), player('42', { name: 'New Name' }), player('43')],
+      names: { 'p-same': 'Player 41', 'p-renamed': 'Old Name', 'p-traded': 'Player 43' },
       ids: {
-        playerByExternalId: new Map([['41', same], ['42', renamed], ['43', traded]]),
+        playerIdByExternalId: new Map([['41', 'p-same'], ['42', 'p-renamed'], ['43', 'p-traded']]),
         rowByPlayerId: new Map([
           ['p-same', { seasonTeamId: KC, sportLeaguePositionId: QB }],
           ['p-renamed', { seasonTeamId: KC, sportLeaguePositionId: QB }],
@@ -444,6 +447,8 @@ describe('LeagueRosterSync', () => {
     expect(writes[0].newRows).toEqual([]);
     expect(writes[0].movedRows).toEqual([{ participantId: 'p-traded', seasonTeamId: KC, sportLeaguePositionId: QB }]);
     expect(writes[0].seenPlayerIds).toEqual(['p-same', 'p-renamed', 'p-traded']);
+    // Only a new player needs an id at the providers naming our keys, so none is asked for.
+    expect(findOurKeysProviderIds).not.toHaveBeenCalled();
   });
 
   it('records a completed ROSTER run with what it wrote', async () => {

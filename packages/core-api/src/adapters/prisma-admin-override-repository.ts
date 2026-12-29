@@ -393,6 +393,12 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     }
     return kept;
   }
+
+  async deleteOfParticipant(participantId: string): Promise<void> {
+    await this.prisma.adminOverride.deleteMany({ where: { participantId } });
+    // Its box score stats' overrides (#3284): their key refuses the cascade to its stat rows.
+    await this.prisma.adminOverride.deleteMany({ where: { playerStat: { player: { id: participantId } } } });
+  }
 }
 
 /**

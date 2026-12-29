@@ -374,7 +374,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const entryReceipts = createEntryReceipts(adapters, { email, appBaseUrl, logger: app.log });
   // The one prediction service (#716): the pick routes, the preview and the void job's handler.
-  const predictionService = buildPredictionService(adapters, owners, {
+  const predictionService = buildPredictionService(ports, owners, {
     now,
     receipts: entryReceipts,
     domainEvents,
@@ -523,7 +523,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // Admin saves, and the clear job of a change an event page shows (#3884), clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
+  const sportEventServices = createSportEventServices(ports, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(ports, input, domainEvents), eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork, lockTimes);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   const ingestionPersistence = new IngestionPersistence(ports, domainEvents, now, app.log, syncFindings);
   const eventDetailWrite = new EventDetailWrite({ unitOfWork: jobUnitOfWork, scopeLocks: ports.scopeLocks, years: ports.championshipYears, persistence: ingestionPersistence, providerGames: sportEventServices.providerGames });
@@ -539,7 +539,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
   // The one squares service (#1760): the board routes and the automatic draw.
-  const squaresService = buildSquaresService(adapters, {
+  const squaresService = buildSquaresService(ports, {
     now,
     receipts: entryReceipts,
     logger: app.log,
@@ -558,7 +558,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
   // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
   const pickWrites = buildContestEntryPickService(adapters, app.log);
-  const selectionService = buildSelectionService(adapters, {
+  const selectionService = buildSelectionService(ports, {
     now,
     pickWrites,
     tiers,
@@ -871,7 +871,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       pollSizes: leaguePollSizes,
       polls: owners.events.weekPolls,
       schedule: seasonSchedule,
-      mappings: adapters.participantProviderMappings,
+      mappings: owners.participants.participantProviderMappings,
       writer: owners.events.weekPollWriter,
       overrides: ports.adminOverrides,
       findings: syncFindings,
@@ -890,8 +890,10 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
     rosterSource: seasonSchedule,
-    rosters: adapters.sportLeagueRosters,
-    participants: adapters.participants,
+    rosters: owners.participants.sportLeagueRosters,
+    seasonTeams: adapters.bracketSeats,
+    positionCodes: owners.ingestion.providerDefinitionMappings,
+    participants: owners.participants.participants,
     adminOverrides: ports.adminOverrides,
     findings: syncFindings,
     runMarks: fetchingJobRunMarks,
@@ -1002,6 +1004,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     scopeLocks: adapters.scopeLocks,
     now: now,
     remap: adapters.providerRemap,
+    participants: owners.participants.participants,
     sportLeagues: adapters.sportLeagues,
     schedule: seasonSchedule,
     findings: syncFindings,
@@ -1191,7 +1194,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
-    unplacedGames: buildUnplacedGamesRead(adapters, { registry, providerGames: sportEventServices.providerGames }),
+    unplacedGames: buildUnplacedGamesRead(ports, { registry, providerGames: sportEventServices.providerGames }),
     lockTimes,
     seasonSlotWindowService: buildSeasonSlotWindowService(ports, {
       domainEvents,
@@ -1254,7 +1257,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
       overrides: ports.adminOverrides,
       places: ports.adminOverridePlaces,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: adapters.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, fieldGames: adapters.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: adapters.contests, now, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: adapters.sportLeagues, valuations: adapters.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: adapters.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScores: adapters.gamePlayerStats, boxScoreStats: sportEventServices.boxScoreStatEntries })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

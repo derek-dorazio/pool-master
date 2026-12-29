@@ -6,10 +6,14 @@ import { participantNamesChangedOf } from './participant-names-changed';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  AdminOverrideRepository,
+  ProviderSettingsRepository,
+  SportEventParticipantRepository,
   SportLeagueParticipantRepository,
   SportLeagueParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
 import type {
+  NamedParticipantProviderMapping,
   SportLeagueParticipant,
   SportLeagueParticipantProviderMapping,
 } from '@poolmaster/shared/domain';
@@ -31,18 +35,26 @@ export interface UpdateParticipantInput {
 
 // --- Service ---
 
+export interface ParticipantServiceDeps {
+  participants: Pick<SportLeagueParticipantRepository, 'findById' | 'edit' | 'lockForDelete' | 'delete'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByParticipant' | 'findByProviderAndSportLeague' | 'bind'>;
+  /** The providers a mapping names. */
+  providers: Pick<ProviderSettingsRepository, 'findById' | 'findNames'>;
+  /** Whether an event's field holds a participant about to be deleted. */
+  fields: Pick<SportEventParticipantRepository, 'countByParticipant'>;
+  /** The overrides that go with a deleted participant. */
+  adminOverrides: Pick<AdminOverrideRepository, 'deleteOfParticipant'>;
+  /** What follows a mapping (#2069): the mapped feed id's unmapped participant finding resolves. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
+  now: Clock;
+  /** A root admin's correction of a participant's name, nationality or status (#3285): an override of the fed value, never a write over it. */
+  factEntries: Pick<ParticipantFactEntries, 'enter'>;
+  logger?: FastifyBaseLogger;
+}
+
 /** Owns participants: their reads, edits and catalog search. */
 export class ParticipantService {
-  constructor(
-    private readonly participantRepo: SportLeagueParticipantRepository,
-    private readonly providerMappingRepo: SportLeagueParticipantProviderMappingRepository,
-    /** What follows a mapping (#2069): the mapped feed id's unmapped participant finding resolves. */
-    private readonly domainEvents: Pick<DomainEvents, 'collect'>,
-    private readonly now: Clock,
-    /** A root admin's correction of a participant's name, nationality or status (#3285): an override of the fed value, never a write over it. */
-    private readonly factEntries: Pick<ParticipantFactEntries, 'enter'>,
-    private readonly logger?: FastifyBaseLogger,
-  ) {}
+  constructor(private readonly deps: ParticipantServiceDeps) {}
 
   /**
    * The participant an id names: what the participant read answers any signed-in user with, and
@@ -50,7 +62,7 @@ export class ParticipantService {
    * there is none.
    */
   async findById(id: string): Promise<SportLeagueParticipant | null> {
-    return this.participantRepo.findById(id);
+    return this.deps.participants.findById(id);
   }
 
   /**
@@ -59,7 +71,7 @@ export class ParticipantService {
    * (`ParticipantFactEntries.enter`, with its refusals), each an `AdminOverride` with the admin's note.
    */
   async update(id: string, input: UpdateParticipantInput, admin: ParticipantFactAdmin): Promise<SportLeagueParticipant> {
-    this.logger?.debug(
+    this.deps.logger?.debug(
       {
         action: 'participants.update.start',
         data: {
@@ -70,9 +82,9 @@ export class ParticipantService {
       'Updating participant',
     );
 
-    const existing = await this.participantRepo.findById(id);
+    const existing = await this.deps.participants.findById(id);
     if (!existing) {
-      this.logger?.warn(
+      this.deps.logger?.warn(
         {
           action: 'participants.update.not_found',
           data: {
@@ -86,13 +98,13 @@ export class ParticipantService {
 
     try {
       const { shortName, ranking, ...facts } = input;
-      await this.factEntries.enter(id, facts, admin, { sendsOtherFields: shortName !== undefined || ranking !== undefined });
+      await this.deps.factEntries.enter(id, facts, admin, { sendsOtherFields: shortName !== undefined || ranking !== undefined });
       // A new short name moves the boards that show it (#3910); a ranking moves none.
       const namesChanged = participantNamesChangedOf([{ participantId: id, values: { ...(shortName !== undefined && shortName !== (existing.shortName ?? null) && { shortName }) } }]);
-      const followUps = namesChanged === null ? null : await this.domainEvents.collect(namesChanged);
-      const participant = await this.participantRepo.edit(id, { ...(shortName !== undefined && { shortName }), ...(ranking !== undefined && { ranking }) }, followUps?.jobs ?? []);
+      const followUps = namesChanged === null ? null : await this.deps.domainEvents.collect(namesChanged);
+      const participant = await this.deps.participants.edit(id, { ...(shortName !== undefined && { shortName }), ...(ranking !== undefined && { ranking }) }, followUps?.jobs ?? []);
       followUps?.queued();
-      this.logger?.info(
+      this.deps.logger?.info(
         {
           action: 'participants.update.success',
           data: {
@@ -104,7 +116,7 @@ export class ParticipantService {
       );
       return participant;
     } catch (error) {
-      this.logger?.error(
+      this.deps.logger?.error(
         {
           action: 'participants.update.failed',
           err: error,
@@ -120,22 +132,27 @@ export class ParticipantService {
   }
 
   /**
-   * Deletes a participant no event field holds (#1400), with its provider identities. 404 PARTICIPANT_NOT_FOUND; 409 PARTICIPANT_IN_USE while any event's field,
+   * Deletes a participant no event field holds (#1400), with its provider identities and the
+   * overrides of its own facts and box score stats, in the route's unit of work. Its row is locked
+   * first, so no field can add it between the count and the delete. 404 PARTICIPANT_NOT_FOUND; 409 PARTICIPANT_IN_USE while any event's field,
    * in any year, has them: the field row is what scores and picks hang from.
    */
   async delete(id: string): Promise<void> {
-    const fieldEntries = await this.participantRepo.deleteUnlessOnAField(id);
-    if (fieldEntries === null) {
+    if (!(await this.deps.participants.lockForDelete(id))) {
       throw new ParticipantNotFoundError(id);
     }
+    const fieldEntries = await this.deps.fields.countByParticipant(id);
     if (fieldEntries > 0) {
-      this.logger?.warn(
+      this.deps.logger?.warn(
         { action: 'participants.delete.inUse', data: { participantId: id, fieldEntries } },
         'Refused to delete a participant who is on an event field',
       );
       throw new ParticipantInUseError(id, fieldEntries);
     }
-    this.logger?.info({ action: 'participants.delete.success', data: { participantId: id } }, 'Deleted participant');
+    // The overrides first, as a named step (#3285): their keys refuse the delete otherwise.
+    await this.deps.adminOverrides.deleteOfParticipant(id);
+    await this.deps.participants.delete(id);
+    this.deps.logger?.info({ action: 'participants.delete.success', data: { participantId: id } }, 'Deleted participant');
   }
 
   // --- Provider Mappings ---
@@ -145,8 +162,10 @@ export class ParticipantService {
    * matched by.
    * Don't use for: every identity in a sport league. Use `listSportLeagueProviderMappings`.
    */
-  async getProviderMappings(participantId: string): Promise<SportLeagueParticipantProviderMapping[]> {
-    return this.providerMappingRepo.findByParticipant(participantId);
+  async getProviderMappings(participantId: string): Promise<NamedParticipantProviderMapping[]> {
+    const mappings = await this.deps.mappings.findByParticipant(participantId);
+    const names = await this.deps.providers.findNames(mappings.map((mapping) => mapping.providerId));
+    return mappings.map((mapping) => namedMapping(mapping, names.get(mapping.providerId)));
   }
 
   /**
@@ -155,13 +174,14 @@ export class ParticipantService {
    * so it never makes a second one beside the sync's.
    * Don't use for: one participant's identities. Use `getProviderMappings`.
    */
-  async listSportLeagueProviderMappings(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]> {
-    const mappings = await this.providerMappingRepo.findByProviderAndSportLeague(providerId, sportLeagueId);
-    this.logger?.info(
+  async listSportLeagueProviderMappings(providerId: string, sportLeagueId: string): Promise<NamedParticipantProviderMapping[]> {
+    const mappings = await this.deps.mappings.findByProviderAndSportLeague(providerId, sportLeagueId);
+    const names = await this.deps.providers.findNames(mappings.length === 0 ? [] : [providerId]);
+    this.deps.logger?.info(
       { action: 'participants.service.listSportLeagueProviderMappings.success', data: { providerId, sportLeagueId, count: mappings.length } },
       'Listed a provider\'s participant identities in a sport league',
     );
-    return mappings;
+    return mappings.map((mapping) => namedMapping(mapping, names.get(mapping.providerId)));
   }
 
   /**
@@ -174,44 +194,50 @@ export class ParticipantService {
     participantId: string,
     providerId: string,
     externalId: string,
-  ): Promise<SportLeagueParticipantProviderMapping> {
-    const participant = await this.participantRepo.findById(participantId);
+  ): Promise<NamedParticipantProviderMapping> {
+    const participant = await this.deps.participants.findById(participantId);
     if (!participant) {
       throw new ParticipantNotFoundError(participantId);
     }
-    const provider = await this.providerMappingRepo.findProvider(providerId);
+    const provider = await this.deps.providers.findById(providerId);
     if (provider === null) throw this.providerNotFound(participantId, providerId);
-    const followUps = await this.domainEvents.collect({
+    const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
       sportLeagueId: participant.sportLeagueId,
-      provider,
+      provider: { id: provider.id, code: provider.code },
       externalIds: [externalId],
     });
-    const mapping = await this.providerMappingRepo.bind({
+    const mapping = await this.deps.mappings.bind({
       participantId,
       sportLeagueId: participant.sportLeagueId,
       participantType: participant.participantType,
       providerId,
       externalId,
-      mappedAt: this.now(),
+      mappedAt: this.deps.now(),
     }, followUps.jobs);
     // The row was read above; one removed since is refused the same way.
     if (!mapping) throw this.providerNotFound(participantId, providerId);
     followUps.queued();
-    this.logger?.info(
+    this.deps.logger?.info(
       { action: 'participants.service.bindProviderMapping.success', data: { participantId, providerId, externalId } },
       'Bound provider identity to participant',
     );
-    return mapping;
+    return namedMapping(mapping, provider.name);
   }
 
   private providerNotFound(participantId: string, providerId: string): ProviderNotFoundError {
-    this.logger?.warn(
+    this.deps.logger?.warn(
       { action: 'participants.service.bindProviderMapping.providerNotFound', data: { participantId, providerId } },
       'Refused to bind a provider identity of an unknown provider',
     );
     return new ProviderNotFoundError(providerId);
   }
+}
+
+/** A mapping with its provider's name. Its foreign key holds the Provider row, so a name missing is a broken read. */
+function namedMapping(mapping: SportLeagueParticipantProviderMapping, providerName: string | undefined): NamedParticipantProviderMapping {
+  if (providerName === undefined) throw new Error(`Provider ${mapping.providerId} of participant mapping ${mapping.id} has no row.`);
+  return { ...mapping, providerName };
 }
 
 export class ParticipantNotFoundError extends Error {

@@ -35,6 +35,9 @@ import type {
   ProviderSyncRunRepository,
   ScopeLocks,
   Owner,
+  SportLeagueParticipantProviderMappingRepository,
+  SportLeagueParticipantRepository,
+  SportLeagueRosterRepository,
   WeekPollReader,
   WeekPollWriter,
 } from '@poolmaster/shared/db';
@@ -69,6 +72,9 @@ import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-se
 import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepositoryDeps } from '../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
+import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
+import { PrismaSportLeagueParticipantRepository, type ParticipantWriterDeps } from '../adapters/prisma-sport-league-participant-repository';
+import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
@@ -173,6 +179,19 @@ function buildAdminOverridesOwner(client: ClientFor<'adminOverrides'>, scopeLock
   return { adminOverrides, syncEffects };
 }
 
+/**
+ * The participants owner: a sport league's competitors, each provider's id for them, and each
+ * Season's rosters. A team's row in a Season is the sport catalog's, a place on an event's field
+ * the events', and a provider's name and codes the provider data's: each is asked of its owner by
+ * id, and the services join the answers.
+ */
+function buildParticipantsOwner(client: ClientFor<'participants'>, deps: ParticipantWriterDeps) {
+  const participants: SportLeagueParticipantRepository = new PrismaSportLeagueParticipantRepository(client, deps);
+  const participantProviderMappings: SportLeagueParticipantProviderMappingRepository = new PrismaSportLeagueParticipantProviderMappingRepository(client, deps.jobQueue);
+  const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(client, deps);
+  return { participants, participantProviderMappings, sportLeagueRosters };
+}
+
 /** What the platform owner is handed besides its client. */
 export interface PlatformOwnerDeps {
   /** The lock a save of the settings takes on their row. */
@@ -258,6 +277,7 @@ export function buildOwners(fullClient: AppDatabase) {
   const adminOverrides = buildAdminOverridesOwner(clientFor<'adminOverrides'>(repositoryClient), new PrismaScopeLocks(locks));
   const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), { overrideSyncEffects: adminOverrides.syncEffects });
+  const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
   const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient));
@@ -267,7 +287,7 @@ export function buildOwners(fullClient: AppDatabase) {
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
-  return { adminOverrides, events, championship, cups, contests, sportCatalog, profiles, eventPages, email, platform, jobQueue, ingestion };
+  return { adminOverrides, events, participants, championship, cups, contests, sportCatalog, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
 /**

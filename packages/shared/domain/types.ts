@@ -264,11 +264,14 @@ export interface SportLeagueParticipantProviderMapping extends DomainEntity {
   participantType: ParticipantType;
   /** The Provider row's id. */
   providerId: string;
-  /** That Provider's name, read with the mapping. */
-  providerName: string;
   /** The provider's own id for the participant, never prefixed. */
   externalId: string;
   mappedAt: Date;
+}
+
+/** A participant's id at a provider with that provider's name, as a root admin reads it. */
+export interface NamedParticipantProviderMapping extends SportLeagueParticipantProviderMapping {
+  providerName: string;
 }
 
 // --- Contest ---
