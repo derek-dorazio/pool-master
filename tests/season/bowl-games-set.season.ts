@@ -7,7 +7,7 @@
  * sweepstakes whose dealt team's bowl win scores 1 (#2225), the bowls being a slate of one-off
  * games. The league's reference rows (its BOWLS slot and the bowls' setups) are the migrations' own.
  */
-import { getContest, getEvent, getEventBracket, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, listEventSquaresGames, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventSchedule, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, listEventSquaresGames, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
@@ -86,7 +86,7 @@ test('releases the bowls event though its unseeded field fills none of the leagu
   await playCommittedSet(a, committed);
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the bowls')).event.status).toBe('COMPLETED');
-  const matches = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bowls\' games')).matches;
+  const matches = (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bowls\' games')).matches;
   const winners = new Set(matches.flatMap((match) => match.sides.filter((side) => side.outcome === 'WON').map((side) => side.sportEventParticipantId)));
   expect(matches.filter((match) => match.sides.some((side) => side.sideNumber === 1 && side.outcome === 'WON'))).toHaveLength(BOWLS_WON_BY_SIDE_ONE);
 

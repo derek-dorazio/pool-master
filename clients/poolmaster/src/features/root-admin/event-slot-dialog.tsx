@@ -37,7 +37,7 @@ import {
   fieldWriteKeys,
   useEventSlotStatusMovesQuery,
   useSeasonSlotBracketSeatsQuery,
-  useSportEventBracketQuery,
+  useSportEventScheduleQuery,
   useSportEventBracketTeamsQuery,
   useSportEventSlotTiebreakersQuery,
 } from './use-sport-event';
@@ -61,7 +61,7 @@ type TiebreakerValues = z.infer<typeof tiebreakerSchema>;
 export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; onClose: () => void; slot: SportLeagueSeasonSlotDto }) {
   const preferences = useDisplayPreferences();
   const tiebreakers = useSportEventSlotTiebreakersQuery(eventId);
-  const bracket = useSportEventBracketQuery(eventId);
+  const bracket = useSportEventScheduleQuery(eventId);
   const teams = useSportEventBracketTeamsQuery(eventId);
   const seats = useSeasonSlotBracketSeatsQuery(slot.id);
   const [seatsOpen, setSeatsOpen] = useState(false);

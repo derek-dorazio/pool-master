@@ -1631,6 +1631,7 @@ describe('ContestService', () => {
           ]),
         }),
         eventField: fieldReads(leaderboardField, leaderboardPlayers),
+        tiers: tierReads({ countTiersOfSet: async (_sportEventId, { setKind }) => (setKind === TierSetKind.PLAYER ? 2 : 5) }),
         compositeTotals: { findCompositeTotals },
       });
 
@@ -2541,6 +2542,27 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     expect(countTiersOfSet).toHaveBeenCalledWith('event-1', expect.objectContaining({ setKind: TierSetKind.FIELD }));
   });
 
+  it('says how many picks a full entry holds while the event is played from the set its contest picks from, not from the tiers the event\'s own set places its field in (#4176)', async () => {
+    const countTiersOfSet = mockFn<ContestServiceDeps['tiers']['countTiersOfSet']>(async () => 3);
+    const inTier = (id: string, sportEventSlotTierId: string) => ({ ...buildGolfFieldView({ id, participantName: id, eventScoreToPar: -4, eventStrokes: 140, status: 'ACTIVE' }), valuation: { sportEventSlotTierId } });
+    const liveBoard = (rules: NonNullable<ContestConfiguration['rules']>) => buildService({
+      contests: contestRepoFor({ status: ContestStatus.ACTIVE, contestType: rules.contestType, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status: SeasonSlotStatus.IN_PROGRESS }] }),
+      memberships: member(),
+      configurations: configuration({ rules }),
+      entries: createMockEntryRepo({ findByContestWithSquad: jest.fn().mockResolvedValue([{ ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1' }]) }),
+      eventField: fieldReads(jest.fn().mockResolvedValue([inTier('sep-1', 'event-tier-1'), inTier('sep-2', 'event-tier-2')])),
+      tiers: tierReads({ countTiersOfSet }),
+    }).getLeaderboard('contest-1', 'user-1');
+
+    const { board } = await liveBoard({ contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 });
+
+    expect(board.countingRule.pickCount).toBe(6);
+    expect(countTiersOfSet).toHaveBeenCalledTimes(1);
+    // A budget entry's size is its rules' own: no tier is counted for it.
+    expect((await liveBoard({ contestType: ContestType.BUDGET_PICK, rosterSize: 5, countedScores: 4 })).board.countingRule.pickCount).toBe(5);
+    expect(countTiersOfSet).toHaveBeenCalledTimes(1);
+  });
+
   describe('a contest of several events', () => {
     const event = (id: string, status: SportEventStatus, startDate: string) => ({ ...STARTED_EVENT, id, status, startDate: new Date(startDate) });
     const SETTLED = event('event-1', SportEventStatus.COMPLETED, '2026-01-01T12:00:00.000Z');
@@ -2912,11 +2934,11 @@ describe('ContestService boards read for emails and my entries', () => {
     it('gives no place in a live contest whose picks are not revealed yet', async () => {
       const notStarted = { ...STARTED_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date('2099-06-01T12:00:00.000Z') } as SportEvent;
       const service = buildService({
-        contests: createMockContestRepo({ findRowsByIds: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockResolvedValue([notStarted]) }),
       });
 
-      expect(await service.livePositionsOfMany(['contest-1'])).toEqual(new Map([['contest-1', []]]));
+      expect(await service.livePositionsOfMany([activeContest()])).toEqual(new Map([['contest-1', []]]));
     });
 
     /** A configuration whose scoring scores no participant, so its board is refused (CONTEST_LEADERBOARD_SCORING_MISMATCH). */
@@ -2926,7 +2948,7 @@ describe('ContestService boards read for emails and my entries', () => {
       const logger = fakeLogger();
       const live = activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] });
       const service = buildService({
-        contests: createMockContestRepo({ findRowsByIds: jest.fn().mockResolvedValue([live]), findWithSportById: jest.fn().mockResolvedValue(live) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(live) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockResolvedValue([STARTED_EVENT]) }),
         configurations: createMockContestConfigurationRepo({
           findForEditByContest: jest.fn().mockResolvedValue(UNRANKABLE_CONFIGURATION),
@@ -2934,17 +2956,17 @@ describe('ContestService boards read for emails and my entries', () => {
         logger,
       });
 
-      expect(await service.livePositionsOfMany(['contest-1'])).toEqual(new Map([['contest-1', []]]));
+      expect(await service.livePositionsOfMany([activeContest()])).toEqual(new Map([['contest-1', []]]));
       expect(logger.warn).toHaveBeenCalledWith({ contestId: 'contest-1', code: 'CONTEST_LEADERBOARD_SCORING_MISMATCH' }, expect.any(String));
     });
 
     it('fails the read when a live contest\'s board fails for a reason that is not the contest\'s', async () => {
       const service = buildService({
-        contests: createMockContestRepo({ findRowsByIds: jest.fn().mockResolvedValue([activeContest()]), findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(activeContest()) }),
         sportEvents: fakeSportEventRepo({ findContestEvents: jest.fn().mockRejectedValue(new Error('connection reset')) }),
       });
 
-      await expect(service.livePositionsOfMany(['contest-1'])).rejects.toThrow('connection reset');
+      await expect(service.livePositionsOfMany([activeContest()])).rejects.toThrow('connection reset');
     });
   });
 

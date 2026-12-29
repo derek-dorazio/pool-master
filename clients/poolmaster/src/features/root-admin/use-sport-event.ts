@@ -1,6 +1,8 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   getEventOverviewQueryKey,
+  getEventScheduleOptions,
+  getGameResultOptions,
   getSeasonSlotBracketSeatsOptions,
   getSeasonSlotGamesOptions,
   listEventBracketTeamsOptions,
@@ -14,7 +16,9 @@ import {
   listEventSlotTiebreakersOptions,
   listEventSlotTiebreakersQueryKey,
   previewEventSlotPricesQueryKey,
+  type GameResultResponse,
   type GetSeasonSlotBracketSeatsResponse,
+  type SportEventScheduleResponse,
   type GetSeasonSlotGamesResponse,
   type ListEventBracketTeamsResponse,
   type ListEventPlayerFieldResponse,
@@ -23,7 +27,7 @@ import {
 } from '@/lib/api';
 import { readsOf, readWhenKnown } from '@/lib/api-reads';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
-import { sharedEventReads, eventFieldQueryOptions, eventGamesQueryOptions } from '@/features/contests/use-event-games';
+import { sharedEventReads, eventFieldQueryOptions } from '@/features/contests/use-event-games';
 import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
 import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/slot-set-query-options';
 import { syncFindingReads } from './sync-finding-reads';
@@ -191,9 +195,20 @@ export function useSeasonSlotBracketSeatsQuery(seasonSlotId: string) {
   });
 }
 
-/** A bracket event's matches in match-number order (#698); empty until its bracket is loaded. */
-export function useSportEventBracketQuery(eventId: string) {
-  // The one read of an event's games, which the contest pages share (#3136); an event write's
-  // shared reads cover it.
-  return useQuery(eventGamesQueryOptions(eventId));
+/** An event's matches as they are scheduled, with who won each and no score (#698); empty until its bracket is loaded. */
+export function useSportEventScheduleQuery(eventId: string) {
+  return useQuery({
+    ...readWhenKnown(getEventScheduleOptions, eventId === '' ? null : { path: { eventId } }),
+    select: (answer: SportEventScheduleResponse) => answer.matches,
+    retry: false,
+  });
+}
+
+/** One game's score, shoot-out and period scores (#4177), read when its match is opened; an event's games come from `useSportEventScheduleQuery`. */
+export function useGameResultQuery(eventId: string, gameId: string) {
+  return useQuery({
+    ...getGameResultOptions({ path: { eventId, gameId } }),
+    select: (answer: GameResultResponse) => answer.result,
+    retry: false,
+  });
 }

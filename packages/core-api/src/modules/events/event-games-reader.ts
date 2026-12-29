@@ -16,7 +16,7 @@
  */
 
 import type { EventGames, EventMatchStructures, GameLock, GameProviderId, GameTimes, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { gamePickVoidReasonOf, inSquaresChoiceOrder, knockedOutBefore, type PredictionVoidReason, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, type SquaresGameChoice, type MatchPlace, type NamedScheduledGame, type SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { atMostOne, gamePickVoidReasonOf, inSquaresChoiceOrder, knockedOutBefore, type PredictionVoidReason, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, type SquaresGameChoice, type MatchPlace, type NamedScheduledGame, type SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
 
 /** How many games an event has. */
@@ -133,8 +133,9 @@ export interface EventGamesReads {
    * Every match of these events with its Games as they are scheduled (kickoff, lock, status,
    * moved-to, and where each side plays), each event's in round and match-number order. One
    * statement however many events. Called by the feed's placement of an event's games, which reads
-   * every matchup and every Game's kickoff, and by the prediction service for the two pick screens
-   * that list every game of an event: a bracket's and a setup's preview.
+   * every matchup and every Game's kickoff, by the prediction service for the two pick screens
+   * that list every game of an event (a bracket's and a setup's preview), and by the event's games
+   * route (`getEventSchedule`).
    *
    * Don't use for: a rule that reads no Game (a whole event's matchups: use `eventShapes`;
    * `slotShapes` for named slots); one Game's lock (use
@@ -246,6 +247,13 @@ export interface EventGamesReads {
    * score (the game results reads).
    */
   matchSchedules(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
+  /**
+   * One match with its Games as they are scheduled; a match that is gone is an error, since the
+   * caller holds its id. Called by a root admin's edits of a match, whose answer is the one match changed.
+   *
+   * Don't use for: several matches (use `matchSchedules`); a Game's score (`GameResultsReads.gameResult`).
+   */
+  matchSchedule(sportEventRoundMatchId: string): Promise<SportEventRoundMatchSchedule>;
   /**
    * Each of these events' matches as their shape, with the teams seated in each of its Season
    * slots (#3953). One statement however many events. Called by the contest management module's event
@@ -381,6 +389,12 @@ export class EventGamesReader implements EventGamesReads {
 
   async matchSchedules(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
     return this.deps.matches.findSchedulesByMatchIds(sportEventRoundMatchIds);
+  }
+
+  async matchSchedule(sportEventRoundMatchId: string): Promise<SportEventRoundMatchSchedule> {
+    const match = atMostOne(await this.matchSchedules([sportEventRoundMatchId]), 'a named match');
+    if (match === undefined) throw new Error(`Match ${sportEventRoundMatchId} was not found.`);
+    return match;
   }
 
   async matchStructures(sportEventIds: readonly string[]): Promise<EventMatchStructures> {

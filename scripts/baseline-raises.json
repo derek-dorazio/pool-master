@@ -4925,6 +4925,30 @@
       "key": "survivorRunWithNoWeekSubmitted",
       "now": 0,
       "reason": "retired by #4166"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getEventBracket",
+      "now": 0,
+      "reason": "retired by #4177"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventBracketResponse",
+      "now": 0,
+      "reason": "retired by #4177"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventBracketResponseSchema",
+      "now": 0,
+      "reason": "retired by #4177"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "tiersInPlay",
+      "now": 0,
+      "reason": "retired by #4176"
     }
   ]
 }

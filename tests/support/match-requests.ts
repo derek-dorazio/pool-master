@@ -7,6 +7,7 @@
  */
 import { MatchSideOutcome, PeriodKind, type MatchEnding } from '@poolmaster/shared/domain';
 import type {
+  GameResultDto,
   SaveGameSideLineRequest,
   SetMatchSpreadRequest,
   RoundMatchupDto,
@@ -70,41 +71,50 @@ export interface HomeAwayRead {
   homeSportEventParticipantId: string | null;
   awaySportEventParticipantId: string | null;
   winnerSide: MatchSide | null;
+  homeSpread: number | null;
+  advancesToMatchId: string | null;
+  advancesToSide: MatchSide | null;
+}
+
+/** One Game's result read in the home-and-away fields. */
+export interface HomeAwayScores {
   homeScore: number | null;
   awayScore: number | null;
   homeShootoutScore: number | null;
   awayShootoutScore: number | null;
-  homeSpread: number | null;
-  advancesToMatchId: string | null;
-  advancesToSide: MatchSide | null;
-  /** Game 1's regulation periods, running totals. */
+  /** Its regulation periods, running totals. */
   periodScores: { periodNumber: number; homeScore: number; awayScore: number }[];
+}
+
+/** A published game result (`getGameResult`) read in the home-and-away fields: home is side 2. */
+export function readScores({ sideResults }: GameResultDto): HomeAwayScores {
+  const result = (sideNumber: number) => sideResults.find((each) => each.sideNumber === sideNumber);
+  const regular = (sideNumber: number) => result(sideNumber)?.periodScores.filter((period) => period.kind === PeriodKind.REGULAR) ?? [];
+  return {
+    homeScore: result(HOME)?.score ?? null,
+    awayScore: result(AWAY)?.score ?? null,
+    homeShootoutScore: result(HOME)?.shootoutScore ?? null,
+    awayShootoutScore: result(AWAY)?.shootoutScore ?? null,
+    periodScores: regular(HOME).map((period) => ({
+      periodNumber: period.periodNumber,
+      homeScore: period.score,
+      awayScore: regular(AWAY).find((other) => other.periodNumber === period.periodNumber)?.score ?? 0,
+    })),
+  };
 }
 
 /** A published match read in the home-and-away fields: home is side 2. */
 export function readHomeAway(match: SportEventRoundMatchDto): HomeAwayRead {
   const side = (sideNumber: number) => match.sides.find((each) => each.sideNumber === sideNumber);
   const winner = match.sides.find((each) => each.outcome === MatchSideOutcome.WON);
-  const gameOne = match.games.find((game) => game.gameNumber === 1);
-  const result = (sideNumber: number) => gameOne?.sideResults.find((each) => each.sideNumber === sideNumber);
-  const regular = (sideNumber: number) => result(sideNumber)?.periodScores.filter((period) => period.kind === PeriodKind.REGULAR) ?? [];
   const spread = side(AWAY)?.spread ?? null;
   return {
     homeSportEventParticipantId: side(HOME)?.sportEventParticipantId ?? null,
     awaySportEventParticipantId: side(AWAY)?.sportEventParticipantId ?? null,
     winnerSide: winner === undefined ? null : winner.sideNumber === HOME ? MatchSide.HOME : MatchSide.AWAY,
-    homeScore: side(HOME)?.score ?? null,
-    awayScore: side(AWAY)?.score ?? null,
-    homeShootoutScore: result(HOME)?.shootoutScore ?? null,
-    awayShootoutScore: result(AWAY)?.shootoutScore ?? null,
     homeSpread: spread === null ? null : 0 - spread,
     advancesToMatchId: match.advancesTo?.matchId ?? null,
     advancesToSide: match.advancesTo === null ? null : match.advancesTo.sideNumber === HOME ? MatchSide.HOME : MatchSide.AWAY,
-    periodScores: regular(HOME).map((period) => ({
-      periodNumber: period.periodNumber,
-      homeScore: period.score,
-      awayScore: regular(AWAY).find((other) => other.periodNumber === period.periodNumber)?.score ?? 0,
-    })),
   };
 }
 

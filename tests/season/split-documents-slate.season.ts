@@ -9,7 +9,7 @@
  */
 import {
   createProviderLeague,
-  getEventBracket,
+  getEventSchedule,
   listProviders,
   loadProviderDocument,
   previewSyncProviderChange,
@@ -94,7 +94,7 @@ test('a vendor-fed slate league moves its scores to loaded documents through a r
   await must(selectSyncProviders({ client: admin, path: { sportLeagueId: football.id }, body: { providerLeagueId: documents.id, ...scoresOnly } }), 'Move the league\'s scores to the provider league');
 
   // The week's final score comes in as a document under our Season's id, naming our Game and team ids.
-  const { matches } = await must(getEventBracket({ client: admin, path: { eventId: weekEventId } }), 'Read the week\'s games');
+  const { matches } = await must(getEventSchedule({ client: admin, path: { eventId: weekEventId } }), 'Read the week\'s games');
   const games = picks.games.map((pickGame) => {
     const match = matches.find((each) => each.id === pickGame.sportEventRoundMatchId);
     const game = match?.games.find((each) => each.gameNumber === 1);

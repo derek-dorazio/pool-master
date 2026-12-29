@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { getEventBracketQueryKey, getEventQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey, countProviderSyncFindingsQueryKey } from '@/lib/api';
+import { getEventScheduleQueryKey, getEventQueryKey, getGameResultQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey, countProviderSyncFindingsQueryKey } from '@/lib/api';
 import { useProvidersQuery } from './use-providers-query';
 import { useUpdateSportLeague } from './use-update-sport-league';
 import {
@@ -120,7 +120,8 @@ describe('a root admin\'s event writes reach the commissioner\'s and member\'s c
   /** The reads Commissioner tools and the contest page keep of the event, its games, rounds and field, and its slot field and slot tiers. */
   const sharedReads = () => [
     getEventQueryKey({ path: { eventId: EVENT } }),
-    getEventBracketQueryKey({ path: { eventId: EVENT } }),
+    getEventScheduleQueryKey({ path: { eventId: EVENT } }),
+    getGameResultQueryKey({ path: { eventId: EVENT, gameId: 'game-1' } }),
     listEventRoundsQueryKey({ path: { eventId: EVENT } }),
     listEventParticipantsQueryKey({ path: { eventId: EVENT } }),
     listEventFieldTeamsQueryKey({ path: { eventId: EVENT } }),

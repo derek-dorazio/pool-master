@@ -53,12 +53,13 @@ import {
   matchSpread,
   finalRoundNumbers,
   playsKnockoutRounds,
+  type GameResult,
   type ProviderCode,
   SlotPairing,
   type SportEventParticipant,
   type SportEvent,
   type SportEventRound,
-  type SportEventRoundMatchResults,
+  type SportEventRoundMatchSchedule,
   type SportEventRoundMatchScheduledGame,
   type SportEventRoundMatchStructure,
   SportEventStatus,
@@ -258,10 +259,10 @@ export interface SportEventBracketServiceDeps {
   field: SportEventParticipantRepository;
   /** The writes of the bracket: its load, added rounds, a match's edit and a reseeded round's teams. */
   matches: Pick<SportEventRoundMatchRepository, 'replaceBracket' | 'addMatches' | 'edit' | 'placeSides'>;
-  /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064). */
-  eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'squaresGameChoices'>;
-  /** The event's games route, the match a spread changed, and whether a reseeded round has begun. */
-  gameResults: Pick<GameResultsReads, 'eventResults' | 'matchResults' | 'roundHoldsPeriodScore'>;
+  /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064); as scheduled: the event's games route and the match a spread changed. */
+  eventGames: Pick<EventGamesReads, 'eventShapes' | 'shapeAtPlace' | 'squaresGameChoices' | 'gameSchedules' | 'matchSchedule'>;
+  /** The route of one Game's result, and whether a reseeded round has begun. */
+  gameResults: Pick<GameResultsReads, 'gameResult' | 'roundHoldsPeriodScore'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** The seats of the bracket's Season slots, read for the byes a reseeded round's teams include (#2749). */
@@ -293,10 +294,18 @@ export interface SportEventBracketServiceDeps {
 export class SportEventBracketService {
   constructor(private readonly deps: SportEventBracketServiceDeps) {}
 
-  /** The bracket in round order, then match-number order; empty until it is loaded. */
-  async listBracket(sportEventId: string): Promise<SportEventRoundMatchResults[]> {
+  /** The event's matches as they are scheduled, with who won each, in round order, then match-number order; empty until its bracket is loaded. No score. */
+  async listSchedule(sportEventId: string): Promise<SportEventRoundMatchSchedule[]> {
     await this.requireBracketEvent(sportEventId);
-    return this.deps.gameResults.eventResults(sportEventId);
+    return this.deps.eventGames.gameSchedules([sportEventId]);
+  }
+
+  /** One Game's result by its id: 404 BRACKET_MATCH_NOT_FOUND for a Game that is not the event's. */
+  async getGameResult(sportEventId: string, gameId: string): Promise<GameResult> {
+    await this.requireBracketEvent(sportEventId);
+    const found = await this.deps.gameResults.gameResult(gameId);
+    if (found === null || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    return found;
   }
 
   /**
@@ -532,7 +541,7 @@ export class SportEventBracketService {
    *
    * Don't use for: putting a draft's own spread back after its bracket is rebuilt (use `carrySpread`).
    */
-  async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatchResults> {
+  async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatchSchedule> {
     // The event's row before the first read: the check that no entry picked the game and the write line up with its other writers (#3113).
     await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     await requireYearOpen(this.deps.years, { sportEventId });
@@ -541,13 +550,13 @@ export class SportEventBracketService {
     if (match === null) {
       throw new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     }
-    if (spread === matchSpread(match)) return this.deps.gameResults.matchResults(match.id);
+    if (spread === matchSpread(match)) return this.deps.eventGames.matchSchedule(match.id);
     if (event.status !== SportEventStatus.DRAFT) {
       this.assertSpreadKept(event, match, spread);
       await this.assertSpreadUnpicked(event, match);
     }
     await this.writeSpread(match, spread);
-    return this.deps.gameResults.matchResults(match.id);
+    return this.deps.eventGames.matchSchedule(match.id);
   }
 
   /**

@@ -9,7 +9,7 @@ const columnHelper = createColumnHelper<EventMatchRow>();
 
 /**
  * The Event page's Matches grid columns (the Event page spec): each match's round, its two
- * sides, start, status, score and when it was settled, every column typed and explained.
+ * sides, start, status, result and when it was settled, every column typed and explained.
  */
 export function eventMatchColumns() {
   return [
@@ -35,9 +35,9 @@ export function eventMatchColumns() {
       },
       cell: ({ getValue }) => <StatusBadge tone={MATCH_STATUS_TONE[getValue()]}>{enumLabel('MatchStatus', getValue())}</StatusBadge>,
     }),
-    columnHelper.accessor('score', {
-      header: 'Score',
-      meta: { info: 'Home first, then away; in a best-of series, games won; in a tie over legs, goals over the legs. Blank until either side scores.', type: { kind: 'text' } },
+    columnHelper.accessor('result', {
+      header: 'Winner',
+      meta: { info: 'Who won, or a tie. Blank until the match is decided. ⤢ opens its score.', type: { kind: 'text' } },
     }),
     columnHelper.accessor('completedAt', {
       header: 'Last result',

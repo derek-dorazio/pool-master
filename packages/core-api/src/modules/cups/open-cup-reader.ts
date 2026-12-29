@@ -48,7 +48,7 @@ export interface CupCrowningHold {
 
 /** Live contests' places as they stand, by entry and by contest id: each contest's own leaderboard, read together (#1315). */
 export interface CupLivePositions {
-  livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>>;
+  livePositionsOfMany(contests: readonly Pick<OpenCupContest, 'id' | 'contestType'>[]): Promise<Map<string, RankedContestEntry[]>>;
 }
 
 export interface OpenCupReaderDeps {
@@ -220,7 +220,7 @@ export class OpenCupReader {
     const asOf = this.deps.now();
     const season = await this.loadSeason(await this.listedCup(cup, this.deps.contests.findListed(cup.leagueId, [cup.sportLeagueSeasonId])));
     const live = liveContestsOf(season.contests);
-    const positions = await this.deps.liveContests.livePositionsOfMany(live.map((contest) => contest.id));
+    const positions = await this.deps.liveContests.livePositionsOfMany(live);
     const projected = live.map((contest): SettledContest => ({
       contest,
       finishes: squadContestFinishes(positions.get(contest.id) ?? []),

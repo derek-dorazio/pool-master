@@ -806,7 +806,7 @@ describe('ContestService.livePositionsOfMany — pick\'em', () => {
     const context = setup();
     context.setNow(BEFORE_KICKOFF);
 
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
+    expect((await context.contestService.livePositionsOfMany([context.contest])).get(context.contest.id)).toEqual([]);
   });
 
   it('places each entry by its squad once a week is under way, from its played games', async () => {
@@ -814,7 +814,7 @@ describe('ContestService.livePositionsOfMany — pick\'em', () => {
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
     const squadOf = (name: string) => expectDefined([...context.world.entries.values()].find((entry) => entry.name === name)).squadId;
 
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([
+    expect((await context.contestService.livePositionsOfMany([context.contest])).get(context.contest.id)).toEqual([
       { squadId: squadOf('Alice'), position: 1 },
       { squadId: squadOf('Bob'), position: 1 },
       { squadId: squadOf('Cara'), position: 3 },

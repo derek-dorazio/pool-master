@@ -18,10 +18,9 @@ const HomeAwayDtoSchema = z.enum(HomeAway).describe('Where a side played a game:
 const sideNumber = z.number().int().min(1).max(2);
 
 const SportEventRoundMatchSideDtoSchema = z.object({
-  sideNumber: sideNumber.describe('The side\'s fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result\'s homeAway.'),
+  sideNumber: sideNumber.describe('The side\'s fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side plays a game is that game\'s side\'s homeAway.'),
   sportEventParticipantId: z.uuid().nullable().describe('The field row playing the side; null until it is decided, such as a later round waiting on its feeder match.'),
   outcome: MatchSideOutcomeDtoSchema,
-  score: z.number().int().nullable().describe('The side\'s score in the match, summed by the server from its games: its game 1 score in a single game, and in a best-of series the games it has won. Null until it has one.'),
   spread: z.number().nullable().describe('The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. A pick\'em contest scored against the spread reads it.'),
 }).describe('One side of a match (#2046).');
 export type SportEventRoundMatchSideDto = z.infer<typeof SportEventRoundMatchSideDtoSchema>;
@@ -39,7 +38,6 @@ export const GameSideResultDtoSchema = z.object({
   shootoutScore: z.number().int().nullable().describe('The side\'s kicks scored in the shoot-out that settled a game level after extra time; null when there was none. Not part of the score.'),
   periodScores: z.array(GamePeriodScoreDtoSchema).describe('The side\'s running score at the end of each period of play entered so far, regulation then overtime, in play order; empty for a sport whose games keep no score by period.'),
 }).describe('One side\'s result in one game of a match (#2046).');
-export type GameSideResultDto = z.infer<typeof GameSideResultDtoSchema>;
 
 export const SportEventRoundMatchGameDtoSchema = z.object({
   id: z.uuid().describe('The Game\'s own id: what a squares contest is played on, and what its board names (#2019).'),
@@ -50,6 +48,23 @@ export const SportEventRoundMatchGameDtoSchema = z.object({
   sideResults: z.array(GameSideResultDtoSchema).describe('Each side\'s result in the game, side 1 first, from the moment the game is loaded: where the side plays it, then its scores once they are in.'),
 }).describe('One game of a match (#2007): a single game is its match\'s game 1, a best-of series one game per game played.');
 export type SportEventRoundMatchGameDto = z.infer<typeof SportEventRoundMatchGameDtoSchema>;
+
+const ScheduledGameDtoSchema = SportEventRoundMatchGameDtoSchema.omit({ sideResults: true }).extend({
+  sides: z.array(z.object({
+    sideNumber: sideNumber.describe('The match side: 1 or 2.'),
+    homeAway: HomeAwayDtoSchema,
+  }).describe('Where one side plays the game.')).describe('Where each side plays the game, side 1 first.'),
+}).describe('One game of a match as it is scheduled: when it starts, where it stands and where each side plays. Its score is read by its id (`getGameResult`).');
+export type ScheduledGameDto = z.infer<typeof ScheduledGameDtoSchema>;
+
+const GameResultDtoSchema = z.object({
+  gameId: z.uuid().describe('The Game the result is of.'),
+  sideResults: z.array(GameSideResultDtoSchema).describe('Each side\'s result in the game, side 1 first; its scores are null until they are in.'),
+}).describe('One game\'s result: each side\'s score, shoot-out and period scores.');
+export type GameResultDto = z.infer<typeof GameResultDtoSchema>;
+
+const GameResultResponseSchema = z.object({ result: GameResultDtoSchema }).describe('One game\'s result, read by the game\'s id.');
+export type GameResultResponse = z.infer<typeof GameResultResponseSchema>;
 
 const MatchAdvancementDtoSchema = z.object({
   matchId: z.uuid().describe('The match the winner moves on to.'),
@@ -80,7 +95,7 @@ export const SportEventRoundMatchDtoSchema = z.object({
   isNeutralSite: z.boolean().describe('True when neither side is at home: screens then say "vs" rather than "at".'),
   scheduledDate: z.iso.datetime().nullable().describe('Tip-off or kickoff; null until it is announced.'),
   status: MatchStatusDtoSchema,
-  isFinal: z.boolean().describe('True once the match is decided (COMPLETED): its score and its winner, or its tie, stand. The server\'s own fact, so a client never re-derives it from the status.'),
+  isFinal: z.boolean().describe('True once the match is decided (COMPLETED): its winner, or its tie, stands. The server\'s own fact, so a client never re-derives it from the status.'),
   isUnplayed: z.boolean().describe('True while the match is still to be played: scheduled, or postponed to be played later. The server\'s own `isMatchUnplayed`, so a client never re-derives it from the status.'),
   ending: MatchEndingDtoSchema.describe('How the match ended; PLAYED for a match without a result. A WALKOVER has no scores.'),
   completedAt: z.iso.datetime().nullable().describe('When the result was last recorded: each COMPLETED result sets it, a correction included. Null in every other status.'),
@@ -89,14 +104,14 @@ export const SportEventRoundMatchDtoSchema = z.object({
   seedGroupCode: z.string().nullable().describe('That group\'s code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.'),
   seedGroupName: z.string().nullable().describe('That group\'s name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`.'),
   sides: z.array(SportEventRoundMatchSideDtoSchema).describe('Side 1 then side 2. The winner is the side whose outcome is WON.'),
-  games: z.array(SportEventRoundMatchGameDtoSchema).describe('The match\'s games in game-number order: a single game has its game 1 from the moment the match is loaded.'),
-}).describe('One game or match of an event, which in a bracket is also a slot naming where its winner goes.');
+  games: z.array(ScheduledGameDtoSchema).describe('The match\'s games in game-number order: a single game has its game 1 from the moment the match is loaded.'),
+}).describe('One game or match of an event, which in a bracket is also a slot naming where its winner goes. It carries no score: a game\'s is read by its id (`getGameResult`).');
 export type SportEventRoundMatchDto = z.infer<typeof SportEventRoundMatchDtoSchema>;
 
-export const SportEventBracketResponseSchema = z.object({
+export const SportEventScheduleResponseSchema = z.object({
   matches: z.array(SportEventRoundMatchDtoSchema).describe('Every match of the event in round order, then match-number order within each round; empty until the bracket is loaded.'),
-}).describe('An event\'s bracket.');
-export type SportEventBracketResponse = z.infer<typeof SportEventBracketResponseSchema>;
+}).describe('An event\'s matches as they are scheduled, with who won each; no score.');
+export type SportEventScheduleResponse = z.infer<typeof SportEventScheduleResponseSchema>;
 
 const SquaresGameChoiceDtoSchema = z.object({
   sportEventRoundMatchGameId: z.uuid().describe('The Game: what CreateContestRequest.sportEventRoundMatchGameId takes.'),
@@ -190,11 +205,14 @@ registerSchema('SportEventRoundMatchSideDto', SportEventRoundMatchSideDtoSchema)
 registerSchema('GamePeriodScoreDto', GamePeriodScoreDtoSchema);
 registerSchema('GameSideResultDto', GameSideResultDtoSchema);
 registerSchema('SportEventRoundMatchGameDto', SportEventRoundMatchGameDtoSchema);
+registerSchema('ScheduledGameDto', ScheduledGameDtoSchema);
+registerSchema('GameResultDto', GameResultDtoSchema);
+registerSchema('GameResultResponse', GameResultResponseSchema);
 registerSchema('MatchAdvancementDto', MatchAdvancementDtoSchema);
 registerSchema('SlotPeriodsDto', SlotPeriodsDtoSchema);
 registerSchema('SportEventRoundSlotDto', SportEventRoundSlotDtoSchema);
 registerSchema('SportEventRoundMatchDto', SportEventRoundMatchDtoSchema);
-registerSchema('SportEventBracketResponse', SportEventBracketResponseSchema);
+registerSchema('SportEventScheduleResponse', SportEventScheduleResponseSchema);
 registerSchema('SaveGameSideLineResponse', SaveGameSideLineResponseSchema);
 registerSchema('SportEventRoundMatchResponse', SportEventRoundMatchResponseSchema);
 registerSchema('SquaresGameChoiceDto', SquaresGameChoiceDtoSchema);

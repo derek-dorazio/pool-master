@@ -10,7 +10,7 @@ describe('match sides', () => {
       ...match,
       games: match.games.map((game) => ({
         ...game,
-        sideResults: game.sideResults.map((result) => ({ ...result, homeAway: result.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })),
+        sides: game.sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })),
       })),
     };
 
@@ -29,7 +29,7 @@ describe('match sides', () => {
 
     expect([teamOn(won, 1), teamOn(won, 2), teamOn(won, 3)]).toEqual(['vermont', 'duke', null]);
     expect(opposingSide(won, 2)?.sportEventParticipantId).toBe('vermont');
-    expect(winningSide(won)).toMatchObject({ sportEventParticipantId: 'duke', outcome: MatchSideOutcome.WON, score: 80 });
+    expect(winningSide(won)).toMatchObject({ sportEventParticipantId: 'duke', outcome: MatchSideOutcome.WON });
     expect([isTied(won), isTied(level), winningSide(level)]).toEqual([false, true, undefined]);
     expect(homeAwayMatchFixture({ winnerSide: MatchSide.AWAY, status: 'COMPLETED' }).sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.WON, MatchSideOutcome.LOST]);
   });

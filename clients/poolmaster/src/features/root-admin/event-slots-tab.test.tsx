@@ -13,7 +13,7 @@ import { seasonSlotFixture, sportEventFixture } from './sport-test-fixtures';
 // The slot dialog reads the event's tiebreaker games beside its bracket and its teams; none here.
 bindApiMocks({
   listEventSlotTiebreakers: vi.fn(() => ({ data: { slots: [] } })),
-  getEventBracket: vi.fn(() => ({ data: { matches: [] } })),
+  getEventSchedule: vi.fn(() => ({ data: { matches: [] } })),
   listEventBracketTeams: vi.fn(() => ({ data: { teams: [] } })),
 });
 

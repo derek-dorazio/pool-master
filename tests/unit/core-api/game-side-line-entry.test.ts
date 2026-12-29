@@ -6,7 +6,7 @@ import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SideLineWrite } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
-import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
+import { gameReadersOver, inMemoryMatchReads, scheduleOf } from '../../support/in-memory-match-reads';
 import { expectDefined } from '../../support/expect-defined';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
@@ -89,7 +89,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   const lineEntry = new GameSideLineEntry({
     sportEvents: { findHandEntryState: async () => (isTest === null ? null : { testEvent: isTest, fedKinds: isTest ? [] : [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }) },
     results: { saveSideLine },
-    gameResults: gameReadersOver(inMemoryMatchReads(async () => stored)).gameResults,
+    ...gameReadersOver(inMemoryMatchReads(async () => stored)),
     games: { findSideResultId },
     overrides,
     entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
@@ -142,7 +142,7 @@ describe('GameSideLineEntry', () => {
   it('saves a synced side\'s periods and final in one request and opens two FILLs on its result, one per fact, with the one note, the admin and the moment', async () => {
     const { enter, writtenMatch, saveSideLine, opened, closed, gameId } = entry();
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: writtenMatch, entry: NOTHING_SETTLED });
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: scheduleOf(writtenMatch), entry: NOTHING_SETTLED });
 
     expect(saveSideLine).toHaveBeenCalledTimes(1);
     expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'ADMIN', ...ADMIN });
@@ -192,7 +192,7 @@ describe('GameSideLineEntry', () => {
     const { enter, writtenMatch, asked, bracketBefore } = entry({ completed: true, consequence: RESETTLE });
     const match = expectDefined(bracketBefore.find((each) => each.matchNumber === 1 && each.roundNumber === 1), 'match 1');
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: writtenMatch, entry: RESETTLE });
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: scheduleOf(writtenMatch), entry: RESETTLE });
 
     expect(asked).toEqual([[sidePeriodScoresChangeOf(match, expectDefined(gameNumbered(match, 1))), sideFinalChangeOf(match, expectDefined(gameNumbered(match, 1)))]]);
   });

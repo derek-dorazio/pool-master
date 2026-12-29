@@ -79,7 +79,7 @@ function serviceDeps(cups: InMemoryCups, squads: Squad[] = [EAGLES, BIRDIES, BOG
     championshipEvents: cups.championshipEvents,
     leagues: cups.leagues,
     pointsProfiles: cups.pointsProfiles,
-    liveContests: { livePositionsOfMany: async (contestIds: readonly string[]) => new Map(contestIds.map((contestId) => [contestId, live.get(contestId) ?? []])) },
+    liveContests: { livePositionsOfMany: async (contests: ReadonlyArray<{ id: string }>) => new Map(contests.map(({ id: contestId }) => [contestId, live.get(contestId) ?? []])) },
     squads: fakeSquadRepo({
       findAllOfLeague: jest.fn().mockResolvedValue(squads),
       findById: jest.fn().mockImplementation(async (id: string) => squads.find((candidate) => candidate.id === id) ?? null),

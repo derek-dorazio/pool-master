@@ -30,7 +30,7 @@ function shapeOf({ games: _games, ...match }: SportEventRoundMatchResults): Spor
   return match;
 }
 
-function scheduleOf(match: SportEventRoundMatchResults): SportEventRoundMatchSchedule {
+export function scheduleOf(match: SportEventRoundMatchResults): SportEventRoundMatchSchedule {
   return { ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) };
 }
 
