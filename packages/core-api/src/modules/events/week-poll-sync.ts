@@ -53,7 +53,7 @@ import type { SyncSlotsReads } from './sync-slots-reader';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 
 interface WeekPollSyncOptions {
-  slots: SyncSlotsReads;
+  slots: Pick<SyncSlotsReads, 'findWeekPollSlots'>;
   /** How many teams the Season's league's poll ranks; a league with no size takes no poll. */
   pollSizes: Pick<LeaguePollSizes, 'ofSeason'>;
   polls: Pick<WeekPollReader, 'findPolledSeasonSlotIds' | 'findWeekPolls'>;
@@ -114,18 +114,14 @@ export class WeekPollSync {
   ): Promise<WeekPollRead> {
     const pollRankCount = await this.options.pollSizes.ofSeason(season.id);
     if (pollRankCount === null) return noWeekPollRead(season.id);
-    const [slots, testSlots] = await Promise.all([
-      this.options.slots.findSyncSlots(season.id, provider.sportLeagueProviderMappingId),
-      this.options.slots.findTestSyncSlots(season.id, provider.sportLeagueProviderMappingId),
-    ]);
-    const all = [...slots, ...testSlots];
-    const slotIds = all.map((slot) => slot.seasonSlotId);
+    const slots = await this.options.slots.findWeekPollSlots(season.id, provider.sportLeagueProviderMappingId);
+    const slotIds = slots.map((slot) => slot.seasonSlotId);
     const [polled, fills] = await Promise.all([
       this.options.polls.findPolledSeasonSlotIds(slotIds),
       this.options.overrides.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, slotIds),
     ]);
     const filled = new Set(fills.flatMap((fill) => (fill.fact === AdminOverrideFact.WEEK_POLL ? [fill.where.seasonSlotId] : [])));
-    const { ask, notWaitingSeasonSlotIds } = weekPollPlan(all, polled, pollRankCount, filled);
+    const { ask, notWaitingSeasonSlotIds } = weekPollPlan(slots, polled, pollRankCount, filled);
     const answers = await this.answersInStartOrder(sportLeagueId, provider.providerCode, season.providerSeasonId, ask);
     return { sportLeagueSeasonId: season.id, pollRankCount, ask, notWaitingSeasonSlotIds, answers };
   }

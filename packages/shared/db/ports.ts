@@ -1120,7 +1120,7 @@ export interface FedParticipantsRefresh {
 export interface FedParticipantsAdd {
   sportLeague: { id: string; participantType: ParticipantType };
   participants: ReadonlyArray<{ participantId: string; providerRowId: string; externalId: string; values: FedParticipantValues }>;
-  /** The Provider rows naming our own ids that the league reads (`SportLeagueRepository.findOurKeysProviderIds`). */
+  /** The Provider rows naming our own ids that the league reads (`SportLeagueSyncReader.findOurKeysProviderIds`). */
   ourKeysProviderIds: readonly string[];
   seenAt: Date;
 }

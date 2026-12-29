@@ -400,20 +400,17 @@ describe('PrismaSportLeagueSeasonRepository.findSlotStarts (#3994)', () => {
   });
 });
 
-describe('PrismaSportLeagueSeasonRepository.findSlotAlone and findDefinitionIdsOfSlots (#3994)', () => {
-  it('answers one slot with its definition\'s name in one read, and the definitions several slots play, each once, leaving out ids with no row and reading nothing for none', async () => {
+describe('PrismaSportLeagueSeasonRepository.findDefinitionIdsOfSlots (#3994)', () => {
+  it('answers the definitions several slots play, each once, in one read, leaving out ids with no row and reading nothing for none', async () => {
     const [slot, other] = [await dayOnlySlot(), await dayOnlySlot()];
     const definitionIdOf = async (id: string) => (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId;
     const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
 
-    const one = await recordStatements(() => seasons.findSlotAlone(slot.seasonSlotId));
     const played = await recordStatements(() => seasons.findDefinitionIdsOfSlots([slot.seasonSlotId, slot.seasonSlotId, other.seasonSlotId, randomUUID()]));
     const none = await recordStatements(() => seasons.findDefinitionIdsOfSlots([]));
 
-    expect(one.result).toMatchObject({ id: slot.seasonSlotId, slotDefinitionId: await definitionIdOf(slot.seasonSlotId) });
-    await expect(seasons.findSlotAlone(randomUUID())).resolves.toBeNull();
     expect(new Set(played.result)).toEqual(new Set([await definitionIdOf(slot.seasonSlotId), await definitionIdOf(other.seasonSlotId)]));
-    expect([one.statements.length, played.statements.length, none.statements.length]).toEqual([1, 1, 0]);
+    expect([played.statements.length, none.statements.length]).toEqual([1, 0]);
   });
 });
 

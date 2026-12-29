@@ -405,7 +405,7 @@ export class InMemorySportEvents {
   /** The Season's slots as the events sync places games in them. */
   syncSlots(): SyncSlotsReads {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
-    return {
+    const reads: Pick<SyncSlotsReads, 'findSyncSlots' | 'findTestSyncSlots'> = {
       // As the reader: placed by their own id alone, each an event of its own, and only for a provider naming our keys.
       findTestSyncSlots: async (sportLeagueSeasonId, sportLeagueProviderMappingId) => (this.mappingsNamingOurKeys.has(sportLeagueProviderMappingId) ? this.seasonSlots : [])
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && slot.isTestData)
@@ -471,6 +471,16 @@ export class InMemorySportEvents {
           confirmedGameIds: new Set(this.placedGameIds.get(slot.id) ?? []),
           calendarWeek: this.slotCalendarWeeks.get(slot.id) ?? null,
         })),
+    };
+    return {
+      ...reads,
+      // As the reader: the scheduled slots with a start, and the week slots, the test slots last.
+      findTimedStartSlots: async (...at) => (await reads.findSyncSlots(...at))
+        .filter((slot) => slot.status === SeasonSlotStatus.SCHEDULED && slot.startsAt !== null)
+        .map(({ status, startsAt, startsAtPrecision, linkedCode, providerPlace }) => ({ status, startsAt, startsAtPrecision, linkedCode, providerPlace })),
+      findWeekPollSlots: async (...at) => [...await reads.findSyncSlots(...at), ...await reads.findTestSyncSlots(...at)]
+        .filter((slot) => slot.slotKind === SlotKind.WEEK)
+        .map(({ seasonSlotId, slotKind, status, startsAt, providerPlace, sportEventId, datedByGames }) => ({ seasonSlotId, slotKind, status, startsAt, providerPlace, sportEventId, datedByGames })),
     };
   }
 
