@@ -428,9 +428,6 @@ export function areMatchPicksRevealed(
  */
 export type SlotPickWindow = { closesAt: Date | null; isOpen: boolean; isRevealed: boolean; hasClosed: boolean };
 
-/** A match of a slot as its pick window reads it: whether it is played and whether both its teams are known. */
-type SlotWindowMatch = Pick<SportEventRoundMatchStructure, 'status' | 'sides'> & { slot: Pick<SportEventRoundMatchStructure['slot'], 'seasonSlotId'> };
-
 /** A covered slot as its pick window reads it. */
 type WindowedSlot = CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string };
 
@@ -450,9 +447,9 @@ function slotPlaysMatches(slot: Pick<WindowedSlot, 'slotDefinitionId'>, sportEve
 
 /**
  * Whether the slot's matchups decide if it is open at `now`, so whether `slotPickWindow` must be
- * given them: its window still takes picks and it is played as matches. A closed slot is not open
+ * told if they are known: its window still takes picks and it is played as matches. A closed slot is not open
  * whatever its matchups are. Called by the contests module's window reads before they ask
- * `EventGamesReads.slotShapes`, for the slots to name.
+ * `EventGamesReads.slotsWithMatchupsKnown`, for the slots to name.
  *
  * Don't use for: whether the slot is open (`slotPickWindow`).
  */
@@ -471,8 +468,9 @@ export function slotWindowNeedsMatchups(
 /**
  * The pick window of one covered slot of a contest, at `now`: the contest's cutoff (`cutoffTiming`),
  * taken on that slot alone for `SLOT` scope, opened by `areEventPicksOpen` once the slot's matchups
- * are known and revealed by `areEventPicksRevealed`. `matches` are the slot's matches as their
- * shape (other slots' are ignored), needed only where `slotWindowNeedsMatchups`, and `locks` the lock of the Game a cutoff at one Game names,
+ * are known and revealed by `areEventPicksRevealed`. `matchupsKnown` holds
+ * the Season slots whose matchups are known (`EventGamesReads.slotsWithMatchupsKnown`), needed only
+ * where `slotWindowNeedsMatchups`, and `locks` the lock of the Game a cutoff at one Game names,
  * read for no other cutoff. For `CONTEST` scope the caller passes the contest's first covered
  * slot, whose window every slot shares.
  */
@@ -481,19 +479,16 @@ export function slotPickWindow(
   cutoff: ContestCutoff,
   slot: WindowedSlot,
   sportEvent: WindowedEvent | undefined,
-  matches: readonly SlotWindowMatch[],
+  matchupsKnown: ReadonlySet<string>,
   locks: readonly GameLock[],
   now: Date,
   scope: PickWindowScope,
 ): SlotPickWindow {
   if (sportEvent === undefined) return { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false };
   const timing = slotWindowTiming(cutoff, slot, sportEvent, locks, scope);
-  const matchupsKnown = !slotPlaysMatches(slot, sportEvent)
-    || (matches.some((match) => match.slot.seasonSlotId === slot.seasonSlotId && match.status !== MatchStatus.CANCELLED)
-      && isSlotFieldDecided(matches, slot.seasonSlotId));
   return {
     closesAt: timing.startDate,
-    isOpen: matchupsKnown && areEventPicksOpen(contest, timing, now),
+    isOpen: (!slotPlaysMatches(slot, sportEvent) || matchupsKnown.has(slot.seasonSlotId)) && areEventPicksOpen(contest, timing, now),
     isRevealed: areEventPicksRevealed(contest, timing, now),
     hasClosed: hasSportEventStarted(timing, now),
   };

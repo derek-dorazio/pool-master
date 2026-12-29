@@ -135,6 +135,10 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
           reads.push(`gameLocks:${gameIds.join(',')}`);
           return games().gameLocks(gameIds);
         },
+        slotsWithMatchupsKnown: async (sportEventIds, seasonSlotIds) => {
+          reads.push(`slotsWithMatchupsKnown:${seasonSlotIds.join(',')}`);
+          return games().slotsWithMatchupsKnown(sportEventIds, seasonSlotIds);
+        },
         slotShapes: async (sportEventIds, seasonSlotIds) => {
           reads.push(`slotShapes:${seasonSlotIds.join(',')}`);
           return games().slotShapes(sportEventIds, seasonSlotIds);
@@ -402,7 +406,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
 
     await sweep(reminders(), CLOSES_AT);
     // Only the week still ahead is asked about, and no Game's lock: a week closes at its slot's own.
-    expect(reads.filter((read) => /^(slotShapes|gameLocks):/.test(read))).toEqual([`slotShapes:${expectDefined(contest.coveredSlots.at(1)).seasonSlotId}`]);
+    expect(reads.filter((read) => /^(slotShapes|slotsWithMatchupsKnown|gameLocks):/.test(read))).toEqual([`slotsWithMatchupsKnown:${expectDefined(contest.coveredSlots.at(1)).seasonSlotId}`]);
     await sweep(reminders(), new Date(CLOSES_AT.getTime() + 10 * 60_000));
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
@@ -431,7 +435,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     await sweep(reminders(), CLOSES_AT);
 
     expect(outbox.rows).toEqual([]);
-    expect(reads.filter((read) => /^(slotShapes|gameLocks):/.test(read))).toEqual([]);
+    expect(reads.filter((read) => /^(slotShapes|slotsWithMatchupsKnown|gameLocks):/.test(read))).toEqual([]);
     expect(world.reminderChecks.get(contest.id)).toEqual(before(week6.startDate, 48));
   });
 
@@ -663,7 +667,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     expect(remindedUserIds()).toEqual([nora.user.id]);
     expect(outbox.rows[0]?.textBody).toContain('You haven\'t claimed a box on the Super Bowl Squares grid yet.');
     expect(outbox.rows[0]?.textBody).toContain('Game starts in 1 day: Thu, Apr 9, 2026');
-    expect(reads.filter((read) => /^(slotShapes|gameLocks):/.test(read))).toEqual(['gameLocks:big-game-g1']);
+    expect(reads.filter((read) => /^(slotShapes|slotsWithMatchupsKnown|gameLocks):/.test(read))).toEqual(['gameLocks:big-game-g1']);
 
     world.contests.set(contest.id, { ...contest, drawnAt: new Date() });
     await sweep(reminders(), before(CLOSES_AT, 3, 1));
