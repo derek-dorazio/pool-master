@@ -149,7 +149,8 @@ export interface EventGamesReads {
    *
    * Don't use for: a rule that reads no Game (a whole event's matchups: use `eventShapes`;
    * `slotShapes` for named slots); one Game's lock (use
-   * `gameLocks`); a pick window (`slotShapes` with `gameLocks`); a score (the game results reads).
+   * `gameLocks`); a pick window (`slotsWithMatchupsKnown` with `gameLocks`); a score (the game
+   * results reads).
    */
   gameSchedules(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]>;
   /**
