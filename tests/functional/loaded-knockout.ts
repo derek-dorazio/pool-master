@@ -2,13 +2,13 @@ import {
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   getEvent,
-  getEventBracket,
+  getEventSchedule,
   listEventParticipants,
   releaseEvent,
   updateEvent,
 } from '@poolmaster/contract/sdk';
 import { Sport, describeMatchPlace, isAtPlace, type MatchPlace } from '@poolmaster/shared/domain';
-import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventScheduleResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -119,7 +119,7 @@ export async function loadedKnockout(options: {
     expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
   }
 
-  const bracket = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+  const bracket = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
   const gameId = (place: MatchPlace) => expectDefined(bracket.find((match) => isAtPlace(match, place)), describeMatchPlace(place)).id;
   /** Each game's teams as the feed pairs them now. */
   let paired: readonly DescribedMatch[] = options.matches;

@@ -6,7 +6,7 @@ import { AdminEntryReach } from '@poolmaster/shared/domain';
  */
 import { fakeLogger } from '../../support/fake-logger';
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -296,7 +296,7 @@ describe('sport league handlers', () => {
     now: () => AT,
   });
   const pageLeague = {
-    id: 'sl1', sport: Sport.GOLF, isActive: true, timeZone: 'UTC', syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
+    id: 'sl1', sport: Sport.GOLF, isActive: true, timeZone: 'UTC', syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null,
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
   const page = new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),

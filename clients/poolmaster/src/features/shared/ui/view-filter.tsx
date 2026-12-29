@@ -3,8 +3,6 @@ import { radioGroupKeyboard } from "./radio-group-keys";
 import { useScrollRow } from "./scroll-row";
 
 export type ViewFilterOption = {
-  /** How many rows the view holds, shown small after its name. */
-  count?: number;
   label: string;
   testId?: string;
   value: string;
@@ -18,8 +16,8 @@ export type ViewFilterProps = {
 };
 
 /**
- * Which rows a list shows (Active / History, Pending / Expired), as quiet underlined choices with
- * a small count: the look of `PageTabs`, but a radio group, because it narrows one list rather
+ * Which rows a list shows (Active / History, Pending / Expired), as quiet underlined choices, with
+ * no count: the grid prints how many rows the chosen view holds. It has the look of `PageTabs`, but a radio group, because it narrows one list rather
  * than opening another view: one Tab stop, the arrow keys moving between views. It sits in a
  * `DataGrid`'s header through `views`. On a phone the row scrolls sideways and keeps the chosen
  * view in sight (`useScrollRow`).
@@ -52,12 +50,6 @@ export function ViewFilter({ "aria-label": ariaLabel, onChange, options, value }
             type="button"
           >
             {option.label}
-            {option.count === undefined ? null : (
-              <>
-                {" "}
-                <span className="text-xs font-medium tabular-nums text-muted-foreground">{option.count}</span>
-              </>
-            )}
           </button>
         );
       })}

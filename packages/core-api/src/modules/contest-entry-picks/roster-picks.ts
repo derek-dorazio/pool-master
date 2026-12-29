@@ -126,12 +126,13 @@ export class RosterPicks {
 
   /**
    * One entry's picks in one event, oldest first, as a pick change or a submit judges them under the
-   * entry's lock (#1259, #3075); no names.
+   * entry's lock (#1259, #3075); no names. `held` is rows of the event's field the caller has read:
+   * only a row it does not hold is asked of its owner.
    * Called by: `ContestEntryPickService`.
    * Don't use for: showing a lineup (`findByEntriesInEvent`).
    */
-  async findOfEntryInEvent(entryId: string, sportEventId: string, pool: RosterPickPool): Promise<LockedEntryPick[]> {
-    return (await this.inEvent([entryId], sportEventId, pool)).map(({ pick, row }) => ({
+  async findOfEntryInEvent(entryId: string, sportEventId: string, pool: RosterPickPool, held: readonly PickedFieldRowFacts[] = []): Promise<LockedEntryPick[]> {
+    return (await this.inEvent([entryId], sportEventId, pool, held)).map(({ pick, row }) => ({
       id: pick.id,
       sportEventParticipantId: row.id,
       participantId: row.participantId,

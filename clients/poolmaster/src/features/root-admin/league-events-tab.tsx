@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { plural } from '@/lib/plural';
 import { defaultSeasonId, leagueEventColumns } from './league-event-columns';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import { useLeaguePage } from './league-page-context';
@@ -39,11 +38,6 @@ export function LeagueEventsTab() {
         padded
         testId="root-admin-league-events"
         title="Events"
-        trailing={(
-          <div className="flex items-center gap-3">
-            {events ? <span data-testid="root-admin-league-events-count">{plural(events.length, 'event')}</span> : null}
-          </div>
-        )}
       >
         <QueryState
           error={extractErrorMessage(eventsQuery.error, { fallback: 'We could not load the events right now.' })}
@@ -56,6 +50,7 @@ export function LeagueEventsTab() {
               columns={columns}
               data={loaded}
               emptyMessage="No events yet."
+              rowNoun="page.shared.gridRowEvent"
               filterTestIdPrefix="root-admin-league-events-filter"
               getRowId={(event) => event.id}
               getRowLink={(event) => buildSportEventPath(sportLeague.sportUrlSegment, event.id)}

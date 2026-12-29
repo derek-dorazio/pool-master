@@ -373,15 +373,6 @@ export const ContestEntryListResponseSchema = listResponse('ContestEntryListResp
 });
 export type ContestEntryListResponse = z.infer<typeof ContestEntryListResponseSchema>;
 
-export const ContestEntryPlaceDtoSchema = z.object({
-  entryId: z.string().describe('The entry placed: one of the response\'s `entries`.'),
-  position: z.number().int().min(1).describe('The entry\'s place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.'),
-  tied: z.boolean().describe('Whether another entry shares this place.'),
-  displayPosition: z.string().describe('The place as the leaderboard shows it, "T3" when shared.'),
-  isOut: z.boolean().describe('Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.'),
-}).describe('One entry\'s place in a live contest, the same place its leaderboard shows (#1565).');
-export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;
-
 const MyOpenPickSlotDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The covered slot taking picks now: what the entry\'s pick screen is opened on.'),
   weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week, which the prompt names ("Make week 5 picks"); null otherwise.'),
@@ -407,7 +398,7 @@ export const MyContestEntrySummaryDtoSchema = summarySchema('MyContestEntrySumma
     kind: LoadedKind.CHILD_JOIN,
     from: 'ContestSeasonSlot',
     why: 'The one thing a member comes to Home to learn in a running contest: which week waits for their picks. Read for the viewer\'s entered live contests only, never for every listed contest.',
-    schema: MyOpenPickSlotDtoSchema.nullable().describe('In a live contest picked slot by slot (a pick\'em or survivor), the first covered slot whose picks this entry can change now (#2641, #4148), by the same rule the pick saves refuse by, of those whose matchups are known. A week whose games lock one by one is named after its first lock too, while a later game still takes a change, for an entry submitted for it by then; the team\'s two entries in one contest can so name different weeks, or one none. Null in any other contest, while no slot takes picks, and for an entry that is out, which picks no later week. Being out is read from the contest\'s kept leaderboard, so for the short time that is held after a deciding result, an entry just gone out may still name a week, whose save refuses. Don\'t use for: why a slot takes no picks (`ContestEntryDetailSlotDto.editRefusal` on the entry\'s own read).'),
+    schema: MyOpenPickSlotDtoSchema.nullable().describe('In a live contest picked slot by slot (a pick\'em or survivor), the first covered slot whose picks this entry can change now (#2641, #4148), by the same rule the pick saves refuse by, of those whose matchups are known. A week whose games lock one by one is named after its first lock too, while a later game still takes a change, for an entry submitted for it by then; the team\'s two entries in one contest can so name different weeks, or one none. Null in any other contest, while no slot takes picks, and for an entry that is out, which picks no later week: out as the save has it, from the entry\'s own picks and their games, as soon as a deciding game ends (#4166). Don\'t use for: why a slot takes no picks (`ContestEntryDetailSlotDto.editRefusal` on the entry\'s own read).'),
   },
   canAddEntry: {
     kind: LoadedKind.CHILD_JOIN,
@@ -415,23 +406,9 @@ export const MyContestEntrySummaryDtoSchema = summarySchema('MyContestEntrySumma
     why: 'A row of a contest the team is in offers "Add entry" only while the team has entries left. One read of the entry limits of the open contests the team has entered.',
     schema: z.boolean().describe('Whether the team holds fewer entries in the contest than it gives one team, by the rule the entry create applies; the same on each of the team\'s rows in one contest, and false once the contest is not OPEN. It does not weigh whether the contest is full or its entries have closed: the contest\'s row says whether entries are open, and `getContest` gives the refusal.'),
   },
-  place: {
-    kind: LoadedKind.AGGREGATE,
-    from: 'ContestEntryStanding',
-    why: 'A live contest\'s row says where the viewer stands ("3rd"). One read of the kept boards of the viewer\'s entered live contests.',
-    decision: '2026-12-29 00:05Z, decisions log #3260: the place stays on pages that do not list entries, without "of N"',
-    schema: ContestEntryPlaceDtoSchema.nullable().describe('Its place as its ACTIVE contest\'s leaderboard stands, read from the same stored board the leaderboard answers from (#1565). Null for an entry the board does not rank: one in an OPEN contest, one not yet scored, any in a contest whose picks are not revealed yet, and any in a squares contest.'),
-  },
-  isContestBest: {
-    kind: LoadedKind.AGGREGATE,
-    from: 'ContestEntryStanding',
-    why: 'A contest\'s row shows one place for a team with several entries. It rides on the place\'s read and adds none.',
-    decision: '2026-12-29 00:05Z, decisions log #3260: the place stays on pages that do not list entries',
-    schema: z.boolean().describe('Whether this is the entry whose place its contest\'s row shows (#3317): the best placed of the team\'s entries in the contest, the first in entry order where two share it. False on every entry of a contest where none is ranked.'),
-  },
 }, {
   what: 'One of the viewer\'s own entries in a current contest',
-  holds: 'its id and name, its contest, whether its picks are in, the slot waiting for its picks, and its place while its contest is live',
+  holds: 'its id and name, its contest, whether its picks are in, and the slot waiting for its picks',
   leavesOut: 'picks, pick count, per-slot statuses, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });
@@ -476,6 +453,5 @@ registerSchema('ContestStatusDto', ContestStatusDtoSchema);
 registerSchema('ContestStatusResponse', ContestStatusResponseSchema);
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);
 registerSchema('ContestEntryDetailResponse', ContestEntryDetailResponseSchema);
-registerSchema('ContestEntryPlaceDto', ContestEntryPlaceDtoSchema);
 registerSchema('MyOpenPickSlotDto', MyOpenPickSlotDtoSchema);
 registerSchema('ContestEntryDeletionResponse', ContestEntryDeletionResponseSchema);

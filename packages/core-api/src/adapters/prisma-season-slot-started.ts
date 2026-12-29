@@ -12,7 +12,11 @@
  */
 import type { Prisma } from '@prisma/client';
 import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_BAND_MS, hasSeasonSlotEnded, isSeasonSlotDue, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
+
+/** Any client that reads Season slots, the sport catalog owner's included. */
+type SlotReads = Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'> | Pick<ClientFor<'sportCatalog'>, 'sportLeagueSeasonCompetitionSlot'>;
 
 /**
  * The day-only synced slots within the band around `now` whose day has begun in their sport league's
@@ -20,7 +24,7 @@ import type { RepositoryClient } from '../core/repository-client';
  * tell. Every due read passes them to its filter.
  * Due: a day-only slot whose day has begun: the due read that takes these ids acts on it.
  */
-export async function dayOnlySlotsDueInBand(prisma: Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'>, now: Date): Promise<string[]> {
+export async function dayOnlySlotsDueInBand(prisma: SlotReads, now: Date): Promise<string[]> {
   const rows = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: {
       isTestData: false,
@@ -44,7 +48,7 @@ export async function dayOnlySlotsDueInBand(prisma: Pick<RepositoryClient, 'spor
  * everywhere, one stored later in no zone. The in-progress read passes them to its filter.
  * Due: a day-only end whose day has ended: the in-progress read that takes these ids leaves it out.
  */
-export async function dayOnlySlotsEndedInBand(prisma: Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'>, now: Date): Promise<string[]> {
+export async function dayOnlySlotsEndedInBand(prisma: SlotReads, now: Date): Promise<string[]> {
   const rows = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { isTestData: false, endsAtPrecision: StartPrecision.DATE, endsAt: { gt: endBandStart(now), lte: endBandEnd(now) } },
     select: { id: true, endsAt: true, endsAtPrecision: true, season: { select: { sportLeague: { select: { timeZone: true } } } } },

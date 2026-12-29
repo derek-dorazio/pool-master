@@ -71,6 +71,11 @@ const ROW_ENTRIES: FieldRowEntryOffers = {
 };
 const WITHDRAW_CONSEQUENCE: FieldRowStatusConsequence = { toStatus: SportEventParticipantStatus.WITHDRAWN, boardsShowingIt: { contests: 2, leagues: 1 }, undoable: true };
 
+/** Game 1 of a match, as its read by id answers it. */
+function gameOneOf({ games }: ReturnType<typeof legacyMatch>) {
+  return expectDefined(games[0]);
+}
+
 /** A round called off (#3700): one Game, and two contests in one league on the event. */
 const ROUND_CALLED_OFF: RoundCalledOffEntryConsequence = { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount: 1, contests: { contests: 2, leagues: 1 } };
 /** What a result's entry reached when its slot has not settled: every entry answers one (#3870). */
@@ -222,7 +227,8 @@ function fakes() {
       enter: fn({ place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' }),
     },
     bracket: {
-      listBracket: fn([]),
+      listSchedule: fn([]),
+      getGameResult: fn(gameOneOf(legacyMatch({ id: 'm1', slot: weekRoundSlot(), homeScore: 24, awayScore: 10 }))),
       loadBracket: fn({ kept: [] }),
       updateMatch: fn(undefined),
       setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
@@ -298,8 +304,8 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     const event = await callHandler(handlers.getEvent, stubRequest({ params, authUser: member }));
     await callHandler(handlers.getEvent, stubRequest({ params, authUser: admin }));
-    const bracket = await callHandler(handlers.getEventBracket, stubRequest({ params }));
-    await callHandler(handlers.getEventBracket, stubRequest({ params, authUser: admin }));
+    const bracket = await callHandler(handlers.getEventSchedule, stubRequest({ params }));
+    await callHandler(handlers.getEventSchedule, stubRequest({ params, authUser: admin }));
 
     expect(event.body).toMatchObject({ event: { id: EVENT_ID } });
     expect(services.sportEvents.requireReleasedSummary.mock.calls).toEqual([[EVENT_ID]]);
@@ -307,6 +313,19 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(bracket.body).toEqual({ matches: [] });
+  });
+
+  it('reads one game\'s score by its id, released only for a member, asking for that game of that event', async () => {
+    const { services, handlers } = fakes();
+    const gameParams = { ...params, gameId: 'game-1' };
+
+    const answer = await callHandler(handlers.getGameResult, stubRequest({ params: gameParams, authUser: member }));
+    await callHandler(handlers.getGameResult, stubRequest({ params: gameParams, authUser: admin }));
+
+    expect(answer.body).toMatchObject({ result: { sideResults: [{ sideNumber: 1, score: 10 }, { sideNumber: 2, score: 24 }] } });
+    expect(services.bracket.getGameResult.mock.calls).toEqual([[EVENT_ID, 'game-1'], [EVENT_ID, 'game-1']]);
+    expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
+    expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
   });
 });
 

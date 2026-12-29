@@ -23,7 +23,8 @@
  */
 
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository } from '@poolmaster/shared/db';
+import type { SyncDueWorkReads } from '../ingestion/sync-due-work-reader';
 import {
   syncProviderOf,
   ProviderSyncKind,
@@ -56,7 +57,7 @@ class RatingBackfillGaveWayError extends Error implements DeferredJobError {
 export interface RatingBoxScoreBackfillDeps {
   sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
-  dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
+  dueWork: Pick<SyncDueWorkReads, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };
   jobHistory: Pick<BackgroundJobRepository, 'hasDueProviderSync'>;
   boxScores: Pick<GameBoxScoreSync, 'read' | 'write'>;

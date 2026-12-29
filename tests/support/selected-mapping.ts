@@ -5,11 +5,8 @@
  */
 import { ProviderCode, ProviderSyncKind, syncProviderOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueSyncKindProvider, type SportLeagueSyncProvider } from '@poolmaster/shared/domain';
 import type { SportLeaguePageMapping } from '@poolmaster/shared/db';
-import type { Prisma } from '@prisma/client';
 import { buildProviderMapping } from '../factories';
-import type { FEED_MAPPING_SELECT, SelectedMappingRow } from '../../packages/core-api/src/adapters/prisma-sync-provider';
-
-type FeedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof FEED_MAPPING_SELECT }>;
+import type { SelectedMappingRow } from '../../packages/core-api/src/adapters/prisma-sync-provider';
 
 export interface TestProviderLeague {
   /** The provider columns; a plan with no player stats, and a vendor naming its own keys, unless a test says otherwise. */
@@ -42,27 +39,6 @@ export function feedMappingOf(providerLeague: ProviderLeagueWithProvider, id = `
     providerLeagueListsPlayers: league.listsPlayers,
     providerLeagueStatCorrectionHours: league.statCorrectionHours,
     providerLeague,
-  };
-}
-
-/** The row a repository read selects for `feedMappingOf(providerLeague, id)`: the mapping with its provider league and provider columns. */
-export function feedMappingRow({ provider, league }: ProviderLeagueWithProvider, id = `mapping-${league.id}`): FeedMappingRow {
-  const { connection, ...columns } = provider;
-  const { sport, ...leagueColumns } = league;
-  return {
-    id,
-    providerLeagueId: league.id,
-    providerLeague: {
-      ...leagueColumns,
-      sport: { sport },
-      provider: {
-        ...columns,
-        baseUrl: connection?.baseUrl ?? null,
-        requestsPerMinute: connection?.requestsPerMinute ?? null,
-        webhookPollMinutes: connection?.webhookPollMinutes ?? null,
-        webhookRoundPollMinutes: connection?.webhookRoundPollMinutes ?? null,
-      },
-    },
   };
 }
 

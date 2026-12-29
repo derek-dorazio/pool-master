@@ -8,8 +8,6 @@ import {
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
-  PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
@@ -198,7 +196,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     ]);
 
     await viaRootAdminWriteRoute(() => bracket.setRoundMatchups(event.id, 2, proposal));
-    const saved = await bracket.listBracket(event.id);
+    const saved = await bracket.listSchedule(event.id);
     const divisional = saved.filter((match) => match.roundNumber === 2).map((match) => [match.matchNumber, match.sides.map((side) => side.sportEventParticipantId)]);
     expect(divisional).toEqual(proposal.map((matchup) => [matchup.matchNumber, matchup.sides.map((side) => side.sportEventParticipantId)]));
     // Set, the 1 seeds hold their sides and are counted once: the same proposal again.
@@ -222,8 +220,9 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
     return createContestSportEventReader({
       sportEvents: new PrismaSportEventRepository(prisma),
       field: new PrismaSportEventParticipantRepository(prisma),
-      tiers: new PrismaSportEventSlotTierRepository(prisma),
-      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      tiers: integrationAdapters(prisma).sportEventSlotTiers,
+      setSlots: integrationAdapters(prisma).eventSetSlots,
+      valuations: integrationAdapters(prisma).sportEventSlotParticipantValuations,
       playerSets: integrationOwners(prisma).events.playerTierSets,
       eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
       rounds: new PrismaSportEventRoundRepository(prisma),

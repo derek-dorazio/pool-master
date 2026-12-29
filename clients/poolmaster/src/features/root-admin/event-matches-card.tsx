@@ -5,14 +5,14 @@ import { extractErrorMessage } from '@/lib/errors';
 import { eventMatchColumns } from './event-match-columns';
 import { EventMatchDialog } from './event-match-dialog';
 import { eventMatchRows } from './event-match-rows';
-import { useSportEventBracketQuery, useSportEventBracketTeamsQuery } from './use-sport-event';
+import { useSportEventScheduleQuery, useSportEventBracketTeamsQuery } from './use-sport-event';
 
 /**
  * The Event page's Matches section (#1890), on an event played as matches (a week of games, a
  * bracket): every match in one grid, each ⤢ opening its dialog.
  */
 export function EventMatchesCard({ event }: { event: SportEventDto }) {
-  const bracketQuery = useSportEventBracketQuery(event.id);
+  const bracketQuery = useSportEventScheduleQuery(event.id);
   const teamsQuery = useSportEventBracketTeamsQuery(event.id);
   const columns = useMemo(() => eventMatchColumns(), []);
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
@@ -38,6 +38,7 @@ export function EventMatchesCard({ event }: { event: SportEventDto }) {
                 columns={columns}
                 data={loaded}
                 emptyMessage="No matches yet."
+                rowNoun="page.shared.gridRowMatch"
                 filterTestIdPrefix="root-admin-event-matches-filter"
                 getRowId={(match) => match.id}
                 openRowDialog={(match) => setOpenMatchId(match.id)}

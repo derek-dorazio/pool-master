@@ -12,7 +12,6 @@ import type {
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
-  SportLeaguePageReader,
   SportLeaguePageRun,
 } from '@poolmaster/shared/db';
 import {
@@ -49,10 +48,11 @@ import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf
 import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderDocumentScopes } from '../ingestion/provider-document-scope';
+import type { SportLeaguePageReads } from './sport-league-page-reader';
 
 
 export interface SportLeaguePageServiceDeps {
-  reader: SportLeaguePageReader;
+  reader: SportLeaguePageReads;
   /**
    * Whether a provider's webhooks drive its live scores, with a poll only while an event is in
    * play (#1499): its row, read with the league, switched on with its webhooks, and its secret set here.
@@ -345,7 +345,7 @@ export function buildSportEventOverview(
     ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
     : [];
   const active = facts.field.filter((row) => isInField(row));
-  const decision = active.length === 0 ? null : fieldOrderDecision(active, league.tierSources);
+  const decision = active.length === 0 ? null : fieldOrderDecision(active, facts.tierSources);
   return {
     syncHealth: syncHealthOf({
       isActive: syncLeague.isActive,
@@ -358,7 +358,7 @@ export function buildSportEventOverview(
     ...sportEventReleaseOf(event, league, context.now),
     tierOrderBasis: decision?.basis ?? null,
     tierOrderCoversField: decision?.coversField ?? true,
-    tierOrderSources: [...league.tierSources],
+    tierOrderSources: [...facts.tierSources],
     fieldFeed: facts.field.map((row) => ({
       sportEventParticipantId: row.id,
       feedId: row.mapping?.externalId ?? null,

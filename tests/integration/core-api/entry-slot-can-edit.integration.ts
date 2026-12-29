@@ -20,7 +20,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { ContestEntryDetailResponseSchema, ContestResponseSchema, GamePicksResponseSchema, MyContestEntryListResponseSchema, SelectionStateResponseSchema } from '@poolmaster/shared/dto';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { readLeaderboardCacheMaxStaleMs } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { FED_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
@@ -44,8 +43,6 @@ const AHEAD = 2 * DAY;
 /** From now to a week's first kickoff, its second game an hour after: the first game locked and the second not. */
 const BETWEEN_GAMES = -HOUR / 2;
 const ALL_PLAYED = -3 * HOUR;
-/** Past the longest a kept board is sent after a result moves it. */
-const LONGEST_HOLD_MS = readLeaderboardCacheMaxStaleMs({}) + 1000;
 
 type GamePickType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR | typeof ContestType.BRACKET;
 const RULES: Record<GamePickType, ContestRules> = {
@@ -260,25 +257,17 @@ describe('an entry\'s slot says its picks can change exactly when the game pick 
 });
 
 describe('the viewer\'s own entries name no week for a survivor entry its pick has just put out (#4148)', () => {
-  const FAKED: Parameters<typeof jest.useFakeTimers>[0] = { doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] };
-
-  it('names the next week while the entry is in, and none in the first read after the losing result once the kept board\'s hold has passed, though the board was kept before it', async () => {
+  it('names the next week while the entry is in, and none in the very next read once its game has ended lost, before the week settles (#4166)', async () => {
     const { listedWeek, firstEditableWeek, season } = await seedGamePicks({ contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }, { startsIn: AHEAD }], submitted: { side: HOME_SIDE } });
     const pickedGame = expectDefined(season[0]?.games[0]);
     expect(await listedWeek()).toBe(1);
 
-    // The feed's final, derived as its batch derives it: the week's results version moves, and the board's key with it.
+    // The feed's final, derived as its batch derives it.
     await recordFinal(testMatchResults(getPrisma()), pickedGame.sportEventId, { roundNumber: 1, matchNumber: pickedGame.matchNumber }, { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 10 }] }, FED_FACTS);
     await integrationEventDerivations().afterWrite([pickedGame.sportEventId], [EventWrite.GAME_DECIDED]);
 
     expect(await firstEditableWeek()).toBeNull();
-    jest.useFakeTimers(FAKED);
-    try {
-      jest.setSystemTime(Date.now() + LONGEST_HOLD_MS);
-      expect(await listedWeek()).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
+    expect(await listedWeek()).toBeNull();
   });
 });
 
@@ -337,10 +326,10 @@ const seasonOf = (count: number) => Array.from({ length: count }, (_week, index)
 
 describe('what "can these picks change" costs a read: the same statements for a season of 18 slots as for 2 (#4110)', () => {
   it.each<[string, Omit<GamePickState, 'weeks'>, number]>([
-    ['the team\'s own pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE } }, 11],
-    ['the team\'s own ranked pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE }, ranked: [0, 1], tiebreaker: true }, 17],
-    ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 15],
-    ['another team\'s survivor entry, which reads nothing to answer it', { contestType: SURVIVOR, submitted: { side: HOME_SIDE }, asOther: true }, 9],
+    ['the team\'s own pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE } }, 9],
+    ['the team\'s own ranked pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE }, ranked: [0, 1], tiebreaker: true }, 15],
+    ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 13],
+    ['another team\'s survivor entry, which reads nothing to answer it', { contestType: SURVIVOR, submitted: { side: HOME_SIDE }, asOther: true }, 7],
   ])('%s', async (_entry, state, statements) => {
     const counts = [];
     for (const weeks of [2, 18]) {
@@ -359,7 +348,7 @@ describe('what "can these picks change" costs a read: the same statements for a 
 
     const { statements } = await recordStatements(() => json('GET', entryUrl, headers));
 
-    expect(statements).toHaveLength(9);
+    expect(statements).toHaveLength(7);
   });
 
   it('the contest page asks whether a slot still takes picks in two statements, its games\' locks and the contest\'s rules, and only while a slot has locked and is not finished', async () => {

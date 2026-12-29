@@ -6,16 +6,28 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type ProviderSyncRun as ProviderSyncRunRow } from '@prisma/client';
 import type {
+  SportLeaguePageRun,
   BackgroundJobRepository,
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
   ProviderSyncRunMoveWrite,
   ProviderSyncRunOfJob,
 } from '@poolmaster/shared/db';
-import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncKind, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
+
+/** A run as a League or Event page shows it. */
+const PAGE_RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, outcomeCode: true, errorMessage: true, changedCount: true } as const satisfies Prisma.ProviderSyncRunSelect;
+type PageRunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof PAGE_RUN_SELECT }>;
+
+/** Each kind's run: of two written in the same instant either is the latest, and the first read is kept. A run that did not complete says nothing of what it changed. */
+function oneRunPerKind(runs: readonly PageRunRow[]): SportLeaguePageRun[] {
+  const byKind = new Map<string, SportLeaguePageRun>();
+  for (const run of runs) if (!byKind.has(run.kind)) byKind.set(run.kind, { ...run, changedCount: run.status === ProviderSyncRunStatus.COMPLETED ? run.changedCount : null });
+  return [...byKind.values()];
+}
 
 export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepository {
   constructor(private readonly prisma: ClientFor<'ingestion'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
@@ -46,6 +58,38 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
       await this.jobQueue.enqueueAll([job(runs)]);
       return runs;
     });
+  }
+
+  async findScoresLastChanged(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, Date>> {
+    if (sportEventIds.length === 0) return new Map();
+    const changed = await this.prisma.providerSyncRun.groupBy({
+      by: ['sportEventId'],
+      where: { sportEventId: { in: [...sportEventIds] }, kind: ProviderSyncKind.SCORES, status: ProviderSyncRunStatus.COMPLETED, changedCount: { gt: 0 } },
+      _max: { createdAt: true },
+    });
+    return new Map(changed.flatMap(({ sportEventId, _max }) => (sportEventId === null || _max.createdAt === null ? [] : [[sportEventId, _max.createdAt] as const])));
+  }
+
+  async findLatestOfLeague(sportLeagueId: string): Promise<SportLeaguePageRun[]> {
+    const latest = await this.prisma.providerSyncRun.groupBy({ by: ['kind'], where: { sportLeagueId }, _max: { createdAt: true } });
+    const keys = latest.flatMap((group) => (group._max.createdAt === null ? [] : [{ sportLeagueId, kind: group.kind, createdAt: group._max.createdAt }]));
+    const rows = keys.length === 0 ? [] : await this.prisma.providerSyncRun.findMany({ where: { OR: keys }, select: PAGE_RUN_SELECT, orderBy: { id: 'asc' } });
+    return oneRunPerKind(rows);
+  }
+
+  async findLatestOfEvents(sportEventIds: readonly string[]): Promise<Map<string, SportLeaguePageRun[]>> {
+    if (sportEventIds.length === 0) return new Map();
+    const latest = await this.prisma.providerSyncRun.groupBy({ by: ['sportEventId', 'kind'], where: { sportEventId: { in: [...sportEventIds] } }, _max: { createdAt: true } });
+    const keys = latest.flatMap((group) => (group.sportEventId === null || group._max.createdAt === null ? [] : [{ sportEventId: group.sportEventId, kind: group.kind, createdAt: group._max.createdAt }]));
+    const rows = keys.length === 0 ? [] : await this.prisma.providerSyncRun.findMany({ where: { OR: keys }, select: { ...PAGE_RUN_SELECT, sportEventId: true }, orderBy: { id: 'asc' } });
+    const byEvent = new Map<string, PageRunRow[]>();
+    for (const { sportEventId, ...run } of rows) {
+      if (sportEventId === null) continue;
+      const runs = byEvent.get(sportEventId);
+      if (runs === undefined) byEvent.set(sportEventId, [run]);
+      else runs.push(run);
+    }
+    return new Map([...byEvent].map(([sportEventId, runs]) => [sportEventId, oneRunPerKind(runs)]));
   }
 
   async findManyByIds(ids: readonly string[]): Promise<ProviderSyncRun[]> {

@@ -2,7 +2,7 @@
 
 import type { BackgroundJobRequest, ContestEntryStatus } from '@poolmaster/shared/domain';
 
-import type { RosterPickPool, LockedEntryPick } from '@poolmaster/shared/db';
+import type { RosterPickPool, LockedEntryPick, PickedFieldRowFacts } from '@poolmaster/shared/db';
 
 /** What one pick change writes: a pick to remove, a pick to add, or both, as a swap does. */
 export interface EntryPickWrite {
@@ -61,6 +61,11 @@ export interface EntryEventSettleInput {
   sportEventId: string;
   /** The covered slot whose entry row holds the entry's status (`entrySlotOfCoveredSlot`, #2016). */
   contestSeasonSlotId: string;
+  /**
+   * The event's field as the caller has read it, which the picks are joined with: a row it does not
+   * hold is asked of its owner, so `[]` says only that the caller has read none.
+   */
+  field: readonly PickedFieldRowFacts[];
   at: Date;
   settle: EntryEventSettle;
   /**

@@ -7,7 +7,7 @@ import type {
   SquaresBoardResponse,
 } from '@/lib/api';
 import { bracketLeagueContextFixture } from './bracket-fixtures';
-import { homeAwayMatchFixture, type HomeAwayMatchFixture } from './match-fixtures';
+import { homeAwayMatchFixture, homeAwaySideResults, type HomeAwayMatchFixture } from './match-fixtures';
 import { roundSlot } from './round-slots';
 
 export const SQUARES_KICKOFF = '2099-02-07T23:30:00.000Z';
@@ -30,7 +30,7 @@ export function squaresContestFixture(overrides: Partial<ContestDetailDto> = {})
 
 /** The one Game a board is played on: Game 1 of the Super Bowl, the Chiefs on side 1 and the Eagles on side 2. */
 export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): SportEventRoundMatchGameDto {
-  const [game] = homeAwayMatchFixture({
+  const described: HomeAwayMatchFixture = {
     id: 'game-1',
     sportEventId: 'event-1',
     roundNumber: 4,
@@ -41,8 +41,9 @@ export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): S
     isNeutralSite: true,
     scheduledDate: SQUARES_KICKOFF,
     ...overrides,
-  }).games;
-  return game;
+  };
+  const [{ id, gameNumber, status, isFinal, scheduledDate }] = homeAwayMatchFixture(described).games;
+  return { id, gameNumber, status, isFinal, scheduledDate, sideResults: homeAwaySideResults(described) };
 }
 
 /** The board of an open contest: two entries, the viewer's entry-1 holding one box. */

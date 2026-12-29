@@ -3,7 +3,7 @@
  * world. Every case also asks the entry's own page (`entrySlotRefusals`): a week named here is
  * one the entry can change there, which is the rule the pick saves refuse by.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, entrySlotOfCoveredSlot, MatchStatus, PickEmMode, Sport, SportEventStatus, type ContestEntry, type ContestRules, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, entrySlotOfCoveredSlot, MatchStatus, PickEmMode, Sport, SportEventStatus, SurvivorWeekCause, SurvivorWeekOutcome, type ContestEntry, type ContestRules, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { openPickSlots } from '../../../packages/core-api/src/modules/contests/open-pick-slots';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -11,6 +11,7 @@ import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
+import { MatchSide, withHomeAway } from '../../support/match-sides';
 
 const HOUR = 60 * 60 * 1000;
 const FIRST_LOCK = new Date('2026-09-10T20:00:00.000Z');
@@ -48,16 +49,19 @@ function setup() {
   }));
   const gameOf = (week: number, game: 0 | 1): SportEventRoundMatchResults => expectDefined(weeks[week - 1]?.games[game]);
   const configurations = world.configurationRepo();
+  const gamePicks = games.gamePicks();
+  const slotStandings = world.slotStandingRepo();
   const reads = {
     matchups: jest.spyOn(readers.eventGames, 'slotsWithMatchupsKnown'),
     toLock: jest.spyOn(readers.eventGames, 'slotsStillToLock'),
     schedules: jest.spyOn(readers.eventGames, 'slotSchedules'),
-    pickedGames: jest.spyOn(readers.eventGames, 'matchSchedules'),
+    entryPicks: jest.spyOn(gamePicks, 'findByEntriesAndEvents'),
+    savedWeeks: jest.spyOn(slotStandings, 'findSettledSurvivorWeeks'),
     rules: jest.spyOn(configurations, 'findRulesByContests'),
     tiebreakers: jest.spyOn(configurations, 'findTiebreakersByContests'),
     polls: findForEvents,
   };
-  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...readers }), configurations, sportEvents: world.sportEventRepo(), eventGames: readers.eventGames, polls: { findForEvents } };
+  const deps = { ...world.contestServiceDeps({ gamePicks, ...readers }), configurations, slotStandings, sportEvents: world.sportEventRepo(), eventGames: readers.eventGames, polls: { findForEvents } };
   const asked: { contest: ContestWithDraw; entries: ContestEntry[]; weekSlots: string[] }[] = [];
 
   const add = async (rules: ContestRules, plans: readonly EntryPlan[], status: ContestStatus = ContestStatus.ACTIVE) => {
@@ -83,12 +87,12 @@ function setup() {
   };
 
   /** The week number each entry is asked for at that hour, null for none, having checked each named week against the entry's own page. */
-  const openWeeks = async (hours: number, out: readonly string[] = []): Promise<Record<string, number | null>> => {
+  const openWeeks = async (hours: number): Promise<Record<string, number | null>> => {
     const now = at(hours);
     const contests = await Promise.all(asked.map(async (each) => ({ ...each, contest: expectDefined(await world.contestRepo().findWithDrawById(each.contest.id)) })));
     const eventsById = await new ContestService(deps).findEventsForContests(contests.map(({ contest }) => contest));
     Object.values(reads).forEach((read) => read.mockClear());
-    const open = await openPickSlots(deps, contests, eventsById, (entryId) => out.includes(entryId), now);
+    const open = await openPickSlots(deps, contests, eventsById, now);
     const calls = Object.fromEntries(Object.entries(reads).flatMap(([name, read]) => (read.mock.calls.length === 0 ? [] : [[name, read.mock.calls.length]])));
     const named: Record<string, number | null> = {};
     for (const { contest, entries, weekSlots } of contests) {
@@ -111,6 +115,20 @@ function setup() {
     setOpponentKnown: (week: number, known: boolean) => {
       const match = gameOf(week, 1);
       games.putMatches([known ? match : { ...match, sides: match.sides.map((side, index) => (index === 1 ? { ...side, sportEventParticipantId: null } : side)) }]);
+    },
+    /** Ends a game against the team every pick here is on, its first side. */
+    lose: (week: number, game: 0 | 1) => games.putMatches([withHomeAway(expectDefined(games.matches.get(gameOf(week, game).id)), { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 20, awayScore: 10 })]),
+    /** Settles a contest's week 1 as each entry's saved outcome, its games kept as they are, and ends its event. */
+    settleFirstWeek: async (outcomes: Record<string, typeof SurvivorWeekOutcome.SURVIVED | typeof SurvivorWeekOutcome.ELIMINATED>) => {
+      const { contest, weekSlots: [first] } = expectDefined(asked[0]);
+      const contestSeasonSlotId = expectDefined(first);
+      await world.slotStandingRepo().upsertMany(contest.id, [contestSeasonSlotId], Object.entries(outcomes).map(([contestEntryId, outcome], index) => ({
+        contestId: contest.id, contestEntryId, contestSeasonSlotId, position: index + 1, displayPosition: String(index + 1), scoredPickCount: 1, correctPickCount: null,
+        totalScore: 0, asOf: at(30), settledAt: at(30), rosterPicks: null,
+        survivor: { outcome, cause: SurvivorWeekCause.PICK, livesLost: outcome === SurvivorWeekOutcome.SURVIVED ? 0 : 1 },
+      })), []);
+      await world.slotStandingRepo().saveSettledSlots(contest.id, [{ contestSeasonSlotId, tiebreakerActual: null, countedGameCount: 2 }]);
+      world.setEventStatus(expectDefined(weeks[0]).event.id, SportEventStatus.COMPLETED);
     },
     setGame: (week: number, game: 0 | 1, status: MatchStatus) => games.putMatches([{ ...expectDefined(games.matches.get(gameOf(week, game).id)), status }]),
   };
@@ -201,17 +219,42 @@ describe('openPickSlots', () => {
     expect(await openWeeks(1)).toEqual({ in: 1 });
   });
 
-  it('names no week for a survivor entry its kept board has out, and leaves the team\'s other entry its week', async () => {
-    const { add, openWeeks } = setup();
-    await add(survivor(2), [
-      { name: 'gone', submitted: [1], picks: [{ week: 1, game: 1 }] },
+  it('names no week for a survivor entry whose losing game has just ended, before its week settles, and leaves the team\'s winning entry the next one (#4166)', async () => {
+    const { add, openWeeks, lose } = setup();
+    await add(survivor(1), [
+      { name: 'lost', submitted: [1], picks: [{ week: 1, game: 0 }] },
       { name: 'still', submitted: [1], picks: [{ week: 1, game: 1 }] },
     ]);
 
-    expect(await openWeeks(1, ['gone'])).toEqual({ gone: null, still: 1 });
+    expect(await openWeeks(3)).toEqual({ lost: 2, still: 1 });
+    lose(1, 0);
+    expect(await openWeeks(3)).toEqual({ lost: null, still: 1 });
+    expect(await openWeeks(24)).toEqual({ lost: null, still: 2 });
   });
 
-  it('counts the weeks missed by a survivor entry that never submitted one, which no board ranks: out at once with one life, still in with two', async () => {
+  it('names no week for a survivor entry its settled week saved as eliminated, and the next for one saved as survived, from what the week saved and not its games (#4166)', async () => {
+    const { add, openWeeks, settleFirstWeek, calls } = setup();
+    await add(survivor(1), [
+      { name: 'eliminated', submitted: [1], picks: [{ week: 1, game: 0 }] },
+      { name: 'survived', submitted: [1], picks: [{ week: 1, game: 1 }] },
+    ]);
+
+    await settleFirstWeek({ eliminated: SurvivorWeekOutcome.ELIMINATED, survived: SurvivorWeekOutcome.SURVIVED });
+
+    expect(await openWeeks(48)).toEqual({ eliminated: null, survived: 2 });
+    expect(calls()).toMatchObject({ savedWeeks: 1 });
+    expect(calls()).not.toHaveProperty('schedules');
+  });
+
+  it('keeps a survivor entry that lost with a life left asked for its next week', async () => {
+    const { add, openWeeks, lose } = setup();
+    await add(survivor(2), [{ name: 'lost', submitted: [1], picks: [{ week: 1, game: 0 }] }]);
+
+    lose(1, 0);
+    expect(await openWeeks(3)).toEqual({ lost: 2 });
+  });
+
+  it('counts the weeks missed by a survivor entry that never submitted one: out at once with one life, still in with two', async () => {
     const one = setup();
     await one.add(survivor(1), [{ name: 'never', submitted: [] }]);
     const two = setup();
@@ -245,6 +288,6 @@ describe('openPickSlots', () => {
     await openWeeks(-1);
     expect(calls()).toEqual({ matchups: 1, toLock: 1, rules: 1, tiebreakers: 1, polls: 1, schedules: 1 });
     await openWeeks(1);
-    expect(calls()).toEqual({ matchups: 1, toLock: 1, rules: 1, tiebreakers: 1, polls: 1, schedules: 1, pickedGames: 1 });
+    expect(calls()).toEqual({ matchups: 1, toLock: 1, rules: 2, tiebreakers: 1, polls: 1, schedules: 2, entryPicks: 1 });
   });
 });

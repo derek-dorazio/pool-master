@@ -8,11 +8,9 @@ import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
   PrismaSportEventParticipantRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
-  PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -86,8 +84,8 @@ function repos() {
     events: eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['delete', 'edit', 'moveStatus', 'writeFacts']),
     rounds: eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany', 'reschedule']),
     field: eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany', 'delete']),
-    tiers: eachCallAsWriteRoute(new PrismaSportEventSlotTierRepository(getAppPrisma()), ['createMany']),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()),
+    tiers: eachCallAsWriteRoute(integrationAdapters().sportEventSlotTiers, ['createMany']),
+    valuations: integrationAdapters().sportEventSlotParticipantValuations,
     fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
     participants: integrationOwners().participants.participants,
     mappings: integrationOwners().participants.participantProviderMappings,
@@ -767,7 +765,8 @@ describe('SportEventSlotTierRepository and valuations', () => {
       ],
     });
 
-    const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
+    const seasonSlots = await integrationAdapters().sportEvents.findSlots([event.id]);
+    const [read] = expectDefined((await integrationAdapters().eventSetSlots.findShownTierSlots(seasonSlots)).get(event.id), 'the event\'s slots');
     expect(read.tierLayout).toMatchObject({ platformTierProfileId: profile.id, type: 'EQUAL_GROUPS', tierSize: 1, spread: TierSpread.FIXED_SIZE });
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual(expect.arrayContaining([
       expect.objectContaining({ sportEventParticipantId: first.id, sportEventSlotTierId: tier1.id }),
@@ -801,7 +800,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
 
 describe('Budget pricing on the event slot (#93, #2044)', () => {
   it('prices the field and records the pricing values on its slot in one write, read back typed with the profile\'s name', async () => {
-    const { tiers, valuations, field } = repos();
+    const { valuations, field } = repos();
     const event = await createEvent();
     const [ana, ben] = await createParticipants(['Ana', 'Ben']);
     await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
@@ -816,13 +815,13 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
       ],
     });
 
-    const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
+    const [read] = expectDefined((await integrationAdapters().eventSetSlots.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
     expect(read.pricing).toEqual(await standardPricingIn(getPrisma()));
     expect((await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).map((row) => row.price)).toEqual(expect.arrayContaining([12000, 6000]));
   });
 
   it('writes neither the prices nor the slot\'s pricing values when one price fails', async () => {
-    const { tiers, valuations, field } = repos();
+    const { valuations, field } = repos();
     const event = await createEvent();
     const [ana] = await createParticipants(['Ana']);
     await field.createMany(event.id, [{ participantId: ana.id }]);
@@ -837,7 +836,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
       ],
     })).rejects.toBeDefined();
 
-    const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
+    const [read] = expectDefined((await integrationAdapters().eventSetSlots.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
     expect(read.pricing).toBeNull();
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([]);
   });

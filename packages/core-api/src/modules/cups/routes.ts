@@ -3,13 +3,13 @@
  * league read them (root admins bypass); cups crown on their own, by job, so no route crowns one.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { PlanFeature } from '@poolmaster/shared/domain';
+import { CupStatus, PlanFeature } from '@poolmaster/shared/domain';
 import type { ListCupsQuery } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import type { CrownedCupReader } from '@poolmaster/shared/db';
+import type { CrownedCupReader, CupRepository } from '@poolmaster/shared/db';
 import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../leagues/permissions';
 import { describePlanFeatureGate, requirePlanFeatures } from '../plans/plan-feature-gate';
 import type { YearGatedModuleOptions } from '../plans/routes';
@@ -21,6 +21,8 @@ const MEMBERS_ONLY = 'Active members of the league only (root admins bypass): 40
 
 export interface CupsModuleOptions extends YearGatedModuleOptions, LeagueScopedModuleOptions {
   cupService: CupService;
+  /** The cup a route's path names, read once for its plan gate and its handler. */
+  cups: Pick<CupRepository, 'findById'>;
   /** The year of the crowned cup a route's path names, which its plan gate reads. */
   crownedCups: Pick<CrownedCupReader, 'findYearOf'>;
 }
@@ -29,13 +31,17 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
   void fastify.register(schemaComponentsPlugin);
 
   const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
-  const { crownedCups } = opts;
+  const { cups, crownedCups } = opts;
   // A cup read by id is a read of its Season's year: a closed one needs PAST_YEARS (#961). An open
   // cup's year is never closed (a year closes only once its cups are crowned), so it names none, and
-  // neither does a cup that is not there, which the handler answers 404.
+  // neither does a cup that is not there, which the handler answers 404. The handler reads the
+  // same row, so an open cup's gate costs it nothing; only a crowned cup is asked its year.
   const withStandings = requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
     year: {
-      yearOf: async (request: FastifyRequest) => await crownedCups.findYearOf((request.params as { cupId: string }).cupId) ?? undefined,
+      yearOf: async (request: FastifyRequest) => {
+        const { cupId } = request.params as { cupId: string };
+        return (await cups.findById(cupId))?.status === CupStatus.CROWNED ? await crownedCups.findYearOf(cupId) ?? undefined : undefined;
+      },
       closedYears: opts.closedYears,
     },
   });

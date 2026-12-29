@@ -95,6 +95,7 @@ export function LeagueStructureSlotsSection({ slots }: { slots: readonly SlotDef
         columns={slotColumns}
         data={[...slots]}
         emptyMessage="No slot definitions for this league."
+        rowNoun="page.shared.gridRowSlot"
         filterTestIdPrefix="root-admin-league-structure-slots-filter"
         getRowId={(slot) => slot.id}
         openRowDialog={(slot) => setOpenSlotId(slot.id)}

@@ -199,19 +199,21 @@ export function narrowedEtag(etag: string, mineOf: string | null | undefined, se
 
 type CacheLogger = Pick<FastifyBaseLogger, 'info' | 'warn'>;
 
-export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board, Batch = undefined> {
+export interface LeaderboardCacheDeps<Subject extends BoardSubject, Board, Batch = undefined, Key extends LeaderboardKey = LeaderboardKey> {
   store: LeaderboardStore<Board>;
   /**
    * The key of each subject as its inputs stand now, in a fixed number of statements however
    * many subjects are asked. A subject it leaves out is a fault.
    */
-  readKeys(subjects: readonly Subject[]): Promise<Map<Subject, LeaderboardKey>>;
+  readKeys(subjects: readonly Subject[]): Promise<Map<Subject, Key>>;
   /**
    * The subject's board from the rows as they stand. Everything it uses is read here, after the
    * key. `batch` is the one `newBatch` gave the getMany that asked, so boards computed together
-   * can share their reads; null for a get, which computes one board on its own.
+   * can share their reads; null for a get, which computes one board on its own. `key` is the key
+   * the board is computed under, for a computation that keeps a part of its own by what the
+   * caller's key holds beside the two parts the cache compares.
    */
-  compute(subject: Subject, batch: Batch | null): Promise<Board>;
+  compute(subject: Subject, batch: Batch | null, key: Key): Promise<Board>;
   /** What the boards one getMany computes share (batched reads); none when absent. */
   newBatch?: () => Batch;
   /** When time alone changes the board (#3114): a kept board is not sent from then on. Null when never. */
@@ -230,11 +232,11 @@ const ComputedFor = {
 } as const;
 type ComputedFor = (typeof ComputedFor)[keyof typeof ComputedFor];
 
-export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undefined> {
+export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undefined, Key extends LeaderboardKey = LeaderboardKey> {
   /** Computations under way, by subject and key: readers of the same key share one. */
   private readonly inFlight = new Map<string, Promise<KeptLeaderboard<Board>>>();
 
-  constructor(private readonly deps: LeaderboardCacheDeps<Subject, Board, Batch>) {}
+  constructor(private readonly deps: LeaderboardCacheDeps<Subject, Board, Batch, Key>) {}
 
   /** The subject's board: kept when its key is unchanged, else as the file comment says. */
   async get(subject: Subject): Promise<CachedLeaderboard<Board>> {
@@ -262,11 +264,11 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   }
 
   /** The key read never answers from the request's memo: a remembered row could be older than the board's. */
-  private keysOf(subjects: readonly Subject[]): Promise<Map<Subject, LeaderboardKey>> {
+  private keysOf(subjects: readonly Subject[]): Promise<Map<Subject, Key>> {
     return outsideReadMemo(() => this.deps.readKeys(subjects));
   }
 
-  private async boardFor(subject: Subject, key: LeaderboardKey, batch: Batch | null): Promise<CachedLeaderboard<Board>> {
+  private async boardFor(subject: Subject, key: Key, batch: Batch | null): Promise<CachedLeaderboard<Board>> {
     // A unit of work sees its own uncommitted rows, which no other reader may be handed.
     if (inUnitOfWork()) return answerOf(await this.computeBoard(subject, key, batch, ComputedFor.READ));
 
@@ -288,12 +290,12 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   }
 
   /** Starts the new board's computation without waiting for it; its failure is logged where it is computed. */
-  private computeBehind(subject: Subject, key: LeaderboardKey, batch: Batch | null): void {
+  private computeBehind(subject: Subject, key: Key, batch: Batch | null): void {
     outsideRequest(() => this.computeShared(subject, key, batch, ComputedFor.BACKGROUND)).catch(() => undefined);
   }
 
   /** The computation of `subject`'s board under `key` that is under way, else a new one, kept when it lands. */
-  private computeShared(subject: Subject, key: LeaderboardKey, batch: Batch | null, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
+  private computeShared(subject: Subject, key: Key, batch: Batch | null, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
     const flight = JSON.stringify([placeOf(subject), key.structural, key.results]);
     const underWay = this.inFlight.get(flight);
     if (underWay !== undefined) return underWay;
@@ -312,7 +314,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   }
 
   /** Computes the board, logging the contest, kind, milliseconds, statements and size (#3089 §4). */
-  private computeBoard(subject: Subject, key: LeaderboardKey, batch: Batch | null, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
+  private computeBoard(subject: Subject, key: Key, batch: Batch | null, computedFor: ComputedFor): Promise<KeptLeaderboard<Board>> {
     const computedAt = this.deps.now();
     const startedAt = performance.now();
     return countingQueriesOf(async (usage) => {
@@ -325,7 +327,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
         statements: usage.queryCount,
       });
       try {
-        const board = await outsideReadMemo(() => this.deps.compute(subject, batch));
+        const board = await outsideReadMemo(() => this.deps.compute(subject, batch, key));
         const data = { ...measured(), size: this.deps.sizeOf(board) };
         // No request owns a background computation, so its budget is checked here.
         if (data.statements > REQUEST_QUERY_BUDGET) {
@@ -343,7 +345,7 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
   }
 }
 
-function keyIn<Subject extends BoardSubject>(keys: Map<Subject, LeaderboardKey>, subject: Subject): LeaderboardKey {
+function keyIn<Subject extends BoardSubject, Key extends LeaderboardKey>(keys: Map<Subject, Key>, subject: Subject): Key {
   const key = keys.get(subject);
   if (key === undefined) throw new Error(`No leaderboard key was read for contest ${subject.contestId}`);
   return key;

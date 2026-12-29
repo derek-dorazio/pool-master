@@ -11,7 +11,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
@@ -19,16 +19,13 @@ import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickof
 import { SportEventError } from './errors';
 import { handEntryStateOf } from './admin-entry-source';
 import type { EventGamesReads } from './event-games-reader';
-import type { GameResultsReads } from './game-results-reader';
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 
 export interface RootAdminKickoffEntryDeps extends GameKickoffWriterDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
-  /** The one Game entered, as it is scheduled. */
-  eventGames: Pick<EventGamesReads, 'scheduledGames'>;
-  /** The match the entry changed, which it answers. */
-  gameResults: Pick<GameResultsReads, 'matchResults'>;
+  /** The one Game entered, as it is scheduled, and the match the entry changed, which it answers. */
+  eventGames: Pick<EventGamesReads, 'scheduledGames' | 'matchSchedule'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   now: Clock;
@@ -44,7 +41,7 @@ export class RootAdminKickoffEntry {
    * event, 404 GAME_KICKOFF_GAME_NOT_FOUND for a Game not in it; 409 GAME_KICKOFF_FED when the feed sent the Game's kickoff with its time; 409
    * ADMIN_OVERRIDE_SAME_AS_FEED for the kickoff the Game already has. Returns the match the entry changed.
    */
-  async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatchResults> {
+  async enter(sportEventId: string, gameId: string, kickoff: Date, source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<SportEventRoundMatchSchedule> {
     // The same entry on every event, a test event loaded as documents too (#3290, #3870).
     await handEntryStateOf(this.deps.sportEvents, sportEventId);
     // The event's lock first, before the kickoff is read (#3501): the field sync's write waits for the entry, or the entry for it.
@@ -67,6 +64,6 @@ export class RootAdminKickoffEntry {
     await writeAdminGameKickoff(this.deps, { sportEventId, match, game }, entered, source, at);
     const override = await this.deps.entries.record(lock, subject, decision, source, at);
     this.deps.logger?.info({ sportEventId, gameId, adminOverrideId: override.id, kind: override.kind }, 'A root admin entered a synced Game\'s kickoff; the sync keeps it until the feed sends a timed one');
-    return this.deps.gameResults.matchResults(match.id);
+    return this.deps.eventGames.matchSchedule(match.id);
   }
 }

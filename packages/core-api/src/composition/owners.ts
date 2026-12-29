@@ -63,26 +63,37 @@ import type {
   ProviderSyncFindingRepository,
   ProviderSyncRunRepository,
   RefreshTokenRepository,
+  RemapCatalogRepository,
+  RemapEventRepository,
+  RemapParticipantReader,
   ScopeLocks,
   Owner,
   SeasonCompetitionStatusRepository,
   SeatPickVoidWriter,
+  SetTemplateReader,
   SlotDefinitionReader,
   SlotPlayReader,
   SlotPlayWriter,
   SlotStatusRepository,
   SlotTiebreakerRepository,
   SportEventContestReader,
+  SportEventSlotParticipantValuationRepository,
+  SportEventSlotTierRepository,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
   SportLeagueRepository,
   SportLeagueRosterRepository,
   SportLeagueSeasonRepository,
+  SportLeagueEventReader,
+  SportLeagueStructureReader,
   SportRepository,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
   StandingsEmailPositionRepository,
+  StartWatchGameReader,
+  SyncDueCatalogReader,
+  SyncDueEventReader,
   UserCredentialsRepository,
   UserRepository,
   PickedPlayReader,
@@ -143,6 +154,9 @@ import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-se
 import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepositoryDeps } from '../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
 import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
+import { PrismaRemapCatalogRepository } from '../adapters/prisma-remap-catalog-repository';
+import { PrismaRemapEventRepository } from '../adapters/prisma-remap-event-repository';
+import { PrismaRemapParticipantReader } from '../adapters/prisma-remap-participant-reader';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
 import { PrismaSeasonCompetitionStatusRepository } from '../adapters/prisma-season-competition-status-repository';
 import { PrismaSeatPickVoidWriter } from '../adapters/prisma-seat-pick-void-writer';
@@ -150,6 +164,9 @@ import { PrismaSlotDefinitionReader } from '../adapters/prisma-slot-definition-r
 import { PrismaSlotPlayReader, PrismaSlotPlayWriter } from '../adapters/prisma-slot-play-reader';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSportLeagueRepository, PrismaSportRepository } from '../adapters/prisma-sport-catalog-repositories';
+import { PrismaSetTemplateReader } from '../adapters/prisma-set-template-reader';
+import { PrismaSportEventSlotParticipantValuationRepository } from '../adapters/prisma-sport-event-slot-participant-valuation-repository';
+import { PrismaSportEventSlotTierRepository } from '../adapters/prisma-sport-event-slot-tier-repository';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
 import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
@@ -160,6 +177,11 @@ import { PrismaSquaresRepository } from '../adapters/prisma-squares-repository';
 import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
 import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
 import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
+import { PrismaStartWatchGameReader } from '../adapters/prisma-start-watch-game-reader';
+import { PrismaSportLeagueEventReader } from '../adapters/prisma-sport-league-event-reader';
+import { PrismaSportLeagueStructureReader } from '../adapters/prisma-sport-league-structure-reader';
+import { PrismaSyncDueCatalogReader } from '../adapters/prisma-sync-due-catalog-reader';
+import { PrismaSyncDueEventReader } from '../adapters/prisma-sync-due-event-reader';
 import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
 import { PrismaUserRepository } from '../adapters/prisma-user-repository';
 import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
@@ -176,7 +198,7 @@ import type { ClientFor } from './model-owners';
 
 /** What the events owner is handed of other owners: their named writes its own writers call. */
 export interface EventsOwnerDeps {
-  /** The admin overrides owner's write of what a feed's poll or box score does to the root admins' overrides it met. */
+  /** The admin overrides owner's write of what a feed's poll or box score, or a tiering or pricing, does to the root admins' overrides it met. */
   readonly overrideSyncEffects: AdminOverrideSyncEffectWriter;
   /** The job queue owner's write of the jobs a tier set or a tiebreaker game starts. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
@@ -196,8 +218,8 @@ export interface EventsOwnerDeps {
  *
  * So far it holds the week's stored poll, the names of events other owners' rows are about, the
  * events on the slots a championship, a cup and a trophy cover (#3998), what an event has
- * played in the Season slots it covers (#3994), and a slot's player tier set, its tiebreaker game
- * and a Game's box score (#3993).
+ * played in the Season slots it covers (#3994), and a slot's tiers and prices, its player tier set,
+ * its tiebreaker game and a Game's box score (#3993).
  * Every other events table moves here by its own ticket (#3975), each move taking its keys off the
  * flat `Adapters` type.
  */
@@ -207,12 +229,18 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const eventNames: EventNameReader = new PrismaEventNameReader(client);
   const championshipEvents: ChampionshipEventReader = new PrismaChampionshipEventReader(client);
   const slotPlays: SlotPlayReader = new PrismaSlotPlayReader(client);
+  const startWatchGames: StartWatchGameReader = new PrismaStartWatchGameReader(client);
+  const syncDueEvents: SyncDueEventReader = new PrismaSyncDueEventReader(client);
+  const remapEvents: RemapEventRepository = new PrismaRemapEventRepository(client);
+  const sportLeagueEvents: SportLeagueEventReader = new PrismaSportLeagueEventReader(client);
   const slotPlayWriter: SlotPlayWriter = new PrismaSlotPlayWriter(client);
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(client, deps.jobQueue);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(client, deps.jobQueue);
   const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(client, deps.locks, deps.overrideSyncEffects);
   const pickedPlays: PickedPlayReader = new PrismaPickedPlayReader(client);
-  return { pickedPlays, weekPolls, weekPollWriter, eventNames, championshipEvents, slotPlays, slotPlayWriter, playerTierSets, slotTiebreakers, gamePlayerStats };
+  const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(client);
+  const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(client, deps.overrideSyncEffects);
+  return { pickedPlays, weekPolls, weekPollWriter, eventNames, championshipEvents, slotPlays, startWatchGames, syncDueEvents, remapEvents, sportLeagueEvents, slotPlayWriter, sportEventSlotTiers, sportEventSlotParticipantValuations, playerTierSets, slotTiebreakers, gamePlayerStats };
 }
 
 /**
@@ -294,7 +322,8 @@ function buildParticipantsOwner(client: ClientFor<'participants'>, deps: Partici
   const participantProviderMappings: SportLeagueParticipantProviderMappingRepository = new PrismaSportLeagueParticipantProviderMappingRepository(client, deps.jobQueue);
   const sportLeagueRosters: SportLeagueRosterRepository = new PrismaSportLeagueRosterRepository(client, deps);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(client, deps);
-  return { participants, participantProviderMappings, sportLeagueRosters, playerRatings };
+  const remapParticipants: RemapParticipantReader = new PrismaRemapParticipantReader(client);
+  return { participants, participantProviderMappings, sportLeagueRosters, playerRatings, remapParticipants };
 }
 
 /** What the platform owner is handed besides its client. */
@@ -439,6 +468,7 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, ex
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client);
+  const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(client);
   const seatPickVoids: SeatPickVoidWriter = new PrismaSeatPickVoidWriter(client);
   const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, locks);
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);
@@ -452,7 +482,7 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, ex
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(client);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(client, locks, jobQueue);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
-  return { contests, contestConfigurations, contestSetups, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { contests, contestConfigurations, contestSetups, setTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */
@@ -485,7 +515,10 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
   const clutchCardLeagues: ClutchCardLeagueRepository = new PrismaClutchCardLeagueRepository(client, deps.locks);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(client, deps);
   const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(client, deps);
-  return { championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues };
+  const syncDueCatalog: SyncDueCatalogReader = new PrismaSyncDueCatalogReader(client);
+  const remapCatalog: RemapCatalogRepository = new PrismaRemapCatalogRepository(client);
+  const sportLeagueStructure: SportLeagueStructureReader = new PrismaSportLeagueStructureReader(client);
+  return { sportLeagueStructure, championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues, syncDueCatalog, remapCatalog };
 }
 
 /** What the caller hands every owner's builder. */

@@ -22,7 +22,7 @@ afterAll(async () => {
 
 /** The event's slots as its tier sets read them. */
 async function tierSlotsOf(w: SportEventsWorld, sportEventId: string): Promise<SportEventTierSlot[]> {
-  return (await w.tiers.findTierSlots([sportEventId])).get(sportEventId) ?? [];
+  return (await w.setSlots.findTierSlots([sportEventId])).get(sportEventId) ?? [];
 }
 
 /** The event's tier-set slot. */
@@ -289,7 +289,7 @@ describeRepositoryContract<SportEventsWorld>(
     });
 
     describe('SportEventParticipantRepository.updateMany', () => {
-      it('[leaves-others] writes each row\'s change and manual price and tier move (rewriteValuations), leaving a row not named as it was', async () => {
+      it('[leaves-others] writes each row\'s change and manual price and tier move (rewriteValuations, deleteFreeValuations), leaving a row not named as it was', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { event, rowOf } = await fieldOf(w, league, ['Amy', 'Bob', 'Cat']);
@@ -360,14 +360,14 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventSlotTierRepository.findTierSlots', () => {
+    describe('EventSetSlotReader.findTierSlots', () => {
       it('answers each event\'s slots in play order, the first its tier-set slot, and none for an event covering no slot', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
-        const slots = await w.tiers.findTierSlots([event, randomUUID()]);
+        const slots = await w.setSlots.findTierSlots([event, randomUUID()]);
         const [first, later] = slots.get(event) ?? [];
-        expect([first.isTierSetSlot, later.isTierSetSlot, first.tierLayout, first.pricing]).toEqual([true, false, null, null]);
+        expect([first.isTierSetSlot, later.isTierSetSlot, first.tierSettings, first.pricing]).toEqual([true, false, null, null]);
         expect([...slots.values()].map((list) => list.length)).toEqual([2, 0]);
       });
 
@@ -381,22 +381,46 @@ describeRepositoryContract<SportEventsWorld>(
         await w.valuations.assignSlotTiers({ write: CALCULATED_TIERS, slot, tierSettings: { platformTierProfileId, tierSize: 4, spread: TierSpread.FIXED_SIZE }, assignments: [] });
         await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing, assignments: [] });
         const built = await setSlotOf(w, event);
-        expect({ profile: built.tierLayout === null ? null : platformTierProfileId, pricing: built.pricing }).toEqual({ profile: platformTierProfileId, pricing });
+        expect({ profile: built.tierSettings === null ? null : platformTierProfileId, pricing: built.pricing }).toEqual({ profile: platformTierProfileId, pricing });
       });
     });
 
-    describe('SportEventSlotTierRepository.findPickSetSlots', () => {
-      it('answers the same slots, sets held and pricing as the tier slots, in the same order, with nothing of how they were tiered or lock', async () => {
+    describe('EventSetSlotReader.findSetSlotOfEach', () => {
+      it('answers each ask with the slot its contest picks from and that slot\'s pricing, an event of one slot and one of two alike, and undefined for an unknown event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const [one, two] = [await w.event(league, { startsAt: at(5) }), await w.event(league, { startsAt: at(20), laterSlotsAt: [at(27)] })];
+        const pricing = await leaguePricing(w, league);
+        for (const event of [one, two]) await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: await setSlotOf(w, event), pricing, assignments: [] });
+        const ask = (sportEventId: string) => ({ sportEventId, coveredSlotDefinitionIds: [], setKind: TierSetKind.FIELD });
+
+        const chosen = await w.setSlots.findSetSlotOfEach([ask(two), ask(one), ask(randomUUID())]);
+
+        const expected = async (event: string) => {
+          const { id, sportEventId, seasonSlotId } = await setSlotOf(w, event);
+          return { id, sportEventId, seasonSlotId, pricing };
+        };
+        expect(chosen).toEqual([await expected(two), await expected(one), undefined]);
+      });
+    });
+
+    describe('SportEventSlotTierRepository.findSetSlots', () => {
+      it('answers each event\'s slots with their event\'s status and what each set was last tiered and priced with, null until it is, and none for an event covering no slot', async () => {
         const w = world();
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
+        const slot = await setSlotOf(w, event);
+        const platformTierProfileId = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId ?? '';
         const pricing = await leaguePricing(w, league);
-        await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot: await setSlotOf(w, event), pricing, assignments: [] });
+        const tierSettings = { platformTierProfileId, tierSize: 4, spread: TierSpread.FIXED_SIZE };
+        await w.valuations.assignSlotTiers({ write: CALCULATED_TIERS, slot, tierSettings, assignments: [] });
+        await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing, assignments: [] });
+        const eventStatus = (await w.events.findRowById(event))?.status;
         const unknown = randomUUID();
-        const slots = await w.tiers.findPickSetSlots([event, unknown]);
-        const tierSlots = (await w.tiers.findTierSlots([event])).get(event) ?? [];
-        expect(slots.get(event)).toEqual(tierSlots.map(({ id, sportEventId, seasonSlotId, slotDefinitionId, holdsTierSet, isTierSetSlot, holdsPlayerSet, pricing: priced }) => ({ id, sportEventId, seasonSlotId, slotDefinitionId, holdsTierSet, isTierSetSlot, holdsPlayerSet, pricing: priced })));
-        expect(slots.get(event)?.map((slot) => [slot.isTierSetSlot, slot.pricing])).toEqual([[true, pricing], [false, null]]);
+        const slots = await w.tiers.findSetSlots([event, unknown]);
+        const [first, later] = [slots.get(event)?.find((each) => each.id === slot.id), slots.get(event)?.find((each) => each.id !== slot.id)];
+        expect(first).toEqual({ id: slot.id, sportEventId: event, seasonSlotId: slot.seasonSlotId, eventStatus, tierSettings, pricing });
+        expect([later?.eventStatus, later?.tierSettings, later?.pricing]).toEqual([eventStatus, null, null]);
         expect(slots.get(unknown)).toEqual([]);
       });
     });
@@ -407,7 +431,7 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const event = await w.event(league, { startsAt: at(5), laterSlotsAt: [at(12)] });
         const other = await w.event(league, { startsAt: at(19) });
-        const [, later] = (await w.tiers.findTierSlots([event])).get(event) ?? [];
+        const [, later] = (await w.setSlots.findTierSlots([event])).get(event) ?? [];
         expect(await w.tiers.findSlotId(event, later.seasonSlotId)).toBe(later.id);
         expect(await w.tiers.findSlotId(other, later.seasonSlotId)).toBeNull();
         expect(await w.tiers.findSlotId(event, randomUUID())).toBeNull();
@@ -685,8 +709,8 @@ describeRepositoryContract<SportEventsWorld>(
         const platformTierProfileId = (await w.sportLeagues.findSettings(league.id))?.platformTierProfileId ?? '';
         await w.valuations.assignSlotTiers({ write: CALCULATED_TIERS, slot, tierSettings: { platformTierProfileId, tierSize: 3, spread: TierSpread.FIXED_SIZE }, assignments: [tierPlace(rowOf('Amy'), tiers.get('T1') ?? '', 1, ValuationSource.AUTO_ODDS)] });
         expect((await w.valuations.findBySlot(slot.id, TierSetKind.FIELD)).map((row) => row.sportEventSlotTierId)).toEqual([tiers.get('T1')]);
-        expect((await setSlotOf(w, event)).tierLayout).not.toBeNull();
-        expect((await setSlotOf(w, other)).tierLayout).toBeNull();
+        expect((await setSlotOf(w, event)).tierSettings).not.toBeNull();
+        expect((await setSlotOf(w, other)).tierSettings).toBeNull();
       });
     });
 

@@ -23,13 +23,14 @@
  *   round (the champion in the final), so it survives every round; the other picks a first-round
  *   loser and is out in week 1.
  */
+import { gameOneScores, gamesWonOf } from '../support/game-results';
 import {
   createContest,
   createTestDataProvider,
   getBracketLeaderboard,
   getContest,
   getEvent,
-  getEventBracket,
+  getEventSchedule,
   getGamePicks,
   getSurvivorLeaderboard,
   listContestConfigTemplateChoices,
@@ -46,7 +47,7 @@ import {
 import { ContestEntryStatus, ContestStatus, ContestType, LeaderboardKind, ScoringDefinition, SlotKind, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
   type ContestDetailDto,
   type GamePicksResponse,
   type SportEventRoundMatchDto,
@@ -136,7 +137,14 @@ function dailyMomentsOf(committed: Parameters<typeof dueMomentsOf>[0]): string[]
 }
 
 async function bracketOf(admin: Client, eventId: string): Promise<Match[]> {
-  return expectMatchesSchema(SportEventBracketResponseSchema, await must(getEventBracket({ client: admin, path: { eventId } }), 'Read the bracket')).matches.map(withHomeAwayRead);
+  return expectMatchesSchema(SportEventScheduleResponseSchema, await must(getEventSchedule({ client: admin, path: { eventId } }), 'Read the bracket')).matches.map(withHomeAwayRead);
+}
+
+/** The total a final's tiebreaker asks for: a single game's combined score, null while it has none, or how many games a series was decided in. */
+async function totalOf(admin: Client, match: Match): Promise<number | null> {
+  if (match.games.length > 1) return [...(await gamesWonOf(admin, match)).values()].reduce((sum, won) => sum + won, 0);
+  const { homeScore, awayScore } = await gameOneScores(admin, match);
+  return homeScore === null || awayScore === null ? null : homeScore + awayScore;
 }
 
 async function fieldOf(admin: Client, eventId: string) {
@@ -157,7 +165,7 @@ async function playedResultsOn(admin: Client, eventId: string): Promise<PlayedRe
   }
   const rounds = Math.max(...matches.map((match) => match.roundNumber));
   const final = expectDefined(matches.find((match) => match.roundNumber === rounds), 'the final');
-  const finalTotal = final.homeScore === null || final.awayScore === null ? null : final.homeScore + final.awayScore;
+  const finalTotal = await totalOf(admin, final);
   return { winners, beatenBy, rounds, finalTotal };
 }
 
@@ -218,7 +226,7 @@ async function playedMeetingsOf(sets: readonly PlayoffSet[]): Promise<Map<string
           const at = played.indexOf(after);
           return at === -1 ? undefined : played[at + 1];
         },
-        finalTotal: final === undefined || final.homeScore === null || final.awayScore === null ? null : final.homeScore + final.awayScore,
+        finalTotal: final === undefined ? null : await totalOf(run.admin, final),
       });
     }
     return meetings;

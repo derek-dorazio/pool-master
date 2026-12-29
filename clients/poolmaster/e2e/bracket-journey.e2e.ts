@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import type { SportEventBracketResponse } from '@poolmaster/contract/sdk';
+import type { SportEventScheduleResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { submitAndRead } from './helpers/browser-writes';
@@ -129,7 +129,7 @@ test('act 1: the root admin finds the loaded WNBA playoffs released for contests
     if (event.name === null) throw new Error('the loaded WNBA playoffs have no name');
     journey.eventId = event.id;
     journey.eventName = event.name;
-    const { matches } = await (await expectOk(api.get(`/api/v1/events/${event.id}/bracket`, { headers }), 'read the bracket')).json() as SportEventBracketResponse;
+    const { matches } = await (await expectOk(api.get(`/api/v1/events/${event.id}/schedule`, { headers }), 'read the bracket')).json() as SportEventScheduleResponse;
     journey.matches = matches
       .map((match) => ({
         id: match.id,

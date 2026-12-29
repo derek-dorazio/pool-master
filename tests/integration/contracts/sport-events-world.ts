@@ -4,6 +4,7 @@
  * offers. Each world's sport leagues are its own golf leagues, so a read by league or Season
  * answers only the case's rows. A suite file runs `afterSportEventsWorlds` after its cases.
  */
+import type { EventSetSlotReads } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { SyncSlotsReads } from '../../../packages/core-api/src/modules/events/sync-slots-reader';
 import { randomUUID } from 'node:crypto';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -101,6 +102,7 @@ export interface SportEventsWorld {
   seasonSlots: Pick<SportLeagueSeasonRepository, 'recordSyncedSlots'> & Pick<SlotPlayWriter, 'takeSlots'>;
   syncSlots: SyncSlotsReads;
   tiers: SportEventSlotTierRepository;
+  setSlots: EventSetSlotReads;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   pricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'>;
@@ -169,6 +171,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     },
     syncSlots: integrationAdapters(app).syncSlots,
     tiers: asWriteRouteCalls(integrationAdapters(app).sportEventSlotTiers),
+    setSlots: integrationAdapters(app).eventSetSlots,
     valuations: asWriteRouteCalls(integrationAdapters(app).sportEventSlotParticipantValuations),
     tierProfiles: asWriteRouteCalls(integrationAdapters(app).platformTierProfiles),
     pricingProfiles: asWriteRouteCalls(integrationAdapters(app).platformPricingProfiles),
@@ -252,6 +255,7 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     seasonSlots: store.seasonRepo(),
     syncSlots: store.syncSlots(),
     tiers: store.tierRepo(),
+    setSlots: store.setSlots(),
     valuations: store.valuationRepo(),
     tierProfiles: store.platformTierProfileRepo(),
     pricingProfiles: store.platformPricingProfileRepo(),

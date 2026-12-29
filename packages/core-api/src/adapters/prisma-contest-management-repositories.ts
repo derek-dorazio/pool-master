@@ -1,4 +1,5 @@
 import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
+import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapTemplateSlot, TEMPLATE_SLOT_DEFINITION_SELECT, type TemplateSlotDefinitionRow } from './template-slot-select';
@@ -30,7 +31,7 @@ import type {
   ScoringDefinition,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
-import { compareCoveredSlots, PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
+import { compareCoveredSlots } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -265,9 +266,20 @@ export class PrismaContestSetupRepository
     return new Set(rows.map((row) => row.sportLeagueCompetitionSlotId));
   }
 
+  async findPlayerPickLeagueIds(): Promise<Set<string>> {
+    const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: BOX_SCORES_SYNC_RUNS_WHERE });
+    return new Set(rows.map((row) => row.sportLeagueId));
+  }
+
+  async findPlayerPickLeagueIdsOf(sportLeagueIds: readonly string[]): Promise<Set<string>> {
+    if (sportLeagueIds.length === 0) return new Set();
+    const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { ...BOX_SCORES_SYNC_RUNS_WHERE, sportLeagueId: { in: [...sportLeagueIds] } } });
+    return new Set(rows.map((row) => row.sportLeagueId));
+  }
+
   async hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean> {
     const row = await this.prisma.contestConfigTemplate.findFirst({
-      where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
+      where: { sportLeagueId, ...BOX_SCORES_SYNC_RUNS_WHERE },
       select: { id: true },
     });
     return row !== null;

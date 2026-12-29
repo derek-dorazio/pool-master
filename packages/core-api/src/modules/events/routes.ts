@@ -284,7 +284,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'List the teams of a sport event\'s matches for the root admin',
       description: 'Each team by its field row id, which match sides name it by, with its name and seed, in seed order: what the root admin\'s matches card and slot dialog label a match with ("(1) Duke vs (16) Vermont"). '
         + 'A fixed number of reads however many teams. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. '
-        + 'Don\'t use for: the matches themselves (use getEventBracket), the field with its prices and results (use listEventParticipants), or a member\'s screen (use listEventFieldTeams).',
+        + 'Don\'t use for: the matches themselves (use getEventSchedule), the field with its prices and results (use listEventParticipants), or a member\'s screen (use listEventFieldTeams).',
       operationId: 'listEventBracketTeams',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('EventBracketTeamListResponse'), ...errors(401, 403, 404) },
@@ -427,7 +427,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   // --- A slot's tiers and valuations (#2044): every slot a tiered or budget contest may start at
-  // holds its own set (chooseTierSetSlots), keyed by the Season slot the event is played in; the
+  // holds its own set (eventSlotSets), keyed by the Season slot the event is played in; the
   // event's tier-set slot is the first of them. Each answers 404 SPORT_EVENT_SLOT_NOT_FOUND for a
   // Season slot the event is not played in.
 
@@ -622,18 +622,38 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   const BRACKET_NOT_A_BRACKET = 'SPORT_EVENT_NOT_BRACKET when the event\'s sport is not played as a bracket.';
 
-  fastify.get('/:eventId/bracket', {
+  fastify.get('/:eventId/schedule', {
     access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
       tags: TAGS,
-      summary: 'Get a sport event\'s bracket',
-      description: 'Every match of the event in match-number order, empty until the bracket is loaded. Any signed-in user may read a released event\'s bracket; a DRAFT event\'s is a root admin\'s only. '
+      summary: 'Get a sport event\'s matches as they are scheduled',
+      description: 'Every match of the event in round, then match-number order: its round, slot, teams, status, start, where each side plays each game and who won. Empty until the bracket is loaded. It carries no score: a game\'s is read by its id (`getGameResult`). '
+        + 'Any signed-in user may read a released event\'s; a DRAFT event\'s is a root admin\'s only. '
         + `422 ${BRACKET_NOT_A_BRACKET}`,
-      operationId: 'getEventBracket',
+      operationId: 'getEventSchedule',
       params: EVENT_PARAMS,
-      response: { 200: schemaRef('SportEventBracketResponse'), ...errors(401, 404, 422) },
+      response: { 200: schemaRef('SportEventScheduleResponse'), ...errors(401, 404, 422) },
     },
-    handler: handler.getEventBracket,
+    handler: handler.getEventSchedule,
+  });
+
+  fastify.get('/:eventId/games/:gameId/result', {
+    access: { roles: [AccessRole.SIGNED_IN] },
+    schema: {
+      tags: TAGS,
+      summary: 'Get one game\'s result',
+      description: 'Each side\'s score, shoot-out and running period scores in one game of the event, read when a screen opens that game. Scores are null until they are in. '
+        + 'Any signed-in user may read a released event\'s; a DRAFT event\'s is a root admin\'s only. '
+        + `404 EVENT_NOT_FOUND, and BRACKET_MATCH_NOT_FOUND for a game that is not the event's. 422 ${BRACKET_NOT_A_BRACKET}`,
+      operationId: 'getGameResult',
+      params: {
+        type: 'object',
+        required: ['eventId', 'gameId'],
+        properties: { eventId: uuid, gameId: uuid },
+      },
+      response: { 200: schemaRef('GameResultResponse'), ...errors(400, 401, 404, 422) },
+    },
+    handler: handler.getGameResult,
   });
 
   fastify.get('/:eventId/squares-games', {

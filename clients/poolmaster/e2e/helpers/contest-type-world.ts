@@ -5,7 +5,7 @@ import type {
   ContestOfferingListResponse,
   ContestResponse,
   ContestTypesCatalogResponse,
-  SportEventBracketResponse,
+  SportEventScheduleResponse,
 } from '@poolmaster/contract/sdk';
 import { expectOk, type AuthHeaders } from './admin-api';
 import type { AdminCredentials } from './admin-session';
@@ -23,7 +23,7 @@ export type Call = <T>(method: 'get' | 'post' | 'put' | 'patch', path: string, d
 
 export type Offering = ContestOfferingListResponse['offerings'][number];
 
-type Match = SportEventBracketResponse['matches'][number];
+type Match = SportEventScheduleResponse['matches'][number];
 
 /** API calls signed with one account's bearer token; a non-2xx answer throws with its body. */
 export function signedCalls(api: APIRequestContext, headers: AuthHeaders): Call {
@@ -82,7 +82,7 @@ export type WorldEvent = { eventId: string; name: LoadedEventName; liveGameId: s
 
 /** The event's bracket, every match in round order. */
 async function bracketOf(admin: Call, eventId: string): Promise<Match[]> {
-  return (await admin<SportEventBracketResponse>('get', `/api/v1/events/${eventId}/bracket`)).matches;
+  return (await admin<SportEventScheduleResponse>('get', `/api/v1/events/${eventId}/schedule`)).matches;
 }
 
 /** The earliest of these instants, or undefined when there is none. */

@@ -12,7 +12,7 @@
 import {
   claimSquaresBox,
   drawSquaresNumbers,
-  getEventBracket,
+  getEventSchedule,
   getSeasonSlotBracketSeats,
   getSquaresBoard,
   listEventParticipants,
@@ -249,7 +249,7 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   expect(active.vendor.failures).toEqual([]);
   // Every playoff game the vendor sent is a final match of the event's bracket, so an unplaced-games
   // finding left open can only be the regular-season games', which no slot here places.
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId } }), 'Read the bracket');
   expect(matches.filter((match) => match.isFinal).length).toBe(world.games.filter((game) => game.week === PLAYOFF_WEEK).length);
   const findings = await openFindings(active.admin);
   expect(findings.filter(asksAboutSchedule(league.seasonId))).toHaveLength(1);
@@ -316,7 +316,7 @@ function scheduleRound(world: NcaafWorld, year: number, round: readonly RoundGam
 
 /** The next round: each match of the bracket still to play whose two sides are known and which has no game yet. */
 async function nextRound(active: SeasonRun, world: NcaafWorld, eventId: string, seedOf: ReadonlyMap<number, number>): Promise<RoundGame[]> {
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId } }), 'Read the bracket');
   const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
   const teamOf = (fieldRowId: string | null) => {
     const name = participants.find((each) => each.id === fieldRowId)?.participant.name;

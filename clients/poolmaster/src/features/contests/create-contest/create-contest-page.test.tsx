@@ -54,7 +54,6 @@ function formatPictureMarkup(contestType: ContestType) {
 
 const {
   createContestMock,
-  getEventBracketMock,
   getEventMock,
   getLeagueByCodeMock,
   getLeaguePlanUsageMock,
@@ -79,7 +78,6 @@ const {
 
   return {
     createContestMock: vi.fn(),
-    getEventBracketMock: vi.fn(),
     getEventMock: vi.fn(),
     getLeagueByCodeMock: vi.fn(),
     getLeaguePlanUsageMock: vi.fn(),
@@ -96,7 +94,6 @@ const {
 bindApiMocks({
   createContest: createContestMock,
   getEvent: getEventMock,
-  getEventBracket: getEventBracketMock,
   getLeagueByCode: getLeagueByCodeMock,
   getLeaguePlanUsage: getLeaguePlanUsageMock,
   listContestConfigTemplateChoices: listContestConfigTemplatesMock,
@@ -1719,7 +1716,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       : golfTemplates?.(options) ?? Promise.resolve({ data: { templates: [] } })));
     // The API's squares Game choices (#2050), the Super Bowl's first and the default; a played game is not one.
     const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber,
-      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sideResults.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
+      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
     listEventSquaresGamesMock.mockResolvedValue({
       data: {
         games: [
@@ -1741,7 +1738,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   afterEach(() => {
     for (const mock of [
-      createContestMock, getEventBracketMock, getLeagueByCodeMock,
+      createContestMock, getLeagueByCodeMock,
       listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventRoundsMock, listEventSquaresGamesMock, listEventsMock,
     ]) {
       mock.mockReset();
@@ -1998,7 +1995,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
 
   afterEach(() => {
     for (const mock of [
-      createContestMock, getEventBracketMock, getLeagueByCodeMock,
+      createContestMock, getLeagueByCodeMock,
       listContestConfigTemplatesMock, listEventFieldTeamsMock, listEventsMock,
     ]) {
       mock.mockReset();

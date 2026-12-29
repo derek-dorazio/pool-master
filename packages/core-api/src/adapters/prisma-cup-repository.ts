@@ -7,6 +7,7 @@ import type { CupCountingRule, CupCrownResult, CupCrowningRecord, CupKey, CupRep
 import { CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStatusMove } from '@poolmaster/shared/domain';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
+import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 
 /** A commissioner's crowning: an OPEN cup is crowned. */
 const CROWN: CupStatusMove<typeof CupStatus.CROWNED> = { from: [CupStatus.OPEN], to: CupStatus.CROWNED };
@@ -121,7 +122,7 @@ export class PrismaCupRepository implements CupRepository {
   }
 
   async findById(id: string): Promise<Cup | null> {
-    return this.prisma.cup.findUnique({ where: { id }, select: CUP_SELECT });
+    return memoizedRead(this.prisma, `${ReadMemoKey.cup}${id}`, async () => this.prisma.cup.findUnique({ where: { id }, select: CUP_SELECT }));
   }
 
   async findByLeagueSeason(leagueId: string, sportLeagueSeasonId: string): Promise<Cup[]> {
@@ -145,7 +146,7 @@ export class PrismaCupRepository implements CupRepository {
   }
 
   async crown(cupId: string, crowning: CupCrowningRecord): Promise<CupCrownResult> {
-    return this.prisma.$transaction(async (tx): Promise<CupCrownResult> => {
+    return forgettingReads(ReadMemoKey.cup, () => this.prisma.$transaction(async (tx): Promise<CupCrownResult> => {
       // The league and the teams its standings name first, by key share, before the cup (#3572):
       // a league's delete holds the league and then its teams, then takes its cups, so a crowning
       // and a delete take turns there (`architecture-rules.md` §5). A league a delete took first is
@@ -192,7 +193,7 @@ export class PrismaCupRepository implements CupRepository {
       }));
       if (finishes.length > 0) await tx.cupStandingContest.createMany({ data: finishes });
       return { status: 'crowned', cup: await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT }) };
-    });
+    }));
   }
 }
 

@@ -34,7 +34,7 @@ bindApiMocks({
   listEventSlotStatusMoves: listMovesMock,
   getSeasonSlotBracketSeats: getSeatsMock,
   setSeasonSlotBracketSeats: setSeatsMock,
-  getEventBracket: vi.fn(() => ({
+  getEventSchedule: vi.fn(() => ({
     data: {
       matches: [
         match({ id: 'm-1', matchNumber: 1, home: 'owls', away: 'hawks' }),

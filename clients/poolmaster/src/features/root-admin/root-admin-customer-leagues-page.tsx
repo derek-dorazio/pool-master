@@ -41,6 +41,7 @@ export function RootAdminCustomerLeaguesPage() {
               columns={customerLeagueColumns}
               data={leagues}
               emptyMessage="No leagues."
+              rowNoun="page.shared.gridRowLeague"
               filterTestIdPrefix="root-admin-customer-leagues-filter"
               getRowId={(league) => league.id}
               openRowDialog={(league) => setOpenId(league.id)}

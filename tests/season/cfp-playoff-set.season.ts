@@ -5,9 +5,11 @@
  * and the set is then played to its last document. The league's reference rows (its four rounds,
  * the top four seeds' byes, its seed-range tiers and contest setups) are the migrations' own.
  */
+import { expectDefined } from '../support/expect-defined';
+import { gameResultOf } from '../support/game-results';
 import { PrismaClient } from '@prisma/client';
 import {
-  getContest, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent, selectContestPick, submitContestEntry,
+  getContest, getEvent, getEventSchedule, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent, selectContestPick, submitContestEntry,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome } from '@poolmaster/test-data-documents';
@@ -62,7 +64,7 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
     return row.id;
   };
   const nameOf = (rowId: string | null) => field.find((row) => row.id === rowId)?.participant.name ?? null;
-  const bracketOf = async () => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;
+  const bracketOf = async () => (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bracket')).matches;
   // Each top-four seed waits in a quarterfinal for a first-round winner.
   expect((await bracketOf()).filter((match) => match.roundNumber === 2).map((match) => match.sides.map((side) => nameOf(side.sportEventParticipantId)).filter((name) => name !== null)))
     .toEqual([['Indiana Hoosiers'], ['Texas Tech Red Raiders'], ['Georgia Bulldogs'], ['Ohio State Buckeyes']]);
@@ -99,7 +101,9 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read the playoff')).event.status).toBe('COMPLETED');
   const final = (await bracketOf()).find((match) => match.roundNumber === 4);
-  expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['Indiana Hoosiers', 'WON', 27], ['Miami Hurricanes', 'LOST', 21]]);
+  const { sideResults } = await gameResultOf(a, eventId, expectDefined(final?.games[0], 'the title game').id);
+  const scoreOf = (sideNumber: number) => sideResults.find((side) => side.sideNumber === sideNumber)?.score;
+  expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, scoreOf(side.sideNumber)]).sort()).toEqual([['Indiana Hoosiers', 'WON', 27], ['Miami Hurricanes', 'LOST', 21]]);
 
   const board = await openedLineupBoard(member.client, contestId);
   const points = Object.fromEntries(board.entries.flatMap((entry) => entry.lineup.picks).map((pick) => [pick.participantName, scoreOfText(pick.totalText)]));

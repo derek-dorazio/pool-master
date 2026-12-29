@@ -58,6 +58,7 @@ export function PlatformPointsProfilesSection() {
                 columns={columns}
                 data={profiles}
                 emptyMessage="No points profiles yet."
+                rowNoun="page.shared.gridRowProfile"
                 filterTestIdPrefix="root-admin-points-profiles-filter"
                 getRowId={(profile) => profile.id}
                 openRowDialog={(profile) => setViewingId(profile.id)}

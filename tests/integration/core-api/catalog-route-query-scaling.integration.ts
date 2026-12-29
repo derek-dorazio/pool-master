@@ -12,7 +12,7 @@ import { randomUUID } from 'crypto';
 import { AdminOverrideFact, AdminOverrideKind, ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   SportLeagueParticipantListResponseSchema,
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
   SportEventsAtProviderIdResponseSchema,
   SportEventResponseSchema,
   SportEventRoundListResponseSchema,
@@ -325,15 +325,15 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("GET an event's bracket: the same statements for 2 games as for 20, each match holding its Game and the Game's provider id", async () => {
+  it("GET an event's schedule: the same statements for 2 games as for 20, each match holding its Game and where its sides play", async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/events/{eventId}/bracket',
+      route: 'GET /api/v1/events/{eventId}/schedule',
       seed: async (games) => ({
         ...(await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.SCHEDULED })),
         rootAdmin: await createTestUser({ isRootAdmin: true }),
       }),
-      call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/bracket`, rootAdmin),
-      rowsShown: (response) => okBody(response, SportEventBracketResponseSchema).matches.length,
+      call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/schedule`, rootAdmin),
+      rowsShown: (response) => okBody(response, SportEventScheduleResponseSchema).matches.length,
     });
   });
 

@@ -8,8 +8,10 @@
  * winner and loser). The better seed hosts and wins every game (side 1 where the seeds are level),
  * so every series is a sweep. A row file names the league; see `README.md` for how a run is built.
  */
+import { expectDefined } from '../support/expect-defined';
+import { gameResultOf } from '../support/game-results';
 import {
-  getEventBracket,
+  getEventSchedule,
   getSeasonSlotBracketSeats,
   listCups,
   listEventParticipants,
@@ -284,9 +286,10 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
       expect((await seasonSlots(active.admin, league)).find((slot) => slot.id === first.seasonSlotId)?.status).toBe('COMPLETED');
       world.finish(games[0], 6, 2);
       await syncScores(active, [playoffEventId]);
-      const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId: playoffEventId } }), 'Read the bracket');
+      const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId: playoffEventId } }), 'Read the bracket');
       const series = matches.find((match) => match.slot.seasonSlotId === first.seasonSlotId && match.matchNumber === first.matchNumber);
-      expect(series?.games.find((game) => game.gameNumber === 1)?.sideResults.find((side) => side.homeAway === 'HOME')?.score).toBe(6);
+      const opener = expectDefined(series?.games.find((game) => game.gameNumber === 1), 'the corrected game');
+      expect((await gameResultOf(active.admin, playoffEventId, opener.id)).sideResults.find((side) => side.homeAway === 'HOME')?.score).toBe(6);
       expect(await openFindings(active.admin)).toEqual([]);
     }
     wave = earliest(await bracketMatches(active, world, playoffEventId, await seasonSlots(active.admin, league), seriesGamesOf));
@@ -391,7 +394,7 @@ function seatedMatches(world: SeriesWorld, slots: readonly SeasonSlot[], bySlot:
 
 /** A later wave: each match of the event's bracket still to play whose two sides are known and which has no games yet. */
 async function bracketMatches(active: SeasonRun, world: SeriesWorld, eventId: string, slots: readonly SeasonSlot[], seriesGamesOf: (slot: SeasonSlot) => number): Promise<WaveMatch[]> {
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId } }), 'Read the bracket');
   const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
   const entrant = (fieldRowId: string | null) => {
     const row = participants.find((each) => each.id === fieldRowId);
@@ -433,7 +436,7 @@ async function expectWeekPlayedInDraft(active: SeasonRun, league: SyncedLeague, 
     if (Date.now() - started > 240_000) throw new Error(`The busy week's slot is ${String(slot?.status)}, not COMPLETED`);
     await sleep(2_000);
   }
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId: week.id } }), "Read the busy week's games");
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId: week.id } }), "Read the busy week's games");
   expect(matches).toHaveLength(gameCount);
   expect(matches.every((match) => match.sides.length === 2 && match.sides.every((side) => side.sportEventParticipantId !== null))).toBe(true);
   expect(matches.flatMap((match) => match.games.map((game) => game.status))).toEqual(Array.from({ length: gameCount }, () => 'COMPLETED'));

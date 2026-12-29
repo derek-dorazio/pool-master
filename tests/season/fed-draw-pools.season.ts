@@ -17,7 +17,7 @@
  * each round it wins, an entrant from its first Game.
  */
 import { openedSurvivorBoard } from '../support/opened-weekly-boards';
-import { getContest, getEvent, getEventBracket, getSelectionState, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventSchedule, getSelectionState, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
@@ -49,7 +49,7 @@ test('releases a fed draw before its first round though the teams that enter a l
   // --- The knockout, released before play with its entrants on no match ---------------------------
   const { committed, sportLeagueId, eventIdOf } = await loadCommittedSet(a, SET);
   const eventId = eventIdOf(KNOCKOUT);
-  const bracketNow = async () => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;
+  const bracketNow = async () => (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bracket')).matches;
   const field = (await must(listEventParticipants({ client: a, path: { eventId } }), 'Read the field')).participants;
   expect(field).toHaveLength(24);
   const rowOf = (team: string) => {

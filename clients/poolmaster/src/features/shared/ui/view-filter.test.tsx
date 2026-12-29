@@ -6,25 +6,19 @@ import { installScrollRowLayout } from "@/test/scroll-row-layout";
 import { ViewFilter } from "./view-filter";
 
 const OPTIONS = [
-  { count: 3, label: "Pending", testId: "view-pending", value: "pending" },
-  { count: 1, label: "Expired", testId: "view-expired", value: "expired" },
+  { label: "Pending", testId: "view-pending", value: "pending" },
+  { label: "Expired", testId: "view-expired", value: "expired" },
 ];
 
 describe("ViewFilter", () => {
-  it("offers the views as one named radio group, each named with its count, and marks the chosen one", () => {
+  it("offers the views as one named radio group, and marks the chosen one", () => {
     render(<ViewFilter aria-label="Invites to show" onChange={() => undefined} options={OPTIONS} value="pending" />);
 
     expect(screen.getByRole("radiogroup", { name: "Invites to show" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Pending 3" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Pending 3" })).toHaveClass("border-selected");
-    expect(screen.getByRole("radio", { name: "Expired 1" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Expired 1" })).toHaveClass("border-transparent");
-  });
-
-  it("names a view without a count by its label alone", () => {
-    render(<ViewFilter aria-label="Contests to show" onChange={() => undefined} options={[{ label: "History", value: "history" }]} value="history" />);
-
-    expect(screen.getByRole("radio", { name: "History" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Pending" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Pending" })).toHaveClass("border-selected");
+    expect(screen.getByRole("radio", { name: "Expired" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Expired" })).toHaveClass("border-transparent");
   });
 
   it("hands the page the view that was picked", async () => {
@@ -39,7 +33,7 @@ describe("ViewFilter", () => {
   it("shows a visible focus ring on every view, inset so the scrolling row never clips it", () => {
     render(<ViewFilter aria-label="Invites to show" onChange={() => undefined} options={OPTIONS} value="pending" />);
 
-    expect(screen.getByRole("radio", { name: "Expired 1" })).toHaveClass("focus-visible:ring-2", "focus-visible:ring-inset");
+    expect(screen.getByRole("radio", { name: "Expired" })).toHaveClass("focus-visible:ring-2", "focus-visible:ring-inset");
   });
 });
 
@@ -53,13 +47,13 @@ describe("ViewFilter from the keyboard", () => {
     render(<Views />);
 
     await userEvent.tab();
-    expect(screen.getByRole("radio", { name: "Pending 3" })).toHaveFocus();
-    expect(screen.getByRole("radio", { name: "Expired 1" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("radio", { name: "Pending" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Expired" })).toHaveAttribute("tabindex", "-1");
 
     await userEvent.keyboard("{ArrowRight}");
-    expect(screen.getByRole("radio", { name: "Expired 1" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Expired 1" })).toHaveFocus();
-    expect(screen.getByRole("radio", { name: "Pending 3" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("radio", { name: "Expired" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Expired" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Pending" })).toHaveAttribute("tabindex", "-1");
   });
 
   it("leaves other keys to the page", async () => {

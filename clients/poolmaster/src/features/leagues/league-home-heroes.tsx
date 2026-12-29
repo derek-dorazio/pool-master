@@ -24,7 +24,6 @@ import {
   cn,
   formatDateTimeDisplay,
   formatNumber,
-  formatPlace,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import {
@@ -117,9 +116,8 @@ function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null):
 }
 
 /**
- * A live contest's hero: LIVE and its progress, its name, the viewer's best place in big type
- * with how many entered and its total, then the top three plus each of the viewer's own rows, and
- * the Leaderboard button. A viewer not in it sees the top three alone. Each live hero reads its
+ * A live contest's hero: LIVE, its name, the top three plus each of the viewer's own rows, and the
+ * Leaderboard button. A viewer not in it sees the top three alone. Each live hero reads its
  * own leaderboard, one request per hero.
  */
 function LiveHero({
@@ -141,11 +139,6 @@ function LiveHero({
   const heroStandings = useHeroStandings(contest, mySquadId);
   const standings = heroStandings?.standings ?? null;
   const mine = myContestEntriesOf(myEntries.entries, contest.id);
-  // Which entry's place the hero shows is the API's answer (`isContestBest`, #3317).
-  const bestPlace = mine.find((entry) => entry.isContestBest)?.place ?? undefined;
-  const myBestRow = standings && bestPlace
-    ? [...standings.rows, ...standings.myRowsBelow].find((row) => row.entryId === bestPlace.entryId)
-    : undefined;
   // A viewer with no entry in it watches it (the approved mock); one in it reads their leaderboard.
   const isIn = mine.length > 0;
 
@@ -169,12 +162,6 @@ function LiveHero({
       title={contest.name}
       to={buildLeagueContestPath(leagueCode, contest.id)}
     >
-      {bestPlace ? (
-        <div className="flex flex-wrap items-baseline gap-2" data-testid={`${testId}-place`}>
-          <Text size="xl" variant="numeral">{formatPlace(bestPlace)}</Text>
-          {myBestRow?.total ? <Text tone="onInverseMuted">{myBestRow.total}</Text> : null}
-        </div>
-      ) : null}
       {/* The standings sit on the deeper navy, so the shared states read on it as on a card. */}
       {heroStandings ? (
         <Tile as="div" className="relative" data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">

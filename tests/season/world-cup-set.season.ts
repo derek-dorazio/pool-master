@@ -28,7 +28,8 @@
  * to be submitted again, and each team scores as the sweepstake's does in every event it plays,
  * every team counting in each event and the events summed.
  */
-import { getContest, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSelectionState, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
+import { gameOneScores } from '../support/game-results';
+import { getContest, getEvent, getEventSchedule, getGamePicks, getPickEmLeaderboard, getSelectionState, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
 import { ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
@@ -82,7 +83,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   }
   // Before a ball is kicked the knockout's 32 seats are filled, each by a different team: the
   // round of 32's sides, and no later round's.
-  const bracket = (await must(getEventBracket({ client: a, path: { eventId: knockoutId } }), 'Read the knockout\'s bracket')).matches;
+  const bracket = (await must(getEventSchedule({ client: a, path: { eventId: knockoutId } }), 'Read the knockout\'s bracket')).matches;
   const seated = new Set(bracket.flatMap((match) => match.sides.map((side) => side.sportEventParticipantId)).filter((id) => id !== null));
   expect(seated.size).toBe(32);
 
@@ -238,7 +239,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   // Nothing is left open.
   expect(await openFindingsLeft(a)).toEqual([]);
   expect((await must(getEvent({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1')).event.status).toBe('COMPLETED');
-  const matches = (await must(getEventBracket({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1\'s games')).matches;
+  const matches = (await must(getEventSchedule({ client: a, path: { eventId: matchdayId } }), 'Read matchday 1\'s games')).matches;
   const wonBySideOne = matches.filter((match) => match.sides.some((side) => side.sideNumber === 1 && side.outcome === 'WON')).length;
   const drawn = matches.filter((match) => match.sides.every((side) => side.outcome !== 'WON')).length;
   expect([matches.length, wonBySideOne, drawn]).toEqual([24, MATCHDAY_ONE_WON_BY_SIDE_ONE, MATCHDAY_ONE_DRAWN]);
@@ -252,7 +253,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const slotKindOf = new Map((await must(listEventRounds({ client: a, path: { eventId: knockoutId } }), 'Read the knockout\'s rounds')).rounds.map((round) => [round.roundNumber, round.slot.slotKind]));
   // A team's points: each win in a scored round, 1 in the Round of 32, doubling each round.
   const pointsOf = new Map<string, number>();
-  for (const match of (await must(getEventBracket({ client: a, path: { eventId: knockoutId } }), 'Read the played knockout')).matches) {
+  for (const match of (await must(getEventSchedule({ client: a, path: { eventId: knockoutId } }), 'Read the played knockout')).matches) {
     const scoredRound = SCORED_ROUNDS.findIndex((slotKind) => slotKind === slotKindOf.get(match.roundNumber));
     const winner = match.sides.find((side) => side.outcome === 'WON')?.sportEventParticipantId;
     if (scoredRound < 0 || winner === undefined || winner === null) continue;
@@ -284,7 +285,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     // A group win scores 1 point; a knockout win twice what the knockout-only sweepstake scores it.
     const groupWinsOf = new Map<string, number>();
     if (!isKnockout) {
-      for (const match of (await must(getEventBracket({ client: a, path: { eventId: sportEventId } }), 'Read the matchday\'s games')).matches) {
+      for (const match of (await must(getEventSchedule({ client: a, path: { eventId: sportEventId } }), 'Read the matchday\'s games')).matches) {
         const winner = match.sides.find((side) => side.outcome === 'WON')?.sportEventParticipantId;
         if (winner !== undefined && winner !== null) groupWinsOf.set(winner, (groupWinsOf.get(winner) ?? 0) + 1);
       }
@@ -326,12 +327,16 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   // --- The full-tournament survivor and pick'em, settled week by week across both competitions -------
   // Each match's winner, the side that won after extra time or in a shoot-out: four knockout matches
   // level after extra time were settled by a shoot-out, each with its winner.
-  const playedMatches = (await Promise.all([...MATCHDAYS.map(eventIdOf), knockoutId].map(async (eventId) => (await must(getEventBracket({ client: a, path: { eventId } }), 'Read a played event')).matches))).flat();
-  const shootOuts = playedMatches.filter((match) => match.games.some((game) => game.sideResults.some((side) => side.shootoutScore !== null)));
+  const playedMatches = (await Promise.all([...MATCHDAYS.map(eventIdOf), knockoutId].map(async (eventId) => (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read a played event')).matches))).flat();
+  const knockoutMatches = playedMatches.filter((match) => match.sportEventId === knockoutId);
+  const shootOuts: { match: (typeof playedMatches)[number]; scores: Awaited<ReturnType<typeof gameOneScores>> }[] = [];
+  for (const match of knockoutMatches) {
+    const scores = await gameOneScores(a, match);
+    if (scores.homeShootoutScore !== null) shootOuts.push({ match, scores });
+  }
   expect(shootOuts).toHaveLength(4);
-  for (const match of shootOuts) {
-    const [game] = match.games;
-    expect(new Set(game.sideResults.map((side) => side.score)).size).toBe(1);
+  for (const { match, scores } of shootOuts) {
+    expect(scores.homeScore).toBe(scores.awayScore);
     expect(match.sides.filter((side) => side.outcome === 'WON')).toHaveLength(1);
   }
   const winnerOf = new Map(playedMatches.map((match) => [match.id, match.sides.find((side) => side.outcome === 'WON') ?? null]));
@@ -382,7 +387,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       const isKnockout = sportEventId === knockoutId;
       const groupWinsOf = new Map<string, number>();
       if (!isKnockout) {
-        for (const match of (await must(getEventBracket({ client: a, path: { eventId: sportEventId } }), 'Read the matchday\'s games')).matches) {
+        for (const match of (await must(getEventSchedule({ client: a, path: { eventId: sportEventId } }), 'Read the matchday\'s games')).matches) {
           const winner = match.sides.find((side) => side.outcome === 'WON')?.sportEventParticipantId;
           if (winner !== undefined && winner !== null) groupWinsOf.set(winner, (groupWinsOf.get(winner) ?? 0) + 1);
         }

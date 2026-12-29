@@ -58,6 +58,7 @@ export function ActivityGrid({ activity }: { activity: ActivityState }) {
         columns={columns}
         data={jobs}
         emptyMessage="No jobs match these filters."
+        rowNoun="page.shared.gridRowJob"
         filterTestIdPrefix="activity-grid-filter"
         getRowId={(job) => job.id}
         onFiltersChange={onFiltersChange}

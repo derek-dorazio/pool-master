@@ -7,6 +7,7 @@ import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, B
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
+  BackgroundJobType,
   CLOSE_FAILED_JOB,
   providerSyncJobTypes,
   REQUEUE_FAILED_JOB,
@@ -18,7 +19,6 @@ import {
   type BackgroundJobRequest,
   type BackgroundJobResult,
   type BackgroundJobSubjectKind,
-  type BackgroundJobType,
   type JobErrorType,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
@@ -60,6 +60,15 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       select: { id: true },
     });
     return due !== null;
+  }
+
+  async findLatestRemap(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<{ status: BackgroundJobStatus; result: unknown } | null> {
+    const job = await this.prisma.backgroundJob.findFirst({
+      where: { sportLeagueId, type: BackgroundJobType.REMAP_PROVIDER, payload: { path: ['sportLeagueProviderMappingId'], equals: sportLeagueProviderMappingId } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { status: true, result: true },
+    });
+    return job === null ? null : { status: job.status, result: job.status === BackgroundJobStatus.SUCCEEDED ? job.result : null };
   }
 
   async hasActiveJob(input: { type: BackgroundJobType; sportEventId: string; now: Date }): Promise<boolean> {

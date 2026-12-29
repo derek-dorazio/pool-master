@@ -33,6 +33,7 @@ import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRule
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService, type ComputedLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
 import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { SettledBoardParts } from '../../../packages/core-api/src/modules/contests/settled-board-parts';
 import { LeaderboardKind } from '@poolmaster/contract';
 import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { expectDefined } from '../../support/expect-defined';
@@ -42,7 +43,6 @@ import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { weekPollsOf } from '../../support/week-polls';
-import { flatMyEntries } from '../../support/my-entries';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 const T0 = new Date('2026-09-01T00:00:00.000Z');
@@ -133,6 +133,7 @@ function setup() {
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
     leaderboardStore,
+    settledBoardParts: new SettledBoardParts(10),
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
@@ -167,8 +168,11 @@ function setup() {
       play(g6, MatchSide.HOME, 17, 14);
     },
     leaderboard: (narrowing: { mine?: boolean; search?: string } = {}) => contestService.getPickEmLeaderboard(contest.id, viewer.id, narrowing).then((read) => read.board),
-    /** The standings behind the board, each entry's weeks with them, as the results emails read them. */
-    model: async () => contestService.pickEmLeaderboardOf(expectDefined(await world.contestRepo().findWithDrawById(contest.id) ?? undefined)),
+    /** The standings behind the board with the weeks named (every week unless told), as the results emails read them. */
+    model: async (toldWeekIds?: readonly string[]) => {
+      const stored = expectDefined(await world.contestRepo().findWithDrawById(contest.id) ?? undefined);
+      return contestService.pickEmLeaderboardOf(stored, new Set(toldWeekIds ?? stored.coveredSlots.map((slot) => slot.contestSeasonSlotId)));
+    },
     /** The weeks being played, as an opened row reads them. */
     liveWeeks: async () => (await contestService.keptBoardOf(contest.id, LeaderboardKind.PICK_EM, DEFAULT_BOARD)).detail,
   };
@@ -802,7 +806,7 @@ describe('ContestService.livePositionsOfMany — pick\'em', () => {
     const context = setup();
     context.setNow(BEFORE_KICKOFF);
 
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
+    expect((await context.contestService.livePositionsOfMany([context.contest])).get(context.contest.id)).toEqual([]);
   });
 
   it('places each entry by its squad once a week is under way, from its played games', async () => {
@@ -810,7 +814,7 @@ describe('ContestService.livePositionsOfMany — pick\'em', () => {
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
     const squadOf = (name: string) => expectDefined([...context.world.entries.values()].find((entry) => entry.name === name)).squadId;
 
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([
+    expect((await context.contestService.livePositionsOfMany([context.contest])).get(context.contest.id)).toEqual([
       { squadId: squadOf('Alice'), position: 1 },
       { squadId: squadOf('Bob'), position: 1 },
       { squadId: squadOf('Cara'), position: 3 },
@@ -818,7 +822,7 @@ describe('ContestService.livePositionsOfMany — pick\'em', () => {
   });
 });
 
-describe('ContestService.listMyLeagueEntries — a live contest\'s places', () => {
+describe('ContestService.listMyLeagueEntries — a live contest\'s entries', () => {
   /** A member of Alice's team, with a second entry of the team's that only entered week 2. */
   function onAlicesTeam(context: Context) {
     const { world, games, contest, week1Games: { g1 } } = context;
@@ -845,45 +849,8 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
       ...alice, id: thirdId, entryNumber: 3, name: 'Alice 3',
       slots: [{ contestSeasonSlotId: context.slotOf(context.week2.id), status: ContestEntryStatus.SUBMITTED }],
     });
-    return { teammate, entryIds: [alice.id, second.id, thirdId] };
+    return { teammate };
   }
-
-  it('places none of the viewer\'s entries before the first kickoff, and still lists them', async () => {
-    const context = setup();
-    context.setNow(BEFORE_KICKOFF);
-    const { teammate, entryIds } = onAlicesTeam(context);
-
-    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
-
-    expect(mine.entries.map((entry) => entry.id).sort()).toEqual([...entryIds].sort());
-    expect(mine.places).toEqual([]);
-  });
-
-  it('answers the viewer\'s entries as flat rows, each with its contest and place, and marks as the contest\'s best the one in the lowest position (#3317, #3980)', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    const { teammate } = onAlicesTeam(context);
-
-    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
-
-    expect(mine.map((entry) => [entry.id, entry.contestId, entry.place?.displayPosition ?? null, entry.isContestBest])).toEqual(expect.arrayContaining([
-      ['entry-alice', context.contest.id, 'T1', true],
-      ['entry-alice-2', context.contest.id, 'T3', false],
-      ['entry-alice-3', context.contest.id, null, false],
-    ]));
-    expect(mine).toHaveLength(3);
-    expect(mine.find((entry) => entry.isContestBest)?.place).toEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
-  });
-
-  it('marks none of a contest\'s entries as its best while none of them is ranked yet (#3317)', async () => {
-    const context = setup();
-    context.setNow(BEFORE_KICKOFF);
-    const { teammate } = onAlicesTeam(context);
-
-    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
-
-    expect(mine.map((entry) => [entry.place, entry.isContestBest])).toEqual(mine.map(() => [null, false]));
-  });
 
   it('names on each entry of a live contest picked week by week the week taking picks now and whether that entry has submitted it, and lets no entry add another once the contest is live (#2641, #3980)', async () => {
     const context = setup();
@@ -897,36 +864,6 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     // Alice's third entry submitted week 2 above; the open slot's status is each entry's own.
     expect(mine.find((entry) => entry.id === 'entry-alice-3')?.openPickSlot?.status).toBe(ContestEntryStatus.SUBMITTED);
     expect(mine.map((entry) => entry.canAddEntry)).toEqual(mine.map(() => false));
-  });
-
-  it('gives each of the viewer\'s ranked entries the place its leaderboard shows, ties as "T1", and leaves out an entry not ranked yet and other teams\' entries', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    const { teammate } = onAlicesTeam(context);
-
-    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
-    const board = await context.leaderboard();
-
-    expect(mine.places).toEqual([
-      { entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false },
-      { entryId: 'entry-alice-2', position: 3, tied: true, displayPosition: 'T3', isOut: false },
-    ]);
-    const shown = board.entries.filter((entry) => entry.id === 'entry-alice' || entry.id === 'entry-alice-2');
-    expect(shown.map((entry) => [entry.id, entry.displayPosition])).toEqual([['entry-alice', 'T1'], ['entry-alice-2', 'T3']]);
-  });
-
-  it('gives a row the place the leaderboard shows, after a later result too, since both read the one board (#3114)', async () => {
-    const context = setup();
-    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
-    const { teammate } = onAlicesTeam(context);
-    await context.leaderboard();
-    context.play(context.week1Games.g2, MatchSide.AWAY, 10, 13);
-
-    const mine = flatMyEntries(await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id));
-    const board = await context.leaderboard();
-
-    const shown = expectDefined(board.entries.find((entry) => entry.id === 'entry-alice'));
-    expect(mine.places.find((place) => place.entryId === 'entry-alice')).toMatchObject({ position: shown.position, displayPosition: shown.displayPosition });
   });
 });
 

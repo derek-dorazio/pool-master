@@ -98,7 +98,7 @@ export const UNDECIDED_FIELD_ROUND_WHERE = {
 export const SLOT_EVENT_SELECT = { eventSlot: { select: { sportEventId: true } } } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 /**
- * What `inPlayOrder` (`prisma-contest-repository.ts`) reads of a covered Season slot: what the one play order reads
+ * What `inPlayOrder` (`covered-slot-order.ts`) reads of a covered Season slot: what the one play order reads
  * (`compareInPlayOrder`: its definition's place in the Season's play, its start, whether it is a
  * test slot, its id), and its event.
  */

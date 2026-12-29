@@ -4,7 +4,6 @@ import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/s
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
-import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
@@ -151,7 +150,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
   const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    dueWork: new PrismaSyncDueWorkReader(prisma),
+    dueWork: integrationAdapters().syncDueWork,
     jobHistory: integrationOwners(prisma).jobQueue.backgroundJobs,
     jobs: backgroundJobs.queue,
     registry: registryWith(fakeSportDataProvider()),

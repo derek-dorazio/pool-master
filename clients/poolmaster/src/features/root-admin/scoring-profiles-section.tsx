@@ -53,6 +53,7 @@ export function PlatformScoringProfilesSection() {
             columns={columns}
             data={profiles}
             emptyMessage="No scoring profiles yet."
+            rowNoun="page.shared.gridRowProfile"
             filterTestIdPrefix="root-admin-scoring-profiles-filter"
             getRowId={(profile) => profile.id}
             openRowDialog={(profile) => setViewing(profile)}

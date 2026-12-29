@@ -34,13 +34,9 @@ function reader() {
         reads.push(`games:${gameIds.join(',')}`);
         return STORED.flatMap(({ games, ...match }) => games.filter((each) => gameIds.includes(each.id)).map((each) => ({ match, game: each })));
       },
-      findMatchResults: async (matchId) => {
-        reads.push(`match:${matchId}`);
-        return STORED.find((match) => match.id === matchId) ?? null;
-      },
-      findResultsBySportEvent: async (sportEventId) => {
-        reads.push(`event:${sportEventId}`);
-        return STORED.filter((match) => match.sportEventId === sportEventId);
+      findGameInEvent: async (sportEventId, gameId) => {
+        reads.push(`game:${sportEventId}:${gameId}`);
+        return STORED.filter((match) => match.sportEventId === sportEventId).flatMap((match) => match.games).find((each) => each.id === gameId) ?? null;
       },
       roundHoldsPeriodScore: async (sportEventId, roundNumber) => {
         reads.push(`roundScored:${sportEventId}:${String(roundNumber)}`);
@@ -79,6 +75,15 @@ describe('GameResultsReader', () => {
     expect(reads).toEqual([`games:${id}`, 'games:no-such-game']);
   });
 
+  it('answers one Game of an event with its scores alone, and null for a Game of another event', async () => {
+    const { results, reads } = reader();
+    const stored = expectDefined(STORED[1].games.at(0));
+
+    await expect(results.eventGameResult('event-2', stored.id)).resolves.toEqual(stored);
+    await expect(results.eventGameResult('event-1', stored.id)).resolves.toBeNull();
+    expect(reads).toEqual([`game:event-2:${stored.id}`, `game:event-1:${stored.id}`]);
+  });
+
   it('answers the Games several rows name in one read', async () => {
     const { results, reads } = reader();
     const ids = STORED.map((match) => expectDefined(match.games.at(0)).id);
@@ -89,20 +94,11 @@ describe('GameResultsReader', () => {
     expect(reads).toEqual([`games:${ids.join(',')}`]);
   });
 
-  it('answers the one match an edit changed with its scores, and fails, naming it, for a match that is gone', async () => {
+  it('answers whether a round holds a period score, asking for that round alone', async () => {
     const { results, reads } = reader();
 
-    expect((await results.matchResults('chiefs-raiders')).id).toBe('chiefs-raiders');
-    await expect(results.matchResults('no-such-match')).rejects.toThrow('Match no-such-match was not found.');
-    expect(reads).toEqual(['match:chiefs-raiders', 'match:no-such-match']);
-  });
-
-  it('answers an event\'s matches with their scores, and whether a round holds a period score, each from its own read', async () => {
-    const { results, reads } = reader();
-
-    expect((await results.eventResults('event-2')).map((match) => match.id)).toEqual(['chiefs-raiders']);
     expect([await results.roundHoldsPeriodScore('event-1', 1), await results.roundHoldsPeriodScore('event-1', 2)]).toEqual([true, false]);
-    expect(reads).toEqual(['event:event-2', 'roundScored:event-1:1', 'roundScored:event-1:2']);
+    expect(reads).toEqual(['roundScored:event-1:1', 'roundScored:event-1:2']);
   });
 
   it('reads the slots of leaderboards built side by side in one read, giving each board only its own slot\'s games', async () => {

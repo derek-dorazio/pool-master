@@ -1,13 +1,13 @@
 import { deleteTestSportLeagues } from '../support/test-slots';
 import {
-  getEventBracket,
+  getEventSchedule,
   proposeEventRoundMatchups,
   getEvent,
   listProviderSyncFindings,
   releaseEvent,
 } from '@poolmaster/contract/sdk';
 import { HomeAway, isAtPlace, MatchSideOutcome, type MatchPlace, MatchStatus, ParticipantStandingStatus, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus } from '@poolmaster/shared/domain';
-import { ProviderSyncFindingListResponseSchema, SportEventBracketResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
+import { ProviderSyncFindingListResponseSchema, SportEventScheduleResponseSchema, SportEventRoundMatchupsResponseSchema } from '@poolmaster/shared/dto';
 import { setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -104,7 +104,7 @@ describe('SDK Functional: Reseeded bracket', () => {
     /** The seeds at home and away in a match's Game 1, as the feed states where each plays. */
     const hostsOf = (matches: readonly SportEventRoundMatchDto[], place: MatchPlace) => {
       const match = expectDefined(matches.find((candidate) => isAtPlace(candidate, place)));
-      const sideAt = (homeAway: HomeAway) => expectDefined(match.games[0]?.sideResults.find((result) => result.homeAway === homeAway)).sideNumber;
+      const sideAt = (homeAway: HomeAway) => expectDefined(match.games[0]?.sides.find((side) => side.homeAway === homeAway)).sideNumber;
       return [seedOf(dtoSideTeam(match, sideAt(HomeAway.HOME))), seedOf(dtoSideTeam(match, sideAt(HomeAway.AWAY)))];
     };
     /** The seed of a match's winner. */
@@ -112,7 +112,7 @@ describe('SDK Functional: Reseeded bracket', () => {
       const match = expectDefined(matches.find((candidate) => isAtPlace(candidate, place)));
       return seedOf(expectDefined(match.sides.find((side) => side.outcome === MatchSideOutcome.WON)).sportEventParticipantId);
     };
-    const bracketNow = async () => expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const bracketNow = async () => expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     // Each Wild Card game is in the conference its seats are; a seated bracket's later games are in
     // none, as tests/integration/core-api/reseeded-bye-seats.integration.ts holds for the NFL's.
     expect((await bracketNow()).map((match) => match.seedGroupCode)).toEqual(['AFC', 'AFC', 'AFC', null, null, null]);

@@ -55,6 +55,7 @@ import type {
   User,
   ContestEntryRoundMatchPrediction,
 } from '@poolmaster/shared/domain';
+import { sumSlotStandingsByEntry } from './slot-totals';
 import { LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
@@ -99,6 +100,7 @@ import { planEntitlementsOver } from './plan-entitlements';
 import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { SettledBoardParts } from '../../packages/core-api/src/modules/contests/settled-board-parts';
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
 import { previousEditionIdsAmong } from './sport-event-rows';
@@ -1157,14 +1159,10 @@ export class InMemoryContestWorld {
     };
   }
 
-  /** Each saved pick result of the covered slots, of the pool asked for, by pick id. */
-  private settledRosterPicks(contestSeasonSlotIds: readonly string[], pool: RosterPickPool): SettledSlotPick[] {
-    return [...this.slotStandings.entries()].filter(([, row]) => contestSeasonSlotIds.includes(row.contestSeasonSlotId))
-      .flatMap(([key, { contestSeasonSlotId }]) => {
-        const saved = this.rosterPicks.get(key);
-        return saved?.pool === pool ? saved.picks.map((pick) => ({ contestSeasonSlotId, ...pick })) : [];
-      })
-      .sort((left, right) => compareIds(left.pickId, right.pickId));
+  /** Each saved pick result of an entry in a covered slot, of the pool asked for, by pick id. */
+  private settledRosterPicks(contestEntryId: string, contestSeasonSlotId: string, pool: RosterPickPool): SettledSlotPick[] {
+    const saved = this.rosterPicks.get(`${contestEntryId}:${contestSeasonSlotId}`);
+    return saved?.pool === pool ? saved.picks.map((pick) => ({ contestSeasonSlotId, ...pick })).sort((left, right) => compareIds(left.pickId, right.pickId)) : [];
   }
 
   slotStandingRepo(): ContestEntrySlotStandingRepository {
@@ -1175,6 +1173,10 @@ export class InMemoryContestWorld {
       findByContests: async (contestIds) =>
         [...this.slotStandings.values()].filter((row) => contestIds.includes(row.contestId))
           .sort((left, right) => compareIds(left.contestId, right.contestId) || compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
+      findOfContestInSlots: async (contestId, contestSeasonSlotIds) =>
+        [...this.slotStandings.values()].filter((row) => row.contestId === contestId && contestSeasonSlotIds.includes(row.contestSeasonSlotId))
+          .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
+      sumByEntryOfContest: async (contestId, contestSeasonSlotIds) => sumSlotStandingsByEntry([...this.slotStandings.values()].filter((row) => row.contestId === contestId && contestSeasonSlotIds.includes(row.contestSeasonSlotId))),
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
@@ -1190,15 +1192,13 @@ export class InMemoryContestWorld {
           const week = this.survivorWeeks.get(key);
           return week === undefined ? [] : [{ contestEntryId, contestSeasonSlotId, outcome: week.outcome, cause: week.cause }];
         }),
-      findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
-      findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
       findOfEntryInSlot: unexercised('ContestEntrySlotStandingRepository.findOfEntryInSlot'),
       findSettledSurvivorOutcomeOfEntry: async (contestEntryId, contestSeasonSlotId) => {
         const row = [...this.slotStandings.entries()].find(([, held]) => held.contestEntryId === contestEntryId && held.contestSeasonSlotId === contestSeasonSlotId);
         return (row && this.survivorWeeks.get(row[0])?.outcome) ?? null;
       },
-      findSettledPicksOfEntry: unexercised('ContestEntrySlotStandingRepository.findSettledPicksOfEntry'),
-      findSettledSeasonTeamPicksOfEntry: unexercised('ContestEntrySlotStandingRepository.findSettledSeasonTeamPicksOfEntry'),
+      findSettledPicksOfEntry: async (contestEntryId, contestSeasonSlotId) => this.settledRosterPicks(contestEntryId, contestSeasonSlotId, RosterPickPool.EVENT_FIELD),
+      findSettledSeasonTeamPicksOfEntry: async (contestEntryId, contestSeasonSlotId) => this.settledRosterPicks(contestEntryId, contestSeasonSlotId, RosterPickPool.SEASON_TEAMS),
       saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
         const contest = this.contests.get(contestId);
@@ -1250,7 +1250,7 @@ export class InMemoryContestWorld {
       entries: this.entryRepo(),
       entriesWithSquads: this.entriesWithSquads(),
       picks: this.rosterPickReads(),
-      predictions: { findByEntriesAndEvent: async () => [], findPicksInSeasonSlots: async () => [] },
+      predictions: { findByEntriesAndEvent: async () => [] },
       gamePicks: { findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [] },
       seats: NO_BRACKET_SEATS,
       polls: NO_POLLS,
@@ -1265,6 +1265,7 @@ export class InMemoryContestWorld {
       ...noGames(),
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
       leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
+      settledBoardParts: new SettledBoardParts(readLeaderboardCacheMaxBoards({})),
       leaderboardCacheMaxStaleMs: 0,
       // Keeps no status check past its read, so a test sees each write at once.
       contestStatusCache: new ReadCache(0),
@@ -1277,7 +1278,7 @@ export class InMemoryContestWorld {
       users: this.userRepo(),
       sportEvents: this.sportEventRepo(),
       eventField: fieldReads(async () => []),
-      tiers: { tierSetSlots: async () => new Map(), pickValuesForSportEvents: async () => new Map() },
+      tiers: { countTiersOfSet: async () => 0, countTiersOfSets: async (asks) => asks.map(() => 0), tierSetSlots: async () => new Map(), pickValuesForSportEvents: async () => new Map() },
       planEntitlements: this.planEntitlements(),
       ...overrides,
     };

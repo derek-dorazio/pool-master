@@ -12,8 +12,7 @@ export { PrismaLeagueInvitationRepository } from './prisma-league-invitation-rep
 export { PrismaSquadRepository } from './prisma-squad-repository';
 export { PrismaSquadMembershipRepository } from './prisma-squad-membership-repository';
 export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invitation-repository';
-export { COVERED_SLOT_PLAY_ORDER_SELECT } from './season-slot-select';
-export { COVERED_SLOT_ORDER, PrismaContestRepository, coversEventWhere, inPlayOrder } from './prisma-contest-repository';
+export { PrismaContestRepository, coversEventWhere } from './prisma-contest-repository';
 export { PrismaEmailMessageRepository } from './prisma-email-message-repository';
 export { PrismaBackgroundJobRepository, insertBackgroundJobs } from './prisma-background-job-repository';
 export { PrismaEmailOptOutRepository } from './prisma-email-opt-out-repository';
@@ -29,10 +28,8 @@ export {
 } from './prisma-contest-management-repositories';
 export {
   PrismaSportEventParticipantRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
-  PrismaSportEventSlotTierRepository,
   PrismaSportLeagueRepository,
   PrismaSportRepository,
 } from './prisma-sport-catalog-repositories';
@@ -48,6 +45,9 @@ export { PrismaPlatformLockProfileRepository } from './prisma-platform-lock-prof
 export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
 export { PrismaPlayerTierSetRepository } from './prisma-player-tier-set-repository';
 export { PrismaClutchCardLeagueRepository } from './prisma-clutch-card-league-repository';
+export { PrismaSetTemplateReader } from './prisma-set-template-reader';
+export { PrismaSportEventSlotParticipantValuationRepository } from './prisma-sport-event-slot-participant-valuation-repository';
+export { PrismaSportEventSlotTierRepository } from './prisma-sport-event-slot-tier-repository';
 export { PrismaPlayerPickContestReader } from './prisma-player-pick-contest-reader';
 export { PrismaSeatPickVoidWriter } from './prisma-seat-pick-void-writer';
 export { PrismaSlotDefinitionReader } from './prisma-slot-definition-reader';

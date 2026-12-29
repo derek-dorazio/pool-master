@@ -83,6 +83,7 @@ export function PlatformTierProfilesSection() {
             columns={columns}
             data={profiles}
             emptyMessage="No tier profiles yet."
+            rowNoun="page.shared.gridRowProfile"
             filterTestIdPrefix="root-admin-tier-profiles-filter"
             getRowId={(profile) => profile.id}
             openRowDialog={(profile) => setDialog({ mode: 'view', profile })}

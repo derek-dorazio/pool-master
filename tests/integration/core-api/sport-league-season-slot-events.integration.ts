@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { SportLeagueSeasonListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { integrationAdapters, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -16,7 +16,6 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
-import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -72,7 +71,7 @@ describe('GET /api/v1/sport-leagues/:sportLeagueId/seasons: each slot\'s coverin
   });
 });
 
-describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and PrismaSportLeaguePageReader.readSlotEvents', () => {
+describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and SportLeaguePageReader.readSlotEvents', () => {
   it('counts one league\'s open findings of the severities asked by Season slot and by event, leaving out a resolved one, another severity and another league\'s', async () => {
     const prisma = getPrisma();
     const [league, other] = [await golfLeague(), await golfLeague()];
@@ -101,7 +100,7 @@ describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and
     const slot = await testSlotIdIn(prisma, league.id, seasonId, day(1));
     const asked = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Asked Open', seasonSlotIds: [slot], status: SportEventStatus.DRAFT });
     await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Unasked Open', seasonSlotIds: [await testSlotIdIn(prisma, league.id, seasonId, day(3))], status: SportEventStatus.DRAFT });
-    const reader = new PrismaSportLeaguePageReader(getAppPrisma());
+    const reader = integrationAdapters().sportLeaguePages;
 
     await expect(reader.readSlotEvents([asked.id, asked.id])).resolves.toEqual([
       { id: asked.id, name: { name: 'Asked Open', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: null },

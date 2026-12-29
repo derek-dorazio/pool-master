@@ -1,4 +1,6 @@
+import { expectDefined } from './expect-defined';
 import { testDomainEvents } from './domain-events';
+import type { ContestSetAsk, EventSetSlotReads } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { FieldRatingsReads } from '../../packages/core-api/src/modules/events/field-ratings-reader';
 import type { DomainEvents } from '../../packages/core-api/src/modules/domain-events';
 import { SeasonSlotDatesService } from '../../packages/core-api/src/modules/events/season-slot-dates-service';
@@ -26,6 +28,7 @@ import type {
   FieldGameRepository,
   FieldSideResult,
   SportEventParticipantRepository,
+  BracketSeatRepository,
   SportEventSlotParticipantValuationRepository,
   ScoringFieldRow,
   SportEventParticipantView,
@@ -65,7 +68,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, ContestType, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -82,6 +85,7 @@ import type {
   SportEventRoundSlot,
   SlotPeriods,
   SportEventSlotTier,
+  SportEventShownTierSlot,
   SportEventTierSlot,
   SlotPricing,
   SlotTierSettings,
@@ -749,24 +753,21 @@ export class InMemorySportEvents {
 
   /**
    * The event's slots as their tier sets read them (#2044), in play order, those holding a set
-   * (`chooseTierSetSlots`) and its tier-set slot marked; none for an event covering no slot.
+   * (`eventSlotSets`) and its tier-set slot marked; none for an event covering no slot.
    */
-  tierSlotsOf(sportEventId: string): SportEventTierSlot[] {
-    const ordered = [...(this.slotsByEvent.get(sportEventId) ?? [])].sort(compareSeasonSlots)
-      .map((slot) => ({
-        slot,
-        tierSetTemplates: this.tierSetTemplates
-          .filter((template) => template.slotDefinitionIds.includes(slot.slotDefinitionId))
-          .map(({ templateId, coverageMode }) => ({ templateId, coverageMode })),
-        // Built when tiered or priced from a profile (#2226), as the slot's columns record it.
-        storesSet: this.slotTierSettings.has(slot.id) || this.slotPricings.has(slot.id),
-      }));
-    // The event's status, which the kept rule reads (#2248); an event this store never made holds no set.
+  tierSlotsOf(sportEventId: string): Array<SportEventTierSlot & SportEventShownTierSlot> {
+    const slots = [...(this.slotsByEvent.get(sportEventId) ?? [])].sort((left, right) => compareInPlayOrder(this.playPlaceOf(left), this.playPlaceOf(right))).map((seasonSlot) => ({
+      seasonSlot,
+      templates: this.tierSetTemplates
+        .filter((template) => template.slotDefinitionIds.includes(seasonSlot.slotDefinitionId))
+        .map(({ templateId, coverageMode }) => ({ templateId, coverageMode, contestType: ContestType.TIERED })),
+      // Built when tiered or priced from a profile (#2226), as the slot's columns record it.
+      storesSet: this.slotTierSettings.has(seasonSlot.id) || this.slotPricings.has(seasonSlot.id),
+    }));
+    // The event's status, which the kept rule reads (#2248).
     const event = this.events.find((row) => row.id === sportEventId);
-    const holding = event === undefined ? [] : chooseTierSetSlots(ordered, event);
-    const tierSetSlot = event === undefined ? undefined : chooseTierSetSlot(ordered, event);
-    return ordered.map((entry) => {
-      const { slot } = entry;
+    if (event === undefined) return [];
+    return eventSlotSets(slots, event).map(({ slot: { seasonSlot: slot }, holdsTierSet, isTierSetSlot, holdsPlayerSet }) => {
       const tierSettings = this.slotTierSettings.get(slot.id);
       const tierProfile = tierSettings && this.platformTierProfiles.find((profile) => profile.id === tierSettings.platformTierProfileId);
       const pricing = this.slotPricings.get(slot.id);
@@ -777,10 +778,10 @@ export class InMemorySportEvents {
         slotDefinitionId: slot.slotDefinitionId,
         seasonSlotStatus: slot.status,
         locksAt: slot.locksAt,
-        holdsTierSet: holding.includes(entry),
-        isTierSetSlot: entry === tierSetSlot,
-        // The store lists no player-pick template, so no slot holds a player set.
-        holdsPlayerSet: false,
+        holdsTierSet,
+        isTierSetSlot,
+        holdsPlayerSet,
+        tierSettings: tierSettings ?? null,
         tierLayout: tierProfile ? slotTierLayoutOf(tierProfile, tierSettings.tierSize, tierSettings.spread) : null,
         pricing: pricing ?? null,
       };
@@ -791,7 +792,7 @@ export class InMemorySportEvents {
    * The event's first slot (`tierSlotsOf`). An event a test added straight to the store with no
    * slot is given its one slot now, as `eventSlotOf` does.
    */
-  tierSetSlotOf(sportEventId: string): SportEventTierSlot {
+  tierSetSlotOf(sportEventId: string): SportEventTierSlot & SportEventShownTierSlot {
     if ((this.slotsByEvent.get(sportEventId) ?? []).length === 0) this.eventSlotOf(sportEventId);
     const first = this.tierSlotsOf(sportEventId).find((slot) => slot.isTierSetSlot);
     if (!first) throw new Error(`Sport event ${sportEventId} has no slot.`);
@@ -825,6 +826,9 @@ export class InMemorySportEvents {
       findLockSettings: unexercised('SportLeagueRepository.findLockSettings'),
       findSyncRows: unexercised('SportLeagueRepository.findSyncRows'),
       findSyncedRows: unexercised('SportLeagueRepository.findSyncedRows'),
+      findOverviewRows: unexercised('SportLeagueRepository.findOverviewRows'),
+      findPageLeague: unexercised('SportLeagueRepository.findPageLeague'),
+      findIdsWithSyncRuns: unexercised('SportLeagueRepository.findIdsWithSyncRuns'),
       findSyncedReading: unexercised('SportLeagueRepository.findSyncedReading'),
       findSyncedEventsProviderLeagueIds: unexercised('SportLeagueRepository.findSyncedEventsProviderLeagueIds'),
       findSyncedProviderLeagueIds: unexercised('SportLeagueRepository.findSyncedProviderLeagueIds'),
@@ -853,6 +857,7 @@ export class InMemorySportEvents {
   participantRepo(): SportLeagueParticipantRepository {
     return {
       findById: unexercised('SportLeagueParticipantRepository.findById'),
+      findForLeaguePage: unexercised('SportLeagueParticipantRepository.findForLeaguePage'),
       refreshFedParticipants: unexercised('SportLeagueParticipantRepository.refreshFedParticipants'),
       writeFacts: unexercised('SportLeagueParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('SportLeagueParticipantRepository.addFedParticipants'),
@@ -884,6 +889,8 @@ export class InMemorySportEvents {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
+      findShownIdsOfLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIdsOfLeague'),
+      findShownIds: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIds'),
       findWithoutIdAtProviders: unexercised('SportLeagueParticipantProviderMappingRepository.findWithoutIdAtProviders'),
       addMissingProviderIds: unexercised('SportLeagueParticipantProviderMappingRepository.addMissingProviderIds'),
       findByExternalIdsOnEvent: async (sportEventId, providerCode, externalIds) =>
@@ -1072,6 +1079,7 @@ export class InMemorySportEvents {
         if (values.location !== undefined) event.location = values.location ?? undefined;
       },
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
+      findHeldDrafts: unexercised('SportEventRepository.findHeldDrafts'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
       // active league whose selected mapping names the provider, but a test event.
       summarizeByProviders: unexercised('SportEventRepository.summarizeByProviders'),
@@ -1272,16 +1280,46 @@ export class InMemorySportEvents {
     };
   }
 
+  /** Which of an event's slots hold a set (`EventSetSlotReader`), from the templates the store lists. */
+  setSlots(): EventSetSlotReads {
+    return {
+      findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id).map(({ tierLayout: _tierLayout, ...slot }) => slot) : []])),
+      findShownTierSlots: async (slotsByEvent) => new Map([...slotsByEvent.keys()].map((id) => [id, this.tierSlotsOf(id).map(({ tierSettings: _tierSettings, ...slot }) => slot)])),
+      findReleaseTierSlots: async (sportEventId) => this.tierSlotsOf(sportEventId).map(({ tierLayout: _tierLayout, ...slot }) => slot),
+      findContestSetSlots: async (sportEventIds, choice) => new Map(sportEventIds.flatMap((sportEventId) => {
+        const slot = this.contestSetSlotOf({ sportEventId, ...choice });
+        return slot === undefined ? [] : [[sportEventId, slot] as const];
+      })),
+      findSetSlotOfEach: async (asks) => asks.map((ask) => this.contestSetSlotOf(ask)),
+    };
+  }
+
+  /** The slot whose set a contest picks from, by the rule the reader asks (`contestTierSetSlot`, `contestPlayerSetSlot`). */
+  private contestSetSlotOf({ sportEventId, setKind, coveredSlotDefinitionIds }: ContestSetAsk): ContestSetSlot | undefined {
+    const slots = this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [];
+    const slot = setKind === TierSetKind.PLAYER ? contestPlayerSetSlot(slots, coveredSlotDefinitionIds) : contestTierSetSlot(slots, coveredSlotDefinitionIds);
+    return slot === undefined ? undefined : { id: slot.id, sportEventId, seasonSlotId: slot.seasonSlotId, pricing: slot.pricing };
+  }
+
+  /** The store models no Season teams. */
+  seasonTeams(): Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds'> {
+    return { findSeasonTeamParticipantIds: unexercised('BracketSeatRepository.findSeasonTeamParticipantIds') };
+  }
+
   tierRepo(): SportEventSlotTierRepository {
     // Slot by slot in the order asked, each by tier number, as the adapter's read answers them.
     const findBySlots = async (slotIds: readonly string[]) => [...new Set(slotIds)].flatMap((slotId) => this.tierRows
       .filter((row) => row.sportEventSlotId === slotId)
       .sort((left, right) => left.tierNumber - right.tierNumber));
     return {
-      findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : []])),
-      // A tier slot without how it was tiered or locks (#3988), as the adapter's narrower select answers it.
-      findPickSetSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, (this.events.some((event) => event.id === id) ? this.tierSlotsOf(id) : [])
-        .map(({ tierLayout: _tierLayout, seasonSlotStatus: _seasonSlotStatus, locksAt: _locksAt, ...slot }) => slot)])),
+      findSetSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, (this.slotsByEvent.get(id) ?? []).map((slot) => ({
+        id: slot.id,
+        sportEventId: id,
+        seasonSlotId: slot.id,
+        eventStatus: expectDefined(this.events.find((event) => event.id === id), 'the slot\'s event').status,
+        tierSettings: this.slotTierSettings.get(slot.id) ?? null,
+        pricing: this.slotPricings.get(slot.id) ?? null,
+      }))])),
       findSlotId: async (sportEventId, seasonSlotId) => (this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [])
         .find((slot) => slot.seasonSlotId === seasonSlotId)?.id ?? null,
       findBySlot: async (slotId) => findBySlots([slotId]),
@@ -1434,7 +1472,7 @@ export class InMemorySportEvents {
       findIdsOfRows: async (slotId, _setKind, rowIds) => new Map(this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
         .map((row) => [row.sportEventParticipantId, row.id])),
-      findSeasonPoolSets: async () => {
+      findSeasonPoolRows: async () => {
         throw new Error('in-memory sport events do not model Season teams');
       },
       assignTiers: async (slot, assignments) => place(slot, assignments),

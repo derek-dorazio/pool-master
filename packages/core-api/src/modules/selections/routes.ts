@@ -168,9 +168,9 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
 
   fastify.post('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/submit', {
     queryCeiling: {
-      statements: 28,
-      why: 'A submit judges the lineup under the entry\'s lock, answers with the whole refreshed room, and queues the receipt with what it names (the entry\'s team, its event and its owners, less any who opted out), each its own question, and the caller\'s membership when it was not read lately (#1438): '
-        + 'a fixed number of statements however many entries the contest holds, held by the scaling case; this number is a first submit with the membership read.',
+      statements: 30,
+      why: 'A submit judges the lineup under the entry\'s lock, answers with the whole refreshed room, and queues the receipt with what it names (the entry\'s team, its event and its owners, less any who opted out); it reads the slot set from three owners (the event slots, their Season slots, and the setups that list them, #3993), and the caller\'s membership when it was not read lately (#1438): '
+        + 'a fixed number of statements however many entries the contest holds, held by the scaling case; this number is a first submit on an event of several slots with the membership read.',
     },
     schema: {
       tags: ['Selections'],

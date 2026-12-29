@@ -49,7 +49,7 @@ import type {
   RunningContestShape,
 } from '../domain';
 
-import type { ParticipantRanking } from './sport-catalog-ports';
+import type { ParticipantRanking, SportLeaguePageParticipant, ShownProviderId } from './sport-catalog-ports';
 
 // --- Identity ---
 
@@ -1052,7 +1052,8 @@ export interface SportLeagueParticipantRepository {
   findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>>;
   /**
    * These participants' names, by name, then id. One read; none for no ids. Called by:
-   * `SeasonSlotSeatsReader`, for the Season's teams a bracket seat can take.
+   * `SeasonSlotSeatsReader`, for the Season's teams a bracket seat can take; `SportLeaguePageReader`,
+   * for the field, rosters and champions the league pages show.
    * Don't use for: anything else of a participant (`findByIds`).
    */
   findNamesInOrder(ids: readonly string[]): Promise<Array<{ id: string; name: string }>>;
@@ -1062,6 +1063,12 @@ export interface SportLeagueParticipantRepository {
    * Don't use for: participants known by id (`findByIds`).
    */
   findBySportLeague(sportLeagueId: string): Promise<SportLeagueParticipant[]>;
+  /**
+   * The league's participants as its Participants page lists them (#1865), by name. One read.
+   * Called by: `SportLeaguePageReader`.
+   * Don't use for: the participants a member picks among, by ranking (`findBySportLeague`).
+   */
+  findForLeaguePage(sportLeagueId: string): Promise<Array<SportLeaguePageParticipant['participant']>>;
   /** Re-ranks participants of the sport league, all or none. */
   updateRankings(sportLeagueId: string, rankings: readonly ParticipantRanking[]): Promise<void>;
   /** Participants per sport league, for each id asked about (0 where none). */
@@ -1175,6 +1182,19 @@ export interface ParticipantProviderIdRow extends ParticipantWithoutProviderId {
 
 export interface SportLeagueParticipantProviderMappingRepository {
   /**
+   * The provider id shown for each participant of the league, by the participant's id: of two
+   * providers' ids the latest made; a participant with none is absent. One read.
+   * Called by: `SportLeaguePageReader`, for the Participants page.
+   * Don't use for: some of them (`findShownIds`); the id at one provider (`findByProviderAndSportLeague`).
+   */
+  findShownIdsOfLeague(sportLeagueId: string): Promise<ReadonlyMap<string, ShownProviderId>>;
+  /**
+   * `findShownIdsOfLeague` for these participants of the league alone. One read.
+   * Called by: `SportLeaguePageReader`, for an event's field.
+   * Don't use for: every participant of a league (`findShownIdsOfLeague`).
+   */
+  findShownIds(sportLeagueId: string, participantIds: readonly string[]): Promise<ReadonlyMap<string, ShownProviderId>>;
+  /**
    * The league's participants holding no id at one of these providers, one row for each provider
    * missing, by participant id: one a provider made from its own document holds that id there and
    * is not answered for it. One read however many providers.
@@ -1186,7 +1206,7 @@ export interface SportLeagueParticipantProviderMappingRepository {
    * Adds each of these ids in the league where the provider's id is not mapped yet, in one write,
    * and answers how many it added. The caller names only participants holding no id at the
    * provider (`findWithoutIdAtProviders`).
-   * Called by: `ProviderIdentityMappingService`.
+   * Called by: `ProviderIdentityMappingService`, `ProviderRemapRows`.
    * Don't use for: a root admin's or a sync's mapping of one participant (`bind`).
    */
   addMissingProviderIds(sportLeagueId: string, rows: readonly ParticipantProviderIdRow[]): Promise<number>;
@@ -1399,9 +1419,8 @@ export interface ContestRepository {
    */
   findSquadsHoldingEntries(contest: Pick<ContestRow, 'id' | 'contestType'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>>;
   /**
-   * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for a
-   * cup's projection, which picks each contest's board by its type, and for the payment history,
-   * which names the contest each expansion was for.
+   * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for the
+   * payment history, which names the contest each expansion was for.
    * Don't use for: computing their boards (`findWithDrawByIds`).
    */
   findRowsByIds(ids: readonly string[]): Promise<ContestRow[]>;

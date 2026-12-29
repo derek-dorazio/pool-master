@@ -381,7 +381,7 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
     const at = new Date('2026-06-02T08:00:00.000Z');
     const submit = () => service.settleEntryEvent({
       entryId: fixture.entryId,
-      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, field: [],
       at,
       settle: ({ status }) => (status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED),
     });
@@ -406,7 +406,7 @@ describe('ContestEntryPickService writing a status move\'s follow-ups with it (#
   });
   const submitWith = (service: ReturnType<typeof integrationPickWrites>, fixture: FormatFixture) => service.settleEntryEvent({
     entryId: fixture.entryId,
-    sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD,
+    sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, pool: RosterPickPool.EVENT_FIELD, field: [],
     at: new Date('2026-06-02T08:00:00.000Z'),
     settle: ({ status }) => (status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED),
     jobs: [contestLiveStandingsJob(fixture.contestId, TEST_JOB_START)],

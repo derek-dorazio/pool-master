@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, deleteContest, getContest, getEventBracket, listContestConfigTemplates, listEventParticipants, openContest, releaseEvent, removeEventParticipant, updateContestConfigTemplate, updateEvent, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, deleteContest, getContest, getEventSchedule, listContestConfigTemplates, listEventParticipants, openContest, releaseEvent, removeEventParticipant, updateContestConfigTemplate, updateEvent, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, inCurrentSeason, promoteToRootAdmin } from './builders';
@@ -226,9 +226,9 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
     for (const eventId of [titleId, emptyWeekId, knockoutId]) await releaseGames(a, eventId);
     // Every game of the empty week is called off once it is released, as the feed states a postponement.
     await season.play(a, [1, 2, 3, 4].map((matchNumber) => ({ eventExternalId: emptyWeek.externalId, gameExternalId: weekGameKey(emptyWeek.externalId, matchNumber), cancelled: true as const })));
-    expect(expectDefined((await getEventBracket({ client: a, path: { eventId: emptyWeekId } })).data).matches.map((game) => game.status)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED', 'CANCELLED']);
+    expect(expectDefined((await getEventSchedule({ client: a, path: { eventId: emptyWeekId } })).data).matches.map((game) => game.status)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED', 'CANCELLED']);
     events = { title: titleId, emptyWeek: emptyWeekId, knockout: knockoutId };
-    const [titleGame] = expectDefined((await getEventBracket({ client: a, path: { eventId: titleId } })).data).matches;
+    const [titleGame] = expectDefined((await getEventSchedule({ client: a, path: { eventId: titleId } })).data).matches;
     titleGameId = await squaresGameIdOf(a, titleId, expectDefined(titleGame));
     // The league's contest types, as a migration gives a new league (copies of a seeded league's).
     templates = {

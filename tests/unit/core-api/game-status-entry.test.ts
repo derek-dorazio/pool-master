@@ -17,7 +17,7 @@ import {
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameStatusEntry } from '../../../packages/core-api/src/modules/events/game-status-entry';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
-import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
+import { gameReadersOver, inMemoryMatchReads, scheduleOf } from '../../support/in-memory-match-reads';
 import { expectDefined } from '../../support/expect-defined';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { recordingEntryConsequences } from '../../support/admin-entry-consequences';
@@ -86,7 +86,7 @@ describe('GameStatusEntry', () => {
 
     const answer = await statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN);
 
-    expect(answer).toEqual({ match, entry: CANCELLED_REACH });
+    expect(answer).toEqual({ match: scheduleOf(match), entry: CANCELLED_REACH });
     expect(enterGameStatus).toHaveBeenCalledWith(EVENT_ID, gameOneId, MatchStatus.CANCELLED);
     // One read of the reach: the match's picks, and only the squares contests on its Game 1 not yet ended.
     expect(countCancellationReach).toHaveBeenCalledWith({ sportEventRoundMatchId: match.id, gameOneId, squaresStatuses: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] });

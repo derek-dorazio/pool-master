@@ -7,7 +7,7 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
-  getEventBracket,
+  getEventSchedule,
   getGamePicks,
   getContestEntryStanding,
   getPickEmLeaderboard,
@@ -30,7 +30,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -169,7 +169,7 @@ async function releasedWeek(a: Client, conference: TestDataLeague, season: TestH
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 
-  const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+  const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
   const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber), `game ${matchNumber}`);
   /** A pick of game `matchNumber`'s home or away team. */
   const pick = (matchNumber: number, side: Side) => ({

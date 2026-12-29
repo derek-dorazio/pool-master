@@ -71,9 +71,6 @@ export function TeamsPage() {
             value={searchTerm}
           />
         )}
-        meta={teamsQuery.data ? (
-          <span data-testid="teams-page-counts">{displayString('page.teams.teamsTeamCount', { count: rows.length })}</span>
-        ) : undefined}
         testId="teams-page-header"
         title={displayString('page.teams.teamsMembers')}
       />
@@ -92,6 +89,7 @@ export function TeamsPage() {
           columns={columns}
           data={rows}
           emptyMessage={rows.length ? displayString('page.teams.teamsNoMembersMatch') : displayString('page.teams.manageTeamsNoOneHas')}
+          rowNoun="page.shared.gridRowTeam"
           getRowId={(row) => row.team.id}
           rowTestId={(row) => `league-team-${row.team.id}`}
           searchTerm={searchTerm}

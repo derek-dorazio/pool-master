@@ -1,10 +1,11 @@
+import { withScoresRead } from '../support/game-results';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import {
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createContest,
   enterGameStatus,
-  getEventBracket,
+  getEventSchedule,
   listEventParticipants,
   getEvent,
   releaseEvent,
@@ -15,7 +16,7 @@ import {
   ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
-import { SportEventBracketResponseSchema, SportEventRoundMatchResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventScheduleResponseSchema, SportEventRoundMatchResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
   cleanupFunctionalData,
@@ -130,7 +131,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     expect((await listEventParticipants({ client: a, path: { eventId } })).data.participants).toHaveLength(TEAMS.length);
 
-    const bracketOf = async () => expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const bracketOf = async () => expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     const loaded = await bracketOf();
     expect(loaded.map(withHomeAwayRead).map((game) => [game.matchNumber, game.advancesToMatchId])).toEqual([[1, null], [2, null], [3, null], [4, null]]);
     /** Calls off game `matchNumber` by its Game 1, a single game's one Game: on a fed game, a root admin's override with its note. */
@@ -184,8 +185,8 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     // A game of a week can end in a tie (#792): no winner, and both scores, level. Corrected here
     // to the Raiders' win.
     await season.play(a, [{ ...gameOf(2), final: { homeScore: 20, awayScore: 20 } }]);
-    expect((await bracketOf()).map(withHomeAwayRead).filter((game) => game.matchNumber === 2)
-      .map((game) => [game.status, game.winnerSide, game.homeScore, game.awayScore])).toEqual([[MatchStatus.COMPLETED, null, 20, 20]]);
+    const tied = await withScoresRead(a, expectDefined((await bracketOf()).find((game) => game.matchNumber === 2)));
+    expect([tied.status, tied.winnerSide, tied.homeScore, tied.awayScore]).toEqual([MatchStatus.COMPLETED, null, 20, 20]);
     await season.play(a, [{ ...gameOf(2), final: { homeScore: 17, awayScore: 24 } }]);
     await season.play(a, [{ ...gameOf(3), final: { homeScore: 31, awayScore: 10 } }]);
     expect((await bracketOf()).map(withHomeAwayRead).map((game) => [game.matchNumber, game.status, game.winnerSide]))
@@ -214,7 +215,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
     expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
-    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
 
     // The last call-off also moves the slot's tiebreaker off the week's last game and raises its
     // finding: the request that does the most work. The suite's per-request budget check is the assertion.
@@ -223,7 +224,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
       const called = await enterGameStatus({ throwOnError: false, client: a, path: { eventId, gameId }, body: { status: MatchStatus.CANCELLED, note: 'Called off for this week.' } });
       expect([called.error, called.response?.status]).toEqual([undefined, 200]);
     }
-    expect(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches.map((match) => match.status))
+    expect(expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches.map((match) => match.status))
       .toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED, MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
   });
 
@@ -240,7 +241,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
     await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
     expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
-    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     expect(games).toHaveLength(16);
 
     // The event keeps its own lifecycle, so the last call-off moves the Season slot and the week in
@@ -278,13 +279,14 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const event = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
     created.sportEventIds.add(event.id);
     expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 1]);
-    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
+    const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
     expect(games).toHaveLength(16);
     expect(games.every((game) => game.status === MatchStatus.COMPLETED && game.advancesToMatchId === null)).toBe(true);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: event.id } })).data).participants;
     const nameOf = (id: string | null) => expectDefined(field.find((row) => row.id === id)).participant.name;
-    expect(games.slice(0, 1).map((game) => [nameOf(game.homeSportEventParticipantId), nameOf(game.awaySportEventParticipantId), game.homeScore, game.awayScore, game.winnerSide]))
-      .toEqual([['Philadelphia Eagles', 'Dallas Cowboys', 24, 20, MatchSide.HOME]]);
+    const opener = await withScoresRead(a, expectDefined(games[0]));
+    expect([nameOf(opener.homeSportEventParticipantId), nameOf(opener.awaySportEventParticipantId), opener.homeScore, opener.awayScore, opener.winnerSide])
+      .toEqual(['Philadelphia Eagles', 'Dallas Cowboys', 24, 20, MatchSide.HOME]);
 
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect((await setEventSlotsStatus(a, event.id, 'COMPLETED')).data.event.status).toBe('COMPLETED');

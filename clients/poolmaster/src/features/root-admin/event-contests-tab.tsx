@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { plural } from '@/lib/plural';
 import { eventContestColumns } from './event-contest-columns';
 import { EventContestDialog } from './event-contest-dialog';
 import { useEventPage } from './event-page-context';
@@ -25,7 +24,6 @@ export function EventContestsTab() {
       padded
       testId="root-admin-event-contests"
       title="Contests"
-      trailing={contests ? <span data-testid="root-admin-event-contests-count">{plural(contests.length, 'contest')}</span> : undefined}
     >
       <QueryState
         error={extractErrorMessage(contestsQuery.error, { fallback: 'We could not load the contests right now.' })}
@@ -38,6 +36,7 @@ export function EventContestsTab() {
             columns={columns}
             data={loaded}
             emptyMessage="No contests on this event yet."
+            rowNoun="page.shared.gridRowContest"
             filterTestIdPrefix="root-admin-event-contests-filter"
             getRowId={(contest) => contest.id}
             openRowDialog={(contest) => setOpenContestId(contest.id)}

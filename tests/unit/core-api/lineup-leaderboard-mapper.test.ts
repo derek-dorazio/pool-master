@@ -36,7 +36,6 @@ const golfBoard = (overrides: Partial<ContestLeaderboardModel> = {}): ContestLea
   participants: [],
   entries: [],
   standsLevel: false,
-  asOf: null,
   ...overrides,
 });
 

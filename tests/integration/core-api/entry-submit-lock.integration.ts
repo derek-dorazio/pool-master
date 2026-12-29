@@ -31,6 +31,7 @@ import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { okBody, seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { linkTestSlot } from '../../support/test-slots';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
@@ -154,10 +155,14 @@ describe('a submit and a pick change on one entry wait on its row lock (#1300)',
 });
 
 describe('a submit costs the same however many entries the contest holds (#3990)', () => {
-  it('sends the same statements to submit one entry of 2 as one of 20, its receipt included', async () => {
+  it('sends the same statements to submit one entry of 2 as one of 20 on an event of two slots, its receipt included', async () => {
     await expectSameStatementCount({
       route: 'POST /api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/submit',
-      seed: (entries) => seedFullEntry(ContestEntryStatus.DRAFT, entries),
+      seed: async (entries) => {
+        const seeded = await seedFullEntry(ContestEntryStatus.DRAFT, entries);
+        await linkTestSlot(getPrisma(), { ...seeded.event, startDate: new Date(seeded.event.startDate.getTime() + 7 * 24 * 60 * 60 * 1000) });
+        return seeded;
+      },
       // The receipt goes out inside each run's count, not in one and after the other.
       call: async ({ contest, entry, entrySlotId, headers }) => {
         const response = await getApp().inject({
@@ -179,7 +184,9 @@ describe('a submit costs the same however many entries the contest holds (#3990)
 
 describe('a submit whose caller\'s membership is not cached (#4119)', () => {
   it('reads the membership too and stays within the query ceiling its route declares', async () => {
-    const { contest, entry, entrySlotId, owner, headers } = await seedFullEntry(ContestEntryStatus.DRAFT);
+    const { contest, entry, entrySlotId, event, owner, headers } = await seedFullEntry(ContestEntryStatus.DRAFT);
+    // An event of a second slot is the costliest: which slot's set the lineup picks from is read too.
+    await linkTestSlot(getPrisma(), { ...event, startDate: new Date(event.startDate.getTime() + 7 * 24 * 60 * 60 * 1000) });
     leagueMembershipCache.forget(contest.leagueId, owner.id);
     // The budget check asks each finished request's usage whether it went over: the asked one is the submit's.
     const asked = jest.spyOn(RequestQueryUsage.prototype, 'overBudget', 'get');
@@ -192,8 +199,8 @@ describe('a submit whose caller\'s membership is not cached (#4119)', () => {
 
       expect(response.statusCode).toBe(200);
       const usage = asked.mock.contexts.find((each) => each instanceof RequestQueryUsage);
-      expect(usage?.limit).toBe(28);
-      expect(usage?.queryCount).toBe(28);
+      expect(usage?.limit).toBe(30);
+      expect(usage?.queryCount).toBe(30);
       expect(asked).toHaveLastReturnedWith(false);
     } finally {
       asked.mockRestore();

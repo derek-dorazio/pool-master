@@ -25,7 +25,6 @@ import type {
   SportRepository,
   PlatformTierProfileRepository,
   ProviderDefinitionMappingRepository,
-  ProviderRemapRepository,
   ProviderSettingsRepository,
   ContestRepository,
   CupRepository,
@@ -34,6 +33,7 @@ import type {
   AdminOverrideRepository,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
+import type { ProviderRemapRows } from '../ingestion/remap/provider-remap-rows';
 import type { ClutchCardOfferingReader, UnfinishedPlayerPickContests } from './clutch-card-offering-reader';
 import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
@@ -173,7 +173,7 @@ export interface SportLeagueServiceDeps {
   /** The open ERROR findings that hold a provider switch back (#2032). */
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
-  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap'>;
+  remapRuns: Pick<ProviderRemapRows, 'findLatestRemap'>;
   /** The open ranked pick'em contests that wait on the league's poll (#2567), asked of the contests owner. */
   rankedContests: Pick<ContestRepository, 'findUnfinishedRankedContests'>;
   /** How many teams the poll of a switch's provider league ranks (#2567), asked of the providers' owner. */

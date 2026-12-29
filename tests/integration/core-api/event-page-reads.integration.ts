@@ -15,7 +15,7 @@ import {
   SportEventStatus,
 } from '@poolmaster/shared/domain';
 import {
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
   SportEventContestListResponseSchema,
   SportEventResponseSchema,
   SportEventRoundListResponseSchema,
@@ -23,9 +23,10 @@ import {
 import { PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { singleGameResult } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
-import { asWriteRoute, integrationAdapters, cleanupTestData, createTestUser, deleteTestContests, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, integrationAdapters, cleanupTestData, createTestUser, deleteTestContests, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { zErrorEnvelope, zGameResultResponse } from '@poolmaster/contract/sdk/schemas';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
-import { expectConstantQueries } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { writeGolfRounds } from '../golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
 import { contestOnEvents } from '../../support/contest-rows';
@@ -209,20 +210,50 @@ describe('an event\'s rounds read where each round stands', () => {
   });
 });
 
+const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, zErrorEnvelope.parse(response.json()).error.code];
+
 describe('a match records when its result came in', () => {
   it('sends null completion time on the bracket read before a result, and the time once the game\'s result is recorded', async () => {
     const { event } = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS });
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const game = expectDefined((await integrationAdapters().sportEventRoundMatches.findResultsBySportEvent(event.id))[0]);
 
-    const beforeRecord = okBody(await get(`/api/v1/events/${event.id}/bracket`, rootAdmin), SportEventBracketResponseSchema).matches[0];
+    const beforeRecord = okBody(await get(`/api/v1/events/${event.id}/schedule`, rootAdmin), SportEventScheduleResponseSchema).matches[0];
     // The game's final, as the feed's score write records it.
     await asWriteRoute(() => integrationAdapters().sportEventRoundMatches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [10, 24] })], sideFills: [], standings: [] }));
-    const afterRecord = okBody(await get(`/api/v1/events/${event.id}/bracket`, rootAdmin), SportEventBracketResponseSchema).matches[0];
+    const afterRecord = okBody(await get(`/api/v1/events/${event.id}/schedule`, rootAdmin), SportEventScheduleResponseSchema).matches[0];
 
     expect(beforeRecord).toMatchObject({ id: game.id, completedAt: null });
     expect(afterRecord).toMatchObject({ id: game.id, status: MatchStatus.COMPLETED });
     expect(afterRecord.completedAt).not.toBeNull();
+    expect(JSON.stringify(afterRecord)).not.toMatch(/score/i);
+  });
+
+  it('sends one game\'s score by its id to any signed-in user, a 404 for another event\'s game and a member\'s read of a draft\'s, and 401 signed out', async () => {
+    const played = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - DAY), status: SportEventStatus.IN_PROGRESS });
+    const other = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + DAY), status: SportEventStatus.DRAFT });
+    const [member, rootAdmin] = [await createTestUser(), await createTestUser({ isRootAdmin: true })];
+    const matchOf = async (sportEventId: string) => expectDefined((await integrationAdapters().sportEventRoundMatches.findResultsBySportEvent(sportEventId))[0]);
+    const [game, draftGame] = [await matchOf(played.event.id), await matchOf(other.event.id)];
+    const [gameId, draftGameId] = [game, draftGame].map((match) => expectDefined(match.games[0]).id);
+    await asWriteRoute(() => integrationAdapters().sportEventRoundMatches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [10, 24] })], sideFills: [], standings: [] }));
+    const urlOf = (eventId: string, id: string) => `/api/v1/events/${eventId}/games/${id}/result`;
+
+    const { result } = okBody(await get(urlOf(played.event.id, gameId), member), zGameResultResponse);
+
+    expect(result.gameId).toBe(gameId);
+    expect(result.sideResults.map((side) => [side.sideNumber, side.score, side.shootoutScore])).toEqual([[1, 10, null], [2, 24, null]]);
+    expect(errorOf(await get(urlOf(played.event.id, draftGameId), rootAdmin))).toEqual([404, 'BRACKET_MATCH_NOT_FOUND']);
+    expect(errorOf(await get(urlOf(other.event.id, draftGameId), member))).toEqual([404, 'EVENT_NOT_FOUND']);
+    expect(okBody(await get(urlOf(other.event.id, draftGameId), rootAdmin), zGameResultResponse).result.sideResults.map((side) => side.score)).toEqual([null, null]);
+    expect((await getApp().inject({ method: 'GET', url: urlOf(played.event.id, gameId) })).statusCode).toBe(401);
+    await expectFixedQueries({
+      route: 'GET /api/v1/events/{eventId}/games/{gameId}/result',
+      fixedBy: 'the two sides of a game',
+      call: () => get(urlOf(played.event.id, gameId), member),
+      rowsShown: (response) => okBody(response, zGameResultResponse).result.sideResults.length,
+      statements: 3,
+    });
   });
 
 });

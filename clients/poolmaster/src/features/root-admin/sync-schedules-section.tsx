@@ -57,6 +57,7 @@ export function SyncSchedulesSection() {
               columns={syncScheduleColumns}
               data={rows}
               emptyMessage="No sync schedules."
+              rowNoun="page.shared.gridRowSchedule"
               filterTestIdPrefix="root-admin-sync-schedules-filter"
               getRowId={(row) => row.key}
               openRowDialog={(row) => setOpenKey(row.key)}

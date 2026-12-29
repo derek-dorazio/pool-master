@@ -916,6 +916,18 @@ const TEST_APP_JOB_TYPES = [
   'RAISE_PARTICIPANT_EVENT_VERSIONS',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
+/** The Prisma queries each answered request made, as its limit counts them (`REQUEST_QUERY_BUDGET`), newest last. */
+const answeredRequestQueries: number[] = [];
+
+/** The Prisma queries `call`, one request to the app, made: what a background computation it starts reads is not in it, as in the API. */
+export async function requestQueryCount<Result>(call: () => Promise<Result>): Promise<{ result: Result; queries: number }> {
+  const before = answeredRequestQueries.length;
+  const result = await call();
+  const answered = answeredRequestQueries.slice(before);
+  if (answered.length !== 1) throw new Error(`Expected one counted request, but the app answered ${String(answered.length)}.`);
+  return { result, queries: answered[0] };
+}
+
 /**
  * The app as it ships, assembled by the one root function `index.ts` calls (`composeApp`), on
  * `prisma`. Only the edges are the tests' own: the provider registry a test registers its fakes
@@ -925,6 +937,10 @@ const TEST_APP_JOB_TYPES = [
  */
 async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   const testApp = bareTestFastify();
+  testApp.addHook('onResponse', (request, _reply, done) => {
+    if (request.queryUsage !== undefined) answeredRequestQueries.push(request.queryUsage.queryCount);
+    done();
+  });
   const now = (): Date => new Date();
   const adapters = integrationAdapters(prisma);
   const parts = composeApp(testApp, adapters, integrationOwners(prisma), {

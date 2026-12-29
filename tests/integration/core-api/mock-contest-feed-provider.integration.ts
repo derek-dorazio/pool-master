@@ -21,7 +21,6 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { IngestionScheduleConfig } from '../../../packages/shared/dto/config.dto';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
-import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { heldHere } from '../../support/job-locks';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -734,7 +733,7 @@ describe('mock contest feed provider event-first verification', () => {
       onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
     }, { schedule: configReader });
-    const dueWork = new PrismaSyncDueWorkReader(getAppPrisma());
+    const dueWork = integrationAdapters().syncDueWork;
     const rootAdmin = await createTestUser({
       displayName: 'Golf Sync Verification Root Admin',
       isRootAdmin: true,
@@ -1045,7 +1044,7 @@ describe('mock contest feed provider event-first verification', () => {
     const settledOnce = await readSettlement();
 
     // A finished event's Games are no longer due, so the tick syncs its scores no more.
-    const completedLiveCandidates = await new PrismaSyncDueWorkReader(getAppPrisma()).findLiveEvents({
+    const completedLiveCandidates = await integrationAdapters().syncDueWork.findLiveEvents({
       leagues: await linkedEventsLeagues(prisma),
       now: new Date('2026-05-31T23:00:00.000Z'),
     });

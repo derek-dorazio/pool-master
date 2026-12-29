@@ -232,10 +232,23 @@ export interface ContestSetupRepository {
   /**
    * Whether the sport league offers a contest picking players: an active template of one, so its box
    * scores are worth syncing (`syncKindsOffered`, #3288). One read.
-   * Called by: `SportLeagueService.selectSyncProviders`.
+   * Called by: `SportLeagueService.selectSyncProviders`; `SportLeaguePageReader`, for the Syncs card's box score sync.
    * Don't use for: which contest types it offers (`findContestTypesOfSetups`).
    */
   hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean>;
+  /**
+   * Every sport league that offers a contest picking players, as `hasSetupPickingPlayers` asks it of
+   * one: its box score sync runs (#2026, #3478). One read.
+   * Called by: `SportLeagueOverviewReader`.
+   * Don't use for: one league (`hasSetupPickingPlayers`).
+   */
+  findPlayerPickLeagueIds(): Promise<Set<string>>;
+  /**
+   * Which of these sport leagues offer a contest picking players. One read; none for no leagues.
+   * Called by: `SyncDueWorkReader`.
+   * Don't use for: every league (`findPlayerPickLeagueIds`), or one (`hasSetupPickingPlayers`).
+   */
+  findPlayerPickLeagueIdsOf(sportLeagueIds: readonly string[]): Promise<Set<string>>;
   /*
    * The template reads below are one per question a caller asks (#2984); each lists in the same
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league
@@ -634,6 +647,22 @@ export interface ContestEntrySlotStandingResult extends SettledStandingFacts {
 }
 
 /**
+ * An entry's settled results over its contest's covered slots, totalled (#4098): the running total
+ * of a contest still being played, and the final total its last settle saves.
+ */
+export interface ContestEntrySlotTotal {
+  contestEntryId: string;
+  /** The entry's slot totals summed; null when no settled slot gave it a score. */
+  totalScore: number | null;
+  /** Its decided picks over the settled slots. */
+  scoredPickCount: number;
+  /** Its correct picks over the settled slots; null in a format whose picks are never right or wrong. */
+  correctPickCount: number | null;
+  /** The latest time any of its settled slots was scored as of; null when none says. */
+  asOf: Date | null;
+}
+
+/**
  * An entry's settled roster picks in one event (#3970): every pick it holds there, each with its
  * result. `pool` says which table the pick ids are of (`rosterPickPoolOf`), and so where the
  * results are kept.
@@ -647,7 +676,7 @@ export interface SettledRosterPicks {
  * A settled slot standing as settlement writes it, with what only some formats have saved in rows
  * of their own beside it: survivor's week outputs, and a roster contest's pick results. Each is
  * null in every other format. No slot standings read returns them: each has a named read of its own
- * (`findSettledSurvivorWeeks`, `findSettledPicks`, `findSettledSeasonTeamPicks`).
+ * (`findSettledSurvivorWeeks`, `findSettledPicksOfEntry`, `findSettledSeasonTeamPicksOfEntry`).
  */
 export type ContestEntrySlotStandingWrite = Omit<ContestEntrySlotStandingResult, 'id'> & {
   survivor: SurvivorSettledWeek | null;
@@ -689,6 +718,26 @@ export interface ContestEntrySlotStandingRepository {
    */
   findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
   /**
+   * Each entry's saved results in the named covered slots of the contest totalled (#4098), one row
+   * an entry that has one, in entry id order: the running total of a contest over several slots, and
+   * what its final settle ranks. The caller names the slots it takes as settled, from the contest it
+   * read, so a slot is in the total exactly when the caller does not score it live. A grouped sum in
+   * one statement over the slot standings alone: no pick, game or prediction is read, however many
+   * slots are named; none named reads nothing.
+   * Don't use for: a finished contest's standings (`ContestEntryStandingRepository.findByContest`,
+   * the saved final row); one slot's places (`findByContest`); a contest covering one slot, whose
+   * total is that slot's standing with its own places.
+   */
+  sumByEntryOfContest(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotTotal[]>;
+  /**
+   * The standings of the named covered slots of the contest, by slot, best first within each
+   * (#4098): the settled weeks a read names, in one statement. No other slot's row is read, however
+   * many have settled; no slot named reads nothing.
+   * Don't use for: every slot of the contest (`findByContest`); the contest's running total
+   * (`sumByEntryOfContest`); one entry's place in a slot (`findOfEntryInSlot`).
+   */
+  findOfContestInSlots(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
+  /**
    * One entry's settled result in one covered slot (#4096), for the slot its opened leaderboard row
    * shows. Null when the slot has not settled, or its settle ranked the entry nowhere.
    * Don't use for: the slot's entries together (`findByContest`), or the entry's contest total
@@ -721,24 +770,11 @@ export interface ContestEntrySlotStandingRepository {
    */
   findSettledSurvivorOutcomeOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSurvivorWeekOutcome | null>;
   /**
-   * How each roster pick settled in the named covered slots (#3970, #4052): counted, dropped or not
-   * scored, and its score. For the settled event a roster board shows, of a contest whose pool is
-   * EVENT_FIELD (`rosterPickPoolOf`). One statement however many slots.
-   * Don't use for: a whole-Season contest's teams (`findSettledSeasonTeamPicks`); an event still
-   * being played; the picks themselves (the entry pick repository's reads).
-   */
-  findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]>;
-  /**
-   * `findSettledPicks` for a contest that picks teams for a whole Season (pool SEASON_TEAMS), whose
-   * same picks settle again in each event it covers.
-   * Don't use for: a contest picking from one event's field (`findSettledPicks`).
-   */
-  findSettledSeasonTeamPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]>;
-  /**
-   * `findSettledPicks` for one entry in one covered slot (#4096): how each of its picks settled there,
-   * for its opened row on a roster leaderboard.
-   * Don't use for: the slot's entries together (`findSettledPicks`); a whole-Season contest's teams
-   * (`findSettledSeasonTeamPicksOfEntry`).
+   * How each of one entry's roster picks settled in one covered slot (#3970, #4096): counted, dropped
+   * or not scored, and its score. For its opened row on the leaderboard of a contest whose pool is
+   * EVENT_FIELD (`rosterPickPoolOf`).
+   * Don't use for: a whole-Season contest's teams (`findSettledSeasonTeamPicksOfEntry`); an event
+   * still being played; the picks themselves (the entry pick repository's reads).
    */
   findSettledPicksOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSlotPick[]>;
   /**

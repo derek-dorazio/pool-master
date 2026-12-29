@@ -26,7 +26,6 @@ const {
   getCurrentUserMock,
   getContestEntryStandingMock,
   getContestLeaderboardMock,
-  getEventBracketMock,
   getEventMock,
   getLeagueMock,
   listEventRoundsMock,
@@ -50,7 +49,6 @@ const {
     getCurrentUserMock: vi.fn(),
     getContestEntryStandingMock: vi.fn(),
     getContestLeaderboardMock: vi.fn(),
-    getEventBracketMock: vi.fn(),
     getEventMock: vi.fn(),
     getLeagueMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
@@ -76,7 +74,6 @@ bindApiMocks({
   getContestEntryStanding: getContestEntryStandingMock,
   getContestLeaderboard: vi.fn(async (options: Record<string, unknown>) => asAnswered(apiMockResult(await getContestLeaderboardMock(options)))),
   getEvent: getEventMock,
-  getEventBracket: getEventBracketMock,
   getLeague: getLeagueMock,
   listEventRounds: listEventRoundsMock,
   refreshToken: refreshTokenMock,
@@ -323,6 +320,16 @@ describe('ContestLeaderboardPage', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByTestId('contest-leaderboard-pick-entry-2-pick-1')).not.toBeInTheDocument();
     expect(screen.getByTestId('contest-leaderboard-total-entry-2')).toHaveTextContent('-8');
+  });
+
+  it('links an opened entry to its own page, whose address names the entry, and a closed one to nothing', async () => {
+    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
+
+    renderLeaderboard();
+    fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2'));
+
+    expect(screen.getByTestId('contest-leaderboard-entry-page-entry-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-2');
+    expect(screen.queryByTestId('contest-leaderboard-entry-page-entry-1')).not.toBeInTheDocument();
   });
 
   it('says so in the row alone when its picks cannot be read, and reads them again from Try again', async () => {

@@ -178,6 +178,11 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return rows.map(({ match, ...game }) => ({ match: toSportEventRoundMatchStructure(match), game: toGame(game) }));
   }
 
+  async findGameInEvent(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame | null> {
+    const row = await this.prisma.sportEventRoundMatchGame.findUnique({ relationLoadStrategy: 'join', where: { id: gameId, sportEventId }, include: GAME_SIDE_RESULTS_INCLUDE });
+    return row === null ? null : toGame(row);
+  }
+
   async findMatchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null> {
     const row = await this.prisma.sportEventRoundMatch.findUnique({ relationLoadStrategy: 'join', where: { id: sportEventRoundMatchId }, include: MATCH_RESULTS_INCLUDE });
     return row === null ? null : toSportEventRoundMatch(row);

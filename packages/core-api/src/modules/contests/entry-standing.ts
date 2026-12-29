@@ -201,12 +201,14 @@ export class ContestEntryStandingService {
     // An event's standings, and its board, are kept on its first covered slot (#2016).
     const sportEventId = eventOf(slot);
     const eventSlotId = firstCoveredSlotOfEvent(contest, sportEventId) ?? slot.contestSeasonSlotId;
-    const slotStanding = await this.deps.slotStandings.findOfEntryInSlot(entry.id, eventSlotId);
+    let slotStanding = await this.deps.slotStandings.findOfEntryInSlot(entry.id, eventSlotId);
     // The entry's own saved result says the event has settled; without one, whether any entry has.
     const settled = completed || slotStanding !== null || (await this.deps.slotStandings.findSlotsSettled([{ contestId: contest.id, contestSeasonSlotId: eventSlotId }])).has(eventSlotId);
     if (!settled) {
       const kept = await this.rosterBoardShowing(contest.id, sportEventId, eventSlotId);
-      return { row: rosterRowOf(kept.board, entry), shown: await this.liveRosterSlot(contest, entry, sportEventId, kept.detail), settled };
+      if (kept.detail !== null) return { row: rosterRowOf(kept.board, entry), shown: await this.liveRosterSlot(contest, entry, sportEventId, kept.detail), settled };
+      // The event settled between the two reads, so its board holds no live picks: read what was saved.
+      slotStanding = await this.deps.slotStandings.findOfEntryInSlot(entry.id, eventSlotId);
     }
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const scoring = resolveContestScoringDefinition(configuration);
@@ -217,7 +219,7 @@ export class ContestEntryStandingService {
         : this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.ROSTER, DEFAULT_BOARD).then(({ board }) => rosterRowOf(board, entry)),
       this.savedRosterSlot(contest, entry, { sportEventId, eventSlotId, slotStanding }, scoring, resolveContestCountingRule(configuration)),
     ]);
-    return { row, shown, settled };
+    return { row, shown, settled: true };
   }
 
   /** The kept board that shows the event: the one a leaderboard read naming no event gets where it does, so no second is worked out, else the event's own. */

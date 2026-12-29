@@ -1,4 +1,4 @@
-import type { BackgroundJobStatus, EventWeekName, RemapKickoffAgreement, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping, StartWithPrecision } from '../domain';
+import type { BackgroundJobStatus, CompetitionFormat, EventWeekName, RemapKickoffAgreement, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping, StartWithPrecision } from '../domain';
 
 /**
  * A provider league mapping a re-map reads (#2032): the league's current one, or the one it will
@@ -119,65 +119,102 @@ export interface RemapKickoffOverride {
   providerSeasonIdAtTarget: string | null;
 }
 
-/** The provider-keyed rows a provider switch re-maps (#2032, slice 28). */
-export interface ProviderRemapRepository {
-  /**
-   * A sport league's provider league mapping, with its provider; null when the league has none by that id.
-   * Don't use for: the mapping to a known provider league (`findMappingOfProviderLeague`).
-   */
-  findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null>;
-  /**
-   * A sport league's mapping to a provider league; null when it has none to that one.
-   * Don't use for: a mapping known by its id (`findMapping`).
-   */
-  findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null>;
-  /**
-   * The league's newest re-map onto its mapping to the provider league (#2032): its status, which a
-   * switch waits on, and once it SUCCEEDED what it found of each standing kickoff override (#3288),
-   * read back from its answer; null when none was queued, or the league is not mapped to it.
-   */
-  findLatestRemap(sportLeagueId: string, providerLeagueId: string): Promise<LatestRemap | null>;
-  /**
-   * The ids of the league's Seasons, in id order: what a re-map asks its reads about, a part per
-   * Season it finds something in (#3005). One read.
-   */
+/** A league's mapping to a provider league as its own row says it; what the provider league holds is the provider data's. */
+export interface RemapMappingRow extends Pick<RemapProviderMapping, 'id' | 'sportLeagueId' | 'sportLeague'> {
+  providerLeagueId: string;
+}
+
+/** What the league's two mappings name of its Seasons, scored formats and sessions, `from`'s rows and `to`'s. */
+export interface RemapCatalogValues {
+  seasons: ReadonlyArray<{ sportLeagueProviderMappingId: string; providerSeasonId: string; sportLeagueSeasonId: string }>;
+  formats: ReadonlyArray<{ sportLeagueProviderMappingId: string; format: CompetitionFormat }>;
+  sessionTypes: ReadonlyArray<{ sportLeagueProviderMappingId: string; providerSessionType: string }>;
+}
+
+/** A game a root admin confirmed on a Season slot, by a provider's id for it. */
+export type RemapConfirmedGameRow = Omit<RemapConfirmedSlotGame, 'externalIdAtTarget'>;
+
+/**
+ * What a re-map onto another provider league reads and writes of the sport catalog's rows (#2032,
+ * #3994): a league's mappings, and what they name of its Seasons and slots.
+ * Called by: `ProviderRemapRows`, which joins them to the other owners'.
+ * Don't use for: a sync's own mapping (`SportLeagueSyncReader`).
+ */
+export interface RemapCatalogRepository {
+  /** The league's mapping by that id; null when it has none. Don't use for: the mapping to a known provider league (`findMappingOfProviderLeague`). */
+  findMapping(sportLeagueId: string, mappingId: string): Promise<RemapMappingRow | null>;
+  /** The league's mapping to a provider league; null when it has none to that one. Don't use for: a mapping known by its id (`findMapping`). */
+  findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapMappingRow | null>;
+  /** The id alone of the league's mapping to a provider league; null when it has none. Don't use for: calling the provider (`findMappingOfProviderLeague`). */
+  findMappingId(sportLeagueId: string, providerLeagueId: string): Promise<string | null>;
+  /** The ids of the league's Seasons, in id order. */
   findSeasonIds(sportLeagueId: string): Promise<string[]>;
-  /**
-   * The standing kickoff overrides on Games of the league's Seasons named, each with the kickoff
-   * it holds, the Game's id at `to` and its Season's id there (#3288): what a re-map compares with
-   * the new feed. Oldest first.
-   */
-  findKickoffOverridesAt(to: RemapProviderMapping, sportLeagueSeasonIds: readonly string[]): Promise<RemapKickoffOverride[]>;
-  /**
-   * Each data value the `from` mapping has and the `to` mapping lacks: position, conference and
-   * division codes, Season ids, slot and seed group values, scored formats, session types, and
-   * the teams `from`'s provider has an id for and `to`'s does not. A fixed number of reads.
-   */
-  findMissingDataMappings(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapMissingMapping[]>;
-  /**
-   * The Games of the league's Seasons named that `from`'s provider has an id for and `to`'s does
-   * not, by Season: a Game a later one replaced is left out, and so is a Season with none. A fixed
-   * number of reads, however many Seasons and Games.
-   */
-  findGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping, sportLeagueSeasonIds: readonly string[]): Promise<RemapSeasonGames[]>;
-  /** The events of the league's Seasons named that `from`'s provider has an id for and `to`'s does not. One read. */
+  /** The mapping's own id for each of these Seasons it has one for, by the Season's id. One read, none for no Seasons. */
+  findProviderSeasonIds(mappingId: string, sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /** The Season ids, scored formats and session types the league's two mappings name. A fixed three reads. */
+  findValuesAt(sportLeagueId: string, mappingIds: readonly [string, string]): Promise<RemapCatalogValues>;
+  /** The games root admins confirmed on the slots of these Seasons for a mapping, by slot, then the game's id there. */
+  findConfirmedGames(sportLeagueId: string, mappingId: string, sportLeagueSeasonIds: readonly string[]): Promise<RemapConfirmedGameRow[]>;
+  /** Which of these games the mapping has confirmed on some slot of the league. Don't use for: which slot (`findConfirmedGames`). */
+  findConfirmedIds(sportLeagueId: string, mappingId: string, externalIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /** Confirms the games on their slots for the mapping, as the system, in one statement; a row already there is kept. */
+  confirmGames(to: { sportLeagueId: string; mappingId: string }, games: ReadonlyArray<{ seasonSlotId: string; externalId: string }>): Promise<void>;
+}
+
+/** A Game with an id at the current provider and none at the new one. */
+export interface RemapGameRow {
+  id: string;
+  sportEventId: string;
+  sportLeagueSeasonId: string;
+  currentExternalId: string;
+  /** Its kickoff (`gameKickoffOf`: Game 1's is its match's, #2689). */
+  scheduledDate: Date | null;
+  /** Its event's id at the new provider; null while it has none there. */
+  eventExternalIdAtTarget: string | null;
+  /** Who is on each of its sides, in side order; null for an open side. */
+  sideParticipantIds: ReadonlyArray<string | null>;
+}
+
+/** A Game whose kickoff a root admin holds, with its id at the new provider. */
+export type RemapKickoffGameRow = Omit<RemapKickoffOverride, 'adminOverrideId' | 'providerSeasonIdAtTarget'>;
+
+/**
+ * What a re-map onto another provider league reads and writes of the events' rows (#2032, #3994):
+ * which Games and events lack an id there, and the ids it writes.
+ * Called by: `ProviderRemapRows`, which joins them to the other owners'.
+ * Don't use for: a feed's own placement of its games (`SportEventRoundMatchRepository`).
+ */
+export interface RemapEventRepository {
+  /** The Games of these Seasons with an id at `from` and none at `to`, by id; a Game a later one replaced is left out. One read. */
+  findGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping, sportLeagueSeasonIds: readonly string[]): Promise<RemapGameRow[]>;
+  /** These Games' events, Seasons, kickoffs and ids at the mapping, by Game id. One read, none for no Games. */
+  findKickoffGames(gameIds: readonly string[], mappingId: string): Promise<ReadonlyMap<string, RemapKickoffGameRow>>;
+  /** The events of these Seasons `from`'s provider has an id for and `to`'s does not, with their shown names. */
   findEventsUnmappedAt(from: RemapProviderMapping, to: RemapProviderMapping, sportLeagueSeasonIds: readonly string[]): Promise<RemapUnmappedEvent[]>;
-  /**
-   * The league's players `from`'s provider has an id for and `to`'s does not, each with his
-   * current Season team's id at `to` and whether an open or live contest counts him. A fixed
-   * number of reads.
-   */
-  findPlayersToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapPlayers>;
-  /** Writes the players' ids at `to` in one statement; a row already there is kept. */
-  writePlayerMappings(to: RemapProviderMapping, players: ReadonlyArray<{ participantId: string; externalId: string }>): Promise<void>;
-  /**
-   * The games root admins confirmed on the slots of the league's Seasons named for `from` that `to`
-   * has no confirmed row for yet. Read after the Games are re-mapped. Within one provider a game
-   * keeps its id. A fixed number of reads.
-   */
-  findConfirmedSlotGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping, sportLeagueSeasonIds: readonly string[]): Promise<RemapConfirmedSlotGame[]>;
-  /** Confirms the games on their slots for `to`, as the system, in one statement; a row already there is kept. */
-  writeConfirmedSlotGames(to: RemapProviderMapping, games: ReadonlyArray<{ seasonSlotId: string; externalId: string }>): Promise<void>;
+  /** The id at `toMappingId` of each Game that has one of these ids at `fromMappingId`, by that id; a Game with none there is left out. One read, none for no ids. */
+  findIdsAtTarget(fromMappingId: string, toMappingId: string, externalIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /** Which of the league's players are on the field of an event whose slot an open or live contest counts. One read. */
+  findPlayersInOpenContests(sportLeagueId: string, participantIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** Writes the Games' and events' ids at `to`, in one transaction; a row already there is kept. */
   writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void>;
+}
+
+/** One of the league's players with an id at the current provider and none at the new one. */
+export interface RemapPlayerRow extends Pick<RemapPlayer, 'participantId' | 'name' | 'currentExternalId'> {
+  /** The Season team he is on in the Season asked about; null when he is on no roster of it. */
+  seasonTeamId: string | null;
+}
+
+/**
+ * What a re-map onto another provider reads of the participants' ids there (#2032, #3994).
+ * Called by: `ProviderRemapRows`, which joins them to the other owners'.
+ * Don't use for: matching a feed's own ids to participants (`SportLeagueParticipantProviderMappingRepository`).
+ */
+export interface RemapParticipantReader {
+  /** Every id the league's teams have at these providers. One read. */
+  findTeamIdsAt(sportLeagueId: string, providerIds: readonly string[]): Promise<Array<{ providerId: string; externalId: string; participantId: string }>>;
+  /** The league's players with an id at one provider and none at the other, by participant id, each with his team in the Season; none in no Season. */
+  findPlayersNotAt(league: { sportLeagueId: string; sportLeagueSeasonId: string | null }, fromProviderId: string, toProviderId: string): Promise<RemapPlayerRow[]>;
+  /** The ids the league's players have at a provider. Don't use for: whose they are (`findPlayersNotAt`). */
+  findPlayerExternalIds(sportLeagueId: string, providerId: string): Promise<string[]>;
 }

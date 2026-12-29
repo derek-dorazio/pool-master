@@ -189,7 +189,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-sports-counts')).toHaveTextContent('3 sports · 3 of 4 sport leagues');
+    expect(await screen.findByTestId('root-admin-sports-counts')).toHaveTextContent('3 sports · 3 sport leagues on');
     expect(within(await screen.findByTestId('root-admin-sports-row-mlb')).getByText('BALLDONTLIE')).toBeInTheDocument();
   });
 
@@ -497,7 +497,7 @@ describe('RootAdminSportsPage', () => {
     renderPage();
 
     expect(await screen.findByText('No sport leagues yet.')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-sports-counts')).toHaveTextContent('0 sports · 0 of 0 sport leagues');
+    expect(screen.getByTestId('root-admin-sports-counts')).toHaveTextContent('0 sports · 0 sport leagues on');
   });
 
   it('says so when the sport leagues cannot be read', async () => {
@@ -509,8 +509,8 @@ describe('RootAdminSportsPage', () => {
 });
 
 describe('sportsCountLine', () => {
-  it('counts distinct sports and the sport leagues on out of all of them', () => {
-    expect(sportsCountLine(overviews())).toBe('3 sports · 3 of 4 sport leagues');
-    expect(sportsCountLine([overview()])).toBe('1 sport · 1 of 1 sport league');
+  it('counts distinct sports and the sport leagues that are on', () => {
+    expect(sportsCountLine(overviews())).toBe('3 sports · 3 sport leagues on');
+    expect(sportsCountLine([overview()])).toBe('1 sport · 1 sport league on');
   });
 });

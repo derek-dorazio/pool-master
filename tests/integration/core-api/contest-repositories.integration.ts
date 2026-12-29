@@ -3,7 +3,7 @@ import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../s
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
-import { RosterPickPool, type ContestCreate, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
+import { RosterPickPool, type ContestCreate, type ContestEntrySlotStandingWrite, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   
   type PrismaEmailMessageRepository,
@@ -2855,6 +2855,87 @@ describe('ContestEntrySlotStandingRepository', () => {
     expect(rows.map((row) => [row.contestSeasonSlotId, row.position, row.totalScore]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
       .toEqual([[firstSlot, 1, 12], [secondSlot, 2, 11]].sort((left, right) => String(left[0]).localeCompare(String(right[0]))));
     expect(rows.find((row) => row.contestSeasonSlotId === firstSlot)?.id).toBe(expectDefined(first).id);
+  });
+
+  /** A contest over `slots` events with one entry holding a settled standing of 9 on each. */
+  async function seedSettledSlots(slots: number, survivor: ContestEntrySlotStandingWrite['survivor'] = null): Promise<{ contestId: string; entryId: string; slotIds: string[] }> {
+    const prisma = getPrisma();
+    const { league, squads, event, suffix } = await createLeagueAndEvent();
+    const eventIds = [event.id];
+    for (let index = 1; index < slots; index += 1) {
+      const start = new Date(Date.UTC(2026, 6, 16 + index * 7, 12));
+      eventIds.push((await createLaterEvent(`${suffix}-${String(index)}`, start)).event.id);
+    }
+    const contest = await createContest(league.id, eventIds, 'Running total');
+    const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Season long' } });
+    const slotIds: string[] = [];
+    for (const eventId of eventIds) slotIds.push(await standingSlotOfEventRow(prisma, contest.id, eventId));
+    await asWriteRoute(() => repos().slotStandings.upsertMany(contest.id, slotIds, slotIds.map((contestSeasonSlotId) => ({
+      contestId: contest.id,
+      contestEntryId: entry.id,
+      contestSeasonSlotId,
+      position: 1,
+      displayPosition: '1',
+      scoredPickCount: 16, correctPickCount: 10, survivor, rosterPicks: null,
+      asOf: new Date('2026-06-07T21:00:00.000Z'),
+      settledAt: new Date('2026-06-07T22:00:00.000Z'),
+      totalScore: 9,
+    })), []));
+    return { contestId: contest.id, entryId: entry.id, slotIds };
+  }
+
+  it('sumByEntryOfContest totals an entry\'s settled slots in one statement on slot standings alone, reading no pick, game or prediction (#4098)', async () => {
+    const { contestId, entryId, slotIds } = await seedSettledSlots(3);
+
+    const { result, statements } = await recordStatements(() => repos().slotStandings.sumByEntryOfContest(contestId, slotIds));
+    const twoSlots = await repos().slotStandings.sumByEntryOfContest(contestId, slotIds.slice(0, 2));
+
+    expect(statementCounts(statements)).toEqual([['SELECT contest_entry_slot_standings', 1]]);
+    expect(statements.map(({ sql }) => sql).join()).not.toMatch(/JOIN|"contest_entry_slot_(picks|game)|"sport_event|"contest_entries"/);
+    expect(result).toEqual([{ contestEntryId: entryId, totalScore: 27, scoredPickCount: 48, correctPickCount: 30, asOf: new Date('2026-06-07T21:00:00.000Z') }]);
+    // Only the slots named are totalled.
+    expect(twoSlots.map((total) => total.totalScore)).toEqual([18]);
+  });
+
+  it('findSettledSurvivorWeeks reads 18 saved weeks in the same one statement as 2, of the saved survivor rows and their standings alone: no game, pick or prediction (#4098)', async () => {
+    const survived = { outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK, livesLost: 0 };
+    const readFor = async (slots: number) => {
+      const { entryId } = await seedSettledSlots(slots, survived);
+      const { result, statements } = await recordStatements(() => repos().slotStandings.findSettledSurvivorWeeks([entryId]));
+      return { weeks: result.length, shape: statementCounts(statements), sql: statements.map(({ sql }) => sql).join() };
+    };
+
+    const [few, many] = [await readFor(2), await readFor(18)];
+
+    expect([few.weeks, many.weeks]).toEqual([2, 18]);
+    expect(many.shape).toEqual(few.shape);
+    expect(few.shape).toEqual([['SELECT contest_entry_slot_survivor_standings', 1]]);
+    expect(many.sql).not.toMatch(/"sport_event|"contest_entry_round_match_predictions"|"contest_entry_pick_results"|"contest_entries"/);
+  });
+
+  it('findOfContestInSlots reads the named settled slot in one statement that names it, whatever the contest\'s other settled slots (#4098)', async () => {
+    const { contestId, entryId } = await seedSettledSlots(3);
+    const [slot] = await getPrisma().contestEntrySlotStanding.findMany({ where: { contestId }, select: { contestSeasonSlotId: true }, take: 1 });
+    const slotId = expectDefined(slot).contestSeasonSlotId;
+
+    const { result, statements } = await recordStatements(() => repos().slotStandings.findOfContestInSlots(contestId, [slotId]));
+
+    expect(statementCounts(statements)).toEqual([['SELECT contest_entry_slot_standings', 1]]);
+    expect(statements.map(({ sql }) => sql).join()).toMatch(/"contest_season_slot_id" (=|IN) /);
+    expect(result.map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.totalScore])).toEqual([[entryId, slotId, 9]]);
+  });
+
+  it('sumByEntryOfContest reads a contest of 18 settled slots in the same statements as one of 2 (#4098)', async () => {
+    const statementsFor = async (slots: number) => {
+      const { contestId, slotIds } = await seedSettledSlots(slots);
+      const { result, statements } = await recordStatements(() => repos().slotStandings.sumByEntryOfContest(contestId, slotIds));
+      return { total: result[0]?.totalScore, shape: statementCounts(statements) };
+    };
+
+    const [few, many] = [await statementsFor(2), await statementsFor(18)];
+
+    expect([few.total, many.total]).toEqual([18, 162]);
+    expect(many.shape).toEqual(few.shape);
   });
 
   it('reads a slot\'s standings best place first, entries sharing a place in entry id order, whatever order they were written in', async () => {

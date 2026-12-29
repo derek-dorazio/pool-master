@@ -4,6 +4,7 @@
 
 import { type Prisma } from '@prisma/client';
 import type {
+  SportLeaguePageParticipant,
   AdminOverrideSyncEffectWriter,
   BackgroundJobRepository,
   FedParticipantsAdd,
@@ -34,6 +35,14 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
   async findById(id: string): Promise<SportLeagueParticipant | null> {
     const row = await this.prisma.sportLeagueParticipant.findUnique({ where: { id } });
     return row ? mapToSportLeagueParticipant(row) : null;
+  }
+
+  async findForLeaguePage(sportLeagueId: string): Promise<Array<SportLeaguePageParticipant['participant']>> {
+    return this.prisma.sportLeagueParticipant.findMany({
+      where: { sportLeagueId },
+      select: { id: true, name: true, participantType: true, shortName: true, nationality: true, abbreviation: true, ranking: true, createdAt: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async findBySportLeague(sportLeagueId: string): Promise<SportLeagueParticipant[]> {

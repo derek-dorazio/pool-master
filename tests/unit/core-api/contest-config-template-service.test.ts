@@ -78,12 +78,14 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestSetupRepository = {
     countSetupsOfSportLeague: () => { throw new Error('Only a league\'s delete counts its templates'); },
+    findPlayerPickLeagueIdsOf: () => { throw new Error('The template service asks nothing about the sync\'s leagues'); },
     findSlotDefinitionIdsOfSetups: () => { throw new Error('The template service asks nothing about the sync\'s slots'); },
     findSetupById: async (id) => store.get(id) ?? null,
     findSetupsByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
     setupHasContests: async (id) => templatesWithContests.has(id),
     findContestTypesOfSetups: async () => new Map(),
     hasSetupPickingPlayers: async () => false,
+    findPlayerPickLeagueIds: async () => new Set(),
     findSetupsOfSportLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
     findSetupCatalogEntries: async () => listed((row) => row.active).map(catalogEntryOf),
     findActiveSetupsOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
