@@ -55,7 +55,7 @@ export interface OpenCupReaderDeps {
   /** The points profile an open cup scores on (#2035): the league's. */
   pointsProfiles: Pick<PointsProfileRepository, 'findByIds'>;
   liveContests: CupLivePositions;
-  sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findByIds' | 'findNames'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
 }
 
 /** A final contest of a cup with each squad's finish in it. */
@@ -95,15 +95,14 @@ export class OpenCupReader {
     if (league === null) {
       throw new CupNotFoundError(`League ${leagueId} no longer exists.`);
     }
-    const [sportLeagues, finishes, seasons, profiles] = await Promise.all([
-      this.deps.sportLeagues.findByIds([...new Set(listed.map(({ cup }) => cup.sportLeagueId))]),
+    const [sportLeagueNames, finishes, seasons, profiles] = await Promise.all([
+      this.deps.sportLeagues.findNames([...new Set(listed.map(({ cup }) => cup.sportLeagueId))]),
       this.deps.cups.findFinishes(listed.flatMap((row) => finalContestIds(row.contests))),
       this.deps.cups.findSeasons(listed.map(({ cup }) => cup)),
       this.deps.pointsProfiles.findByIds([league.platformPointsProfileId]),
     ]);
     const profile = profileOf(profiles, league);
     const byContest = groupByContest(finishes);
-    const sportLeagueNames = new Map(sportLeagues.map((sportLeague) => [sportLeague.id, sportLeague.name]));
     const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
 
     return listed.map((row): CupView => {
@@ -187,16 +186,14 @@ export class OpenCupReader {
 
   /** One squad's points in an open cup, each counted contest scored on the league's profile now. */
   async readSquadPoints(cup: Cup, squad: Squad): Promise<CupSquadPointsView> {
-    const [listed, sportLeague] = await Promise.all([this.listedCup(cup), this.deps.sportLeagues.findById(cup.sportLeagueId)]);
-    if (sportLeague === null) {
-      throw new CupNotFoundError(`Cup ${cup.id}'s sports league no longer exists.`);
-    }
+    const [listed, sportLeagueNames] = await Promise.all([this.listedCup(cup), this.deps.sportLeagues.findNames([cup.sportLeagueId])]);
+    const sportLeagueName = requireName(cup, sportLeagueNames);
     const { profile, counted } = await this.loadSeason(listed);
     const contests = counted.map(({ contest, finishes }): CupSquadContestView => {
       const finish = finishes.find((candidate) => candidate.squadId === squad.id) ?? null;
       return { id: contest.id, contestId: contest.id, name: contest.name, completedAt: contest.completedAt, finish, points: finish === null ? 0 : pointsOf(profile, finish) };
     });
-    return { cup: openIdentity(listed, sportLeague.name), squad, points: contests.reduce((sum, row) => sum + row.points, 0), contests };
+    return { cup: openIdentity(listed, sportLeagueName), squad, points: contests.reduce((sum, row) => sum + row.points, 0), contests };
   }
 
   /**

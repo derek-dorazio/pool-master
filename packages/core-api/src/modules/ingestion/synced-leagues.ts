@@ -6,7 +6,7 @@
  */
 
 import type { EventSyncedLeague, ProviderLeaguePace, SyncedLeagueRef } from '@poolmaster/shared/db';
-import type { ProviderCode, SportLeague } from '@poolmaster/shared/domain';
+import type { ProviderCode, SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 
 /** A synced league, with the provider its selected mapping names. */
 export interface SyncedLeagueMapping extends SyncedLeagueRef {
@@ -21,7 +21,7 @@ export interface SyncedLeagueMapping extends SyncedLeagueRef {
    * The league's sync row of each kind it syncs (#3288): a kind with no row is not synced, so the
    * tick asks `syncProviderOf` for a kind before it queues that kind's job.
    */
-  syncProviders: SportLeague['syncProviders'];
+  syncProviders: SportLeagueSyncProviders['syncProviders'];
 }
 
 /** Each active league synced from a provider that is switched on and one of `builtProviderCodes`, in the order given. */

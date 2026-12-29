@@ -95,7 +95,7 @@ import {
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
-import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
+import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readSportLeagueNamesOnce, readTiersOnce } from '../events/event-reads';
 import { summarizeContest, type ContestSummaryDeps } from './contest-summary';
 import { activeLeagueMembers } from './league-members';
 import { errorMessage } from '../../core/error-message';
@@ -149,7 +149,7 @@ export interface EntryReminderDeps {
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
   tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
   /** The event's sport league, named on the email. */
-  sportLeagues: Pick<SportLeagueRepository, 'findById'>;
+  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   /** Who holds a box on a squares grid. */
   squares: Pick<ContestSquaresRepository, 'findSquares'>;
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -257,7 +257,7 @@ export class EntryReminders {
       },
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
       matches: readEventMatchesOnce(this.deps.matches),
-      sportLeagues: { findById: readOncePerKey((id) => this.deps.sportLeagues.findById(id)) },
+      sportLeagues: readSportLeagueNamesOnce(this.deps.sportLeagues),
       tiers: readTiersOnce(this.deps.tiers),
     };
   }

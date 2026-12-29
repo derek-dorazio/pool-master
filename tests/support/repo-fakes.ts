@@ -412,9 +412,15 @@ export function fakeSportRepo(overrides: Partial<SportRepository> = {}): SportRe
 
 export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = {}): SportLeagueRepository {
   return {
-    findById: one(),
+    existsById: jest.fn().mockResolvedValue(false),
+    findSettings: one(),
+    findSyncProviders: many(),
+    findSyncProvidersOf: one(),
     findNames: jest.fn().mockResolvedValue(new Map()),
-    findByIds: many(),
+    findReleaseSettings: one(),
+    findEventDefaults: one(),
+    findCurrentSeason: one(),
+    findPlayerTierProfileId: one(),
     findAll: many(),
     findEventSynced: many(),
     edit: echoUpdate(),
@@ -422,7 +428,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 }),
     findFeedSource: one(),
     findSeasonSlateScope: jest.fn().mockResolvedValue({ seasonTypes: [], dateWindow: null }),
-    setSyncProviders: one(),
+    setSyncProviders: jest.fn().mockResolvedValue(undefined),
     ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
     findEventsProviderLeagueIds: jest.fn().mockResolvedValue(new Map()),

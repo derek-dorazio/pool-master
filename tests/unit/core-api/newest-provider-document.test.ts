@@ -34,7 +34,7 @@ function stored(document: { shapeVersion: number }, shapeVersion = document.shap
 
 function readerOver(overrides: { league?: unknown; event?: unknown; feedScope?: unknown; newest?: unknown } = {}) {
   const deps = {
-    sportLeagues: { findById: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
+    sportLeagues: { findSyncProvidersOf: jest.fn().mockResolvedValue(overrides.league === undefined ? LEAGUE : overrides.league) },
     seasons: { findSeasonForSync: jest.fn((at: { sportLeagueId: string; sportLeagueSeasonId: string }, _mappingId: string) => Promise.resolve(SEASONS.find((each) => each.sportLeagueId === at.sportLeagueId && each.id === at.sportLeagueSeasonId) ?? null)) },
     sportEvents: {
       findFeedReference: jest.fn().mockResolvedValue(overrides.event === undefined ? OWN_EVENT : overrides.event),
