@@ -29,6 +29,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
       rows = [...rows, made];
       return Promise.resolve(made);
     },
+    findNames: () => { throw new Error('The provider settings service reads no provider by its name alone'); },
     findIdsByCodes: (codes) => Promise.resolve(new Map(rows.filter((row) => codes.includes(row.code)).map((row) => [row.code, row.id]))),
     findPollRankCounts: () => { throw new Error('The provider settings service reads no poll size'); },
     findStatCorrectionHours: () => { throw new Error('The provider settings service reads no correction window by itself'); },

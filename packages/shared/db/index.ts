@@ -358,6 +358,7 @@ export type {
   SportEventContestReader,
   SportLeagueRepository,
   EventSyncedLeague,
+  LeaguesOfProvider,
   ProviderLeaguePace,
   SportLeagueEdit,
   SportLeagueReleaseSettings,

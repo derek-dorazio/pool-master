@@ -486,8 +486,13 @@ export function integrationJobUnitOfWork(prisma: AppDatabase = getAppPrisma()): 
 
 /** What a roster sync reads a player's name and its standing overrides through, and the unit of work it writes in (#3285). */
 export function integrationRosterParticipants(prisma: AppDatabase = getAppPrisma()) {
-  const adapters = integrationAdapters(prisma);
-  return { participants: adapters.participants, adminOverrides: adapters.adminOverrides };
+  const { participants, ingestion, adminOverrides } = integrationOwners(prisma);
+  return {
+    participants: participants.participants,
+    seasonTeams: integrationAdapters(prisma).bracketSeats,
+    positionCodes: ingestion.providerDefinitionMappings,
+    adminOverrides: adminOverrides.adminOverrides,
+  };
 }
 
 /** The participants routes' service, as index.ts builds it (#3004). */

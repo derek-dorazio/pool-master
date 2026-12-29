@@ -11,7 +11,7 @@ import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ScoringDefinition, Sport, SportStat, SeasonSlotStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ScoringDefinition, Sport, SportStat, SeasonSlotStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -1244,6 +1244,23 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
 
     await expect(getPrisma().sportEventRoundMatchGamePlayerStat.findMany({ where: { sportLeagueId: league.id, stat: SportStat.RECEPTIONS }, select: { id: true, value: true } })).resolves.toEqual([{ id: filled.id, value: 1 }]);
     expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED })]);
+  });
+
+  it('[leaves-others] PrismaAdminOverrideRepository.deleteOfParticipant removes a player\'s overrides, of their own facts and of their box score stats, closed or open, and leaves another player\'s', async () => {
+    const { league, player, enter, overrides } = await enteredWeek();
+    expect((await enter([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }])).statusCode).toBe(200);
+    expect(await overrides()).toHaveLength(1);
+    const other = await getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: league.id, name: 'Other Chief', participantType: ParticipantType.INDIVIDUAL } });
+    const { enteredByUserId } = await getPrisma().adminOverride.findFirstOrThrow({ where: { playerStat: { sportLeagueId: league.id } }, select: { enteredByUserId: true } });
+    const named = (participantId: string) => ({ fact: AdminOverrideFact.PARTICIPANT_NAME, kind: AdminOverrideKind.CORRECTION, participantId, enteredByUserId, enteredAt: new Date(), note: 'The league spells it so.' });
+    await getPrisma().adminOverride.createMany({ data: [named(player.id), named(other.id)] });
+
+    await asWriteRoute(() => integrationAdapters().adminOverrides.deleteOfParticipant(player.id));
+
+    expect(await overrides()).toEqual([]);
+    const left = await getPrisma().adminOverride.findMany({ where: { participantId: { in: [player.id, other.id] } }, select: { participantId: true } });
+    expect(left).toEqual([{ participantId: other.id }]);
+    await getPrisma().adminOverride.deleteMany({ where: { participantId: other.id } });
   });
 
   it('fills an emptied stat again in the same row, and empties a corrected stat the feed stops sending once the correction is removed, as no row is', async () => {

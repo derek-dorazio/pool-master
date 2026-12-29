@@ -3,14 +3,10 @@
  */
 
 import { Prisma } from '@prisma/client';
-import type { FedParticipantMapping, ParticipantAtProvider, ParticipantProviderIdRow, ParticipantWithoutProviderId, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
-import { ParticipantType, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
-import { backgroundJobsInsert } from './prisma-background-job-repository';
+import type { BackgroundJobRepository, FedParticipantMapping, ParticipantAtProvider, ParticipantProviderIdRow, ParticipantWithoutProviderId, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
+import { ParticipantType, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type ProviderCode } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import type { RepositoryClient } from '../core/repository-client';
-
-/** The Provider's name, read with each mapping, which the API returns beside its id. */
-const WITH_PROVIDER_NAME = { provider: { select: { name: true } } } as const;
+import type { ClientFor } from '../composition/model-owners';
 
 const PARTICIPANT_AT_PROVIDER = { participantId: true, externalId: true } as const satisfies Prisma.SportLeagueParticipantProviderMappingSelect;
 
@@ -28,7 +24,10 @@ function competitorsNamedWhere(providerCode: ProviderCode, externalIds: readonly
 }
 
 export class PrismaSportLeagueParticipantProviderMappingRepository implements SportLeagueParticipantProviderMappingRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(
+    private readonly prisma: ClientFor<'participants'>,
+    private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
+  ) {}
 
   async findWithoutIdAtProviders(sportLeagueId: string, providerIds: readonly string[]): Promise<ParticipantWithoutProviderId[]> {
     const asked = [...new Set(providerIds)];
@@ -50,11 +49,12 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     return count;
   }
 
+  async hasMapping(participantId: string): Promise<boolean> {
+    return (await this.prisma.sportLeagueParticipantProviderMapping.findFirst({ where: { participantId }, select: { id: true } })) !== null;
+  }
+
   async findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]> {
-    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
-      where: { participantId },
-      include: WITH_PROVIDER_NAME,
-    });
+    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({ where: { participantId } });
     return rows.map(mapToMapping);
   }
 
@@ -77,18 +77,13 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
   async findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]> {
     const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
       where: { providerId, sportLeagueId },
-      include: WITH_PROVIDER_NAME,
       orderBy: { externalId: 'asc' },
     });
     return rows.map(mapToMapping);
   }
 
-  async findProvider(providerId: string): Promise<ProviderRowRef | null> {
-    return this.prisma.provider.findUnique({ where: { id: providerId }, select: { id: true, code: true } });
-  }
-
   async bind(
-    mapping: Omit<SportLeagueParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt' | 'providerName'>,
+    mapping: Omit<SportLeagueParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt'>,
     jobs: readonly BackgroundJobRequest[] = [],
   ): Promise<SportLeagueParticipantProviderMapping | null> {
     const binding = {
@@ -102,13 +97,12 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
       participantType: mapping.participantType,
     };
     try {
-      const upsert = this.prisma.sportLeagueParticipantProviderMapping.upsert({
+      const row = await mayFailOnConstraint(() => this.prisma.sportLeagueParticipantProviderMapping.upsert({
         where: { providerId_externalId_sportLeagueId_participantType: identity },
         create: { ...binding, ...identity },
         update: binding,
-        include: WITH_PROVIDER_NAME,
-      });
-      const row = await mayFailOnConstraint(async () => (jobs.length === 0 ? await upsert : (await this.prisma.$transaction([upsert, backgroundJobsInsert(this.prisma, jobs)]))[0]));
+      }));
+      await this.jobQueue.enqueueAll(jobs);
       return mapToMapping(row);
     } catch (error) {
       // P2003: the provider id names no Provider row (the participant was read by the caller).
@@ -117,23 +111,16 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     }
   }
 
-  async findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByCode: ReadonlyMap<ProviderCode, readonly string[]>): Promise<FedParticipantMapping[]> {
-    if (externalIdsByCode.size === 0) return [];
-    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
+  async findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByProviderId: ReadonlyMap<string, readonly string[]>): Promise<FedParticipantMapping[]> {
+    if (externalIdsByProviderId.size === 0) return [];
+    return this.prisma.sportLeagueParticipantProviderMapping.findMany({
       where: {
         sportLeagueId: sportLeague.id,
         participantType: sportLeague.participantType,
-        OR: [...externalIdsByCode].map(([code, externalIds]) => ({ provider: { code }, externalId: { in: [...externalIds] } })),
+        OR: [...externalIdsByProviderId].map(([providerId, externalIds]) => ({ providerId, externalId: { in: [...externalIds] } })),
       },
-      select: {
-        id: true,
-        participantId: true,
-        externalId: true,
-        provider: { select: { code: true } },
-        participant: { select: { name: true, firstName: true, lastName: true, nationality: true, abbreviation: true, status: true } },
-      },
+      select: { id: true, participantId: true, providerId: true, externalId: true },
     });
-    return rows.map(({ provider, ...row }) => ({ ...row, providerCode: provider.code }));
   }
 }
 
@@ -148,7 +135,6 @@ function mapToMapping(row: {
   mappedAt: Date;
   createdAt: Date;
   updatedAt: Date;
-  provider: { name: string };
 }): SportLeagueParticipantProviderMapping {
   return {
     id: row.id,
@@ -156,7 +142,6 @@ function mapToMapping(row: {
     sportLeagueId: row.sportLeagueId,
     participantType: row.participantType,
     providerId: row.providerId,
-    providerName: row.provider.name,
     externalId: row.externalId,
     mappedAt: row.mappedAt,
     createdAt: row.createdAt,

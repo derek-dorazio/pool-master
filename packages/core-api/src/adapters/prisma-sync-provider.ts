@@ -7,7 +7,6 @@
 import { type EventKindSyncProvider, type ProviderCode, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind, type ParticipantType } from '@poolmaster/contract';
-import type { RepositoryTransactionClient } from '../core/repository-client';
 
 /** A sport league's provider mapping with its provider league and that league's provider. */
 export const SELECTED_MAPPING_SELECT = {
@@ -337,14 +336,6 @@ export function ourKeysGameMappingsOf(rows: readonly SyncMappingWithProviderRow[
   return [...byMapping.values()];
 }
 
-/**
- * The mappings at a provider naming our keys that some sync of a league reads (#3288 slice c3), in
- * one read: where a participant the league gains gets its row named by our own id.
- */
-export async function ourKeysMappingsOfLeague(prisma: Pick<RepositoryTransactionClient, 'sportLeagueSyncProvider'>, sportLeagueId: string): Promise<OurKeysSyncMapping[]> {
-  return ourKeysMappingsOf(await prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId }, ...SYNC_MAPPINGS_WITH_PROVIDER_SELECT }));
-}
-
 /** A participant a league gains, as its mapping rows name it. */
 interface OurKeysParticipant {
   participantId: string;
@@ -353,12 +344,12 @@ interface OurKeysParticipant {
 }
 
 /**
- * The rows that name each participant by its own id at every provider of `mappings` but the one
+ * The rows that name each participant by its own id at every Provider row of `providerIds` but the one
  * whose feed made it (`madeBy`): a provider naming our keys that made it from its own document holds
  * its row already, and an event's own provider is never given a second.
  */
-export function ourKeysParticipantRows(mappings: readonly OurKeysSyncMapping[], participants: readonly OurKeysParticipant[], madeBy: string | null) {
-  return mappings.filter((mapping) => mapping.providerRowId !== madeBy).flatMap(({ providerRowId }) => participants.map((participant) => ({ ...participant, providerId: providerRowId, externalId: participant.participantId })));
+export function ourKeysParticipantRows(providerIds: readonly string[], participants: readonly OurKeysParticipant[], madeBy: string | null) {
+  return providerIds.filter((providerId) => providerId !== madeBy).flatMap((providerId) => participants.map((participant) => ({ ...participant, providerId, externalId: participant.participantId })));
 }
 
 /**

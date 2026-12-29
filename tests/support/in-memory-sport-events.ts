@@ -62,7 +62,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, compareSeasonSlots, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -812,6 +812,7 @@ export class InMemorySportEvents {
       ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
+      findScoredFromProviderLeague: unexercised('SportLeagueRepository.findScoredFromProviderLeague'),
       countSyncedByProvider: unexercised('SportLeagueRepository.countSyncedByProvider'),
       findEventsProviderCodes: unexercised('SportLeagueRepository.findEventsProviderCodes'),
       edit: unexercised('SportLeagueRepository.edit'),
@@ -829,6 +830,7 @@ export class InMemorySportEvents {
       countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
       countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
+      findOurKeysProviderIds: unexercised('SportLeagueRepository.findOurKeysProviderIds'),
       findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
       findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
     };
@@ -848,7 +850,10 @@ export class InMemorySportEvents {
       updateRankings: async () => undefined,
       countBySportLeagues: unexercised('SportLeagueParticipantRepository.countBySportLeagues'),
       edit: async () => { throw new Error('not used'); },
-      deleteUnlessOnAField: async () => { throw new Error('not used'); },
+      findIdsInLeague: unexercised('SportLeagueParticipantRepository.findIdsInLeague'),
+      lockForDelete: unexercised('SportLeagueParticipantRepository.lockForDelete'),
+      delete: unexercised('SportLeagueParticipantRepository.delete'),
+      lockForFacts: unexercised('SportLeagueParticipantRepository.lockForFacts'),
     };
   }
 
@@ -870,10 +875,7 @@ export class InMemorySportEvents {
         this.participantsNamed(this.events.find((event) => event.id === sportEventId)?.sportLeagueId, providerCode, externalIds),
       findByExternalIdsInLeague: async (sportLeagueId, providerCode, externalIds) => this.participantsNamed(sportLeagueId, providerCode, externalIds),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
-      findProvider: async (providerId) => {
-        const code = Object.values(ProviderCode).find((candidate) => TEST_PROVIDER_ROWS[candidate].id === providerId);
-        return code === undefined ? null : { id: providerId, code };
-      },
+      hasMapping: unexercised('SportLeagueParticipantProviderMappingRepository.hasMapping'),
       bind: async (mapping) => {
         const provider = Object.values(TEST_PROVIDER_ROWS).find((candidate) => candidate.id === mapping.providerId);
         if (!provider) return null;
@@ -881,7 +883,7 @@ export class InMemorySportEvents {
         const existing = this.mappings.find((row) => row.providerId === mapping.providerId && row.externalId === mapping.externalId
           && row.sportLeagueId === mapping.sportLeagueId && row.participantType === mapping.participantType);
         if (existing) return Object.assign(existing, { participantId: mapping.participantId, mappedAt: mapping.mappedAt, updatedAt: new Date() });
-        const row = stamp({ id: this.id('mapping'), ...mapping, providerName: provider.name });
+        const row = stamp({ id: this.id('mapping'), ...mapping });
         this.mappings.push(row);
         return row;
       },
@@ -1161,6 +1163,7 @@ export class InMemorySportEvents {
       .sort((left, right) => (left.seedNumber ?? Infinity) - (right.seedNumber ?? Infinity) || compareText(nameOf(left.participantId), nameOf(right.participantId)));
     return {
       findById: async (id) => this.field.find((row) => row.id === id) ?? null,
+      countByParticipant: unexercised('SportEventParticipantRepository.countByParticipant'),
       findSportEventIdOf: unexercised('SportEventParticipantRepository.findSportEventIdOf'),
       findPickedRows: unexercised('SportEventParticipantRepository.findPickedRows'),
       findHighestStartedRound: unexercised('SportEventParticipantRepository.findHighestStartedRound'),

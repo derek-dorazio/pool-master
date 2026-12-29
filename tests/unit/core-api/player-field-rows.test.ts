@@ -8,7 +8,7 @@ const EVENT = { sportEventId: 'event-1', sportLeagueId: 'league-1', sportLeagueS
 const { ACTIVE, WITHDRAWN } = SportEventParticipantStatus;
 
 /** The field sync's ports for one event: its rows, the Season's roster, and whether the league offers a Clutch Card. */
-function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[]; roster: { participantId: string; teamId: string }[] }) {
+function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[]; roster: { participantId: string; teamId: string }[]; notInSeason?: string[] }) {
   return {
     contestConfigTemplates: {
       findOfferedContestTypes: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.offersClutchCard === false ? [ContestType.BRACKET] : [ContestType.CLUTCH_CARD]]))),
@@ -18,9 +18,13 @@ function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[];
       writePlayerRows: jest.fn(async (_write: PlayerRowsWrite, _jobs: readonly unknown[]) => undefined),
     },
     sportLeagueRosters: {
-      findPlayersOfTeams: jest.fn(async (input: { teamIds: readonly string[] }) => options.roster
-        .filter((row) => input.teamIds.includes(row.teamId))
-        .map((row) => ({ playerParticipantId: row.participantId, teamId: row.teamId }))),
+      findFieldPlayersOfSeasonTeams: jest.fn(async (_sportLeagueSeasonId: string, seasonTeamIds: readonly string[]) => options.roster
+        .filter((row) => seasonTeamIds.includes(`season-${row.teamId}`))
+        .map((row) => ({ playerParticipantId: row.participantId, seasonTeamId: `season-${row.teamId}` }))),
+    },
+    // The Season lists every team but those left out of it.
+    bracketSeats: {
+      findSeasonTeamIdsOf: jest.fn(async (_sportLeagueSeasonId: string, participantIds: readonly string[]) => new Map(participantIds.filter((id) => !(options.notInSeason ?? []).includes(id)).map((id) => [id, `season-${id}`]))),
     },
   } satisfies PlayerFieldRowPorts;
 }
@@ -43,7 +47,7 @@ describe('writing a draft event\'s player field rows', () => {
     const ports = fieldPorts({ rows: [team('chiefs', WITHDRAWN), player('mahomes', 'row-chiefs')], roster: [] });
 
     await expect(writePlayerFieldRows(ports, EVENT, testDomainEvents())).resolves.toEqual({ created: 0, moved: 0, withdrawn: 1 });
-    expect(ports.sportLeagueRosters.findPlayersOfTeams).toHaveBeenCalledWith({ sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', teamIds: [] });
+    expect(ports.sportLeagueRosters.findFieldPlayersOfSeasonTeams).toHaveBeenCalledWith('season-1', []);
     expect(ports.sportEventParticipants.writePlayerRows).toHaveBeenCalledWith({ sportEventId: 'event-1', created: [], moved: [], withdrawn: ['row-mahomes'] }, expect.anything());
   });
 
@@ -66,6 +70,13 @@ describe('writing a draft event\'s player field rows', () => {
       moved: [{ teamSportEventParticipantId: 'row-chiefs', ids: ['row-diggs', 'row-hopkins'] }],
       withdrawn: ['row-dropped'],
     }, [expect.objectContaining({ type: 'RATE_LEAGUE_PLAYERS', payload: { sportLeagueId: 'league-1' } })]);
+  });
+
+  it('gives no player row to a field team the Season\'s team list does not hold, and still writes the other teams\' players', async () => {
+    const ports = fieldPorts({ rows: [team('chiefs'), team('bills')], roster: [{ participantId: 'mahomes', teamId: 'chiefs' }, { participantId: 'allen', teamId: 'bills' }], notInSeason: ['bills'] });
+
+    await expect(writePlayerFieldRows(ports, EVENT, testDomainEvents())).resolves.toEqual({ created: 1, moved: 0, withdrawn: 0 });
+    expect(ports.sportEventParticipants.writePlayerRows).toHaveBeenCalledWith(expect.objectContaining({ created: [{ participantId: 'mahomes', teamSportEventParticipantId: 'row-chiefs' }] }), expect.anything());
   });
 
   it('writes nothing when every rostered player already has an active row on their team', async () => {

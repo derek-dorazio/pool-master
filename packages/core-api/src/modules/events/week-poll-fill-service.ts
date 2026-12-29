@@ -66,7 +66,7 @@ export interface WeekPollFillServiceDeps {
   writer: Pick<WeekPollWriter, 'writeWeekPolls' | 'clearWeekPoll'>;
   /** The contests owner's answers about the ranked pick'ems on a week (#3975): their locks, and whether one has locked or been entered. */
   rankedContests: Pick<ContestRepository, 'lockRankedContestsOfWeek' | 'findRankedWeeksPastRemoval'>;
-  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findIdsInLeague'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
@@ -190,8 +190,7 @@ export class WeekPollFillService {
     const { target, pollRankCount } = await this.weekOf(seasonSlotId);
     const shape = weekPollShapeRefusal(ranks, pollRankCount);
     if (shape !== null) throw shape;
-    const teams = await this.deps.participants.findByIds(ranks.map((rank) => rank.participantId));
-    const ofLeague = new Set(teams.filter((team) => team.sportLeagueId === target.sportLeagueId).map((team) => team.id));
+    const ofLeague = await this.deps.participants.findIdsInLeague(target.sportLeagueId, ranks.map((rank) => rank.participantId));
     const outside = ranks.filter((rank) => !ofLeague.has(rank.participantId));
     if (outside.length > 0) {
       throw new SportEventError(`${outside.length} of the poll's teams are not the league's: ${outside.map((rank) => rank.participantId).join(', ')}.`, 'WEEK_POLL_TEAM_NOT_IN_LEAGUE', 422);

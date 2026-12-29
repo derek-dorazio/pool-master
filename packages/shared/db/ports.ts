@@ -38,7 +38,6 @@ import type {
   User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
-  ProviderRowRef,
   ContestRow,
   SettledPick,
   ContestWithCoverage,
@@ -928,10 +927,19 @@ export interface SportLeagueParticipantRepository {
   findById(id: string): Promise<SportLeagueParticipant | null>;
   /**
    * The participants with these ids, in no set order, for naming the teams and players a field,
-   * a board or a pick shows, and the tier and poll reads that rank them. An id with no row is left out.
-   * Don't use for: one participant (`findById`) or a sport league's list (`findBySportLeague`).
+   * a board, a pick or an override shows, and the feed writes and tier reads that need their own
+   * facts or rankings. An id with no row is left out.
+   * Don't use for: one participant (`findById`), a sport league's list (`findBySportLeague`), or
+   * only whether they are the league's (`findIdsInLeague`).
    */
   findByIds(ids: readonly string[]): Promise<SportLeagueParticipant[]>;
+  /**
+   * Which of these participants are the sport league's: what a list of teams sent for one league
+   * is checked by.
+   * Called by: `WeekPollFillService`.
+   * Don't use for: what the participants are called or hold (`findByIds`).
+   */
+  findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>>;
   /**
    * A sport league's participants (#1853), loaded test data alike (#3871): best rank first,
    * unranked last, then by name. Never paged.
@@ -954,12 +962,28 @@ export interface SportLeagueParticipantRepository {
    */
   writeFacts(write: ParticipantFactsWrite): Promise<void>;
   /**
-   * Deletes the participant unless an event field holds them (#1400), with their provider
-   * identities and, as a named step, the overrides of their own facts (#3285), in one transaction that locks the participant first, so
-   * no field can add them between the count and the delete. Returns how many fields hold them,
-   * counted under the lock: 0 means they were deleted. Null when no such participant exists.
+   * Takes the row of a participant about to be deleted (#1400), in the caller's unit of work, so no
+   * event field can add them between the caller's checks and the delete. False when no such
+   * participant exists.
+   * Called by: `ParticipantService.delete`.
+   * Don't use for: a write of a participant's facts (`lockForFacts`).
    */
-  deleteUnlessOnAField(id: string): Promise<number | null>;
+  lockForDelete(id: string): Promise<boolean>;
+  /**
+   * Deletes the participant and their provider identities (#1400). In the caller's unit of work,
+   * which holds their row (`lockForDelete`) and has made sure that no event field holds them and
+   * that no override stands on them: their keys refuse the delete otherwise.
+   * Called by: `ParticipantService.delete`.
+   */
+  delete(id: string): Promise<void>;
+  /**
+   * Takes the rows of participants whose own facts the caller is about to write (#3285), in id
+   * order in one statement, in the caller's unit of work.
+   * Called by: `ProviderRemapService`, for the players a switch maps.
+   * Don't use for: a write that decides against the standing overrides, which reads them under the
+   * same lock (`AdminOverrideRepository.standingOverridesToWrite`), or a delete (`lockForDelete`).
+   */
+  lockForFacts(ids: readonly string[]): Promise<void>;
   /**
    * What a provider's feed says of participants it already maps (#1183, #1865): each changed
    * participant's values written, what the write did to the standing overrides of their own facts
@@ -970,7 +994,8 @@ export interface SportLeagueParticipantRepository {
   /**
    * The participants a provider's feed names for the first time in a sport league (#1850): each
    * created with its chosen id and its mapping to the Provider row, seen at `seenAt`, with the new
-   * mappings' follow-up `jobs` (#2069). In the caller's unit of work.
+   * mappings' follow-up `jobs` (#2069). Each is mapped by its own id too at every other provider in
+   * `ourKeysProviderIds`. In the caller's unit of work.
    */
   addFedParticipants(add: FedParticipantsAdd, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }
@@ -1003,16 +1028,18 @@ export interface FedParticipantsRefresh {
 export interface FedParticipantsAdd {
   sportLeague: { id: string; participantType: ParticipantType };
   participants: ReadonlyArray<{ participantId: string; providerRowId: string; externalId: string; values: FedParticipantValues }>;
+  /** The Provider rows naming our own ids that the league reads (`SportLeagueRepository.findOurKeysProviderIds`). */
+  ourKeysProviderIds: readonly string[];
   seenAt: Date;
 }
 
-/** A sport league's mapping of a feed participant, with the participant's stored feed columns (`findFedMappings`). */
+/** A sport league's mapping of a feed participant (`findFedMappings`): which of ours a provider's id names. */
 export interface FedParticipantMapping {
   id: string;
   participantId: string;
-  providerCode: ProviderCode;
+  /** The Provider row's id. */
+  providerId: string;
   externalId: string;
-  participant: Required<Pick<FedParticipantValues, 'status'>> & Omit<FedParticipantValues, 'status'>;
 }
 
 /** Which of our participants one of a provider's identifiers names. */
@@ -1048,7 +1075,13 @@ export interface SportLeagueParticipantProviderMappingRepository {
    */
   addMissingProviderIds(sportLeagueId: string, rows: readonly ParticipantProviderIdRow[]): Promise<number>;
   /**
-   * The participant's provider ids, for its root admin page and fact entries.
+   * Whether any provider knows the participant (#3285): whether a feed writes its facts.
+   * Called by: `ParticipantFactEntries`.
+   * Don't use for: which providers do (`findByParticipant`).
+   */
+  hasMapping(participantId: string): Promise<boolean>;
+  /**
+   * The participant's provider ids, for its root admin page.
    * Don't use for: matching a feed's ids during a sync (`findByExternalIdsOnEvent`).
    */
   findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]>;
@@ -1076,21 +1109,20 @@ export interface SportLeagueParticipantProviderMappingRepository {
    * which reads only those (`findByExternalIdsOnEvent`).
    */
   findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<SportLeagueParticipantProviderMapping[]>;
-  /** The Provider row of this id (#3421), null for none: what a root admin's bind names. One read. */
-  findProvider(providerId: string): Promise<ProviderRowRef | null>;
   /**
    * Binds a provider identity to a participant. A provider identity maps to one participant per
    * sport league and kind, so an identity already bound to another of the league's participants
    * moves here. Null when `providerId` names no Provider row. `jobs`, the mapping's follow-ups
-   * (#2069), are written in the same transaction.
+   * (#2069), are written in the caller's unit of work with it.
    */
-  bind(mapping: Omit<SportLeagueParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt' | 'providerName'>, jobs?: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipantProviderMapping | null>;
+  bind(mapping: Omit<SportLeagueParticipantProviderMapping, 'id' | 'createdAt' | 'updatedAt'>, jobs?: readonly BackgroundJobRequest[]): Promise<SportLeagueParticipantProviderMapping | null>;
   /**
-   * The sport league's mappings of these feed ids, by the Provider code that names each (#2040),
+   * The sport league's mappings of these feed ids, by the Provider row that names each (#2040),
    * of the league's participant type only (a team league's rostered players carry feed ids too,
-   * #2025), each with its participant's feed columns, in one read.
+   * #2025), in one read.
+   * Called by: `IngestionPersistence`, for the participants a feed lists.
    */
-  findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByCode: ReadonlyMap<ProviderCode, readonly string[]>): Promise<FedParticipantMapping[]>;
+  findFedMappings(sportLeague: { id: string; participantType: ParticipantType }, externalIdsByProviderId: ReadonlyMap<string, readonly string[]>): Promise<FedParticipantMapping[]>;
 }
 
 // --- Contest ---

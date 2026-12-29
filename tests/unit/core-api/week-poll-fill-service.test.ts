@@ -17,7 +17,6 @@ import {
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { WeekPollFillService } from '../../../packages/core-api/src/modules/events/week-poll-fill-service';
-import { buildParticipant } from '../../factories';
 import { recordingDerivations } from '../../support/event-derivations';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
@@ -87,7 +86,7 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
     },
     participants: {
       // The league's teams are team-1 to team-<teams>; any other is another league's.
-      findByIds: async (ids: readonly string[]) => ids.map((id) => buildParticipant({ id, sportLeagueId: leagueTeams.has(id) ? LEAGUE_ID : 'league-other' })),
+      findIdsInLeague: async (sportLeagueId: string, ids: readonly string[]) => new Set(ids.filter((id) => sportLeagueId === LEAGUE_ID && leagueTeams.has(id))),
     },
     sportEvents: { countContests },
     overrides,

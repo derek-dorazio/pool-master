@@ -4,7 +4,7 @@
  * never reads before it inserts, and writing the same rows again adds none.
  */
 import { PrismaSlotProviderMatchType } from '@prisma/client';
-import type { ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows } from '@poolmaster/shared/db';
+import type { ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, RosterPositionCode } from '@poolmaster/shared/db';
 import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -43,5 +43,18 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       skipDuplicates: true,
     });
     return { slots: slots.count, positions: positions.count, conferences: conferences.count, divisions: divisions.count, seedGroups: seedGroups.count };
+  }
+
+  async findPositionCodes(sportLeagueProviderMappingId: string): Promise<RosterPositionCode[]> {
+    const rows = await this.prisma.sportLeaguePositionProviderMapping.findMany({
+      where: { sportLeagueProviderMappingId },
+      select: { providerCode: true, meaning: true, sportLeaguePositionId: true },
+    });
+    return rows.map((row): RosterPositionCode => {
+      if (row.meaning === PositionProviderCodeMeaning.STATES_NO_POSITION) return { providerCode: row.providerCode, meaning: PositionProviderCodeMeaning.STATES_NO_POSITION };
+      // The database check holds the position set exactly when the code names one.
+      if (row.sportLeaguePositionId === null) throw new Error(`Position code ${row.providerCode} names a position but has none.`);
+      return { providerCode: row.providerCode, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: row.sportLeaguePositionId };
+    });
   }
 }
