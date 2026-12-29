@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { Sport } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
-import { sportPlay } from '@/test/sport-play';
 import {
   contestMatchNoun,
   contestRosterParticipantNoun,
@@ -9,25 +7,11 @@ import {
   selectionParticipantLabel,
 } from './contest-sport';
 
-type ContestSportFacts = Pick<ContestDto, 'sport' | 'sportEvents'>;
-
-function golfContest(sportEvents: ContestDto['sportEvents']): ContestSportFacts {
-  return { sport: Sport.GOLF, sportEvents };
-}
-
-const MASTERS: ContestDto['sportEvents'][number] = {
-  sportEventId: 'event-1',
-  name: 'The Masters', weekName: null,
-  startDate: '2026-04-09T12:00:00.000Z',
-  endDate: null,
-  status: 'SCHEDULED',
-  ...sportPlay(Sport.GOLF),
-};
-
 describe('the words a contest reads from its sport', () => {
-  it('calls a pick by its sport\'s word whether or not the contest\'s events are listed, and by the generic word with no sport', () => {
-    expect(contestRosterParticipantNoun(golfContest([])).one).toBe(contestRosterParticipantNoun(golfContest([MASTERS])).one);
-    expect(contestRosterParticipantNoun(golfContest([])).one).not.toBe(contestRosterParticipantNoun({ sport: null, sportEvents: [] }).one);
+  it('calls a pick by its sport\'s word, by the generic word with no sport, and a player wherever the contest picks players', () => {
+    expect(contestRosterParticipantNoun({ sport: Sport.GOLF, picksPlayers: false }).one).toBe('golfer');
+    expect(contestRosterParticipantNoun({ sport: null, picksPlayers: false }).one).not.toBe('golfer');
+    expect(contestRosterParticipantNoun({ sport: Sport.BASKETBALL, picksPlayers: true })).toEqual({ one: 'player', many: 'players' });
   });
 
   it('calls a match by the sport\'s word, and by the generic game word with no sport', () => {

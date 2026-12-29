@@ -96,7 +96,7 @@ export function ManageContestPage() {
   const navigate = useNavigate();
   const { leagueCode = '', contestId = '' } = useParams<{ leagueCode: string; contestId: string }>();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
-  const { query: leagueQuery, league, viewer } = useLeagueContext(leagueCode);
+  const { league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const contestQuery = useContestQuery(contestId);
   const managedContestQuery = useManagedContestQuery(league?.id, contestId);
@@ -146,7 +146,6 @@ export function ManageContestPage() {
   const isNotOpen = contest.status === ContestStatus.DRAFT;
   // A tiered contest and a Clutch Card pick by tier (#2054): the API says so, with the tiers each picks from.
   const isTiered = managedContest.picksByTier;
-  const activeTeamCount = leagueQuery.data?.activeTeamCount ?? 0;
   const { configuration } = managedContest;
   const rules = formatContestRules(
     configuration,
@@ -182,7 +181,6 @@ export function ManageContestPage() {
         squadsYetToEnter={managedContest.squadsYetToEnter}
         event={event}
         leagueCode={leagueCode}
-        teamCount={activeTeamCount}
         tiebreaker={managedContest.tiebreaker}
         tierCount={managedContest.tierCount}
       />

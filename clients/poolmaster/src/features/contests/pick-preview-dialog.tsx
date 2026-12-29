@@ -76,13 +76,12 @@ function RosterPickPreview({
     <div className="space-y-4">
     <StatStrip items={rosterProgressItems({ isBudget, isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
     <RosterContestEntryLineupSection
-      drawState={null}
+      drawRosterSize={null}
       expandedGroupId={expandedGroupId}
       groupToggleRefs={groupToggleRefs}
       isBudget={isBudget}
       isBusy={previewQuery.isFetching}
       isEditable
-      isMyEntry
       isPreview
       lineupSummary={preview.lineupSummary}
       noun={noun}
@@ -99,7 +98,6 @@ function RosterPickPreview({
       }}
       pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: previewError() }) : null}
       pickedAtById={trialPickedAtById(trialIds)}
-      picksHidden={false}
       selectionGroups={selectionGroups}
       sport={sport}
     />

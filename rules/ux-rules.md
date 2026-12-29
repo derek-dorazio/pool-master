@@ -418,14 +418,13 @@ administration area (root admin included), reusing the same shared components.
    (`mine` on each leaderboard read, #3173); the lineup board is purpose-built UI, not a
    `DataGrid`, so the API answers its search too (`search`), while a `ScoreboardGrid` board's
    search is `DataGrid`'s own; the browser never filters the board's rows otherwise
-   (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). A link can name one entry as
-   `?entry=<id>`, as emails do: the page opens on it (a lineup row expands, a bracket's
-   dialog opens, a squares entry's boxes light up as the viewer's own do, a standings row is
-   highlighted) and scrolls to it, and closing it drops `?entry=` from the address
-   by replace. An entry the board doesn't show (unknown, or hidden by `?mine=1`) is ignored;
-   before the contest locks only the viewer's own entries open. Once nothing is left to pick
-   (the contest is final, or every event of a contest picked once per event has started), an
-   entry's pick screen address lands there too, on `?entry=`. Any other long ranked list offers a
+   (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). `?entry=<id>` is the
+   leaderboard's own state for the entry it has open: the page opens on it (a lineup row expands,
+   a squares entry's boxes light up as the viewer's own do, a standings row is highlighted) and
+   scrolls to it, and closing it drops `?entry=` from the address by replace. A bracket is too
+   large for a row, so its icon and its `?entry=` go on to the entry's page. Nothing outside the
+   board builds `?entry=`: a link to an entry is the entry's own page (the entry page, below in this item). An entry the board doesn't show (unknown, or hidden by `?mine=1`) is ignored;
+   before the contest locks only the viewer's own entries open. Any other long ranked list offers a
    way to jump to the viewer's own row (`DataGrid`'s `jumpToRow`). Summary cards show a few rows and link to the full page.
    In a manage list, the row opens the item (`DataGrid`'s `getRowLink`: the whole row
    clicks, its first cell is the link a keyboard reaches, and a › at its right end says so),
@@ -510,7 +509,20 @@ administration area (root admin included), reusing the same shared components.
    once one is picked. Every section always
    shows: one the league's plan or a switch keeps off shows the locked or switched-off
    note its read names (`lockedBy`). A team's own page and My team carry none of it, only
-   the "Trophies and history" row that opens All time (`TeamHistoryLink`). An entry page opens on its picks: the entry's status
+   the "Trophies and history" row that opens All time (`TeamHistoryLink`).
+
+   **An entry has one page, at one address in every state**
+   (`/league/{code}/contests/{contest}/entries/{entry}`, `buildLeagueContestEntryPath`), and every
+   link to an entry (a row, a receipt, an email, Your entries) is that address, so no sender
+   needs to know how far the contest has got. For the slot shown, the page is the pick screen while
+   the API says the viewer can still change that slot's picks (`canEdit` on the entry's slot), else
+   the read-only result: the entry's place and total, then its picks there, live and settled
+   (`EntryResultPage`, whose body is `EntryStandingBody` for every contest type). It opens on the
+   slot the API names (`shownSlotId`), and the week or event switcher reads another only when it is
+   picked. Until a slot's picks are revealed another member sees the entry's name and team alone.
+   A squares contest has no entry page: its address lands on the contest page's board.
+
+   The pick screen opens on its picks: the entry's status
    is an icon beside its name (`ContestEntryFrame` draws it with
    `EntryStatusPeek`, a `DetailsPeek` whose card holds the status, the contest's
    phase and the entry's dates, §15 *Showing More*), not badges and a details panel above
@@ -881,10 +893,9 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
    the picture, so the email still reads when a mail client blocks images.
 3. **One gold button per email**, for the one thing it wants done. Other links are plain text.
    A contest's leaderboard link goes to the contest page (`buildContestUrl`); each of the
-   reader's own entries an email names links to that entry opened there
-   (`buildContestEntryUrl`, `?entry=`; §12 *League Pages and Commissioner Tools* item 7), and
-   the entry receipt links the entry's pick screen, where its owner can
-   still change it (`buildEntryUrl`), and on the entry read-only once picks are over.
+   reader's own entries an email names, the entry receipt's included, links to that entry's page
+   (`buildEntryUrl`; §12 *League Pages and Commissioner Tools* item 7), which is the pick screen
+   while its owner can still change it and its results after.
 4. **Shared pieces, not one-offs.** A default contest setup offered to a commissioner is a tile
    (its way to play's How to Play picture, the format, the setup and its description, the whole
    tile one link, one tile per row). On the email the commissioner acts on (Ready for contests)

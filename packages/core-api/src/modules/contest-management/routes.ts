@@ -7,12 +7,15 @@ import { leagueFromPath, leagueScope, type LeagueScopedModuleOptions } from '../
 import { createContestManagementHandlers } from './handler';
 import type { ContestManagementService } from './service';
 import type { CreateContestMenuReader } from './create-contest-menu';
+import type { EntryReminderSends } from '../notifications/entry-reminder-sends';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface ContestManagementModuleOptions extends LeagueScopedModuleOptions {
   contestManagementService: ContestManagementService;
   /** Create contest's side menu (#3960). */
   createContestMenu: CreateContestMenuReader;
+  /** A commissioner's manual entry reminder (#4109). */
+  entryReminderSends: Pick<EntryReminderSends, 'send'>;
 }
 
 export function contestManagementModule(fastify: FastifyInstance, opts: ContestManagementModuleOptions): void {
@@ -20,7 +23,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
 
   const membershipRepo = opts.leagueMemberships;
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
-  const handlers = createContestManagementHandlers(opts.contestManagementService, opts.createContestMenu);
+  const handlers = createContestManagementHandlers(opts.contestManagementService, opts.createContestMenu, opts.entryReminderSends);
 
   fastify.get('/menu', {
     schema: {
@@ -221,5 +224,33 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.setContestCoverage,
+  });
+
+  fastify.post('/contests/:contestId/entry-reminders', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'Send a contest\'s entry reminder by hand',
+      description:
+        'Purpose: a commissioner emails the members of teams that have not entered the contest yet, once (decided 2026-12-29, #4109). It sends the automatic entry reminder\'s email, with a line saying a commissioner sent it, to the people that reminder would tell for the slot whose entries close next: one email to a person however many teams they own. Returns: the send\'s id and how many people it was queued for at the press. The email goes in a background job, which works out who is left again as it runs, so someone who enters in between gets nothing, and a member who turned contest updates off is counted but not emailed. Don\'t use for: the automatic reminders before entries close, which go by themselves, or anything that repeats: each press is one email, and the next waits the hours the platform sets (`manualEntryReminderWaitHours`). Whether a press is allowed now is the contest\'s `entryReminder` on `getContest`, by the same rule. Commissioner only.',
+      operationId: 'sendContestEntryReminder',
+      response: {
+        200: schemaRef('SendContestEntryReminderResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming EMAIL_CONTEST_ENTRY_REMINDER: the league\'s plan leaves entry reminders out (root admins too). Also the league access refusals.',
+        },
+        404: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_NOT_FOUND.',
+        },
+        409: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED: the contest takes no entries now. CONTEST_ENTRY_REMINDER_SENT_RECENTLY: one was sent for the slot already, and its wait has not passed (`entryReminder.availableAgainAt`). CONTEST_ENTRY_REMINDER_NOBODY_LEFT: every member has entered. None writes anything or emails anyone.',
+        },
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.sendContestEntryReminder,
   });
 }

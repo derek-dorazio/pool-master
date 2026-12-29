@@ -1,11 +1,11 @@
 /**
- * The CONTEST_ENTRY_REMINDERS job's handler (#2848), apart from its payload so the job registry's
+ * The CONTEST_ENTRY_REMINDERS (#2848) and SEND_CONTEST_ENTRY_REMINDER (#4109) jobs' handlers, apart from their payloads so the job registry's
  * schemas need not import the runner.
  */
 
 import type { BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
-import type { ContestEntryRemindersJobPayload } from './entry-reminder-job';
+import type { ContestEntryRemindersJobPayload, SendContestEntryReminderJobPayload } from './entry-reminder-job';
 import type { EntryReminders } from './entry-reminders';
 
 /**
@@ -22,4 +22,9 @@ export function contestEntryRemindersJobHandler(reminders: Pick<EntryReminders, 
       throw new PermanentBackgroundJobError('The entry reminder check failed', { cause: error });
     }
   };
+}
+
+/** A manual send's handler: a failed email fails the job and the runner tries it again; the outbox keeps a person from being told twice. */
+export function sendContestEntryReminderJobHandler(reminders: Pick<EntryReminders, 'remindBySend'>, now: () => Date) {
+  return ({ contestEntryReminderSendId }: SendContestEntryReminderJobPayload): Promise<BackgroundJobAnswer> => reminders.remindBySend(contestEntryReminderSendId, now());
 }

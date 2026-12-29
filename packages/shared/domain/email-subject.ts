@@ -46,7 +46,9 @@ export type EmailSubject =
    * A move of when a contest's entries close on one of its events, told by one job (#3440): the
    * job's id keys it, as a moved event's does, and the lock is the one it told.
    */
-  | { kind: typeof EmailSubjectKind.CONTEST_LOCK_MOVED; contestId: string; sportEventId: string; backgroundJobId: string; locksAt: Date };
+  | { kind: typeof EmailSubjectKind.CONTEST_LOCK_MOVED; contestId: string; sportEventId: string; backgroundJobId: string; locksAt: Date }
+  /** A commissioner's manual entry reminder (#4109): the send, which names its contest and slot. */
+  | { kind: typeof EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND; contestEntryReminderSendId: string };
 
 /** A league-scoped subject without its league: what a sweep asks "which leagues were told?" about. */
 export type EmailLeagueSubjectQuery = EmailSubject extends infer Subject

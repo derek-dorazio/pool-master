@@ -89,7 +89,7 @@ import {
   StandingsMomentKind,
   buildContestUrl,
   buildEmailEventHeader,
-  buildContestEntryUrl,
+  buildEntryUrl,
   type ContestStandingsEmailData,
   type EmailService,
   type StandingsCutNews,
@@ -167,7 +167,7 @@ interface StandingsBoard {
   /** The moment as one reader sees it: a pick'em week's leaders mark the reader's entries. */
   momentFor: (ownsSquad: (squadId: string) => boolean, entryUrlOf: (entryId: string) => string) => StandingsMoment;
   rows: StandingsBoardRow[];
-  /** The reader's own news; `entryUrlOf` links one of their entries opened on the contest page. */
+  /** The reader's own news; `entryUrlOf` links one of their entries, on its own page. */
   personal: (
     ownsSquad: (squadId: string) => boolean,
     entryUrlOf: (entryId: string) => string,
@@ -724,7 +724,7 @@ export class LiveStandings {
     const leaders = leaderCount(rows);
     const recipients = await this.recipients(league, rows);
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const entryUrlOf = (entryId: string): string => buildContestEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
+    const entryUrlOf = (entryId: string): string => buildEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
 
     try {
       await this.deps.email.sendMany('CONTEST_STANDINGS', recipients.map(({ user, squadIds }) => {

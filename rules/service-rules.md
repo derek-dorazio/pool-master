@@ -445,6 +445,8 @@ Rules:
   `listResponse` (`packages/shared/dto/summary-detail.ts`) and carries **one list**, of Summary rows or of a one-shape entity's
   (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). An answer
   with several lists is a screen's answer, not a list route.
+- **A value beside the list is declared** in `listResponse`'s `members`, as worked out from the
+  rows (`fromRows`) or loaded from elsewhere (`architecture-rules.md` §2, as above).
 - **A `total` is an aggregate like any other**, declared and approved as that section says, or
   gone. The number of rows sent is never sent beside them: the page has the list
   (`architecture-rules.md` §5 *Every data call says what it is for*).

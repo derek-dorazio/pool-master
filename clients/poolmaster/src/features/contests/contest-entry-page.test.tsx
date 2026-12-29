@@ -186,7 +186,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
 /** A listed entry's status in each contest event: a draft in the one event unless told otherwise. */
 /** The entry's row on the event's entry slot (#2016). */
 function entryEvents(status: 'DRAFT' | 'SUBMITTED' = 'DRAFT', sportEventId = 'event-1') {
-  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status }];
+  return [{ contestSeasonSlotId: entrySlotIdOf(sportEventId), status, canEdit: true }];
 }
 
 function primeCommonMocks(overrides?: {
@@ -229,6 +229,7 @@ function primeCommonMocks(overrides?: {
         squad: { id: 'squad-1', name: 'Birdie Hunters' },
         name: 'Birdie Hunters Entry 1',
         slots: entryEvents('DRAFT'),
+        shownSlotId: entrySlotIdOf('event-1'),
         tiebreakerValue: 271,
         createdAt: '2026-04-15T00:00:00.000Z',
         updatedAt: '2026-04-16T00:00:00.000Z',
@@ -430,6 +431,7 @@ describe('ContestEntryPage', () => {
           squad: { id: 'squad-1', name: 'Birdie Hunters' },
           name: 'Sunday Charge',
           slots: entryEvents('DRAFT'),
+          shownSlotId: entrySlotIdOf('event-1'),
           tiebreakerValue: -12,
           createdAt: '2026-04-15T00:00:00.000Z',
           updatedAt: '2026-04-16T00:00:00.000Z',
@@ -1119,7 +1121,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     getSelectionStateMock.mockResolvedValue({
       data: { ...buildSelectionState(twoOnePickTiers([], [])), selectedEntryName: 'Renamed Elsewhere' },
     });
-    await queryClient.refetchQueries();
+    await queryClient.refetchQueries({ queryKey: getSelectionStateQueryKey({ path: { contestId: 'contest-1' }, query: { entryId: 'entry-1' } }) });
 
     expect(getSelectionStateMock).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('contest-entry-name-input')).toHaveValue('Sunday Charge');
@@ -1156,74 +1158,11 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     // The second tier's name changes, so the room read again is new data, not the same answer.
     const [tier1, tier2] = twoOnePickTiers([], []);
     getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([tier1, { ...tier2, groupName: 'Tier 2 renamed' }]) });
-    await queryClient.refetchQueries();
+    await queryClient.refetchQueries({ queryKey: getSelectionStateQueryKey({ path: { contestId: 'contest-1' }, query: { entryId: 'entry-1' } }) });
 
     expect(await screen.findByText('Tier 2 renamed')).toBeInTheDocument();
     expect(screen.queryByText('Scottie Scheffler')).not.toBeInTheDocument();
     expect(screen.queryByText('Rory McIlroy')).not.toBeInTheDocument();
-  });
-
-  function primeHiddenOtherTeamEntry() {
-    primeCommonMocks();
-    getContestMock.mockResolvedValue({ data: { contest: contestFixture({ myEntryIds: ['entry-mine'] }) } });
-    // The server answers the viewer's own entry when another team's is asked for before lock.
-    getSelectionStateMock.mockResolvedValue({
-      data: {
-        ...buildSelectionState([twoPickTier(['sep-1'])]),
-        entries: [
-          { id: 'entry-1', userId: 'user-other', name: 'Other Team Entry 1', status: 'DRAFT' },
-          { id: 'entry-mine', userId: 'user-1', name: 'My Own Entry', status: 'DRAFT' },
-        ],
-        selectedEntryId: 'entry-mine',
-        // The API's answer (#3133): the entry asked for is another team's, hidden until the event starts.
-        askedEntryHidden: true,
-        selectedEntryName: 'My Own Entry',
-        myEntryId: 'entry-mine',
-      },
-    });
-    getContestEntryMock.mockResolvedValue({
-      data: {
-        contestId: 'contest-1',
-        entry: {
-          id: 'entry-1',
-          contestId: 'contest-1',
-          squad: { id: 'squad-other', name: 'Other Team' },
-          name: 'Other Team Entry 1',
-          slots: entryEvents('DRAFT'),
-          tiebreakerValue: null,
-          createdAt: '2026-04-15T00:00:00.000Z',
-          updatedAt: '2026-04-16T00:00:00.000Z',
-        },
-      },
-    });
-  }
-
-  it('shows another team\'s entry as hidden while the contest is open, rather than the viewer\'s own picks', async () => {
-    primeHiddenOtherTeamEntry();
-
-    renderContestEntryPage();
-
-    expect(await screen.findByTestId('contest-entry-picks-hidden')).toHaveTextContent(
-      'picks stay hidden until the event starts',
-    );
-    expect(screen.getByTestId('contest-entry-header-name')).toHaveTextContent('Other Team Entry 1');
-    expect(screen.queryByText('Scottie Scheffler')).not.toBeInTheDocument();
-    // The page reads the one entry it shows, not the contest's whole entry list (#1197).
-    expect(getContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } }));
-    expect(screen.queryByText('My Own Entry')).not.toBeInTheDocument();
-  });
-
-  it("shows another team's entry status as hidden while the contest is open, with no empty-lineup counts", async () => {
-    primeHiddenOtherTeamEntry();
-
-    renderContestEntryPage();
-
-    await screen.findByTestId('contest-entry-picks-hidden');
-    expect(screen.queryByTestId('contest-entry-progress')).not.toBeInTheDocument();
-    expect(screen.queryByText(/0 of 0/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Lineup is fully selected/)).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Hidden until the event starts');
-    expect(screen.queryByTestId('contest-entry-finish')).not.toBeInTheDocument();
   });
 
   it('closes editing when the API says the event no longer takes picks, even while the contest still says open', async () => {
@@ -1397,6 +1336,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
             squad: { id: 'squad-1', name: 'Birdie Hunters' },
             name: 'Birdie Hunters Entry 1',
             slots: entryEvents('DRAFT'),
+            shownSlotId: entrySlotIdOf('event-1'),
             tiebreakerValue: -12,
             createdAt: '2026-04-15T00:00:00.000Z',
             updatedAt: '2026-04-16T00:00:00.000Z',
@@ -1643,41 +1583,39 @@ describe('ContestEntryPage — a random-draw entry', () => {
 
   const NAMES: Record<string, string> = { 'sep-1': 'Scottie Scheffler', 'sep-2': 'Rory McIlroy', 'sep-3': 'Jordan Spieth' };
 
-  function drawState(dealtIds: string[], drawnAt: string | null) {
+  function undrawnState() {
     const field = {
       groupId: 'field',
       groupName: 'Field',
       groupNumber: 1,
       picksFromGroup: 2,
-      selectedParticipantIds: dealtIds,
+      selectedParticipantIds: [],
       participants: Object.keys(NAMES).map((id, index) =>
-        buildGolfParticipant(id, NAMES[id] ?? id, index + 1, dealtIds.includes(id))),
+        buildGolfParticipant(id, NAMES[id] ?? id, index + 1, false)),
     };
     return {
       ...buildSelectionState([field]),
       contestType: 'RANDOM_DRAW',
-      drawnAt,
-      // A dealt contest takes no more pick changes.
-      acceptsPicks: drawnAt === null,
+      drawnAt: null,
+      acceptsPicks: true,
       entries: [
-        { id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: drawnAt ? 'SUBMITTED' : 'DRAFT' },
+        { id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'DRAFT' },
       ],
     };
   }
 
-  function primeDrawMocks(dealtIds: string[], drawnAt: string | null) {
+  function primeDrawMocks() {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        // The API closes entries once the draw has dealt (#2881).
-        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: drawnAt === null }),
+        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: true }),
       },
     });
-    getSelectionStateMock.mockResolvedValue({ data: drawState(dealtIds, drawnAt) });
+    getSelectionStateMock.mockResolvedValue({ data: undrawnState() });
   }
 
   it('ends a draw entry with an Entry name card, there being nothing to submit, whose Save shows once the name changes', async () => {
-    primeDrawMocks([], null);
+    primeDrawMocks();
     updateContestEntryMock.mockResolvedValue({ data: { entry: { id: 'entry-1', name: 'Lucky Draw' } } });
 
     renderContestEntryPage();
@@ -1694,17 +1632,8 @@ describe('ContestEntryPage — a random-draw entry', () => {
     await waitFor(() => expect(updateContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ body: { name: 'Lucky Draw' } })));
   });
 
-  it('offers no name change once the draw has run, entries being closed', async () => {
-    primeDrawMocks(['sep-1', 'sep-3'], '2026-04-08T15:00:00.000Z');
-
-    renderContestEntryPage();
-
-    await screen.findByText('Scottie Scheffler');
-    expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
-  });
-
   it('before the draw, says the commissioner\'s draw will deal the entry its golfers and offers nothing to pick or submit', async () => {
-    primeDrawMocks([], null);
+    primeDrawMocks();
 
     renderContestEntryPage();
 
@@ -1716,24 +1645,6 @@ describe('ContestEntryPage — a random-draw entry', () => {
     expect(screen.queryByText('Scottie Scheffler')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-submit')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Name and submit' })).not.toBeInTheDocument();
-  });
-
-  it('after the draw, lists only the golfers the entry was dealt, read-only, with entries closed', async () => {
-    primeDrawMocks(['sep-1', 'sep-3'], '2026-04-08T15:00:00.000Z');
-
-    renderContestEntryPage();
-
-    const dealt = await screen.findByRole('list', { name: 'Dealt golfers' });
-    expect(within(dealt).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Scottie Scheffler', 'Jordan Spieth']);
-    expect(screen.queryByText('Rory McIlroy')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-draw-done')).toHaveTextContent('The draw is final.');
-    expect(screen.getByTestId('contest-entry-draw-status')).toHaveTextContent('2026');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Drawn /);
-    expect(screen.getByRole('heading', { name: 'Dealt golfers' })).toBeInTheDocument();
-    // The status icon is the one thing to press: the dealt golfers are read-only.
-    expect(screen.getAllByRole('button')).toEqual([screen.getByTestId('contest-entry-status')]);
-    expect(within(await openStatusCallout()).getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Entries closed');
-    expect(screen.queryByTestId('contest-entry-draw-pending')).not.toBeInTheDocument();
   });
 });
 
@@ -1789,6 +1700,7 @@ describe('ContestEntryPage — a contest of two events', () => {
         squad: { id: 'squad-1', name: 'Birdie Hunters' },
         name: 'Birdie Hunters Entry 1',
         slots: [...entryEvents('SUBMITTED', 'event-1'), ...entryEvents('DRAFT', 'event-2')],
+        shownSlotId: entrySlotIdOf('event-1'),
         tiebreakerValue: null,
         picksCount: 1,
         createdAt: '2026-04-15T00:00:00.000Z',

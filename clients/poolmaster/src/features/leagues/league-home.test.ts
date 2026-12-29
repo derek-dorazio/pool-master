@@ -9,6 +9,7 @@ type LeaderboardEntry = ContestLeaderboardResponse['entries'][number];
 function contestFixture(overrides: Partial<ContestDto> & { id: string }): ContestDto {
   return withCoverage({
     membersPick: true,
+    picksPlayers: false,
     name: `Contest ${overrides.id}`,
     status: 'OPEN',
     contestFormat: 'ROSTER',
@@ -81,7 +82,7 @@ describe('splitHomeContests', () => {
   const openLater = onEvent('open-later', '2026-05-20T12:00:00.000Z');
   const openSoon = onEvent('open-soon', '2026-04-20T12:00:00.000Z');
   const openThird = onEvent('open-third', '2026-04-25T12:00:00.000Z');
-  const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 4, allEntryCount: 4, isFull: true });
+  const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 4, isFull: true });
   const draft = onEvent('draft', '2026-06-01T12:00:00.000Z', { status: 'DRAFT' });
 
   it('draws live contests first, then open ones in the API\'s soonest-closing order, at most three, and lists the rest under More contests', () => {
@@ -100,7 +101,7 @@ describe('splitHomeContests', () => {
   });
 
   it('treats a contest as full on the API\'s isFull alone, whatever its counts say', () => {
-    const fullOfDrafts = onEvent('drafts', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 1, allEntryCount: 1, isFull: true });
+    const fullOfDrafts = onEvent('drafts', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, entryCount: 1, isFull: true });
     const { heroes, more } = splitHomeContests([fullOfDrafts, openSoon], { showDrafts: false });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['open-soon']);

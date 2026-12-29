@@ -43,7 +43,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationPlayerFieldRows, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests, integrationSeasonSchedule } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationOwners, integrationPlayerFieldRows, integrationSeasonSchedule, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSameStatementCount } from '../query-scaling';
@@ -137,7 +137,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const contestNotices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl, logger });
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
-  const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, readConfig, appBaseUrl, logger });
+  const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), sends: integrationOwners(prisma).contests.contestEntryReminderSends, email, readConfig, appBaseUrl, logger });
   const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationNoticeOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
   const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger });
   const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl, logger, planEntitlements });

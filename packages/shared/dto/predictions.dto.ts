@@ -166,34 +166,6 @@ export const BracketLeaderboardChampionDtoSchema = z.object({
 }).describe('An entry\'s pick to win a bracket\'s final (#1753).');
 export type BracketLeaderboardChampionDto = z.infer<typeof BracketLeaderboardChampionDtoSchema>;
 
-export const BracketLeaderboardEntryDtoSchema = z.object({
-  entryId: z.uuid(),
-  entryName: z.string(),
-  entryNumber: z.number().int(),
-  squadId: z.uuid(),
-  squadName: z.string(),
-  position: z.number().int().describe('The entry\'s place: by points, then, once the final is played, by how close its tiebreaker was to the final\'s total points. Entries still level share a place.'),
-  tied: z.boolean().describe('Whether another entry shares this place.'),
-  displayPosition: z.string().describe('The place as shown, "T2" when shared.'),
-  points: z.number().int().describe('Points so far: each correct pick\'s round value plus any upset bonus.'),
-  maxPossiblePoints: z.number().int().describe('Points so far plus the round value of every pick whose team is still in: the most the entry can still reach.'),
-  correctPickCount: z.number().int(),
-  tiebreakerValue: z.number().int().nullable().describe('The entry\'s guess of the final\'s total points.'),
-  champion: BracketLeaderboardChampionDtoSchema.nullable().describe('The team the entry picks to win the final; null with no final pick standing.'),
-}).describe('One entry\'s standing in a bracket contest.');
-export type BracketLeaderboardEntryDto = z.infer<typeof BracketLeaderboardEntryDtoSchema>;
-
-export const BracketLeaderboardResponseSchema = z.object({
-  contestId: z.uuid(),
-  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
-  sportEventId: z.uuid(),
-  eventCancelled: z.boolean().describe('The event was cancelled: it counts for nothing, so every entry stands unscored and no game counts.'),
-  gameCount: z.number().int().describe('The bracket\'s games: an entry picks each one. None when the event was cancelled.'),
-  finalTotalPoints: z.number().int().nullable().describe('The final\'s combined score, both teams together, once it is played: what the tiebreakers are measured against.'),
-  entries: z.array(BracketLeaderboardEntryDtoSchema).describe('The entries that submitted their bracket, best first. An entry still in draft when the event started is left out.'),
-}).describe('A bracket contest\'s leaderboard.');
-export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
-
 export const PickEmLeaderboardWeekDtoSchema = z.object({
   contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016, 18.A0): a weekly league\'s event, or one week of a season played as one event. The entry slot it is picked and submitted on, and what an entry\'s weeks and `currentWeekId` key by.'),
   sportEventId: z.uuid().describe('The event that plays the week.'),
@@ -345,6 +317,5 @@ registerSchema('GamePicksSlateDto', GamePicksSlateDtoSchema);
 registerSchema('SaveGamePicksRequest', SaveGamePicksRequestSchema);
 registerSchema('SurvivorLeaderboardResponse', SurvivorLeaderboardResponseSchema);
 registerSchema('PickEmLeaderboardResponse', PickEmLeaderboardResponseSchema);
-registerSchema('BracketLeaderboardResponse', BracketLeaderboardResponseSchema);
 registerSchema('GamePicksResponse', GamePicksResponseSchema);
 registerSchema('PickEmBoardGameDto', PickEmBoardGameDtoSchema);

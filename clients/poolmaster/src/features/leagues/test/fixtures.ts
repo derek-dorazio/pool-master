@@ -325,7 +325,6 @@ export function getLeagueByCodeData(
     membership?: LeagueMembershipDto | null;
     squadMembership?: LeagueSquadMember | null;
     squadName?: string | null;
-    activeTeamCount?: number;
     /** Defaults to what the server answers for the membership: an active commissioner manages. */
     managesLeague?: boolean;
     /** Defaults to what the server answers: an active commissioner membership sees the guide. */
@@ -341,7 +340,6 @@ export function getLeagueByCodeData(
     managesLeague: context.managesLeague ?? isActiveCommissionerMembership(membership),
     seesSetupGuide: context.seesSetupGuide ?? isActiveCommissionerMembership(membership),
     squadName: squadMembership ? context.squadName ?? 'My Team' : null,
-    activeTeamCount: context.activeTeamCount ?? 0,
   };
 }
 
@@ -362,7 +360,6 @@ export function createLeagueData(
     managesLeague: isActiveCommissionerMembership(membership),
     seesSetupGuide: isActiveCommissionerMembership(membership),
     squadName: null,
-    activeTeamCount: 0,
   };
 }
 

@@ -47,6 +47,20 @@ export function EmailSettingsFields({ settings }: { settings: EmailSettingsForm 
         <Input data-testid="root-admin-email-settings-reminder-hours" {...form.register('entryReminderHours')} />
       </FormField>
       <FormField
+        error={form.formState.errors.manualEntryReminderWaitHours?.message}
+        helperText="Hours, from 1 to 168, before a commissioner can send a contest's entry reminder by hand again. The automatic reminders aren't affected."
+        label="Reminders sent by hand"
+      >
+        <Input
+          data-testid="root-admin-email-settings-manual-reminder-wait"
+          inputMode="numeric"
+          max={168}
+          min={1}
+          type="number"
+          {...form.register('manualEntryReminderWaitHours', { valueAsNumber: true })}
+        />
+      </FormField>
+      <FormField
         error={form.formState.errors.standingsBufferMinutes?.message}
         helperText="Minutes after a round or event finishes before its standings email goes, from 0 to 240, so a late score correction lands first."
         label="Standings email delay"

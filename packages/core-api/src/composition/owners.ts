@@ -12,6 +12,7 @@ import type {
   ClosedYearReader,
   ClutchCardLeagueRepository,
   ContestDeletes,
+  ContestEntryReminderSendRepository,
   ContestExpansionRepository,
   ContestFinishRepository,
   ContestYearReader,
@@ -81,6 +82,7 @@ import { PrismaChampionshipYearRepository } from '../adapters/prisma-championshi
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaClutchCardLeagueRepository } from '../adapters/prisma-clutch-card-league-repository';
 import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
+import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -380,17 +382,19 @@ function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, '
 /**
  * The contests owner: so far, a league's contests as its championship, history and cups ask about
  * them (#3998), the unfinished player-pick contests of a league and the picks a play-in link's
- * correction voids (#3994), and what a league's or a squad's delete does to them (#3997). Every
- * other contest table's port moves here by its own ticket (#3975).
+ * correction voids (#3994), what a league's or a squad's delete does to them (#3997), and the entry
+ * reminders commissioners send by hand (#4109). Every other contest table's port moves here by its
+ * own ticket (#3975).
  */
-function buildContestsOwner(client: ClientFor<'contests'>, locks: Pick<RowLocks, 'contests'>) {
+function buildContestsOwner(client: ClientFor<'contests'>, deps: { readonly locks: Pick<RowLocks, 'contest' | 'contests'>; readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client);
   const seatPickVoids: SeatPickVoidWriter = new PrismaSeatPickVoidWriter(client);
-  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, locks);
-  return { finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes };
+  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, deps.locks);
+  const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, deps.locks, deps.jobQueue);
+  return { finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */
@@ -441,7 +445,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
-  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), locks);
+  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const users = buildUsersOwner(clientFor<'users'>(repositoryClient), locks);
   const auth = buildAuthOwner(clientFor<'auth'>(repositoryClient));
   const leagues = buildLeaguesOwner(clientFor<'leagues'>(repositoryClient), { locks, leagueMembershipCache, jobQueue: jobQueue.backgroundJobs });

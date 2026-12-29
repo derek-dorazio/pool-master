@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { SeasonSlotStatus, currentCoveredSlot } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, currentCoveredSlot, latestLockedSlot } from '@poolmaster/shared/domain';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -59,5 +59,16 @@ describe('currentCoveredSlot — the slot a contest\'s pages open on', () => {
 
   it('answers no slot for a contest that covers none', () => {
     expect(currentCoveredSlot<ReturnType<typeof played>[number]>([], NOW)).toBeUndefined();
+  });
+});
+
+describe('latestLockedSlot — the slot results are shown for', () => {
+  it('is the last in play order whose lock has passed, passing over a cancelled one, whatever order the list holds', () => {
+    const [s14, s15, s16, s17] = played(slot('s-14', at(-30 * 24)), slot('s-15', at(-1)), slot('s-16', at(-1), SeasonSlotStatus.CANCELLED), slot('s-17', at(24)));
+    expect(latestLockedSlot([s17, s16, s15, s14], NOW)?.seasonSlotId).toBe('s-15');
+  });
+
+  it('is none before any slot has locked', () => {
+    expect(latestLockedSlot(played(slot('s-16', at(1)), slot('s-17', null)), NOW)).toBeUndefined();
   });
 });

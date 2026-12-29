@@ -1,8 +1,8 @@
-import { CircleCheck, CircleDashed, EyeOff } from 'lucide-react';
+import { CircleCheck, CircleDashed } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ContestEntryStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { DetailsPeek, formatDateTimeDisplay, Icon, PeekCard, useDisplayPreferences, type PeekFact } from '@/features/shared/ui';
+import { DetailsPeek, formatDateTimeDisplay, PeekCard, useDisplayPreferences, type PeekFact } from '@/features/shared/ui';
 
 
 const STATUS_ICONS: Record<ContestEntryStatus, ReactNode> = {
@@ -18,7 +18,7 @@ const STATUS_TEST_ID = 'contest-entry-status';
  * An entry page's status, kept beside the entry's name so the page can open on its picks: the
  * Details pattern (`rules/ux-rules.md` §15 *Showing More*) with the entry's status glyph in place
  * of the (i). Its peek card leads with the status and the contest's phase, then any facts the
- * page adds and the entry's dates. `status` is null while another team's entry is hidden.
+ * page adds and the entry's dates.
  */
 export function EntryStatusPeek({
   entry,
@@ -32,10 +32,10 @@ export function EntryStatusPeek({
   facts?: EntryStatusFact[];
   /** The contest's phase as the page words it. */
   phaseLabel: string;
-  status: ContestEntryStatus | null;
+  status: ContestEntryStatus;
 }) {
   const displayPreferences = useDisplayPreferences();
-  const statusLabel = status ? enumLabel('ContestEntryStatus', status) : displayString('page.contests.statusHidden');
+  const statusLabel = enumLabel('ContestEntryStatus', status);
   // The card leads with the status and the contest's phase; the entry's name is right above it.
   // Short labels keep each date on one line on a phone.
   const lines: EntryStatusFact[] = [
@@ -47,7 +47,7 @@ export function EntryStatusPeek({
 
   return (
     <DetailsPeek
-      icon={status ? STATUS_ICONS[status] : <Icon icon={EyeOff} size={24} tone="muted" />}
+      icon={STATUS_ICONS[status]}
       label={displayString('page.contests.statusPeekLabel', { status: statusLabel })}
       testId={STATUS_TEST_ID}
     >

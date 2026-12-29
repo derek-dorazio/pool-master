@@ -101,7 +101,7 @@ function EventCell({ row }: { row: ContestRow }) {
 }
 
 /** How many entries a contest has: a finished one's are the ones it ranked. */
-function EntriesCell({ row, teamCount }: { row: ContestRow; teamCount: number }) {
+function EntriesCell({ row }: { row: ContestRow }) {
   const { locale } = useDisplayPreferences();
   if (row.view === 'active' && row.contest.status === ContestStatus.DRAFT) {
     return <span className="text-muted-foreground">{displayString('page.contests.contestsNotOpen')}</span>;
@@ -109,7 +109,6 @@ function EntriesCell({ row, teamCount }: { row: ContestRow; teamCount: number })
   return (
     <span className="tabular-nums">
       {formatNumber(row.view === 'history' ? row.contest.rankedEntryCount : row.contest.entryCount ?? 0, locale)}
-      {row.view === 'active' && row.contest.status === ContestStatus.OPEN ? <span className="text-muted-foreground">{displayString('page.contests.contestsOfMembers', { total: formatNumber(teamCount, locale) })}</span> : null}
     </span>
   );
 }
@@ -123,7 +122,7 @@ function EntriesCell({ row, teamCount }: { row: ContestRow; teamCount: number })
 export function ManageContestsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
-  const { query: leagueQuery, league } = useLeagueContext(leagueCode);
+  const { league } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const contestsQuery = useLeagueContestsQuery(leagueId);
   const yearsQuery = useContestFinishedYearsQuery(leagueId);
@@ -144,8 +143,6 @@ export function ManageContestsPage() {
       : historyContests.map((contest) => ({ view: 'history', contest })),
     [activeContests, filter, historyContests],
   );
-
-  const teamCount = leagueQuery.data?.activeTeamCount ?? 0;
 
   const columns = useMemo<ColumnDef<ContestRow, string>[]>(
     () => [
@@ -185,10 +182,10 @@ export function ManageContestsPage() {
         header: displayString('page.contests.contestsEntries'),
         enableSorting: false,
         enableGlobalFilter: false,
-        cell: ({ row }) => <EntriesCell row={row.original} teamCount={teamCount} />,
+        cell: ({ row }) => <EntriesCell row={row.original} />,
       },
     ],
-    [teamCount],
+    [],
   );
 
   if (!league) {

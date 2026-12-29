@@ -1,18 +1,21 @@
-import { DisplayPreferencesContext } from '@/features/shared/ui';
+import { DisplayPreferencesContext, Toaster } from '@/features/shared/ui';
 import { withCoverage } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LineupValue } from '@poolmaster/contract';
+import type { ContestDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
+import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
 import { NFL_TEAMS, eventFieldTeamsFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
 
 const {
   enterContestMock,
+  sendContestEntryReminderMock,
+  listLeaguePlansMock,
   getContestMock,
   getEventMock,
   getEventBracketMock,
@@ -41,6 +44,8 @@ const {
 
   return {
     enterContestMock: vi.fn(),
+    sendContestEntryReminderMock: vi.fn(),
+    listLeaguePlansMock: vi.fn(),
     getContestMock: vi.fn(),
     getEventMock: vi.fn(),
     getEventBracketMock: vi.fn(),
@@ -60,6 +65,8 @@ const {
 
 bindApiMocks({
   enterContest: enterContestMock,
+  sendContestEntryReminder: sendContestEntryReminderMock,
+  listLeaguePlans: listLeaguePlansMock,
   getContest: getContestMock,
   getContestEntry: getContestEntryMock,
   getEvent: getEventMock,
@@ -147,6 +154,7 @@ function renderContestBoard(search = '') {
           />
           <Route element={<div data-testid="league-page" />} path="/league/:leagueCode" />
         </Routes>
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>
     </DisplayPreferencesContext.Provider>,
@@ -211,8 +219,10 @@ function primeMocks(opts?: {
   /** The league plan's entries per contest; the contest's own cap unless given. */
   planEntriesPerContest?: number;
   contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SQUARES' | 'SURVIVOR';
-  allEntryCount?: number;
-  /** The API's isFull answer; worked out from the counts as the API would when not given. */
+  /** The entry list's two numbers; one team entered per listed team, of 30, unless given. */
+  enteredTeamCount?: number;
+  leagueTeamCount?: number;
+  /** The API's isFull answer: every team's drafts count, so the listed rows do not decide it; room unless given. */
   isFull?: boolean;
   /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
   canEnter?: boolean;
@@ -220,6 +230,8 @@ function primeMocks(opts?: {
   canWithdraw?: boolean;
   /** Whether the API says the viewer manages the contest; as their league role says unless given. */
   canManage?: boolean;
+  /** The API's offer of the entry reminder to a commissioner; none, as for a member, unless given. */
+  entryReminder?: ContestDto['entryReminder'];
 }) {
   const contestStatus = opts?.contestStatus ?? 'OPEN';
     const entries = opts?.entries ?? [];
@@ -235,20 +247,19 @@ function primeMocks(opts?: {
         contestFormat: opts?.contestType === 'PICK_EM' || opts?.contestType === 'BRACKET' || opts?.contestType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
         contestType: opts?.contestType ?? 'TIERED',
         membersPick: opts?.contestType !== 'RANDOM_DRAW',
+        picksPlayers: false,
         leagueId: 'league-1',
         sport: 'GOLF',
         sportUrlSegment: 'golf',
-        entryCount: entries.length,
-        // Every team's entries, drafts included, as the cap counts them.
-        allEntryCount: opts?.allEntryCount ?? entries.length,
         entriesPerContest: opts?.entriesPerContest ?? null,
         // The API's answer (#3133): the cap reached by every team's entries, drafts included.
-        isFull: opts?.isFull ?? (opts?.entriesPerContest !== undefined && (opts.allEntryCount ?? entries.length) >= opts.entriesPerContest),
-        canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
+        isFull: opts?.isFull ?? false,
+        canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && opts?.isFull !== true),
         canWithdraw: opts?.canWithdraw ?? (contestStatus === 'OPEN' && myEntries.length > 0),
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
         entriesOpen: contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime(),
         canManage: opts?.canManage ?? opts?.role === 'COMMISSIONER',
+        entryReminder: opts?.entryReminder ?? null,
         sportEvents: [{
           sportEventId: 'event-1',
           // The slot whose tier set the contest picks from on the event (#2044).
@@ -277,7 +288,11 @@ function primeMocks(opts?: {
 
   // The list answers names alone (#4084); one entry whole is its own read, by id.
   listContestEntriesMock.mockResolvedValue({
-    data: { entries: entries.map(({ id, name, squad }) => ({ id, name, squad })) },
+    data: {
+      entries: entries.map(({ id, name, squad }) => ({ id, name, squad })),
+      enteredTeamCount: opts?.enteredTeamCount ?? new Set(entries.map((entry) => entry.squad.id)).size,
+      leagueTeamCount: opts?.leagueTeamCount ?? 30,
+    },
   });
   entriesReadWhole.length = 0;
   getContestEntryMock.mockImplementation(({ path }: { path: { entryId: string } }) => {
@@ -992,7 +1007,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   // #947 — the league's plan caps how many entries a contest takes, every squad's drafts included.
   describe('a contest at its entry limit', () => {
     it('offers no new entry to a team at its own entry limit, though the contest has room, as the API says it cannot enter', async () => {
-      primeMocks({ entries: [MINE], allEntryCount: 1, entriesPerContest: 50, canEnter: false });
+      primeMocks({ entries: [MINE], entriesPerContest: 50, canEnter: false });
 
       renderContestBoard();
 
@@ -1002,8 +1017,8 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
     });
 
-    it('counts every entry, drafts the list leaves out included, against the limit, and offers a new entry while there is room', async () => {
-      primeMocks({ entries: [THEIRS], allEntryCount: 1, entriesPerContest: 2 });
+    it('counts the entries it lists against the limit, and offers a new entry while there is room', async () => {
+      primeMocks({ entries: [THEIRS], entriesPerContest: 2 });
 
       renderContestBoard();
 
@@ -1014,50 +1029,147 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     it('tells a member the contest is full in place of the button, with no way to expand it', async () => {
       // One entry is listed; the other team's draft fills the contest without being shown.
-      primeMocks({ entries: [THEIRS], allEntryCount: 2, entriesPerContest: 2 });
+      primeMocks({ entries: [THEIRS], entriesPerContest: 2, isFull: true });
 
       renderContestBoard();
 
-      expect(await screen.findByTestId('contest-board-full')).toHaveTextContent(/^This contest is full · 2 of 2$/);
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent('2 of 2 entered');
+      expect(await screen.findByTestId('contest-board-full')).toHaveTextContent(/^This contest is full · it takes 2 entries$/);
+      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 2 entered$/);
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full-expand-link')).not.toBeInTheDocument();
     });
 
-    it('says the contest is full on the API\'s isFull alone, though its counts still show room', async () => {
-      primeMocks({ entries: [THEIRS], allEntryCount: 1, entriesPerContest: 2, isFull: true, canEnter: false });
-
-      renderContestBoard();
-
-      expect(await screen.findByTestId('contest-board-full')).toHaveTextContent(/^This contest is full · 1 of 2$/);
-      expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
-    });
-
     it('links a commissioner to expanding the full contest on its Commissioner tools page', async () => {
-      primeMocks({ entries: [THEIRS], allEntryCount: 2, entriesPerContest: 2, role: 'COMMISSIONER' });
+      primeMocks({ entries: [THEIRS], entriesPerContest: 2, isFull: true, role: 'COMMISSIONER' });
 
       renderContestBoard();
 
-      await waitFor(() => expect(screen.getByTestId('contest-board-full')).toHaveTextContent('This contest is full · 2 of 2 Expand contest'));
+      await waitFor(() => expect(screen.getByTestId('contest-board-full')).toHaveTextContent('This contest is full · it takes 2 entries Expand contest'));
       expect(screen.getByTestId('contest-board-full-expand-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
     });
 
     it('counts against the contest\'s own cap once it was expanded past its plan\'s', async () => {
-      primeMocks({ entries: [THEIRS], allEntryCount: 2, entriesPerContest: 50, planEntriesPerContest: 2 });
+      primeMocks({ entries: [THEIRS], entriesPerContest: 50, planEntriesPerContest: 2 });
 
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent('2 of 50 entered');
+      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 50 entered$/);
     });
 
     it('shows no limit on an unlimited plan', async () => {
-      primeMocks({ entries: [THEIRS], allEntryCount: 2 });
+      primeMocks({ entries: [THEIRS] });
 
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^2 entered$/);
+      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 entered$/);
+    });
+  });
+
+  // How many of the league's teams are in: both numbers are the entry list's own answer.
+  describe('how many members have entered', () => {
+    it('says above the list how many of the league\'s members have entered, as the entry list answers it and not by counting rows', async () => {
+      primeMocks({ entries: [MINE, THEIRS], enteredTeamCount: 8, leagueTeamCount: 30 });
+
+      renderContestBoard();
+
+      const line = await screen.findByTestId('contest-board-members-entered');
+      expect(line).toHaveTextContent(/^8 of 30 members have entered$/);
+      expect(line.compareDocumentPosition(screen.getByTestId('contest-board-entries')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('says it above a squares board too, which lists no entries of its own', async () => {
+      primeMocks({ contestType: 'SQUARES', entries: [MINE], enteredTeamCount: 1, leagueTeamCount: 4 });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('contest-board-members-entered')).toHaveTextContent(/^1 of 4 members have entered$/);
+    });
+
+    it('leaves it out once the contest takes no more entries', async () => {
+      primeMocks({ entries: [MINE], eventStartDate: '2020-04-09T12:40:00.000Z' });
+
+      renderContestBoard();
+
+      expect(await screen.findByTestId('contest-board-total-count')).toHaveTextContent(/^1 entered$/);
+      expect(screen.queryByTestId('contest-board-members-entered')).not.toBeInTheDocument();
+    });
+
+    it('gives neither number while the entry list cannot be read, rather than a zero', async () => {
+      primeMocks({ entries: [MINE] });
+      listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
+
+      renderContestBoard();
+
+      expect(await screen.findByText("We couldn't load the current contest entries.")).toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-members-entered')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-total-count')).not.toBeInTheDocument();
+    });
+  });
+
+  // A commissioner's reminder to the teams not entered (4109), offered by the contest read alone.
+  describe('Send reminder', () => {
+    const allowed = { block: null, availableAgainAt: null };
+
+    it('asks first, sends one reminder on confirm, says how many people it went to, and reads the contest again', async () => {
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: allowed });
+      sendContestEntryReminderMock.mockResolvedValue({ data: { id: 'send-1', consequence: { peopleCount: 22 } } });
+      renderContestBoard();
+
+      fireEvent.click(await screen.findByTestId('contest-board-send-reminder'));
+      expect(await screen.findByTestId('contest-board-send-reminder-dialog')).toHaveTextContent('email everyone whose team hasn’t entered yet, once');
+      expect(sendContestEntryReminderMock).not.toHaveBeenCalled();
+      const readsBefore = getContestMock.mock.calls.length;
+      fireEvent.click(screen.getByTestId('contest-board-send-reminder-confirm'));
+
+      expect(await screen.findByText('Reminder on its way to 22 people.')).toBeInTheDocument();
+      expect(sendContestEntryReminderMock).toHaveBeenCalledTimes(1);
+      expect(sendContestEntryReminderMock.mock.calls[0]?.[0]).toMatchObject({ path: { id: 'league-1', contestId: 'contest-1' } });
+      await waitFor(() => expect(getContestMock.mock.calls.length).toBeGreaterThan(readsBefore));
+      expect(screen.queryByTestId('contest-board-send-reminder-dialog')).not.toBeInTheDocument();
+    });
+
+    it('keeps the dialog open with why when the API refuses, such as when nobody is left to remind', async () => {
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: allowed });
+      sendContestEntryReminderMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT', message: 'Nobody is left to remind' } }, status: 409 });
+      renderContestBoard();
+
+      fireEvent.click(await screen.findByTestId('contest-board-send-reminder'));
+      fireEvent.click(await screen.findByTestId('contest-board-send-reminder-confirm'));
+
+      expect(await screen.findByText('There’s nobody left to remind, so nothing was sent.')).toBeInTheDocument();
+      expect(screen.getByTestId('contest-board-send-reminder-dialog')).toBeInTheDocument();
+    });
+
+    it('is disabled just after one was sent, with when the next may go as the API says it', async () => {
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: '2099-04-02T16:00:00.000Z' } });
+      renderContestBoard();
+
+      expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
+      expect(screen.getByTestId('contest-board-send-reminder-again')).toHaveTextContent(/^Reminder sent\. You can send another from Apr 2, 2099/);
+    });
+
+    it('is disabled on a plan without entry reminders, with the plan note beside it', async () => {
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'NOT_IN_PLAN', availableAgainAt: null } });
+      listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements({ plan: 'FREE', features: [] }), buildPlanEntitlements({ plan: 'PRO', features: ['EMAIL_CONTEST_ENTRY_REMINDER'] })]) });
+      renderContestBoard();
+
+      expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
+      await waitFor(() => expect(screen.getByTestId('contest-board-send-reminder-plan')).toHaveTextContent(/^Included with Pro\..*See plans/));
+    });
+
+    it('is not shown to a member, nor for a contest that takes no entries', async () => {
+      primeMocks({ entries: [THEIRS] });
+      const { unmount } = renderContestBoard();
+      expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
+      unmount();
+
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'ENTRIES_CLOSED', availableAgainAt: null } });
+      renderContestBoard();
+      expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
     });
   });
 

@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { ContestEntryStandingDto } from '@/lib/api';
+import type { ContestEntryStandingDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
@@ -18,6 +18,11 @@ export function settledNote(): string {
 /** A board row: one entry, placed, and the squad it belongs to where the board names one. */
 export type BoardRow = Pick<ContestEntryStandingDto, 'displayPosition' | 'entryId' | 'entryName'>
   & Partial<Pick<ContestEntryStandingDto, 'position' | 'squadId' | 'squadName'>>;
+
+/** A summary row (#4097) as the shared columns and pieces read it. */
+export function toBoardRow({ displayPosition, id, name, position, squad, standing, totalText }: ContestEntryStandingSummaryDto) {
+  return { displayPosition, entryId: id, entryName: name, position, squadId: squad.id, squadName: squad.name, standing, totalText };
+}
 
 /** Place, as the server shows it ("T2" when shared), a dash until the entry is placed. */
 export function placeColumn<Row extends BoardRow>(testIdPrefix: string): ColumnDef<Row> {
@@ -123,9 +128,9 @@ export function entryColumn<Row extends BoardRow>(
 }
 
 /** The figure a board ranks by, in the scoreboard's total style. */
-export function totalColumn<Row extends BoardRow>(
+export function totalColumn<Row extends BoardRow, Total extends number | string = number>(
   testIdPrefix: string,
-  { format = String, header, id, value }: { format?: (value: number) => string; header: string; id: string; value: (row: Row) => number },
+  { format = String, header, id, value }: { format?: (value: Total) => string; header: string; id: string; value: (row: Row) => Total },
 ): ColumnDef<Row> {
   return {
     id,

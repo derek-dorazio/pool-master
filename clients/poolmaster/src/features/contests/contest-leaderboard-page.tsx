@@ -8,10 +8,8 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  DetailsPeek,
   ExpandableRow,
   Input,
-  PeekCard,
   LoadingState,
   PendingPage,
   Switch,
@@ -24,10 +22,8 @@ import {
 import {
   buildLeaderboardView,
   type LeaderboardEntryRow,
-  type LeaderboardPickRow,
-  type LeaderboardView,
 } from './contest-leaderboard';
-import { ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/contract';
+import { ContestType, SportEventStatus } from '@poolmaster/contract';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
@@ -36,6 +32,9 @@ import { leaderboardReads, useContestLeaderboardQuery } from './use-contest-lead
 import { useContestLeague } from './use-contest-league';
 import { useLiveContestQuery } from './use-contest-query';
 import { isMySquadsEntry } from './leaderboard-columns';
+import { contestRosterParticipantNoun } from './contest-sport';
+import { LineupColumnHeads, LineupColumns, LineupPickRow } from './lineup-table';
+import type { LeaderboardDetailColumn } from './scoring-family-ui/types';
 import { LeaderboardFrame, LeaderboardSection } from './leaderboard-kit';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
@@ -46,7 +45,6 @@ import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
 import { ContestEventSwitcher } from './contest-event-switcher';
-import { upperFirst } from '@/lib/upper-first';
 import { useEventRoundNames } from './use-bracket-round-label';
 
 /**
@@ -67,111 +65,19 @@ import { useEventRoundNames } from './use-bracket-round-label';
  * (`SquaresLeaderboard`, #711): an entry there is its picks of games or its boxes, not a lineup.
  */
 
-/** An unscored cell. A participant with nothing posted is not a zero. */
+/** An unscored total or place. */
 const NO_SCORE = '—';
 
 /**
- * Position, name and total take fixed tracks (the name takes the slack); the family's columns
- * follow. Every track keeps a real minimum, the name's too: where the row is narrower than the
- * minimums (a phone, a bracket of six rounds), the board scrolls sideways instead of
- * squeezing the name to nothing.
+ * An entry's bar: pinned to the left, as wide as the visible board while the columns under it
+ * scroll (`LineupColumns`). An entry's tile has a 1px border on each side.
  */
-function leaderboardGridColumns(view: LeaderboardView) {
-  return [
-    // Pos's minimum is the board's --pos-width, which the pinned name column also reads.
-    'minmax(var(--pos-width),0.3fr)',
-    'minmax(6rem,1.5fr)',
-    'minmax(48px,0.4fr)',
-    ...view.detailColumns.map((column) => column.width),
-  ].join(' ');
-}
-
-/*
- * On a phone the board scrolls sideways (#1627), so a few parts stay put while the columns move.
- * The board is a size container, so `100cqw` is its visible width; an entry's tile has a 1px
- * border on each side.
- */
-/** An entry's bar and a pick's breakdown: pinned to the left, as wide as the visible board. */
 const VISIBLE_WIDTH = 'sticky left-0 w-[calc(100cqw-2px)]';
-/** The Pos column: pinned to the left, its background reaching back over the row's padding. */
-const PINNED_POSITION = 'sticky left-0 z-[1] -ml-4 pl-4';
-/** The name column: pinned just right of Pos (the row's 16px padding, Pos's width, an 8px gap). */
-const PINNED_NAME = 'sticky left-[calc(var(--pos-width)+24px)] z-[1] -mr-2 pr-2';
-/** Pos's width while the board scrolls, set once on the board for its grid and the pinned name. */
-const POS_WIDTH = '[--pos-width:36px]';
-/** A pinned cell is opaque so the columns slide under it, and takes the row's hover tint on top. */
-const PINNED_CELL_SURFACE =
-  'bg-background group-hover/pick:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]';
-
-/**
- * One participant under an entry. Where the family has a stat line (a team's latest result), the
- * entry's Stats switch adds it under the name (#1747), and a cell with a peek opens it in a
- * popover.
- */
-function PickRow({
-  entryId,
-  gridTemplateColumns,
-  pick,
-  showStats,
-}: {
-  entryId: string;
-  gridTemplateColumns: string;
-  pick: LeaderboardPickRow;
-  showStats: boolean;
-}) {
-  // #1740 — a pick outside the best N: listed, struck through and in italics, out of the total.
-  const isDroppedClass = pick.isDropped ? 'italic text-muted-foreground line-through' : 'text-foreground';
-  const testId = `contest-leaderboard-pick-${entryId}-${pick.pickId}`;
-  return (
-    <div className="group/pick px-4 py-2 transition hover:bg-row-hover" data-testid={testId}>
-      <div className="grid items-start gap-2 text-sm" style={{ gridTemplateColumns }}>
-        <span className={cn(PINNED_POSITION, PINNED_CELL_SURFACE, 'text-muted-foreground')} data-testid={`${testId}-position`}>{pick.position ?? NO_SCORE}</span>
-        {/* The worst M - N picks: visibly present, visibly excluded from the total. */}
-        <span className={cn(PINNED_NAME, PINNED_CELL_SURFACE, 'min-w-0', isDroppedClass)} data-dropped={pick.isDropped || undefined} data-testid={`${testId}-name`}>
-          <span className="block truncate">{pick.participantName}</span>
-          {showStats && pick.statLine ? (
-            // Inside the name's cell, a dropped pick's line is struck through and italic with it.
-            <Text as="span" className="block" data-testid={`${testId}-stats`} size="xs" tone="muted" variant="meta">
-              {pick.statLine}
-            </Text>
-          ) : null}
-        </span>
-        <span className={cn('text-right font-medium', isDroppedClass)}>
-          {pick.total ?? NO_SCORE}
-        </span>
-        {pick.detailCells.map((cell) => (
-          // #478 — a cell the participant did not play counts at a fixed value; set apart
-          // so the total is explainable, and named for a screen reader.
-          <span
-            aria-label={cell.unplayed?.ariaLabel}
-            className={cn('text-right text-muted-foreground', cell.unplayed && 'italic')}
-            data-testid={cell.testId}
-            data-unplayed={cell.unplayed ? true : undefined}
-            key={cell.key}
-          >
-            {cell.peek ? (
-              <DetailsPeek
-                icon={cell.text ?? NO_SCORE}
-                label={displayString('page.contests.boardPeekStats', { name: cell.peek.title })}
-                testId={`${cell.testId}-peek`}
-                trigger="text"
-              >
-                <PeekCard facts={cell.peek.facts} title={cell.peek.title} />
-              </DetailsPeek>
-            ) : cell.chip && cell.text ? (
-              <Chip className="whitespace-nowrap px-2 py-0.5" tone={cell.chip}>{cell.text}</Chip>
-            ) : (cell.text ?? NO_SCORE)}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function EntryBlock({
   entry,
   boardEvents,
-  gridTemplateColumns,
+  columns,
   isCollapsed,
   isMine,
   league,
@@ -184,7 +90,7 @@ function EntryBlock({
   league: { code: string; id: string };
   /** The board's events by id when the contest covers several, for the per-event line; else null. */
   boardEvents: ReadonlyMap<string, ContestLeaderboardEventDto> | null;
-  gridTemplateColumns: string;
+  columns: readonly LeaderboardDetailColumn[];
   isCollapsed: boolean;
   isMine: boolean;
   /** Flips the entry's Stats switch; absent on a board whose picks have no stat lines. */
@@ -200,7 +106,7 @@ function EntryBlock({
   ) : (
     <div className="divide-y divide-border">
       {entry.picks.map((pick) => (
-        <PickRow entryId={entry.entryId} gridTemplateColumns={gridTemplateColumns} key={pick.pickId} pick={pick} showStats={showStats} />
+        <LineupPickRow columns={columns} entryId={entry.entryId} key={pick.pickId} pick={pick} showStats={showStats} />
       ))}
     </div>
   );
@@ -399,8 +305,7 @@ export function ContestLeaderboardPage() {
   const shownEntries = shownQuery.data.sportEventId === leaderboardQuery.data.sportEventId
     ? buildLeaderboardView(shownQuery.data, viewOptions, { roundName }).entries
     : [];
-  const participantNoun = sportVocabulary(leaderboardQuery.data).participant;
-  const gridTemplateColumns = leaderboardGridColumns(view);
+  const participantNoun = contestRosterParticipantNoun(contest);
   const hasStatLines = view.entries.some((entry) => entry.picks.some((pick) => pick.statLine));
   // The events come from the board, the page's one repeating read, so a live page sees the next
   // one revealed, won or cancelled (#4095).
@@ -499,66 +404,44 @@ export function ContestLeaderboardPage() {
             </div>
           </div>
         ) : null}
-        {/*
-          The column heads and the entries scroll sideways together, inside the board, when the
-          columns' minimum widths are wider than the screen; the page itself never widens.
-        */}
-        <div className={cn('overflow-x-auto [container-type:inline-size]', POS_WIDTH)} data-testid="contest-leaderboard-board">
-          <div className="min-w-min" data-testid="contest-leaderboard-board-content">
-            <div
-              className="grid gap-2 rounded-lg bg-surface-inverse px-4 py-2 text-xs font-medium uppercase text-primary"
-              data-testid="contest-leaderboard-column-headers"
-              style={{ gridTemplateColumns }}
-            >
-              <span className={cn(PINNED_POSITION, 'rounded-l-lg bg-surface-inverse')}>{displayString('page.contests.boardPos')}</span>
-              <span className={cn(PINNED_NAME, 'bg-surface-inverse')}>{upperFirst(participantNoun.one)}</span>
-              <span className="text-right">{displayString('page.contests.boardTot')}</span>
-              {view.detailColumns.map((column) => (
-                <span className="flex flex-col items-end gap-1 text-right" data-testid={column.testId} key={column.key}>
-                  {column.label}
-                  {column.isLive ? (
-                    <Chip className="px-1.5 py-0" data-testid={`${column.testId ?? column.key}-live`} tone="live">{displayString('page.contests.boardLive')}</Chip>
-                  ) : null}
-                </span>
-              ))}
-            </div>
+        <LineupColumns contentTestId="contest-leaderboard-board-content" testId="contest-leaderboard-board">
+          <LineupColumnHeads columns={view.detailColumns} participant={participantNoun.one} />
 
-            <div className="space-y-3" data-testid="contest-leaderboard-entries">
-              {view.entries.length === 0 ? (
-                <EmptyState body={displayString('page.contests.boardNoEntries')} />
-              ) : matchingEntries.length === 0 ? (
-                <EmptyState body={displayString('page.contests.boardNoMatch')} testId="contest-leaderboard-no-match" />
-              ) : (
-                matchingEntries.map((entry) => (
-                  <EntryBlock
-                    entry={entry}
-                    boardEvents={boardEvents}
-                    gridTemplateColumns={gridTemplateColumns}
-                    isCollapsed={!openRows.isOpen(entry.entryId)}
-                    isMine={isMySquadsEntry(mySquadId)(entry)}
-                    key={entry.entryId}
-                    league={{ code: leagueCode, id: contest.leagueId }}
-                    onStatsChange={hasStatLines ? (on) => {
-                      // Turning stats on for a closed entry opens it, so the stats show.
-                      statsRows.setAll([entry.entryId], on);
-                      if (on) {
-                        openRows.open(entry.entryId);
-                      }
-                    } : null}
-                    onToggle={() => {
-                      // Closing the linked entry drops it from the address, so a reload doesn't open it again.
-                      if (entry.entryId === linkedEntry.entryId && openRows.isOpen(entry.entryId)) {
-                        linkedEntry.clear();
-                      }
-                      openRows.toggle(entry.entryId);
-                    }}
-                    showStats={statsRows.isOpen(entry.entryId)}
-                  />
-                ))
-              )}
-            </div>
+          <div className="space-y-3" data-testid="contest-leaderboard-entries">
+            {view.entries.length === 0 ? (
+              <EmptyState body={displayString('page.contests.boardNoEntries')} />
+            ) : matchingEntries.length === 0 ? (
+              <EmptyState body={displayString('page.contests.boardNoMatch')} testId="contest-leaderboard-no-match" />
+            ) : (
+              matchingEntries.map((entry) => (
+                <EntryBlock
+                  entry={entry}
+                  boardEvents={boardEvents}
+                  columns={view.detailColumns}
+                  isCollapsed={!openRows.isOpen(entry.entryId)}
+                  isMine={isMySquadsEntry(mySquadId)(entry)}
+                  key={entry.entryId}
+                  league={{ code: leagueCode, id: contest.leagueId }}
+                  onStatsChange={hasStatLines ? (on) => {
+                    // Turning stats on for a closed entry opens it, so the stats show.
+                    statsRows.setAll([entry.entryId], on);
+                    if (on) {
+                      openRows.open(entry.entryId);
+                    }
+                  } : null}
+                  onToggle={() => {
+                    // Closing the linked entry drops it from the address, so a reload doesn't open it again.
+                    if (entry.entryId === linkedEntry.entryId && openRows.isOpen(entry.entryId)) {
+                      linkedEntry.clear();
+                    }
+                    openRows.toggle(entry.entryId);
+                  }}
+                  showStats={statsRows.isOpen(entry.entryId)}
+                />
+              ))
+            )}
           </div>
-        </div>
+        </LineupColumns>
         {view.footnote ? (
           <p className="text-xs text-muted-foreground" data-testid={view.footnote.testId}>
             {view.footnote.text}

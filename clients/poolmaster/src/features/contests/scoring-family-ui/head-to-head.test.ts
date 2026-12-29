@@ -8,7 +8,7 @@ import type {
   SportEventParticipantDto,
 } from '@/lib/api';
 import { getLeaderboardUi } from './registry';
-import { formatKnockoutStatus, headToHeadUi } from './head-to-head';
+import { headToHeadUi } from './head-to-head';
 import type { LeaderboardContext } from './types';
 
 const basketball = sportPlay(Sport.BASKETBALL);
@@ -235,35 +235,41 @@ describe('head-to-head leaderboard', () => {
   });
 });
 
-describe('formatKnockoutStatus', () => {
+/** The status cell of a pick's row on the board. */
+function statusOf(scored: ScoredContestEntryPickDto, participant: SportEventParticipantDto, boardContext?: LeaderboardContext) {
+  const { detailCells } = headToHeadUi.leaderboard(bracketLeaderboard([scored]), Sport.BASKETBALL, boardContext).pickDetail('entry-1', scored, participant);
+  return detailCells.find((cell) => cell.key === 'status');
+}
+
+describe('the status cell', () => {
   it('names the round a team went out in, in full, on a grey chip', () => {
     const out = pick(knockout({ points: 1, pointsText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, games: vermontGames }));
-    expect(formatKnockoutStatus(out, team(), Sport.BASKETBALL, context())).toEqual({ text: 'Out · Round of 32', chip: 'neutral' });
+    expect(statusOf(out, team(), context())).toMatchObject({ text: 'Out · Round of 32', chip: 'neutral' });
   });
 
   it('names the round the API says the team went out in, Sweet 16 and Elite Eight alike', () => {
     for (const [roundNumber, name] of [[3, 'Sweet 16'], [4, 'Elite Eight']] as const) {
       const out = pick(knockout({ points: 3, pointsText: '3', wins: 2, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: roundNumber }));
-      expect(formatKnockoutStatus(out, team(), Sport.BASKETBALL, context()).text).toBe(`Out · ${name}`);
+      expect(statusOf(out, team(), context())?.text).toBe(`Out · ${name}`);
     }
   });
 
   it('says Out alone for a team out without a lost game, as one a group stage left out', () => {
     const leftOut = pick(knockout({ points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false }));
-    expect(formatKnockoutStatus(leftOut, team(), Sport.BASKETBALL, context())).toEqual({ text: 'Out', chip: 'neutral' });
+    expect(statusOf(leftOut, team(), context())).toMatchObject({ text: 'Out', chip: 'neutral' });
   });
 
   it('says Out alone for a team that lost where the board names no rounds', () => {
-    expect(formatKnockoutStatus(pick(knockout({ points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false })), team(), Sport.BASKETBALL)).toEqual({ text: 'Out', chip: 'neutral' });
+    expect(statusOf(pick(knockout({ points: 0, pointsText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false })), team())).toMatchObject({ text: 'Out', chip: 'neutral' });
   });
 
   it('shows the team that won the final as Champion', () => {
     const champion = team({ standing: { id: 'standing-1', position: 1, displayPosition: '1', status: 'COMPLETE', asOf: null, currentRound: 2, golf: null } });
-    expect(formatKnockoutStatus(plainWin, champion, Sport.BASKETBALL)).toEqual({ text: 'Champion', chip: 'success' });
+    expect(statusOf(plainWin, champion)).toMatchObject({ text: 'Champion', chip: 'success' });
   });
 
   it('shows a withdrawn team in the sport\'s word, and nothing for a team with no knockout result', () => {
-    expect(formatKnockoutStatus(plainWin, team({ status: 'WITHDRAWN' }), Sport.BASKETBALL)).toEqual({ text: 'Withdrawn', chip: 'neutral' });
-    expect(formatKnockoutStatus(pick(null), team(), Sport.BASKETBALL)).toEqual({ text: null });
+    expect(statusOf(plainWin, team({ status: 'WITHDRAWN' }))).toMatchObject({ text: 'Withdrawn', chip: 'neutral' });
+    expect(statusOf(pick(null), team())).toMatchObject({ text: null });
   });
 });

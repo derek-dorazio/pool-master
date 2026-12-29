@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingsQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingsQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestEventListResponse, toContestOfferingListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
@@ -7,11 +7,13 @@ import {
   type ContestManagementService,
 } from './service';
 import type { CreateContestMenuReader } from './create-contest-menu';
+import type { EntryReminderSends } from '../notifications/entry-reminder-sends';
 
-/** The contest setup route handlers; each calls `ContestManagementService`, and the menu `CreateContestMenuReader`. */
+/** The contest setup route handlers; each calls `ContestManagementService`, the menu `CreateContestMenuReader` and the entry reminder `EntryReminderSends`. */
 export function createContestManagementHandlers(
   contestManagementService: ContestManagementService,
   createContestMenu: CreateContestMenuReader,
+  entryReminderSends: Pick<EntryReminderSends, 'send'>,
 ) {
   return {
     getCreateContestMenu,
@@ -23,6 +25,7 @@ export function createContestManagementHandlers(
     updateContestConfiguration,
     openContest,
     setContestCoverage,
+    sendContestEntryReminder,
   };
 
   async function getCreateContestMenu(
@@ -171,5 +174,16 @@ export function createContestManagementHandlers(
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management set coverage route failed');
       throw error;
     }
+  }
+
+  async function sendContestEntryReminder(
+    request: FastifyRequest<{ Params: { id: string; contestId: string } }>,
+  ): Promise<SendContestEntryReminderResponse> {
+    const logger = createRequestContextLogger(request);
+    const { id: leagueId, contestId } = request.params;
+    logger.debug({ leagueId, contestId }, 'contest management send entry reminder route start');
+    const { id, peopleCount } = await entryReminderSends.send(leagueId, contestId, request.authUser?.userId as string);
+    logger.info({ leagueId, contestId, contestEntryReminderSendId: id, peopleCount }, 'contest management send entry reminder route completed');
+    return { id, consequence: { peopleCount } };
   }
 }

@@ -85,6 +85,7 @@ export interface ModelOwners {
   EmailSubjectContestSlotCountdown: 'email';
   EmailSubjectContestEventCountdown: 'email';
   EmailSubjectContestSlot: 'email';
+  EmailSubjectContestEntryReminderSend: 'email';
   EmailSubjectLeagueSlotSet: 'email';
   EmailSubjectLeagueDay: 'email';
   EmailSubjectLeagueMembership: 'email';
@@ -200,6 +201,7 @@ export interface ModelOwners {
   ContestEntrySeasonTeamPick: 'contests';
   ContestEntrySeasonTeamPickResult: 'contests';
   ContestDraw: 'contests';
+  ContestEntryReminderSend: 'contests';
   ContestSquaresGame: 'contests';
   ContestEntrySquare: 'contests';
   ContestSquaresDraw: 'contests';
