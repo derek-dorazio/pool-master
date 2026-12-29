@@ -22,6 +22,7 @@ import {
   SeasonSlotStatus,
   Sport,
   SportStat,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import { syncLeagueTo } from '../../support/league-sync';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
@@ -348,6 +349,28 @@ describe('the rating window\'s order (#2947)', () => {
 
     expect(history.games.map((game) => game.sportEventRoundMatchGameId)).toEqual([later.id, earlier.id]);
   });
+
+  it('orders the Games of slots that start together, or that have no start, by their kickoff and not by their slots\' ids', async () => {
+    const { ratingFacts: facts } = integrationAdapters();
+    const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 2 });
+    const prisma = getPrisma();
+    // The slot whose id sorts last holds the later Game.
+    const byId = [...fixture.weeks].sort((left, right) => (left.seasonSlotId < right.seasonSlotId ? -1 : 1)).map((week) => ({ seasonSlotId: week.seasonSlotId, game: expectDefined(week.games[0]) }));
+    const firstById = expectDefined(byId.at(0));
+    const lastById = expectDefined(byId.at(1));
+    const startsAt = new Date(Date.UTC(2026, 9, 1));
+    await prisma.sportEventRoundMatch.update({ where: { id: firstById.game.matchId }, data: { scheduledDate: new Date(Date.UTC(2026, 9, 2)) } });
+    await prisma.sportEventRoundMatch.update({ where: { id: lastById.game.matchId }, data: { scheduledDate: new Date(Date.UTC(2026, 9, 5)) } });
+    const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: fixture.league.id }, select: { currentSeasonId: true } });
+
+    for (const dates of [{ startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: startsAt, endsAtPrecision: StartPrecision.DATE_TIME }, { startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null }]) {
+      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: [firstById.seasonSlotId, lastById.seasonSlotId] } }, data: dates });
+
+      const { games } = await facts.findWindowGames(fixture.league.id, expectDefined(currentSeasonId));
+
+      expect(games.map((game) => game.sportEventRoundMatchGameId)).toEqual([lastById.game.id, firstById.game.id]);
+    }
+  });
 });
 
 describe('a field\'s stored ratings', () => {
@@ -396,7 +419,7 @@ describe('the rating store\'s empty answers', () => {
     const reads = {
       positions: await recordStatements(() => sportLeagues.findRatedPositions(fixture.league.id)),
       latest: await recordStatements(() => sportLeagueSeasons.findLatestCompletedSlotId(fixture.league.id)),
-      slots: await recordStatements(() => sportLeagueSeasons.findRatingWindowSlotIds(fixture.league.id, seasonId)),
+      slots: await recordStatements(() => sportLeagueSeasons.findRatingWindowSlots(fixture.league.id, seasonId)),
       teams: await recordStatements(() => sportLeagueSeasons.findTeamsOfSeason(seasonId)),
       stored: await recordStatements(() => playerRatings.findStoredRatings(seasonId, [position.id])),
       games: await recordStatements(() => slotPlays.findCompletedGames(newestFirst)),
@@ -406,7 +429,7 @@ describe('the rating store\'s empty answers', () => {
 
     expect(reads.positions.result).toEqual(new Map([[position.id, 10]]));
     expect(reads.latest.result).toBe(newestFirst[0]);
-    expect(reads.slots.result).toEqual(newestFirst);
+    expect(reads.slots.result.map((slot) => slot.seasonSlotId).sort()).toEqual([...newestFirst].sort());
     expect(reads.teams.result).toEqual(new Map(seasonTeams.map((team) => [team.id, team.participantId])));
     expect(reads.stored.result.map((row) => row.participantId).sort()).toEqual(fixture.players.map((player) => player.id).sort());
     expect(reads.games.result.map((game) => game.seasonSlotId).sort()).toEqual([...newestFirst].sort());

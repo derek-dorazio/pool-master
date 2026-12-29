@@ -21,7 +21,7 @@ import type {
   SeasonSlotStartWrite,
   SeasonSlotLockKind, SeasonSlotName,
   SeasonSlotInSeason,
-  OpenWeekSlot,
+  OpenWeekSlot, RatingWindowSlot,
   SyncSlotRow,
   TestSyncSlotRow,
   TimedStartSlotRow,
@@ -147,9 +147,6 @@ export interface SeasonWriterDeps {
   /** The championship year a new Season names. */
   readonly championshipYears: Pick<ChampionshipYearRepository, 'ensure'>;
 }
-
-/** Newest start first, one with none last; a tie by id, so an answer never depends on read order. */
-const NEWEST_SLOT_FIRST: Prisma.SportLeagueSeasonCompetitionSlotOrderByWithRelationInput[] = [{ startsAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }];
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: ClientFor<'sportCatalog'>, private readonly deps: SeasonWriterDeps) {}
@@ -474,20 +471,20 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findFirst({
       where: { sportLeagueId, status: SeasonSlotStatus.COMPLETED, isTestData: false },
       select: { id: true },
-      orderBy: NEWEST_SLOT_FIRST,
+      orderBy: [{ startsAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
     });
     return slot?.id ?? null;
   }
 
-  async findRatingWindowSlotIds(sportLeagueId: string, sportLeagueSeasonId: string): Promise<string[]> {
+  async findRatingWindowSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowSlot[]> {
     const seasonIds = await this.ratingWindowSeasons(sportLeagueId, sportLeagueSeasonId);
     if (seasonIds.length === 0) return [];
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: { sportLeagueId, sportLeagueSeasonId: { in: seasonIds }, status: SeasonSlotStatus.COMPLETED, isTestData: false },
-      select: { id: true },
-      orderBy: NEWEST_SLOT_FIRST,
+      select: { id: true, startsAt: true },
+      orderBy: { id: 'asc' },
     });
-    return slots.map((slot) => slot.id);
+    return slots.map(({ id, startsAt }) => ({ seasonSlotId: id, startsAt }));
   }
 
   async findOpenWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<OpenWeekSlot[]> {

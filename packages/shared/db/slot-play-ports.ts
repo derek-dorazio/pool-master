@@ -47,6 +47,12 @@ export interface PlacedSlot {
   hasPlacedGames: boolean;
 }
 
+/** The event that plays a Season slot as a root admin's start entry reads it. */
+export interface SlotStartPlay extends PlacedSlot {
+  /** Whether a sync that dates slots feeds the event from a provider that names our own keys. */
+  fedAtOurKeys: boolean;
+}
+
 /** A Game of a slot, with what its lock reads. */
 export interface EventLockGame {
   gameId: string;
@@ -138,7 +144,8 @@ export interface SlotPlayReader {
   /**
    * The event that plays a Season slot, or null while none does. Called by: a root admin's move of
    * a slot from its Season (`AdminSlotStatusService`), which an event's slot refuses, and of a slot's
-   * window (`SeasonSlotWindowService`), which moves that event's locks.
+   * window (`SeasonSlotWindowService`), which moves that event's locks, a week's poll fill
+   * (`WeekPollFillService`) and a removed start fill (`SeasonSlotStartService`).
    * Don't use for: the event's name or start (`ChampionshipEventReader`).
    */
   findEventIdOnSlot(seasonSlotId: string): Promise<string | null>;
@@ -157,8 +164,10 @@ export interface SlotPlayReader {
   /**
    * The event on each of these Season slots, with whether any Game of it is placed there, its
    * kickoff known or not: the slot's start then follows its Games. By the slot's id; a free slot is
-   * not in the answer. One read however many. Called by: `SlotStartTargetsReader`.
-   * Don't use for: whether its Games date it (`findSlotsDatedByGames`).
+   * not in the answer. One read however many. Called by: `RatingFactsReader`, for the weeks a
+   * rating window waits for.
+   * Don't use for: whether its Games date it (`findSlotsDatedByGames`), or a root admin's start
+   * entry (`findSlotStartPlays`).
    */
   findPlacedSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, PlacedSlot>>;
   /**
@@ -169,13 +178,15 @@ export interface SlotPlayReader {
    */
   findCompletedGames(seasonSlotIds: readonly string[]): Promise<CompletedSlotGame[]>;
   /**
-   * Which of these events a sync of one of these kinds feeds from a provider that names our own
-   * keys (#3290): the event, or a Game of it, has an id at the mapping such a sync reads. A test
-   * event loaded from documents is fed so, one made by hand is not. One read; none for no events.
-   * Called by: `SlotStartTargetsReader`.
-   * Don't use for: the provider's ids (`SportEventRepository.findFeedReference`).
+   * The event on each of these Season slots, with whether any Game of it is placed there and whether
+   * a sync of one of these kinds feeds it from a provider that names our own keys (#3290): the event,
+   * or a Game of it, has an id at the mapping such a sync reads. A test event loaded from documents
+   * is fed so, one made by hand is not. By the slot's id; a free slot is not in the answer. One read
+   * however many; none for no slots. Called by: `SlotStartTargetsReader`.
+   * Don't use for: the event and its Games alone (`findPlacedSlots`), or the provider's ids
+   * (`SportEventRepository.findFeedReference`).
    */
-  findFedAtOurKeys(sportEventIds: readonly string[], syncKinds: readonly ProviderSyncKind[]): Promise<ReadonlySet<string>>;
+  findSlotStartPlays(seasonSlotIds: readonly string[], syncKinds: readonly ProviderSyncKind[]): Promise<ReadonlyMap<string, SlotStartPlay>>;
   /**
    * Which of these Season slots a released event plays: its games are locked there (#2349). One
    * read; none for no slots. Called by: `SeasonSlotGamesService`.

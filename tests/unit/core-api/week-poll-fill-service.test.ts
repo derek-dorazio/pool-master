@@ -1,6 +1,5 @@
 import { jest } from '@jest/globals';
-import type { SeasonSlotStartTarget } from '../../../packages/core-api/src/modules/events/slot-start-targets-reader';
-import type { WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
+import type { SeasonSlotStartFacts, WeekPollFillEffects, WeekPollWrite } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   AdminOverrideKind,
@@ -40,15 +39,18 @@ const WHERE: AdminOverrideSeasonSlotLocation = { subject: AdminOverrideSubject.S
 /** A poll ranking `teams` by position, best first, or at the ranks given. */
 const pollOf = (ranks: readonly number[]) => ranks.map((rank, index) => ({ participantId: `team-${String(index + 1)}`, rank }));
 
-function target(overrides: Partial<SeasonSlotStartTarget> = {}): SeasonSlotStartTarget {
+/** A week as its slot's own row and the event on it answer. */
+type PollWeekSlot = SeasonSlotStartFacts & { sportEventId: string | null };
+
+function target(overrides: Partial<PollWeekSlot> = {}): PollWeekSlot {
   return {
-    seasonSlotId: SLOT_ID, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: SEASON_ID, datedByHand: false, status: SeasonSlotStatus.SCHEDULED,
-    start: { at: new Date('2025-10-04T16:00:00.000Z'), precision: StartPrecision.DATE_TIME }, end: null, sportEventId: EVENT_ID, hasPlacedGames: true, ...overrides,
+    seasonSlotId: SLOT_ID, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: SEASON_ID, isTestData: false, status: SeasonSlotStatus.SCHEDULED,
+    start: { at: new Date('2025-10-04T16:00:00.000Z'), precision: StartPrecision.DATE_TIME }, end: null, sportEventId: EVENT_ID, ...overrides,
   };
 }
 
 /** The poll entry over one week: its slot, the poll size its feed sends, the poll it holds, and the league's teams. */
-interface FillOptions { slot?: SeasonSlotStartTarget | null; pollRankCount?: number | null; stored?: WeekPollWrite['ranks'] | null; standing?: boolean; teams?: number; contests?: number; pastRemoval?: boolean }
+interface FillOptions { slot?: PollWeekSlot | null; pollRankCount?: number | null; stored?: WeekPollWrite['ranks'] | null; standing?: boolean; teams?: number; contests?: number; pastRemoval?: boolean }
 
 function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, standing = false, teams = 4, contests = 2, pastRemoval = false }: FillOptions = {}) {
   const steps: string[] = [];
@@ -71,7 +73,8 @@ function fill({ slot = target(), pollRankCount = POLL_SIZE, stored = null, stand
   const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
   const service = calledVia(new WeekPollFillService({
     years: OPEN_CHAMPIONSHIP_YEARS,
-    slotTargets: { findTarget: async () => slot },
+    seasons: { findSlotStartFacts: async () => (slot === null ? [] : [slot]) },
+    slotPlays: { findEventIdOnSlot: async () => slot?.sportEventId ?? null },
     pollSizes: seasonPollSizeOf(pollRankCount).pollSizes,
     polls: { findWeekPolls: async (ids: readonly string[]) => new Map(stored === null ? [] : ids.map((id) => [id, stored] as const)) },
     rankedContests: {

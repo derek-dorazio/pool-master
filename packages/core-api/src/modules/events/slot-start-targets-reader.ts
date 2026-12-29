@@ -30,35 +30,35 @@ export type SlotStartTargetsReads = Pick<SlotStartTargetsReader, 'findTargets' |
 
 export interface SlotStartTargetsReaderDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartFacts'>;
-  slotPlays: Pick<SlotPlayReader, 'findPlacedSlots' | 'findFedAtOurKeys'>;
+  slotPlays: Pick<SlotPlayReader, 'findSlotStartPlays'>;
 }
 
 export class SlotStartTargetsReader {
   constructor(private readonly deps: SlotStartTargetsReaderDeps) {}
 
   /**
-   * These Season slots, by id; one not found is left out. Two reads however many, and one more when
-   * an event plays a test slot among them.
+   * These Season slots, by id; one not found is left out. Two reads however many.
    * Called by: a root admin's start entry on a finding (`AdminOverrideOffers`).
    * Don't use for: one slot (`findTarget`), or the start alone (`SportLeagueSeasonRepository.findSlotStarts`).
    */
   async findTargets(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartTarget[]> {
-    const [slots, placed] = await Promise.all([this.deps.seasons.findSlotStartFacts(seasonSlotIds), this.deps.slotPlays.findPlacedSlots(seasonSlotIds)]);
-    // Only a test event may be fed by nothing (#3290): a league's own events are the feed's.
-    const fed = await this.deps.slotPlays.findFedAtOurKeys(slots.flatMap(({ isTestData, seasonSlotId }) => (isTestData ? placed.get(seasonSlotId)?.sportEventId ?? [] : [])), SLOT_START_SYNC_KINDS);
+    const [slots, plays] = await Promise.all([this.deps.seasons.findSlotStartFacts(seasonSlotIds), this.deps.slotPlays.findSlotStartPlays(seasonSlotIds, SLOT_START_SYNC_KINDS)]);
     return slots.map(({ isTestData, ...slot }) => {
-      const play = placed.get(slot.seasonSlotId);
+      const play = plays.get(slot.seasonSlotId);
       return {
         ...slot,
-        // A slot no event plays yet is fed by nothing.
-        datedByHand: isSlotDatedByHand({ isTestData }, { kindSyncProviders: play !== undefined && fed.has(play.sportEventId) ? SLOT_START_SYNC_KINDS.map((syncKind) => ({ syncKind })) : [] }),
+        // Asked only of a test slot (#3290): a league's own events are the feed's. One no event plays yet is fed by nothing.
+        datedByHand: isSlotDatedByHand({ isTestData }, { kindSyncProviders: play?.fedAtOurKeys === true ? SLOT_START_SYNC_KINDS.map((syncKind) => ({ syncKind })) : [] }),
         sportEventId: play?.sportEventId ?? null,
         hasPlacedGames: play?.hasPlacedGames ?? false,
       };
     });
   }
 
-  /** One Season slot, as `findTargets`; null for none. Called by: `SeasonSlotStartService` and `WeekPollFillService`. */
+  /**
+   * One Season slot, as `findTargets`; null for none. Called by: `SeasonSlotStartService`, for what an entry decides on.
+   * Don't use for: the slot's own row (`SportLeagueSeasonRepository.findSlotStartFacts`), or the event on it (`SlotPlayReader.findEventIdOnSlot`).
+   */
   async findTarget(seasonSlotId: string): Promise<SeasonSlotStartTarget | null> {
     return (await this.findTargets([seasonSlotId])).at(0) ?? null;
   }

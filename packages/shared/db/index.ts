@@ -212,7 +212,7 @@ export type { BracketSeatRepository, BracketSeatTeam, ConferencePlace, EventSeed
 export type { SeatPickVoidWriter } from './seat-pick-void-ports';
 export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate, SeasonSlotState } from './slot-status-ports';
 export type { PlayerPickContestReader, UnfinishedPlayerPickContestRow, UnfinishedPlayerPickContestRows } from './player-pick-contest-ports';
-export type { DatedSlot, EventLockGame, EventOnSlot, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotPlayReader, SlotPlayWriter } from './slot-play-ports';
+export type { DatedSlot, EventLockGame, EventOnSlot, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotStartPlay, SlotPlayReader, SlotPlayWriter } from './slot-play-ports';
 export type { SlotTiebreakerChoiceGame, SlotTiebreakerChoiceRow, SlotTiebreakerGameId, SlotTiebreakerRepository, SlotTiebreakerRuleGame, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite, TiebreakerGameStart } from './slot-tiebreaker-ports';
 export type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from './season-competition-status-ports';
 export type {
@@ -333,7 +333,7 @@ export type {
   SyncedSlotsWritten,
   SlotStartRead,
   SlotStartFillEffect,
-  OpenWeekSlot, SeasonSlotStartFacts,
+  OpenWeekSlot, RatingWindowSlot, SeasonSlotStartFacts,
   MappingSessionTypes,
   SeasonSlotStartWrite,
   EventSlotStartTiming,

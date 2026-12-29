@@ -4,7 +4,7 @@
  */
 
 import { PrismaStartPrecision, type Prisma } from '@prisma/client';
-import type { CompletedSlotGame, DatedSlot, EventOnSlot, EventSlotKey, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotPlayReader, SlotPlayWriter } from '@poolmaster/shared/db';
+import type { CompletedSlotGame, DatedSlot, EventOnSlot, EventSlotKey, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotStartPlay, SlotPlayReader, SlotPlayWriter } from '@poolmaster/shared/db';
 import { gameKickoffWithPrecisionOf, MatchStatus, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, SportEventStatus } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
@@ -167,14 +167,30 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
     }));
   }
 
-  async findFedAtOurKeys(sportEventIds: readonly string[], syncKinds: readonly ProviderSyncKind[]): Promise<ReadonlySet<string>> {
-    if (sportEventIds.length === 0) return new Set();
-    const named = { some: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: { in: [...syncKinds] } } }, providerLeague: { provider: { namesOurKeys: true } } } } };
-    const events = await this.prisma.sportEvent.findMany({
-      where: { id: { in: [...new Set(sportEventIds)] }, OR: [{ providerMappings: named }, { matches: { some: { games: { some: { providerMappings: named } } } } }] },
-      select: { id: true },
+  async findSlotStartPlays(seasonSlotIds: readonly string[], syncKinds: readonly ProviderSyncKind[]): Promise<ReadonlyMap<string, SlotStartPlay>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const atOurKeys = { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: { in: [...syncKinds] } } }, providerLeague: { provider: { namesOurKeys: true } } } };
+    const slots = await this.prisma.sportEventSlot.findMany({
+      relationLoadStrategy: 'join',
+      where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } },
+      select: {
+        sportEventId: true,
+        sportLeagueSeasonCompetitionSlotId: true,
+        // A Game moved to another is not placed here.
+        games: { where: { movedToGameId: null }, select: { id: true }, take: 1 },
+        sportEvent: {
+          select: {
+            providerMappings: { where: atOurKeys, select: { id: true }, take: 1 },
+            matches: { where: { games: { some: { providerMappings: { some: atOurKeys } } } }, select: { id: true }, take: 1 },
+          },
+        },
+      },
     });
-    return new Set(events.map((event) => event.id));
+    return new Map(slots.map(({ sportEventId, sportLeagueSeasonCompetitionSlotId, games, sportEvent }) => [sportLeagueSeasonCompetitionSlotId, {
+      sportEventId,
+      hasPlacedGames: games.length > 0,
+      fedAtOurKeys: sportEvent.providerMappings.length + sportEvent.matches.length > 0,
+    }] as const));
   }
 
   async findReleasedSlotIds(seasonSlotIds: readonly string[]): Promise<ReadonlySet<string>> {

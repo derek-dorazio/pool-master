@@ -724,7 +724,8 @@ export function createSportEventServices(
     }),
     weekPollFills: new WeekPollFillService({
       years: ports.championshipYears,
-      slotTargets: ports.slotStartTargets,
+      seasons: ports.sportLeagueSeasons,
+      slotPlays: ports.slotPlays,
       pollSizes: ports.leaguePollSizes,
       polls: ports.weekPolls,
       writer: ports.weekPollWriter,

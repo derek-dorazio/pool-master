@@ -19,7 +19,7 @@ function readerOver(over: { [Owner in keyof RatingFactsReaderDeps]?: Partial<Rat
     leagueSyncs: { findSyncProvidersOf: jest.fn(async () => null), ...over.leagueSyncs },
     seasons: {
       findLatestCompletedSlotId: jest.fn(async () => 'week-2'),
-      findRatingWindowSlotIds: jest.fn(async () => ['week-2', 'week-1']),
+      findRatingWindowSlots: jest.fn(async () => [{ seasonSlotId: 'week-2', startsAt: new Date('2026-12-08T00:00:00Z') }, { seasonSlotId: 'week-1', startsAt: new Date('2026-12-01T00:00:00Z') }]),
       findOpenWeekSlots: jest.fn(async () => []),
       findTeamsOfSeason: jest.fn(async () => new Map([['season-team', 'team']])),
       ...over.seasons,
@@ -95,6 +95,19 @@ describe('RatingFactsReader.findWindowGames', () => {
     expect(playerSides).toEqual(sides);
     expect(deps.slotPlays.findCompletedGames).toHaveBeenCalledWith(['week-2', 'week-1']);
     expect(deps.stats.findPlayerSides).toHaveBeenCalledWith('league', ['week-2', 'week-1']);
+  });
+
+  it('tells slots that start together, or that have no start, apart by their Games\' kickoffs, and puts a slot with no start last', async () => {
+    const game = (seasonSlotId: string, matchKickoff: string): CompletedSlotGame => ({ sportEventRoundMatchGameId: seasonSlotId, sportEventId: 'event', seasonSlotId, gameNumber: 1, matchKickoff: new Date(matchKickoff), sides: [] });
+    const together = new Date('2026-12-08T00:00:00Z');
+    const { reader } = readerOver({
+      seasons: { findRatingWindowSlots: async () => [{ seasonSlotId: 'a', startsAt: together }, { seasonSlotId: 'b', startsAt: together }, { seasonSlotId: 'c', startsAt: null }, { seasonSlotId: 'd', startsAt: null }] },
+      slotPlays: { findCompletedGames: async () => [game('a', '2026-12-09T00:00:00Z'), game('b', '2026-12-10T00:00:00Z'), game('c', '2026-12-11T00:00:00Z'), game('d', '2026-12-12T00:00:00Z')] },
+    });
+
+    const { games } = await reader.findWindowGames('league', 'season');
+
+    expect(games.map((each) => each.sportEventRoundMatchGameId)).toEqual(['b', 'a', 'd', 'c']);
   });
 });
 

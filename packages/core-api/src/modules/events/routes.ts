@@ -898,11 +898,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/start', {
     ...write,
-    queryCeiling: {
-      statements: 27,
-      why: 'One slot\'s start is entered under the Season\'s and its event\'s locks, once its championship year still takes a change (#4017), with the override, its consequence, the slot\'s own lock and the statuses that follow, and asks the slot, the event on it and what feeds a test event of their owners apart (#3994): '
-        + 'a fixed number of statements, for the one slot; this number is a test slot whose dates were loaded as documents.',
-    },
     schema: {
       tags: TAGS,
       summary: 'Enter a Season slot\'s missing start',

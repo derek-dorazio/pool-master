@@ -14,6 +14,7 @@ import {
   ProviderCode,
   SeasonSlotStatus,
   Sport,
+  SLOT_START_SYNC_KINDS,
   SportEventStatus,
   StartPrecision,
 } from '@poolmaster/shared/domain';
@@ -382,7 +383,7 @@ describe('PrismaSportLeagueSeasonRepository.writeSlotStart (#3498)', () => {
   });
 });
 
-describe('SlotStartTargetsReader.findTargets, over PrismaSportLeagueSeasonRepository.findSlotStartFacts and PrismaSlotPlayReader.findPlacedSlots (#3498)', () => {
+describe('SlotStartTargetsReader.findTargets, over PrismaSportLeagueSeasonRepository.findSlotStartFacts and PrismaSlotPlayReader.findSlotStartPlays (#3498)', () => {
   it('reads each slot\'s start, end, status and whether a Game is placed in it, leaving out a slot not found', async () => {
     const { seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();
 
@@ -393,6 +394,31 @@ describe('SlotStartTargetsReader.findTargets, over PrismaSportLeagueSeasonReposi
       start: { at: DAY, precision: StartPrecision.DATE }, end: { at: new Date(Date.UTC(2027, 3, 11)), precision: StartPrecision.DATE },
       sportEventId: null, hasPlacedGames: false,
     }]);
+  });
+
+  it('findSlotStartPlays answers each played slot\'s event with whether a sync that dates slots feeds it at our own keys, in one read however many, leaving out a free slot and reading nothing for none (#3994)', async () => {
+    const prisma = getPrisma();
+    const [loaded, byHand, free] = [await dayOnlySlot({ isTestData: true }), await dayOnlySlot({ isTestData: true }), await dayOnlySlot()];
+    const { slotPlays } = integrationAdapters(getAppPrisma());
+    await withLoadedDocuments(async (load) => {
+      const [loadedEvent, byHandEvent] = [await eventOn(loaded), await eventOn(byHand)];
+      await load(loaded.sportLeagueId, loadedEvent.id);
+
+      const { result, statements } = await recordStatements(() => slotPlays.findSlotStartPlays([loaded.seasonSlotId, byHand.seasonSlotId, free.seasonSlotId, randomUUID()], SLOT_START_SYNC_KINDS));
+      const otherKind = await slotPlays.findSlotStartPlays([loaded.seasonSlotId], []);
+      const none = await recordStatements(() => slotPlays.findSlotStartPlays([], SLOT_START_SYNC_KINDS));
+
+      expect(result).toEqual(new Map([
+        [loaded.seasonSlotId, { sportEventId: loadedEvent.id, hasPlacedGames: false, fedAtOurKeys: true }],
+        [byHand.seasonSlotId, { sportEventId: byHandEvent.id, hasPlacedGames: false, fedAtOurKeys: false }],
+      ]));
+      expect(otherKind.get(loaded.seasonSlotId)?.fedAtOurKeys).toBe(false);
+      expect([statements.length, none.statements.length]).toEqual([1, 0]);
+    });
+
+    function eventOn(slot: Awaited<ReturnType<typeof dayOnlySlot>>) {
+      return createEventOnSlots(prisma, { name: `Open ${slot.seasonSlotId}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [slot.seasonSlotId] });
+    }
   });
 });
 

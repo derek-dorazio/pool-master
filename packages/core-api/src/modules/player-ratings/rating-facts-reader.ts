@@ -90,7 +90,7 @@ export type RatingFacts = Pick<
 export interface RatingFactsReaderDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findRatingSettings' | 'findRatedPositions' | 'findMappingsSyncing'>;
   leagueSyncs: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
-  seasons: Pick<SportLeagueSeasonRepository, 'findLatestCompletedSlotId' | 'findRatingWindowSlotIds' | 'findOpenWeekSlots' | 'findTeamsOfSeason'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findLatestCompletedSlotId' | 'findRatingWindowSlots' | 'findOpenWeekSlots' | 'findTeamsOfSeason'>;
   profiles: Pick<PlatformRatingProfileRepository, 'findNumbers'>;
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findPlacedByCalendarWeek'>;
   ratings: Pick<PlayerRatingRepository, 'findStoredRatings'>;
@@ -140,11 +140,12 @@ export class RatingFactsReader {
    * which bounds the read. Four reads. Called by: `PlayerRatingService`.
    */
   async findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowHistory> {
-    const slotIds = await this.deps.seasons.findRatingWindowSlotIds(sportLeagueId, sportLeagueSeasonId);
+    const slots = await this.deps.seasons.findRatingWindowSlots(sportLeagueId, sportLeagueSeasonId);
+    const slotIds = slots.map((slot) => slot.seasonSlotId);
     const [games, playerSides] = await Promise.all([this.deps.slotPlays.findCompletedGames(slotIds), this.deps.stats.findPlayerSides(sportLeagueId, slotIds)]);
-    const placeOf = new Map(slotIds.map((id, index) => [id, index] as const));
+    const startOf = new Map(slots.map(({ seasonSlotId, startsAt }) => [seasonSlotId, startsAt] as const));
     return {
-      games: [...games].sort((left, right) => newestFirst(placeOf, left, right)).map(({ sportEventRoundMatchGameId, sportEventId, sides }) => ({
+      games: [...games].sort((left, right) => newestFirst(startOf, left, right)).map(({ sportEventRoundMatchGameId, sportEventId, sides }) => ({
         sportEventRoundMatchGameId,
         sportEventId,
         sides: sides.map(({ sportEventRoundMatchSideId, participantId }) => ({ sportEventRoundMatchSideId, teamId: participantId })),
@@ -188,13 +189,20 @@ function named<Value>(rows: ReadonlyMap<string, Value>, id: string, what: string
 
 /**
  * Newest first: by the slot's start, then the Game's kickoff (#2947), its Match's (`gameKickoffOf`),
- * and a series' later Games after its Game 1; a full tie by id, so a window never depends on read
- * order. Game 1's own column is never read: a seated bracket leaves it null and a moved kickoff
- * leaves it stale.
+ * each with an unknown one last, and a series' later Games after its Game 1; a full tie by id, so a
+ * window never depends on read order. Slots that start together are told apart by their Games'
+ * kickoffs, never by their ids. Game 1's own column is never read: a seated bracket leaves it null
+ * and a moved kickoff leaves it stale.
  */
-function newestFirst(placeOf: ReadonlyMap<string, number>, left: CompletedSlotGame, right: CompletedSlotGame): number {
-  return (placeOf.get(left.seasonSlotId) ?? 0) - (placeOf.get(right.seasonSlotId) ?? 0)
-    || (right.matchKickoff?.getTime() ?? Number.NEGATIVE_INFINITY) - (left.matchKickoff?.getTime() ?? Number.NEGATIVE_INFINITY)
+function newestFirst(startOf: ReadonlyMap<string, Date | null>, left: CompletedSlotGame, right: CompletedSlotGame): number {
+  return latestFirst(startOf.get(left.seasonSlotId) ?? null, startOf.get(right.seasonSlotId) ?? null)
+    || latestFirst(left.matchKickoff, right.matchKickoff)
     || right.gameNumber - left.gameNumber
     || (left.sportEventRoundMatchGameId < right.sportEventRoundMatchGameId ? -1 : 1);
+}
+
+/** The later time first, and an unknown one last. */
+function latestFirst(left: Date | null, right: Date | null): number {
+  if (left === null || right === null) return Number(left === null) - Number(right === null);
+  return right.getTime() - left.getTime();
 }

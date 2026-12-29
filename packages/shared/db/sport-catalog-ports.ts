@@ -342,11 +342,6 @@ export interface SportLeagueRepository {
    * league's poll size (`LeaguePollSizes`).
    */
   findMappingsSyncing(sportLeagueIds: readonly string[], syncKind: ProviderSyncKind): Promise<ReadonlyMap<string, SyncMappingRef>>;
-  /*
-   * How many sport leagues name each of these profiles, by profile id; a profile none names is
-   * absent. One grouped read each, one per kind of profile, for the profile lists and for what a
-   * refused delete says (#3999): the profiles' owner holds no sport league.
-   */
   /**
    * What one sport league's ratings are worked out by (#2028): its current Season and the profiles
    * it names, by id. Null for an unknown league. One read. Called by: `RatingFactsReader`.
@@ -359,6 +354,11 @@ export interface SportLeagueRepository {
    * Don't use for: a feed's position codes (`ProviderDefinitionMappingRepository.findPositionCodes`).
    */
   findRatedPositions(id: string): Promise<ReadonlyMap<string, number>>;
+  /*
+   * How many sport leagues name each of these profiles, by profile id; a profile none names is
+   * absent. One grouped read each, one per kind of profile, for the profile lists and for what a
+   * refused delete says (#3999): the profiles' owner holds no sport league.
+   */
   /**
    * How many sport leagues name each of these tier profiles for their team tiers.
    * Called by: `ProfileService` (the root admin's tier profile list and refused delete).
@@ -2757,7 +2757,7 @@ export interface SportLeagueSeasonRepository {
    * Called by: `SlotTiebreakerReader`, for the tiebreaker rule, which fixes a slot's game at its lock
    * and asks for a poll only for a week of a league whose feed sends one.
    * Don't use for: the lock alone (`findSlotLockTimes`), a slot's name (`findSlotNames`), or one
-   * Game's or slot's lock with its event's (`findSlotLocks`, `findGameSlotLocks`).
+   * Game's or slot's lock with its event's (`EventLocksReader`).
    */
   findSlotLockKinds(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotLockKind>>;
   /**
@@ -2767,7 +2767,7 @@ export interface SportLeagueSeasonRepository {
    * Called by: `SlotTiebreakerReader`, for the tiebreaker games a root admin chooses among;
    * `SeasonSlotStartService`, for the lock an entered start left the slot with.
    * Don't use for: a slot's kind or league (`findSlotLockKinds`), or how its lock is worked out
-   * (`findSlotLocks`).
+   * (`EventLocksReader`).
    */
   findSlotLockTimes(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, Date | null>>;
   /**
@@ -2916,29 +2916,30 @@ export interface SportLeagueSeasonRepository {
    * What the Season slots themselves say to a root admin's start entry (#3498): each with its
    * league, Season, start and end, status and whether it is a test slot. Slots not found are left
    * out. One read however many. Called by: `SlotStartTargetsReader`, which adds the event on each
-   * and whether a feed dates it; `SeasonSlotStartService`, for the Season it locks first.
+   * and whether a feed dates it; `SeasonSlotStartService`, for the Season it locks first and the
+   * dates a removed fill clears; `WeekPollFillService`, for the week's league, Season and status.
    * Don't use for: the start alone (`findSlotStarts`).
    */
   findSlotStartFacts(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartFacts[]>;
   /**
    * The league's latest COMPLETED Season slot that is not test data, by its start; null before any.
    * One read. Called by: `RatingFactsReader`, for the slot a run's ratings are as of.
-   * Don't use for: the slots a rating window reads (`findRatingWindowSlotIds`).
+   * Don't use for: the slots a rating window reads (`findRatingWindowSlots`).
    */
   findLatestCompletedSlotId(sportLeagueId: string): Promise<string | null>;
   /**
-   * The COMPLETED slots, not test data, of a Season and the one before it, by id, newest start
-   * first: what a rating window reaches (`ratingWindowSeasonIds`). None for a Season that is not the
+   * The COMPLETED slots, not test data, of a Season and the one before it, each with its start, null
+   * for one with none, in no particular order: what a rating window reaches (`ratingWindowSeasonIds`). None for a Season that is not the
    * league's. Two reads. Called by: `RatingFactsReader`, which asks the events owner for their Games.
    * Don't use for: slots a window still waits for (`findOpenWeekSlots`).
    */
-  findRatingWindowSlotIds(sportLeagueId: string, sportLeagueSeasonId: string): Promise<string[]>;
+  findRatingWindowSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowSlot[]>;
   /**
    * The slots of these definitions, not test data and still SCHEDULED or IN_PROGRESS, of a Season
    * and the one before it, each with its rule week (`calendarWeek`) once its competition's first
    * game is read; one with no week yet is left out. Two reads; none for no definitions.
    * Called by: `RatingFactsReader`, for the definitions the events feed places by calendar week.
-   * Don't use for: slots already COMPLETED (`findRatingWindowSlotIds`).
+   * Don't use for: slots already COMPLETED (`findRatingWindowSlots`).
    */
   findOpenWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string, slotDefinitionIds: readonly string[]): Promise<OpenWeekSlot[]>;
   /**
@@ -2979,6 +2980,12 @@ export interface MappingSessionTypes {
   /** The provider league the mapping names, whose provider says whether its documents name our own keys. */
   providerLeagueId: string;
   sessionTypes: string[];
+}
+
+/** A completed Season slot a rating window reaches (`SportLeagueSeasonRepository.findRatingWindowSlots`). */
+export interface RatingWindowSlot {
+  seasonSlotId: string;
+  startsAt: Date | null;
 }
 
 /** A Season slot not over yet, with the week it plays (`SportLeagueSeasonRepository.findOpenWeekSlots`). */

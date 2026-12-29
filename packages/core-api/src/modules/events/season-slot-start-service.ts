@@ -73,7 +73,7 @@ export interface SeasonSlotStartServiceDeps {
   years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'writeSlotStart' | 'findSlotStartFacts' | 'findSlotLockTimes'>;
   /** The event on the slot, named before its lock is taken. */
-  slotPlays: Pick<SlotPlayReader, 'findEventOnSlot'>;
+  slotPlays: Pick<SlotPlayReader, 'findEventOnSlot' | 'findEventIdOnSlot'>;
   /** The slot with the event on it and whether a feed dates it. */
   slotTargets: Pick<SlotStartTargetsReads, 'findTarget'>;
   /** What the slot's lock is worked out from, for what a new start will do to it. */
@@ -148,13 +148,14 @@ export class SeasonSlotStartService {
    * states). The override is the caller's. Writes nothing when the start is already that.
    */
   async writeByAdmin(where: AdminOverrideSeasonSlotLocation, value: StartWithPrecision | null, _source: AdminSource, _at: Date): Promise<void> {
-    const target = await this.require(where.seasonSlotId);
-    if (value === null ? target.start === null : target.start !== null && SLOT_START.equal(value, target.start)) return;
-    await this.writeStart(target, value);
+    const slot = (await this.deps.seasons.findSlotStartFacts([where.seasonSlotId])).at(0);
+    if (slot === undefined) throw noSuchSlot(where.seasonSlotId);
+    if (value === null ? slot.start === null : slot.start !== null && SLOT_START.equal(value, slot.start)) return;
+    await this.writeStart({ ...slot, sportEventId: await this.deps.slotPlays.findEventIdOnSlot(where.seasonSlotId) }, value);
   }
 
   /** The slot's start and end, and what they move, that slot's lock and the event's statuses: a start no earlier than the end it keeps. */
-  private async writeStart(target: SeasonSlotStartTarget, start: StartWithPrecision | null): Promise<void> {
+  private async writeStart(target: Pick<SeasonSlotStartTarget, 'seasonSlotId' | 'end' | 'sportEventId'>, start: StartWithPrecision | null): Promise<void> {
     const end = start === null || target.end === null || target.end.at.getTime() >= start.at.getTime() ? target.end : { at: start.at, precision: StartPrecision.DATE_TIME };
     // Each caller writes only a start that differs from the slot's: its dates moved (#3884).
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_DATES_MOVED, seasonSlotIds: [target.seasonSlotId] });

@@ -85,6 +85,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
         reads += 1;
         return slot === null || slot.sportEventId === null ? null : { id: slot.sportEventId, sportLeagueSeasonId: slot.sportLeagueSeasonId, isDraft: false };
       },
+      findEventIdOnSlot: async () => slot?.sportEventId ?? null,
     },
     slotTargets: { findTarget: async () => { reads += 1; return slot; } },
     seasons: {
