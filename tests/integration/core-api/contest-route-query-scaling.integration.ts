@@ -355,7 +355,7 @@ const FINISHED = [-4 * DAY, -3 * DAY] as const;
 const ALL_AHEAD = [4 * DAY, 8 * DAY] as const;
 const UNDER_WAY = [-HOUR / 2, 4 * DAY] as const;
 /** What the viewer's own entries read for one live weekly contest whose board is kept, before asking for its open week. */
-const MY_WEEKLY_ENTRY_STATEMENTS = 17;
+const MY_WEEKLY_ENTRY_STATEMENTS = 16;
 
 const WEEKLY_RULES = {
   PICK_EM: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
@@ -1008,7 +1008,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it.each([
     ["a pick'em: whether its weeks' matchups are known, whether each has a game to lock, and its rules", WEEKLY_RULES.PICK_EM, 3, 3],
     ["a ranked pick'em: those, its tiebreaker, its weeks' polls and their games", WEEKLY_RULES.RANKED_PICK_EM, 9, 9],
-    ["a survivor: its matchups and games to lock, and while a week is under way its picks there and their games", WEEKLY_RULES.SURVIVOR, 2, 8],
+    ["a survivor: its matchups and games to lock, and while a week is under way its picks there and their games", WEEKLY_RULES.SURVIVOR, 2, 4],
   ])("GET my entries in a league's current contests: what naming the open week adds, and nothing once every week is finished, for %s (#4148)", async (_kind, rules, ahead, underWay) => {
     const read = async (startsIn: readonly [number, number]) => {
       const { league, viewer } = await seedMyWeeklyEntries({ sets: 1, startsIn, kinds: [rules] });
