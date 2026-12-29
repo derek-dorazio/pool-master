@@ -12,12 +12,11 @@ import {
   PrismaSportEventSlotParticipantValuationRepository,
   PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
-import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaRootAdminWriteRoute, asWriteRoute } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaRootAdminWriteRoute, asWriteRoute, integrationAdapters } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -229,7 +228,7 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
       playerSets: new PrismaPlayerTierSetRepository(prisma),
       eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
       rounds: new PrismaSportEventRoundRepository(prisma),
-      seats: new PrismaBracketSeatRepository(prisma),
+      seats: integrationAdapters(prisma).eventBracketSeats,
     });
   }
 

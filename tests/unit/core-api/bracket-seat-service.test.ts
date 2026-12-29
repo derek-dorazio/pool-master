@@ -7,7 +7,9 @@ import { recordingDerivations } from '../../support/event-derivations';
 import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { expect, jest } from '@jest/globals';
 import { buildSportEventParticipant } from '../../factories';
-import type { BracketMatchHolder, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { BracketSeatTeam, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
+import type { BracketMatchHolder, SeasonSlotBracketSeats } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
 import {
   BackgroundJobType,
   CompetitionFieldSource,
@@ -103,7 +105,12 @@ function harness(options: {
   seasonOnRead?: SeasonSlotBracketSeats;
   providerSeeds?: readonly { externalId: string; seed: number; groupValue: string | null }[];
   matches?: readonly SportEventRoundMatchResults[];
+  /** How many standing picks the re-pointed seats hold; none unless given. */
+  picksOnRefedSeats?: number;
 }) {
+  /** The seats each link correction asked to have their picks voided. */
+  const voidedSeats: string[][] = [];
+  const derivations = recordingDerivations();
   const linkWrites: [{ seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, PlayInLink[], PlayInMatchAdvances[]][] = [];
   /** The events given a new schedule version, each write's in order. */
   const raisedSchedules: string[][] = [];
@@ -127,14 +134,17 @@ function harness(options: {
   const service = calledVia(new BracketSeatService({
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
-    seats: {
-      findForEvent: () => Promise.resolve(options.seats),
+    eventSeats: { findForEvent: () => Promise.resolve(options.seats) },
+    slotSeats: {
       findForSeasonSlot: (seasonSlotId) => {
         slotReads += 1;
         const found = slotReads > 1 && options.seasonOnRead !== undefined ? options.seasonOnRead : options.season;
         return Promise.resolve(found?.seasonSlotId === seasonSlotId ? found : null);
       },
       findMatchHolders: (seasonId, seasonSlotIds, mappingId) => Promise.resolve((options.holders ?? []).filter((holder) => seasonId === 'season' && mappingId === 'mapping' && seasonSlotIds.includes(holder.seasonSlotId))),
+    },
+    seats: {
+      isEventSeatsFed: () => Promise.resolve(options.seats?.fieldSource === CompetitionFieldSource.SEATS),
       setTeams: (teams, groups, jobs) => {
         writtenJobs.push(jobs.map((job) => job.type));
         inUnit.push(`write ${String(inUnitOfWork())}`);
@@ -146,14 +156,30 @@ function harness(options: {
         nameWrites.push([target, [...names]]);
         return Promise.resolve();
       },
-      setPlayInLinks: (target, links, advances, _voids, jobs) => {
+      setPlayInLinks: (target, links, jobs) => {
         writtenJobs.push(jobs.map((job) => job.type));
-        linkWrites.push([target, [...links], [...advances]]);
-        return Promise.resolve(0);
+        linkWrites.push([target, [...links], []]);
+        return Promise.resolve();
+      },
+    },
+    // The matches a link write re-applies to, beside the links it follows.
+    slotPlayWriter: {
+      setPlayInAdvances: (advances) => {
+        linkWrites.at(-1)?.[2].push(...advances);
+        return Promise.resolve();
+      },
+    },
+    seatPickVoids: {
+      voidPicksOfSeats: (seatIds) => {
+        voidedSeats.push([...seatIds]);
+        return Promise.resolve(options.picksOnRefedSeats ?? 0);
       },
     },
     eventGames: { slotShapes: (_eventIds, seasonSlotIds) => Promise.resolve((options.matches ?? []).filter((match) => seasonSlotIds.includes(match.slot.seasonSlotId))) },
-    field: { findBySportEvent: jest.fn(() => {
+    field: { hasField: () => {
+      reads.push('field');
+      return Promise.resolve((options.field ?? FIELD).length > 0);
+    }, findBySportEvent: jest.fn(() => {
       reads.push('field');
       return Promise.resolve((options.field ?? FIELD).map((row) => buildSportEventParticipant({
         id: row.id, participantId: row.participantId, status: row.status, sportEventId: EVENT_ID, ...(row.seedNumber == null ? {} : { seedNumber: row.seedNumber }),
@@ -181,7 +207,7 @@ function harness(options: {
         return Promise.resolve(0);
       },
     },
-    derivations: recordingDerivations(),
+    derivations,
     domainEvents: testDomainEvents(),
     ...UNCONTENDED_SCOPE_LOCKS,
     sportEvents: {
@@ -197,7 +223,7 @@ function harness(options: {
       },
     },
   }), SEAT_ENTRIES);
-  return { service, event, written, groupWrites, writtenJobs, raised, resolved, valuesResolved, providerReads, inUnit, nameWrites, raisedSchedules, followed, reads, linkWrites };
+  return { service, event, written, groupWrites, writtenJobs, raised, resolved, valuesResolved, providerReads, inUnit, nameWrites, raisedSchedules, followed, reads, linkWrites, voidedSeats, derivations };
 }
 
 describe('BracketSeatService', () => {
@@ -634,6 +660,16 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
 
     expect(linkWrites).toHaveLength(1);
     expect(writtenJobs).toEqual([[]]);
+  });
+
+  it('voids the picks on the seat the links re-point, and moves the event\'s results version only when a pick was voided', async () => {
+    const outcomes = await Promise.all([0, 2].map(async (picksOnRefedSeats) => {
+      const { service, voidedSeats, derivations } = harness({ seats: eventSeats, season: playInSlot({ id: EVENT_ID, isDraft: true }), matches: MATCHES, picksOnRefedSeats });
+      await service.setPlayInLinks('PI', [winnerToFourSeat], 'admin-1');
+      return { voidedSeats, results: derivations.resultEventIds };
+    }));
+
+    expect(outcomes).toEqual([{ voidedSeats: [[FOUR_SEAT]], results: [] }, { voidedSeats: [[FOUR_SEAT]], results: [EVENT_ID] }]);
   });
 
   it('raises the empty-seat warning again when the links are cleared, since the 4 seat then waits for a team', async () => {

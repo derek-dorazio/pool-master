@@ -80,7 +80,7 @@ export interface EventSettlementDeps {
   /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
   activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
-  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSeasonSlot'>;
+  slots: Pick<SlotStatusRepository, 'findSlots' | 'findStatus'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -366,9 +366,9 @@ export class EventLifecycleService {
    */
   /** `settleSlotContests` for a slot no event plays (#2644): no go-live job to wait for, so none waits (#3625). */
   private async settleUnplayedSlotContests(seasonSlotId: string, settleAt: Date): Promise<BackgroundJobAnswer> {
-    const slot = await this.settlement.slots.findSeasonSlot(seasonSlotId);
-    if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {
-      throw new PermanentBackgroundJobError(`Slot ${seasonSlotId} cannot settle its contests: ${slot ? `it is ${slot.status}, not settled` : 'it was not found'}`);
+    const status = await this.settlement.slots.findStatus(seasonSlotId);
+    if (status !== SeasonSlotStatus.COMPLETED && status !== SeasonSlotStatus.CANCELLED) {
+      throw new PermanentBackgroundJobError(`Slot ${seasonSlotId} cannot settle its contests: ${status === null ? 'it was not found' : `it is ${status}, not settled`}`);
     }
     const contestIds = await this.settlement.contestSettlement.contestIdsToSettleOnSlot(seasonSlotId);
     const settleJobs = contestIds.map((contestId) => settleContestJob(this.settlement.jobs, contestId, settleAt));

@@ -6,7 +6,7 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { type BracketSeat, AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchSpread, PeriodKind, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { findBracketProblems } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import {
   SportEventBracketService,
@@ -521,7 +521,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
    * Divisional round, 3 v 6 and 4 v 5 on Wild Card weekend, then a Conference Championship. No
    * Wild Card or Divisional game links anywhere: both later rounds are placed by seed.
    */
-  async function conferenceSetup(divisional: (seed: (number: number) => string) => Array<[string | null, string | null]>, seedCount = 6) {
+  async function conferenceSetup(divisional: (seed: (number: number) => string) => Array<[string | null, string | null]>, seedCount = 6, byeSeeds: readonly number[] = []) {
     const store = new InMemorySportEvents();
     const sportRow = store.addSport(Sport.FOOTBALL);
     const sportLeague = store.addSportLeague(sportRow.id, 'NFL');
@@ -543,7 +543,15 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    // A bye's seat is on the Divisional slot with no match of its own: it waits out that round's reseeding.
+    const divisionalSlotId = expectDefined(slots[1]);
+    const byes = byeSeeds.map((seedNumber): BracketSeat => ({
+      seatId: `seat-${String(seedNumber)}`, slotId: divisionalSlotId, seedGroupId: 'AFC', seed: seedNumber, matchNumber: null, startingSideNumber: null, participantId: expectDefined(seeds[seedNumber - 1]).participantId, teamSetAt: null,
+    }));
+    const seats = {
+      findSlotSeats: async (slotIds: readonly string[]) => byes.filter((seat) => slotIds.includes(seat.slotId)),
+    };
+    const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), seats, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -569,6 +577,12 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
 
   it('lets a reseeded bracket release when each reseeded round has one open place per winner still to come, a round after a reseeded round included', async () => {
     const context = await conferenceSetup((seed) => [[seed(1), null], [seed(2), null]]);
+
+    await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
+  });
+
+  it('lets a reseeded bracket release with no bye team on a match, when the seats of its slots say which teams enter the round on a bye (#2749)', async () => {
+    const context = await conferenceSetup(() => [[null, null], [null, null]], 6, [1, 2]);
 
     await expect(context.service.releaseBlockers(context.event)).resolves.toEqual([]);
   });

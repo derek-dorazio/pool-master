@@ -5,6 +5,7 @@
  * scoring rules, payout structure, and scheduling.
  */
 
+import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { tierLabel } from '@poolmaster/shared/display-strings';
@@ -35,7 +36,6 @@ import type {
   SquadRepository,
   UserRepository,
   ContestExpansionRepository,
-  BracketSeatRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
   WeekPollReader,
@@ -269,7 +269,7 @@ export interface ContestServiceDeps {
   picks: ContestEntryPickRepository;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents' | 'findInSeasonSlots' | 'findMissedInSettledSlots'>;
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
-  seats: Pick<BracketSeatRepository, 'findForEvent'>;
+  seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */

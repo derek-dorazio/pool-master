@@ -126,8 +126,8 @@ function lifecycleService(
     contestSettlement: settlement ?? NO_SETTLE_JOBS.contestSettlement,
     jobs: queue,
     activeJobs: jobTableOf(queue),
-    slots: { findSlots: async (asked) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false, feedFinal: true, matchStatuses: [] }].filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)),
-      findSeasonSlot: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? { seasonSlotId, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', status: slotStatus, isTestData: false, sportEventId: null, seasonScheduleState: null } : null),
+    slots: { findSlots: async (asked) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false }].filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)),
+      findStatus: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? slotStatus : null),
     },
   }, () => clockAt ?? new Date(), logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.

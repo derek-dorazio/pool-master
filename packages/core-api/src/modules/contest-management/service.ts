@@ -12,8 +12,8 @@ import type {
   LeagueRepository,
   SportLeagueSeasonRepository,
   ClosedYearReader,
-  ClutchCardOfferingReader,
 } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';

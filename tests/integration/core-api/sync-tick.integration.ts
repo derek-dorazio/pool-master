@@ -18,7 +18,6 @@ import { FEED_SOURCE } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
-import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { failedJob, systemJobRequests } from '../../support/failed-jobs';
@@ -1053,7 +1052,8 @@ describe('the Games that may be overdue (#2013)', () => {
       queuedJobs: integrationAdapters(getAppPrisma()).backgroundJobs,
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getAppPrisma()),
+      slotDefinitions: integrationAdapters().slotDefinitions,
+      slotNamePatterns: integrationAdapters().providerDefinitionMappings,
       now: () => now,
     });
     const jobs = integrationOwners().jobQueue.backgroundJobs;

@@ -6,7 +6,8 @@
  */
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, PlatformScoringProfileRepository, SportEventRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { PlatformScoringProfileRepository, SportEventRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import {
   ContestOpening,
   type ContestType,

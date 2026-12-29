@@ -328,6 +328,15 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
+  async resolveOpenOfSlotFinish(seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
+    if (seasonSlotIds.length === 0) return 0;
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: { kind: { in: [...SLOT_FINISH_FINDING_KINDS] }, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: { in: [...seasonSlotIds] } },
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
   async resolveOpenOfSeasonSlotNotSeenSince(question: { kind: ProviderSyncFindingKind; seasonSlotId: string; lastSeenBefore: Date }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { seasonSlotId: question.seasonSlotId, lastSeenAt: { lt: question.lastSeenBefore } }),
@@ -578,21 +587,6 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
 /** The findings a slot's finish answers: one played and not settled (#3301), one no event plays (#2644). */
 const SLOT_FINISH_FINDING_KINDS = [ProviderSyncFindingKind.SLOT_NOT_SETTLED, ProviderSyncFindingKind.SLOT_NOT_PLAYED] as const;
-
-/**
- * A settle's own resolve (#3301): the OPEN SLOT_NOT_SETTLED and SLOT_NOT_PLAYED (#2644) findings of
- * the slots it moved to COMPLETED or CANCELLED, inside the transaction that moved them, so a settled
- * slot never shows one and a settle that rolls back leaves it open. `moveSeasonSlotStatus`, the one
- * writer of a slot's status, calls it. One statement for both kinds.
- */
-export async function resolveSlotFinishFindingsIn(tx: RepositoryTransactionClient, seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
-  if (seasonSlotIds.length === 0) return 0;
-  const { count } = await tx.providerSyncFinding.updateMany({
-    where: { kind: { in: [...SLOT_FINISH_FINDING_KINDS] }, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: { in: [...seasonSlotIds] } },
-    data: resolvedBySync(resolvedAt),
-  });
-  return count;
-}
 
 /**
  * A FIELD round write's own resolve (#3523): the event's OPEN EVENT_ROUND_NOT_SCORED findings whose

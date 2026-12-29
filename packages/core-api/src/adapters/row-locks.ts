@@ -334,16 +334,6 @@ export class RowLocks {
   }
 
   /**
-   * The sport league's row, `FOR NO KEY UPDATE`: an edit of the profiles its Clutch Card offer reads
-   * (#3520). It waits for a player-pick contest being created (`sportLeagueForClutchCardCreate`),
-   * and leaves events, cups and other rows pointing at the league free to be written. Taken before
-   * any Season, event, league, team or contest row (`architecture-rules.md` §5).
-   */
-  async sportLeagueForProfileEdit(sportLeagueId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR NO KEY UPDATE`;
-  }
-
-  /**
    * The sport league's row, `FOR SHARE`: a player-pick contest being created reads the league's
    * Clutch Card offer under it (#3520), so a profile edit waits until the contest is in. Two creates
    * share it. Taken before the league's row the contest's plan cap locks (`architecture-rules.md` §5).
@@ -353,10 +343,12 @@ export class RowLocks {
   }
 
   /**
-   * The sport leagues' rows in id order, `FOR NO KEY UPDATE`, in one statement: turning a
-   * provider's player stats off holds every league whose box scores sync reads it, as a profile
-   * edit holds one (`sportLeagueForProfileEdit`, #3536). Taken after the provider's row and before
-   * any Season, event, league, team or contest row (`architecture-rules.md` §5).
+   * The sport leagues' rows in id order, `FOR NO KEY UPDATE`, in one statement: an edit of the
+   * profiles a league's Clutch Card offer reads holds that league (#3520), and turning a provider's
+   * player stats off every league whose box scores sync reads it (#3536). It waits for a player-pick
+   * contest being created (`sportLeagueForClutchCardCreate`), and leaves events, cups and other rows
+   * pointing at a league free to be written. Taken after the provider's row and before any Season,
+   * event, league, team or contest row (`architecture-rules.md` §5).
    */
   async sportLeaguesForProfileEdit(sportLeagueIds: readonly string[]): Promise<void> {
     if (sportLeagueIds.length === 0) return;

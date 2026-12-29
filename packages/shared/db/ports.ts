@@ -1008,6 +1008,12 @@ export interface SportLeagueParticipantRepository {
    */
   findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>>;
   /**
+   * These participants' names, by name, then id. One read; none for no ids. Called by:
+   * `SeasonSlotSeatsReader`, for the Season's teams a bracket seat can take.
+   * Don't use for: anything else of a participant (`findByIds`).
+   */
+  findNamesInOrder(ids: readonly string[]): Promise<Array<{ id: string; name: string }>>;
+  /**
    * A sport league's participants (#1853), loaded test data alike (#3871): best rank first,
    * unranked last, then by name. Never paged.
    * Don't use for: participants known by id (`findByIds`).
@@ -1147,6 +1153,16 @@ export interface SportLeagueParticipantProviderMappingRepository {
    * Don't use for: which providers do (`findByParticipant`).
    */
   hasMapping(participantId: string): Promise<boolean>;
+  /**
+   * Each of these teams' id at the provider one of its league's provider mappings is to, by the
+   * team's participant id: what that provider's seeds and games name it by. No constraint holds a
+   * team to one id per provider (the unique key is the id per league), so a team mapped twice takes
+   * its lowest, as the sync's unlisted-team report does; a seed naming the other leaves its seat
+   * empty for review. A team with none is not in the answer. One read. Called by:
+   * `SeasonSlotSeatsReader`.
+   * Don't use for: the participant an id names (`findFedMappings`).
+   */
+  findTeamFeedIds(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, string>>;
   /**
    * The participant's provider ids, for its root admin page.
    * Don't use for: matching a feed's ids during a sync (`findByExternalIdsOnEvent`).

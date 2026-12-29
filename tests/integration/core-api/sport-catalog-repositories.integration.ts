@@ -25,7 +25,6 @@ import {
   PrismaSportEventRoundRepository,
   PrismaSportEventSlotTierRepository,
   PrismaSportLeagueRepository,
-  PrismaSportRepository,
 } from '../../../packages/core-api/src/adapters';
 import { type DatedRoundSlot, createEventOnRoundSlots, freshEventEdition, fixtureSeasonId, keyedSlotDefinitionId, mapEventToProvider, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -159,7 +158,7 @@ async function createLeagueParticipant(sportLeagueId: string, name: string, exte
 describe('Sport and SportLeague repositories', () => {
   it('reads a sport by id, null for an unknown id, and lists every sport most popular first', async () => {
     const golf = await golfSport();
-    const sports = new PrismaSportRepository(getAppPrisma());
+    const sports = integrationAdapters().sports;
 
     await expect(sports.findById(golf.id)).resolves.toMatchObject({ id: golf.id, sport: Sport.GOLF });
     await expect(sports.findById(randomUUID())).resolves.toBeNull();
@@ -277,7 +276,7 @@ describe('Sport and SportLeague repositories', () => {
 
   it('finds a sport by its sport value and lists a sport\'s leagues, switched off or not, unplaced ones by name', async () => {
     const sport = await golfSport();
-    const sports = new PrismaSportRepository(getAppPrisma());
+    const sports = integrationAdapters().sports;
     const sportLeagues = eachCallAsWriteRoute(new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['setActive']);
     await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
     const liv = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'LIV Golf', championshipYear: 2026 });
@@ -1031,6 +1030,23 @@ describe('SportLeagueParticipantRepository — reads and writes', () => {
 
     await expect(participants.findIdsInLeague(mine.sportLeagueId, [mine.id, elsewhere.id, randomUUID()])).resolves.toEqual(new Set([mine.id]));
     await expect(participants.findIdsInLeague(mine.sportLeagueId, [])).resolves.toEqual(new Set());
+  });
+
+  it('PrismaSportLeagueParticipantRepository.findNamesInOrder answers the named participants alone in name order, and PrismaSportLeagueParticipantProviderMappingRepository.findTeamFeedIds each team\'s id at the mapping\'s provider, the lowest where it has two, and nothing for a player or a team only another provider knows', async () => {
+    const prisma = getPrisma();
+    const league = await insertTestSportLeague(prisma, { sport: Sport.BASKETBALL, name: 'Feed ids league', championshipYear: 2026 });
+    const mappingId = await syncLeagueTo(prisma, league.id, 'nba');
+    const [zebras, aces, others, player] = [await createLeagueParticipant(league.id, 'Zebras'), await createLeagueParticipant(league.id, 'Aces'), await createLeagueParticipant(league.id, 'Others'), await createLeagueParticipant(league.id, 'Player')];
+    const { id: otherProviderId } = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+    const mapped = (participantId: string, externalId: string, over: { providerId?: string; participantType?: 'TEAM' | 'INDIVIDUAL' } = {}) => ({ participantId, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId, ...over });
+    await prisma.sportLeagueParticipantProviderMapping.createMany({
+      data: [mapped(zebras.id, 'team-9'), mapped(zebras.id, 'team-3'), mapped(aces.id, 'team-1'), mapped(others.id, 'team-5', { providerId: otherProviderId }), mapped(player.id, 'player-1', { participantType: 'INDIVIDUAL' })],
+    });
+    const { participants, participantProviderMappings } = integrationOwners().participants;
+
+    await expect(participants.findNamesInOrder([zebras.id, aces.id, randomUUID()])).resolves.toEqual([{ id: aces.id, name: 'Aces' }, { id: zebras.id, name: 'Zebras' }]);
+    await expect(participantProviderMappings.findTeamFeedIds([zebras.id, aces.id, others.id, player.id], mappingId)).resolves.toEqual(new Map([[zebras.id, 'team-3'], [aces.id, 'team-1']]));
+    await expect(participantProviderMappings.findTeamFeedIds([], mappingId)).resolves.toEqual(new Map());
   });
 
   it('PrismaSportLeagueParticipantProviderMappingRepository.bind: binds a provider identity once per sport league: binding it again in the league moves it, binding it in another league adds a second, and a league lookup finds only its own', async () => {

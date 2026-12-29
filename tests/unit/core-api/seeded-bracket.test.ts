@@ -4,7 +4,9 @@
  * rounds as the bracket it loads.
  */
 import { expect } from '@jest/globals';
-import type { EventBracketSeats, EventSeedGroup, SeasonSeedGroup, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { EventSeedGroup, SeasonSeedGroup } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
+import type { SeasonSlotBracketSeats } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
 import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 

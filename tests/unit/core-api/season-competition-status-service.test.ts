@@ -3,7 +3,7 @@
  * competitions a job reaches, the guarded moves, the events they raise and the champion findings.
  * What the port reads is tested against Postgres.
  */
-import type { SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from '@poolmaster/shared/db';
+import type { FinalSlotPlay, SeasonCompetitionMove, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from '@poolmaster/shared/db';
 import {
   MatchFormat,
   MatchSideOutcome,
@@ -25,7 +25,7 @@ const decidedFinal = (winner: string, seasonSlotId = 'final') => ({
 });
 
 /** A competition as the store holds it; its phase is read under its lock from the store's phases and the phase's competitions. */
-type StoredCompetition = SeasonCompetitionStatusState;
+type StoredCompetition = Omit<SeasonCompetitionStatusState, 'finalSlotIds'> & { finalSlots: Array<{ seasonSlotId: string; sportEventId: string | null; matches: FinalSlotPlay['matches'] }> };
 
 function competition(overrides: Partial<StoredCompetition> = {}): StoredCompetition {
   return {
@@ -43,7 +43,9 @@ function store(competitions: StoredCompetition[], phases: SeasonPhaseStatusState
     // A copy, as a read is: the store's later writes do not change what the refresh read.
     findCompetition: async (id) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
-      return row === undefined ? null : structuredClone(row);
+      if (row === undefined) return null;
+      const { finalSlots, ...state } = structuredClone(row);
+      return { ...state, finalSlotIds: finalSlots.map((slot) => slot.seasonSlotId) };
     },
     // The phase as it stands, with its played competitions' statuses (this one's move included), as the adapter reads it under the lock.
     lockCompetitions: async () => undefined,
@@ -78,8 +80,17 @@ function service(competitions: StoredCompetition[], phases: SeasonPhaseStatusSta
   const rows = store(competitions, phases);
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotId: string }> = [];
+  /** The FINAL slots each read of what was played asked about. */
+  const finalReads: string[][] = [];
   const asked = new SeasonCompetitionStatusService({
     statuses: rows.repo,
+    // What the events owner answers of the FINAL slots an event plays.
+    slotPlays: {
+      findFinals: async (seasonSlotIds) => {
+        finalReads.push([...seasonSlotIds]);
+        return new Map(competitions.flatMap((each) => each.finalSlots).flatMap(({ seasonSlotId, sportEventId, matches }) => (sportEventId !== null && seasonSlotIds.includes(seasonSlotId) ? [[seasonSlotId, { sportEventId, matches }] as const] : [])));
+      },
+    },
     findings: {
       raise: async (raises) => { raised.push(...raises); },
       resolveOfSeasonSlot: async (filter) => { resolved.push(filter); return 0; },
@@ -90,7 +101,7 @@ function service(competitions: StoredCompetition[], phases: SeasonPhaseStatusSta
     refreshCompetition: (id: string) => insideUnitOfWork(() => asked.refreshCompetition(id)),
     refreshOfEvents: (...of: Parameters<SeasonCompetitionStatusService['refreshOfEvents']>) => insideUnitOfWork(() => asked.refreshOfEvents(...of)),
   };
-  return { asked, statuses, raised, resolved, ...rows };
+  return { asked, statuses, raised, resolved, finalReads, ...rows };
 }
 
 describe('SeasonCompetitionStatusService.refreshCompetition', () => {
@@ -138,6 +149,16 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await statuses.refreshCompetition('playoffs');
     expect(competitionMoves).toEqual([]);
+  });
+
+  it('asks what was played in the FINAL slots only once the competition is completed, not on each move before it', async () => {
+    const running = service([competition({ status: SeasonCompetitionStatus.IN_PROGRESS, realSlotStatuses: [SeasonSlotStatus.IN_PROGRESS], finalSlots: [decidedFinal('champion')] })]);
+    const finished = service([competition({ status: SeasonCompetitionStatus.IN_PROGRESS, realSlotStatuses: [SeasonSlotStatus.COMPLETED], finalSlots: [decidedFinal('champion')] })]);
+
+    await running.statuses.refreshCompetition('playoffs');
+    await finished.statuses.refreshCompetition('playoffs');
+
+    expect([running.finalReads, finished.finalReads]).toEqual([[], [['final']]]);
   });
 
   it('writes the FINAL winner as champion on completion, resolving any undetermined finding on the FINAL, and raises no CHAMPION_CHANGED the first time', async () => {

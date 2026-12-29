@@ -29,9 +29,8 @@ import type {
   ProviderSyncFindingRepository,
   AdminOverrideRepository,
   UnfinishedRankedContest,
-  ClutchCardOfferingReader,
-  UnfinishedPlayerPickContests,
 } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, UnfinishedPlayerPickContests } from './clutch-card-offering-reader';
 import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
   ProviderSyncKind,

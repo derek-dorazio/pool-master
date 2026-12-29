@@ -1,5 +1,6 @@
 import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type SportConfig } from '@poolmaster/shared/domain';
-import type { ProviderSettingsRepository, StatsReadingLeague } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { StatsReadingLeague } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider, providerRowOf } from '../../support/balldontlie-provider-rows';
@@ -32,6 +33,10 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
     findNames: () => { throw new Error('The provider settings service reads no provider by its name alone'); },
     findIdsByCodes: (codes) => Promise.resolve(new Map(rows.filter((row) => codes.includes(row.code)).map((row) => [row.code, row.id]))),
     findPollRankCounts: () => { throw new Error('The provider settings service reads no poll size'); },
+    findPlayerDataOfLeagues: () => { throw new Error('The provider settings service reads no league\'s player data by itself'); },
+    findPlayoffSeedSource: () => { throw new Error('The provider settings service reads no playoff seeds'); },
+    holdProviderOfLeague: () => { throw new Error('The provider settings service holds no provider by itself'); },
+    holdForStatsEdit: () => { throw new Error('The provider settings service holds no provider by itself'); },
     findStatCorrectionHours: () => { throw new Error('The provider settings service reads no correction window by itself'); },
     edit: (id, updates) => {
       const row = rows.find((each) => each.id === id);

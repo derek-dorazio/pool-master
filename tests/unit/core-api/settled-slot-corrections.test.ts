@@ -5,17 +5,17 @@
  * status (#2019), in one more read of those contests.
  */
 import { expect } from '@jest/globals';
-import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import type { SlotStatusState } from '@poolmaster/shared/db';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import type { EventSlotState } from '@poolmaster/shared/db';
 import type { ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { fakeLogger } from '../../support/fake-logger';
 import { SettledSlotCorrections, settledSlotsOf } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 
-const slot = (seasonSlotId: string, status: SeasonSlotStatus): SlotStatusState => ({
-  sportEventId: 'event-1', seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED],
+const slot = (seasonSlotId: string, status: SeasonSlotStatus): EventSlotState => ({
+  sportEventId: 'event-1', seasonSlotId, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status, isTestData: false,
 });
 
-function setup(slots: SlotStatusState[], settledSquaresGameIds: readonly string[] = []) {
+function setup(slots: EventSlotState[], settledSquaresGameIds: readonly string[] = []) {
   const reads: string[] = [];
   const raised: ProviderSyncFindingRaise[] = [];
   const logger = fakeLogger();
