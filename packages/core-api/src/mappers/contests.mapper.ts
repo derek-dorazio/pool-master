@@ -299,7 +299,6 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
     picksPlayers: picksPlayers(contest.contestType),
     entriesPerContest: detail.entriesPerContest,
     isFull: detail.isFull,
-    canEnter: detail.entryRefusal === null,
     entryRefusal: detail.entryRefusal,
     canWithdraw: detail.canWithdraw,
     canManage: detail.canManage,

@@ -179,13 +179,13 @@ describe('toContestResponse', () => {
 
   it('says the viewer can enter exactly when the service gives no refusal, and hands on the reason and whether the contest is full as given (#2633, #3980)', () => {
     const answer = (overrides: Partial<ContestDetail>) => {
-      const { canEnter, entryRefusal, isFull } = answerOf(detail(buildContest({ id: 'contest-1' }), overrides)).contest;
-      return { canEnter, entryRefusal, isFull };
+      const { entryRefusal, isFull } = answerOf(detail(buildContest({ id: 'contest-1' }), overrides)).contest;
+      return { entryRefusal, isFull };
     };
 
-    expect(answer({})).toEqual({ canEnter: true, entryRefusal: null, isFull: false });
-    expect(answer({ entryRefusal: 'CONTEST_FULL', isFull: true })).toEqual({ canEnter: false, entryRefusal: 'CONTEST_FULL', isFull: true });
-    expect(answer({ entryRefusal: 'TEAM_ENTRIES_USED' })).toEqual({ canEnter: false, entryRefusal: 'TEAM_ENTRIES_USED', isFull: false });
+    expect(answer({})).toEqual({ entryRefusal: null, isFull: false });
+    expect(answer({ entryRefusal: 'CONTEST_FULL', isFull: true })).toEqual({ entryRefusal: 'CONTEST_FULL', isFull: true });
+    expect(answer({ entryRefusal: 'TEAM_ENTRIES_USED' })).toEqual({ entryRefusal: 'TEAM_ENTRIES_USED', isFull: false });
   });
 });
 

@@ -161,6 +161,19 @@ export class PrismaContestConfigurationRepository
     return row === null ? null : mapTiebreaker(row.scoringConfiguration);
   }
 
+  async findTiebreakersByContests(contestIds: readonly string[]): Promise<Map<string, ContestTiebreaker>> {
+    if (contestIds.length === 0) return new Map();
+    const rows = await this.prisma.contestConfiguration.findMany({
+      where: { contestId: { in: [...contestIds] } },
+      select: { contestId: true, ...TIEBREAKER_SELECT },
+      relationLoadStrategy: 'join',
+    });
+    return new Map(rows.flatMap((row) => {
+      const tiebreaker = mapTiebreaker(row.scoringConfiguration);
+      return tiebreaker === null ? [] : [[row.contestId, tiebreaker] as const];
+    }));
+  }
+
   async findEntryLimitByContest(contestId: string): Promise<ContestEntryLimit | null> {
     return this.prisma.contestConfiguration.findUnique({ where: { contestId }, select: { maxEntriesPerSquad: true } });
   }

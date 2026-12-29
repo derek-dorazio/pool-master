@@ -212,6 +212,12 @@ export const enUS = {
       LOCKED: 'Picks are locked. Scores appear once picks are revealed.',
       PICK_LOCKED: 'This pick is locked. Its result appears once picks are revealed.',
     },
+    ContestEntryRefusal: {
+      ENTRIES_CLOSED: 'Entries are closed.',
+      NO_TEAM: 'You need a team in this league to enter.',
+      TEAM_ENTRIES_USED: 'Your team has used all its entries in this contest.',
+      CONTEST_FULL: 'This contest is full.',
+    },
     MatchSideOutcome: {
       PENDING: 'Undecided',
       WON: 'Won',
@@ -4094,7 +4100,6 @@ export const enUS = {
       sendReminderFailed: 'We couldn’t send the reminder. Please try again.',
       sendReminderAgainFrom: 'Reminder sent. You can send another from',
       listFull: 'This contest is full · it takes {{cap}} entries',
-      listTeamEntriesUsed: 'Your team has used all its entries in this contest.',
       listExpandContest: 'Expand contest',
       listEntries: 'Entries',
       listLoadingEntries: 'Loading contest entries...',

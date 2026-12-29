@@ -1263,6 +1263,23 @@ describe('ContestConfigurationRepository', () => {
     await expect(repository.findSummarySettingsByContest(contest.id)).resolves.toEqual({ rules, scoring: TEST_SCORING, maxEntriesPerSquad: 3 });
   });
 
+  it('reads several contests\' tiebreakers in one statement, leaving out a contest with none, one with no configuration and one not asked for', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const tiebreaker = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 40 };
+    const contests = await Promise.all(['With one', 'With none', 'No configuration', 'Not asked'].map((name) => createContest(league.id, event.id, name, ContestStatus.DRAFT)));
+    const [withOne, withNone, bare, notAsked] = contests.map(({ id }) => id);
+    for (const [contestId, its] of [[withOne, tiebreaker], [withNone, null], [notAsked, tiebreaker]] as const) {
+      await writeFixtureConfiguration(getPrisma(), {
+        contestId: expectDefined(contestId), templateId: await contestTemplateId(getPrisma(), expectDefined(contestId)), rules: testRules(ContestType.TIERED), maxEntriesPerSquad: null, scoring: TEST_SCORING,
+      }, its);
+    }
+
+    const { result, statements } = await recordStatements(() => integrationAdapters().contestConfigurations.findTiebreakersByContests([withOne, withNone, bare].map((id) => expectDefined(id))));
+
+    expect(result).toEqual(new Map([[withOne, tiebreaker]]));
+    expect(statements).toHaveLength(1);
+  });
+
   it('reads each part in one statement, joining only the tables that part is made of', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'One statement', ContestStatus.DRAFT);
@@ -1309,6 +1326,7 @@ describe('ContestConfigurationRepository', () => {
 
   it.each([
     ['findRulesByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findRulesByContests(ids)).size],
+    ['findTiebreakersByContests', async (ids: readonly string[]) => { await integrationAdapters().contestConfigurations.findTiebreakersByContests(ids); return ids.length; }],
     ['findScoringSetupByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findScoringSetupByContests(ids)).size],
     ['findRosterScoringByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findRosterScoringByContests(ids)).size],
     ['findBracketScoringByContests', async (ids: readonly string[]) => (await integrationAdapters().contestConfigurations.findBracketScoringByContests(ids)).size],

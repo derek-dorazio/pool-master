@@ -657,7 +657,7 @@ describe('Contract verification (web)', () => {
     const listed = listParsed.data?.contests.find((contest) => contest.id === contestId);
     expect(listed).toEqual(expect.objectContaining({ id: contestId, status: 'OPEN', entriesOpen: true, startsAt: sportEvent.startDate.toISOString() }));
     // A contest list row carries no covered slots, events, counts or viewer answers: read from the body as sent.
-    for (const key of ['coveredSlots', 'sportEvents', 'entryCount', 'allEntryCount', 'isFull', 'canEnter', 'progress', 'myEntryIds']) {
+    for (const key of ['coveredSlots', 'sportEvents', 'entryCount', 'allEntryCount', 'isFull', 'entryRefusal', 'progress', 'myEntryIds']) {
       expect(listRes.body).not.toContain(`"${key}"`);
     }
 

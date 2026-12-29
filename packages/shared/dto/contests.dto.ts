@@ -10,6 +10,7 @@ import {
   EntryReminderBlock,
   ContestStatus,
   ContestFormat,
+  ContestEntryRefusal,
   LineupValue,
   SlotPicksRefusal,
   MatchSideOutcome,
@@ -106,11 +107,6 @@ export const ContestCoveredSlotDtoSchema = z.object({
 export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 
-/** Why the viewer cannot start an entry in a contest now, as the entry create would refuse it. */
-const ContestEntryRefusalSchema = z.enum(['ENTRIES_CLOSED', 'NO_TEAM', 'TEAM_ENTRIES_USED', 'CONTEST_FULL'])
-  .describe('Why the viewer cannot start an entry now, the first that applies: ENTRIES_CLOSED, the contest takes no entries; NO_TEAM, the viewer has no active team in its league; TEAM_ENTRIES_USED, their team holds as many entries as the contest gives one team; CONTEST_FULL, the contest holds as many entries as it takes.');
-export type ContestEntryRefusal = z.infer<typeof ContestEntryRefusalSchema>;
-
 const ContestEntryReminderOfferDtoSchema = z.object({
   block: z.enum(EntryReminderBlock).nullable().describe('Why no reminder can be sent now, by the rule `sendContestEntryReminder` refuses by; null when one can. ENTRIES_CLOSED: the contest takes no entries. NOT_IN_PLAN: the league\'s plan leaves entry reminders out, so show the button locked. SENT_RECENTLY: one was sent for the slot being entered; the next may go at `availableAgainAt`.'),
   availableAgainAt: z.iso.datetime().nullable().describe('When the next reminder may be sent, while `block` is SENT_RECENTLY; null otherwise.'),
@@ -182,10 +178,9 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed\'s start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.'),
   picksPlayers: z.boolean().describe('Whether the contest\'s entries pick players rather than the event\'s own competitors (#4105): true for a Clutch Card, whose picks are players of the teams playing. A client words a pick from this ("player", else the sport\'s word for a competitor: "team", "golfer"), never from the contest type.'),
   entriesPerContest: z.number().int().min(1).nullable().describe('The most entries the contest takes, every squad\'s drafts included: its league plan\'s cap or its expansion (#987), whichever is higher. Null for no limit.'),
-  isFull: z.boolean().describe('Whether the contest holds as many entries as it takes (#3133): every entry it holds, every team\'s drafts included, has reached `entriesPerContest`, by the one rule the entry create applies. Never true for a contest with no limit. Apart from the viewer: `canEnter` also weighs their team.'),
-  canEnter: z.boolean().describe('Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest\'s most entries per team, and the contest holds fewer than `entriesPerContest`. On its page a client offers to start or add an entry only when this is true, and shows `entryRefusal` when it is not. Not on a list row: a list offers entry by `entriesOpen`, and the enter call refuses.'),
-  entryRefusal: ContestEntryRefusalSchema.nullable().describe('Why the viewer cannot start an entry now, by the same rule as `canEnter` (#3980): null exactly when `canEnter` is true. The page a member reaches from a list\'s entry button shows this before any pick screen; the entry create refuses by the same rule.'),
-  canWithdraw: z.boolean().describe('Whether the viewer can withdraw their team\'s entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest\'s entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). An entry is renamed by the same rule (#2873). A client offers "Withdraw" and ✎ (the entry\'s pick screen, where its picks and name change) on each of the team\'s own entries only when this is true. Don\'t use for: whether a slot\'s picks can still change, which `canEdit` on the entry\'s slots says; a live contest picked slot by slot takes its later slots\' picks after this turns false (`MyContestEntrySummaryDto.openPickSlot`).'),
+  isFull: z.boolean().describe('Whether the contest holds as many entries as it takes (#3133): every entry it holds, every team\'s drafts included, has reached `entriesPerContest`, by the one rule the entry create applies. Never true for a contest with no limit. Apart from the viewer: `entryRefusal` also weighs their team.'),
+  entryRefusal: z.enum(ContestEntryRefusal).nullable().describe('Why the viewer cannot start an entry in the contest now, by the rule the entry create refuses by (#2633, #4148); null when they can. The first that applies: ENTRIES_CLOSED, the contest takes no entries; NO_TEAM, the viewer has no active team in its league; TEAM_ENTRIES_USED, their team holds as many entries as the contest gives one team; CONTEST_FULL, the contest holds `entriesPerContest`. On its page a client offers to start or add an entry only when this is null. Not on a list row: a list offers entry by `entriesOpen`, and the enter call refuses. Don\'t use for: whether the contest is full whatever the viewer\'s team (`isFull`).'),
+  canWithdraw: z.boolean().describe('Whether the viewer can withdraw their team\'s entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest\'s entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). An entry is renamed by the same rule (#2873). A client offers "Withdraw" and ✎ (the entry\'s pick screen, where its picks and name change) on each of the team\'s own entries only when this is true. Don\'t use for: whether a slot\'s picks can still change, which `editRefusal` on the entry\'s slots says; a live contest picked slot by slot takes its later slots\' picks after this turns false (`MyContestEntrySummaryDto.openPickSlot`).'),
   canManage: z.boolean().describe('Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest\'s manage page only when this is true.'),
   entryReminder: ContestEntryReminderOfferDtoSchema.nullable().describe('Whether the viewer may send the contest\'s entry reminder by hand now (#4109); null for a viewer who does not manage it.'),
   isPickingOver: z.boolean().describe('Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot\'s picks have closed. False in Set up.'),
@@ -537,7 +532,7 @@ export const MyContestEntrySummaryDtoSchema = summarySchema('MyContestEntrySumma
     kind: LoadedKind.CHILD_JOIN,
     from: 'ContestSeasonSlot',
     why: 'The one thing a member comes to Home to learn in a running contest: which week waits for their picks. Read for the viewer\'s entered live contests only, never for every listed contest.',
-    schema: MyOpenPickSlotDtoSchema.nullable().describe('In a live contest picked slot by slot (a pick\'em or survivor), the first covered slot whose pick window is open now (#2641). That window closes at the slot\'s first lock, so a week whose games lock one by one is no longer named once its first game locks, though its later games still take changes until they lock: the entry\'s own read says that (`ContestEntrySlotDto.canEdit`); naming the week by that rule is #4148. Null in any other contest, while no slot takes picks, and for an entry its leaderboard has out, which picks no later week.'),
+    schema: MyOpenPickSlotDtoSchema.nullable().describe('In a live contest picked slot by slot (a pick\'em or survivor), the first covered slot whose picks this entry can change now (#2641, #4148), by the same rule the pick saves refuse by, of those whose matchups are known. A week whose games lock one by one is named after its first lock too, while a later game still takes a change, for an entry submitted for it by then; the team\'s two entries in one contest can so name different weeks, or one none. Null in any other contest, while no slot takes picks, and for an entry that is out, which picks no later week. Being out is read from the contest\'s kept leaderboard, so for the short time that is held after a deciding result, an entry just gone out may still name a week, whose save refuses. Don\'t use for: why a slot takes no picks (`ContestEntryDetailSlotDto.editRefusal` on the entry\'s own read).'),
   },
   canAddEntry: {
     kind: LoadedKind.CHILD_JOIN,
@@ -611,6 +606,5 @@ registerSchema('ContestStatusResponse', ContestStatusResponseSchema);
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);
 registerSchema('ContestEntryDetailResponse', ContestEntryDetailResponseSchema);
 registerSchema('ContestEntryPlaceDto', ContestEntryPlaceDtoSchema);
-registerSchema('ContestEntryRefusal', ContestEntryRefusalSchema);
 registerSchema('MyOpenPickSlotDto', MyOpenPickSlotDtoSchema);
 registerSchema('ContestEntryDeletionResponse', ContestEntryDeletionResponseSchema);

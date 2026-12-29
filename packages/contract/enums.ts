@@ -653,6 +653,26 @@ export const SlotPicksRefusalOrder = explicitOrder<SlotPicksRefusal>({
   [SlotPicksRefusal.PICK_LOCKED]: 8,
 });
 
+/** Why a viewer cannot start an entry in a contest now, as the API's `getContest` answers it and the entry create refuses. */
+export const ContestEntryRefusal = {
+  /** The contest takes no entries: its entries are not open yet, or have closed. */
+  ENTRIES_CLOSED: 'ENTRIES_CLOSED',
+  /** The viewer has no active team in the contest's league. */
+  NO_TEAM: 'NO_TEAM',
+  /** Their team holds as many entries as the contest gives one team. */
+  TEAM_ENTRIES_USED: 'TEAM_ENTRIES_USED',
+  /** The contest holds as many entries as it takes, every team's drafts counted. */
+  CONTEST_FULL: 'CONTEST_FULL',
+} as const;
+export type ContestEntryRefusal = (typeof ContestEntryRefusal)[keyof typeof ContestEntryRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const ContestEntryRefusalOrder = explicitOrder<ContestEntryRefusal>({
+  [ContestEntryRefusal.ENTRIES_CLOSED]: 0,
+  [ContestEntryRefusal.NO_TEAM]: 1,
+  [ContestEntryRefusal.TEAM_ENTRIES_USED]: 2,
+  [ContestEntryRefusal.CONTEST_FULL]: 3,
+});
+
 /**
  * How one side of a match came out (#2046), rolled up from the match's Games by the result writer
  * alone: PENDING until the match is decided, then WON and LOST, or TIED on both sides of a match

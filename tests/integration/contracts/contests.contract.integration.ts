@@ -713,6 +713,20 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestConfigurationRepository.findTiebreakersByContests', () => {
+      it('leaves out a contest whose configuration has no tiebreaker and one with no configuration', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const configured = await w.contest(league, [event.id]);
+        const bare = await w.contest(league, [event.id]);
+        await w.configure(configured);
+
+        expect(await w.configurations.findTiebreakersByContests([configured, bare])).toEqual(new Map());
+        expect(await w.configurations.findTiebreakersByContests([])).toEqual(new Map());
+      });
+    });
+
     describe('ContestConfigurationRepository.findScoringSetupByContests', () => {
       it('answers each named contest\'s scoring setup by its id, as the read of one does, leaving out a contest with no configuration and one not asked for', async () => {
         const w = world();

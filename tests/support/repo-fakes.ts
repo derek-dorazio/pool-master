@@ -910,6 +910,7 @@ export function configurationPartsOf(
     findBracketScoringByContests: bracketScoring.several,
     findScoringDefinitionByContest: async (contestId) => (await whole(contestId))?.scoring.scoringDefinition ?? null,
     findTiebreakerByContest: async (contestId) => (await whole(contestId))?.tiebreaker ?? null,
+    findTiebreakersByContests: async (contestIds) => new Map((await eachOf(contestIds)).flatMap(({ contestId, tiebreaker }) => (tiebreaker === null ? [] : [[contestId, tiebreaker] as const]))),
     findEntryLimitByContest: async (contestId) => {
       const configuration = await whole(contestId);
       return configuration === null ? null : { maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null };

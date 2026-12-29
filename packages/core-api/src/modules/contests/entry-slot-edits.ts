@@ -23,13 +23,16 @@ import {
   type SportEvent,
   type SportEventRoundMatchSchedule,
 } from '@poolmaster/shared/domain';
+import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import { readEventsOnce } from '../events/event-reads';
 import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
 import { areEventPicksRevealed, contestCutoff, cutoffTiming, lockedOnlyPick, PickWindow, slotPicksRefusalOverWindows, type EventTiming, type SlotPicksClose, type SlotPicksEntry } from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
 import { loadSurvivorRecords, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
 
-export type EntrySlotEditsDeps = SurvivorRecordsReadDeps & SlotsTakingPicksDeps;
+export type EntrySlotEditsDeps = SurvivorRecordsReadDeps & SlotsTakingPicksDeps & {
+  configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
+};
 
 type CoveredSlots = ContestWithDraw['coveredSlots'];
 
@@ -87,7 +90,7 @@ export async function entrySlotRefusals(
     return scope !== null && seasonSlotId !== undefined && refusalOf(contestSeasonSlotId, windows, closeOf(true), STILL_IN) === null
       ? [{ contestSeasonSlotId, seasonSlotId, sportEventId: scope.sportEventId, coverage: scope.coverage }] : [];
   });
-  const toLock = asked.length === 0 ? new Set<string>() : await slotsTakingPicks(deps, contest, asked, now);
+  const toLock = (await slotsTakingPicks(deps, [{ contest, slots: asked }], now)).get(contest.id) ?? new Set<string>();
   const gamesToLock = new Set(asked.filter((slot) => toLock.has(slot.seasonSlotId)).map((slot) => slot.contestSeasonSlotId));
   const refusals = new Map(slots.map(({ contestSeasonSlotId, windows }) => [contestSeasonSlotId, refusalOf(contestSeasonSlotId, windows, closeOf(gamesToLock.has(contestSeasonSlotId)), STILL_IN)]));
   // A contest or league that takes no picks says so before how the entry stands, so its run is not read.
