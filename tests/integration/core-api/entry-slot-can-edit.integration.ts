@@ -13,6 +13,7 @@ import {
   MatchStatus,
   PickEmMode,
   SportEventStatus,
+  TiebreakerKind,
   type ContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestEntryDetailResponseSchema, ContestResponseSchema, GamePicksResponseSchema, SelectionStateResponseSchema } from '@poolmaster/shared/dto';
@@ -23,7 +24,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
 import { writePicks } from '../../support/prediction-writes';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, PICK_EM_SCORING, scoringConfigurationIdWithTiebreaker, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { authHeaders, cleanupTestData, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { DAY, HOUR, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
@@ -47,6 +48,8 @@ const RULES: Record<GamePickType, ContestRules> = {
   [ContestType.BRACKET]: { contestType: ContestType.BRACKET },
 };
 
+const RANKED: ContestRules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 };
+
 interface GamePickState {
   contestType: GamePickType;
   status?: ContestStatus;
@@ -61,6 +64,12 @@ interface GamePickState {
   firstGame?: typeof MatchStatus.CANCELLED | typeof MatchStatus.POSTPONED;
   /** Whether another team of the league asks. */
   asOther?: boolean;
+  /** A ranked pick'em (#4137): the games of each week, by place, its poll ranks a team of; 'NO_POLL' while the poll is awaited. */
+  ranked?: readonly number[] | 'NO_POLL';
+  /** Whether a ranked contest takes a tiebreaker, its game the week's last. */
+  tiebreaker?: boolean;
+  /** Whether the save changes the tiebreaker's guess, and no pick. */
+  savesTiebreaker?: boolean;
 }
 
 /** What every answer to "can this slot's picks change" says, and what a save of the slot's last game then does. */
@@ -88,6 +97,27 @@ async function clearLocks(sportEventIds: string[]) {
   await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: { in: sportEventIds } }, data: { locksAt: null, lockSource: null } });
 }
 
+/** The contest's scoring: its template's, or for a ranked pick'em one with the tiebreaker the case names. */
+async function scoringOf({ ranked, tiebreaker }: GamePickState, templateId: string): Promise<string> {
+  const prisma = getPrisma();
+  if (ranked === undefined) return templateScoringConfigurationId(prisma, templateId);
+  return tiebreaker === true
+    ? scoringConfigurationIdWithTiebreaker(prisma, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 200 }, PICK_EM_SCORING)
+    : newScoringConfigurationId(prisma, PICK_EM_SCORING);
+}
+
+/** Each week's poll, ranking the home team of each named game of it, as the sync stores it. */
+async function storePolls(season: readonly Awaited<ReturnType<typeof seedFootballWeek>>[], ranked: readonly number[]) {
+  const prisma = getPrisma();
+  for (const { event, games } of season) {
+    const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    for (const [index, place] of ranked.entries()) {
+      const team = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: expectDefined(rowSideTeam(expectDefined(games[place]), HOME_SIDE)) }, select: { participantId: true } });
+      await prisma.sportLeagueSeasonCompetitionSlotPollRank.create({ data: { seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId, participantId: team.participantId, rank: index + 1 } });
+    }
+  }
+}
+
 async function seedGamePicks(state: GamePickState) {
   const prisma = getPrisma();
   const { contestType } = state;
@@ -111,14 +141,15 @@ async function seedGamePicks(state: GamePickState) {
   });
   const templateId = await contestTemplateId(prisma, contest.id);
   await prisma.contestConfiguration.create({
-    data: { contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await newRulesConfigurationId(prisma, RULES[contestType]) },
+    data: { contestId: contest.id, templateId, scoringConfigurationId: await scoringOf(state, templateId), rulesConfigurationId: await newRulesConfigurationId(prisma, state.ranked === undefined ? RULES[contestType] : RANKED) },
   });
   const [squad, otherSquad] = seeded.squads;
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: expectDefined(squad).id, entryNumber: 1, name: 'Mine', slots: await entrySlotsCreate(prisma, contest.id) },
   });
   const slotIds = await entrySlotIdsOfRow(prisma, contest.id);
-  const { submitted } = state;
+  const { ranked, submitted } = state;
+  if (ranked !== undefined && ranked !== 'NO_POLL') await storePolls(season, ranked);
   if (submitted !== undefined) {
     for (const [index, week] of season.entries()) {
       await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
@@ -149,7 +180,9 @@ async function seedGamePicks(state: GamePickState) {
     const url = `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${slotId}/game-picks`;
     const sheet = okBody(await json('GET', url, headers), GamePicksResponseSchema);
     const lastGame = expectDefined(week.games.at(-1));
-    const saved = await json('PUT', url, headers, { picks: [{ sportEventRoundMatchId: lastGame.id, sportEventParticipantId: expectDefined(rowSideTeam(lastGame, HOME_SIDE)), confidence: null }] });
+    const saved = await json('PUT', url, headers, state.savesTiebreaker === true
+      ? { picks: [], tiebreakerValue: 45 }
+      : { picks: [{ sportEventRoundMatchId: lastGame.id, sportEventParticipantId: expectDefined(rowSideTeam(lastGame, HOME_SIDE)), confidence: null }] });
     return {
       slot: expectDefined(detail.slots.find((slot) => slot.contestSeasonSlotId === slotId)).canEdit,
       pickScreen: sheet.canEdit,
@@ -175,6 +208,11 @@ describe('an entry\'s slot says its picks can change exactly when the game pick 
     ['another team\'s entry', { contestType: PICK_EM, weeks: [{ startsIn: AHEAD }], asOther: true }, 0, refused('ENTRY_ACCESS_DENIED'), false],
     ['a week whose games have no lock yet', { contestType: PICK_EM, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }], noLockYet: true }, 0, refused('PREDICTION_GAME_STARTED'), false],
     ['a contest of an inactive league', { contestType: PICK_EM, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }], leagueStatus: LeagueStatus.INACTIVE }, 0, refused('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE'), false],
+    ['a ranked week whose slate has all locked, a game off the slate still to come', { contestType: PICK_EM, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, ranked: [0] }, 0, refused('PREDICTION_GAME_NOT_IN_SLATE'), true],
+    ['a ranked week whose slate has all locked, its tiebreaker\'s game off the slate still to come', { contestType: PICK_EM, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, ranked: [0], tiebreaker: true, savesTiebreaker: true }, 0, CAN_EDIT, false],
+    ['a ranked week with a slate game still to come', { contestType: PICK_EM, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, ranked: [0, 1] }, 0, CAN_EDIT, false],
+    // Open as an unranked week is, with nothing to pick until the poll says which games it picks.
+    ['a ranked week still to start whose poll has not arrived', { contestType: PICK_EM, weeks: [{ startsIn: AHEAD }], ranked: 'NO_POLL' }, 0, { slot: true, pickScreen: true, save: 'PREDICTION_SLATE_NOT_SET' }, false],
     ['a survivor week whose one pick is on a game that has locked', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE } }, 0, refused('PREDICTION_GAME_STARTED'), false],
     ['a survivor week whose one pick is on a game that locked and was then cancelled', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, firstGame: MatchStatus.CANCELLED }, 0, CAN_EDIT, false],
     ['a survivor week whose one pick is on a game that locked and was then postponed, the pick not yet voided', { contestType: SURVIVOR, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, firstGame: MatchStatus.POSTPONED }, 0, CAN_EDIT, false],
@@ -245,7 +283,8 @@ const seasonOf = (count: number) => Array.from({ length: count }, (_week, index)
 
 describe('what "can these picks change" costs a read: the same statements for a season of 18 slots as for 2 (#4110)', () => {
   it.each<[string, Omit<GamePickState, 'weeks'>, number]>([
-    ['the team\'s own pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE } }, 10],
+    ['the team\'s own pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE } }, 11],
+    ['the team\'s own ranked pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE }, ranked: [0, 1], tiebreaker: true }, 17],
     ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 18],
     ['another team\'s survivor entry, which reads nothing to answer it', { contestType: SURVIVOR, submitted: { side: HOME_SIDE }, asOther: true }, 9],
   ])('%s', async (_entry, state, statements) => {
@@ -269,7 +308,7 @@ describe('what "can these picks change" costs a read: the same statements for a 
     expect(statements).toHaveLength(9);
   });
 
-  it('the contest page asks when the last game locks in one statement, and only while a slot has locked and is not finished', async () => {
+  it('the contest page asks whether a slot still takes picks in two statements, its games\' locks and the contest\'s rules, and only while a slot has locked and is not finished', async () => {
     const counts = [];
     for (const weeks of [seasonOf(2), seasonOf(18), [{ startsIn: AHEAD }, { startsIn: 2 * AHEAD }]]) {
       const { contestUrl, headers } = await seedGamePicks({ contestType: PICK_EM, weeks });
@@ -278,6 +317,6 @@ describe('what "can these picks change" costs a read: the same statements for a 
       expect(okBody(result, ContestResponseSchema).contest.isPickingOver).toBe(false);
       counts.push(statements.length);
     }
-    expect(counts).toEqual([11, 11, 10]);
+    expect(counts).toEqual([12, 12, 10]);
   });
 });

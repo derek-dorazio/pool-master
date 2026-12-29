@@ -137,6 +137,7 @@ import { currentRoundOfField } from '../scoring-families/stroke-play/scored-roun
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
 import { editableEntrySlots } from './entry-slot-edits';
+import { slotsTakingPicks } from './slots-taking-picks';
 import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorSeasonPick, type SurvivorSeasonWeek } from './survivor-standings';
 import { toSurvivorLeaderboardResponse, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
@@ -649,7 +650,7 @@ export class ContestService {
 
   /**
    * Whether each covered slot's picks have all locked (`slotPicksClosed`). Where games lock one by
-   * one, a slot past its first lock is asked whether a game of it is still to lock, in one read; any other slot, and
+   * one, a slot past its first lock is asked whether it still takes a pick (`slotsTakingPicks`); any other slot, and
    * one whose event has finished, needs none.
    */
   private async findLockedSlots(
@@ -666,9 +667,7 @@ export class ContestService {
     }));
     const underWay = !gameByGame ? [] : slots.flatMap(({ slot, sportEvent, window }) => (
       window?.hasClosed === true && sportEvent !== undefined && !isSportEventStatusFinished(sportEvent.status) ? [{ sportEventId: sportEvent.id, seasonSlotId: slot.seasonSlotId }] : []));
-    const toLock: ReadonlySet<string> = underWay.length === 0
-      ? new Set()
-      : await this.deps.eventGames.slotsStillToLock([...new Set(underWay.map((slot) => slot.sportEventId))], underWay.map((slot) => slot.seasonSlotId), now);
+    const toLock = await slotsTakingPicks(this.deps, contest, underWay, now);
     return slots.map(({ slot, sportEvent, window }) => ({
       allLocked: window?.hasClosed === true && (!gameByGame || sportEvent === undefined || slotPicksClosed(
         { status: sportEvent.status, startDate: window.closesAt },

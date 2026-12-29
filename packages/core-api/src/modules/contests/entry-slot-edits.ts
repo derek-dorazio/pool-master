@@ -13,17 +13,13 @@ import {
   type ContestWithDraw,
   type SportEventRoundMatchSchedule,
 } from '@poolmaster/shared/domain';
-import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
-import type { EventGamesReads } from '../events/event-games-reader';
 import { readEventsOnce } from '../events/event-reads';
 import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
 import { contestCutoff, cutoffTiming, lockedOnlyPick, PickWindow, slotPicksRefusal, type EventTiming, type SlotPicksClose, type SlotPicksEntry } from './entry-window';
+import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
 import { loadSurvivorRecords, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
 
-export interface EntrySlotEditsDeps extends SurvivorRecordsReadDeps {
-  configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
-  eventGames: Pick<EventGamesReads, 'slotsStillToLock' | 'slotSchedules'>;
-}
+export type EntrySlotEditsDeps = SurvivorRecordsReadDeps & SlotsTakingPicksDeps;
 
 /** An entry slot with what its picks close on: one window for each event they are picked on. */
 interface EditedSlot {
@@ -40,8 +36,8 @@ const STILL_IN: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'> = { out: false, o
  * pick saves refuse by. Called by the entry's Detail. None for another team's entry, with nothing
  * read. A squares entry has none either: it claims boxes and holds no picks.
  *
- * Reads the contest's events; where games lock one by one, which of the slots not finished have a
- * game still to lock; and for a survivor entry with a slot still open, the entry's run. The same
+ * Reads the contest's events; where games lock one by one, which of the slots not finished still
+ * take a pick by their games' locks (`slotsTakingPicks`); and for a survivor entry with a slot still open, the entry's run. The same
  * statements however many slots.
  *
  * Don't use for: a contest's boxes (`SquaresBoard.claimsOpen`), or whether an entry can be renamed
@@ -82,7 +78,7 @@ export async function editableEntrySlots(
   const close: SlotPicksClose = { pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock: true };
   const asked = scopes.map((scope) => ({ ...scope, close })).filter((slot) => isOpen(slot, STILL_IN));
   if (asked.length === 0) return new Set();
-  const toLock = await deps.eventGames.slotsStillToLock([...new Set(asked.map((slot) => slot.sportEventId))], asked.map((slot) => slot.seasonSlotId), now);
+  const toLock = await slotsTakingPicks(deps, contest, asked, now);
   const open = asked.filter((slot) => isOpen({ ...slot, close: { ...close, gameToLock: toLock.has(slot.seasonSlotId) } }, STILL_IN));
   if (open.length === 0 || !engine.readsEarlierWeeks) return new Set(open.map((slot) => slot.contestSeasonSlotId));
 

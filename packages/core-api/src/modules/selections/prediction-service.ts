@@ -101,6 +101,7 @@ import type {
   ScopeLocks,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
+import { gamesTakingChanges } from '../contests/slots-taking-picks';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
@@ -1035,11 +1036,13 @@ export class PredictionService {
    */
   private weekPicksRefusal(context: WeekContext): SlotPicksRefusal | null {
     const { contest, engine, window, weekGames, season, now } = context;
+    const slate = { games: context.games, waiting: context.slate?.waiting === true };
+    const tiebreakerGame = context.configuration?.tiebreaker == null ? null : context.tiebreakerGame;
     return slotPicksRefusal(
       contest,
       window,
       engine.pickWindow === PickWindow.UNTIL_MATCH_START
-        ? { pickWindow: engine.pickWindow, gameToLock: hasGameToLock(weekGames, now) }
+        ? { pickWindow: engine.pickWindow, gameToLock: hasGameToLock(gamesTakingChanges(weekGames, slate, tiebreakerGame), now) }
         : { pickWindow: engine.pickWindow },
       {
         own: context.ownEntry,

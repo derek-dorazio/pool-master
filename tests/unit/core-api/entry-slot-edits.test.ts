@@ -3,7 +3,7 @@
  * once (a roster, a bracket), one picked game by game (pick'em) and one that holds no picks
  * (squares), against the in-memory world. A survivor entry's are in survivor.test.ts.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, type ContestEntry, type ContestRules } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, type ContestEntry, type ContestRules, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { editableEntrySlots } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -15,12 +15,13 @@ const FIRST_LOCK = new Date('2026-09-10T20:00:00.000Z');
 const at = (hours: number) => new Date(FIRST_LOCK.getTime() + hours * HOUR);
 
 /** A contest on two weeks a week apart, each with a game at its start and one a day after, and one entry submitted for the first week alone. */
-async function setup(contestType: ContestType, rules: ContestRules | undefined, status: ContestStatus = ContestStatus.ACTIVE) {
+async function setup(contestType: ContestType, rules: ContestRules | undefined, status: ContestStatus = ContestStatus.ACTIVE, polledWeeks: readonly number[] = []) {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
+  const firstGames: SportEventRoundMatchResults[] = [];
   const weeks = [0, 168].map((starts, index) => {
     const week = world.addSportEvent({ name: `Week ${String(index + 1)}`, startDate: at(starts) });
-    games.addGame(week.id, index * 2 + 1, at(starts));
+    firstGames.push(games.addGame(week.id, index * 2 + 1, at(starts)));
     games.addGame(week.id, index * 2 + 2, at(starts + 24));
     return week;
   });
@@ -36,15 +37,21 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
   const locksRead = jest.spyOn(readers.eventGames, 'slotsStillToLock');
   const sportEvents = world.sportEventRepo();
   const eventsRead = jest.spyOn(sportEvents, 'findContestEvents');
-  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), ...readers }), sportEvents, eventGames: readers.eventGames };
+  // Each polled week's poll ranks the home team of its first game alone.
+  const findForEvents = jest.fn().mockResolvedValue(polledWeeks.map((week) => {
+    const game = expectDefined(firstGames[week - 1]);
+    return { seasonSlotId: game.slot.seasonSlotId, setAt: at(-48), ranks: new Map([[expectDefined(game.sides[0]?.sportEventParticipantId ?? undefined), 1]]) };
+  }));
+  const schedulesRead = jest.spyOn(readers.eventGames, 'slotSchedules');
+  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), ...readers }), sportEvents, eventGames: readers.eventGames, polls: { findForEvents } };
   const editable = async (hours: number, own = true) => {
     const slots = await editableEntrySlots(deps, read, entry, own, at(hours));
     return slotIds.flatMap((id, index) => (slots.has(id) ? [index + 1] : []));
   };
-  return { editable, locksRead, eventsRead, weekIds: weeks.map((week) => week.id) };
+  return { editable, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
 }
 
-const PICK_EM: ContestRules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
+const PICK_EM = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
 
 describe('editableEntrySlots', () => {
   it('keeps a submitted pick\'em week until its last game locks, and a later week from the start', async () => {
@@ -69,6 +76,24 @@ describe('editableEntrySlots', () => {
 
     expect(locksRead).toHaveBeenCalledTimes(1);
     expect(locksRead.mock.calls[0]?.[1]).toHaveLength(2);
+  });
+
+  it('drops a ranked pick\'em week once its slate has locked, though a game off the slate has not, and keeps one whose poll has not arrived, reading the games of the polled week alone', async () => {
+    const { editable, schedulesRead, weekIds } = await setup(ContestType.PICK_EM, { ...PICK_EM, rankedTopN: 25 }, ContestStatus.ACTIVE, [1]);
+
+    expect(await editable(-1)).toEqual([1, 2]);
+    expect(await editable(1)).toEqual([2]);
+    expect(schedulesRead.mock.calls.map(([sportEventIds]) => sportEventIds)).toEqual([[weekIds[0]], [weekIds[0]]]);
+  });
+
+  it('reads no game of a ranked pick\'em with no poll yet, and no poll of an unranked one', async () => {
+    const waiting = await setup(ContestType.PICK_EM, { ...PICK_EM, rankedTopN: 25 });
+    const unranked = await setup(ContestType.PICK_EM, PICK_EM);
+
+    expect(await waiting.editable(1)).toEqual([1, 2]);
+    expect(waiting.schedulesRead).not.toHaveBeenCalled();
+    expect(await unranked.editable(1)).toEqual([1, 2]);
+    expect(unranked.findForEvents).not.toHaveBeenCalled();
   });
 
   it('keeps a bracket\'s one slot until its first lock, reading no game', async () => {
