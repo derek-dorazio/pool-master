@@ -32,7 +32,9 @@ import type {
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
   SportLeagueSeasonRepository,
+  SquadRepository,
 } from '@poolmaster/shared/db';
+import { SquadsYetToEnterReader } from './squads-yet-to-enter';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
@@ -43,6 +45,7 @@ export interface ContestManagementPorts {
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contests: ContestRepository;
   readonly leagues: Pick<LeagueRepository, 'findById'>;
+  readonly squads: Pick<SquadRepository, 'findActiveNames'>;
   /** Which championship years a league has closed (#3971): the Plan page counts the others. */
   readonly closedYears: ClosedYearReader;
   readonly playerTierSets: PlayerTierSetRepository;
@@ -61,7 +64,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
+  ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'squads' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -81,6 +84,7 @@ export function createContestManagementService(
     now: systemClock,
     contests: ports.contests,
     leagues: ports.leagues,
+    squadsYetToEnter: new SquadsYetToEnterReader({ contests: ports.contests, squads: ports.squads }),
     configTemplates: ports.contestConfigTemplates,
     configurations: ports.contestConfigurations,
     tiers: options.tiers,

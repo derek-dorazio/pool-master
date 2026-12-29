@@ -2,9 +2,6 @@
 
 import type { AppDatabase } from '../core/unit-of-work';
 import type {
-  ContestConfigTemplateRepository,
-  ContestConfigurationRepository,
-  ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
   ProviderRemapRepository,
@@ -22,8 +19,6 @@ import type {
   SyncDueWorkReader,
   UpcomingStartsReader,
 } from '@poolmaster/shared/db';
-import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
-import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
@@ -49,9 +44,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   // Every adapter holds the client without raw statements; only the locks hold the full one (#3154).
   const prisma: RepositoryClient = fullClient;
   const locks = new RowLocks(fullClient);
-  const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
-  const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
-  const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
   const sportLeaguePages: SportLeaguePageReader = new PrismaSportLeaguePageReader(prisma);
@@ -70,9 +62,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   const syncDueWork: SyncDueWorkReader = new PrismaSyncDueWorkReader(prisma);
   const upcomingStarts: UpcomingStartsReader = new PrismaUpcomingStartsReader(prisma);
   return {
-    contests,
-    contestConfigurations,
-    contestConfigTemplates,
     gamePlayerScores,
     sportLeagueOverviews,
     sportLeaguePages,

@@ -1,7 +1,8 @@
 import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
-import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
+import { mapTemplateSlot, TEMPLATE_SLOT_DEFINITION_SELECT, type TemplateSlotDefinitionRow } from './template-slot-select';
+import { SPORT_LEAGUE_URL_SELECT } from './sport-of';
 import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
   ContestCatalogEntry,
@@ -25,11 +26,8 @@ import type {
   ContestScoringSetup,
   ContestSummarySettings,
   ContestTiebreaker,
-  ContestTemplateSlot,
-  MatchFormat,
   ContestType,
   ScoringDefinition,
-  SlotKind,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
 import { compareCoveredSlots, PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
@@ -47,12 +45,12 @@ import {
   toContestRules,
   type RulesConfigurationRow,
 } from './contest-rules-rows';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 export class PrismaContestConfigurationRepository
   implements ContestConfigurationRepository
 {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>) {}
 
   async findRulesByContest(contestId: string): Promise<ContestRules | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationRules}${contestId}`, async () => {
@@ -237,7 +235,7 @@ export class PrismaContestConfigurationRepository
 export class PrismaContestConfigTemplateRepository
   implements ContestConfigTemplateRepository
 {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>) {}
 
   async countOfSportLeague(sportLeagueId: string): Promise<number> {
     return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
@@ -308,7 +306,7 @@ export class PrismaContestConfigTemplateRepository
         description: true,
         contestType: true,
         sportLeagueId: true,
-        sportLeague: { select: { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } },
+        sportLeague: { select: SPORT_LEAGUE_URL_SELECT },
       },
       relationLoadStrategy: 'join',
       orderBy: TEMPLATE_ORDER,
@@ -421,15 +419,6 @@ export class PrismaContestConfigTemplateRepository
   async hasContests(id: string): Promise<boolean> {
     return (await this.prisma.contestConfiguration.findFirst({ where: { templateId: id }, select: { id: true } })) !== null;
   }
-
-  async findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]> {
-    if (ids.length === 0) return [];
-    const rows = await this.prisma.sportLeagueCompetitionSlot.findMany({
-      where: { sportLeagueId, id: { in: [...ids] } },
-      select: TEMPLATE_SLOT_DEFINITION_SELECT,
-    });
-    return rows.map(mapTemplateSlot).sort(compareCoveredSlots);
-  }
 }
 
 /** A configuration's rules, and none of its scoring (#3987). */
@@ -500,27 +489,6 @@ function mapContestConfiguration(row: {
   };
 }
 
-/** A slot definition as a template lists it (#2010), with where it sits in play (#2153). */
-const TEMPLATE_SLOT_DEFINITION_SELECT = {
-  id: true,
-  key: true,
-  name: true,
-  slotKind: true,
-  weekNumber: true,
-  matchFormat: true,
-  ...SLOT_PLACE_SELECT,
-} as const;
-
-/** A slot definition row selected with `TEMPLATE_SLOT_DEFINITION_SELECT`. */
-interface TemplateSlotDefinitionRow extends SlotPlaceRow {
-  id: string;
-  key: string;
-  name: string | null;
-  slotKind: SlotKind;
-  weekNumber: number | null;
-  matchFormat: MatchFormat;
-}
-
 /**
  * The catalog order every template read lists in (#3140): the platform's sport league order
  * (`SPORT_LEAGUE_ORDER`, #3222), then each league's defaults first, then by sort order, so a client
@@ -551,18 +519,6 @@ const TEMPLATE_INCLUDE = {
   ...OFFERED_TEMPLATE_INCLUDE,
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
-
-function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
-  return {
-    id: row.id,
-    key: row.key,
-    name: row.name,
-    slotKind: row.slotKind,
-    weekNumber: row.weekNumber,
-    ...slotPlaceOf(row),
-    matchFormat: row.matchFormat,
-  };
-}
 
 /** A template row's own columns and its scoring, as every template read joins them. */
 type TemplateColumnsRow = {

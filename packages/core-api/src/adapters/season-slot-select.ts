@@ -4,6 +4,7 @@
  * date window (#2012).
  */
 import type { Prisma } from '@prisma/client';
+import { SLOT_PLACE_SELECT } from './slot-place-select';
 import { DECIDED_MATCH_STATUSES, seasonSlotEndsBy, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot, type StartPrecision } from '@poolmaster/shared/domain';
 
 export const SEASON_SLOT_SELECT = {
@@ -92,3 +93,47 @@ export const UNDECIDED_FIELD_ROUND_WHERE = {
   eventSlot: { seasonSlot: { definition: { matchFormat: 'FIELD' } } },
   NOT: { matches: { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } } },
 } satisfies Prisma.SportEventRoundWhereInput;
+
+/** Which event plays a Season slot, as the events owner's row of it says: null while none does. */
+export const SLOT_EVENT_SELECT = { eventSlot: { select: { sportEventId: true } } } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+
+/**
+ * What `inPlayOrder` (`prisma-contest-repository.ts`) reads of a covered Season slot: what the one play order reads
+ * (`compareInPlayOrder`: its definition's place in the Season's play, its start, whether it is a
+ * test slot, its id), and its event.
+ */
+export const COVERED_SLOT_PLAY_ORDER_SELECT = {
+  id: true,
+  startsAt: true,
+  isTestData: true,
+  definition: { select: { key: true, slotKind: true, weekNumber: true, ...SLOT_PLACE_SELECT } },
+  ...SLOT_EVENT_SELECT,
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+
+/**
+ * What a contest read shows of each covered Season slot (#2014): its definition, competition and
+ * event. The contests owner joins it to a contest (#3995): nearly every request reads a contest, and
+ * asking the slots and their events apart would cost each two more database calls, over the limit of
+ * the requests that already sit on it.
+ */
+export const COVERED_SEASON_SLOT_SELECT = {
+  id: true,
+  sportLeagueCompetitionSlotId: true,
+  status: true,
+  startsAt: true,
+  endsAt: true,
+  locksAt: true,
+  label: true,
+  isTestData: true,
+  definition: {
+    select: {
+      ...COVERED_SLOT_PLAY_ORDER_SELECT.definition.select,
+      name: true,
+      competition: { select: { ...SLOT_PLACE_SELECT.competition.select, name: true } },
+    },
+  },
+  eventSlot: COVERED_SLOT_PLAY_ORDER_SELECT.eventSlot,
+} as const;
+
+/** What a listed contest shows of a slot it covers (`ListedSeasonSlot`): what orders it, its status and its times. */
+export const LISTED_SLOT_SELECT = { ...COVERED_SLOT_PLAY_ORDER_SELECT, status: true, locksAt: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;

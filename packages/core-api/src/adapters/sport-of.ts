@@ -12,6 +12,18 @@ export const SPORT_EVENT_SPORT_SELECT = {
   sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
 } as const;
 
+/**
+ * A Season's name with its sport league's name and sport, for a contest shown with them: joined to
+ * the contest (#3995), since every contest list and page asks it.
+ */
+export const SEASON_WITH_SPORT_SELECT = { name: true, sportLeague: { select: { name: true, ...SPORT_LEAGUE_SPORT_SELECT } } } as const;
+
+/** A sport league's name and place in the site's addresses, with its sport's: what the contest types pages list a setup under (#3977). */
+export const SPORT_LEAGUE_URL_SELECT = { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } as const;
+
+/** Which sport league a Season is of. */
+export const SPORT_LEAGUE_OF_SEASON_SELECT = { sportLeagueId: true } as const;
+
 export interface SportLeagueSportRow {
   sport: { sport: Sport; urlSegment: string };
 }

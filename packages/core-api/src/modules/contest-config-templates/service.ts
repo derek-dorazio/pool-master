@@ -4,7 +4,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestCatalogEntry, ContestConfigTemplateRepository, ContestConfigTemplateEdit } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestConfigTemplateRepository, ContestConfigTemplateEdit, SlotDefinitionReader } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
@@ -198,6 +198,8 @@ function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestT
 export class ContestConfigTemplateService {
   constructor(
     private readonly repository: ContestConfigTemplateRepository,
+    /** The slot definitions an edit asks a setup to list (#2010): the sport catalog owner's. */
+    private readonly slotDefinitions: Pick<SlotDefinitionReader, 'findOfSportLeague'>,
     /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */
     private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>,
     /** How many teams each league's weekly poll ranks (#2165): a ranked pick'em's top N is bounded by it. */
@@ -349,7 +351,7 @@ export class ContestConfigTemplateService {
   private async assertCoverageFits(existing: ContestConfigTemplate, input: UpdateContestConfigTemplateRequest): Promise<void> {
     const slots = input.slotDefinitionIds === undefined
       ? existing.slots
-      : await this.repository.findSlotDefinitions(existing.sportLeagueId, input.slotDefinitionIds);
+      : await this.slotDefinitions.findOfSportLeague(existing.sportLeagueId, input.slotDefinitionIds);
     if (input.slotDefinitionIds !== undefined && slots.length !== new Set(input.slotDefinitionIds).size) {
       this.logger.warn({ templateId: existing.id, asked: input.slotDefinitionIds.length, found: slots.length }, 'contest template admin update refused for a slot not of its sport league');
       throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT', 'Every slot a template lists must be one of its own sport league\'s.');

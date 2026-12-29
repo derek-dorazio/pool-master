@@ -17,7 +17,6 @@ import type {
   ContestEntryPick,
   ContestEntryStatus,
   ContestEntryStatusMove,
-  ContestTemplateSlot,
   ContestType,
   ScoringDefinition,
   SettledPickResult,
@@ -287,8 +286,6 @@ export interface ContestConfigTemplateRepository {
   edit(id: string, edit: ContestConfigTemplateEdit): Promise<ContestConfigTemplate>;
   /** Whether a contest was made from the template (#2971): its coverage mode is then fixed, since each such contest reads its coverage through it. */
   hasContests(id: string): Promise<boolean>;
-  /** The sport league's slot definitions with these ids, as a template lists them (#2010); another league's are left out. */
-  findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]>;
 }
 
 /** The participant a pick points at, as a contest entry shows it. */

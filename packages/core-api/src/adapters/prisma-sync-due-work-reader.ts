@@ -9,10 +9,10 @@ import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, Corr
 import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, COMPLETE_SEASON_SCHEDULE_STATES, SeasonSlotStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, DAY_MS, DAY_ONLY_BAND_MS, sportEventEndsBy } from '@poolmaster/shared/domain';
 import { dayOnlyGamesDueInLeagues, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
-import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
+import { COVERED_SLOT_ORDER, inPlayOrder } from './prisma-contest-repository';
 import { eventOfSyncedLeagues, REAL_EVENT } from './prisma-synced-event';
 import { dayOnlySlotsDueInBand, dayOnlySlotsEndedInBand, seasonSlotDueWhere, seasonSlotInProgressWhere, seasonSlotNotDueWhere } from './prisma-season-slot-started';
-import { SLOT_END_SELECT, slotEndsByOf, UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
+import { COVERED_SLOT_PLAY_ORDER_SELECT, SLOT_END_SELECT, slotEndsByOf, UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** A real event of one of the leagues that their provider syncs (#2338): the tick never pulls a test event. */

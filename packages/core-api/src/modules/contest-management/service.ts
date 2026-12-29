@@ -5,7 +5,6 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  ContestSquadYetToEnter,
   CoverableSeasonSlotRow,
   EventMatchStructures,
   ContestYearLimits,
@@ -17,6 +16,7 @@ import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader'
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
+import type { ContestSquadYetToEnter, SquadsYetToEnterReader } from './squads-yet-to-enter';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import { batchedCoverageReads, type CoverageCheckReads } from './coverage-check-reads';
@@ -325,6 +325,8 @@ export interface ContestManagementServiceDeps {
   contests: ContestRepository;
   /** A contest's league, for whether it still takes changes where the contest is read by its row alone. */
   leagues: Pick<LeagueRepository, 'findById'>;
+  /** The teams an Open contest is still waiting on (#3437). */
+  squadsYetToEnter: Pick<SquadsYetToEnterReader, 'ofContest'>;
   configTemplates: ContestConfigTemplateRepository;
   configurations: ContestConfigurationRepository;
   tiers: SportEventTierService;
@@ -469,6 +471,7 @@ function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlot
 
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
+  private readonly squadsYetToEnter: ContestManagementServiceDeps['squadsYetToEnter'];
   private readonly leagues: ContestManagementServiceDeps['leagues'];
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
@@ -493,6 +496,7 @@ export class ContestManagementService {
 
   constructor(deps: ContestManagementServiceDeps) {
     this.contestRepo = deps.contests;
+    this.squadsYetToEnter = deps.squadsYetToEnter;
     this.leagues = deps.leagues;
     this.contestConfigTemplateRepo = deps.configTemplates;
     this.contestConfigurationRepo = deps.configurations;
@@ -1311,11 +1315,11 @@ export class ContestManagementService {
   }
 
   /**
-   * The teams an Open contest is still waiting on (#3437), as the repository reads them; none for
-   * a contest in any other status, where nobody can enter. One read, for an Open contest only.
+   * The teams an Open contest is still waiting on (#3437); none for a contest in any other status,
+   * where nobody can enter, so nothing is read there.
    */
   private async squadsYetToEnterOf(contest: ContestRow): Promise<ContestSquadYetToEnter[]> {
-    return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest) : [];
+    return contest.status === ContestStatus.OPEN ? this.squadsYetToEnter.ofContest(contest) : [];
   }
 
   /**
