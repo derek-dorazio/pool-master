@@ -2549,7 +2549,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       contests: contestRepoFor({ status: ContestStatus.ACTIVE, contestType: rules.contestType, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status: SeasonSlotStatus.IN_PROGRESS }] }),
       memberships: member(),
       configurations: configuration({ rules }),
-      entries: createMockEntryRepo({ findByContestWithSquad: jest.fn().mockResolvedValue([{ ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1' }]) }),
+      entries: createMockEntryRepo({ findOnRosterBoard: jest.fn().mockResolvedValue([{ ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1' }]) }),
       eventField: fieldReads(jest.fn().mockResolvedValue([inTier('sep-1', 'event-tier-1'), inTier('sep-2', 'event-tier-2')])),
       tiers: tierReads({ countTiersOfSet }),
     }).getLeaderboard('contest-1', 'user-1');

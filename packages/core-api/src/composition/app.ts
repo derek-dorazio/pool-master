@@ -1193,7 +1193,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagueMemberships: ports.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, cups: ports.cups, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,

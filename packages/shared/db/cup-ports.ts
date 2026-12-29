@@ -95,7 +95,8 @@ export interface CupRepository {
    */
   findOpenCupsCoveringSlot(seasonSlotId: string): Promise<Cup[]>;
   /**
-   * One cup's own row, open or crowned, for an open cup's page and its crowning job.
+   * One cup's own row, open or crowned, for an open cup's page, its crowning job and the plan gate
+   * on a cup's own pages, which only a crowned one can need. A request reads it once.
    * Don't use for: the league's open cups (`findOpenByLeagueYear`), or what a crowned cup's pages
    * show (`CrownedCupReader`).
    */
