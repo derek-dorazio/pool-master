@@ -39,10 +39,9 @@ const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name
 /** The entry as the contest's entry list answers it. */
 const listed = { id: entry.id, name: entry.name, squad: entry.squad };
 /** The entry as the viewer's own entries read it. */
-const MY_PLACE = { entryId: 'entry-1', position: 3, tied: true, displayPosition: 'T3', isOut: false };
 const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
-  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, canAddEntry: false, place: MY_PLACE, isContestBest: true,
+  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, canAddEntry: false,
 };
 const me = authUser('user-1');
 const etag = '"lb-board-key-hash"';
@@ -151,7 +150,7 @@ describe('contest read handlers', () => {
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
     expect(answer.body).toEqual({ entries: [{
       id: 'entry-1', name: 'Mine', contestId: 'contest-1', status: 'SUBMITTED',
-      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, canAddEntry: false, place: MY_PLACE, isContestBest: true,
+      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, canAddEntry: false,
     }] });
   });
 

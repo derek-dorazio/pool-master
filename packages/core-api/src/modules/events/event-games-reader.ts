@@ -229,7 +229,8 @@ export interface EventGamesReads {
    * status, moved-to and where each side plays), each event's in round and match-number order: no
    * score. One statement however many events and slots. Called by the pick'em board, for the games of
    * its current week once that week has settled (#4052); by the prediction service, for a week's pick
-   * sheet; and by the entry reminders, for the games a draft still owes picks on.
+   * sheet; by the entry reminders, for the games a draft still owes picks on; and by the survivor
+   * weeks still open, for whether an entry can change its picks (`entrySlotRefusals`, `openPickSlots`).
    *
    * Don't use for: a rule that reads no Game (use `slotShapes`); whole events (use `gameSchedules`);
    * the games of named picks (use `matchSchedules`); a week being played, whose scores show

@@ -89,7 +89,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     (entryIds, seasonSlotIds) => deps.predictions.findInSeasonSlots(entryIds, seasonSlotIds),
     (prediction) => ({ entryId: prediction.contestEntryId, slotId: prediction.seasonSlotId }),
   );
-  // For ranked pick'em boards worked out together, a cup's projection (`liveBoardsOf`): one read of
+  // For ranked pick'em boards worked out together, a cup's projection (`livePositionsOfMany`): one read of
   // every board's weeks. A poll names its Season slot, which each board finds its own by.
   const polls = new BatchedRead<readonly string[], SeasonSlotPoll[]>(async (asks) => {
     const read = await deps.polls.findForEvents([...new Set(asks.flat())]);

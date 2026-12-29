@@ -13,6 +13,7 @@ import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestEntrySeasonPrediction,
   ContestEntrySlotStandingRepository,
+  EntrySettledSurvivorWeek,
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -145,22 +146,18 @@ function survivorCalendarOf(
   }));
 }
 
-/**
- * The run of an entry that has submitted no week (#4148): it picked nothing, so which weeks have
- * started says all of it, and no pick, saved week or game is read. Its contest's board ranks only
- * entries that submitted one, so it says nothing of this one.
- *
- * Don't use for: an entry that has submitted a week (`survivorRunOf`).
- */
-export function survivorRunWithNoWeekSubmitted(
-  entry: Pick<ContestEntry, 'id'> & EntrySlotStatuses,
-  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
-  eventsById: ReadonlyMap<string, SportEvent>,
-  lives: number,
-  now: Date,
-): SurvivorRun {
-  const weeks = survivorCalendarOf(contest, eventsById, new Set(), now).map((week) => ({ ...week, games: [] }));
-  return survivorRunOf(entry, { weeks, predictions: [], picksByEntry: new Map(), savedByEntry: new Map() }, lives);
+/** The weeks a run still reads the games of: started, not settled and not cancelled. */
+function openWeeksOf(weeks: readonly Omit<SurvivorSeasonWeek, 'games'>[]): OpenSurvivorWeek[] {
+  return weeks.filter((week) => week.started && !week.settled && !week.cancelled)
+    .map((week) => ({ sportEventId: week.event.id, seasonSlotId: week.seasonSlotId }));
+}
+
+/** Each week with its own games of those read. */
+function withGames<Game extends SportEventRoundMatchStructure>(weeks: readonly Omit<SurvivorSeasonWeek, 'games'>[], games: readonly Game[]): SurvivorSeasonWeek<Game>[] {
+  return weeks.map((week) => ({
+    ...week,
+    games: games.filter((match) => match.sportEventId === week.event.id && match.slot.seasonSlotId === week.seasonSlotId),
+  }));
 }
 
 /**
@@ -182,13 +179,8 @@ async function loadSurvivorWeeks<Game extends SportEventRoundMatchStructure>(
   // A loaded event the contest does not cover is read by no week: each week reads its own event's games.
   const eventsById = new Map((loadedEvent ? [...otherEvents, loadedEvent] : otherEvents).map((event) => [event.id, event]));
   const weeks = survivorCalendarOf(contest, eventsById, settledSlotIds, now);
-  const open = weeks.filter((week) => week.started && !week.settled && !week.cancelled)
-    .map((week) => ({ sportEventId: week.event.id, seasonSlotId: week.seasonSlotId }));
-  const games = open.length === 0 ? [] : await readOpenGames(open);
-  return weeks.map((week) => ({
-    ...week,
-    games: games.filter((match) => match.sportEventId === week.event.id && match.slot.seasonSlotId === week.seasonSlotId),
-  }));
+  const open = openWeeksOf(weeks);
+  return withGames(weeks, open.length === 0 ? [] : await readOpenGames(open));
 }
 
 /** The entry's weeks as its run reads them, from its picks across the season and what its settled weeks saved, each by the week's covered slot. */
@@ -274,6 +266,15 @@ export async function loadSurvivorRecords<Game extends SportEventRoundMatchStruc
     deps.predictions.findByEntriesAndEvents(entryIds, contest.sportEventIds),
     settledSlotIds.size === 0 ? [] : deps.slotStandings.findSettledSurvivorWeeks(entryIds),
   ]);
+  return recordsOf(weeks, predictions, saved);
+}
+
+/** The records a run reads, from a contest's weeks and its entries' own rows. */
+function recordsOf<Game extends SportEventRoundMatchStructure>(
+  weeks: SurvivorSeasonWeek<Game>[],
+  predictions: ContestEntrySeasonPrediction[],
+  saved: readonly EntrySettledSurvivorWeek[],
+): SurvivorRecords<Game> {
   const savedByEntry: SurvivorRecords['savedByEntry'] = new Map();
   for (const { contestEntryId, contestSeasonSlotId, ...week } of saved) {
     savedByEntry.set(contestEntryId, (savedByEntry.get(contestEntryId) ?? new Map<string, SurvivorSavedWeek>()).set(contestSeasonSlotId, week));
@@ -281,10 +282,51 @@ export async function loadSurvivorRecords<Game extends SportEventRoundMatchStruc
   return { weeks, predictions, picksByEntry: survivorPicksByEntry(predictions, weeks), savedByEntry };
 }
 
+/**
+ * What the named entries' runs are read from, as `loadSurvivorRecords` answers it, for several
+ * contests together (#4166): the viewer's own entries across a league's live contests
+ * (`openPickSlots`). Which weeks have settled is the contests' own (`gamesSettled`) and their
+ * events are given, so it reads the entries' picks, what their settled weeks saved, and the games
+ * of the weeks still open: three statements however many contests, two while none has settled a week.
+ *
+ * Don't use for: one contest (`loadSurvivorRecords`), or a ranked season (`loadSurvivorSeason`).
+ */
+export async function loadSurvivorRecordsByContests<Game extends SportEventRoundMatchStructure>(
+  deps: { predictions: SurvivorRecordsReadDeps['predictions']; slotStandings: Pick<SurvivorRecordsReadDeps['slotStandings'], 'findSettledSurvivorWeeks'> },
+  asked: readonly { contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>; entryIds: readonly string[] }[],
+  eventsById: ReadonlyMap<string, SportEvent>,
+  now: Date,
+  readOpenGames: OpenWeekGamesRead<Game>,
+): Promise<ReadonlyMap<string, SurvivorRecords<Game>>> {
+  const seasons = asked.map(({ contest, entryIds }) => {
+    const settledSlotIds = new Set(contest.coveredSlots.filter((slot) => slot.gamesSettled).map((slot) => slot.contestSeasonSlotId));
+    return { contest, entryIds: new Set(entryIds), hasSettled: settledSlotIds.size > 0, calendar: survivorCalendarOf(contest, eventsById, settledSlotIds, now) };
+  });
+  const open = seasons.flatMap(({ calendar }) => openWeeksOf(calendar));
+  const withSaved = seasons.filter(({ hasSettled }) => hasSettled).flatMap(({ entryIds }) => [...entryIds]);
+  const [predictions, saved, games] = await Promise.all([
+    deps.predictions.findByEntriesAndEvents(seasons.flatMap(({ entryIds }) => [...entryIds]), [...new Set(seasons.flatMap(({ contest }) => contest.sportEventIds))]),
+    withSaved.length === 0 ? [] : deps.slotStandings.findSettledSurvivorWeeks(withSaved),
+    open.length === 0 ? [] : readOpenGames(open),
+  ]);
+  return new Map(seasons.map(({ contest, entryIds, calendar }) => [contest.id, recordsOf(
+    withGames(calendar, games),
+    predictions.filter((pick) => entryIds.has(pick.contestEntryId)),
+    saved.filter((week) => entryIds.has(week.contestEntryId)),
+  )]));
+}
+
 /** An entry's run through the contest's weeks, from the records read for it: the one way its season is worked out. */
 export function survivorRunOf(entry: Pick<ContestEntry, 'id'> & EntrySlotStatuses, records: SurvivorRecords, lives: number): SurvivorRun {
   const { weeks, picksByEntry, savedByEntry } = records;
   return survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>(), savedByEntry.get(entry.id) ?? new Map<string, SurvivorSavedWeek>()), lives);
+}
+
+/** Whether an entry is out ahead of a week, by its run: one that went out in an earlier week of the contest picks no later one. */
+export function outAheadOf(contest: Pick<Contest, 'coveredSlots'>, records: Pick<SurvivorRecords, 'weeks'>, { eliminatedAt }: SurvivorRun): (contestSeasonSlotId: string) => boolean {
+  const placeOf = (contestSeasonSlotId: string | undefined) => contest.coveredSlots.findIndex((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
+  const outAt = eliminatedAt === null ? null : placeOf(records.weeks[eliminatedAt]?.contestSeasonSlotId);
+  return (contestSeasonSlotId) => outAt !== null && outAt < placeOf(contestSeasonSlotId);
 }
 
 /**

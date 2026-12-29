@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import type { ContestEntryPlaceDto, MyContestEntrySummaryDto } from '@/lib/api';
+import type { MyContestEntrySummaryDto } from '@/lib/api';
 import { buildContest, buildContestSportEvent, myContestEntriesData } from './test/contest-admin-fixtures';
 import { CurrentContestList } from './current-contest-list';
 
@@ -35,13 +35,12 @@ const myEntryRows: MyEntryFixture[] = [
   entry(entriesUsed.id, 'used-1', { canAddEntry: false }),
   entry(live.id),
 ];
-const livePlace = { entryId: 'live-1', position: 3, displayPosition: '3' };
 
 /** The week 2 slot of a live weekly contest, as the API names it on an entry it asks for picks. */
 const WEEK_2: MyContestEntrySummaryDto['openPickSlot'] = { contestSeasonSlotId: 'contest-slot-event-1', weekNumber: 2, status: ContestEntryStatus.DRAFT };
 
-function myEntries(rows: readonly MyEntryFixture[], places: Parameters<typeof myContestEntriesData>[1] = [livePlace], state: 'ready' | 'loading' = 'ready') {
-  return { entries: myContestEntriesData(rows, places).entries, state };
+function myEntries(rows: readonly MyEntryFixture[], state: 'ready' | 'loading' = 'ready') {
+  return { entries: myContestEntriesData(rows).entries, state };
 }
 
 function drawList(props: Partial<ComponentProps<typeof CurrentContestList>> = {}) {
@@ -142,19 +141,19 @@ describe('CurrentContestList', () => {
     expect(row('entries-used').queryByRole('button', { name: 'Add entry' })).not.toBeInTheDocument();
   });
 
-  it('shows the viewer\'s place on a live contest without how many are in it, and no button', () => {
+  it('says only Live on a live contest the viewer is in, with no place and no button: its places are on its own page', () => {
     drawList();
 
-    expect(screen.getByTestId('list-live-status')).toHaveTextContent(/^Live·you're 3rd$/);
+    expect(screen.getByTestId('list-live-status')).toHaveTextContent(/^Live$/);
     expect(row('live').queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('offers Make week 2 picks beside the place on a live weekly contest whose week 2 asks the entry for picks, to the entry\'s pick screen', () => {
+  it('offers Make week 2 picks on a live weekly contest whose week 2 asks the entry for picks, to the entry\'s pick screen', () => {
     const survivor = { ...live, contestType: ContestType.SURVIVOR };
     drawList({ contests: [survivor], myEntries: myEntries([entry(live.id, 'live-1', { openPickSlot: WEEK_2 })]) });
 
     expect(row('live').getByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live/entries/live-1');
-    expect(screen.getByTestId('list-live-status')).toHaveTextContent(/^Live·you're 3rd$/);
+    expect(screen.getByTestId('list-live-status')).toHaveTextContent(/^Live$/);
   });
 
   it('offers Edit picks on a live weekly contest once the entry has submitted the week taking picks', () => {
@@ -186,21 +185,17 @@ describe('CurrentContestList', () => {
   it('asks only the entry the API names an open week on for week 2 picks, and asks nothing when it names none', () => {
     const out = entry(live.id, 'live-out', { openPickSlot: null });
     const stillIn = entry(live.id, 'live-in', { openPickSlot: WEEK_2 });
-    const places: ContestEntryPlaceDto[] = [
-      { entryId: out.id, position: 4, tied: false, displayPosition: '4', isOut: true },
-      { entryId: stillIn.id, position: 1, tied: false, displayPosition: '1', isOut: false },
-    ];
 
-    const { unmount } = drawList({ contests: [live], myEntries: myEntries([out, stillIn], places) });
+    const { unmount } = drawList({ contests: [live], myEntries: myEntries([out, stillIn]) });
     expect(row('live').getByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live/entries/live-in');
     unmount();
 
-    drawList({ contests: [live], myEntries: myEntries([out], places) });
+    drawList({ contests: [live], myEntries: myEntries([out]) });
     expect(row('live').queryByRole('link', { name: 'Make week 2 picks' })).not.toBeInTheDocument();
   });
 
   it('offers no picks while the viewer\'s entries are still loading, so it never starts a second entry', () => {
-    drawList({ myEntries: myEntries([], [], 'loading') });
+    drawList({ myEntries: myEntries([], 'loading') });
 
     expect(screen.getByTestId('list-entered-note')).toHaveTextContent('Checking your entry...');
     expect(row('entered').queryByRole('button')).not.toBeInTheDocument();

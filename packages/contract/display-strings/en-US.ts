@@ -3705,7 +3705,6 @@ export const enUS = {
       ownerRemoved: '{{owner}} removed',
       teamsFindMember: 'Find a member or owner',
       ownersInviteSent: 'Co-owner invite sent to {{email}}',
-      entriesLivePlace: 'Live · {{place}}',
       inviteSuppressed: "Invitation made for {{email}}, but we can't email that address. Copy its link below to share it.",
       inviteNoEmail: 'Invitation made for {{email}}, but no email was sent. Copy its link below to share it.',
       inviteSent: 'Invitation sent to {{email}}',
@@ -4484,7 +4483,6 @@ export const enUS = {
       currentCloses: 'closes',
       currentStarts: 'starts',
       currentYourEntries: 'Your {{n}} entries',
-      currentPlace: "you're {{place}}",
       // The commissioner's draw.
       drawRun: 'Run draw',
       drawDescription: 'The draw deals each of the {{entries}} {{picks}} at random and enters them. It’s final: it can’t be undone or run again. Entries close, so no one can enter or leave afterwards, and everyone in the league sees who drew whom.',

@@ -337,6 +337,9 @@ administration area (root admin included), reusing the same shared components.
    three days) and a contest's pages keep Home lit; finished contests are My
    team's Past contests (#1763). Home lists contests and next steps, and no cup,
    trophy or championship content: those are on the Championships pages.
+   A live entry's place comes only from its contest's own leaderboard (a live hero
+   shows the top of it): a list of contests or entries says Live and the week to
+   pick, never a place (#4166).
    Commissioners also see a
    Commissioner tools button at its right end. The league selector stays in the
    app bar. An administration area replaces the league menu with its own frame.

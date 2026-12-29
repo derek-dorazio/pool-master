@@ -28,7 +28,7 @@ import { readEventsOnce } from '../events/event-reads';
 import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
 import { areEventPicksRevealed, contestCutoff, cutoffTiming, lockedOnlyPick, PickWindow, slotPicksRefusalOverWindows, type EventTiming, type SlotPicksClose, type SlotPicksEntry } from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
-import { loadSurvivorRecords, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
+import { loadSurvivorRecords, outAheadOf, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
 
 export type EntrySlotEditsDeps = SurvivorRecordsReadDeps & SlotsTakingPicksDeps & {
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
@@ -106,9 +106,7 @@ export async function entrySlotRefusals(
   ]);
   if (rules?.contestType !== ContestType.SURVIVOR) throw new Error(`Survivor contest ${contest.id} has no survivor rules.`);
   const { contestType } = rules;
-  const { eliminatedAt } = survivorRunOf(entry, records, survivorLivesOf(rules));
-  const placeOf = (contestSeasonSlotId: string | undefined) => contest.coveredSlots.findIndex((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-  const outAt = eliminatedAt === null ? null : placeOf(records.weeks[eliminatedAt]?.contestSeasonSlotId);
+  const isOutAheadOf = outAheadOf(contest, records, survivorRunOf(entry, records, survivorLivesOf(rules)));
   const picks = records.picksByEntry.get(entry.id);
   return new Map(slots.map(({ contestSeasonSlotId, scope, windows }) => {
     const week = records.weeks.find((each) => each.contestSeasonSlotId === contestSeasonSlotId);
@@ -116,7 +114,7 @@ export async function entrySlotRefusals(
     const games = scope === null ? [] : contestPickedGames(contestType, week?.games ?? [], scope.coverage);
     const standing = pick === undefined || pick.void !== null ? [] : [pick];
     return [contestSeasonSlotId, refusalOf(contestSeasonSlotId, windows, closeOf(gamesToLock.has(contestSeasonSlotId)), {
-      out: outAt !== null && outAt < placeOf(contestSeasonSlotId),
+      out: isOutAheadOf(contestSeasonSlotId),
       onlyPickLocked: windows.some((window) => lockedOnlyPick(contest, window, games, standing, now) !== null),
     })];
   }));

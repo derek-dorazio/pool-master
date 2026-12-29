@@ -9,7 +9,6 @@ import type {
   ContestDetailDto,
   ContestEntryDetailDto,
   ContestEntrySummaryDto,
-  ContestEntryPlaceDto,
   MyContestEntryListResponse,
   MyContestEntrySummaryDto,
   ContestManagementDetailDto,
@@ -458,22 +457,12 @@ async function servedEvent(
 }
 
 /**
- * The API's my-entries answer for these entries and places (#3317): one row per entry, in the
- * order given, each with its place, and the one whose place its contest's row shows marked as the
- * API marks it, the lowest position. An entry given `slots` is SUBMITTED once one of them is.
- * Test data only: the web reads `isContestBest` and `status`, and never ranks.
+ * The API's my-entries answer for these entries (#3317): one row per entry, in the order given. An
+ * entry given `slots` is SUBMITTED once one of them is. Test data only: the web reads `status`.
  */
 export function myContestEntriesData(
   entries: readonly (Pick<MyContestEntrySummaryDto, 'id' | 'name' | 'contestId'> & Partial<MyContestEntrySummaryDto> & { slots?: readonly { status: MyContestEntrySummaryDto['status'] }[] })[],
-  places: readonly (Pick<ContestEntryPlaceDto, 'entryId' | 'position' | 'displayPosition'> & Partial<ContestEntryPlaceDto>)[] = [],
 ): MyContestEntryListResponse {
-  const placeOf = new Map(places.map((place): [string, ContestEntryPlaceDto] => [place.entryId, { tied: false, isOut: false, ...place }]));
-  const bestOf = new Map<string, ContestEntryPlaceDto>();
-  for (const entry of entries) {
-    const place = placeOf.get(entry.id);
-    const best = bestOf.get(entry.contestId);
-    if (place !== undefined && (best === undefined || place.position < best.position)) bestOf.set(entry.contestId, place);
-  }
   return {
     entries: entries.map((entry) => ({
       id: entry.id,
@@ -482,8 +471,6 @@ export function myContestEntriesData(
       status: entry.status ?? (entry.slots?.some((slot) => slot.status === ContestEntryStatus.SUBMITTED) ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT),
       openPickSlot: entry.openPickSlot ?? null,
       canAddEntry: entry.canAddEntry ?? false,
-      place: placeOf.get(entry.id) ?? null,
-      isContestBest: bestOf.get(entry.contestId)?.entryId === entry.id,
     })),
   };
 }

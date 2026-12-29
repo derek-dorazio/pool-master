@@ -766,7 +766,12 @@
     "openPickSlotId": "epic #4085: #3980: MyContestEntrySummaryDto.openPickSlot, on the viewer's own entry rows",
     "canEnter": "epic #4085: #4148: ContestDetailDto.entryRefusal, null when the viewer can enter",
     "findOpenPickSlots": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
-    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by"
+    "openPickSlotOf": "epic #4085: #4148: openPickSlots, by the rule the pick saves refuse by",
+    "ContestEntryPlaceDto": "epic #4085: #4166: no list row carries a live place; the contest's own leaderboard does",
+    "ContestEntryPlaceDtoSchema": "epic #4085: #4166: no list row carries a live place; the contest's own leaderboard does",
+    "isContestBest": "epic #4085: #4166: no list row carries a live place; the contest's own leaderboard does",
+    "placesOfEntries": "epic #4085: #4166: ContestService.listMyLeagueEntries works out no leaderboard",
+    "survivorRunWithNoWeekSubmitted": "epic #4085: #4166: survivorRunOf over loadSurvivorRecordsByContests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1532,5 +1537,10 @@
   "openPickSlotId": 0,
   "canEnter": 0,
   "findOpenPickSlots": 0,
-  "openPickSlotOf": 0
+  "openPickSlotOf": 0,
+  "ContestEntryPlaceDto": 0,
+  "ContestEntryPlaceDtoSchema": 0,
+  "isContestBest": 0,
+  "placesOfEntries": 0,
+  "survivorRunWithNoWeekSubmitted": 0
 }

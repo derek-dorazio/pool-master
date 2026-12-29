@@ -69,19 +69,16 @@ describe('useMyContestEntries', () => {
     return renderHook(() => useMyContestEntries('league-1', true), { wrapper });
   }
 
-  it('hands the screens the API\'s rows as answered, each contest\'s picked out by its id, ranking nothing itself', async () => {
-    const a1Place = { entryId: 'a-1', position: 7, tied: false, displayPosition: '7', isOut: false };
-    const a2Place = { entryId: 'a-2', position: 3, tied: true, displayPosition: 'T3', isOut: false };
-    const row = (id: string, contestId: string, place: typeof a1Place | null, isContestBest: boolean) => ({ id, name: id, contestId, status: 'SUBMITTED' as const, openPickSlot: null, canAddEntry: false, place, isContestBest });
-    // The API's best entry is handed on as marked, even where it is not the lowest position here.
-    const entries = [row('a-1', 'contest-a', a1Place, true), row('a-2', 'contest-a', a2Place, false), row('b-1', 'contest-b', null, false)];
+  it('hands the screens the API\'s rows as answered, each contest\'s picked out by its id', async () => {
+    const row = (id: string, contestId: string) => ({ id, name: id, contestId, status: 'SUBMITTED' as const, openPickSlot: null, canAddEntry: false });
+    const entries = [row('a-1', 'contest-a'), row('a-2', 'contest-a'), row('b-1', 'contest-b')];
     listMyContestEntriesMock.mockResolvedValue({ data: { entries } });
 
     const { result } = renderMine();
 
     await waitFor(() => expect(result.current.state).toBe('ready'));
     expect(result.current.entries).toEqual(entries);
-    expect(myContestEntriesOf(result.current.entries, 'contest-a').map((entry) => [entry.id, entry.isContestBest])).toEqual([['a-1', true], ['a-2', false]]);
+    expect(myContestEntriesOf(result.current.entries, 'contest-a').map((entry) => entry.id)).toEqual(['a-1', 'a-2']);
     expect(myContestEntriesOf(result.current.entries, 'contest-c')).toEqual([]);
   });
 
