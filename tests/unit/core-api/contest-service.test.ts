@@ -3192,6 +3192,36 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     expect(gameTimes).not.toHaveBeenCalled();
   });
 
+  it.each<[string, ContestType, number]>([
+    ['reads its contest\'s events no more for a squares entry, whose slots answer without them', ContestType.SQUARES, 0],
+    ['reads them once for a lineup, to say which slots can change', ContestType.TIERED, 1],
+  ])('answers a renamed entry, and once written %s (#4153)', async (_what, contestType, eventReads) => {
+    const { readers } = watchedGames([
+      legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),
+    ]);
+    const findContestEvents = jest.fn(async (_ids: readonly string[]) => [STARTED_EVENT]);
+    const owned = { ...DEFAULT_ENTRY_WITH_SQUAD, contestId: squares.id };
+    const edit = mockFn<ContestEntryRepository['edit']>(async () => {
+      findContestEvents.mockClear();
+      return owned;
+    });
+    const service = buildService({
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue({ ...squares, contestType, squaresGame: contestType === ContestType.SQUARES ? squares.squaresGame : undefined }) }),
+      configurations: createMockContestConfigurationRepo({ findRulesByContest: jest.fn().mockResolvedValue({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }) }),
+      ...readers,
+      sportEvents: fakeSportEventRepo({ findContestEvents }),
+      memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })) }),
+      squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
+      entries: createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([owned]), findByIdWithSquad: jest.fn().mockResolvedValue(owned), edit }),
+      now: () => new Date(STARTED_EVENT.startDate.getTime() - 60_000),
+    });
+
+    await service.updateEntry(squares.id, owned.id, 'user-1', { name: 'Renamed' });
+
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(findContestEvents).toHaveBeenCalledTimes(eventReads);
+  });
+
   it('is closed once its game has kicked off', async () => {
     const { service } = squaresService(new Date(KICKOFF.getTime() + 60_000));
 

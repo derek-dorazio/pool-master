@@ -1011,8 +1011,7 @@ export class ContestService {
     // their own picks regardless of contest status.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
     const picks = await this.deps.picks.findByEntriesWithParticipant([row.id]);
-    // A squares entry's own team has no slot to answer, so its events are not read.
-    const events = isOwner && context.contest.contestType === ContestType.SQUARES ? [] : await this.findContestEvents(context.contest);
+    const events = await this.findEntryEvents(context.contest, isOwner);
     const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest, events);
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
 
@@ -2367,8 +2366,18 @@ export class ContestService {
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
-      await this.entrySlotsShown(contest, await this.findContestEvents(contest), row, true),
+      await this.entrySlotsShown(contest, await this.findEntryEvents(contest, true), row, true),
     );
+  }
+
+  /**
+   * The contest's events, as one entry's answer needs them: for what may be done on its slots, and
+   * for another team's entry which of its picks are revealed. A squares entry answers its own team
+   * without them, so none is read.
+   * Don't use for: a contest's events for any other answer. Use `findContestEvents`.
+   */
+  private async findEntryEvents(contest: ContestWithDraw, own: boolean): Promise<SportEvent[]> {
+    return own && contest.contestType === ContestType.SQUARES ? [] : this.findContestEvents(contest);
   }
 
   /** What the viewer may do on each of the entry's slots, the one its page opens on for them, and those it has results for. `events` are the contest's. */
