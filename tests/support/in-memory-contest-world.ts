@@ -802,7 +802,10 @@ export class InMemoryContestWorld {
             && (entry.squadId === viewerSquadId || entry.slots.some((slot) => slot.status === 'SUBMITTED')))
           .sort((left, right) => this.byEntryOrder(left, right))
           .map((entry) => this.withSquad(entry))
-          .map(({ id, name, squadId, squadName }) => ({ id, name, squadId, squadName })),
+          .map(({ id, name, squadId, squadName, slots }) => ({ id, name, squadId, squadName, hasEntered: slots.some((slot) => slot.status === 'SUBMITTED') })),
+      findSummariesOfAll: async (contestId) =>
+        this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)).map(({ id, name, squadId, squadName }) => ({ id, name, squadId, squadName })),
+      findSummariesOnGrid: unexercised('ContestEntryRepository.findSummariesOnGrid'),
       findEntrants: async (contestId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.slots.some((slot) => slot.status === 'SUBMITTED'))
@@ -834,15 +837,6 @@ export class InMemoryContestWorld {
           .filter((entry) => entry.squadId === squadId && contestIds.includes(entry.contestId))
           .sort((left, right) => left.contestId.localeCompare(right.contestId) || left.entryNumber - right.entryNumber)
           .map((entry) => this.withSquad(entry)),
-      countForContest: async (contestId) => {
-        const all = [...this.entries.values()].filter((entry) => entry.contestId === contestId);
-        const submitted = all.filter((entry) => entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED));
-        return {
-          submittedEntryCount: submitted.length,
-          enteredSquadCount: new Set(submitted.map((entry) => entry.squadId)).size,
-          allEntryCount: all.length,
-        };
-      },
       countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
       countByContests: unexercised('ContestEntryRepository.countByContests'),
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
@@ -977,7 +971,8 @@ export class InMemoryContestWorld {
       findWithSeatsById: unexercised('SquadRepository.findWithSeatsById'),
       findAllWithSeatsOfLeague: unexercised('SquadRepository.findAllWithSeatsOfLeague'),
       countCreatedBy: unexercised('SquadRepository.countCreatedBy'),
-      countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
+      countActiveByLeague: async (leagueId) =>
+        [...this.squads.values()].filter((squad) => squad.leagueId === leagueId && squad.status === SquadStatus.ACTIVE).length,
       create: async (input) => this.addSquad(input.leagueId, input.name, input),
       editDetails: async (id, details) => this.patchSquad(id, details),
       activate: unexercised('SquadRepository.activate'),

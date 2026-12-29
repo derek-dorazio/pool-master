@@ -127,6 +127,38 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
       .toEqual([[first, 0, 9, fixture.userId], [second, 3, 1, fixture.userId]]);
   });
 
+  it('[with-squad] ContestEntryRepository.findSummariesOnGrid lists an entry holding a box as entered, once however many it holds, with the viewer\'s own entry without one as not entered', async () => {
+    const fixture = await seedSquaresContest();
+    const squares = new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const entries = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const [mine, theirs] = fixture.entryIds;
+    const { squadId } = await getPrisma().contestEntry.findUniqueOrThrow({ where: { id: mine }, select: { squadId: true } });
+    await squares.claim(claimOf(fixture, theirs, 0, 0));
+    await squares.claim(claimOf(fixture, theirs, 0, 1));
+
+    const rows = await entries.findSummariesOnGrid(fixture.contestId, squadId);
+
+    expect(new Map(rows.map((row) => [row.id, row.hasEntered]))).toEqual(new Map([[mine, false], [theirs, true]]));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('[no-squad] ContestEntryRepository.findSummariesOnGrid lists only the entries holding a box to a viewer with no team, counting this contest\'s boxes inside the entries\' statement', async () => {
+    const fixture = await seedSquaresContest();
+    const other = await seedSquaresContest();
+    const squares = new PrismaSquaresRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const entries = new PrismaContestEntryRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    await squares.claim(claimOf(fixture, fixture.entryIds[1], 4, 4));
+    await squares.claim(claimOf(other, other.entryIds[0], 4, 4));
+
+    const { result: rows, statements } = await recordStatements(() => entries.findSummariesOnGrid(fixture.contestId, null));
+
+    expect(rows.map((row) => [row.id, row.hasEntered])).toEqual([[fixture.entryIds[1], true]]);
+    const [counted, ...others] = statements.filter(({ sql }) => sql.includes('"contest_entry_squares"'));
+    expect(others).toEqual([]);
+    // The count names the contest: without it the boxes of every contest are grouped for one list.
+    expect(counted.sql).toMatch(/COUNT\(\*\)[^)]*"contest_entry_squares"\."contest_id" = \$\d+ GROUP BY/);
+  });
+
   it('refuses a box already held, keeping its holder', async () => {
     const fixture = await seedSquaresContest();
     const squares = integrationOwners().contests.squares;

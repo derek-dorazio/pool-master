@@ -4,6 +4,7 @@ import { ContestType, PickEmMode, formatParticipantCount, type SportNoun } from 
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
 import { requestNumberRange } from '@/features/shared/ui/request-bounds';
+import { playerNoun } from './contest-sport';
 
 /** A rule's lowest and highest value. */
 type NumberRange = { min: number; max: number };
@@ -273,7 +274,7 @@ export function parseContestRules(
       return parseRandomDrawRules(values, bounds.limits, participant);
     // A Clutch Card picks players by tier, as a tiered contest picks its field (#2030).
     case ContestType.CLUTCH_CARD:
-      return parseTieredRules(values, bounds.tieredRosterChoices, clutchCardPick(), ContestType.CLUTCH_CARD);
+      return parseTieredRules(values, bounds.tieredRosterChoices, playerNoun(), ContestType.CLUTCH_CARD);
     case ContestType.PICK_EM:
       return parsePickEmRules(values, bounds.limits);
     case ContestType.BRACKET:
@@ -283,11 +284,6 @@ export function parseContestRules(
     case ContestType.SQUARES:
       return parseSquaresRules(values, bounds.limits);
   }
-}
-
-/** What a Clutch Card picks (#2030): players, whatever the sport calls its competitors. */
-export function clutchCardPick(): SportNoun {
-  return { one: displayString('word.player', { count: 1 }), many: displayString('word.player', { count: 2 }) };
 }
 
 /** "Golfers per entry", "Horses per entry": the roster-size field's label, in the sport's words. */

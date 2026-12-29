@@ -10,7 +10,9 @@
  * - `oneShapeSchema`: an entity whose by-id answer would add nothing to its row (a sport, a
  *   position). One shape, the plain `FooDto` name, the same refusals as a Summary.
  * - `listResponse`: the envelope of a list route. It takes only a Summary or a one-shape row, so a
- *   list of Details does not compile, and it carries the one list. `listResponseRef` is the only
+ *   list of Details does not compile, and it carries the one list. A plain value may stand beside
+ *   the list, declared as worked out from the rows (`fromRows`) or as loaded from elsewhere
+ *   (`loadedFromElsewhere`, as on a row). `listResponseRef` is the only
  *   reference a route whose operation id starts with `list` accepts as its 200
  *   (`packages/core-api/src/core/typed-routes.ts`).
  *
@@ -97,7 +99,7 @@ type AlwaysPresent<Field extends z.core.$ZodType> = undefined extends z.output<F
 type AlwaysPresentFields<Shape extends z.ZodRawShape> = { [Key in keyof Shape]: AlwaysPresent<Shape[Key]> };
 type AlwaysPresentLoaded<Loaded extends LoadedFields> = { [Key in keyof Loaded]: Loaded[Key] & { readonly schema: AlwaysPresent<Loaded[Key]['schema']> } };
 
-type SchemasOf<Loaded extends LoadedFields> = { [Key in keyof Loaded]: Loaded[Key]['schema'] };
+type SchemasOf<Loaded extends Readonly<Record<string, { readonly schema: z.ZodType }>>> = { [Key in keyof Loaded]: Loaded[Key]['schema'] };
 
 /** What every builder's `doc` says about the entity's row. */
 interface RowDoc {
@@ -255,11 +257,53 @@ interface ListDoc {
   readonly dontUseFor: readonly NotFor[];
 }
 
+/** A plain value a list's service works out from the rows of the same answer. It adds no read. */
+interface FromRowsField {
+  /** What the value means that a count of the rows does not. */
+  readonly why: string;
+  /** The value's schema. Described like any other field. */
+  readonly schema: z.ZodType;
+}
+type FromRowsFields = Readonly<Record<string, FromRowsField>>;
+
+/** An envelope's member holds one plain value: a list answer has one list. */
+type PlainValue<Field extends z.core.$ZodType> = undefined extends z.output<Field>
+  ? Refused<'an optional field: an answer always holds each field, so make it nullable'>
+  : [z.output<Field>] extends [Simple] ? Field
+    : Refused<'an array or an object: a list answer carries its one list, and plain values beside it'>;
+type PlainMembers<Members extends Readonly<Record<string, { readonly schema: z.ZodType }>>> = {
+  [Key in keyof Members]: Members[Key] & { readonly schema: PlainValue<Members[Key]['schema']> };
+};
+
+/** The mark `listResponse` puts on an envelope. Exported so a DTO module's envelope type can be written out. */
+export interface ListEnvelopeMark { readonly [LIST_ENVELOPE]: { readonly name: string; readonly routeDescription: string } }
+/** What `listResponse` returns: the envelope's schema, marked with its name and its route's description. */
+type ListEnvelope<Shape extends z.ZodRawShape> = z.ZodObject<Shape> & ListEnvelopeMark;
+
+/** What stands beside the list, by where each value comes from. */
+interface ListMembers<FromRows extends FromRowsFields, Loaded extends LoadedFields> {
+  /**
+   * Values worked out from this answer's own rows: no read, so no decision; the list's statement
+   * pin shows none was added. Only on a list that returns every row it has. On a list that is
+   * paged or filtered the rows are not the whole set, and the value is an aggregate, declared in
+   * `loadedFromElsewhere`.
+   */
+  readonly fromRows: FromRows & PlainMembers<FromRows>;
+  /** Values read from another table, declared as on a row. */
+  readonly loadedFromElsewhere: Loaded & PlainMembers<Loaded>;
+}
+
+function besideRows(fromRows: FromRowsFields): string {
+  const fields = Object.entries(fromRows);
+  return fields.length === 0 ? '' : ` Beside the rows, worked out from them: ${fields.map(([field, { why }]) => `\`${field}\` (${why})`).join('; ')}.`;
+}
+
 /**
- * The envelope of a list route, registered as `name`: `{ [key]: row[] }`, one list and nothing
- * else (declared plain-value envelope members are #4108's to add). `row` is a Summary or a
- * one-shape schema; a Detail or a plain object does not compile.
- * The route's description is written from `doc` and the row's declarations (`listResponseRef`).
+ * The envelope of a list route, registered as `name`: `{ [key]: row[] }`, one list, and beside it
+ * only the plain values `members` declares. `row` is a Summary or a one-shape schema; a Detail or
+ * a plain object does not compile.
+ * The route's description is written from `doc`, the row's declarations and the members'
+ * (`listResponseRef`).
  * Don't use for: an answer with several lists. That is a screen answer, named `get<Screen>`.
  */
 export function listResponse<Key extends string, Row extends ListRowSchema>(
@@ -267,7 +311,28 @@ export function listResponse<Key extends string, Row extends ListRowSchema>(
   key: Key,
   row: Row,
   doc: ListDoc,
-) {
+): ListEnvelope<{ [Each in Key]: z.ZodArray<Row> }>;
+export function listResponse<
+  Key extends string,
+  Row extends ListRowSchema,
+  FromRows extends FromRowsFields,
+  Loaded extends LoadedFields,
+>(
+  name: `${string}ListResponse`,
+  key: Key,
+  row: Row,
+  doc: ListDoc,
+  members: ListMembers<FromRows, Loaded>,
+): ListEnvelope<{ [Each in Key]: z.ZodArray<Row> } & SchemasOf<FromRows> & SchemasOf<Loaded>>;
+export function listResponse(
+  name: `${string}ListResponse`,
+  key: string,
+  row: ListRowSchema,
+  doc: ListDoc,
+  members?: { readonly fromRows: FromRowsFields; readonly loadedFromElsewhere: LoadedFields },
+): ListEnvelope<z.ZodRawShape> {
+  const fromRows: FromRowsFields = members?.fromRows ?? {};
+  const loaded: LoadedFields = members?.loadedFromElsewhere ?? {};
   const of = metaOf(row, 'listResponse');
   const detail = doc.detail === 'ONE_SHAPE' ? `none: ${of.doc.what.toLowerCase()} has one shape` : `\`${doc.detail}\``;
   const left = of.doc.leavesOut === null ? '' : ` No ${of.doc.leavesOut}.`;
@@ -276,13 +341,21 @@ export function listResponse<Key extends string, Row extends ListRowSchema>(
     ...doc.dontUseFor,
   ];
   const notFor = neighbours.length === 0 ? '' : ` Don't use for: ${neighbours.map(({ what, use }) => `${what} (use \`${use}\`)`).join('; ')}.`;
-  const routeDescription = `Purpose: ${doc.purpose} Returns: \`${of.name}\` rows: ${of.doc.holds}.${left} Detail: ${detail}.${notFor}${loadsSentence(of.loaded)}`;
-  const shape = { [key]: z.array(row).describe(`The rows, each a \`${of.name}\`.`) } as { [Each in Key]: z.ZodArray<Row> };
-  const schema = registerSchema(name, z.object(shape).describe(`The answer of a list route: \`${of.name}\` rows and nothing else.`));
+  const routeDescription = `Purpose: ${doc.purpose} Returns: \`${of.name}\` rows: ${of.doc.holds}.${left} Detail: ${detail}.${besideRows(fromRows)}${notFor}${loadsSentence({ ...of.loaded, ...loaded })}`;
+  const unexplained = Object.entries(fromRows).find(([, each]) => each.why.trim() === '');
+  if (unexplained !== undefined) {
+    throw new Error(`${name}: "${unexplained[0]}" is worked out from the rows and gives no reason.`);
+  }
+  const list = { [key]: z.array(row).describe(`The rows, each a \`${of.name}\`.`), ...Object.fromEntries(Object.entries(fromRows).map(([field, each]) => [field, each.schema])) };
+  if (Object.keys(list).length !== Object.keys(fromRows).length + 1) {
+    throw new Error(`${name}: "${key}" is both the list and a value beside it.`);
+  }
+  const shape = rowShape(name, list, loaded);
+  const beside = Object.keys(shape).filter((field) => field !== key).map((field) => `\`${field}\``);
+  const holds = beside.length === 0 ? 'and nothing else' : `and beside them ${beside.join(' and ')}`;
+  const schema = registerSchema(name, z.object(shape).describe(`The answer of a list route: \`${of.name}\` rows ${holds}.`));
   return Object.assign(schema, { [LIST_ENVELOPE]: { name, routeDescription } } as const);
 }
-
-type ListEnvelopeSchema = z.ZodType & { readonly [LIST_ENVELOPE]: { readonly name: string; readonly routeDescription: string } };
 
 /** A list route's 200: the reference to an envelope `listResponse` built, carrying the route's description. */
 export interface ListResponseRef {
@@ -295,7 +368,7 @@ export interface ListResponseRef {
  * file accepts.
  * Don't use for: any other answer. Use `schemaRef`.
  */
-export function listResponseRef(envelope: ListEnvelopeSchema): ListResponseRef {
+export function listResponseRef(envelope: z.ZodType & ListEnvelopeMark): ListResponseRef {
   const { name, routeDescription } = envelope[LIST_ENVELOPE];
   return { $ref: `${name}#`, [LIST_ROUTE_DESCRIPTION]: routeDescription };
 }

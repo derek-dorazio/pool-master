@@ -38,7 +38,7 @@ import { YearInReviewEmailsJobPayloadSchema } from '../history/year-review-job-r
 import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
-import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-reminder-job';
+import { ContestEntryRemindersJobPayloadSchema, SendContestEntryReminderJobPayloadSchema } from '../notifications/entry-reminder-job';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
@@ -92,6 +92,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
+  [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: SendContestEntryReminderJobPayloadSchema,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: CheckProviderFindingsJobPayloadSchema,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: SweepstakesDrawReceiptsJobPayloadSchema,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: ReopenVoidedEntryWeeksJobPayloadSchema,
@@ -180,6 +181,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
+  [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: () => ({}),
   // One provider's leagues, so the job names no one league; it is keyed to its Provider row.
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: () => ({}),
   // The sweep reads only the contest's draw, so the job names no event.
@@ -308,6 +310,8 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: null,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: null,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: null,
+  // One press of the button: no later job sends it.
+  [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: nothing,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: null,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: null,
   // One contest's weeks on one event: two things, so no one subject.

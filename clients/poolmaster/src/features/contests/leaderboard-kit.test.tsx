@@ -324,8 +324,8 @@ describe('YourBestNote', () => {
     { entryId: 'entry-5', entryName: 'Crushers 3', displayPosition: '4', position: 4, points: 10, squadId: 'squad-1', squadName: 'Casey Crushers' },
   ];
 
-  it('names the viewer\'s best placed entry, skipping one not yet placed, with its place and points', () => {
-    render(<YourBestNote entries={ranked} mySquadId="squad-1" points={(row) => row.points} testId="my-best" />);
+  it('names the viewer\'s best placed entry, skipping one not yet placed, with its place and total', () => {
+    render(<YourBestNote entries={ranked} mySquadId="squad-1" total={(row) => String(row.points)} testId="my-best" />);
 
     expect(screen.getByTestId('my-best')).toHaveTextContent('Your best: T2 · Crushers 1, 42.5');
   });
@@ -333,8 +333,8 @@ describe('YourBestNote', () => {
   it('says nothing for a viewer without a squad or without a placed entry', () => {
     render(
       <>
-        <YourBestNote entries={ranked} mySquadId={null} points={(row) => row.points} testId="no-squad" />
-        <YourBestNote entries={ranked} mySquadId="squad-9" points={(row) => row.points} testId="no-entry" />
+        <YourBestNote entries={ranked} mySquadId={null} total={(row) => String(row.points)} testId="no-squad" />
+        <YourBestNote entries={ranked} mySquadId="squad-9" total={(row) => String(row.points)} testId="no-entry" />
       </>,
     );
 

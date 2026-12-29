@@ -175,6 +175,7 @@ export type SharedEnums = {
   BackgroundJobFinalFailure: Enums.BackgroundJobFinalFailure;
   BackgroundJobSubjectKind: Enums.BackgroundJobSubjectKind;
   FindingsRowSource: Enums.FindingsRowSource;
+  EntryReminderBlock: Enums.EntryReminderBlock;
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;

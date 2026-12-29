@@ -160,6 +160,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.DRAW,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.DRAW,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: BackgroundJobKind.SYNC,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobKind.PICKS,
@@ -228,6 +229,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: false,
+  [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: false,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: false,
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: false,
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: false,
@@ -306,6 +308,8 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // Queued once, by the void or the sync that needs it.
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // Queued once, by the commissioner's press.
+  [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // A sweep queues it again while its work is still owed.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // The five-minute PLAN_PREVIEW_NOTICES sweep reads every league due a reminder and not yet told,

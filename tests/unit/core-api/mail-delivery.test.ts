@@ -219,6 +219,7 @@ describe('EMAIL_CONFIG defaults', () => {
       allowedRecipients: [],
       sendRatePerSecond: 10,
       entryReminderHours: [48, 24, 3],
+      manualEntryReminderWaitHours: 24,
       standingsBufferMinutes: 30,
       rescheduleNoticeGapHours: 24,
       weeklyDigestHour: 3,

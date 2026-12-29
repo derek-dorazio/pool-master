@@ -29,7 +29,7 @@ import {
   type MatchPlace,
 } from '@poolmaster/shared/domain';
 import {
-  BracketLeaderboardResponseSchema,
+  type ContestEntryStandingSummaryDto,
   GamePicksResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, setEventSlotsStatus } from './builders';
@@ -42,7 +42,7 @@ import {
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
-import { expectEntryStanding } from '../support/expect-entry-standing';
+import { bracketLeaderboardSchema, expectEntryStanding } from '../support/registered-schema';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { readHomeAway } from '../support/match-requests';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
@@ -88,6 +88,12 @@ async function leagueOfThree(label: string) {
     return member;
   };
   return { commissioner, league, bob: await join(`${label} Bob`), cara: await join(`${label} Cara`) };
+}
+
+/** What a bracket's row says beside its total. */
+function bracketOf({ standing }: ContestEntryStandingSummaryDto) {
+  if (standing.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket row');
+  return standing;
 }
 
 describe('SDK Functional: a bracket pool (#721)', () => {
@@ -253,10 +259,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // A bracket has its own leaderboard: the roster one refuses it.
     expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
 
-    const standings = async () => expectMatchesSchema(BracketLeaderboardResponseSchema, (await getBracketLeaderboard({ client: cara.client, path: { contestId } })).data);
+    const standings = async () => expectMatchesSchema(bracketLeaderboardSchema, (await getBracketLeaderboard({ client: cara.client, path: { contestId } })).data);
     // Each entry's place, points and most possible points; entries sharing a place have no order between them.
     const board = async () => Object.fromEntries((await standings()).entries
-      .map((entry) => [entry.entryId, [entry.displayPosition, entry.points, entry.maxPossiblePoints]]));
+      .map((entry) => [entry.id, [entry.displayPosition, Number(entry.totalText), bracketOf(entry).maxPossiblePoints]]));
     expect(await board()).toEqual({
       [entries.alice]: ['T1', 0, 32],
       [entries.bob]: ['T1', 0, 32],
@@ -320,13 +326,13 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     await win([at(4, 1), 1, 70, 66]);
     const decided = await standings();
     expect(decided.finalTotalPoints).toBe(136);
-    expect(decided.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.points, entry.maxPossiblePoints, entry.correctPickCount, entry.tiebreakerValue])).toEqual([
-      [entries.alice, '1', 31, 31, 14, 140],
-      [entries.bob, '2', 31, 31, 14, 120],
-      [entries.cara, '3', 15, 15, 9, 150],
+    expect(decided.entries.map((entry) => [entry.id, entry.displayPosition, entry.totalText, bracketOf(entry).maxPossiblePoints])).toEqual([
+      [entries.alice, '1', '31', 31],
+      [entries.bob, '2', '31', 31],
+      [entries.cara, '3', '15', 15],
     ]);
     // Each entry's champion pick, with its seed: right for Alice and Bob, Cara's 2 seed out.
-    expect(decided.entries.map((entry) => [entry.entryId, entry.champion?.sportEventParticipantId, entry.champion?.seedNumber, entry.champion?.outcome])).toEqual([
+    expect(decided.entries.map((entry) => [entry.id, bracketOf(entry).champion?.sportEventParticipantId, bracketOf(entry).champion?.seedNumber, bracketOf(entry).champion?.outcome])).toEqual([
       [entries.alice, row(1), 1, PickOutcome.CORRECT],
       [entries.bob, row(1), 1, PickOutcome.CORRECT],
       [entries.cara, row(2), 2, PickOutcome.BUSTED],
@@ -383,10 +389,10 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     await win([at(4, 1), 1, 70, 60]);
     const settled = await standings();
     expect(settled.finalTotalPoints).toBe(136);
-    expect(settled.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.points])).toEqual([
-      [entries.alice, '1', 31],
-      [entries.bob, '2', 31],
-      [entries.cara, '3', 15],
+    expect(settled.entries.map((entry) => [entry.id, entry.displayPosition, entry.totalText])).toEqual([
+      [entries.alice, '1', '31'],
+      [entries.bob, '2', '31'],
+      [entries.cara, '3', '15'],
     ]);
     // The opened row stands as it settled too, from the entry's saved picks.
     const aliceSettled = await opened(entries.alice);
@@ -487,11 +493,11 @@ describe('SDK Functional: a bracket pool (#721)', () => {
 
     // Alice: all three Wild Card games (3), the 1 and the 5 in the Divisional round (4), the 5 champion (4).
     // Bob: only the 3 (1) and the 1 in the Divisional round (2); his 2 and his champion 1 are busted.
-    const leaderboard = expectMatchesSchema(BracketLeaderboardResponseSchema, (await getBracketLeaderboard({ client: bob.client, path: { contestId } })).data);
+    const leaderboard = expectMatchesSchema(bracketLeaderboardSchema, (await getBracketLeaderboard({ client: bob.client, path: { contestId } })).data);
     expect(leaderboard.finalTotalPoints).toBe(43);
-    expect(leaderboard.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.points, entry.maxPossiblePoints])).toEqual([
-      [aliceEntry, '1', 11, 11],
-      [bobEntry, '2', 3, 3],
+    expect(leaderboard.entries.map((entry) => [entry.id, entry.displayPosition, entry.totalText, bracketOf(entry).maxPossiblePoints])).toEqual([
+      [aliceEntry, '1', '11', 11],
+      [bobEntry, '2', '3', 3],
     ]);
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');
@@ -590,7 +596,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     await win([at(3, 1), 1]);
 
     // Two semi-final wins at the first value, 1 each, and the final at the second, 4.
-    const board = expectMatchesSchema(BracketLeaderboardResponseSchema, (await getBracketLeaderboard({ client: commissioner.client, path: { contestId } })).data);
-    expect(board.entries.map((entry) => [entry.entryId, entry.points, entry.maxPossiblePoints])).toEqual([[entryId, 6, 6]]);
+    const board = expectMatchesSchema(bracketLeaderboardSchema, (await getBracketLeaderboard({ client: commissioner.client, path: { contestId } })).data);
+    expect(board.entries.map((entry) => [entry.id, entry.totalText, bracketOf(entry).maxPossiblePoints])).toEqual([[entryId, '6', 6]]);
   });
 });

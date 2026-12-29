@@ -1,5 +1,4 @@
 import {
-  buildContestEntryUrl,
   buildContestUrl,
   buildCreateContestUrl,
   buildEntryUrl,
@@ -20,11 +19,10 @@ describe('buildCreateContestUrl', () => {
 });
 
 describe('contest links', () => {
-  it('links the contest page, one entry opened on it (?entry=) and the entry\'s pick screen, each id encoded', () => {
+  it('links the contest page and an entry\'s own page, each id encoded', () => {
     const base = 'https://app.example.test/';
     expect(buildContestUrl(base, 'OFFICE24', 'contest-1')).toBe('https://app.example.test/league/OFFICE24/contests/contest-1');
-    expect(buildContestEntryUrl(base, 'OFFICE24', 'contest-1', 'entry 7')).toBe('https://app.example.test/league/OFFICE24/contests/contest-1?entry=entry%207');
-    expect(buildEntryUrl(base, 'OFFICE24', 'contest-1', 'entry-7')).toBe('https://app.example.test/league/OFFICE24/contests/contest-1/entries/entry-7');
+    expect(buildEntryUrl(base, 'OFFICE24', 'contest-1', 'entry 7')).toBe('https://app.example.test/league/OFFICE24/contests/contest-1/entries/entry%207');
   });
 });
 

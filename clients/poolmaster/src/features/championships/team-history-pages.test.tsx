@@ -113,6 +113,12 @@ function prime({ features = Object.values(PlanFeature), mySquadId = 'team-1', sw
 }
 
 const location = () => screen.getByTestId('location').textContent;
+
+/** Picks the other team once the picker lists it: the picker shows before the league's teams have answered. */
+async function pickRival(): Promise<void> {
+  await screen.findByRole('option', { name: 'Rival Squad' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Team' }), { target: { value: 'team-2' } });
+}
 /** The team and year each read of a year asked for, in order, and no other. */
 function expectYearsRead(...reads: [squadId: string, year: number][]) {
   expect(getSquadYearHistoryMock.mock.calls).toMatchObject(reads.map(([squadId, year]) => [{ path: { squadId }, query: { year } }]));
@@ -163,7 +169,7 @@ describe('Team history › one year', () => {
     renderHistory(MY_YEAR);
     await screen.findByTestId('team-year');
 
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Team' }), { target: { value: 'team-2' } });
+    await pickRival();
     await waitFor(() => expect(location()).toBe(`${LEAGUE}/championships/2026/teams/team-2`));
     fireEvent.change(screen.getByTestId('championships-year'), { target: { value: '2025' } });
     await waitFor(() => expect(location()).toBe(`${LEAGUE}/championships/2025/teams/team-2`));
@@ -322,7 +328,7 @@ describe('Team history › All time', () => {
     prime();
     renderHistory(MY_ALL_TIME);
 
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Team' }), { target: { value: 'team-2' } });
+    await pickRival();
 
     await waitFor(() => expect(location()).toBe(`${LEAGUE}/history/teams/team-2`));
     await waitFor(() => expect(getSquadAllTimeHistoryMock).toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-2' } })));

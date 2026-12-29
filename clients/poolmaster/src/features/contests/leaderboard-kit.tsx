@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { ContestFormat, ContestStatus } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { Chip, DataGrid, DetailsPeek, PeekCard, SectionCard, Text, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences, type DataGridDetailRow } from '@/features/shared/ui';
-import { formatPoints } from './bracket-layout';
 import { ContestPageFrame } from './contest-header';
 import { ContestStatusBadge } from './contest-status-badge';
 import type { ScheduledEvent } from './schedule-changes';
@@ -173,13 +172,13 @@ export function LeaderboardFrame({
 export function YourBestNote<Row extends BoardRow>({
   entries,
   mySquadId,
-  points,
+  total,
   testId,
 }: {
   entries: Row[];
   mySquadId: string | null;
-  /** The points the board ranks by. */
-  points: (row: Row) => number;
+  /** The entry's total as the board shows it. */
+  total: (row: Row) => string;
   testId: string;
 }) {
   const myBest = mySquadId === null
@@ -188,5 +187,5 @@ export function YourBestNote<Row extends BoardRow>({
   if (!myBest) {
     return null;
   }
-  return <Text data-testid={testId} variant="meta">{displayString('page.contests.lbYourBest', { place: myBest.displayPosition ?? '', entry: myBest.entryName, points: formatPoints(points(myBest)) })}</Text>;
+  return <Text data-testid={testId} variant="meta">{displayString('page.contests.lbYourBest', { place: myBest.displayPosition ?? '', entry: myBest.entryName, points: total(myBest) })}</Text>;
 }

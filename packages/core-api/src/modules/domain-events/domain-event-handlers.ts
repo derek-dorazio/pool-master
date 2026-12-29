@@ -43,6 +43,7 @@ import { scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-pla
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
 import { sendYearInReviewHandler } from '../history/year-review-job-requests';
+import { sendContestEntryReminderHandler } from '../notifications/entry-reminder-job';
 import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { welcomeJoinerHandler } from '../leagues/join-welcome-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
@@ -132,6 +133,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SEASON_SCHEDULE_STATE_CHANGED]: [crownSeasonCupsHandler],
   // New reminder hours have every open and live contest's next reminder worked out again (#1366).
   [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
+  // A commissioner's manual entry reminder is emailed by a job of its own (#4109).
+  [DomainEventType.CONTEST_ENTRY_REMINDER_SENT]: [sendContestEntryReminderHandler],
   // A closed year's review goes out by itself (#2666): no commissioner sends it.
   [DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED]: [sendYearInReviewHandler],
   // A join's commissioners hear of it at once, if it is one of the day's first three (#3446).

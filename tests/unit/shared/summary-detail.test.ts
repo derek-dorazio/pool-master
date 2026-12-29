@@ -170,6 +170,51 @@ describe('listResponse', () => {
     );
   });
 
+  it('carries beside its one list the plain values it declares, each required, and says in the route\'s description where each comes from', () => {
+    const Counted = listResponse('CountedProbeListResponse', 'probes', ProbeSummary, LIST_DOC, {
+      fromRows: { benchCount: { why: 'two probes of one bench count once', schema: z.number() } },
+      loadedFromElsewhere: { roomSize: { kind: 'AGGREGATE', from: 'Squad', why: 'the page prints it', decision: '2026-12-28, decisions log', schema: z.number().nullable() } },
+    });
+
+    expect(Object.keys(Counted.shape)).toEqual(['probes', 'benchCount', 'roomSize']);
+    expect(Counted.safeParse({ probes: [], benchCount: 0, roomSize: null }).success).toBe(true);
+    expect(Counted.safeParse({ probes: [] }).success).toBe(false);
+    expect(Counted.description).toBe('The answer of a list route: `ProbeSummaryDto` rows and beside them `benchCount` and `roomSize`.');
+    const description = listResponseRef(Counted)[LIST_ROUTE_DESCRIPTION];
+    expect(description).toContain('Detail: `getProbe`. Beside the rows, worked out from them: `benchCount` (two probes of one bench count once). Don\'t use for:');
+    expect(description).toContain('; `roomSize`, worked out from Squad: the page prints it (approved 2026-12-28, decisions log).');
+    expect(ProbeList.description).toBe('The answer of a list route: `ProbeSummaryDto` rows and nothing else.');
+  });
+
+  it('refuses at compile time a second list, an object or an optional value beside its list, a value from the rows with no reason and a loaded aggregate with no decision', () => {
+    const refused = () => {
+      // @ts-expect-error A list answer has one list: an array beside it is a second one.
+      listResponse('TwoListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { benches: { why: 'shown', schema: z.array(z.string()) } }, loadedFromElsewhere: {} });
+      // @ts-expect-error Nor an object.
+      listResponse('ObjectListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: {}, loadedFromElsewhere: { bench: { kind: 'CHILD_JOIN', from: 'Squad', why: 'shown', schema: z.object({ id: z.string() }) } } });
+      // @ts-expect-error A value beside the list is always present: nullable, never optional.
+      listResponse('MaybeListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { size: { why: 'shown', schema: z.number().optional() } }, loadedFromElsewhere: {} });
+      // @ts-expect-error A value from the rows says what it means that counting the rows does not.
+      listResponse('SilentListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { size: { schema: z.number() } }, loadedFromElsewhere: {} });
+      // @ts-expect-error A count read from another table needs the decision that approved it.
+      listResponse('UndecidedListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: {}, loadedFromElsewhere: { size: { kind: 'AGGREGATE', from: 'Squad', why: 'shown', schema: z.number() } } });
+    };
+    expect(refused).toBeInstanceOf(Function);
+  });
+
+  it('throws when a value beside the list gives a blank reason or decision, or takes the list\'s key or another value\'s', () => {
+    const size = { why: 'shown', schema: z.number() } as const;
+    const loadedSize = { kind: 'AGGREGATE', from: 'Squad', why: 'shown', decision: 'decided', schema: z.number() } as const;
+    expect(() => listResponse('BlankWhyListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { size: { ...size, why: ' ' } }, loadedFromElsewhere: {} }))
+      .toThrow('BlankWhyListResponse: "size" is worked out from the rows and gives no reason.');
+    expect(() => listResponse('BlankDecisionListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: {}, loadedFromElsewhere: { size: { ...loadedSize, decision: '' } } }))
+      .toThrow('BlankDecisionListResponse: a field loaded from Squad gives no reason or no decision.');
+    expect(() => listResponse('SameKeyListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { probes: size }, loadedFromElsewhere: {} }))
+      .toThrow('SameKeyListResponse: "probes" is both the list and a value beside it.');
+    expect(() => listResponse('TwiceListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { size }, loadedFromElsewhere: { size: loadedSize } }))
+      .toThrow('TwiceListResponse: "size" is both');
+  });
+
   it('refuses at compile time a list of Details, a list of plain objects, a name that does not end in ListResponse, and a reference to a hand-built envelope', () => {
     const refused = () => {
       // @ts-expect-error A list returns Summary rows, never Details.

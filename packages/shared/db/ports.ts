@@ -1343,8 +1343,8 @@ export interface ContestRepository {
   findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
    * The active teams of the contest's league with no entry in it that submitted an event (#3437),
-   * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says
-   * whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
+   * by name. It goes by submitted entries alone, whatever the contest type: a squares team holding boxes
+   * and a team that joined a random draw are answered here, though the entry list counts them as entered. Each says whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
    */
   findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /**
@@ -1814,6 +1814,11 @@ export interface ContestEntrySummaryRow {
   squadName: string;
 }
 
+/** A listed entry, and whether it has entered: one of its slots is submitted (#481), or in a squares contest it holds a box (#4108). */
+export interface ListedContestEntryRow extends ContestEntrySummaryRow {
+  hasEntered: boolean;
+}
+
 /**
  * An entry write the contest's draw may have closed (#644). Creating and deleting an entry take
  * the contest row lock, as recording a draw does, so a write and a draw never interleave: the
@@ -1839,15 +1844,6 @@ export interface ContestEntryCreateLimits {
   entriesPerContest: (expandedTo: number | null) => number | null;
   /** The most entries one team may hold in the contest (its configuration's), or null for no limit; counted under the contest's lock. */
   entriesPerSquad: number | null;
-}
-/** A contest's entries counted (#1197). */
-export interface ContestEntryTotals {
-  /** Entries that submitted at least one event: a draft is not an entry until submitted (#481). */
-  submittedEntryCount: number;
-  /** Squads with at least one such entry. */
-  enteredSquadCount: number;
-  /** Every entry, drafts included, as the plan's entry cap counts them (#947). */
-  allEntryCount: number;
 }
 export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contestDrawn' };
 
@@ -1970,17 +1966,44 @@ export interface ContestEntryRepository {
    * The entries a viewer sees listed on the contest's page before its leaderboard shows (#4084):
    * every entry that submitted at least one slot, and the drafts of the viewer's own squad, in
    * entry-number order, then creation order.
-   * Returns: the summary row of each (`ContestEntrySummaryRow`): its id and name and its squad's id
-   * and name (a 1:1 read). No slot rows and no picks. One statement.
+   * Returns: the summary row of each and whether it has entered (`ListedContestEntryRow`). No slot
+   * rows and no picks. One statement.
    * Cases:
    * - with-squad: submitted entries, and the viewer's squad's drafts
    * - no-squad: submitted entries only, for a viewer with no squad in the league
    *
-   * Don't use for: an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
+   * Don't use for: a contest whose members make no picks, where every entry is listed to everyone
+   * (`findSummariesOfAll`), or a squares contest, whose entries are submitted only at its draw
+   * (`findSummariesOnGrid`); an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
    * one entry at a time), or a board (`findSubmittedWithSquad`,
    * `findSubmittedForSlot`; a roster contest's, `findByContestWithSquad`).
    */
-  findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]>;
+  findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]>;
+  /**
+   * Every entry of the contest, in entry-number order, then creation order (#4108): the entry list
+   * of a contest whose members make no picks (a random draw), where joining is entering, so no
+   * entry is anyone's unfinished draft.
+   * Returns: the summary row of each (`ContestEntrySummaryRow`). No slot rows and no picks. One
+   * statement.
+   * Don't use for: a contest whose members pick: another team's draft is not theirs to see
+   * (`findSummariesListedTo`).
+   */
+  findSummariesOfAll(contestId: string): Promise<ContestEntrySummaryRow[]>;
+  /**
+   * The entries of a squares contest a viewer sees listed (#4108): every entry holding a box, and the
+   * viewer's own squad's entries, in entry-number order, then creation order. A squares entry is
+   * submitted only when the grid is drawn, so holding a box is having entered, the rule the entry
+   * reminder goes by.
+   * Returns: the summary row of each and whether it holds a box (`ListedContestEntryRow`). The boxes
+   * are counted inside the one statement, so none is read.
+   * Cases:
+   * - with-squad: entries holding a box, and the viewer's squad's entries without one
+   * - no-squad: entries holding a box only, for a viewer with no squad in the league
+   *
+   * Don't use for: any other contest type (`findSummariesListedTo`, `findSummariesOfAll`), or who holds
+   * which box (`ContestSquaresRepository.findSquares`).
+   */
+  findSummariesOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]>;
   /**
    * The entries that submitted at least one slot of the contest, in no order: whom a contest
    * notice counts as its entrants (#481).
@@ -2026,23 +2049,18 @@ export interface ContestEntryRepository {
    */
   findBySquadAndContests(squadId: string, contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
   /**
-   * One contest's entry totals (#1197): what a single-contest read reports.
-   * Don't use for: how many entries it holds alone (`countAllOfContest`).
-   */
-  countForContest(contestId: string): Promise<ContestEntryTotals>;
-  /**
    * How many entries one contest holds, drafts included, which is what its entry cap counts (#3997).
    * Returns: the number alone; 0 for a contest with none or that is gone.
    * Called by: `ContestExpansionService`, for the contest's expansion page.
    * Don't use for: the number of entries shown for a contest, which leaves drafts out, or its
-   * entered teams (`countForContest`); several contests (`countByContests`).
+   * entered teams (`findSummariesListedTo`); several contests (`countByContests`).
    */
   countAllOfContest(contestId: string): Promise<number>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
    * Don't use for: the number of entries shown for a contest, which leaves drafts out
-   * (`countSubmittedByContests`), one contest's own number (`countAllOfContest`), or one contest's
-   * totals (`countForContest`).
+   * (`countSubmittedByContests`), one contest's own number (`countAllOfContest`), or how many teams have entered a contest, which its entry list
+   * answers from its own rows (`findSummariesListedTo`).
    */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**

@@ -23,14 +23,12 @@ import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
 import type {
   SquadMembershipRepository,
-  SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 
 /** The league route handlers; each calls `LeagueService`. */
 export function createLeagueHandlers(
   leagueService: LeagueService,
-  squadRepo: Pick<SquadRepository, 'countActiveByLeague'>,
   squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>,
   userRepo: Pick<UserRepository, 'findById'>,
   planEntitlements: PlanEntitlementsService,
@@ -157,19 +155,16 @@ export function createLeagueHandlers(
       managesLeague: managesLeague({ isRootAdmin: request.authUser?.isRootAdmin === true }, result.membership),
       seesSetupGuide: isActiveCommissioner(result.membership),
       squadName: squadContext.squadName,
-      activeTeamCount: squadContext.activeTeamCount,
     });
   }
 
   /**
-   * The viewer, their squad edge in the league with that squad's name, and the league's active
-   * team count: the part of `LeagueContextResponse` the league row does not carry.
+   * The viewer, and their squad edge in the league with that squad's name: the part of `LeagueContextResponse` the league row does not carry.
    */
   async function loadViewerSquadContext(leagueId: string, userId: string) {
-    const [squadMembership, viewer, activeTeamCount] = await Promise.all([
+    const [squadMembership, viewer] = await Promise.all([
       squadMembershipRepo.findByLeagueAndUserWithSquadName(leagueId, userId),
       userRepo.findById(userId),
-      squadRepo.countActiveByLeague(leagueId),
     ]);
     // The edge is the viewer's own, so the embedded member is the viewer.
     const hasSquadEdge = squadMembership !== null && viewer !== null;
@@ -177,7 +172,6 @@ export function createLeagueHandlers(
       viewer,
       squadMembership: hasSquadEdge ? toSquadMembershipDto(squadMembership, viewer) : null,
       squadName: hasSquadEdge ? squadMembership.squadName : null,
-      activeTeamCount,
     };
   }
 
@@ -289,7 +283,6 @@ export function createLeagueHandlers(
       managesLeague: managesLeague({ isRootAdmin: rootAdminViewer }, membership),
       seesSetupGuide: isActiveCommissioner(membership),
       squadName: squadContext.squadName,
-      activeTeamCount: squadContext.activeTeamCount,
     });
   }
 

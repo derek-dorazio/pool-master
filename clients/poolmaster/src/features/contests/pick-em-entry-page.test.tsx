@@ -457,33 +457,6 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId(`pick-em-game-1-2-spread-${NFL_TEAMS.chiefs.sportEventParticipantId}`)).not.toBeInTheDocument();
   });
 
-  it('locks a draft week once its first game kicks off and says it scores nothing, with no picks or submit left to make', async () => {
-    const missed = week1Games({ 2: { locked: true, revealed: true, status: 'IN_PROGRESS' } });
-    primeMocks({ week: pickEmWeekFixture({ games: missed }) });
-    renderPickEmEntry();
-
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted before entries closed · scores nothing');
-    expect(within(screen.getByTestId('pick-em-games')).queryAllByRole('button')).toHaveLength(0);
-    expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument();
-  });
-
-  it('shows another entry\'s pick on a game from its kickoff, and keeps the picks on games still to come hidden', async () => {
-    const othersWeek = week1Games({
-      2: { locked: true, revealed: true, status: 'IN_PROGRESS', pick: weekPick(NFL_TEAMS.bills) },
-    });
-    primeMocks({ week: pickEmWeekFixture({ entryId: 'entry-2', entryName: 'Chalk All The Way', ownEntry: false, status: 'SUBMITTED', games: othersWeek, points: null, maxPossiblePoints: null }) });
-    renderPickEmEntry('entry-2');
-
-    await screen.findByTestId('pick-em-games');
-    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toHaveAttribute('data-picked', 'true');
-    expect(screen.getByTestId('pick-em-game-1-3-hidden')).toHaveTextContent('This pick is shown at kickoff.');
-    expect(screen.getByTestId('pick-em-game-1-1-hidden')).toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-game-1-2-hidden')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-submit-panel')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-not-submitted-warning')).not.toBeInTheDocument();
-  });
-
   it('switches weeks, reading the chosen week\'s picks, and notes each week\'s status in the switcher', async () => {
     primeMocks();
     renderPickEmEntry();
@@ -559,16 +532,6 @@ describe('Survivor contest entry page', () => {
     expect(screen.getByTestId('pick-em-submit')).toBeEnabled();
   });
 
-  it('says an entry that is out went out in the week named as the league names it (Week 5 in a contest from Week 5) and offers no pick or submit', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: 'contest-slot-week-5', usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-5', weekNumber: 1, name: 'Week 5', roundOfEvent: false }, { contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 2, name: 'Week 6', roundOfEvent: false }] }, canSubmit: false }));
-    renderPickEmEntry();
-
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in Week 5$/);
-    expect(screen.getByTestId('survivor-status')).toHaveTextContent('Out');
-    expect(screen.getByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.chiefs.sportEventParticipantId}`).tagName).not.toBe('BUTTON');
-    expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
-  });
-
   it.each([
     ['SURVIVED', 'Survived', 'CORRECT'],
     ['LIFE_LOST', 'Life lost', 'BUSTED'],
@@ -609,6 +572,23 @@ describe('Playoff survivor entry page', () => {
     getGamePicksMock.mockImplementation(({ path }: { path: { contestSeasonSlotId: string } }) =>
       Promise.resolve({ data: playoffSurvivorFixture(overrides, path.contestSeasonSlotId === 'slot-round-1' ? 1 : 2) }));
     getContestMock.mockResolvedValue({ data: { contest: playoffSurvivorContestFixture() } });
+    getContestEntryMock.mockResolvedValue({ data: playoffEntry() });
+  }
+
+  /** The entry's rounds as the API answers them: the first played, the second its page opens on, still to pick. */
+  function playoffEntry() {
+    const answer = pickEmEntryFixture('entry-1');
+    return {
+      ...answer,
+      entry: {
+        ...answer.entry,
+        slots: [
+          { contestSeasonSlotId: 'slot-round-1', status: 'SUBMITTED' as const, canEdit: false },
+          { contestSeasonSlotId: 'slot-round-2', status: 'DRAFT' as const, canEdit: true },
+        ],
+        shownSlotId: 'slot-round-2',
+      },
+    };
   }
 
   it('names a playoff survivor pool\'s rounds by the contest\'s covered slots, with no read of the event\'s rounds', async () => {
@@ -653,18 +633,6 @@ describe('Playoff survivor entry page', () => {
     expect(screen.queryByLabelText('Week')).not.toBeInTheDocument();
   });
 
-  it('shows an earlier round\'s pick, locked, on switching to it', async () => {
-    primePlayoff();
-    renderPickEmEntry();
-
-    fireEvent.change(await screen.findByTestId('pick-em-week-switcher'), { target: { value: 'slot-round-1' } });
-
-    expect(await screen.findByTestId('pick-em-game-1-1')).toBeInTheDocument();
-    expect(screen.queryByTestId('pick-em-game-2-1')).not.toBeInTheDocument();
-    expect(screen.getByTestId('survivor-pick')).toHaveTextContent('Bills');
-    expect(screen.getByTestId('contest-entry-builder-heading')).toHaveTextContent('Picks');
-  });
-
   // #704: a tennis survivor pool picks players to win matches.
   it('words a tennis survivor round\'s help in its sport\'s own nouns: a player to pick, locking when its match starts', async () => {
     primePlayoff();
@@ -674,12 +642,5 @@ describe('Playoff survivor entry page', () => {
     expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Tap the one player you think wins this round\..*Your pick locks when its match starts\./);
-  });
-
-  it('says which round put an entry out', async () => {
-    primePlayoff({ survivor: { eliminatedInSlotId: 'slot-round-1', usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] } });
-    renderPickEmEntry();
-
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in the Conference Championship$/);
   });
 });

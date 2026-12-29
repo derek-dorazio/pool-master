@@ -103,7 +103,7 @@ const HERO_COLUMNS: Record<number, string> = {
 function useHeroStandings(contest: ContestDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; refetch: () => unknown } | null {
   const board = contestBoardOf(contest.contestType);
   const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: board === 'lineup' });
-  const bracketQuery = useBracketLeaderboardQuery(contest.id, contest.status, { enabled: board === 'bracket' });
+  const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === 'bracket' });
   const pickEmQuery = usePickEmLeaderboardQuery(contest.id, contest.status, { enabled: board === 'pickEm' });
   const survivorQuery = useSurvivorLeaderboardQuery(contest.id, contest.status, { enabled: board === 'survivor' });
   switch (board) {

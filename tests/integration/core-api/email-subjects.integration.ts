@@ -182,8 +182,9 @@ async function subjectRows() {
   const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: expectDefined(sportEventSlotId), matchNumber: 1, teams: [null, null], isNeutralSite: false });
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
   const membership = await prisma.leagueMembership.create({ data: { leagueId, userId, role: 'MEMBER', status: 'ACTIVE', joinedAt: startDate } });
+  const reminderSend = await prisma.contestEntryReminderSend.create({ data: { contestId: contest.id, contestSeasonSlotId: expectDefined(contestSeasonSlotId), sentAt: startDate, sentByUserId: userId } });
   return {
-    leagueId, invitationId: invite.id, ownerInvitationId: ownerInvite.id, resetTokenId: resetToken.id, undoTokenId: undoToken.id, sportEventId: event.id, contestId: contest.id, entryId: entry.id, jobId: job.id,
+    reminderSendId: reminderSend.id, leagueId, invitationId: invite.id, ownerInvitationId: ownerInvite.id, resetTokenId: resetToken.id, undoTokenId: undoToken.id, sportEventId: event.id, contestId: contest.id, entryId: entry.id, jobId: job.id,
     contestSeasonSlotId: expectDefined(contestSeasonSlotId), seasonSlotId, sportEventRoundId: round.id, gameId: game.id, membershipId: membership.id, startDate,
   };
 }
@@ -214,6 +215,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: rows.contestSeasonSlotId, hoursBefore: 24 }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId, hoursBefore: 24 }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT, contestId, contestSeasonSlotId: rows.contestSeasonSlotId }, { leagueId, contestId }],
+      ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: rows.reminderSendId }, { leagueId, contestId }],
       ['EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([rows.seasonSlotId]) }, { leagueId }],
       ['EVENT_WEEKLY_DIGEST', { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay('2026-06-01') }, { leagueId }],
       ['LEAGUE_MEMBER_JOINED', { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: rows.membershipId, joinedAt: rows.startDate }, { leagueId }],

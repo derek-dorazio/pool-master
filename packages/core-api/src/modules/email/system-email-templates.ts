@@ -251,6 +251,8 @@ export interface ContestEntryReminderEmailData {
    * notice (18.C): it says the picks are open and when they close, to the minute. Null for a countdown.
    */
   openedSlotName: string | null;
+  /** Whether a commissioner sent it by hand (#4109), which one line says; false for an automatic one. */
+  sentByCommissioner: boolean;
   standing: EntryReminderStanding;
   contestUrl: string;
 }
@@ -339,7 +341,7 @@ export interface StandingsLine {
   /** Whether a squad the reader owns holds the entry. */
   isYours: boolean;
   /**
-   * On the reader's own line, the entry opened on the contest page (buildContestEntryUrl, #1762):
+   * On the reader's own line, the entry's own page (buildEntryUrl, #4105):
    * its name links there. Absent on everyone else's.
    */
   entryUrl?: string;
@@ -352,7 +354,7 @@ export interface StandingsLine {
 /** One of the reader's bracket entries' pick to win it all, and what the entry can still reach (E4). */
 export interface StandingsChampion {
   entryName: string;
-  /** The entry opened on the contest page (buildContestEntryUrl): its name links there. */
+  /** The entry's own page (buildEntryUrl): its name links there. */
   entryUrl: string;
   team: string;
   /** Whether the team is still playing. */
@@ -363,7 +365,7 @@ export interface StandingsChampion {
 /** One of the reader's survivor entries that went out in the week (E5). */
 export interface StandingsElimination {
   entryName: string;
-  /** The entry opened on the contest page (buildContestEntryUrl): its name links there. */
+  /** The entry's own page (buildEntryUrl): its name links there. */
   entryUrl: string;
   /** The team it picked; null when it had no pick. */
   team: string | null;
@@ -374,7 +376,7 @@ export interface StandingsElimination {
 /** Which of an entry's picks went out in the round: golfers who missed the cut. */
 export interface StandingsCutNews {
   entryName: string;
-  /** The entry opened on the contest page (buildContestEntryUrl): its name links there. */
+  /** The entry's own page (buildEntryUrl): its name links there. */
   entryUrl: string;
   names: string[];
 }
@@ -421,7 +423,7 @@ export type ContestResultsOutcome =
     /** The reader's entries placed below the leaders. */
     yours: StandingsLine[];
     entryCount: number;
-    /** The reader's entries among the winners (F3), each with its entry opened on the contest page. */
+    /** The reader's entries among the winners (F3), each linked to its entry's own page. */
     yourWins: Array<StandingsEntryName & { entryUrl: string }>;
   }
   | {
@@ -1820,10 +1822,12 @@ function renderContestEntryReminderEmail(
   const countdownLabel = displayString('email.contestEntryReminder.closesIn', { label: wording.closesLabel }, language);
   const left = timeLeft(data.hoursBefore, language);
   const soFar = displayString('email.contestEntryReminder.soFar', { count: data.entryCount }, language);
+  const sentBy = data.sentByCommissioner ? displayString('email.contestEntryReminder.sentByCommissioner', undefined, language) : null;
   const bodyBlocks = [
     countdown(countdownLabel, left, closesLine),
     paragraph(greeting(data.userName, language, escapeHtml)),
     paragraph(escapeHtml(wording.message)),
+    ...(sentBy === null ? [] : [paragraph(escapeHtml(sentBy))]),
     contestCard(data.format, data.contestName, data.rules, soFar),
     button(wording.action, data.contestUrl),
   ].join('');
@@ -1834,6 +1838,7 @@ function renderContestEntryReminderEmail(
     '',
     wording.message,
     '',
+    ...(sentBy === null ? [] : [sentBy, '']),
     ...contestCardLines(data.format, data.contestName, data.rules, soFar),
     '',
     `${wording.action}: ${data.contestUrl}`,
