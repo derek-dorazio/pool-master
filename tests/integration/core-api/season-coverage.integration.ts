@@ -260,7 +260,7 @@ describe('a whole-Season survivor or pick\'em\'s weeks as its events appear (#29
     const adapters = integrationAdapters();
     const weeksOf = async () => {
       const contest = expectDefined(await adapters.contests.findWithDrawById(fixture.contestId) ?? undefined);
-      const { weeks } = await loadSurvivorRecords({ sportEvents: adapters.sportEvents, slotStandings: adapters.contestEntrySlotStandings, predictions: adapters.contestEntryRoundMatchPredictions }, contest, [], new Date(), openWeekShapes(createEventGamesReader(adapters)));
+      const { weeks } = await loadSurvivorRecords({ sportEvents: adapters.sportEvents, slotStandings: adapters.contestEntrySlotStandings, gamePicks: adapters.gamePicks }, contest, [], new Date(), openWeekShapes(createEventGamesReader(adapters)));
       return weeks.map((week) => [week.weekNumber, week.event.id]);
     };
 

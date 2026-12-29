@@ -1234,7 +1234,7 @@ export class InMemoryContestWorld {
 
   /**
    * Everything ContestService needs, wired to this world. The world keeps no games, so a test of
-   * game picks passes `predictions` and `gameReaders()` from an `InMemoryGamePicks` over it. The
+   * game picks passes `predictions`, `gamePicks` and `gameReaders()` from an `InMemoryGamePicks` over it. The
    * standings are the world's own whole ports, so the settlement service is built from this too.
    */
   contestServiceDeps(overrides: Partial<ContestServiceDeps & SettlementStandings> = {}): ContestServiceDeps & SettlementStandings {
@@ -1248,7 +1248,8 @@ export class InMemoryContestWorld {
       configurations: this.configurationRepo(),
       entries: this.entryRepo(),
       picks: this.pickRepo(),
-      predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [], findMissedInSettledSlots: async () => [] },
+      predictions: { findByEntriesAndEvent: async () => [] },
+      gamePicks: { findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [], findMissedInSettledSlots: async () => [] },
       seats: NO_BRACKET_SEATS,
       polls: NO_POLLS,
       expansions: {

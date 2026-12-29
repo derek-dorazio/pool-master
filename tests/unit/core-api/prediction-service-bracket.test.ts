@@ -116,7 +116,7 @@ function setup(options: {
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),
     participants: games.participantRepo(),
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     now: () => now,
   }), viaMemberRequest);
 

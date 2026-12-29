@@ -13,6 +13,7 @@ import type {
   ClutchCardLeagueRepository,
   ContestDeletes,
   ContestEntryReminderSendRepository,
+  ContestEntryRoundMatchPredictionRepository,
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
   ContestExpansionRepository,
@@ -75,6 +76,7 @@ import type {
   StandingsEmailPositionRepository,
   UserCredentialsRepository,
   UserRepository,
+  PickedPlayReader,
   WeekPollReader,
   WeekPollWriter,
 } from '@poolmaster/shared/db';
@@ -147,6 +149,8 @@ import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-o
 import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
 import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
 import { PrismaUserRepository } from '../adapters/prisma-user-repository';
+import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
+import { PrismaPickedPlayReader } from '../adapters/prisma-picked-play-reader';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
@@ -192,7 +196,8 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(client, deps.jobQueue);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(client, deps.jobQueue);
   const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(client, deps.locks, deps.overrideSyncEffects);
-  return { weekPolls, weekPollWriter, eventNames, championshipEvents, slotPlays, slotPlayWriter, playerTierSets, slotTiebreakers, gamePlayerStats };
+  const pickedPlays: PickedPlayReader = new PrismaPickedPlayReader(client);
+  return { pickedPlays, weekPolls, weekPollWriter, eventNames, championshipEvents, slotPlays, slotPlayWriter, playerTierSets, slotTiebreakers, gamePlayerStats };
 }
 
 /**
@@ -420,7 +425,8 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue }: 
   const squares: ContestSquaresRepository = new PrismaSquaresRepository(client, locks);
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(client);
   const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, locks, jobQueue);
-  return { finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
+  return { contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */

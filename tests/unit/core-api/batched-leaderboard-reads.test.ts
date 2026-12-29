@@ -65,7 +65,8 @@ function ports() {
       findSubmittedByContestsWithSquad: jest.fn(async (ids: readonly string[]) => entries.filter((row) => ids.includes(row.contestId) && row.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED))) },
     picks: { ...world.pickRepo(), findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => picks) },
     sportEvents: { ...world.sportEventRepo(), findContestEvents: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildSportEvent({ id }))) },
-    predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
+    predictions: { findByEntriesAndEvent: async () => [] },
+    gamePicks: { findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
       findMissedInSettledSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestEntryId: `entry-of-${contestId}`, seasonSlotId: 'season-week-1', participantId: 'team' }))),
     },
@@ -134,13 +135,13 @@ describe('batchedLeaderboardDeps', () => {
       deps.picks.findByEntriesAndEvents(['e1'], ['week-1']),
       deps.picks.findByEntriesAndEvents(['e3'], ['week-1']),
       deps.predictions.findByEntriesAndEvent(['e1', 'e3'], 'week-1'),
-      deps.predictions.findByEntriesAndEvents(['e3'], ['week-2']),
+      deps.gamePicks.findByEntriesAndEvents(['e3'], ['week-2']),
     ]);
 
     expect([picksOne, picksTwo].map((rows) => rows.map((row) => row.id))).toEqual([['p1'], []]);
     expect([gameOne, gameTwo].map((rows) => rows.map((row) => row.id))).toEqual([['g1'], ['g2']]);
     expect(reads.picks.findByEntriesAndEvents).toHaveBeenCalledWith(['e1', 'e3'], ['week-1']);
-    expect(reads.predictions.findByEntriesAndEvents).toHaveBeenCalledTimes(1);
+    expect(reads.gamePicks.findByEntriesAndEvents).toHaveBeenCalledTimes(1);
   });
 
   it('answers events and participants as their ports do, in one read each, and asks the games of the readers\' own batches', async () => {
@@ -162,7 +163,7 @@ describe('batchedLeaderboardDeps', () => {
       Promise.all([deps.slotStandings.findSettledSurvivorWeeks(['e1', 'e2']), deps.slotStandings.findSettledSurvivorWeeks(['e3'])]),
       Promise.all([deps.slotStandings.findSettledPicks(['s1']), deps.slotStandings.findSettledPicks(['s2'])]),
       Promise.all([deps.slotStandings.findSettledSeasonTeamPicks(['s1']), deps.slotStandings.findSettledSeasonTeamPicks(['s2'])]),
-      Promise.all([deps.predictions.findMissedInSettledSlots(['c1']), deps.predictions.findMissedInSettledSlots(['c2'])]),
+      Promise.all([deps.gamePicks.findMissedInSettledSlots(['c1']), deps.gamePicks.findMissedInSettledSlots(['c2'])]),
     ]);
 
     expect([slotsOne, slotsTwo].map((slots) => slots.map((slot) => slot.contestId))).toEqual([['c1'], ['c2']]);
@@ -170,19 +171,19 @@ describe('batchedLeaderboardDeps', () => {
     expect(eventPicks.map((rows) => rows.map((row) => row.pickId))).toEqual([['event-pick-s1'], ['event-pick-s2']]);
     expect(seasonPicks.map((rows) => rows.map((row) => row.pickId))).toEqual([['season-pick-s1'], ['season-pick-s2']]);
     expect(missed.map((rows) => rows.map((row) => row.contestId))).toEqual([['c1'], ['c2']]);
-    for (const read of [reads.slotStandings.findSettledGameSlots, reads.slotStandings.findSettledSurvivorWeeks, reads.slotStandings.findSettledPicks, reads.slotStandings.findSettledSeasonTeamPicks, reads.predictions.findMissedInSettledSlots]) expect(read).toHaveBeenCalledTimes(1);
+    for (const read of [reads.slotStandings.findSettledGameSlots, reads.slotStandings.findSettledSurvivorWeeks, reads.slotStandings.findSettledPicks, reads.slotStandings.findSettledSeasonTeamPicks, reads.gamePicks.findMissedInSettledSlots]) expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('reads the picks of the weeks several boards ask about once, giving each only its own entries in its own weeks', async () => {
     const { reads, deps } = ports();
 
     const [one, two, none] = await Promise.all([
-      deps.predictions.findInSeasonSlots(['e1', 'e3'], ['season-week-1']),
-      deps.predictions.findInSeasonSlots(['e3'], ['season-week-2']),
-      deps.predictions.findInSeasonSlots(['e3'], ['season-week-1']),
+      deps.gamePicks.findInSeasonSlots(['e1', 'e3'], ['season-week-1']),
+      deps.gamePicks.findInSeasonSlots(['e3'], ['season-week-2']),
+      deps.gamePicks.findInSeasonSlots(['e3'], ['season-week-1']),
     ]);
 
     expect([one, two, none].map((rows) => rows.map((row) => row.id))).toEqual([['g1'], ['g2'], []]);
-    expect(reads.predictions.findInSeasonSlots.mock.calls).toEqual([[['e1', 'e3'], ['season-week-1', 'season-week-2']]]);
+    expect(reads.gamePicks.findInSeasonSlots.mock.calls).toEqual([[['e1', 'e3'], ['season-week-1', 'season-week-2']]]);
   });
 });

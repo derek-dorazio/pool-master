@@ -276,7 +276,8 @@ function world({
     // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.
     fieldGames: { findFieldRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
-    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
+    predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), saveSettled: jest.fn().mockResolvedValue(undefined) },
+    gamePicks: { findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]) },
     ...gameReadersOver(inMemoryMatchReads(async () => matches)),
     slotStandings: fakeContestEntrySlotStandingRepo({
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),

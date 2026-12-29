@@ -43,7 +43,7 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
     return { seasonSlotId: game.slot.seasonSlotId, setAt: at(-48), ranks: new Map([[expectDefined(game.sides[0]?.sportEventParticipantId ?? undefined), 1]]) };
   }));
   const schedulesRead = jest.spyOn(readers.eventGames, 'slotSchedules');
-  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), ...readers }), sportEvents, eventGames: readers.eventGames, polls: { findForEvents } };
+  const deps = { ...world.contestServiceDeps({ predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...readers }), sportEvents, eventGames: readers.eventGames, polls: { findForEvents } };
   const editable = async (hours: number, own = true) => {
     const slots = await editableEntrySlots(deps, read, entry, own, at(hours));
     return slotIds.flatMap((id, index) => (slots.has(id) ? [index + 1] : []));

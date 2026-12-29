@@ -16,7 +16,7 @@ import { AuthService } from '../modules/auth/auth-service';
 import { PasswordChangedNotifier } from '../modules/auth/password-changed-notifier';
 import { UserService } from '../modules/users/user-service';
 import type { EmailService } from '../modules/email';
-import { ContestEntryPickService } from '../modules/contest-entry-picks';
+import { ContestEntryPickService, GamePicks } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
 import { ParticipantFactEntries } from '../modules/participants/participant-fact-entries';
 import { AdminOverridePlaces } from '../modules/admin-overrides/admin-override-places';
@@ -94,7 +94,7 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
   });
 }
 
-export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
+export function buildPredictionService(adapters: ModulePorts, deps: Omit<PredictionServiceDeps, 'contests' | 'configurations' | 'entries' | 'squadMemberships' | 'sportEvents' | 'field' | 'participants' | 'predictions' | 'gamePicks' | 'seats' | 'polls' | 'eventGames' | 'gameResults' | 'slotStandings' | 'eventResults' | 'scopeLocks'>): PredictionService {
   return new PredictionService({
     ...deps,
     // The pick voids' results step (#3113), and the event's lock they take first.
@@ -111,6 +111,7 @@ export function buildPredictionService(adapters: ModulePorts, deps: Omit<Predict
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     predictions: adapters.contestEntryRoundMatchPredictions,
+    gamePicks: adapters.gamePicks,
     seats: adapters.eventBracketSeats,
     polls: adapters.weekPolls,
   });
@@ -501,6 +502,11 @@ function buildEventBracketSeats(owners: Owners): EventBracketSeatsReader {
   return new EventBracketSeatsReader({ slotPlays: owners.events.slotPlays, bracketSeats: owners.sportCatalog.bracketSeats });
 }
 
+/** Entries' game picks with what they are of (#3995): joined from the contests' and the events' owners. */
+function buildGamePicks(owners: Owners): GamePicks {
+  return new GamePicks({ picks: owners.contests.contestEntryRoundMatchPredictions, play: owners.events.pickedPlays });
+}
+
 /** Season slots with the event on each (#3994): joined from the sport catalog's and the events' owners. */
 function buildSeasonSlotEvents(adapters: Adapters, owners: Owners): SeasonSlotEventsReader {
   return new SeasonSlotEventsReader({ seasons: adapters.sportLeagueSeasons, slotPlays: owners.events.slotPlays });
@@ -563,6 +569,7 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     trophyContests: buildTrophyContests(owners),
     clutchCardOfferings: buildClutchCardOfferings(owners),
     eventBracketSeats: buildEventBracketSeats(owners),
+    gamePicks: buildGamePicks(owners),
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(adapters, owners),
     syncSlots: buildSyncSlots(adapters, owners),

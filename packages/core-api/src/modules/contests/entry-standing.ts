@@ -103,6 +103,7 @@ import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import { rowIdentityOf, type LeaderboardRow } from './leaderboard-narrowing';
 import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type StoredBoardOf } from './service';
 import { countedForContest, toSettledStanding } from './settled-contest-checks';
+import type { GamePicks } from '../contest-entry-picks/game-picks';
 
 export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames' | 'configurations' | 'picks'> {
   /** The boards the leaderboards answer from, kept by their one cache. */
@@ -117,7 +118,8 @@ export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboard
   eventField: PickedRowReads;
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'matchSchedules'>;
   seats: BracketStandingsReadDeps['seats'];
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent' | 'findInSeasonSlots'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent'>;
+  gamePicks: Pick<GamePicks, 'findInSeasonSlots'>;
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds' | 'isSeated'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   tiers: Pick<SportEventTierService, 'pickValuesOfRows'>;
@@ -458,7 +460,7 @@ export class ContestEntryStandingService {
    */
   private async weekPicks(contest: ContestWithDraw, entry: ContestEntryWithSquad, slot: ContestCoveredSlot, own: boolean) {
     if (contestEntrySlotStatus(entry, slot.contestSeasonSlotId) !== ContestEntryStatus.SUBMITTED) return [];
-    const picks = weeklyTeamPicks(await this.deps.predictions.findInSeasonSlots([entry.id], [slot.seasonSlotId]));
+    const picks = weeklyTeamPicks(await this.deps.gamePicks.findInSeasonSlots([entry.id], [slot.seasonSlotId]));
     if (picks.length === 0) return [];
     const [event, matches] = await Promise.all([this.readEvent(eventOf(slot)), this.deps.eventGames.matchSchedules(picks.map((pick) => pick.sportEventRoundMatchId))]);
     const now = this.deps.now();

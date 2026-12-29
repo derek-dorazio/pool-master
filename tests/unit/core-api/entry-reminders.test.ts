@@ -157,6 +157,8 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       predictions: {
         findByEntriesAndEvent: async (entryIds, sportEventId) =>
           predictions.filter((pick) => entryIds.includes(pick.contestEntryId) && pick.sportEventId === sportEventId),
+      },
+      gamePicks: {
         findByEntriesAndEvents: async (entryIds, sportEventIds) =>
           predictions.filter((pick) => entryIds.includes(pick.contestEntryId) && sportEventIds.includes(pick.sportEventId)),
       },

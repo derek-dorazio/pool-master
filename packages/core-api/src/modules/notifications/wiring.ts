@@ -54,6 +54,7 @@ import type {
   StandingsEmailPositionRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
+import type { GamePickReads } from '../contest-entry-picks/game-picks';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface NotificationPorts {
@@ -61,6 +62,7 @@ export interface NotificationPorts {
   readonly contestEntries: ContestEntryRepository;
   readonly contestEntryPicks: ContestEntryPickRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
+  readonly gamePicks: GamePickReads;
   readonly contestEntrySlotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks'>;
   readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findWinnersByContests'>;
   readonly contests: ContestRepository;
@@ -83,7 +85,7 @@ export interface NotificationPorts {
   readonly users: Pick<UserRepository, 'findById' | 'findByIds' | 'findActiveRootAdmins' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
 }
 
-export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
+export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {
   email: EmailService;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
@@ -102,6 +104,7 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
     entries: ports.contestEntries,
     picks: ports.contestEntryPicks,
     predictions: ports.contestEntryRoundMatchPredictions,
+    gamePicks: ports.gamePicks,
     sportLeagues: ports.sportLeagues,
     squares: ports.squares,
     leagues: ports.leagues,

@@ -17,7 +17,6 @@ import {
   type ContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestEntryDetailResponseSchema, ContestResponseSchema, GamePicksResponseSchema, SelectionStateResponseSchema } from '@poolmaster/shared/dto';
-import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -25,7 +24,7 @@ import { rowSideTeam } from '../../support/match-rows';
 import { writePicks } from '../../support/prediction-writes';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId, PICK_EM_SCORING, scoringConfigurationIdWithTiebreaker, templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { authHeaders, cleanupTestData, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
+import { asWriteRouteCalls, authHeaders, cleanupTestData, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { DAY, HOUR, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 
@@ -152,7 +151,7 @@ async function seedGamePicks(state: GamePickState) {
   if (ranked !== undefined && ranked !== 'NO_POLL') await storePolls(season, ranked);
   if (submitted !== undefined) {
     for (const [index, week] of season.entries()) {
-      await writePicks(new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma()), {
+      await writePicks(asWriteRouteCalls(integrationAdapters().gamePicks), {
         contestEntryId: entry.id, sportEventId: week.event.id, contestSeasonSlotId: expectDefined(slotIds[index]),
         saves: (contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games).map((game) => ({
           sportEventRoundMatchId: game.id, sportEventParticipantId: expectDefined(rowSideTeam(game, submitted.side)), fedSeasonSeatId: null, sideNumber: submitted.side, confidence: null,
@@ -285,7 +284,7 @@ describe('what "can these picks change" costs a read: the same statements for a 
   it.each<[string, Omit<GamePickState, 'weeks'>, number]>([
     ['the team\'s own pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE } }, 11],
     ['the team\'s own ranked pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE }, ranked: [0, 1], tiebreaker: true }, 17],
-    ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 18],
+    ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 16],
     ['another team\'s survivor entry, which reads nothing to answer it', { contestType: SURVIVOR, submitted: { side: HOME_SIDE }, asOther: true }, 9],
   ])('%s', async (_entry, state, statements) => {
     const counts = [];

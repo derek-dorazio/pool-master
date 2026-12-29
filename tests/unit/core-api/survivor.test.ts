@@ -156,7 +156,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
 
   let now = later(WEEK_1, -2);
   const deps = world.contestServiceDeps({
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     ...games.gameReaders(),
     participants: games.participantRepo(),
     fieldRows: games.fieldRepo(),
@@ -164,7 +164,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const seasonReaders = gameReadersOver(seasonReads.matches);
@@ -181,7 +181,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),
     participants: games.participantRepo(),
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     now: () => now,
   }), viaMemberRequest);
 
@@ -1081,7 +1081,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const context = setup();
     const slotStandings = context.world.slotStandingRepo();
     const writes = jest.spyOn(slotStandings, 'upsertMany');
-    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, slotStandings, predictions: context.games.predictionRepo(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, slotStandings, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), ...context.games.gameReaders(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
     context.playWeek1();
     context.setEventStatus(context.week1.id, SportEventStatus.COMPLETED);
     await settlement.settleContest(context.contest.id, { settleAt: later(WEEK_1, 48) });
@@ -1155,7 +1155,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const sportEvents = context.world.sportEventRepo();
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
-      ...context.deps, predictions: context.games.predictionRepo(),
+      ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(),
       ...gameReadersOver({
         ...matches,
         findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => {

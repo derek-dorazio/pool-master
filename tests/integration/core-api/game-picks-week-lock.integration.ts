@@ -15,19 +15,18 @@ import {
   contestEntrySlotStatus,
   storedContestRules,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryRoundMatchPredictionRepository } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigurationRepository,
-  PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createEventGamesReader, createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
+import type { GamePicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
@@ -56,18 +55,10 @@ function gate() {
 
 /** A prediction service on the real adapters whose predictions wait for `before` ahead of each write. */
 function predictionService(before: () => Promise<void> = async () => {}) {
-  const real = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
-  const predictions: ContestEntryRoundMatchPredictionRepository = {
-    findByEntryAndEvent: (...args) => real.findByEntryAndEvent(...args),
-    findByEntriesAndEvent: (...args) => real.findByEntriesAndEvent(...args),
+  const { contestEntryRoundMatchPredictions: predictions, gamePicks } = integrationAdapters();
+  const real = asWriteRouteCalls(gamePicks);
+  const waiting: Pick<GamePicks, 'findByEntriesAndEvents' | 'save'> = {
     findByEntriesAndEvents: (...args) => real.findByEntriesAndEvents(...args),
-    findInSeasonSlots: (...args) => real.findInSeasonSlots(...args),
-    findMissedInSettledSlots: (...args) => real.findMissedInSettledSlots(...args),
-    hasAnyOnMatch: (...args) => real.hasAnyOnMatch(...args),
-    findContestsToVoid: (...args) => real.findContestsToVoid(...args),
-    voidOnMatches: (...args) => real.voidOnMatches(...args),
-    findVoidedOnMatches: (...args) => real.findVoidedOnMatches(...args),
-    saveSettled: (...args) => real.saveSettled(...args),
     save: async (change) => {
       await before();
       return real.save(change);
@@ -87,6 +78,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
     participants: integrationOwners().participants.participants,
     predictions,
+    gamePicks: waiting,
     eventGames: createEventGamesReader(integrationAdapters(getAppPrisma())),
     gameResults: createGameResultsReader(integrationAdapters(getAppPrisma())),
     slotStandings: integrationAdapters(getAppPrisma()).contestEntrySlotStandings,

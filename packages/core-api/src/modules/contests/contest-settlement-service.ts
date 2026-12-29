@@ -135,7 +135,8 @@ export interface ContestSettlementSummary {
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** The picks a settle reads, and saves the results of (#3969). */
-  predictions: BracketStandingsReadDeps['predictions'] & SurvivorRecordsReadDeps['predictions'] & PickEmStandingsReadDeps['predictions'] & Pick<ContestEntryRoundMatchPredictionRepository, 'saveSettled'>;
+  predictions: BracketStandingsReadDeps['predictions'] & Pick<ContestEntryRoundMatchPredictionRepository, 'saveSettled'>;
+  gamePicks: SurvivorRecordsReadDeps['gamePicks'] & PickEmStandingsReadDeps['gamePicks'];
   /** Who won an event's games, for every format scored by wins (#4052): no score. */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes'>;
   /** The scores a settle reads: a pick'em week's, a bracket's final, and a squares contest's one Game. */

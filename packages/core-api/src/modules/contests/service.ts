@@ -210,6 +210,7 @@ import {
 } from '../email';
 import { errorMessage } from '../../core/error-message';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
+import type { GamePickReads } from '../contest-entry-picks/game-picks';
 
 /** Who is reading contests, for what they may see: DRAFT contests are commissioner-only (#117). */
 export interface ContestViewer {
@@ -267,7 +268,8 @@ export interface ContestServiceDeps {
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents' | 'findInSeasonSlots' | 'findMissedInSettledSlots'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
+  gamePicks: GamePickReads;
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
   seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
@@ -1490,8 +1492,8 @@ export class ContestService {
       scheduledWeeks.length === 0 ? [] : this.deps.eventGames.slotSchedules([...new Set(scheduledWeeks.map((week) => week.event.id))], scheduledWeeks.map((week) => week.slot.seasonSlotId)),
       // A ranked pick'em's polls in one read for every week still open (#2165).
       loadPickEmPolls(this.deps, scoring, openEventIds),
-      settledSlots.length === 0 ? [] : this.deps.predictions.findMissedInSettledSlots([contestId]),
-      showsSettledWeek ? this.deps.predictions.findInSeasonSlots(countedIds, [currentWeek.slot.seasonSlotId]) : [],
+      settledSlots.length === 0 ? [] : this.deps.gamePicks.findMissedInSettledSlots([contestId]),
+      showsSettledWeek ? this.deps.gamePicks.findInSeasonSlots(countedIds, [currentWeek.slot.seasonSlotId]) : [],
     ]);
     const scheduledOf = (week: (typeof contestWeeks)[number]) => scheduled.filter((match) => match.sportEventId === week.event.id && match.slot.seasonSlotId === week.slot.seasonSlotId);
 

@@ -156,7 +156,8 @@ export interface EntryReminderDeps {
   /** A roster draft's picks, for its progress. */
   picks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /** A pick'em or bracket draft's picks, for its progress, and a survivor season's, for who is out. */
-  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
+  gamePicks: SurvivorRecordsReadDeps['gamePicks'];
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
   tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
   /** The event's sport league, named on the email. */

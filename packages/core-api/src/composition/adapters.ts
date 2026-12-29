@@ -7,7 +7,6 @@ import type {
   ContestEntryPickRepository,
   ContestEntryPickWriter,
   ContestEntryRepository,
-  ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
@@ -32,7 +31,6 @@ import type {
 import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
 import { PrismaContestEntryPickWriter } from '../adapters/prisma-contest-entry-pick-writer';
 import { PrismaContestEntryRepository } from '../adapters/prisma-contest-entry-repository';
-import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
 import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
@@ -68,7 +66,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contestEntries: ContestEntryRepository = new PrismaContestEntryRepository(prisma, locks);
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
-  const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
@@ -96,7 +93,6 @@ export function buildAdapters(fullClient: AppDatabase) {
     contestEntries,
     contestEntryPicks,
     contestEntryPickWriter,
-    contestEntryRoundMatchPredictions,
     playerRatings,
     gamePlayerScores,
     sportLeagues,

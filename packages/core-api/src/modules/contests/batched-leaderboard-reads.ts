@@ -81,14 +81,14 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const sportEvents = batchedByIds((ids) => deps.sportEvents.findContestEvents(ids), (event) => event.id);
   const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
   const predictions = batchedByEntriesAndEvents(
-    (entryIds, sportEventIds) => deps.predictions.findByEntriesAndEvents(entryIds, sportEventIds),
+    (entryIds, sportEventIds) => deps.gamePicks.findByEntriesAndEvents(entryIds, sportEventIds),
     (prediction) => ({ entryId: prediction.contestEntryId, sportEventId: prediction.sportEventId }),
   );
   const slotPicks = batchedByEntriesAndSlots(
-    (entryIds, seasonSlotIds) => deps.predictions.findInSeasonSlots(entryIds, seasonSlotIds),
+    (entryIds, seasonSlotIds) => deps.gamePicks.findInSeasonSlots(entryIds, seasonSlotIds),
     (prediction) => ({ entryId: prediction.contestEntryId, slotId: prediction.seasonSlotId }),
   );
-  const missedPicks = batchedByKey((contestIds) => deps.predictions.findMissedInSettledSlots(contestIds), (pick) => pick.contestId);
+  const missedPicks = batchedByKey((contestIds) => deps.gamePicks.findMissedInSettledSlots(contestIds), (pick) => pick.contestId);
   const participants = batchedByIds((ids) => deps.participants.findByIds(ids), (participant) => participant.id);
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
   return {
@@ -122,6 +122,8 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     },
     predictions: {
       findByEntriesAndEvent: (entryIds, sportEventId) => predictions.load({ entryIds, sportEventIds: [sportEventId] }),
+    },
+    gamePicks: {
       findByEntriesAndEvents: (entryIds, sportEventIds) => predictions.load({ entryIds, sportEventIds }),
       findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),
       findMissedInSettledSlots: (contestIds) => loadEach(missedPicks, contestIds),

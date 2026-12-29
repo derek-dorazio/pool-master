@@ -100,7 +100,8 @@ function open(contest: ContestWithDraw, deps: Partial<ContestEntryStandingServic
     eventField: { pickedRows: async () => [], highestStartedRound: async () => 0, bracketTeams: async () => [] },
     eventGames: { eventShapes: async () => [], matchSchedules: async () => [] },
     seats: NO_BRACKET_SEATS,
-    predictions: { findByEntryAndEvent: async () => [], findInSeasonSlots: async () => [] },
+    predictions: { findByEntryAndEvent: async () => [] },
+    gamePicks: { findInSeasonSlots: async () => [] },
     fieldRows: fakeSportEventParticipantRepo(),
     participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Name of ${id}`, shortName: id.toUpperCase() })) },
     tiers: { pickValuesOfRows: async () => null },
@@ -329,8 +330,8 @@ describe('a bracket', () => {
     sportEvents: fakeSportEventRepo({ findContestEvents: async (ids) => ids.map((id) => buildSportEvent({ id, scoringFamily: ScoringFamily.HEAD_TO_HEAD, status: SportEventStatus.COMPLETED })) }),
     eventGames: { eventShapes: async () => matches, matchSchedules: async () => [] },
     eventField: { pickedRows: async () => [], highestStartedRound: async () => 0, bracketTeams: async () => teams },
+    gamePicks: { findInSeasonSlots: async () => [] },
     predictions: {
-      findInSeasonSlots: async () => [],
       findByEntryAndEvent: async () => [
         storedPick(expectDefined(matches[0]).id, 'T1', { result: PickOutcome.CORRECT, points: 1, sportEventParticipantId: 'T1' }),
         storedPick(expectDefined(matches[1]).id, 'T4', null),
@@ -391,8 +392,8 @@ describe('a pick\'em week', () => {
       matchSchedules: async (ids) => ids.filter((id) => id === 'stored').map((id) => legacyMatch({ id, sportEventId: 'event-week-3', homeSportEventParticipantId: 'home', awaySportEventParticipantId: 'away', scheduledDate: kickoff })),
     },
     fieldRows: fakeSportEventParticipantRepo({ findByIds: async (ids) => ids.map((id) => buildSportEventParticipant({ id, participantId: `p-${id}` })) }),
-    predictions: {
-      findByEntryAndEvent: async () => [],
+    predictions: { findByEntryAndEvent: async () => [] },
+    gamePicks: {
       findInSeasonSlots: async () => ['stored', 'gone'].map((id) => inSeason(storedPick(id, 'home', result === null ? null : { result, points: 2, sportEventParticipantId: 'home' }, 2))),
     },
   });
@@ -453,7 +454,7 @@ describe('a survivor week', () => {
     };
     return keptBoards({ SURVIVOR: { board: buildSurvivorLeaderboard({ entries: [row] }), detail: null } }).boards;
   };
-  const prediction = (settledAs: PickResult | null) => ({ findByEntryAndEvent: async () => [], findInSeasonSlots: async () => [inSeason(storedPick('match-1', 'home', settledAs))] });
+  const prediction = (settledAs: PickResult | null) => ({ findInSeasonSlots: async () => [inSeason(storedPick('match-1', 'home', settledAs))] });
   const reads = (away: string | null): Partial<ContestEntryStandingServiceDeps> => ({
     eventGames: { eventShapes: async () => [], matchSchedules: async (ids) => ids.map((id) => legacyMatch({ id, homeSportEventParticipantId: 'home', awaySportEventParticipantId: away, scheduledDate: new Date(NOW.getTime() + HOUR) })) },
     fieldRows: fakeSportEventParticipantRepo({ findByIds: async (ids) => ids.map((id) => buildSportEventParticipant({ id, participantId: `p-${id}` })) }),
@@ -467,7 +468,7 @@ describe('a survivor week', () => {
 
   it('before its game, shows its pick to its own team alone, with no score, and no game while its opponent is not known', async () => {
     const hidden = boards({ team: null, teamShortName: null, game: null });
-    const deps = { ...reads('away'), boards: hidden, predictions: prediction(null) };
+    const deps = { ...reads('away'), boards: hidden, gamePicks: prediction(null) };
 
     expect((await open(contest, deps, { slot: 1 })).picks).toMatchObject({ pick: null });
     expect((await open(contest, deps, { slot: 1, viewer: OWNER })).picks).toMatchObject({ pick: { team: 'Name of p-home', teamShortName: 'P-HOME', game: { opponent: 'Name of p-away', sideNumber: HOME_SIDE, teamScore: null } } });
@@ -476,7 +477,7 @@ describe('a survivor week', () => {
 
   it('settled, shows its saved outcome and pick', async () => {
     const detail = await open(contest, {
-      ...reads('away'), boards: boards({ team: null, teamShortName: null, game: null }), predictions: prediction({ result: PickOutcome.CORRECT, points: null, sportEventParticipantId: 'home' }),
+      ...reads('away'), boards: boards({ team: null, teamShortName: null, game: null }), gamePicks: prediction({ result: PickOutcome.CORRECT, points: null, sportEventParticipantId: 'home' }),
       slotStandings: fakeContestEntrySlotStandingRepo({ findSettledSurvivorOutcomeOfEntry: async () => SurvivorWeekOutcome.SURVIVED }),
     });
 

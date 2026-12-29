@@ -2234,6 +2234,55 @@ export interface MissedPick {
   participantId: string;
 }
 
+/** A pick that settled as wrong, by its entry, its game and the field row picked: null for a pick of a play-in-fed seat. */
+export interface MissedGamePick {
+  contestId: string;
+  contestEntryId: string;
+  sportEventRoundMatchId: string;
+  sportEventParticipantId: string | null;
+}
+
+/** Which of an entry's slots and picks a change to them is judged by, read as its lock is taken. */
+export interface GamePickLock {
+  contestEntryId: string;
+  /** The events whose games' picks are read. */
+  sportEventIds: readonly string[];
+  /** The one covered slot whose row is read; null reads every row the entry holds. */
+  contestSeasonSlotId: string | null;
+  at: Date;
+}
+
+/** An entry's slots and picks as they stand under its lock (#1268), the picks in game order within an event. */
+export interface LockedGamePicks {
+  contestId: string;
+  slots: ContestEntrySlotStatus[];
+  predictions: ContestEntryRoundMatchPrediction[];
+}
+
+/** What a change writes to an entry's picks and its row for one covered slot. */
+export interface GamePickChangeWrite {
+  contestEntryId: string;
+  contestId: string;
+  contestSeasonSlotId: string;
+  /** The entry's row for the slot, as read under its lock; null while it has none. */
+  slot: ContestEntrySlotStatus | null;
+  /** The games whose pick goes: those cleared, and those picked again. */
+  removedMatchIds: readonly string[];
+  /** The new picks, each with the match side it picks (#2046). */
+  picks: readonly (ContestEntryRoundMatchPredictionWrite & { sportEventRoundMatchSideId: string })[];
+  slotStatus: ContestEntryStatusMove | null;
+  /** Undefined leaves the guess as it is. */
+  tiebreakerValue: number | null | undefined;
+  jobs: readonly BackgroundJobRequest[];
+  at: Date;
+}
+
+/** The picks a change wrote, and the entry's row for the slot after it. */
+export interface GamePickChangeWritten {
+  created: ContestEntryRoundMatchPrediction[];
+  slot: ContestEntrySlotStatus | null;
+}
+
 /** A game whose picks are void, and why (#2016). */
 export interface GamePickVoid {
   sportEventRoundMatchId: string;
@@ -2267,27 +2316,27 @@ export interface ContestEntryRoundMatchPredictionRepository {
    */
   findByEntriesAndEvent(contestEntryIds: readonly string[], sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]>;
   /**
-   * Several entries' picks on several events' games, each with its event, week and team: a survivor
-   * season's read (#719).
-   * Don't use for: named weeks (`findInSeasonSlots`).
+   * Several entries' picks on several events' games, by entry, each in game order. The games' events
+   * and weeks and the teams picked are the events owner's: `GamePicks` joins them.
+   * Called by: `GamePicks.findByEntriesAndEvents`.
+   * Don't use for: named weeks (`findPicksInSeasonSlots`).
    */
-  findByEntriesAndEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  findPicksInEvents(contestEntryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryRoundMatchPrediction[]>;
   /**
    * Several entries' picks on the games of the named Season slots (#4052), by entry, each in game
-   * order, with what settlement saved on each: the weeks a pick'em board scores live or lists pick by
-   * pick, and the week a settle scores.
-   * Don't use for: a whole survivor season (`findByEntriesAndEvents`), a bracket
-   * (`findByEntriesAndEvent`), or the wrong picks of settled weeks (`findMissedInSettledSlots`).
+   * order, with what settlement saved on each.
+   * Called by: `GamePicks.findInSeasonSlots`.
+   * Don't use for: a whole survivor season (`findPicksInEvents`), or a bracket (`findByEntriesAndEvent`).
    */
-  findInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]>;
+  findPicksInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntryRoundMatchPrediction[]>;
   /**
-   * The contests' picks that settlement saved as wrong (#3969, #4052), by entry, each in game order:
-   * the teams a pick'em board says an entry missed in its settled weeks. A pick of a week not
-   * settled is none of them. One statement however many contests.
+   * The contests' picks that settlement saved as wrong (#3969), by entry, each in game order. One
+   * read however many contests.
+   * Called by: `GamePicks.findMissedInSettledSlots`.
    * Don't use for: a week under way (scored from its results), or how many picks were right
    * (`correctPickCount` on the standing).
    */
-  findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]>;
+  findSettledWrong(contestIds: readonly string[]): Promise<MissedGamePick[]>;
   /**
    * The contests of the given types with a standing (not voided) pick on the games (#2916): the
    * contests a void of them would reach. One read.
@@ -2324,15 +2373,22 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * games; picks of other contests and other games are left alone. The statement count grows with
    * the distinct values and the batches, never per pick, so the largest contest settles (a bind
    * list stays under PostgreSQL's 32,767 limit).
-   * Don't use for: a member's pick (`save`), or voiding a pick (its void reason, never a result).
+   * Don't use for: a member's pick (`writeChange`), or voiding a pick (its void reason, never a result).
    */
   saveSettled(write: SettledPicksWrite): Promise<void>;
   /**
-   * The one write of an entry's game picks for one event: takes the entry's lock, reads the week (and
-   * for a survivor week the entry's season) under it, hands it to `decide`, and writes what it
-   * answers. For the prediction service's pick save and tiebreaker, the week's submit
-   * (`submitGamePicks`) and reopening a voided week.
+   * Takes the entry's row lock and reads the slots and picks a change to it is judged by, under it.
+   * Called by: `GamePicks.save`, inside the caller's unit of work, which holds the lock until it ends.
+   * Don't use for: showing picks (`findByEntryAndEvent`): it writes the entry's row.
    */
-  save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;
+  lockForChange(lock: GamePickLock): Promise<LockedGamePicks>;
+  /**
+   * Writes a change judged under the entry's lock: the picks that go in one delete, the new ones in
+   * one insert, then the slot's tiebreaker and status and the jobs that follow. The write costs the
+   * same for one game as for a full slate (#1254).
+   * Called by: `GamePicks.save`, after `lockForChange` in the same unit of work.
+   * Don't use for: a change not judged under the lock.
+   */
+  writeChange(change: GamePickChangeWrite): Promise<GamePickChangeWritten>;
 }
 

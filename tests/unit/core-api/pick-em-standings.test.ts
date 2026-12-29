@@ -126,7 +126,7 @@ function setup() {
   let now = DURING_WEEK_1;
   const leaderboardStore = new InMemoryLeaderboardStore<ComputedLeaderboard>(10);
   const deps = world.contestServiceDeps({
-    predictions: games.predictionRepo(),
+    predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
     ...games.gameReaders(),
     eventField: games.fieldService(),
     participants: games.participantRepo(),
@@ -135,7 +135,7 @@ function setup() {
     now: () => now,
   });
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
-  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+  const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
   const play = (game: SportEventRoundMatchResults, winner: MatchSide | null, homeScore: number, awayScore: number) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore, awayScore })]);
@@ -185,7 +185,7 @@ async function settleWeek2(context: Context) {
 
 /** Week 1 scored and ranked as the live board and its settle read it, under `scoring`. */
 async function week1Standings(context: Context, scoring: PickEmScoring, polls: WeekPollReader = weekPollsOf([])) {
-  const deps = context.world.contestServiceDeps({ predictions: context.games.predictionRepo(), polls, ...context.games.gameReaders() });
+  const deps = context.world.contestServiceDeps({ predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), polls, ...context.games.gameReaders() });
   return loadPickEmWeekStandings(deps, {
     slot: context.week1Slot(),
     sportEventId: context.week1.id,

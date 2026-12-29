@@ -129,6 +129,7 @@ import type { GameResultsReads } from '../events/game-results-reader';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import type { GamePicks } from '../contest-entry-picks/game-picks';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
@@ -149,7 +150,9 @@ export interface PredictionServiceDeps {
   slotStandings: SurvivorRecordsReadDeps['slotStandings'];
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
-  predictions: ContestEntryRoundMatchPredictionRepository;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent' | 'findContestsToVoid' | 'voidOnMatches' | 'findVoidedOnMatches'>;
+  /** An entry's picks across a survivor season, and the one write of its picks. */
+  gamePicks: SurvivorRecordsReadDeps['gamePicks'] & Pick<GamePicks, 'save'>;
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
   seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
@@ -799,7 +802,7 @@ export class PredictionService {
     // change that committed while this submit waited is judged too. What follows a submit
     // (#1466) is written with it.
     const followUps = await this.weekStatusChanged(context, ContestEntryStatus.DRAFT, ContestEntryStatus.SUBMITTED);
-    const { written, week } = await this.deps.predictions.save({
+    const { written, week } = await this.deps.gamePicks.save({
       contestEntryId: context.entry.id,
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,
@@ -924,7 +927,7 @@ export class PredictionService {
     // The one status a change can move a week to is back to DRAFT, so its follow-ups are collected
     // before the write and written only if the week moves.
     const followUps = await this.weekStatusChanged(context, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT);
-    const { written, week } = await this.deps.predictions.save({
+    const { written, week } = await this.deps.gamePicks.save({
       contestEntryId: context.entry.id,
       sportEventId: context.sportEvent.id,
       contestSeasonSlotId: context.entrySlotId,

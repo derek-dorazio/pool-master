@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
-import { PrismaContestEntryRepository, PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryRepository, PrismaContestRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
@@ -77,12 +77,12 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     const place = await seatPickBracket();
     const { fixture, entryId, semifinalId } = place;
     await getPrisma().contestEntryRoundMatchPrediction.create({ data: pickRow(place, { sportEventParticipantId: null, fedSeasonSeatId: fixture.seedSeat[4] }) });
-    const repository = new PrismaContestEntryRoundMatchPredictionRepository(getAppPrisma());
+    const { contestEntryRoundMatchPredictions: predictions, gamePicks } = integrationAdapters();
 
-    expect(await repository.findByEntryAndEvent(entryId, fixture.event.id)).toEqual([
+    expect(await predictions.findByEntryAndEvent(entryId, fixture.event.id)).toEqual([
       expect.objectContaining({ sportEventRoundMatchId: semifinalId, sportEventParticipantId: null, fedSeasonSeatId: fixture.seedSeat[4], void: null }),
     ]);
-    expect(await repository.findByEntriesAndEvents([entryId], [fixture.event.id])).toEqual([
+    expect(await gamePicks.findByEntriesAndEvents([entryId], [fixture.event.id])).toEqual([
       expect.objectContaining({ fedSeasonSeatId: fixture.seedSeat[4], participantId: null }),
     ]);
   });

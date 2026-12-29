@@ -120,15 +120,14 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     slotStandings: world.slotStandingRepo(),
     field: week.fieldRepo(),
     participants: week.participantRepo(),
-    predictions: {
-      ...week.predictionRepo(),
-      save: async (change) => {
-        if (!failNextWrite) return week.predictionRepo().save(change);
+    predictions: week.predictionRepo(),
+    gamePicks: week.gamePicks({
+      writeChange: async (change) => {
+        if (!failNextWrite) return week.predictionRepo().writeChange(change);
         failNextWrite = false;
-        change.decide({ predictions: [...week.predictions.values()].filter((row) => row.contestEntryId === change.contestEntryId), slot: expectDefined(world.entries.get(change.contestEntryId)).slots.find((slot) => slot.contestSeasonSlotId === change.contestSeasonSlotId) ?? null, season: null });
         throw new Error('the write failed');
       },
-    },
+    }),
     logger,
     receipts: { gamePicksSubmitted: async (view, submitted) => { receipts.push(view); receiptWeeks.push(submitted); } },
     domainEvents: testDomainEvents({ queue: jobQueue }),

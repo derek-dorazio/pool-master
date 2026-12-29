@@ -13,3 +13,4 @@ export type {
   EntryPickWrite,
   LockedEntryEvent,
 } from './types';
+export { GamePicks, type GamePickReads } from './game-picks';
