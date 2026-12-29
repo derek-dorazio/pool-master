@@ -20,7 +20,7 @@ const QUESTIONS: readonly { question: string; answer: string }[] = [
   },
   {
     question: 'What happens if we move to a lower plan?',
-    answer: 'Nothing you already have is removed. A full contest stops taking new entries, and features the plan doesn\'t include are hidden until you move back up, with everything kept.',
+    answer: 'Nothing you already have is removed. A full contest stops taking new entries, and features the plan doesn\'t include are locked until you move back up, with everything kept.',
   },
   {
     question: 'Is there a limit on members?',

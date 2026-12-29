@@ -1251,12 +1251,12 @@ describe('League plan', () => {
       'Masters Tiers Pool34 entries', 'Open Draft25 entries', 'Derby Draw22 entries',
     ]);
     expect(confirm.getByTestId('league-plan-confirm-contests-more')).toHaveTextContent('And 1 more.');
-    expect(confirm.getByTestId('league-plan-confirm-hidden')).toHaveTextContent('Hidden on Free');
-    // Why they are hidden, not lost, sits behind the label's (?), not on the page.
+    expect(confirm.getByTestId('league-plan-confirm-locked')).toHaveTextContent('Locked on Free');
+    // Why they are locked, not lost, sits behind the label's (?), not on the page.
     expect(confirm.queryByText('They come back as they were when you move up again.')).not.toBeInTheDocument();
-    expect(confirm.getByTestId('league-plan-confirm-hidden-help')).toBeInTheDocument();
+    expect(confirm.getByTestId('league-plan-confirm-locked-help')).toBeInTheDocument();
     expect(confirm.getByTestId('league-plan-confirm-sport-leagues')).toHaveTextContent('2026\'s contests use 2 sports leagues: PGA Tour, NBA. Free allows 1 a year, so new contests in 2026 can use only these.');
-    expect(within(confirm.getByTestId('league-plan-confirm-hidden')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['League championship']);
+    expect(within(confirm.getByTestId('league-plan-confirm-locked')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['League championship']);
     expect(updateLeaguePlanMock).not.toHaveBeenCalled();
   });
 
@@ -1273,7 +1273,7 @@ describe('League plan', () => {
     expect(confirm.getByText('Move to Premium?')).toBeInTheDocument();
     expect(confirm.queryByTestId('league-plan-confirm-entries')).not.toBeInTheDocument();
     expect(confirm.queryByTestId('league-plan-confirm-sport-leagues')).not.toBeInTheDocument();
-    expect(confirm.queryByTestId('league-plan-confirm-hidden')).not.toBeInTheDocument();
+    expect(confirm.queryByTestId('league-plan-confirm-locked')).not.toBeInTheDocument();
   });
 
   it('moves the league to the confirmed plan in one request and shows it as Your plan', async () => {

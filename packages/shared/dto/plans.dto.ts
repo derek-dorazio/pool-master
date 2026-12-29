@@ -105,7 +105,7 @@ const PlanChangeDtoSchema = z.object({
   entriesLimit: z.number().int().nullable().describe('The plan\'s entries per contest when some open contest is over it, else null.'),
   contestsOverEntries: z.array(OpenContestUsageDtoSchema).describe('Open contests holding more entries than the plan takes, fullest first: on that plan they take no new entry. Empty for a higher plan.'),
   sportLeaguesOver: PlanSportLeaguesOverDtoSchema.nullable().describe('The open championship year using more sports leagues than the plan allows, or null: on that plan the year takes no contest in another sports league.'),
-  hiddenFeatures: z.array(z.enum(PlanFeature)).describe('Features the league has now and the plan lacks, in `PlanFeature` order: hidden on that plan, never deleted. Empty for a higher plan.'),
+  hiddenFeatures: z.array(z.enum(PlanFeature)).describe('Features the league has now and the plan lacks, in `PlanFeature` order: locked on that plan, never deleted. Empty for a higher plan.'),
 }).describe('What moving the league to one plan would stop and hide (#3134), worked out by the API so the page only shows it.');
 
 export const LeaguePlanUsageResponseSchema = z.object({

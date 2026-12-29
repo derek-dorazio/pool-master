@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { BackgroundJobStatus, type ActivityView } from '@poolmaster/contract';
 import { listActivityOptions, listActivityQueryKey, type ActivityJobDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
-import { activityWindow, type ActivityWindow } from './activity-window';
+import { activityReading, type ActivityReading } from './activity-window';
 
 /** What an Activity grid shows: every job, one sport league's, or one event's. */
 export type ActivityScope = { sportLeagueId: string } | { sportEventId: string } | null;
@@ -14,21 +14,21 @@ export function activityReads(): QueryKey[] {
   return [listActivityQueryKey()];
 }
 
-/** How often an open grid reads again, well inside the read's limit of 60 a minute. */
-const REFRESH_MS = 30_000;
-
 /**
  * The jobs one Activity grid shows (#1887): read for the window its Started filter covers, so
- * widening the filter reads further back, and read again every 30 seconds. The page holding the
- * grid reads the same jobs for its header's counts. No paging: the window bounds the read.
+ * widening the filter reads further back. The page holding the grid reads the same jobs for its
+ * header's counts, and says whether the grid is `open`. The jobs are read when the grid opens, after
+ * the admin queues or retries one, and when they come back to the browser tab: nothing repeats on a
+ * timer. No paging: the window bounds the read.
  */
-export function useActivity(scope: ActivityScope, { poll = true }: { poll?: boolean } = {}) {
+export function useActivity(scope: ActivityScope, { open = true }: { open?: boolean } = {}) {
   // Unset until the grid's first render reports its filters, which may come from the link.
-  const [readWindow, setReadWindow] = useState<ActivityWindow | null>(null);
+  const [reading, setReading] = useState<ActivityReading | null>(null);
   const onFiltersChange = useCallback((filters: ColumnFiltersState) => {
-    const next = activityWindow(filters);
-    setReadWindow((current) => (current?.from === next.from && current.to === next.to ? current : next));
+    setReading((current) => activityReading(current, filters));
   }, []);
+  // Closing the grid forgets its window, so opening it again reads once, for the filters it then reports.
+  if (!open && reading !== null) setReading(null);
   // Unset until the admin picks one: the API answers its default view, and says which it was.
   const [view, setView] = useState<ActivityView | null>(null);
 
@@ -36,16 +36,15 @@ export function useActivity(scope: ActivityScope, { poll = true }: { poll?: bool
     ...listActivityOptions({
       query: {
         ...scope,
-        from: readWindow?.from,
-        ...(readWindow?.to ? { to: readWindow.to } : {}),
+        from: reading?.window.from,
+        ...(reading?.window.to ? { to: reading.window.to } : {}),
         ...(view === null ? {} : { view }),
       },
     }),
     // Every query value is optional, so the read waits by `enabled` until the grid reports its window.
-    enabled: readWindow !== null,
+    enabled: reading !== null,
     placeholderData: keepPreviousData,
-    // A page holding the read for a tab that is not open stops re-reading until it is again.
-    refetchInterval: poll ? REFRESH_MS : false,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 

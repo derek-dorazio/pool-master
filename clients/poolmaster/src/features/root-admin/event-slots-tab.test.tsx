@@ -19,7 +19,7 @@ bindApiMocks({
 
 /** The Event page's outlet context, its jobs read as the page reads them (the read waits for a grid's filters, so none runs). */
 function EventPageOutlet({ event }: { event: SportEventDto }) {
-  const activity = useActivity({ sportEventId: event.id }, { poll: false });
+  const activity = useActivity({ sportEventId: event.id });
   const context: EventPageContext = { event, overview: undefined, sportLeague: undefined, isSynced: false, activity };
   return <Outlet context={context} />;
 }

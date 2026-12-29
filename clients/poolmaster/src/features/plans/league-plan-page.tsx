@@ -320,14 +320,14 @@ function PlanChangeWarnings({
       {effects.hiddenFeatures.length ? (
         <FeatureList
           features={buildFeatureLines(effects.hiddenFeatures, featureGroups, false)}
-          label={displayString('page.plans.leaguePlanHiddenOn', { plan: label })}
+          label={displayString('page.plans.leaguePlanLockedOn', { plan: label })}
           labelAside={(
-            <HelpTip className="-my-2" label={displayString('page.plans.leaguePlanAboutHiddenOn', { plan: label })} testId="league-plan-confirm-hidden-help">
+            <HelpTip className="-my-2" label={displayString('page.plans.leaguePlanAboutLockedOn', { plan: label })} testId="league-plan-confirm-locked-help">
               {displayString('page.plans.leaguePlanTheyComeBack')}
             </HelpTip>
           )}
           removed
-          testId="league-plan-confirm-hidden"
+          testId="league-plan-confirm-locked"
         />
       ) : null}
     </div>

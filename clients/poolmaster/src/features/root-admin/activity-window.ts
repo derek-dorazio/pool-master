@@ -9,12 +9,33 @@ const JOBS_KEPT_DAYS = 30;
 const DAY_MS = 24 * 60 * 60_000;
 
 /** The queue-time window to read: from the Started filter's first instant, or every job kept. */
-export type ActivityWindow = { from: string; to: string | null };
+type ActivityWindow = { from: string; to: string | null };
+
+type DateGridFilter = Extract<DataGridFilter, { kind: 'date' }>;
+
+function startedFilter(filters: ColumnFiltersState): DateGridFilter | null {
+  const started = filters.find((filter) => filter.id === ACTIVITY_STARTED_COLUMN)?.value as DataGridFilter | undefined;
+  return started?.kind === 'date' ? started : null;
+}
+
+/** What an Activity grid reads: the span its Started filter names (null for none), and the window that was when it was chosen. */
+export type ActivityReading = { span: DateGridFilter['span'] | null; window: ActivityWindow };
+
+/**
+ * What to read once a grid reports its filters. The grid resolves a "Past 1 day" again each minute
+ * to narrow what it shows, and reports it with the same span: that is the clock moving, not the
+ * admin asking, so the window read is kept and nothing is read again. A calendar span ("Today")
+ * is another window only once its day has turned.
+ */
+export function activityReading(current: ActivityReading | null, filters: ColumnFiltersState): ActivityReading {
+  const span = startedFilter(filters)?.span ?? null;
+  if (current !== null && current.span === span && span?.kind !== 'calendar') return current;
+  return { span, window: activityWindow(filters) };
+}
 
 /** The window a grid's filters call for: its Started filter's span (open-ended for Past N), else every job kept. */
 export function activityWindow(filters: ColumnFiltersState, now: number = Date.now()): ActivityWindow {
-  const started = filters.find((filter) => filter.id === ACTIVITY_STARTED_COLUMN)?.value as DataGridFilter | undefined;
-  const span = started?.kind === 'date' ? started : null;
+  const span = startedFilter(filters);
   // A Past span reads up to now each time, so it asks for no end.
   const to = span === null || isSpanToNow(span.span) ? null : span.to;
   return {

@@ -7,7 +7,7 @@ import type { ActivityJobDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ActivityGrid } from './activity-grid';
 import { RootAdminActivityPage } from './root-admin-activity-page';
-import { activityWindow } from './activity-window';
+import { activityReading, activityWindow } from './activity-window';
 import { activityCountLine, useActivity, type ActivityScope } from './use-activity';
 import { z } from 'zod';
 
@@ -361,10 +361,54 @@ describe('Activity grid', () => {
 });
 
 describe('useActivity', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads the jobs once however long the grid stays open on its "Past 1 day" filter, and again when the admin comes back to it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    seed();
+    renderWithClient(<RootAdminActivityPage />);
+    await screen.findByTestId(`activity-job-${ADMIN_SYNC.id}`);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+    });
+    expect(mocks.listActivity).toHaveBeenCalledTimes(1);
+
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(mocks.listActivity).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps its jobs but reads nothing while its tab is closed, and reads once when the tab opens again', async () => {
+    seed();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result, rerender } = renderHook(({ open }) => useActivity(null, { open }), {
+      initialProps: { open: true },
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    const span = { kind: 'calendar', period: 'yesterday' } as const;
+    const filters = [{ id: 'started', value: { kind: 'date', span, from: Date.parse('2026-11-18T00:00:00.000Z'), to: Date.parse('2026-11-18T23:59:59.999Z'), timeZone: 'UTC', match: 'overlaps' } }];
+    act(() => result.current.onFiltersChange(filters));
+    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    const jobs = result.current.query.data?.jobs;
+
+    rerender({ open: false });
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+    expect(result.current.query.data?.jobs).toEqual(jobs);
+    expect(mocks.listActivity).toHaveBeenCalledTimes(1);
+
+    rerender({ open: true });
+    act(() => result.current.onFiltersChange(filters));
+    await waitFor(() => expect(mocks.listActivity).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(mocks.listActivity).toHaveBeenCalledTimes(2);
+  });
+
   it('reads to the Started filter\'s last instant, and does not read again when the same window is reported twice', async () => {
     seed();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result } = renderHook(() => useActivity(null, { poll: false }), {
+    const { result } = renderHook(() => useActivity(null), {
       wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
     });
     const span = { kind: 'calendar', period: 'yesterday' } as const;
@@ -376,6 +420,27 @@ describe('useActivity', () => {
 
     expect(mocks.listActivity).toHaveBeenCalledTimes(1);
     expect(firstQuery()).toEqual({ from: '2026-11-18T00:00:00.000Z', to: '2026-11-18T23:59:59.999Z' });
+  });
+});
+
+describe('activityReading', () => {
+  const at = (span: unknown, from: string, to: string) => [{ id: 'started', value: { kind: 'date', span, from: Date.parse(from), to: Date.parse(to), timeZone: 'UTC', match: 'overlaps' } }];
+
+  it('keeps the window read when the clock moves a "Past 1 day" filter, and takes a new one when the admin picks another span', () => {
+    const pastDay = { kind: 'relative', toward: 'past', amount: 1, unit: 'days' };
+    const first = activityReading(null, at(pastDay, '2026-11-18T12:00:00.000Z', '2026-11-19T12:00:00.000Z'));
+
+    expect(activityReading(first, at(pastDay, '2026-11-18T12:01:00.000Z', '2026-11-19T12:01:00.000Z'))).toBe(first);
+    expect(activityReading(first, at({ ...pastDay, amount: 2 }, '2026-11-17T12:01:00.000Z', '2026-11-19T12:01:00.000Z')).window)
+      .toEqual({ from: '2026-11-17T12:01:00.000Z', to: null });
+  });
+
+  it('takes the new day\'s window when a grid left on "Today" passes midnight, so today\'s jobs are read', () => {
+    const today = { kind: 'calendar', period: 'today' };
+    const first = activityReading(null, at(today, '2026-11-18T00:00:00.000Z', '2026-11-18T23:59:59.999Z'));
+
+    expect(activityReading(first, at(today, '2026-11-19T00:00:00.000Z', '2026-11-19T23:59:59.999Z')).window)
+      .toEqual({ from: '2026-11-19T00:00:00.000Z', to: '2026-11-19T23:59:59.999Z' });
   });
 });
 
