@@ -646,7 +646,13 @@
     "countByEntries": "epic #4085: #4084: an entry's pick count is on its Detail (getContestEntry)",
     "offeredYears": "epic #3971: #4114: ChampionshipCalendarResponse.years, every one of them whatever the plan",
     "findOpenCupYears": "epic #3971: #4114: a cup's year is one of the calendar's years (its contests' own)",
-    "findYears": "epic #3971: #4114: a crowned cup's year is one of the calendar's years (ChampionshipCalendarResponse.years)"
+    "findYears": "epic #3971: #4114: a crowned cup's year is one of the calendar's years (ChampionshipCalendarResponse.years)",
+    "getSportLeague": "epic #3975: #4022: getSportLeagueSettings (the league's own row), or the fact on the page's own read",
+    "useSportLeagueQuery": "epic #3975: #4022: useSportLeagueSettingsQuery",
+    "sportLeagueQueryOptions": "epic #3975: #4022: getSportLeagueSettingsOptions",
+    "sportLeagueReads": "epic #3975: #4022: sportLeagueSettingsReads",
+    "SportLeagueResponse": "epic #3975: #4022: SportLeagueSettingsResponse",
+    "SportLeagueResponseSchema": "epic #3975: #4022: SportLeagueSettingsResponseSchema"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1292,5 +1298,11 @@
   "countByEntries": 0,
   "offeredYears": 0,
   "findOpenCupYears": 0,
-  "findYears": 0
+  "findYears": 0,
+  "getSportLeague": 0,
+  "useSportLeagueQuery": 0,
+  "sportLeagueQueryOptions": 0,
+  "sportLeagueReads": 0,
+  "SportLeagueResponse": 0,
+  "SportLeagueResponseSchema": 0
 }

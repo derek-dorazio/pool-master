@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Sport } from '@poolmaster/shared/domain';
-import { PlatformRatingProfileListResponseSchema, SportLeagueResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
+import { PlatformRatingProfileListResponseSchema, SportLeagueSettingsResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
@@ -95,10 +95,10 @@ describe('Contract verification (rating profiles)', () => {
     const kept = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { platformRatingProfileId: true } });
     const cleared = await patch(`/api/v1/sport-leagues/${sportLeagueId}`, rootAdmin, { platformRatingProfileId: null });
 
-    expect(okBody(named, SportLeagueResponseSchema).sportLeague.platformRatingProfileId).toBe(profileId);
+    expect(okBody(named, SportLeagueSettingsResponseSchema).sportLeague.platformRatingProfileId).toBe(profileId);
     expect([unknown.statusCode, errorCode(unknown)]).toEqual([404, 'PLATFORM_RATING_PROFILE_NOT_FOUND']);
     expect(kept.platformRatingProfileId).toBe(profileId);
-    expect(okBody(cleared, SportLeagueResponseSchema).sportLeague.platformRatingProfileId).toBeNull();
+    expect(okBody(cleared, SportLeagueSettingsResponseSchema).sportLeague.platformRatingProfileId).toBeNull();
   });
 
   it('refuses the rating profile list to a member who is not a root admin with 403', async () => {
