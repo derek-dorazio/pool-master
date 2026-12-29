@@ -25,10 +25,11 @@ import type {
   SportLeagueSeasonRepository,
   UnfinishedRankedContest,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
+import { SEASON_SLOT_NOT_OVER_WHERE, seasonSlotStartedBeforeWhere } from './prisma-season-slot-started';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { deleteContestConfigurations } from './contest-configuration-delete';
 import { rulesConfigurationCreate } from './contest-rules-rows';
@@ -541,7 +542,7 @@ export class PrismaContestRepository implements ContestRepository {
     // Of them, those with no other covered slot still to finish.
     const finished: Prisma.ContestWhereInput = {
       AND: [settled, {
-        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: seasonSlotId }, seasonSlot: { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } } },
+        seasonSlots: { none: { sportLeagueSeasonCompetitionSlotId: { not: seasonSlotId }, seasonSlot: SEASON_SLOT_NOT_OVER_WHERE } },
       }],
     };
     const [settles, finishes] = await Promise.all([this.reachOf(settled), this.reachOf(finished)]);
@@ -901,11 +902,8 @@ function draftsLockingByWhere({ locksAfter, locksBy, createdBy }: DraftsLockingB
 /**
  * A DRAFT contest covering at least one Season slot, every one of which started before the cutoff
  * (#1195, #2976). A draft closes by its own covered slots, never its event's start: on a
- * season-long event whose first slot is long past, a draft on a slot still to come is kept. A
- * synced slot goes by its own start, whatever its status, since one in play, decided or called off
- * that long ago can never open a contest; one the sync has given no start yet has no date to age
- * by and is kept. A test slot, which the sync never schedules, goes by its event's start, as the
- * one slot rule (`hasSeasonSlotStarted`) reads it.
+ * season-long event whose first slot is long past, a draft on a slot still to come, or
+ * one with no start yet, is kept. Which slots count as started is the sport catalog's.
  */
 function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereInput {
   return {
@@ -913,14 +911,7 @@ function abandonedDraftWhere(lastSlotStartedBefore: Date): Prisma.ContestWhereIn
     seasonSlots: {
       some: {},
       every: {
-        seasonSlot: {
-          OR: [
-            // Not null said out loud: `every` is a NOT EXISTS of the slots failing this, and SQL
-            // reads `NULL < cutoff` as unknown, so a slot with no start would not fail it.
-            { isTestData: false, startsAt: { not: null, lt: lastSlotStartedBefore } },
-            { isTestData: true, eventSlot: { sportEvent: { startDate: { lt: lastSlotStartedBefore } } } },
-          ],
-        },
+        seasonSlot: seasonSlotStartedBeforeWhere(lastSlotStartedBefore),
       },
     },
   };

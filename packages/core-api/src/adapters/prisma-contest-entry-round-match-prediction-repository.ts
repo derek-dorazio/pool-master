@@ -18,17 +18,15 @@ import {
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
+import { MATCH_LIST_ORDER } from './match-order';
 import type { ClientFor } from '../composition/model-owners';
 
 type PredictionRow = Prisma.ContestEntryRoundMatchPredictionGetPayload<object>;
 
 /** The entry's row for one event, as a change reads and writes it. */
 const WEEK_SLOT = { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
-/** Game order: round first, then the match's number within its round (#2161). */
-const IN_GAME_ORDER = [
-  { sportEventRoundMatch: { sportEventRound: { roundNumber: 'asc' } } },
-  { sportEventRoundMatch: { matchNumber: 'asc' } },
-] satisfies Prisma.ContestEntryRoundMatchPredictionOrderByWithRelationInput[];
+/** Picks in their games' order (`MATCH_LIST_ORDER`). */
+const IN_GAME_ORDER = MATCH_LIST_ORDER.map((order) => ({ sportEventRoundMatch: order })) satisfies Prisma.ContestEntryRoundMatchPredictionOrderByWithRelationInput[];
 
 function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
   return {

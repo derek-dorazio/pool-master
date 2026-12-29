@@ -3,7 +3,7 @@ import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapTemplateSlot, TEMPLATE_SLOT_DEFINITION_SELECT, type TemplateSlotDefinitionRow } from './template-slot-select';
-import { SPORT_LEAGUE_URL_SELECT } from './sport-of';
+import { SPORT_LEAGUE_ON_WHERE, SPORT_LEAGUE_URL_SELECT } from './sport-of';
 import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
   ContestCatalogEntry,
@@ -310,7 +310,7 @@ export class PrismaContestSetupRepository
   async findSetupCatalogEntries(): Promise<ContestCatalogEntry[]> {
     const rows = await this.prisma.contestConfigTemplate.findMany({
       // A switched-off sport league's setups are in no catalog (#1812).
-      where: { active: true, sportLeague: { isActive: true } },
+      where: { active: true, sportLeague: SPORT_LEAGUE_ON_WHERE },
       select: {
         id: true,
         templateKey: true,
