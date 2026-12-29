@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { ContestStatus } from '@poolmaster/contract';
 import {
   getBracketLeaderboardOptions,
   getBracketLeaderboardQueryKey,
@@ -16,7 +15,6 @@ import {
 import { readsOf } from '@/lib/api-reads';
 import { hasErrorCode } from '@/lib/errors';
 import { leaderboardRefusalOf } from './contest-leaderboard';
-import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { nextCheckIn, useContestOnceSettled, useContestStatusOfBoard, type CheckTimes } from './use-contest-query';
 
 /**
@@ -64,106 +62,74 @@ export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, e
   return standing;
 }
 
+/** What a read narrowed to My entries, a search or both asks; null for the whole board's. */
+function narrowingQuery({ mine, search }: { mine?: boolean; search?: string }) {
+  const query = { ...(mine ? { mine: true } : {}), ...(search?.trim() ? { search } : {}) };
+  return Object.keys(query).length > 0 ? query : null;
+}
+
+/** What a page asks a board for: nothing while not `enabled`, the viewer's entries with `mine`, those a `search` finds. */
+interface BoardAsk {
+  enabled?: boolean;
+  mine?: boolean;
+  search?: string;
+}
+
 /**
- * A prediction board's My entries (#3173): asked only when on, so with it off the read is the
- * whole board's, one query with the board that heads the page; kept while the next answer loads.
+ * How every board is read (#4097): again when its own answer says to, which is every 30 seconds
+ * while the contest is live and never on a timer once it is final. A read narrowed to My entries or
+ * a search keeps showing its last answer while the next one loads, so typing never blanks the board.
  */
-function mineQuery(mine: boolean | undefined) {
-  return mine ? { query: { mine: true } } : {};
-}
-
-/** Every leaderboard's cadence: read while enabled, polled while the contest is live, no retry. */
-function leaderboardCadence(contestId: string, status: ContestStatus | null | undefined, enabled = true) {
+function boardCadence(contestId: string, { enabled = true, ...narrowing }: BoardAsk) {
   return {
+    retry: isAskedAgainNow,
+    refetchInterval: (read: { state: { data?: CheckTimes } }) => nextCheckIn(read.state.data),
     enabled: Boolean(contestId) && enabled,
-    retry: false,
-    refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
-  } as const;
+    ...(narrowingQuery(narrowing) ? { placeholderData: keepPreviousData } : {}),
+  };
 }
 
-/** A board read again when its own answer says to (#4097): every 30 seconds while the contest is live, and not on a timer once it is final. */
-const BOARD_CADENCE = {
-  retry: isAskedAgainNow,
-  refetchInterval: (read: { state: { data?: CheckTimes } }) => nextCheckIn(read.state.data),
-} as const;
+/** A board's path, and what it is narrowed to: only the viewer's entries, and those a search matches (#3173), each at its place on the whole board. */
+function boardRequest(contestId: string, ask: BoardAsk) {
+  const narrowing = narrowingQuery(ask);
+  return { path: { contestId }, ...(narrowing ? { query: narrowing } : {}) };
+}
 
 /**
  * The leaderboard of a contest that picks a lineup (#112). `sportEventId` picks which of the
  * contest's events its round is said for (#713); without it the server says the latest one whose
- * picks are revealed. `mine` and `search` ask the API for only the viewer's entries and the entries
- * a search matches (#3173), each at its place on the whole board; a read narrowed by either keeps
- * showing its last answer while the next one loads, so typing a search never blanks the board.
+ * picks are revealed.
  */
-export function useContestLeaderboardQuery(
-  contestId: string,
-  options: { enabled?: boolean; sportEventId?: string | null; mine?: boolean; search?: string } = {},
-) {
-  const query = {
-    ...(options.sportEventId ? { sportEventId: options.sportEventId } : {}),
-    ...(options.mine ? { mine: true } : {}),
-    ...(options.search?.trim() ? { search: options.search } : {}),
-  };
-  const isNarrowed = query.mine !== undefined || query.search !== undefined;
+export function useContestLeaderboardQuery(contestId: string, options: BoardAsk & { sportEventId?: string | null } = {}) {
+  const request = boardRequest(contestId, options);
   const board = useQuery({
-    ...getContestLeaderboardOptions({ path: { contestId }, ...(Object.keys(query).length > 0 ? { query } : {}) }),
-    ...BOARD_CADENCE,
-    enabled: Boolean(contestId) && options.enabled !== false,
-    ...(isNarrowed ? { placeholderData: keepPreviousData } : {}),
+    ...getContestLeaderboardOptions(options.sportEventId ? { ...request, query: { sportEventId: options.sportEventId, ...request.query } } : request),
+    ...boardCadence(contestId, options),
   });
   useContestStatusOfBoard(contestId, board);
   return board;
 }
 
-/**
- * A board's cadence, and, for a read narrowed to My entries, its last answer kept on screen
- * while the next one loads.
- */
-function narrowableCadence(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean }) {
-  return {
-    ...leaderboardCadence(contestId, status, options.enabled),
-    ...(options.mine ? { placeholderData: keepPreviousData } : {}),
-  };
-}
-
-/**
- * A bracket contest's leaderboard (#721), on the same cadence.
- */
-export function useBracketLeaderboardQuery(
-  contestId: string,
-  options: { enabled?: boolean; mine?: boolean } = {},
-) {
+/** A bracket contest's leaderboard (#721), whose table searches its own rows. */
+export function useBracketLeaderboardQuery(contestId: string, options: Omit<BoardAsk, 'search'> = {}) {
   const board = useQuery({
-    ...getBracketLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
-    ...BOARD_CADENCE,
-    enabled: Boolean(contestId) && options.enabled !== false,
-    ...(options.mine ? { placeholderData: keepPreviousData } : {}),
+    ...getBracketLeaderboardOptions({ path: { contestId }, ...(options.mine ? { query: { mine: true } } : {}) }),
+    ...boardCadence(contestId, options),
   });
   useContestStatusOfBoard(contestId, board);
   return board;
 }
 
-/**
- * A pick'em contest's season leaderboard (#718): every week's points and places in one read, on
- * the same cadence, so a week under way moves as its games are played.
- */
-export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean } = {}) {
-  const board = useQuery({
-    ...getPickEmLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
-    ...narrowableCadence(contestId, status, options),
-  });
+/** A pick'em contest's season leaderboard (#718). */
+export function usePickEmLeaderboardQuery(contestId: string, options: BoardAsk = {}) {
+  const board = useQuery({ ...getPickEmLeaderboardOptions(boardRequest(contestId, options)), ...boardCadence(contestId, options) });
   useContestStatusOfBoard(contestId, board);
   return board;
 }
 
-/**
- * A survivor contest's leaderboard (#719): who is still in and when each entry went out, on the
- * same cadence, so a week under way moves as its games are played.
- */
-export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean; mine?: boolean } = {}) {
-  const board = useQuery({
-    ...getSurvivorLeaderboardOptions({ path: { contestId }, ...mineQuery(options.mine) }),
-    ...narrowableCadence(contestId, status, options),
-  });
+/** A survivor contest's leaderboard (#719): who is still in and when each entry went out. */
+export function useSurvivorLeaderboardQuery(contestId: string, options: BoardAsk = {}) {
+  const board = useQuery({ ...getSurvivorLeaderboardOptions(boardRequest(contestId, options)), ...boardCadence(contestId, options) });
   useContestStatusOfBoard(contestId, board);
   return board;
 }

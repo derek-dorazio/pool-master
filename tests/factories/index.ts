@@ -24,6 +24,8 @@ import type {
 } from '@poolmaster/shared/domain/types';
 import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
+import type { PickEmBoard } from '../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
+import type { SurvivorBoard } from '../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
 import type { LineupBoard } from '../../packages/core-api/src/mappers/lineup-leaderboard.mapper';
 import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -34,8 +36,6 @@ import type {
   SquadDto,
   SquadMembershipDto,
   TeamOwnerInvitationDto,
-  PickEmLeaderboardResponse,
-  SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
 import { LeagueStatus, contestRulesLimits, contestScoringBounds, ProviderSyncKind, SquadStatus } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
@@ -417,14 +417,14 @@ export function buildBracketLeaderboard(overrides: Partial<BracketBoard> = {}): 
   };
 }
 
-/** A straight-up pick'em contest's leaderboard with no weeks and no entries. */
-export function buildPickEmLeaderboard(overrides: Partial<PickEmLeaderboardResponse> = {}): PickEmLeaderboardResponse {
-  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, currentWeekId: null, currentWeekLive: false, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], currentWeekGames: [], ...overrides };
+/** A straight-up pick'em contest's kept leaderboard with no weeks and no entries. */
+export function buildPickEmLeaderboard(overrides: Partial<PickEmBoard> = {}): PickEmBoard {
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: false, currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], ...overrides };
 }
 
-/** A survivor contest's leaderboard with no weeks and no entries. */
-export function buildSurvivorLeaderboard(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
-  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, currentWeekId: null, currentWeekLive: false, weeks: [], entries: [], ...overrides };
+/** A survivor contest's kept leaderboard with no weeks and no entries. */
+export function buildSurvivorLeaderboard(overrides: Partial<SurvivorBoard> = {}): SurvivorBoard {
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, standsLevel: false, currentWeekId: null, weeks: [], entries: [], ...overrides };
 }
 
 /** A league's squad (shown as a team): active, with the first team icon. */

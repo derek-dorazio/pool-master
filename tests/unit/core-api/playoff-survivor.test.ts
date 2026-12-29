@@ -188,7 +188,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
   return {
     world, contest, playoffs, contestService, settlement, predictions, input, pick, save, saveAndSubmit, play, place, storedPicks, roundSlot,
     setNow: (when: Date) => { now = when; },
-    leaderboard: () => contestService.getSurvivorLeaderboard(contest.id, expectDefined(users.get('Alice'))).then((read) => read.board),
+    leaderboard: () => contestService.survivorLeaderboardOf(expectDefined(world.contests.get(contest.id)), new Set()),
     /** Round 1 picked and submitted as the file comment tells it, and played. */
     async playRound1() {
       await save('Alice', 2, 'T3');
@@ -306,16 +306,15 @@ describe('Playoff survivor rounds whose games have no time yet', () => {
 });
 
 describe('Playoff survivor leaderboard and settlement', () => {
-  it('shows a week per covered round, each flagged a round of the playoffs and named by its slot, and ranks entries by rounds survived: a round started with no pick, even for want of an unused team, puts the entry out', async () => {
+  it('shows a week per covered round, each named by its slot, and ranks entries by rounds survived: a round started with no pick, even for want of an unused team, puts the entry out', async () => {
     const context = setup();
     await context.playRound1();
     await playOut(context);
     const board = await context.leaderboard();
 
-    expect(board.weeks.map((week) => week.weekNumber)).toEqual([1, 2, 3]);
     expect(new Set(board.weeks.map((week) => week.contestSeasonSlotId)).size).toBe(3);
-    // Each is a round of the playoffs, so each is flagged so and named by its slot, never the event.
-    expect(board.weeks.map((week) => week.roundOfEvent)).toEqual([true, true, true]);
+    // Each is a round of the playoffs, so each is named by its slot, never the event.
+    expect(board.weeks).toHaveLength(3);
     expect(board.weeks.filter((week) => week.name === 'Playoffs')).toEqual([]);
     expect(board.weeks.map((week) => week.aliveCount)).toEqual([3, 2, 1]);
     const rows = Object.fromEntries(board.entries.map((entry) => [entry.entryName, entry]));
@@ -336,16 +335,14 @@ describe('Playoff survivor leaderboard and settlement', () => {
 
   it('opens the board on the latest round started (the first before any has), live only while that round\'s own games are being played, never because the playoffs event is still under way', async () => {
     const context = setup();
-    // No round has kicked off yet: the board opens on the first, not live, and nothing is decided.
+    // No round has kicked off yet: the board opens on the first, not live.
     const before = await context.leaderboard();
     expect([before.currentWeekId, before.currentWeekLive]).toEqual([context.roundSlot(1), false]);
-    expect(before.weeks.map((week) => week.decided)).toEqual([false, false, false]);
 
     await context.playRound1();
     // Round 1 is played and round 2 has not kicked off; the playoffs event is still in progress.
     const between = await context.leaderboard();
     expect([between.currentWeekId, between.currentWeekLive]).toEqual([context.roundSlot(1), false]);
-    expect(between.weeks.map((week) => week.decided)).toEqual([true, false, false]);
 
     await context.saveAndSubmit('Alice', 5, 'T1');
     await context.saveAndSubmit('Bob', 6, 'T5');

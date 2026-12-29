@@ -70,7 +70,6 @@ function ports() {
     predictions: { findByEntriesAndEvent: async () => [], findPicksInSeasonSlots: async () => [] },
     gamePicks: { findByEntriesAndEvents: jest.fn(async (_entryIds: readonly string[], _eventIds: readonly string[]) => predictions),
       findInSeasonSlots: jest.fn(async (_entryIds: readonly string[], _slotIds: readonly string[]) => predictions),
-      findMissedInSettledSlots: jest.fn(async (ids: readonly string[]) => ids.map((contestId) => ({ contestId, contestEntryId: `entry-of-${contestId}`, seasonSlotId: 'season-week-1', participantId: 'team' }))),
     },
     participants: { findByIds: jest.fn(async (ids: readonly string[]) => ids.map((id) => buildParticipant({ id }))) },
     eventField: { ...fieldReads(async () => []), batchedForLeaderboards: () => batchedFields },
@@ -159,21 +158,19 @@ describe('batchedLeaderboardDeps', () => {
   it('reads what settlement saved for every contest together, one read of each kind, giving each asker its own', async () => {
     const { reads, deps } = ports();
 
-    const [slotsOne, slotsTwo, weeks, eventPicks, seasonPicks, missed] = await Promise.all([
+    const [slotsOne, slotsTwo, weeks, eventPicks, seasonPicks] = await Promise.all([
       deps.slotStandings.findSettledGameSlots(['c1']),
       deps.slotStandings.findSettledGameSlots(['c2']),
       Promise.all([deps.slotStandings.findSettledSurvivorWeeks(['e1', 'e2']), deps.slotStandings.findSettledSurvivorWeeks(['e3'])]),
       Promise.all([deps.slotStandings.findSettledPicks(['s1']), deps.slotStandings.findSettledPicks(['s2'])]),
       Promise.all([deps.slotStandings.findSettledSeasonTeamPicks(['s1']), deps.slotStandings.findSettledSeasonTeamPicks(['s2'])]),
-      Promise.all([deps.gamePicks.findMissedInSettledSlots(['c1']), deps.gamePicks.findMissedInSettledSlots(['c2'])]),
     ]);
 
     expect([slotsOne, slotsTwo].map((slots) => slots.map((slot) => slot.contestId))).toEqual([['c1'], ['c2']]);
     expect(weeks.map((rows) => rows.map((row) => row.contestEntryId))).toEqual([['e1', 'e2'], ['e3']]);
     expect(eventPicks.map((rows) => rows.map((row) => row.pickId))).toEqual([['event-pick-s1'], ['event-pick-s2']]);
     expect(seasonPicks.map((rows) => rows.map((row) => row.pickId))).toEqual([['season-pick-s1'], ['season-pick-s2']]);
-    expect(missed.map((rows) => rows.map((row) => row.contestId))).toEqual([['c1'], ['c2']]);
-    for (const read of [reads.slotStandings.findSettledGameSlots, reads.slotStandings.findSettledSurvivorWeeks, reads.slotStandings.findSettledPicks, reads.slotStandings.findSettledSeasonTeamPicks, reads.gamePicks.findMissedInSettledSlots]) expect(read).toHaveBeenCalledTimes(1);
+    for (const read of [reads.slotStandings.findSettledGameSlots, reads.slotStandings.findSettledSurvivorWeeks, reads.slotStandings.findSettledPicks, reads.slotStandings.findSettledSeasonTeamPicks]) expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('reads the picks of the weeks several boards ask about once, giving each only its own entries in its own weeks', async () => {

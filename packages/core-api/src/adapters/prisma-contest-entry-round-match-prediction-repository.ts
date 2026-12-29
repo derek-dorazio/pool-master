@@ -7,7 +7,6 @@ import type {
   GamePickLock,
   GamePickVoid,
   LockedGamePicks,
-  MissedGamePick,
   SettledPicksWrite,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
@@ -15,7 +14,6 @@ import {
   type BackgroundJobRequest,
   type ContestType,
   type ContestEntryRoundMatchPrediction,
-  PickOutcome,
   type SettledPick,
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
@@ -126,16 +124,6 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
       orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
     });
     return rows.map(toPrediction);
-  }
-
-  async findSettledWrong(contestIds: readonly string[]): Promise<MissedGamePick[]> {
-    if (contestIds.length === 0) return [];
-    const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
-      where: { settledResult: PickOutcome.BUSTED, contestEntry: { contestId: { in: [...new Set(contestIds)] } } },
-      select: { contestEntryId: true, sportEventRoundMatchId: true, sportEventParticipantId: true, contestEntry: { select: { contestId: true } } },
-      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
-    });
-    return rows.map(({ contestEntry, ...pick }) => ({ contestId: contestEntry.contestId, ...pick }));
   }
 
   async hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean> {

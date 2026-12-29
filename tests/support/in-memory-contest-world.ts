@@ -1250,7 +1250,7 @@ export class InMemoryContestWorld {
       entriesWithSquads: this.entriesWithSquads(),
       picks: this.rosterPickReads(),
       predictions: { findByEntriesAndEvent: async () => [], findPicksInSeasonSlots: async () => [] },
-      gamePicks: { findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [], findMissedInSettledSlots: async () => [] },
+      gamePicks: { findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [] },
       seats: NO_BRACKET_SEATS,
       polls: NO_POLLS,
       expansions: {

@@ -16,7 +16,8 @@
  * A sweepstakes dealt from the whole field before play, entrants included: a dealt team scores for
  * each round it wins, an entrant from its first Game.
  */
-import { getContest, getEvent, getEventBracket, getSelectionState, getSurvivorLeaderboard, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
+import { openedSurvivorBoard } from '../support/opened-weekly-boards';
+import { getContest, getEvent, getEventBracket, getSelectionState, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
 import { weekPlaceOf } from '../functional/survivor-week-place';
@@ -95,11 +96,11 @@ test('releases a fed draw before its first round though the teams that enter a l
     expect((await must(submitGamePicks({ client: players[name].client, path: path(name, week) }), `${name} submits`)).status).toBe(ContestEntryStatus.SUBMITTED);
   };
   const board = async () => {
-    const leaderboard = await must(getSurvivorLeaderboard({ client: eli.client, path: { contestId: survivor.id } }), 'Read the survivor board');
+    const leaderboard = await openedSurvivorBoard(eli.client, survivor.id);
     return {
-      weeks: leaderboard.weeks.map((week) => [week.weekNumber, coveredSlotIds.indexOf(week.contestSeasonSlotId) + 1]),
-      entries: Object.fromEntries(leaderboard.entries.map((entry) => [entry.entryId, [
-        entry.displayPosition, entry.alive, weekPlaceOf(leaderboard, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+      weeks: leaderboard.weeks.map((week) => coveredSlotIds.indexOf(week.contestSeasonSlotId) + 1),
+      entries: Object.fromEntries(leaderboard.entries.map((entry) => [entry.id, [
+        entry.displayPosition, entry.alive, weekPlaceOf(leaderboard, entry.eliminatedInSlotId), entry.totalText, entry.weeks.map((week) => week.outcome),
       ]])),
     };
   };
@@ -131,7 +132,7 @@ test('releases a fed draw before its first round though the teams that enter a l
   await pickRound('eli', 1, 'Manchester City');
   await pickRound('fran', 1, 'Real Madrid');
   await playRound(2);
-  expect((await board()).entries[entries.eli]).toEqual(['3', false, 1, 0, [SurvivorWeekOutcome.ELIMINATED, null, null, null]]);
+  expect((await board()).entries[entries.eli]).toEqual(['3', false, 1, '0', [SurvivorWeekOutcome.ELIMINATED, null, null, null]]);
   await pickRound('dana', 2, 'Bayern Munich');
   await pickRound('fran', 2, 'Liverpool');
   await playRound(3);
@@ -144,9 +145,9 @@ test('releases a fed draw before its first round though the teams that enter a l
   const { SURVIVED: S, ELIMINATED: E } = SurvivorWeekOutcome;
   expect((await must(getContest({ client: eli.client, path: { contestId: survivor.id } }), 'Read the survivor pool')).contest.status).toBe(ContestStatus.COMPLETED);
   expect((await board()).entries).toEqual({
-    [entries.dana]: ['1', true, null, 4, [S, S, S, S]],
-    [entries.fran]: ['2', false, 2, 1, [S, E, null, null]],
-    [entries.eli]: ['3', false, 1, 0, [E, null, null, null]],
+    [entries.dana]: ['1', true, null, '4', [S, S, S, S]],
+    [entries.fran]: ['2', false, 2, '1', [S, E, null, null]],
+    [entries.eli]: ['3', false, 1, '0', [E, null, null, null]],
   });
 
   // --- The sweepstakes: a dealt team scores each round it won, an entrant from its first Game -----

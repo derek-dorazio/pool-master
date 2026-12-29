@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ContestEntryStandingDetailDto } from '@/lib/api';
 import { EntryStandingBody } from './entry-standing-body';
@@ -46,6 +46,16 @@ describe('EntryStandingBody: what an opened entry shows when it has little to sh
 
     expect(screen.getByTestId('entry-standing-no-picks')).toBeInTheDocument();
     expect(screen.queryByTestId('entry-standing-pick-em')).not.toBeInTheDocument();
+  });
+
+  it('marks a pick\'em pick whose spread game landed on the line as a push, neither right nor missed', () => {
+    const [pick] = pickEmPicks().picks;
+    openWith(pickEmPicks({ picks: [{ ...pick, outcome: 'PUSH', points: 0 }] }));
+
+    const shown = screen.getByTestId('entry-standing-game-week2-game-1-pick-entry-2');
+    expect(shown).toHaveTextContent(/push$/);
+    expect(within(shown).queryByLabelText('Right')).not.toBeInTheDocument();
+    expect(within(shown).queryByLabelText('Missed')).not.toBeInTheDocument();
   });
 
   it('says a survivor entry has no pick in a week that has not gone against it', () => {

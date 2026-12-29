@@ -8,6 +8,7 @@ import { GamePickBasis, MatchEnding, MatchStatus, PickEmMode, PickOutcome, type 
 import { rankPredictionStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import {
   gameTotalPoints,
+  isPickWinningNow,
   scoreGamePicks,
   slotTiebreakerGame,
   type GamePick,
@@ -135,6 +136,33 @@ describe('scoreGamePicks — points per correct pick (#2018)', () => {
     const score = scoreWeek(WEEK, [pick(1, 'home', 2), pick(2, 'away', 4), pick(3, 'away', 1), pick(4, 'home', 3)], { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 2 });
 
     expect(score).toMatchObject({ points: 12, maxPossiblePoints: 18, correctPickCount: 2 });
+  });
+});
+
+describe('isPickWinningNow — a pick on a game being played (#4097)', () => {
+  const teamPick = (side: 'home' | 'away') => ({ sportEventParticipantId: `${side}-1` });
+  const STRAIGHT_UP = { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1 };
+  const AGAINST_THE_SPREAD = { ...STRAIGHT_UP, pickBasis: GamePickBasis.AGAINST_THE_SPREAD };
+  const standing = (status: MatchStatus, homeScore: number, awayScore: number, homeSpread: number | null = null) => game(1, {
+    status, homeScore, awayScore, homeSpread,
+    winnerSide: status !== MatchStatus.COMPLETED || homeScore === awayScore ? null : homeScore > awayScore ? MatchSide.HOME : MatchSide.AWAY,
+  });
+
+  it.each<[string, GamePickScoring, [number, number, number | null], { home: boolean; away: boolean }]>([
+    ['the team ahead', STRAIGHT_UP, [20, 17, -3.5], { home: true, away: false }],
+    ['neither team of a level game', STRAIGHT_UP, [20, 20, null], { home: false, away: false }],
+    ['the team covering, not the one ahead, against the spread', AGAINST_THE_SPREAD, [20, 17, -3.5], { home: false, away: true }],
+    ['neither team of a game standing on the spread', AGAINST_THE_SPREAD, [24, 21, -3], { home: false, away: false }],
+  ])('says %s, as the same scores would decide it finished', (_, scoring, [home, away, homeSpread], winning) => {
+    const inPlay = standing(MatchStatus.IN_PROGRESS, home, away, homeSpread);
+    expect({ home: isPickWinningNow(inPlay, teamPick('home'), scoring), away: isPickWinningNow(inPlay, teamPick('away'), scoring) }).toEqual(winning);
+
+    const correct = (side: 'home' | 'away') => scoreWeek([standing(MatchStatus.COMPLETED, home, away, homeSpread)], [pick(1, side)], scoring).correctPickCount === 1;
+    expect({ home: correct('home'), away: correct('away') }).toEqual(winning);
+  });
+
+  it('is false for a finished game, whose pick has come true or missed already', () => {
+    expect(isPickWinningNow(standing(MatchStatus.COMPLETED, 20, 17), teamPick('home'), STRAIGHT_UP)).toBe(false);
   });
 });
 

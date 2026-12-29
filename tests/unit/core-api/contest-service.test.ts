@@ -260,7 +260,7 @@ function buildService({ entries = createMockEntryRepo(), ...deps }: ServiceDeps 
     expansions: { findHighestBands: async () => new Map() },
     picks: fakeRosterPicks(),
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findPicksInSeasonSlots: jest.fn().mockResolvedValue([]) },
-    gamePicks: { findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]), findMissedInSettledSlots: jest.fn().mockResolvedValue([]) },
+    gamePicks: { findByEntriesAndEvents: jest.fn().mockResolvedValue([]), findInSeasonSlots: jest.fn().mockResolvedValue([]) },
     participants: { findByIds: jest.fn().mockResolvedValue([]) },
     fieldRows: { findByIds: jest.fn().mockResolvedValue([]) },
     standings: fakeContestEntryStandingRepo(),
@@ -2864,7 +2864,7 @@ describe('ContestService boards read for emails and my entries', () => {
 
   it.each([
     { name: 'pick\'em', read: (service: ContestService, contest: Contest) => service.pickEmLeaderboardOf(contest) },
-    { name: 'survivor', read: (service: ContestService, contest: Contest) => service.survivorLeaderboardOf(contest) },
+    { name: 'survivor', read: (service: ContestService, contest: Contest) => service.survivorLeaderboardOf(contest, new Set()) },
   ])('refuses a $name board for its emails on a contest of another contest type with CONTEST_FORMAT_MISMATCH', async ({ read }) => {
     await expect(read(buildService(), activeContest({ contestType: ContestType.TIERED }))).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });

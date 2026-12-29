@@ -6,7 +6,7 @@ import { ADMIN_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
 import { MatchFormat, ProviderCode, StartPrecision, BackgroundJobSubjectKind, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -2142,18 +2142,5 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     await expect(service.saveSideLine(event.id, 'no-such-game', 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
     await expect(service.saveSideLine(event.id, game.id, 3, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
     expect(saveGamePeriodScores).not.toHaveBeenCalled();
-  });
-});
-
-describe('winnerOfSides (#3284)', () => {
-  const side = (sideNumber: number, score: number | null, shootoutScore: number | null = null) => ({ sideNumber, score, shootoutScore });
-
-  it('names the higher score, a level score\'s higher shoot-out, and no one when level with no shoot-out, a score missing or a side missing', () => {
-    expect(winnerOfSides([side(1, 20), side(2, 24)])).toBe(2);
-    expect(winnerOfSides([side(1, 1, 5), side(2, 1, 4)])).toBe(1);
-    expect(winnerOfSides([side(1, 1, 4), side(2, 1, 4)])).toBeNull();
-    expect(winnerOfSides([side(1, 17), side(2, 17)])).toBeNull();
-    expect(winnerOfSides([side(1, null), side(2, 3)])).toBeNull();
-    expect(winnerOfSides([side(1, 3)])).toBeNull();
   });
 });

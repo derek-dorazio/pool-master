@@ -14,7 +14,6 @@ function gamePicks(picks: ContestEntryRoundMatchPrediction[], askedRows: string[
     picks: {
       findPicksInEvents: async () => picks,
       findPicksInSeasonSlots: unexercised('findPicksInSeasonSlots'),
-      findSettledWrong: unexercised('findSettledWrong'),
       lockForChange: unexercised('lockForChange'),
       writeChange: unexercised('writeChange'),
     },

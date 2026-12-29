@@ -1,31 +1,22 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { HomeAway, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
-import type { SurvivorLeaderboardResponse } from '@/lib/api';
+import { HomeAway, type LeaderboardKind, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
+import type { ContestEntryStandingDetailDto, ContestEntryStandingSummaryDto, SurvivorLeaderboardResponse } from '@/lib/api';
 
 /**
- * The survivor leaderboard's reading of its rows (#1757): what each entry's status chip says,
- * what each week's cell shows, and the game and result lines of an opened entry's weeks.
+ * The survivor leaderboard's reading of its rows (#1757, #4097): what each entry's status chip says,
+ * and the game and result lines of an opened entry's week.
  */
 
-export type SurvivorRow = SurvivorLeaderboardResponse['entries'][number];
-export type SurvivorWeek = SurvivorLeaderboardResponse['weeks'][number];
-export type SurvivorPick = SurvivorRow['weeks'][number];
-/** What the lines of one week's pick read, on the board or on an entry opened alone. */
-export type SurvivorWeekPick = Pick<SurvivorPick, 'outcome' | 'team' | 'teamShortName' | 'game'>;
-
-/** What a week is called on the board: its event's name, or a playoff round's name (#785). */
-export type SurvivorWeekName = (week: SurvivorWeek) => string;
+/** What an entry's row says of its survivor season. */
+export type SurvivorStanding = Extract<ContestEntryStandingSummaryDto['standing'], { kind: typeof LeaderboardKind.SURVIVOR }>;
+type SurvivorPicks = Extract<ContestEntryStandingDetailDto['picks'], { kind: typeof LeaderboardKind.SURVIVOR }>;
+type SurvivorOutcome = SurvivorPicks['outcome'];
+type ShownPick = NonNullable<SurvivorPicks['pick']>;
+/** What the lines of an opened entry's week read: how the week went and its pick, all null while none shows. */
+export type SurvivorWeekPick = { outcome: SurvivorOutcome } & { [Key in keyof ShownPick]: ShownPick[Key] | null };
 
 /** Between two scores, a dash that never breaks across lines. */
 const SCORE_DASH = '–⁠';
-
-/** How many of an opened entry's weeks show; earlier ones open from one line. */
-export const SURVIVOR_SHOWN_WEEKS = 6;
-
-/** The entry's pick for a week of the board, if it has a cell there. */
-export function survivorPickOf(entry: SurvivorRow, week: Pick<SurvivorWeek, 'contestSeasonSlotId'>): SurvivorPick | undefined {
-  return entry.weeks.find((cell) => cell.contestSeasonSlotId === week.contestSeasonSlotId);
-}
 
 /**
  * The status chip under an entry's name: "In", "In · 2 lives" in a two-life contest before a loss,
@@ -33,57 +24,26 @@ export function survivorPickOf(entry: SurvivorRow, week: Pick<SurvivorWeek, 'con
  * where the board names no week).
  */
 export function survivorStatusLabel(
-  entry: Pick<SurvivorRow, 'alive' | 'eliminatedInSlotId' | 'livesLeft' | 'livesLost'>,
-  weeks: readonly SurvivorWeek[],
-  weekName: SurvivorWeekName,
+  { alive, eliminatedInSlotId, livesLeft }: Pick<SurvivorStanding, 'alive' | 'eliminatedInSlotId' | 'livesLeft'>,
+  board: Pick<SurvivorLeaderboardResponse, 'rules' | 'weeks'>,
 ): string {
-  if (entry.alive) {
-    if (entry.livesLost > 0) {
-      return displayString('page.contests.survInLivesLeft', { lives: displayString('page.contests.survLives', { count: entry.livesLeft }) });
-    }
-    return entry.livesLeft > 1 ? displayString('page.contests.survInLives', { lives: displayString('page.contests.survLives', { count: entry.livesLeft }) }) : displayString('page.contests.survIn');
+  if (alive) {
+    if (livesLeft === null || board.rules.lives === 1) return displayString('page.contests.survIn');
+    const lives = displayString('page.contests.survLives', { count: livesLeft });
+    return livesLeft < board.rules.lives ? displayString('page.contests.survInLivesLeft', { lives }) : displayString('page.contests.survInLives', { lives });
   }
   // The week that put it out is keyed by its covered slot and named as the board names it (#2634).
-  const week = weeks.find((candidate) => candidate.contestSeasonSlotId === entry.eliminatedInSlotId);
-  return week === undefined ? displayString('page.contests.survOut') : displayString('page.contests.survOutWeek', { week: weekName(week) });
+  const week = board.weeks.find((candidate) => candidate.contestSeasonSlotId === eliminatedInSlotId);
+  return week === undefined ? displayString('page.contests.survOut') : displayString('page.contests.survOutWeek', { week: week.name });
 }
 
 /** A pick's team as the board writes it: its code ("KC"), or its name where it has none. */
-function teamLabel(pick: Pick<SurvivorPick, 'team' | 'teamShortName'>): string | null {
+export function survivorPickLabel<Team extends string | null>(pick: { team: Team; teamShortName: string | null }): string | Team {
   return pick.teamShortName ?? pick.team;
 }
 
-function isLost(outcome: SurvivorPick['outcome']): boolean {
+function isLost(outcome: SurvivorOutcome): boolean {
   return outcome === SurvivorWeekOutcome.LIFE_LOST || outcome === SurvivorWeekOutcome.ELIMINATED;
-}
-
-/** What one entry's cell for one week shows. */
-export type SurvivorCellView =
-  | { kind: 'blank' }
-  | { kind: 'hidden' }
-  | { kind: 'missed' }
-  | { kind: 'pick'; label: string; tone: 'survived' | 'lost' | 'pending' };
-
-/**
- * An entry's cell for a week: its team, green once survived and red once lost; 🔒 while another
- * entry's pick waits for its game's kickoff, though the viewer's own (`ownTeam`) shows; ✗ for a
- * week lost with no pick; blank for a week not reached, or after the entry went out.
- */
-export function survivorCellView(pick: SurvivorPick | undefined, ownTeam: string | null): SurvivorCellView {
-  if (!pick) {
-    return { kind: 'blank' };
-  }
-  const label = teamLabel(pick);
-  if (label === null) {
-    if (pick.outcome === SurvivorWeekOutcome.PENDING) {
-      return ownTeam === null ? { kind: 'hidden' } : { kind: 'pick', label: ownTeam, tone: 'pending' };
-    }
-    return isLost(pick.outcome) ? { kind: 'missed' } : { kind: 'blank' };
-  }
-  if (pick.outcome === SurvivorWeekOutcome.SURVIVED) {
-    return { kind: 'pick', label, tone: 'survived' };
-  }
-  return { kind: 'pick', label, tone: isLost(pick.outcome) ? 'lost' : 'pending' };
 }
 
 /** The word between the picked team and its opponent, by where the picked team played. */
@@ -94,7 +54,7 @@ function survivorGameJoiner(homeAway: HomeAway): string {
 
 /** A pick's game as an opened entry lists it: "KC v BUF" at home, "KC at BUF" away, "KC vs BUF" at a neutral site. */
 export function survivorGameLine(pick: SurvivorWeekPick): string {
-  const team = teamLabel(pick);
+  const team = survivorPickLabel(pick);
   if (team === null) {
     return isLost(pick.outcome) ? displayString('page.contests.survNoPick') : displayString('page.contests.survHidden');
   }
@@ -106,20 +66,19 @@ export function survivorGameLine(pick: SurvivorWeekPick): string {
   return `${team} ${joiner} ${opponent}`;
 }
 
-/** What a lost week left the entry: its lives left, or out; a life lost, where the caller has no count of lives. */
-function afterLoss(outcome: SurvivorPick['outcome'], livesLeft: number | null): string {
-  if (livesLeft === null && outcome === SurvivorWeekOutcome.LIFE_LOST) return enumLabel('SurvivorWeekOutcome', outcome);
-  return livesLeft !== null && livesLeft > 0 ? displayString('page.contests.survLivesLeft', { lives: displayString('page.contests.survLives', { count: livesLeft }) }) : displayString('page.contests.survOut');
+/** What a lost week cost the entry: a life, or its place in the contest. */
+function afterLoss(outcome: SurvivorOutcome): string {
+  return outcome === SurvivorWeekOutcome.LIFE_LOST ? enumLabel('SurvivorWeekOutcome', outcome) : displayString('page.contests.survOut');
 }
 
 /**
- * The muted line under a week's game: "✓ Won 27–20", "✗ Lost 20–24 · 1 life left", the kickoff
- * of a game still to come, or "Playing now". `livesLeft` is what a lost week left the entry.
+ * The muted line under a week's game: "✓ Won 27–20", "✗ Lost 20–24 · Out", the kickoff
+ * of a game still to come, or "Playing now".
  */
-export function survivorResultLine(pick: SurvivorWeekPick, livesLeft: number | null, formatKickoff: (startsAt: string) => string): string {
+export function survivorResultLine(pick: SurvivorWeekPick, formatKickoff: (startsAt: string) => string): string {
   const { game } = pick;
-  if (teamLabel(pick) === null) {
-    return isLost(pick.outcome) ? displayString('page.contests.survNoPickAfter', { after: afterLoss(pick.outcome, livesLeft) }) : displayString('page.contests.survHidden');
+  if (survivorPickLabel(pick) === null) {
+    return isLost(pick.outcome) ? displayString('page.contests.survNoPickAfter', { after: afterLoss(pick.outcome) }) : displayString('page.contests.survHidden');
   }
   if (!game) {
     return '';
@@ -138,47 +97,5 @@ export function survivorResultLine(pick: SurvivorWeekPick, livesLeft: number | n
     return displayString('page.contests.survWon', { score });
   }
   const tied = game.teamScore !== null && game.teamScore === game.opponentScore;
-  return tied ? displayString('page.contests.survTied', { score, after: afterLoss(pick.outcome, livesLeft) }) : displayString('page.contests.survLost', { score, after: afterLoss(pick.outcome, livesLeft) });
+  return tied ? displayString('page.contests.survTied', { score, after: afterLoss(pick.outcome) }) : displayString('page.contests.survLost', { score, after: afterLoss(pick.outcome) });
 }
-
-/** One week of an opened entry: the week, its pick, and for a lost week the lives it left. */
-export type SurvivorDetailWeek = { week: SurvivorWeek; pick: SurvivorPick; livesLeft: number | null };
-
-/**
- * The weeks an opened entry lists, newest first: each week it has a pick or a result in, a lost
- * week with the lives it left (counted down from the lives the entry started with).
- */
-export function survivorDetailWeeks(entry: SurvivorRow, weeks: readonly SurvivorWeek[]): SurvivorDetailWeek[] {
-  let livesLeft = entry.livesLeft + entry.livesLost;
-  const played: SurvivorDetailWeek[] = [];
-  for (const week of weeks) {
-    const pick = survivorPickOf(entry, week);
-    if (!pick || (pick.outcome === null && teamLabel(pick) === null)) {
-      continue;
-    }
-    if (isLost(pick.outcome)) {
-      livesLeft -= 1;
-    }
-    played.push({ week, pick, livesLeft: isLost(pick.outcome) ? Math.max(livesLeft, 0) : null });
-  }
-  return played.reverse();
-}
-
-/**
- * The line that opens an entry's earlier weeks, given newest first: its first and last by name, "Week 5 – Week 10"
- * (#2634: a contest from Week 5 starts there), or a playoff's "Earlier rounds".
- */
-export function survivorEarlierLabel(weeks: readonly SurvivorWeek[]): string {
-  if (weeks.some((week) => week.roundOfEvent)) {
-    return displayString('word.earlierRounds');
-  }
-  // The opened entry lists its weeks newest first (`survivorDetailWeeks`), from the board's week order (#3140).
-  const first = weeks.at(-1);
-  const last = weeks.at(0);
-  if (first === undefined || last === undefined) {
-    return '';
-  }
-  return first === last ? first.name : displayString('word.weekNameRange', { first: first.name, last: last.name });
-}
-
-

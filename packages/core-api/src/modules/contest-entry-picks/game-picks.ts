@@ -11,14 +11,13 @@ import type {
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
-  MissedPick,
   PickedMatchSides,
   PickedPlayReader,
 } from '@poolmaster/shared/db';
 import { compareMatchPlaces, type ContestEntryRoundMatchPrediction } from '@poolmaster/shared/domain';
 
 export interface GamePicksDeps {
-  picks: Pick<ContestEntryRoundMatchPredictionRepository, 'findPicksInEvents' | 'findPicksInSeasonSlots' | 'findSettledWrong' | 'lockForChange' | 'writeChange'>;
+  picks: Pick<ContestEntryRoundMatchPredictionRepository, 'findPicksInEvents' | 'findPicksInSeasonSlots' | 'lockForChange' | 'writeChange'>;
   play: PickedPlayReader;
 }
 
@@ -36,26 +35,12 @@ export class GamePicks {
 
   /**
    * The same for the games of the named Season slots (#4052), with what settlement saved on each: the
-   * weeks a pick'em board scores live or lists pick by pick, and the week a settle scores.
-   * Don't use for: a whole survivor season (`findByEntriesAndEvents`), a bracket
-   * (`ContestEntryRoundMatchPredictionRepository.findByEntriesAndEvent`), or the wrong picks of settled
-   * weeks (`findMissedInSettledSlots`).
+   * weeks a pick'em board scores live, the week a settle scores, and one entry's opened week.
+   * Don't use for: a whole survivor season (`findByEntriesAndEvents`) or a bracket
+   * (`ContestEntryRoundMatchPredictionRepository.findByEntriesAndEvent`).
    */
   async findInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntrySeasonPrediction[]> {
     return this.withPlay(await this.deps.picks.findPicksInSeasonSlots(contestEntryIds, seasonSlotIds));
-  }
-
-  /**
-   * The contests' picks that settlement saved as wrong (#3969, #4052), by entry, each in game order:
-   * the teams a pick'em board says an entry missed in its settled weeks. A pick of a week not
-   * settled is none of them. Three reads however many contests.
-   * Don't use for: a week under way (scored from its results), or how many picks were right
-   * (`correctPickCount` on the standing).
-   */
-  async findMissedInSettledSlots(contestIds: readonly string[]): Promise<MissedPick[]> {
-    const wrong = await this.withPlay(await this.deps.picks.findSettledWrong(contestIds));
-    // A pick of a play-in-fed seat names no team; only a bracket holds one, and no weekly board reads it.
-    return wrong.flatMap(({ contestId, contestEntryId, seasonSlotId, participantId }) => (participantId === null ? [] : [{ contestId, contestEntryId, seasonSlotId, participantId }]));
   }
 
   /**
@@ -142,7 +127,7 @@ export class GamePicks {
 }
 
 /** What a reader of joined game picks takes. */
-export type GamePickReads = Pick<GamePicks, 'findByEntriesAndEvents' | 'findInSeasonSlots' | 'findMissedInSettledSlots'>;
+export type GamePickReads = Pick<GamePicks, 'findByEntriesAndEvents' | 'findInSeasonSlots'>;
 
 /** The picks on one event's games, of several events' as joined. */
 export function picksOfEvent(picks: readonly ContestEntrySeasonPrediction[], sportEventId: string): ContestEntryRoundMatchPrediction[] {

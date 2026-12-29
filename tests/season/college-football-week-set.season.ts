@@ -56,6 +56,6 @@ test('stores week 6\'s AP poll from the set\'s EVENTS document, so the week\'s r
   expect((await must(getEvent({ client: a, path: { eventId } }), 'Read week 6')).event.status).toBe('COMPLETED');
   expect((await must(getContest({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em')).contest.status).toBe(ContestStatus.COMPLETED);
   const board = await must(getPickEmLeaderboard({ client: member.client, path: { contestId: pickEm.id } }), 'Read the pick\'em leaderboard');
-  expect(board.entries.map((entry) => entry.totalPoints)).toEqual([RANKED_GAMES_WON_AWAY]);
+  expect(board.entries.map((entry) => entry.totalText)).toEqual([String(RANKED_GAMES_WON_AWAY)]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

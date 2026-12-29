@@ -397,7 +397,7 @@ describe('A weekly entry\'s page', () => {
     renderEntry({
       contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
       entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
-      standing: standingWith(picks, { totalText: '0', standing: { kind: 'SURVIVOR', alive } }),
+      standing: standingWith(picks, { totalText: '0', standing: { kind: 'SURVIVOR', alive, eliminatedInSlotId: null, livesLeft: null, currentWeekPick: null } }),
     });
 
     expect(await screen.findByTestId('entry-standing-survivor')).toHaveTextContent(`${game}${result}`);

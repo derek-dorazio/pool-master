@@ -2222,22 +2222,6 @@ export type ContestEntrySeasonPrediction = ContestEntryRoundMatchPrediction & {
   participantId: string | null;
 };
 
-/** A pick that settled as wrong (#3969), as a board names it: whose, of which week, and the team picked. */
-export interface MissedPick {
-  contestId: string;
-  contestEntryId: string;
-  seasonSlotId: string;
-  participantId: string;
-}
-
-/** A pick that settled as wrong, by its entry, its game and the field row picked: null for a pick of a play-in-fed seat. */
-export interface MissedGamePick {
-  contestId: string;
-  contestEntryId: string;
-  sportEventRoundMatchId: string;
-  sportEventParticipantId: string | null;
-}
-
 /** Which of an entry's slots and picks a change to them is judged by, read as its lock is taken. */
 export interface GamePickLock {
   contestEntryId: string;
@@ -2325,14 +2309,6 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * Don't use for: a whole survivor season (`findPicksInEvents`), or a bracket (`findByEntriesAndEvent`).
    */
   findPicksInSeasonSlots(contestEntryIds: readonly string[], seasonSlotIds: readonly string[]): Promise<ContestEntryRoundMatchPrediction[]>;
-  /**
-   * The contests' picks that settlement saved as wrong (#3969), by entry, each in game order. One
-   * read however many contests.
-   * Called by: `GamePicks.findMissedInSettledSlots`.
-   * Don't use for: a week under way (scored from its results), or how many picks were right
-   * (`correctPickCount` on the standing).
-   */
-  findSettledWrong(contestIds: readonly string[]): Promise<MissedGamePick[]>;
   /**
    * The contests of the given types with a standing (not voided) pick on the games (#2916): the
    * contests a void of them would reach. One read.

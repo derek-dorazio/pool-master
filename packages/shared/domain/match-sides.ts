@@ -111,20 +111,22 @@ export function matchHomeAwayOf(match: Pick<SportEventRoundMatchSchedule, 'games
   return gameOne === undefined ? HomeAway.NONE : homeAwayOf(gameOne, sideNumber);
 }
 
+/** The side its scores name the winner: the higher score, or a level score's higher shoot-out; null when level and undecided, or a score is missing. */
+export function winnerOfSides(sides: readonly { sideNumber: number; score: number | null; shootoutScore: number | null }[]): number | null {
+  const [first, second] = sides;
+  if (first === undefined || second === undefined || first.score === null || second.score === null) return null;
+  if (first.score !== second.score) return first.score > second.score ? first.sideNumber : second.sideNumber;
+  if (first.shootoutScore === null || second.shootoutScore === null || first.shootoutScore === second.shootoutScore) return null;
+  return first.shootoutScore > second.shootoutScore ? first.sideNumber : second.sideNumber;
+}
+
 /**
  * The side number that won a COMPLETED Game: the higher score, or on a level score the higher
  * shoot-out. Null for a Game not completed, and for one that ended level.
  */
 function gameWinnerSideNumber(game: Pick<SportEventRoundMatchGame, 'status' | 'sideResults'>): number | null {
   if (game.status !== MatchStatus.COMPLETED) return null;
-  const [first, second, ...more] = [...game.sideResults].sort((a, b) => a.sideNumber - b.sideNumber);
-  if (first === undefined || second === undefined || more.length > 0) return null;
-  if (first.score === null || second.score === null) return null;
-  if (first.score !== second.score) return first.score > second.score ? first.sideNumber : second.sideNumber;
-  const firstKicks = shootoutScoreOf(game, first.sideNumber);
-  const secondKicks = shootoutScoreOf(game, second.sideNumber);
-  if (firstKicks === null || secondKicks === null || firstKicks === secondKicks) return null;
-  return firstKicks > secondKicks ? first.sideNumber : second.sideNumber;
+  return winnerOfSides(game.sideResults.map(({ sideNumber, score }) => ({ sideNumber, score, shootoutScore: shootoutScoreOf(game, sideNumber) })));
 }
 
 /** A match's Game by its number, as deep as the match was read (its schedule or its result), or null while it has none. */
@@ -145,6 +147,21 @@ export function matchScoreOf(match: Pick<SportEventRoundMatchResults, 'slot' | '
   const games = match.games.map(seriesGameStateOf);
   if (!games.some((game) => countsToSeries(match, game))) return null;
   return seriesScoresOf(match, games).get(sideNumber) ?? null;
+}
+
+/**
+ * The team a match's scores put ahead as they stand: who would win it if it ended now, by the rule
+ * that decides a finished one (`winnerOfSides`). Null while it is level or a side has no score.
+ * Don't use for: a finished match, whose winner is saved (`winnerParticipantId`).
+ */
+export function leadingParticipantId(match: Pick<SportEventRoundMatchResults, 'slot' | 'sides' | 'games'>): string | null {
+  const onlyGame = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
+  const leading = winnerOfSides(match.sides.map(({ sideNumber }) => ({
+    sideNumber,
+    score: matchScoreOf(match, sideNumber),
+    shootoutScore: onlyGame === null ? null : shootoutScoreOf(onlyGame, sideNumber),
+  })));
+  return match.sides.find((side) => side.sideNumber === leading)?.sportEventParticipantId ?? null;
 }
 
 /** One side of a Game as a series count reads it: its score and its shoot-out, each null while unscored. */

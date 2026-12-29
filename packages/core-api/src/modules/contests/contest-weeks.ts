@@ -4,7 +4,7 @@
  * event; a ONE_EVENT season's event plays every week, and a playoff's event each of its rounds, so
  * each of their slots is a week of its own. One read of the weeks for every board, screen and email.
  */
-import type { Contest, ContestCoveredSlot, SportEvent } from '@poolmaster/shared/domain';
+import { SportEventStatus, type Contest, type ContestCoveredSlot, type SportEvent } from '@poolmaster/shared/domain';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 
 export interface ContestWeek<Event extends Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate'> = SportEvent> {
@@ -37,6 +37,14 @@ export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'w
     const roundOfEvent = weeksOfEvent.get(event.id) !== 1;
     return { slot, event, roundOfEvent, name: roundOfEvent ? slotLabel(slot) : eventNameLabel(event), startDate: slot.startsAt ?? event.startDate };
   });
+}
+
+/**
+ * A week's status as a board lists it: CANCELLED once the week itself is called off, whatever the
+ * event that plays it does (it may play the season's other weeks), else its event's.
+ */
+export function boardWeekStatus({ event, cancelled }: { event: Pick<SportEvent, 'status'>; cancelled: boolean }): SportEventStatus {
+  return cancelled ? SportEventStatus.CANCELLED : event.status;
 }
 
 /**

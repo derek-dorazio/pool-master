@@ -91,7 +91,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     (entryIds, seasonSlotIds) => deps.gamePicks.findInSeasonSlots(entryIds, seasonSlotIds),
     (prediction) => ({ entryId: prediction.contestEntryId, slotId: prediction.seasonSlotId }),
   );
-  const missedPicks = batchedByKey((contestIds) => deps.gamePicks.findMissedInSettledSlots(contestIds), (pick) => pick.contestId);
   const participants = batchedByIds((ids) => deps.participants.findByIds(ids), (participant) => participant.id);
   const fieldRows = batchedByIds((ids) => deps.fieldRows.findByIds(ids), (row) => row.id);
   return {
@@ -129,7 +128,6 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     gamePicks: {
       findByEntriesAndEvents: (entryIds, sportEventIds) => predictions.load({ entryIds, sportEventIds }),
       findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),
-      findMissedInSettledSlots: (contestIds) => loadEach(missedPicks, contestIds),
     },
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },

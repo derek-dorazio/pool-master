@@ -2,8 +2,7 @@
  * League Home's derivations: which contests are heroes, and the top of a live leaderboard. Pure, so each rule is testable on its own.
  */
 import { ContestStatus } from '@poolmaster/contract';
-import type { ContestLeaderboardResponse, ContestSummaryDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
-import { toBoardRow, type BoardRow } from '@/features/contests/leaderboard-columns';
+import type { ContestLeaderboardResponse, ContestSummaryDto } from '@/lib/api';
 import { shownCurrentContests } from '@/features/contests/current-contests';
 
 /** The most hero tiles Home shows: one row on a computer. */
@@ -58,48 +57,19 @@ export type TopStandings = {
 /** How many leaders a live hero shows above the viewer's own rows. */
 const HERO_STANDINGS = 3;
 
-/** The top `limit` entries of a leaderboard of summary rows (#4097), a lineup's or a bracket's, in the server's order, marking the viewer's team. */
+/** The top `limit` entries of any leaderboard (#4097), each at the place and with the total its board gives it, in the server's order, marking the viewer's team. */
 export function buildTopStandings(
-  response: Pick<ContestLeaderboardResponse, 'entries'>,
+  { entries }: Pick<ContestLeaderboardResponse, 'entries'>,
   mySquadId: string | null,
   limit = HERO_STANDINGS,
 ): TopStandings {
-  return rankedTopOf(response.entries.map(toBoardRow), (entry) => entry.totalText, mySquadId, limit);
-}
-
-/** The top `limit` entries of a pick'em contest's season board (#2616), by points. */
-export function buildPickEmTopStandings(
-  response: PickEmLeaderboardResponse,
-  mySquadId: string | null,
-  limit = HERO_STANDINGS,
-): TopStandings {
-  return rankedTopOf(response.entries, (entry) => String(entry.totalPoints), mySquadId, limit);
-}
-
-/** The top `limit` entries of a survivor contest's board (#2616), by weeks survived. */
-export function buildSurvivorTopStandings(
-  response: SurvivorLeaderboardResponse,
-  mySquadId: string | null,
-  limit = HERO_STANDINGS,
-): TopStandings {
-  return rankedTopOf(response.entries, (entry) => String(entry.weeksSurvived), mySquadId, limit);
-}
-
-/** An entry of a board that ranks its entries itself: its own place, ties shown as the board shows them. */
-type RankedBoardEntry = Pick<BoardRow, 'displayPosition' | 'entryId' | 'entryName'> & Required<Pick<BoardRow, 'squadId'>>;
-
-/** The top `limit` entries of a board that ranks its entries itself, with the total each shows. */
-function rankedTopOf<Entry extends RankedBoardEntry>(entries: readonly Entry[], totalOf: (entry: Entry) => string | null, mySquadId: string | null, limit: number): TopStandings {
-  return topOf(entries.map((entry): StandingRow => ({
-    entryId: entry.entryId,
-    isMine: mySquadId !== null && entry.squadId === mySquadId,
-    name: entry.entryName,
+  const rows = entries.map((entry): StandingRow => ({
+    entryId: entry.id,
+    isMine: mySquadId !== null && entry.squad.id === mySquadId,
+    name: entry.name,
     position: entry.displayPosition,
-    squadId: entry.squadId,
-    total: totalOf(entry),
-  })), limit);
-}
-
-function topOf(rows: StandingRow[], limit: number): TopStandings {
+    squadId: entry.squad.id,
+    total: entry.totalText,
+  }));
   return { rows: rows.slice(0, limit), myRowsBelow: rows.slice(limit).filter((row) => row.isMine) };
 }
