@@ -22,7 +22,7 @@ const COLUMNS: ColumnDef<Team>[] = [
 ];
 
 function ConferenceFilter() {
-  return <DataGrid columns={COLUMNS} data={TEAMS} emptyMessage="No teams match." rowNoun="page.shared.gridRowUser" getRowId={(team) => team.id} />;
+  return <DataGrid columns={COLUMNS} data={TEAMS} emptyMessage="No teams match." rowNoun="page.shared.gridRowTeam" getRowId={(team) => team.id} />;
 }
 
 const meta = {

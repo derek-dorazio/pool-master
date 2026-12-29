@@ -112,7 +112,7 @@ const EVENT_COLUMNS: ColumnDef<SportEvent>[] = [
  * values per cell, so its filter offers Match any or Match all.
  */
 export const HeaderFilters: StoryObj = {
-  render: () => <DataGrid columns={EVENT_COLUMNS} data={EVENTS} emptyMessage="No events match." rowNoun="page.shared.gridRowUser" getRowId={(event) => event.id} />,
+  render: () => <DataGrid columns={EVENT_COLUMNS} data={EVENTS} emptyMessage="No events match." rowNoun="page.shared.gridRowEvent" getRowId={(event) => event.id} />,
 };
 
 const EXPLAINED_COLUMNS: ColumnDef<Member>[] = [
@@ -172,7 +172,7 @@ const QUEUED_JOB_COLUMNS: ColumnDef<QueuedJob>[] = [
  * arrives later still shows.
  */
 export const DateColumnOpensOnSpan: StoryObj = {
-  render: () => <DataGrid columns={QUEUED_JOB_COLUMNS} data={QUEUED_JOBS} emptyMessage="No jobs match." rowNoun="page.shared.gridRowUser" getRowId={(job) => job.id} />,
+  render: () => <DataGrid columns={QUEUED_JOB_COLUMNS} data={QUEUED_JOBS} emptyMessage="No jobs match." rowNoun="page.shared.gridRowJob" getRowId={(job) => job.id} />,
 };
 
 type Start = { id: string; name: string; tone: DataGridRowTone | undefined };
@@ -193,7 +193,7 @@ export const RowTones: StoryObj = {
       columns={[{ accessorKey: "name", header: "Watch", meta: { type: { kind: "text" } } }] satisfies ColumnDef<Start>[]}
       data={TONED_STARTS}
       emptyMessage="Nothing to watch."
-      rowNoun="page.shared.gridRowUser"
+      rowNoun="page.shared.gridRowStart"
       getRowId={(start) => start.id}
       rowTone={(start) => start.tone}
       showColumnFilters={false}

@@ -26,4 +26,4 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Which rows a list shows, one choice at a time. In a `DataGrid` it sits in the card's header through `views`. */
-export const WithCounts: Story = {};
+export const InvitesToShow: Story = {};

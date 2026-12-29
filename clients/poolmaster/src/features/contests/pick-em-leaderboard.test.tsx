@@ -225,6 +225,7 @@ describe('Pick\'em contest leaderboard', () => {
 
     expect(await screen.findByTestId('contest-leaderboard-my-entries')).toBeChecked();
     await waitFor(() => expect(shownEntryIds()).toEqual(['entry-1']));
+    expect(screen.getByTestId('contest-leaderboard-entries-row-count')).toHaveTextContent(`1 of ${board.entries.length} entries`);
     expect(getPickEmLeaderboardMock).toHaveBeenCalledWith(expect.objectContaining({ query: expect.objectContaining({ mine: 'true' }) as unknown }));
 
     fireEvent.change(screen.getByTestId('contest-leaderboard-search'), { target: { value: 'nobody' } });
@@ -254,5 +255,14 @@ describe('Pick\'em contest leaderboard', () => {
 
     expect(await screen.findByTestId('contest-leaderboard-entries')).toHaveTextContent('No entry has submitted a week yet.');
     expect(screen.queryByTestId('contest-leaderboard-search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-leaderboard-entries-row-count')).not.toBeInTheDocument();
+  });
+
+  it('prints how many entries the board lists, above them', async () => {
+    const board = pickEmLeaderboardFixture();
+    primeMocks(board);
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-leaderboard-entries-row-count')).toHaveTextContent(new RegExp(`^${board.entries.length} entries$`));
   });
 });

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
-import { EmptyState, ExpandableRow, Input, LinkButton, Text, Tile, cn } from '@/features/shared/ui';
+import { EmptyState, ExpandableRow, Input, LinkButton, Text, Tile, cn, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from './contest-events';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { isMySquadsEntry, toBoardRow } from './leaderboard-columns';
@@ -130,6 +130,7 @@ export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCod
   /** What the totals count, under each, where the figure alone does not say. */
   totalCaption?: string;
 }) {
+  const { locale } = useDisplayPreferences();
   const myEntriesFilter = useMyEntriesFilter();
   const openRows = useOpenEntryRows([]);
   // #1762 — an entry a link names (`?entry=`) opens and scrolls into view.
@@ -157,6 +158,11 @@ export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCod
           {/* #1750 — the switch is offered when the whole board holds one of the viewer's entries. */}
           {entries.some(isMine) ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : null}
         </div>
+      ) : null}
+      {entries.length > 0 ? (
+        <Text as="p" data-testid="contest-leaderboard-entries-row-count" tone="muted">
+          {rowCountText({ locale, noun: 'page.shared.gridRowEntry', shown: shownEntries.length, total: entries.length })}
+        </Text>
       ) : null}
       <div className="space-y-3" data-testid="contest-leaderboard-entries">
         {entries.length === 0 ? (

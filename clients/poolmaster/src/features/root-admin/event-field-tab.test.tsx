@@ -436,7 +436,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     await user.click(screen.getByTestId('root-admin-event-field-players-tab'));
 
     const players = await screen.findByTestId('root-admin-event-player-field');
-    expect(within(players).getByRole('heading', { name: 'Players' })).toBeInTheDocument();
+    expect(within(players).getByRole('heading', { name: 'Players (2 active)' })).toBeInTheDocument();
     expect(within(players).getByTestId('root-admin-event-player-field-table-row-count')).toHaveTextContent(/^3 players$/);
     const passer = screen.getByTestId('root-admin-event-player-field-row-sep-p1');
     expect(within(passer).getByText('Chiefs')).toBeInTheDocument();

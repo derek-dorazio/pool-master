@@ -17,10 +17,11 @@ import { Button } from "./button";
 import { cn } from "./class-names";
 import { Input } from "./form-field";
 import { InfoPopover } from "./info-popover";
+import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
 import { ViewFilter, type ViewFilterOption } from "./view-filter";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
-import { DataGridFilterSummary, type DataGridRowNoun } from "./data-grid-filter-summary";
+import { DataGridFilterSummary } from "./data-grid-filter-summary";
 import { DataGridSortButton } from "./data-grid-sort-button";
 import {
   columnTypeClassName,
@@ -123,7 +124,7 @@ export type DataGridProps<TData> = {
   data: TData[];
   emptyMessage: string;
   /** What one row is ("entry"), for the row count the grid prints above itself: "12 entries". */
-  rowNoun: DataGridRowNoun;
+  rowNoun: RowNoun;
   filterTestIdPrefix?: string;
   getRowId?: (row: TData, index: number) => string;
   rowTestId?: (row: TData, index: number) => string;

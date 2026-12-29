@@ -29,7 +29,7 @@ const COLUMNS: ColumnDef<League>[] = [
 ];
 
 function TypedColumns() {
-  return <DataGrid columns={COLUMNS} data={LEAGUES} emptyMessage="No sport leagues match." rowNoun="page.shared.gridRowUser" getRowId={(league) => league.id} />;
+  return <DataGrid columns={COLUMNS} data={LEAGUES} emptyMessage="No sport leagues match." rowNoun="page.shared.gridRowSportLeague" getRowId={(league) => league.id} />;
 }
 
 const meta = {

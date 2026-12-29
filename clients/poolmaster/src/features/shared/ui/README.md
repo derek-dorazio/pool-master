@@ -623,7 +623,8 @@ A value written on screen goes through `format.ts`, exported from the index:
 `formatPlace` / `formatOrdinal` ("T2", "1st"), `formatNumber`, `formatCupPoints`, `formatMoneyCents`, `formatNumberList` and
 `formatEntryInitials` (each entry's short code on a board: "BH", "S1", three letters when two
 share a code), plus the date formatters from `date-time-format.ts`. A count with its noun ("1,000 entries") is a display string with
-`_one` and `_other` forms, given the count as `count` and the formatted number as `n`. Numbers take the viewer's
+`_one` and `_other` forms, given the count as `count` and the formatted number as `n`. A list not on a
+`DataGrid` prints its row count with `rowCountText` ("5 of 12 entries"), as the grid does. Numbers take the viewer's
 locale from `useDisplayPreferences().locale`, so pass it in rather than fixing
 `en-US`. Feature code never calls `toLocaleString`, `toFixed` or `new Intl.*Format`
 itself; `poolmaster/no-inline-display-format` enforces it

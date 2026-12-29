@@ -45,8 +45,9 @@ const PLAYER_COLUMNS_WITH_TIERS = [...PLAYER_COLUMNS, TIER_COLUMN];
  * shows too (#2054).
  */
 export function EventPlayerFieldCard({ players, showTiers }: { players: SportEventPlayerFieldRowDto[]; showTiers: boolean }) {
+  const activeCount = players.filter((player) => player.status === SportEventParticipantStatus.ACTIVE).length;
   return (
-    <SectionCard headingLevel={3} testId="root-admin-event-player-field" title="Players">
+    <SectionCard headingLevel={3} testId="root-admin-event-player-field" title={`Players (${String(activeCount)} active)`}>
       <DataGrid
         columns={showTiers ? PLAYER_COLUMNS_WITH_TIERS : PLAYER_COLUMNS}
         data={players}
