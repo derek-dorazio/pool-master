@@ -770,6 +770,7 @@ export function fakeContestEntryRepo(
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),
     countForContest: jest.fn().mockResolvedValue({ submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 }),
+    countAllOfContest: jest.fn().mockResolvedValue(0),
     countByContests: jest.fn().mockResolvedValue(new Map()),
     lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(true),
     countSubmittedByContests: jest.fn().mockResolvedValue(new Map()),

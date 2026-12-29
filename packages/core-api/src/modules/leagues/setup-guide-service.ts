@@ -102,7 +102,7 @@ export class LeagueSetupGuideService {
 
   /** A commissioner confirmed the league's settings; written once. */
   async confirmSettings(leagueId: string): Promise<LeagueSetupGuide> {
-    await this.writableFactsOf(leagueId);
+    await this.requireWritable(leagueId);
     await this.deps.guides.markSettingsReviewed(leagueId, this.now());
     this.deps.logger?.info({ action: 'league.setupGuide.settingsConfirmed', data: { leagueId } }, 'Confirmed league settings in the setup guide');
     return this.read(leagueId);
@@ -110,7 +110,7 @@ export class LeagueSetupGuideService {
 
   /** A commissioner dismissed the guide; written once, and nothing reopens it. */
   async dismiss(leagueId: string): Promise<LeagueSetupGuide> {
-    await this.writableFactsOf(leagueId);
+    await this.requireWritable(leagueId);
     await this.deps.guides.markDismissed(leagueId, this.now());
     this.deps.logger?.info({ action: 'league.setupGuide.dismissed', data: { leagueId } }, 'Dismissed the league setup guide');
     return this.read(leagueId);
@@ -122,12 +122,13 @@ export class LeagueSetupGuideService {
     return { ...facts, hasContest };
   }
 
-  private async writableFactsOf(leagueId: string): Promise<SetupGuideFacts> {
-    const facts = await this.factsOf(leagueId);
+  /** Refuses a missing or inactive league. The league's own facts say which; its contests are not asked. */
+  private async requireWritable(leagueId: string): Promise<void> {
+    const facts = await this.deps.guides.readFacts(leagueId);
+    if (!facts) throw new LeagueNotFoundError(leagueId);
     if (!isActiveLeague(facts)) {
       this.deps.logger?.warn({ action: 'league.setupGuide.inactive', data: { leagueId } }, 'Refused a setup guide change on an inactive league');
       throw new LeagueOperationError('Inactive leagues are read-only outside lifecycle actions', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
     }
-    return facts;
   }
 }

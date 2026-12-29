@@ -27,7 +27,7 @@ export interface ContestExpansionServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   expansions: Pick<ContestExpansionRepository, 'findState' | 'expand'>;
-  entries: Pick<ContestEntryRepository, 'countByContests'>;
+  entries: Pick<ContestEntryRepository, 'countAllOfContest'>;
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   entryWindow: Pick<ContestService, 'areEntriesOpen'>;
   /** BILLING_CONFIG as it stands now. */
@@ -172,11 +172,11 @@ export class ContestExpansionService {
   }
 
   private async describe(contest: ContestWithDraw): Promise<ContestExpansionResponse> {
-    const [entitlements, state, entryCounts, expandable] = await Promise.all([
+    const [entitlements, state, entryCount, expandable] = await Promise.all([
       this.deps.planEntitlements.forLeague(contest.leagueId),
       this.deps.expansions.findState(contest.id),
       // Drafts included: what the cap counts.
-      this.deps.entries.countByContests([contest.id]),
+      this.deps.entries.countAllOfContest(contest.id),
       // Until it stops taking entries: a draft has not started taking them (the #931 plan Q6).
       contest.status === ContestStatus.DRAFT ? true : this.deps.entryWindow.areEntriesOpen(contest),
     ]);
@@ -184,7 +184,7 @@ export class ContestExpansionService {
     const entriesPerContest = contestEntriesCap(entitlements, state.expandedTo);
     return {
       entriesPerContest,
-      entryCount: entryCounts.get(contest.id) ?? 0,
+      entryCount,
       expandedTo: state.expandedTo,
       expandable,
       paymentsEnabled: config.paymentsEnabled,

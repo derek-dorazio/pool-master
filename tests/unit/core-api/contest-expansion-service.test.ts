@@ -33,7 +33,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
         return { status: 'expanded', expandedTo };
       },
     },
-    entries: { countByContests: async (contestIds) => new Map(contestIds.map((contestId) => [contestId, 20])) },
+    entries: { countAllOfContest: async (id) => (id === contest.id ? 20 : 0) },
     planEntitlements: planEntitlementsOver({ findById: async (id) => (id === league.id ? league : null) }),
     entryWindow: { areEntriesOpen: async () => options.entriesOpen ?? true },
     readConfig: () => options.config ?? BILLING_SETTINGS.defaults({}),

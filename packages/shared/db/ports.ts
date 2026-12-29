@@ -304,7 +304,8 @@ export interface LeagueSetupGuideRepository {
   /**
    * The league's setup facts, or null for a missing league. Whether it has a contest yet is the
    * contests owner's (`ContestRepository.hasAnyInLeague`).
-   * Returns: the league's guide times and the counts of its members, invitations and favorites.
+   * Returns: the league's status and guide times, and whether it has a second member, an email
+   * invitation, a join link and a favorite; no counts.
    */
   readFacts(leagueId: string): Promise<LeagueSetupFacts | null>;
   /** Records that a commissioner confirmed the settings; a league already confirmed keeps its first time. */
@@ -553,10 +554,11 @@ export interface LeagueMembershipRepository {
 
   /**
    * Active member counts for several leagues at once, keyed by league id. Leagues with no
-   * active members are absent from the map rather than present with 0. Called by the member
-   * joined email, which says how many the league now has.
-   * Don't use for: a number on a league list or page; a page shows no count of a list it does not
-   * show (#4106).
+   * active members are absent from the map rather than present with 0.
+   * Called by: the member joined email, which says how many the league now has, and the root
+   * admin's Customers grid (`CustomerService.listLeagues`).
+   * Don't use for: a number on any other league list or page; a page shows no count of a list it
+   * does not show (#4106), and the Customers grid is the one exception.
    */
   countActiveByLeagues(leagueIds: string[]): Promise<Map<string, number>>;
   /**
@@ -1289,7 +1291,8 @@ export interface ContestRepository {
   findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /**
    * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for a
-   * cup's projection, which picks each contest's board by its type.
+   * cup's projection, which picks each contest's board by its type, and for the payment history,
+   * which names the contest each expansion was for.
    * Don't use for: computing their boards (`findWithDrawByIds`).
    */
   findRowsByIds(ids: readonly string[]): Promise<ContestRow[]>;
@@ -1956,12 +1959,24 @@ export interface ContestEntryRepository {
    * (`findByIdWithSquad`).
    */
   findBySquadAndContests(squadId: string, contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
-  /** One contest's entry totals (#1197): what a single-contest read reports. */
+  /**
+   * One contest's entry totals (#1197): what a single-contest read reports.
+   * Don't use for: how many entries it holds alone (`countAllOfContest`).
+   */
   countForContest(contestId: string): Promise<ContestEntryTotals>;
+  /**
+   * How many entries one contest holds, drafts included, which is what its entry cap counts (#3997).
+   * Returns: the number alone; 0 for a contest with none or that is gone.
+   * Called by: `ContestExpansionService`, for the contest's expansion page.
+   * Don't use for: the number of entries shown for a contest, which leaves drafts out, or its
+   * entered teams (`countForContest`); several contests (`countByContests`).
+   */
+  countAllOfContest(contestId: string): Promise<number>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
    * Don't use for: the number of entries shown for a contest, which leaves drafts out
-   * (`countSubmittedByContests`), or one contest's totals (`countForContest`).
+   * (`countSubmittedByContests`), one contest's own number (`countAllOfContest`), or one contest's
+   * totals (`countForContest`).
    */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**

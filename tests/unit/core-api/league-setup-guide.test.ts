@@ -34,8 +34,9 @@ function setup(initial: Partial<LeagueSetupFacts> | null = {}, { hasContest = fa
     },
   };
   let clock = new Date('2026-12-07T03:00:00Z');
-  const service = new LeagueSetupGuideService({ guides, contests: { hasAnyInLeague: async () => hasContest }, now: () => clock });
-  return { rows, service, tick: (at: string) => { clock = new Date(at); } };
+  const hasAnyInLeague = jest.fn(async () => hasContest);
+  const service = new LeagueSetupGuideService({ guides, contests: { hasAnyInLeague }, now: () => clock });
+  return { rows, service, hasAnyInLeague, tick: (at: string) => { clock = new Date(at); } };
 }
 
 describe('LeagueSetupGuideService', () => {
@@ -85,6 +86,15 @@ describe('LeagueSetupGuideService', () => {
     tick('2026-12-08T03:00:00Z');
     await service.confirmSettings('league-1');
     expect(rows.get('league-1')?.settingsReviewedAt).toEqual(new Date('2026-12-07T03:00:00Z'));
+  });
+
+  it('asks whether the league has a contest once for a confirmation or a dismissal, for the guide it answers and not for the check before the write', async () => {
+    const confirming = setup();
+    await confirming.service.confirmSettings('league-1');
+    expect(confirming.hasAnyInLeague).toHaveBeenCalledTimes(1);
+    const dismissing = setup();
+    await dismissing.service.dismiss('league-1');
+    expect(dismissing.hasAnyInLeague).toHaveBeenCalledTimes(1);
   });
 
   it('stops showing the guide once every step is done', async () => {

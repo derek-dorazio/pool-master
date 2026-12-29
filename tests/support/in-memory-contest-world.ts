@@ -837,6 +837,7 @@ export class InMemoryContestWorld {
           allEntryCount: all.length,
         };
       },
+      countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
       countByContests: unexercised('ContestEntryRepository.countByContests'),
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId

@@ -599,6 +599,22 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntryRepository.countAllOfContest', () => {
+      it('counts every entry one contest holds, drafts included, leaving out another contest\'s and answering zero for one with none', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const { contest: empty } = await w.contest(league);
+        const squad = await w.squad(league);
+        await w.submit(await enter(w, contest, squad), expectDefined(entrySlotIdsOf(contest)[0]));
+        await enter(w, contest, await w.squad(league));
+        await enter(w, other, squad);
+        expect(await w.entries.countAllOfContest(contest.id)).toBe(2);
+        expect(await w.entries.countAllOfContest(empty.id)).toBe(0);
+      });
+    });
+
     describe('ContestEntryRepository.countSubmittedByContests', () => {
       it('counts each named contest\'s entries submitted on any slot, zero for one with none', async () => {
         const w = world();

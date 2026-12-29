@@ -52,8 +52,8 @@ export interface ContestExpansionRepository {
   /**
    * What the contest's expansions came to, for its expansion page (#931): its highest band and what
    * was paid. For `ContestExpansionService` answering what a commissioner may buy next.
-   * Returns: both sums; how many entries the contest holds is the contests owner's
-   * (`ContestEntryRepository.countByContests`).
+   * Returns: the highest band, null for none, and the sum paid; how many entries the contest holds is the contests owner's
+   * (`ContestEntryRepository.countAllOfContest`).
    * Don't use for: several contests' bands (`findHighestBands`).
    */
   findState(contestId: string): Promise<ContestExpansionState>;
