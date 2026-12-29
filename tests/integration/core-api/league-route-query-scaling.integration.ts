@@ -242,7 +242,7 @@ describe('fixed-length lists cost the same statements every time', () => {
         expect(plans).toHaveLength(LEAGUE_PLANS.length);
         return plans.length;
       },
-      statements: 4,
+      statements: 0,
     });
   });
 

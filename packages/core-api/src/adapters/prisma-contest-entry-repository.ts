@@ -126,8 +126,9 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         contestId,
         ...(viewerSquadId === null ? SUBMITTED_ENTRY_WHERE : { OR: [SUBMITTED_ENTRY_WHERE, { squadId: viewerSquadId }] }),
       },
-      // The submitted slots are counted inside the one statement, so no slot row is read.
-      select: { ...ENTRY_SUMMARY, _count: { select: { slots: { where: SUBMITTED_ENTRY_WHERE.slots.some } } } },
+      // The submitted slots are counted inside the entries' statement, so no slot row is read. Naming
+      // the contest again keeps the count to its own slots: without it every contest's are grouped.
+      select: { ...ENTRY_SUMMARY, _count: { select: { slots: { where: { contestId, ...SUBMITTED_ENTRY_WHERE.slots.some } } } } },
       orderBy: ENTRY_ORDER,
     });
     return rows.map(({ _count, ...row }) => ({ ...toEntrySummaryRow(row), hasEntered: _count.slots > 0 }));
@@ -136,6 +137,17 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async findSummariesOfAll(contestId: string): Promise<ContestEntrySummaryRow[]> {
     const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, select: ENTRY_SUMMARY, orderBy: ENTRY_ORDER });
     return rows.map(toEntrySummaryRow);
+  }
+
+  async findSummariesOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
+    const holdsABox = { squares: { some: {} } } satisfies Prisma.ContestEntryWhereInput;
+    const rows = await this.prisma.contestEntry.findMany({
+      where: { contestId, ...(viewerSquadId === null ? holdsABox : { OR: [holdsABox, { squadId: viewerSquadId }] }) },
+      // Counted inside the entries' statement over this contest's boxes, as `findSummariesListedTo` counts slots.
+      select: { ...ENTRY_SUMMARY, _count: { select: { squares: { where: { contestId } } } } },
+      orderBy: ENTRY_ORDER,
+    });
+    return rows.map(({ _count, ...row }) => ({ ...toEntrySummaryRow(row), hasEntered: _count.squares > 0 }));
   }
 
   async findEntrants(contestId: string): Promise<EntryOfSquad[]> {

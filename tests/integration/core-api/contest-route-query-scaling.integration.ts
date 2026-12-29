@@ -821,7 +821,10 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     expect(okBody(response, ContestEntryListResponseSchema)).toMatchObject({ enteredTeamCount: 2, leagueTeamCount: 2 });
     // The entry list joins each row's team, so a count of teams is a statement on squads with no entries.
-    expect(statements.filter(({ sql }) => sql.includes('"contest_entries"'))).toHaveLength(1);
+    const [entryStatement, ...others] = statements.filter(({ sql }) => sql.includes('"contest_entries"'));
+    expect(others).toEqual([]);
+    // The submitted slots counted with it are this contest's alone, not every contest's grouped.
+    expect(entryStatement.sql).toMatch(/COUNT\(\*\)[^)]*"contest_entry_slots"\."contest_id" = \$\d+/);
     expect(statements.filter(({ sql }) => sql.includes('COUNT') && sql.includes('"squads"') && !sql.includes('"contest_entries"'))).toHaveLength(1);
   });
 

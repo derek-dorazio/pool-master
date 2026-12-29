@@ -172,7 +172,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Get a contest by ID',
       description:
-        'Returns detailed contest information by contest ID for league, entry, and history surfaces that already know the contest identifier, with its entries counted and the ids of the requester\'s own entries in it (#1197), and for a commissioner whether they may send its entry reminder now (`entryReminder`, #4109). Don\'t use for: checking on a timer whether it changed (`getContestStatus`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Returns detailed contest information by contest ID for league, entry, and history surfaces that already know the contest identifier, with the ids of the requester\'s own entries in it (#1197), and for a commissioner whether they may send its entry reminder now (`entryReminder`, #4109). Don\'t use for: checking on a timer whether it changed (`getContestStatus`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getContest',
       response: {
         200: schemaRef('ContestResponse'),

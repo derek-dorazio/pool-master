@@ -1436,6 +1436,26 @@ describe('ContestService', () => {
       expect(picks.findByEntriesWithParticipant).not.toHaveBeenCalled();
     });
 
+    it('counts a team as entered in a squares contest once it holds a box, though no entry there is submitted before the draw', async () => {
+      const entries = createMockEntryRepo({
+        findSummariesOnGrid: jest.fn().mockResolvedValue([
+          { id: 'entry-1', name: 'No box yet', squadId: 'squad-1', squadName: 'Mine', hasEntered: false },
+          { id: 'entry-2', name: 'One box', squadId: 'squad-2', squadName: 'Theirs', hasEntered: true },
+        ]),
+      });
+      const service = buildService({
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', contestType: ContestType.SQUARES, status: ContestStatus.OPEN })) }),
+        configurations: createMockContestConfigurationRepo(),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })) }),
+        squads: createMockSquadRepo({ countActiveByLeague: jest.fn().mockResolvedValue(3) }),
+        squadMemberships: createMockSquadMembershipRepo(),
+        entries,
+      });
+
+      await expect(service.listEntries('contest-1', 'user-1')).resolves.toMatchObject({ enteredTeamCount: 1, leagueTeamCount: 3, entries: [{ id: 'entry-1' }, { id: 'entry-2' }] });
+      expect(entries.findSummariesListedTo).not.toHaveBeenCalled();
+    });
+
     it('places every entry of a live board with no score yet level, sharing 1st as "T1" with the level score, the one place every screen reads (#1768, #2632)', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)], status: ContestStatus.ACTIVE });
       const service = buildService({

@@ -801,6 +801,7 @@ export class InMemoryContestWorld {
           .map(({ id, name, squadId, squadName, slots }) => ({ id, name, squadId, squadName, hasEntered: slots.some((slot) => slot.status === 'SUBMITTED') })),
       findSummariesOfAll: async (contestId) =>
         this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)).map(({ id, name, squadId, squadName }) => ({ id, name, squadId, squadName })),
+      findSummariesOnGrid: unexercised('ContestEntryRepository.findSummariesOnGrid'),
       findEntrants: async (contestId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.slots.some((slot) => slot.status === 'SUBMITTED'))

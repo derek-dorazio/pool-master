@@ -439,7 +439,7 @@ export const ContestEntryListResponseSchema = listResponse('ContestEntryListResp
   fromRows: {
     enteredTeamCount: {
       why: 'a team with several entries counts once, and a draft its team has not submitted does not count',
-      schema: z.number().int().min(0).describe('How many teams have entered: the "8" of "8 of 30 members have entered". A team with two entries counts once. A draft does not count, except in a contest whose members make no picks (a random draw), where joining is entering. Worked out from this answer\'s rows, which are every entry of a team that has entered; it holds only while the list is neither paged nor filtered.'),
+      schema: z.number().int().min(0).describe('How many teams have entered: the "8" of "8 of 30 members have entered". A team with two entries counts once. A draft does not count, except in a contest whose members make no picks (a random draw), where joining is entering, and in a squares contest, where holding a box is. Worked out from this answer\'s rows, which are every entry of a team that has entered; it holds only while the list is neither paged nor filtered.'),
     },
   },
   loadedFromElsewhere: {

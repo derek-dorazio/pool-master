@@ -818,9 +818,14 @@ export class ContestService {
    * The entries the contest's page lists to a viewer's squad, and whether each has entered. Where
    * the members pick, another squad's entry is listed once it has been submitted for one of the
    * contest's slots: a draft shows only to its own squad (#1739). Where they do not (a random
-   * draw), joining is entering, so every entry is listed (#4108). The one place that choice is made.
+   * draw), joining is entering, so every entry is listed (#4108). A squares entry is submitted only
+   * at the draw, so holding a box is entering there, as the entry reminder goes by. The one place
+   * that choice is made.
    */
   private async findListedEntries(contest: ContestRow, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
+    if (contest.contestType === ContestType.SQUARES) {
+      return this.deps.entries.findSummariesOnGrid(contest.id, viewerSquadId);
+    }
     if (membersPick(contest.contestType)) {
       return this.deps.entries.findSummariesListedTo(contest.id, viewerSquadId);
     }

@@ -1788,7 +1788,7 @@ export interface ContestEntrySummaryRow {
   squadName: string;
 }
 
-/** A listed entry, and whether it has entered: one of its slots is submitted (#481). */
+/** A listed entry, and whether it has entered: one of its slots is submitted (#481), or in a squares contest it holds a box (#4108). */
 export interface ListedContestEntryRow extends ContestEntrySummaryRow {
   hasEntered: boolean;
 }
@@ -1947,7 +1947,8 @@ export interface ContestEntryRepository {
    * - no-squad: submitted entries only, for a viewer with no squad in the league
    *
    * Don't use for: a contest whose members make no picks, where every entry is listed to everyone
-   * (`findSummariesOfAll`); an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
+   * (`findSummariesOfAll`), or a squares contest, whose entries are submitted only at its draw
+   * (`findSummariesOnGrid`); an entry's status, picks or pick count (`findByIdWithSquad` and the pick reads,
    * one entry at a time), or a board (`findSubmittedWithSquad`,
    * `findSubmittedForSlot`; a roster contest's, `findByContestWithSquad`).
    */
@@ -1962,6 +1963,21 @@ export interface ContestEntryRepository {
    * (`findSummariesListedTo`).
    */
   findSummariesOfAll(contestId: string): Promise<ContestEntrySummaryRow[]>;
+  /**
+   * The entries of a squares contest a viewer sees listed (#4108): every entry holding a box, and the
+   * viewer's own squad's entries, in entry-number order, then creation order. A squares entry is
+   * submitted only when the grid is drawn, so holding a box is having entered, the rule the entry
+   * reminder goes by.
+   * Returns: the summary row of each and whether it holds a box (`ListedContestEntryRow`). The boxes
+   * are counted inside the one statement, so none is read.
+   * Cases:
+   * - with-squad: entries holding a box, and the viewer's squad's entries without one
+   * - no-squad: entries holding a box only, for a viewer with no squad in the league
+   *
+   * Don't use for: any other contest type (`findSummariesListedTo`, `findSummariesOfAll`), or who holds
+   * which box (`ContestSquaresRepository.findSquares`).
+   */
+  findSummariesOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]>;
   /**
    * The entries that submitted at least one slot of the contest, in no order: whom a contest
    * notice counts as its entrants (#481).

@@ -771,6 +771,7 @@ export function fakeContestEntryRepo(
     findSubmittedByContestsWithSquad: many(),
     findSummariesListedTo: many(),
     findSummariesOfAll: many(),
+    findSummariesOnGrid: many(),
     findEntrants: many(),
     findEntrantsOfSlot: many(),
     findWithTiebreakerGuessOnSlot: many(),
