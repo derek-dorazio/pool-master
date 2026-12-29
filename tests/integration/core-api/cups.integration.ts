@@ -221,7 +221,9 @@ describe('PrismaCupRepository (#841)', () => {
     expect((await repo.findOpenByLeague(league.id)).map((cup) => cup.id)).toEqual([last.id, current.id, next.id]);
     await expect(repo.findOpenByLeagueYear(league.id, 2026)).resolves.toEqual([current]);
     await expect(repo.findOpenByLeagueYear(league.id, 2024)).resolves.toEqual([]);
-    await expect(integrationOwners().contests.cupContestRows.findListedYears(league.id, [last, current, next].map((cup) => cup.sportLeagueSeasonId))).resolves.toEqual([2026, 2025]);
+    // A cup's year is its contests', so the calendar the year pickers list has the crowned cup's and the open ones'.
+    const seasons = await integrationOwners().contests.contestYears.findOpenYearSeasons(league.id, [], new Date('2026-06-01T00:00:00.000Z'));
+    expect(seasons.map((row) => row.championshipYear)).toEqual(expect.arrayContaining([2024, 2025, 2026]));
   });
 
   it('reads each squad\'s settled finish in the contests', async () => {

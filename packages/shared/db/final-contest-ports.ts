@@ -276,15 +276,7 @@ export interface CupContestReader {
    * The league's contests of the Seasons named, drafts left out, in no order: every one, which
    * `CupContests` narrows to those a cup's definition counts. One read however many Seasons.
    * Returns: each contest's own columns and the ids of its slots.
-   * Don't use for: one contest (`findContest`), the years alone (`findListedYears`), or a crowned
-   * cup's contests (`CrownedCupReader`).
+   * Don't use for: one contest (`findContest`), or a crowned cup's contests (`CrownedCupReader`).
    */
   findOfSeasons(leagueId: string, sportLeagueSeasonIds: readonly string[]): Promise<CupContestRow[]>;
-  /**
-   * The championship years, newest first, of the Seasons named that the league has a contest in,
-   * drafts left out: the open cups' part of the year picker.
-   * Returns: year numbers.
-   * Don't use for: the contests (`findOfSeasons`).
-   */
-  findListedYears(leagueId: string, sportLeagueSeasonIds: readonly string[]): Promise<number[]>;
 }

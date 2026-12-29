@@ -52,10 +52,6 @@ describe('championship handlers', () => {
     contestYears: { findOpenYearSeasons: () => Promise.resolve([]), findUnfinished: () => Promise.resolve([]), findOpenYearStatuses: () => Promise.resolve([]) },
     seasons: { findLastUnfinishedSlots: () => Promise.resolve([]), findCurrentYears: () => Promise.resolve([2026]) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
-    cups: { findOpenByLeague: () => Promise.resolve([]) },
-    cupContests: { findListedYears: () => Promise.resolve([]) },
-    crownedCups: { findYears: () => Promise.resolve([]) },
-    planEntitlements: platinumEntitlements(),
   });
 
   it('answers a league\'s championship calendar with its current year and each year open or closed', async () => {

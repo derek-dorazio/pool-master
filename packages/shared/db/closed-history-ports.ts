@@ -310,11 +310,6 @@ export interface CrownedCupReader {
    */
   findSquadPoints(cup: { leagueId: string; cupId: string }, squadId: string): Promise<CrownedCupSquadPoints | null>;
   /**
-   * The championship years the league has a crowned cup in, newest first: what the year picker
-   * offers beside the open cups' years (`CupContestReader.findListedYears`).
-   */
-  findYears(leagueId: string): Promise<number[]>;
-  /**
    * The championship year of one crowned cup; null for an open cup or none: the plan gate on a cup's
    * own pages, which asks whether that year is closed. An open cup's year never is: a year closes
    * only once its cups are crowned.

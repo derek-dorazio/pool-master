@@ -14,6 +14,7 @@ import {
   type ChampionshipsYearTab,
   championshipsTitle,
   championshipsYearTabPaths,
+  championshipYears,
   isChampionshipYearClosed,
   openChampionshipYears,
   parseChampionshipYearParam,
@@ -44,9 +45,8 @@ export function ChampionshipsRedirect() {
  * across every sport; Trophy case has a card per sports league cup; Points race is one cup's
  * standings, race chart and contests. The year picker (#837) changes every tab to another year
  * the league has a championship or a cup in; the year is in the path, so a year can be shared.
- * Each year the league has not closed is marked Open (#2021). Without PAST_YEARS on the league's
- * plan it offers only the open years, and a closed year opened from a link shows the locked note
- * in place of its page (#948).
+ * Each year the league has not closed is marked Open (#2021). It lists every year whatever the
+ * league's plan: without PAST_YEARS a closed one shows the locked note in place of its page (#948).
  */
 export function ChampionshipsLayout() {
   const { leagueCode = '', year: yearParam } = useParams<{ leagueCode: string; year: string }>();
@@ -89,8 +89,6 @@ export function ChampionshipsLayout() {
   const tab: ChampionshipsYearTab = pathname.startsWith(paths.race)
     ? 'race'
     : pathname.startsWith(paths.trophies) ? 'trophies' : 'championship';
-  // The years to offer, for the league's plan, are the calendar's answer (#3135).
-  const years = calendar.offeredYears;
   const isPastYearLocked = isClosed && !hasPastYears;
 
   return (
@@ -100,7 +98,7 @@ export function ChampionshipsLayout() {
         season={{
           onChange: (nextYear) => void navigate(championshipsYearTabPaths(leagueCode, nextYear)[tab]),
           openYears,
-          years,
+          years: championshipYears(calendar),
         }}
         tab={tab}
         title={championshipsTitle(year, isClosed)}

@@ -47,7 +47,7 @@ interface World {
 function cupContestsOver({ rows = [], rules = [], starts = [] }: World) {
   const findOfSeasons = jest.fn(async (_leagueId: string, sportLeagueSeasonIds: readonly string[]) => rows.filter((contest) => sportLeagueSeasonIds.includes(contest.sportLeagueSeasonId)));
   const cupContests = new CupContests({
-    contests: { findContest: async (id) => rows.find((contest) => contest.id === id) ?? null, findOfSeasons, findListedYears: async () => [] },
+    contests: { findContest: async (id) => rows.find((contest) => contest.id === id) ?? null, findOfSeasons },
     seasons: { findSlotDefinitionIds: async () => new Map([['slot-masters', 'masters'], ['slot-us-open', 'us-open'], ['slot-week-1', 'week-1']]) },
     events: { findStartsOnSlots: async () => new Map(starts.map(([slotId, at]) => [slotId, new Date(at)])) },
     cups: { findCountingRules: async () => rules },

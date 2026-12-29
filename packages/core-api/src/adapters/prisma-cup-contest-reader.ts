@@ -40,17 +40,6 @@ export class PrismaCupContestReader implements CupContestReader {
     const rows = await this.prisma.contest.findMany({ where: { ...listedOfSeasons(leagueId, sportLeagueSeasonIds), ...HAS_EVENT }, select: CUP_CONTEST_SELECT });
     return rows.map(cupContestOf);
   }
-
-  async findListedYears(leagueId: string, sportLeagueSeasonIds: readonly string[]): Promise<number[]> {
-    if (sportLeagueSeasonIds.length === 0) return [];
-    const rows = await this.prisma.contest.findMany({
-      where: listedOfSeasons(leagueId, sportLeagueSeasonIds),
-      select: { championshipYear: true },
-      distinct: ['championshipYear'],
-      orderBy: { championshipYear: 'desc' },
-    });
-    return rows.map((row) => row.championshipYear);
-  }
 }
 
 function cupContestOf({ seasonSlots, configuration, endsAt, ...row }: Prisma.ContestGetPayload<{ select: typeof CUP_CONTEST_SELECT }>): CupContestRow {
