@@ -22,6 +22,7 @@ import {
 import { RowLocks } from '../../../packages/core-api/src/adapters/row-locks';
 import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
 import { moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
+import { asOwnerClient } from '../../support/prisma-double';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus, updateSeasonCompetitionsWhere } from '../../../packages/core-api/src/adapters/season-competition-status';
 import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -144,7 +145,7 @@ function racingStatuses() {
       };
     },
   });
-  return asWriteRouteCalls(new SeasonCompetitionStatusService({ statuses: heldAfterRead, findings: integrationSyncFindings(prisma) }));
+  return asWriteRouteCalls(new SeasonCompetitionStatusService({ statuses: heldAfterRead, slotPlays: integrationAdapters(prisma).slotPlays, findings: integrationSyncFindings(prisma) }));
 }
 
 /** Resolves each caller once two have called: each waits for the other. */
@@ -348,16 +349,17 @@ describe('the Season competition status reads and writes (#2158)', () => {
     await expect(repository().findCompetition(randomUUID())).resolves.toBeNull();
   });
 
-  it('reads a FINAL slot not yet on an event with no event and no Match, and a FINAL side with no team yet with no participant', async () => {
+  it('names a competition\'s FINAL slot, and PrismaSlotPlayReader.findFinals answers what was played in it: nothing for a slot not yet on an event, and a side with no team yet with no participant', async () => {
     const fixture = await season();
     const unplaced = await fixture.slot(SlotKind.FINAL);
-    await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({ finalSlots: [{ seasonSlotId: unplaced, sportEventId: null, matches: [] }] });
+    await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({ finalSlotIds: [unplaced] });
+    const finals = () => integrationAdapters().slotPlays.findFinals([unplaced]);
+    expect(await finals()).toEqual(new Map());
 
     // A final whose second team is not known yet: its seat is loaded empty.
     const { event } = await bracketEvent(fixture, [unplaced], { firstSideTwoOpen: true });
 
-    const read = await repository().findCompetition(fixture.playoffs);
-    expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
+    expect(await finals()).toEqual(new Map([[unplaced, { sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]]));
   });
 
   it('reads phases under their locks, in id order, with the statuses of their played competitions only: a competition of the phase with no real slot is left out (#3888)', async () => {
@@ -410,8 +412,8 @@ describe('the Season competition status reads and writes (#2158)', () => {
     const fixture = await season();
     const move = { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } } as const;
 
-    const moved = await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, move));
-    const again = await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, move));
+    const moved = await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(asOwnerClient(tx), fixture.playoffs, move));
+    const again = await getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(asOwnerClient(tx), fixture.playoffs, move));
 
     expect([moved, again]).toEqual([true, false]);
     const statuses = await getPrisma().sportLeagueSeasonCompetition.findMany({ where: { id: { in: [fixture.playoffs, fixture.regular.id] } }, select: { id: true, status: true } });
@@ -420,7 +422,7 @@ describe('the Season competition status reads and writes (#2158)', () => {
 
   it('[keeps] moveSeasonCompetitionStatus writes a competition that keeps its status only while it still has that status', async () => {
     const fixture = await season();
-    const keep = (status: SeasonCompetitionStatus) => getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(tx, fixture.playoffs, { status: { keeps: status }, champion: { from: null, to: null } }));
+    const keep = (status: SeasonCompetitionStatus) => getAppPrisma().$transaction((tx) => moveSeasonCompetitionStatus(asOwnerClient(tx), fixture.playoffs, { status: { keeps: status }, champion: { from: null, to: null } }));
 
     expect([await keep(SeasonCompetitionStatus.SCHEDULED), await keep(SeasonCompetitionStatus.IN_PROGRESS)]).toEqual([true, false]);
     expect((await getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id: fixture.playoffs }, select: { status: true } })).status).toBe(SeasonCompetitionStatus.SCHEDULED);
@@ -431,7 +433,7 @@ describe('the Season competition status reads and writes (#2158)', () => {
     const mine = await fixture.phaseOf(fixture.playoffs);
     const other = await fixture.phaseOf(fixture.regular.id);
 
-    const moved = await getAppPrisma().$transaction((tx) => moveSeasonPhaseStatus(tx, [mine], { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }));
+    const moved = await getAppPrisma().$transaction((tx) => moveSeasonPhaseStatus(asOwnerClient(tx), [mine], { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }));
 
     expect(moved).toEqual([mine]);
     expect([await phaseStatus(mine), await phaseStatus(other)]).toEqual([SeasonCompetitionStatus.IN_PROGRESS, SeasonCompetitionStatus.SCHEDULED]);

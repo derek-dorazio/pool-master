@@ -4,7 +4,8 @@
  * re-applies to an event's stored bracket.
  */
 import { expect } from '@jest/globals';
-import type { EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
+import type { SeasonSlotBracketSeats } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
 import {
   CompetitionFieldSource,
   MatchStatus,

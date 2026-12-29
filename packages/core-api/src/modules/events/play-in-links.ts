@@ -6,7 +6,9 @@
  * seats, and the NBA's play-in games into each other (10h.2h), are both rows of the one table.
  */
 
-import type { EventBracketSeats, PlayInMatchAdvances, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
+import type { PlayInMatchAdvances } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from './event-bracket-seats-reader';
+import type { SeasonSlotBracketSeats } from './season-slot-seats-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { isMatchDecided, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type PlayInLink, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 

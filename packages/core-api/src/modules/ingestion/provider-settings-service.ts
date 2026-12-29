@@ -4,7 +4,8 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ErrorDetailsArgs } from '@poolmaster/contract';
-import type { ClutchCardOfferingReader, ProviderSettingsRepository, SportRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, SportRepository } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import {
   changeTakesClutchCardAway,
   CLUTCH_CARD_STATS_SYNC,

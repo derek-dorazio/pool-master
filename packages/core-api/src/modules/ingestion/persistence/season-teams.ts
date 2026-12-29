@@ -13,7 +13,7 @@ import { type ProviderCode,
   SyncWriteSubject,
   ProviderSyncFindingSeverity,
   type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import type { BracketSeatRepository, ConferenceCodes, SeasonTeamRow } from '@poolmaster/shared/db';
+import type { BracketSeatRepository, ConferenceCode, ConferenceCodeRows, ConferencePlace, ProviderDefinitionMappingRepository, SeasonTeamRow } from '@poolmaster/shared/db';
 import type { ProviderParticipant } from '../core/provider-interface';
 import type { SyncWriteDetailRow } from '../core/sync-write-diagnostics';
 
@@ -38,7 +38,19 @@ type Finding = SeasonTeamWrite['findings'][number];
 type Placement = Omit<SeasonTeamRow, 'participantId'>;
 
 /** What a Season team write reads and writes through. */
-export type SeasonTeamPorts = Pick<BracketSeatRepository, 'findConferenceCodesAt' | 'addSeasonTeams'>;
+export interface SeasonTeamPorts {
+  bracketSeats: Pick<BracketSeatRepository, 'findConferences' | 'addSeasonTeams'>;
+  /** The provider's codes for the league's conferences and divisions. */
+  providerDefinitionMappings: Pick<ProviderDefinitionMappingRepository, 'findConferenceCodes'>;
+}
+
+/** A conference with its codes and its divisions' codes at one provider. */
+interface ConferenceCodes {
+  id: string;
+  name: string;
+  providerCodes: readonly ConferenceCode[];
+  divisions: ReadonlyArray<{ id: string; providerCodes: readonly ConferenceCode[] }>;
+}
 
 const NOTHING: SeasonTeamWrite = { rows: [], findings: [], placedCodes: { conference: [], division: [] } };
 
@@ -55,8 +67,7 @@ export function seasonTeamIdsOfGames(games: Iterable<{ readonly teams: readonly 
 
 /**
  * Writes the Season rows of the teams that have none, in a fixed number of statements whatever the
- * number of teams: the league's conferences with their codes at this provider in one read, then
- * the teams' new rows (`BracketSeatRepository.addSeasonTeams`).
+ * number of teams: the league's conferences, their codes at this provider, then the teams' new rows (`BracketSeatRepository.addSeasonTeams`).
  *
  * The first write stands (#2336): a team's row, its conference and division included, is never
  * changed by a later sync. The feed's team object is the team as it is today, not as it was that
@@ -75,21 +86,23 @@ export function seasonTeamIdsOfGames(games: Iterable<{ readonly teams: readonly 
  * no game of the Season names (a folded franchise, an all-star side) gets no row and raises nothing.
  */
 export async function writeSeasonTeams(
-  seasonTeams: SeasonTeamPorts,
+  { bracketSeats, providerDefinitionMappings }: SeasonTeamPorts,
   input: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; teams: readonly SeasonTeamOfFeed[]; playing: ReadonlySet<string> },
 ): Promise<SeasonTeamWrite> {
   const { sportLeagueId, sportLeagueSeasonId, providerCode, playing } = input;
   const teams = input.teams.filter(({ participant }) => playing.has(participant.externalId));
   if (teams.length === 0) return NOTHING;
 
-  const conferences = await seasonTeams.findConferenceCodesAt(sportLeagueId, providerCode);
+  const places = await bracketSeats.findConferences(sportLeagueId);
+  // A league with no conferences has no code to read.
+  const conferences = places.length === 0 ? [] : withCodes(places, await providerDefinitionMappings.findConferenceCodes(sportLeagueId, providerCode));
 
   const { wanted, findings, placedCodes } = conferences.length === 0
     ? { wanted: new Map(teams.map(({ participantId }) => [participantId, { conferenceId: null, divisionId: null }] as const)), findings: [], placedCodes: NOTHING.placedCodes }
     : placeByCodes(sportLeagueId, conferences, teams);
   if (wanted.size === 0) return { ...NOTHING, findings, placedCodes };
 
-  const created = new Set(await seasonTeams.addSeasonTeams(
+  const created = new Set(await bracketSeats.addSeasonTeams(
     { sportLeagueId, sportLeagueSeasonId },
     [...wanted].map(([participantId, row]) => ({ participantId, ...row })),
   ));
@@ -103,6 +116,24 @@ export async function writeSeasonTeams(
     after: wanted.get(participantId),
   }]));
   return { rows, findings, placedCodes };
+}
+
+function codesById(rows: readonly { id: string; code: ConferenceCode }[]): Map<string, ConferenceCode[]> {
+  const byId = new Map<string, ConferenceCode[]>();
+  for (const { id, code } of rows) byId.set(id, [...(byId.get(id) ?? []), code]);
+  return byId;
+}
+
+/** Each conference beside its own codes and its divisions'. */
+function withCodes(places: readonly ConferencePlace[], codes: ConferenceCodeRows): ConferenceCodes[] {
+  const ofConference = codesById(codes.conferences.map(({ conferenceId, ...code }) => ({ id: conferenceId, code })));
+  const ofDivision = codesById(codes.divisions.map(({ divisionId, ...code }) => ({ id: divisionId, code })));
+  return places.map(({ id, name, divisionIds }) => ({
+    id,
+    name,
+    providerCodes: ofConference.get(id) ?? [],
+    divisions: divisionIds.map((divisionId) => ({ id: divisionId, providerCodes: ofDivision.get(divisionId) ?? [] })),
+  }));
 }
 
 /**

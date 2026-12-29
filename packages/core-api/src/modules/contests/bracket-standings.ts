@@ -8,7 +8,6 @@
  * saved (`loadSettledBracket`).
  */
 import type {
-  BracketSeatRepository,
   ContestEntryRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryWithSquad,
@@ -18,6 +17,7 @@ import type {
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
 import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import {
   bracketFinal,
   contestCoveredGames,
@@ -45,7 +45,7 @@ export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
   /** The final's slot with its results, for the tiebreaker, once the final is played. */
   gameResults: Pick<LeaderboardResultsReads, 'slotResults'>;
   /** The event's seats and play-in links: the sides a play-in feeds, each picked as its seat (10h.2f.2). */
-  seats: Pick<BracketSeatRepository, 'findForEvent'>;
+  seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
 }
 
 /** An entry's pick to win a bracket's final, and how that pick stands (#877, #1753). */

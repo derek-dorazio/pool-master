@@ -27,18 +27,20 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
-import type { BracketMatchHolder, BracketSeatRepository, BracketSeatTeam, EventBracketSeats, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotBracketSeats, SportEventParticipantRepository, SportEventRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import type { BracketSeatRepository, BracketSeatTeam, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeatPickVoidWriter, SlotPlayWriter, SportEventParticipantRepository, SportEventRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
 import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE } from '../background-jobs/background-job-queue';
+import type { EventBracketSeats, EventBracketSeatsReads } from './event-bracket-seats-reader';
 import type { EventDerivations } from './event-derivations';
 import type { EventGamesReads } from './event-games-reader';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, playInLinkSlotIds, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import type { BracketMatchHolder, SeasonSlotBracketSeats, SeasonSlotSeatsReads } from './season-slot-seats-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -49,7 +51,15 @@ const FEED_KEEPS_ITS_TEAMS: ReadonlySet<string> = new Set();
 export interface BracketSeatServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
+  seats: Pick<BracketSeatRepository, 'isEventSeatsFed' | 'setTeams' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
+  /** What an event's bracket is built from. */
+  eventSeats: Pick<EventBracketSeatsReads, 'findForEvent'>;
+  /** A Season slot's seats as a root admin sets them, and which teams hold its matches. */
+  slotSeats: SeasonSlotSeatsReads;
+  /** The stored play-in matches a link correction re-applies to (10h.2f.2). */
+  slotPlayWriter: Pick<SlotPlayWriter, 'setPlayInAdvances'>;
+  /** The picks a link correction voids (10h.2f.2). */
+  seatPickVoids: SeatPickVoidWriter;
   field: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
   /** The matches a play-in link comes from and goes to, as their shape: a link correction re-applies to them (10h.2f.2). */
   eventGames: Pick<EventGamesReads, 'slotShapes'>;
@@ -60,7 +70,6 @@ export interface BracketSeatServiceDeps {
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
   /** A seeds load's write, opened after the provider is read: nothing leaves the process inside one (#3005). */
   unitOfWork: UnitOfWork;
-  /** The jobs a link correction's voided seat picks set off (10h.2f.2). */
   /** A play-in correction's voided picks' new results version (#3113). */
   derivations: Pick<EventDerivations, 'afterResults'>;
   /** What follows the seats changing (#3896): an event page's offer reads them. */
@@ -123,8 +132,7 @@ export class BracketSeatService {
    * league's other games too, so the slate reads only the games its seated teams play (#3175).
    */
   async isSeatsFed(sportEventId: string): Promise<boolean> {
-    const data = await this.deps.seats.findForEvent(sportEventId);
-    return data?.fieldSource === CompetitionFieldSource.SEATS;
+    return this.deps.seats.isEventSeatsFed(sportEventId);
   }
 
   /**
@@ -134,7 +142,7 @@ export class BracketSeatService {
    * empty-seat finding follows what the seats hold now.
    */
   async seatedBracket(event: Pick<SportEvent, 'id' | 'sportLeagueId'>, neutralRounds: ReadonlySet<number>): Promise<SeatedBracket> {
-    const data = await this.deps.seats.findForEvent(event.id);
+    const data = await this.deps.eventSeats.findForEvent(event.id);
     if (data === null) return { kind: 'NONE' };
     const seated = seatedTeams(data.seats);
     const fieldSeats = data.fieldSource === CompetitionFieldSource.SEATS ? seated : null;
@@ -171,7 +179,7 @@ export class BracketSeatService {
    * placing a feed's game that names no round.
    */
   async matchHolders(sportLeagueSeasonId: string, seasonSlotIds: readonly string[], sportLeagueProviderMappingId: string): Promise<BracketMatchHolder[]> {
-    return this.deps.seats.findMatchHolders(sportLeagueSeasonId, seasonSlotIds, sportLeagueProviderMappingId);
+    return this.deps.slotSeats.findMatchHolders(sportLeagueSeasonId, seasonSlotIds, sportLeagueProviderMappingId);
   }
 
   /**
@@ -339,7 +347,7 @@ export class BracketSeatService {
     const problem = playInLinkProblem(data, links);
     if (problem !== null) throw this.refuseLinks(seasonSlotId, problem);
     const event = data.event;
-    const eventSeats = event === null ? null : await this.deps.seats.findForEvent(event.id);
+    const eventSeats = event === null ? null : await this.deps.eventSeats.findForEvent(event.id);
     const advances = event === null || eventSeats === null ? [] : playInAdvancesOf(
       seasonSlotId,
       { isDraft: event.isDraft, seats: eventSeats },
@@ -356,12 +364,13 @@ export class BracketSeatService {
     const playInLinks = [...data.playInLinks.filter((link) => link.slotId !== seasonSlotId), ...links];
     // A seat a correction re-points was picked for other teams: its picks are voided (10h.2f.2).
     const refed = seatsRefedBy(data.seats, data.playInLinks, playInLinks);
-    const voids = event === null || refed.length === 0 ? null : { seasonSeatIds: refed, at: this.deps.now() };
     // A void ends by moving the event's results version, and the event sits above its picks in the lock order (#3113).
-    if (event !== null && voids !== null) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
+    if (event !== null && refed.length > 0) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
     // Links that send a match's teams elsewhere are seats an offer's bracket checks read (#3896).
     const changed = changedPlayInMatches(seasonSlotId, data.playInLinks, links).size > 0 ? await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_SEATS_CHANGED, seasonSlotId }) : NO_JOBS_FOR_WRITE;
-    const voided = await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, advances, voids, changed.jobs);
+    await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, changed.jobs);
+    await this.deps.slotPlayWriter.setPlayInAdvances(advances);
+    const voided = event === null ? 0 : await this.deps.seatPickVoids.voidPicksOfSeats(refed, this.deps.now());
     changed.queued();
     // Voided picks score nothing, so the event's boards read a new version of its results; none voided, none.
     if (event !== null && voided > 0) await this.deps.derivations.afterResults([{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId: event.id }]);
@@ -418,7 +427,7 @@ export class BracketSeatService {
     await this.deps.seats.setTeams(teams, groups, changed.jobs);
     changed.queued();
     if (event !== null) {
-      const eventSeats = await this.deps.seats.findForEvent(event.id);
+      const eventSeats = await this.deps.eventSeats.findForEvent(event.id);
       if (eventSeats?.fieldSource === CompetitionFieldSource.SEATS) {
         // Only the teams this write unseated may leave: another slot's seats may still be to come.
         const unseated = new Set(data.seats.flatMap((seat) => (seat.participantId !== null && teams.some((team) => team.seatId === seat.seatId && team.participantId !== seat.participantId) ? [seat.participantId] : [])));
@@ -434,7 +443,7 @@ export class BracketSeatService {
   }
 
   private async readSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats> {
-    const data = await this.deps.seats.findForSeasonSlot(seasonSlotId);
+    const data = await this.deps.slotSeats.findForSeasonSlot(seasonSlotId);
     if (data === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
     return data;
   }

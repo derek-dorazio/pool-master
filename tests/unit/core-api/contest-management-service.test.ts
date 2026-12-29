@@ -1,3 +1,4 @@
+import type { ClutchCardOfferingReader } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { countWeekGames, gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
@@ -64,7 +65,6 @@ import {
   type CreateContestRequest,
 } from '@poolmaster/shared/dto';
 import type {
-  ClutchCardOfferingReader,
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,

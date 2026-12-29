@@ -131,8 +131,18 @@ export function updateMatch(db: RepositoryClient | RepositoryTransactionClient, 
   return db.sportEventRoundMatch.update({ where: { id }, data, select: { id: true } });
 }
 
+/** The client a write of Matches by filter is sent on: the whole one, or the events owner's. */
+interface MatchWriteClient {
+  readonly sportEventRoundMatch: { updateMany(args: { where: Prisma.SportEventRoundMatchWhereInput; data: MatchColumns }): Prisma.PrismaPromise<Prisma.BatchPayload> };
+}
+
+/** The client a write of Games by filter is sent on, as `MatchWriteClient`. */
+interface GameWriteClient {
+  readonly sportEventRoundMatchGame: { updateMany(args: { where: Prisma.SportEventRoundMatchGameWhereInput; data: GameColumns }): Prisma.PrismaPromise<Prisma.BatchPayload> };
+}
+
 /** Writes the other columns of the Matches the caller's filter picks; answers the unsent statement. */
-export function updateMatchesWhere(db: RepositoryClient | RepositoryTransactionClient, where: Prisma.SportEventRoundMatchWhereInput, data: MatchColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function updateMatchesWhere(db: MatchWriteClient, where: Prisma.SportEventRoundMatchWhereInput, data: MatchColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatch.updateMany({ where, data });
 }
 
@@ -142,7 +152,7 @@ export function updateGame(db: RepositoryClient | RepositoryTransactionClient, i
 }
 
 /** Writes the other columns of the Games the caller's filter picks; answers the unsent statement. */
-export function updateGamesWhere(db: RepositoryClient | RepositoryTransactionClient, where: Prisma.SportEventRoundMatchGameWhereInput, data: GameColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function updateGamesWhere(db: GameWriteClient, where: Prisma.SportEventRoundMatchGameWhereInput, data: GameColumns): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.sportEventRoundMatchGame.updateMany({ where, data });
 }
 

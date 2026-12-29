@@ -851,6 +851,7 @@ export class InMemorySportEvents {
       countBySportLeagues: unexercised('SportLeagueParticipantRepository.countBySportLeagues'),
       edit: async () => { throw new Error('not used'); },
       findIdsInLeague: unexercised('SportLeagueParticipantRepository.findIdsInLeague'),
+      findNamesInOrder: unexercised('SportLeagueParticipantRepository.findNamesInOrder'),
       lockForDelete: unexercised('SportLeagueParticipantRepository.lockForDelete'),
       delete: unexercised('SportLeagueParticipantRepository.delete'),
       lockForFacts: unexercised('SportLeagueParticipantRepository.lockForFacts'),
@@ -876,6 +877,7 @@ export class InMemorySportEvents {
       findByExternalIdsInLeague: async (sportLeagueId, providerCode, externalIds) => this.participantsNamed(sportLeagueId, providerCode, externalIds),
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       hasMapping: unexercised('SportLeagueParticipantProviderMappingRepository.hasMapping'),
+      findTeamFeedIds: unexercised('SportLeagueParticipantProviderMappingRepository.findTeamFeedIds'),
       bind: async (mapping) => {
         const provider = Object.values(TEST_PROVIDER_ROWS).find((candidate) => candidate.id === mapping.providerId);
         if (!provider) return null;

@@ -8,7 +8,7 @@ import {
   type BracketSlot,
   type SportEventRoundMatchResults,
 } from '@poolmaster/shared/domain';
-import type { EventBracketSeats } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import {
   findReseededPlaceGaps,
   findUnevenReseedGroups,

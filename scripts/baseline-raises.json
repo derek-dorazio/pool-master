@@ -4403,6 +4403,48 @@
       "key": "isChampionshipYearFrozen",
       "now": 0,
       "reason": "retired by #3998"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotNamePatternRepository",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotNamePatternChoices",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSlotWithMatchStatuses",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findMatchStatuses",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotStatusState",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlayInSeatPickVoids",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resolveSlotFinishFindingsIn",
+      "now": 0,
+      "reason": "retired by #3994"
     }
   ]
 }

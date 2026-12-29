@@ -4,7 +4,8 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, ContestCatalogEntry, ContestConfigTemplateRepository, ContestConfigTemplateEdit } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestConfigTemplateRepository, ContestConfigTemplateEdit } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import { getSportDefinition, keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestType, type Sport, storedContestRules, type TemplateChoice } from '@poolmaster/shared/domain';

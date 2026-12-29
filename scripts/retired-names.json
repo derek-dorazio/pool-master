@@ -693,7 +693,14 @@
     "findLeagueContest": "epic #3975: #3998: CupContests.findContest",
     "findContestsOfSeasons": "epic #3975: #3998: CupContests.findListed",
     "findCountableContestsOfSeasons": "epic #3975: #3998: CupContests.findCountable",
-    "findFinishes": "epic #3975: #3998: ContestFinishRepository.findOfContests"
+    "findFinishes": "epic #3975: #3998: ContestFinishRepository.findOfContests",
+    "SlotNamePatternRepository": "epic #3975: #3994: ProviderDefinitionMappingRepository.findSlotNamePatterns and addSlotNamePattern, with SlotDefinitionReader",
+    "SlotNamePatternChoices": "epic #3975: #3994: ProviderDefinitionMappingRepository.findSlotNamePatterns with SlotDefinitionReader.findNames",
+    "findSlotWithMatchStatuses": "epic #3975: #3994: SlotStatusRepository.findSlots with SlotPlayReader.findOfSlot",
+    "findMatchStatuses": "epic #3975: #3994: SlotPlayReader.findOfSlot",
+    "SlotStatusState": "epic #3975: #3994: SeasonSlotState with SlotPlay",
+    "PlayInSeatPickVoids": "epic #3975: #3994: SeatPickVoidWriter",
+    "resolveSlotFinishFindingsIn": "epic #3975: #3994: ProviderSyncFindingRepository.resolveOpenOfSlotFinish"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1386,5 +1393,12 @@
   "findLeagueContest": 0,
   "findContestsOfSeasons": 0,
   "findCountableContestsOfSeasons": 0,
-  "findFinishes": 0
+  "findFinishes": 0,
+  "SlotNamePatternRepository": 0,
+  "SlotNamePatternChoices": 0,
+  "findSlotWithMatchStatuses": 0,
+  "findMatchStatuses": 0,
+  "SlotStatusState": 0,
+  "PlayInSeatPickVoids": 0,
+  "resolveSlotFinishFindingsIn": 0
 }

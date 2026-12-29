@@ -17,7 +17,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState } from '@poolmaster/shared/db';
+import type { FinalSlotPlay, SeasonCompetitionStatusRepository, SeasonCompetitionStatusState, SeasonPhaseStatusState, SlotPlayReader } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -35,8 +35,16 @@ import {
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { refreshStatusesAtClose, type StatusMoves } from '../../core/unit-of-work';
 
+/** What was played in a competition's FINAL slots, by the slot's id. */
+type Finals = ReadonlyMap<string, FinalSlotPlay>;
+
+/** The finals of a competition not completed: none are read. */
+const NO_FINALS: Finals = new Map();
+
 export interface SeasonCompetitionStatusServiceDeps {
   statuses: SeasonCompetitionStatusRepository;
+  /** What was played in a completed competition's FINAL slots: its champion. */
+  slotPlays: Pick<SlotPlayReader, 'findFinals'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlot'>;
   logger?: FastifyBaseLogger;
 }
@@ -100,9 +108,11 @@ export class SeasonCompetitionStatusService {
     const state = await this.deps.statuses.findCompetition(seasonCompetitionId);
     if (state === null) return null;
     const status = seasonCompetitionStatusOf(state.realSlotStatuses);
-    const champion = status === SeasonCompetitionStatus.COMPLETED ? seasonChampionOf(state.finalSlots) : { kind: 'NONE' as const };
+    // Only a completed competition has a champion, so only its finals' results are read.
+    const finals = status === SeasonCompetitionStatus.COMPLETED ? await this.deps.slotPlays.findFinals(state.finalSlotIds) : NO_FINALS;
+    const champion = status === SeasonCompetitionStatus.COMPLETED ? seasonChampionOf(state.finalSlotIds.map((seasonSlotId) => ({ seasonSlotId, matches: finals.get(seasonSlotId)?.matches ?? [] }))) : { kind: 'NONE' as const };
     const championParticipantId = champion.kind === 'CHAMPION' ? champion.participantId : null;
-    if (champion.kind === 'UNDETERMINED') await this.raiseUndetermined(state, champion.seasonSlotIds);
+    if (champion.kind === 'UNDETERMINED') await this.raiseUndetermined(state, finals, champion.seasonSlotIds);
     else await this.resolveUndetermined(state);
     if (status === state.status && championParticipantId === state.championParticipantId) return null;
 
@@ -121,7 +131,7 @@ export class SeasonCompetitionStatusService {
     );
     // A champion the feed corrected after the competition was decided is told to a root admin.
     if (champion.kind === 'CHAMPION' && state.championParticipantId !== null && state.championParticipantId !== championParticipantId) {
-      await this.deps.findings.raise([this.findingOf(ProviderSyncFindingKind.CHAMPION_CHANGED, ProviderSyncFindingSeverity.INFO, state, champion.seasonSlotId)]);
+      await this.deps.findings.raise([this.findingOf(ProviderSyncFindingKind.CHAMPION_CHANGED, ProviderSyncFindingSeverity.INFO, state, finals, champion.seasonSlotId)]);
     }
     return status !== state.status ? state.seasonPhaseId : null;
   }
@@ -144,27 +154,27 @@ export class SeasonCompetitionStatusService {
    * Runs on every refresh of an undetermined competition. That is safe: the raise upserts the open
    * finding of each FINAL slot (it only bumps lastSeenAt and seenCount), so a root admin is told once.
    */
-  private async raiseUndetermined(state: SeasonCompetitionStatusState, seasonSlotIds: readonly string[]): Promise<void> {
+  private async raiseUndetermined(state: SeasonCompetitionStatusState, finals: Finals, seasonSlotIds: readonly string[]): Promise<void> {
     this.deps.logger?.warn(
       { action: 'events.seasonCompetition.championUndetermined', data: { seasonCompetitionId: state.seasonCompetitionId, seasonSlotIds } },
       'A completed Season competition\'s FINAL names no single winner; no champion is written',
     );
-    await this.deps.findings.raise(seasonSlotIds.map((seasonSlotId) => this.findingOf(ProviderSyncFindingKind.CHAMPION_UNDETERMINED, ProviderSyncFindingSeverity.WARNING, state, seasonSlotId)));
+    await this.deps.findings.raise(seasonSlotIds.map((seasonSlotId) => this.findingOf(ProviderSyncFindingKind.CHAMPION_UNDETERMINED, ProviderSyncFindingSeverity.WARNING, state, finals, seasonSlotId)));
   }
 
   /** A competition whose champion is now decided, or that is not complete, leaves no FINAL of it undetermined. */
   private async resolveUndetermined(state: SeasonCompetitionStatusState): Promise<void> {
-    for (const slot of state.finalSlots) {
-      await this.deps.findings.resolveOfSeasonSlot({ kind: ProviderSyncFindingKind.CHAMPION_UNDETERMINED, seasonSlotId: slot.seasonSlotId });
+    for (const seasonSlotId of state.finalSlotIds) {
+      await this.deps.findings.resolveOfSeasonSlot({ kind: ProviderSyncFindingKind.CHAMPION_UNDETERMINED, seasonSlotId });
     }
   }
 
-  private findingOf(kind: ProviderSyncFindingKind, severity: ProviderSyncFindingSeverity, state: SeasonCompetitionStatusState, seasonSlotId: string): ProviderSyncFindingRaise {
+  private findingOf(kind: ProviderSyncFindingKind, severity: ProviderSyncFindingSeverity, state: SeasonCompetitionStatusState, finals: Finals, seasonSlotId: string): ProviderSyncFindingRaise {
     return {
       kind,
       severity,
       sportLeagueId: state.sportLeagueId,
-      sportEventId: state.finalSlots.find((slot) => slot.seasonSlotId === seasonSlotId)?.sportEventId ?? null,
+      sportEventId: finals.get(seasonSlotId)?.sportEventId ?? null,
       providerId: null,
       providerValue: null,
       providerValueName: null,

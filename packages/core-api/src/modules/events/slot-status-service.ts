@@ -13,7 +13,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { EventSlotState, SlotStatusRepository, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
+import type { EventSlotPlay, EventSlotState, SlotPlayReader, SlotStatusRepository, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
 import {
   declaredStatusMove,
   SEASON_SLOT_STATUS_MOVES,
@@ -31,7 +31,9 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
 
 export interface SlotStatusServiceDeps {
-  slots: SlotStatusRepository;
+  slots: Pick<SlotStatusRepository, 'findStates' | 'moveStatus' | 'findUnplayedCandidate' | 'cancelUnplayed'>;
+  /** What the events have played in their slots (#3994), which each slot's status is worked out from. */
+  slotPlays: Pick<SlotPlayReader, 'findOfEvents'>;
   sportEvents: Pick<SportEventRepository, 'findPlays'>;
   eventLifecycle: Pick<EventLifecycleService, 'applySportEventStatusTransition'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -85,7 +87,7 @@ export class SlotStatusService {
 
   /**
    * Recomputes each Season slot of the events from its Matches, and writes each one that moved: one
-   * read of the events and one of all their slots, however many events. A COMPLETED slot whose
+   * read of the events, one of the play in all their slots and one of the slots, however many events. A COMPLETED slot whose
    * Matches no longer complete it stays COMPLETED and raises its own SLOT_CHANGED_AFTER_COMPLETED
    * finding, one per slot (#2347), with its event, all in one write. An event whose automatic
    * lifecycle is off holds its slots too: a root admin moves them by hand, and no
@@ -110,7 +112,7 @@ export class SlotStatusService {
     // The events whose own status follows their slots: the system's, and those a root admin moved.
     const followed = events.filter((event) => event.autoLifecycleEnabled || adminEventIds.has(event.id));
     const unread = followed.filter((event) => !adminEventIds.has(event.id)).map((event) => event.id);
-    const computed = unread.length === 0 ? [] : await this.deps.slots.findBySportEvents(unread);
+    const computed = unread.length === 0 ? [] : await this.playedSlots(unread);
     const slots: EventSlotState[] = [
       ...setByAdmin.filter((set) => followed.some((event) => event.id === set.sportEventId)).flatMap((set) => set.slots),
       ...computed,
@@ -190,6 +192,16 @@ export class SlotStatusService {
         return { changedCount: moved };
       },
     };
+  }
+
+  /** Every slot of the events as it stands, with what its event has played in it. */
+  private async playedSlots(sportEventIds: readonly string[]): Promise<Array<EventSlotState & EventSlotPlay>> {
+    const plays = await this.deps.slotPlays.findOfEvents(sportEventIds);
+    const states = new Map((await this.deps.slots.findStates(plays.map((play) => play.seasonSlotId))).map((state) => [state.seasonSlotId, state]));
+    return plays.flatMap((play) => {
+      const state = states.get(play.seasonSlotId);
+      return state === undefined ? [] : [{ ...state, ...play }];
+    });
   }
 
   /**

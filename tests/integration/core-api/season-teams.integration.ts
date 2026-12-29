@@ -218,7 +218,7 @@ const EVERY_TEAM_PLAYING: ReadonlySet<string> = new Set(Array.from({ length: 40 
 
 describe('the Season\'s team write', () => {
   const write = (sportLeagueId: string, sportLeagueSeasonId: string, teams: Array<{ participantId: string; participant: ProviderParticipant }>) =>
-    asJobUnit(() => writeSeasonTeams(integrationAdapters().bracketSeats, { sportLeagueId, sportLeagueSeasonId, providerCode: ProviderCode.BALLDONTLIE, teams, playing: EVERY_TEAM_PLAYING }));
+    asJobUnit(() => writeSeasonTeams(integrationAdapters(), { sportLeagueId, sportLeagueSeasonId, providerCode: ProviderCode.BALLDONTLIE, teams, playing: EVERY_TEAM_PLAYING }));
 
   it('writes each team\'s conference and its division within that conference, reading the NFC\'s EAST apart from the AFC\'s', async () => {
     const { sportLeagueId, seasonId, afc, nfc, participantIds: [first, second] } = await conferenceLeague(2);
@@ -238,7 +238,7 @@ describe('the Season\'s team write', () => {
   it('writes no row, and raises nothing, for a listed team no game of the Season names, whatever conference the feed gives it', async () => {
     const { sportLeagueId, seasonId, afc, participantIds: [first, second, third] } = await conferenceLeague(3);
 
-    const written = await asJobUnit(() => writeSeasonTeams(integrationAdapters().bracketSeats, {
+    const written = await asJobUnit(() => writeSeasonTeams(integrationAdapters(), {
       sportLeagueId,
       sportLeagueSeasonId: seasonId,
       providerCode: ProviderCode.BALLDONTLIE,

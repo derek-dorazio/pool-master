@@ -189,6 +189,14 @@ export interface ProviderSyncFindingRepository {
    */
   resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
+   * A settle's own resolve (#3301): the OPEN SLOT_NOT_SETTLED and SLOT_NOT_PLAYED (#2644) findings of
+   * the real slots it moved to COMPLETED or CANCELLED, in the unit of work that moved them, so a
+   * settled slot never shows one and a settle that rolls back leaves it open. One statement for both
+   * kinds. Called by: the one write of a slot's status (`SlotStatusRepository`).
+   * Don't use for: any other finding of a slot (`resolveOpenOfSeasonSlots`).
+   */
+  resolveOpenOfSlotFinish(seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number>;
+  /**
    * The findings naming the Season slot last seen before `lastSeenBefore` (18.B): a Re-settle closes
    * what was raised before it began, and one raised again while it ran stays open.
    * Due: a Re-settle's own start: an open finding not seen since it was asked for is resolved.

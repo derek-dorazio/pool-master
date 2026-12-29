@@ -149,6 +149,7 @@ import { eventSyncedByProvider, eventSyncedByProviders, REAL_EVENT, syncMayWrite
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
 
@@ -213,7 +214,7 @@ function toEventSyncedLeague(row: EventSyncedLeagueRow): EventSyncedLeague[] {
 }
 
 export class PrismaSportRepository implements SportRepository {
-  constructor(private readonly prisma: Db) {}
+  constructor(private readonly prisma: ClientFor<'sportCatalog'>) {}
 
   async findById(id: string): Promise<SportConfig | null> {
     const row = await this.prisma.sport.findUnique({ where: { id } });

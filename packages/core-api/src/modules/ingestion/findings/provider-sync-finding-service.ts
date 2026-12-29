@@ -8,7 +8,7 @@ import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-w
 import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, ProviderDefinitionMappingRepository, SlotDefinitionReader } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
@@ -94,7 +94,9 @@ export interface ProviderSyncFindingServiceDeps {
   /** Mapping a participant from a finding goes through the participants' own bind. */
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
   /** "Link to existing" reads and adds a league's NAME_PATTERN mappings (#2011). */
-  slotNamePatterns: SlotNamePatternRepository;
+  /** A league's slot definitions, asked of the sport catalog, and the names a Provider's tournaments are placed on them by (#2011). */
+  slotDefinitions: SlotDefinitionReader;
+  slotNamePatterns: Pick<ProviderDefinitionMappingRepository, 'findSlotNamePatterns' | 'addSlotNamePattern'>;
   /** Builds a Re-run's rating job (#2028), which its route starts (#3152). */
   jobs: JobRequests;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
@@ -904,7 +906,7 @@ export class ProviderSyncFindingService {
       throw new ProviderSyncFindingError(`Slot ${input.slotDefinitionId} is not one ${finding.sportLeague.name} matches tournaments to by name.`, 'SLOT_DEFINITION_NOT_FOUND', 404);
     }
     const pattern = this.mappingSourceOf(finding).externalId;
-    const added = await this.deps.slotNamePatterns.addPattern({
+    const added = await this.deps.slotNamePatterns.addSlotNamePattern({
       sportLeagueId: finding.sportLeague.id,
       sportLeagueProviderMappingId: choices.sportLeagueProviderMappingId,
       slotDefinitionId: input.slotDefinitionId,
@@ -927,8 +929,16 @@ export class ProviderSyncFindingService {
   }
 
   /** The league's NAME_PATTERN definitions through its mapping to the finding's Provider; null without one. */
-  private async patternChoicesOf(finding: ProviderSyncFinding): Promise<SlotNamePatternChoices | null> {
-    return finding.provider === null ? null : this.deps.slotNamePatterns.findChoices(finding.sportLeague.id, finding.provider.id);
+  private async patternChoicesOf(finding: ProviderSyncFinding): Promise<{ sportLeagueProviderMappingId: string; slots: SlotNamePatternChoice[] } | null> {
+    if (finding.provider === null) return null;
+    const sportLeagueProviderMappingId = await this.deps.slotDefinitions.findEventsMappingAt(finding.sportLeague.id, finding.provider.id);
+    if (sportLeagueProviderMappingId === null) return null;
+    const patternsOf = new Map<string, string[]>();
+    for (const { slotDefinitionId, pattern } of await this.deps.slotNamePatterns.findSlotNamePatterns(sportLeagueProviderMappingId)) {
+      patternsOf.set(slotDefinitionId, [...(patternsOf.get(slotDefinitionId) ?? []), pattern]);
+    }
+    const definitions = await this.deps.slotDefinitions.findNames([...patternsOf.keys()]);
+    return { sportLeagueProviderMappingId, slots: definitions.map((definition) => ({ ...definition, patterns: patternsOf.get(definition.slotDefinitionId) ?? [] })) };
   }
 
   /**

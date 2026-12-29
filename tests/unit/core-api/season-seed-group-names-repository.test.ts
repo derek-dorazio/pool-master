@@ -1,4 +1,4 @@
-import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
+import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { asAppClient } from '../../support/prisma-double';
 import { inUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 
@@ -20,7 +20,7 @@ describe('PrismaBracketSeatRepository.setSeasonSeedGroupNames', () => {
   it('clears every blanked name in one delete and upserts each named group on its Season key, in the caller\'s unit of work', async () => {
     const { prisma, deleteMany, upsert } = fakePrisma();
 
-    await inUnitOfWorkOver(prisma, () => new PrismaBracketSeatRepository(prisma).setSeasonSeedGroupNames(TARGET, [
+    await inUnitOfWorkOver(prisma, () => buildOwners(prisma).sportCatalog.bracketSeats.setSeasonSeedGroupNames(TARGET, [
       { seedGroupId: 'region-1', name: 'South' },
       { seedGroupId: 'region-2', name: null },
       { seedGroupId: 'region-3', name: null },
@@ -37,7 +37,7 @@ describe('PrismaBracketSeatRepository.setSeasonSeedGroupNames', () => {
   it('sends no delete when no name is cleared', async () => {
     const { prisma, deleteMany, upsert } = fakePrisma();
 
-    await inUnitOfWorkOver(prisma, () => new PrismaBracketSeatRepository(prisma).setSeasonSeedGroupNames(TARGET, [{ seedGroupId: 'region-1', name: 'East' }]));
+    await inUnitOfWorkOver(prisma, () => buildOwners(prisma).sportCatalog.bracketSeats.setSeasonSeedGroupNames(TARGET, [{ seedGroupId: 'region-1', name: 'East' }]));
 
     expect([deleteMany.mock.calls.length, upsert.mock.calls.length]).toEqual([0, 1]);
   });
@@ -45,7 +45,7 @@ describe('PrismaBracketSeatRepository.setSeasonSeedGroupNames', () => {
   it('writes nothing for no names', async () => {
     const { prisma, deleteMany, upsert } = fakePrisma();
 
-    await inUnitOfWorkOver(prisma, () => new PrismaBracketSeatRepository(prisma).setSeasonSeedGroupNames(TARGET, []));
+    await inUnitOfWorkOver(prisma, () => buildOwners(prisma).sportCatalog.bracketSeats.setSeasonSeedGroupNames(TARGET, []));
 
     expect([deleteMany.mock.calls.length, upsert.mock.calls.length]).toEqual([0, 0]);
   });

@@ -45,6 +45,9 @@ import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../modu
 import { ClosedChampionshipReader, type ClosedChampionshipReaderDeps } from '../modules/championship/closed-championship-reader';
 import { OpenChampionshipReader, type OpenChampionshipReaderDeps } from '../modules/championship/open-championship-reader';
 import { FrozenPlaces } from '../modules/championship/frozen-places';
+import { EventBracketSeatsReader } from '../modules/events/event-bracket-seats-reader';
+import { SeasonSlotSeatsReader } from '../modules/events/season-slot-seats-reader';
+import { ClutchCardOfferingReader } from '../modules/sport-catalog/clutch-card-offering-reader';
 import { SettleSeasons } from '../modules/championship/settle-seasons';
 import { TrophyContests } from '../modules/championship/trophy-contests';
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
@@ -104,7 +107,7 @@ export function buildPredictionService(adapters: ModulePorts, owners: Owners, de
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
     predictions: adapters.contestEntryRoundMatchPredictions,
-    seats: adapters.bracketSeats,
+    seats: adapters.eventBracketSeats,
     polls: owners.events.weekPolls,
   });
 }
@@ -245,10 +248,11 @@ export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServi
   });
 }
 
-export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
+export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
+    slotPlays: adapters.slotPlays,
     resettles: adapters.contestResettles,
     years: adapters.championshipYears,
     queued: adapters.backgroundJobs,
@@ -256,17 +260,20 @@ export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotR
   });
 }
 
-export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents'>): SlotStatusService {
+export function buildSlotStatusService(adapters: ModulePorts, deps: Omit<SlotStatusServiceDeps, 'slots' | 'slotPlays' | 'sportEvents'>): SlotStatusService {
   return new SlotStatusService({
     ...deps,
+    slotPlays: adapters.slotPlays,
     slots: adapters.slotStatuses,
     sportEvents: adapters.sportEvents,
   });
 }
 
-export function buildAdminSlotStatusService(adapters: ModulePorts, deps: Omit<AdminSlotStatusServiceDeps, 'years' | 'slots' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
+export function buildAdminSlotStatusService(adapters: ModulePorts, deps: Omit<AdminSlotStatusServiceDeps, 'years' | 'slots' | 'slotPlays' | 'slotPlayWriter' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
   return new AdminSlotStatusService({
     ...deps,
+    slotPlays: adapters.slotPlays,
+    slotPlayWriter: adapters.slotPlayWriter,
     years: adapters.championshipYears,
     scopeLocks: adapters.scopeLocks,
     slots: adapters.slotStatuses,
@@ -275,19 +282,21 @@ export function buildAdminSlotStatusService(adapters: ModulePorts, deps: Omit<Ad
   });
 }
 
-export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Omit<SeasonCompetitionStatusServiceDeps, 'statuses'>): SeasonCompetitionStatusService {
+export function buildSeasonCompetitionStatusService(adapters: ModulePorts, deps: Omit<SeasonCompetitionStatusServiceDeps, 'statuses' | 'slotPlays'>): SeasonCompetitionStatusService {
   return new SeasonCompetitionStatusService({
     ...deps,
     statuses: adapters.seasonCompetitionStatuses,
+    slotPlays: adapters.slotPlays,
   });
 }
 
-export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotDefinitions' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
     queuedJobs: adapters.backgroundJobs,
-    slotNamePatterns: adapters.slotNamePatterns,
+    slotDefinitions: adapters.slotDefinitions,
+    slotNamePatterns: adapters.providerDefinitionMappings,
   });
 }
 
@@ -466,6 +475,28 @@ function buildTrophyContests(owners: Owners): TrophyContests {
   return new TrophyContests({ contests: owners.contests.finalContests, seasons: owners.sportCatalog.championshipSeasons, events: owners.events.championshipEvents, finishes: owners.championship.contestFinishes });
 }
 
+/** Which leagues offer a Clutch Card and who plays one now (#3994): joined from the sport catalog's, the providers' and the contests' owners. */
+function buildClutchCardOfferings(owners: Owners): ClutchCardOfferingReader {
+  return new ClutchCardOfferingReader({ leagues: owners.sportCatalog.clutchCardLeagues, providers: owners.ingestion.providerSettings, contests: owners.contests.playerPickContests, seasons: owners.sportCatalog.championshipSeasons });
+}
+
+/** What an event's bracket is built from (#3994): joined from the events' and the sport catalog's owners. */
+function buildEventBracketSeats(owners: Owners): EventBracketSeatsReader {
+  return new EventBracketSeatsReader({ slotPlays: owners.events.slotPlays, bracketSeats: owners.sportCatalog.bracketSeats });
+}
+
+/** A Season slot's seats as a root admin sets them (#3994): joined from the sport catalog's, the events', the participants' and the providers' owners. */
+function buildSeasonSlotSeats(owners: Owners): SeasonSlotSeatsReader {
+  return new SeasonSlotSeatsReader({
+    bracketSeats: owners.sportCatalog.bracketSeats,
+    slotPlays: owners.events.slotPlays,
+    participants: owners.participants.participants,
+    participantMappings: owners.participants.participantProviderMappings,
+    providerSettings: owners.ingestion.providerSettings,
+    definitionMappings: owners.ingestion.providerDefinitionMappings,
+  });
+}
+
 /**
  * What a module factory that reads its ports by name is handed (`createContestService(ports, ...)`):
  * the ports with no owner builder yet, and beside them the named readers and writers of the data
@@ -493,6 +524,9 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     eventPageReader: buildEventPageReader(adapters, owners),
     cupContests: buildCupContests(owners),
     trophyContests: buildTrophyContests(owners),
+    clutchCardOfferings: buildClutchCardOfferings(owners),
+    eventBracketSeats: buildEventBracketSeats(owners),
+    seasonSlotSeats: buildSeasonSlotSeats(owners),
     settleSeasons: new SettleSeasons({ seasons: owners.sportCatalog.championshipSeasons, providers: owners.ingestion.providerSettings }),
     frozenPlaces: new FrozenPlaces({ seasons: owners.sportCatalog.championshipSeasons, events: owners.events.championshipEvents }),
   };

@@ -181,7 +181,7 @@ describe('data-access scan', () => {
   });
 
   describe('queries that reach another owner\'s tables', () => {
-    const owners = readModelOwners(`type ModelOwners = EveryModelOnce<{ Game: 'events'; Side: 'events'; Team: 'sportCatalog'; Contest: 'contests'; }>;`);
+    const owners = readModelOwners(`interface ModelOwners { Game: 'events'; Side: 'events'; Team: 'sportCatalog'; Contest: 'contests'; }`);
     const relations = readRelations(`model Game {\n  id String @id\n  sides Side[]\n  contests Contest[]\n  kickoff DateTime\n}\n\nmodel Side {\n  id String @id\n  team Team @relation(fields: [teamId], references: [id])\n  teamId String\n}\n\nmodel Team {\n  id String @id\n}\n\nmodel Contest {\n  id String @id\n}\n`);
     const source = ts.createSourceFile('/repo/adapter.ts', `const SIDES = { include: { team: true } } as const;
       db.game.findMany({ where: { contests: { some: {} } }, include: { sides: SIDES, _count: { select: { contests: true } } } });
@@ -218,10 +218,10 @@ describe('data-access scan', () => {
 
   it('says first that the owner table could not be read when the table\'s type is renamed, and says nothing when every model has an owner', () => {
     const relations = readRelations('model Game {\n  id String @id\n}\n\nmodel Team {\n  id String @id\n}\n');
-    const renamed = readModelOwners(`type OwnersOfModels = EveryModelOnce<{ Game: 'events'; Team: 'sportCatalog'; }>;`);
+    const renamed = readModelOwners(`interface OwnersOfModels { Game: 'events'; Team: 'sportCatalog'; }`);
     assert.deepEqual(modelsWithNoOwner(renamed, relations), ['Game', 'Team']);
     assert.match(foreignJoinsReport([], modelsWithNoOwner(renamed, relations)), /tables\n\n.*\n\n### The owner table could not be read in full: 2 model\(s\)[\s\S]*Game, Team/);
-    const read = readModelOwners(`type ModelOwners = EveryModelOnce<{ Game: 'events'; Team: 'sportCatalog'; }>;`);
+    const read = readModelOwners(`interface ModelOwners { Game: 'events'; Team: 'sportCatalog'; }`);
     assert.deepEqual(modelsWithNoOwner(read, relations), []);
     assert.doesNotMatch(foreignJoinsReport([], []), /could not be read in full/);
   });

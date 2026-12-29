@@ -31,7 +31,7 @@ export const NO_SETTLE_JOBS: EventSettlementDeps = {
     findSlots: async () => {
       throw new Error('This test runs no settle job, but a settle job read the slot\'s status: pass the slots it watches');
     },
-    findSeasonSlot: async () => {
+    findStatus: async () => {
       throw new Error('This test runs no settle job, but a settle job read the slot\'s status: pass the slots it watches');
     },
   },

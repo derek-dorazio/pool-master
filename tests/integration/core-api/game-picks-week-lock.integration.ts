@@ -5,7 +5,6 @@
  * second request reaches its write, having loaded the week, before the first may write, and then
  * waits until the first has committed, so the interleaving is the same on every run.
  */
-import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
@@ -79,7 +78,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
   // A member's pick requests (#3414).
   return calledVia(new PredictionService({ eventResults: integrationEventResults(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     now: () => new Date(),
-    seats: new PrismaBracketSeatRepository(getAppPrisma()),
+    seats: integrationAdapters().eventBracketSeats,
     polls: integrationOwners(getAppPrisma()).events.weekPolls,
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),

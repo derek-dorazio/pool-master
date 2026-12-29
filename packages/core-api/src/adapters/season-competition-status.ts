@@ -10,6 +10,7 @@ import type { Prisma } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SeasonCompetitionMove } from '@poolmaster/shared/db';
 import type { SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /**
@@ -20,7 +21,7 @@ import type { RepositoryClient, RepositoryTransactionClient } from '../core/repo
  * - moves: a declared move, from one of its `from` statuses into its `to`
  * - keeps: the status stays, and only the champion changes, while the status is still the one kept
  */
-export async function moveSeasonCompetitionStatus(tx: RepositoryTransactionClient, seasonCompetitionId: string, { status, champion }: SeasonCompetitionMove): Promise<boolean> {
+export async function moveSeasonCompetitionStatus(tx: ClientFor<'sportCatalog'>, seasonCompetitionId: string, { status, champion }: SeasonCompetitionMove): Promise<boolean> {
   const moved = await tx.sportLeagueSeasonCompetition.updateMany({
     where: { id: seasonCompetitionId, status: { in: 'keeps' in status ? [status.keeps] : [...status.from] }, championParticipantId: champion.from },
     data: { ...('to' in status && { status: status.to }), championParticipantId: champion.to },
@@ -29,7 +30,7 @@ export async function moveSeasonCompetitionStatus(tx: RepositoryTransactionClien
 }
 
 /** Moves the phases still in a status the move starts from; answers the ids this call moved. */
-export async function moveSeasonPhaseStatus(tx: RepositoryTransactionClient, seasonPhaseIds: readonly string[], move: SeasonCompetitionStatusMove): Promise<string[]> {
+export async function moveSeasonPhaseStatus(tx: ClientFor<'sportCatalog'>, seasonPhaseIds: readonly string[], move: SeasonCompetitionStatusMove): Promise<string[]> {
   if (seasonPhaseIds.length === 0) return [];
   const rows = await tx.sportLeagueSeasonPhase.updateManyAndReturn({
     where: { id: { in: [...seasonPhaseIds] }, status: { in: [...move.from] } },

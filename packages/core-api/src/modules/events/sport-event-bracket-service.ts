@@ -18,10 +18,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import type { EventBracketSeatsReads } from './event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   MatchSideWrite,
@@ -266,7 +266,7 @@ export interface SportEventBracketServiceDeps {
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
-  seats: Pick<BracketSeatRepository, 'findSeatsForEvent'>;
+  seats: Pick<EventBracketSeatsReads, 'findSeatsForEvent'>;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   /** A game's new time can move its contests' entry reminders (#1170). */

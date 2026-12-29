@@ -29,6 +29,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
 import { LeagueStatus,
   ContestEntryStatus,
@@ -83,13 +84,11 @@ import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type 
 import type {
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionChange,
-  BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryRoundMatchPredictionSidedWrite,
   ContestEntryRoundMatchPredictionWrite,
   ContestEntryRepository,
   ContestRepository,
-  EventBracketSeats,
   ContestEntrySeasonPrediction,
   LockedPredictionWeek,
   SportLeagueParticipantRepository,
@@ -148,7 +147,7 @@ export interface PredictionServiceDeps {
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   predictions: ContestEntryRoundMatchPredictionRepository;
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
-  seats: Pick<BracketSeatRepository, 'findForEvent'>;
+  seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   /** Sends the entry's owners a receipt of a submitted week (#867); none sends nothing. */
