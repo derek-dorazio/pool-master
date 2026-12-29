@@ -5,7 +5,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { BoxScoreGameView, EventSyncedLeague, LiveEventView, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { BoxScoreGameView, EventSyncedLeague, LiveEventView, ProviderLeaguePace, SeasonSpanView, SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { SyncDueWorkReads } from '../../../packages/core-api/src/modules/ingestion/sync-due-work-reader';
 import { BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, StartPrecision, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, type FieldWindowSlot, type SportLeagueSyncProviders, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
@@ -94,7 +95,7 @@ function tickOf(options: {
   let now = NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-  const dueWork: SyncDueWorkReader = {
+  const dueWork: SyncDueWorkReads = {
     findSeasonSpans: jest.fn(async ({ leagues }) => options.seasons
       ?? leagues.map((tickLeague) => ({ sportLeagueId: tickLeague.sportLeagueId, startsAt: at(-minutes(60 * 24 * 30)), endsAt: at(minutes(60 * 24 * 30)) }))),
     findNextSlots: jest.fn(async () => options.slots ?? []),

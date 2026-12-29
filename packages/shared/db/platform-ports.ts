@@ -3,6 +3,7 @@
  * runtime-tunable platform settings.
  */
 
+import type { SportLeaguePageRun } from './sport-catalog-ports';
 import type {
   BackgroundJobRequest,
   PlatformRuntimeConfig,
@@ -67,6 +68,25 @@ export interface ProviderSyncRunRepository {
   failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]>;
   /** One run with its detailed diagnostics, or null when there is no such run. */
   findById(id: string): Promise<ProviderSyncRunWithDetails | null>;
+  /**
+   * When a completed scores sync of each of these events last changed something (#2094), by the
+   * event's id; an event none has changed is not in the answer. One read; none for no events.
+   * Called by: `SyncDueWorkReader`, for how often a live event's scores are asked for.
+   * Don't use for: the runs themselves (`findManyByIds`).
+   */
+  findScoresLastChanged(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, Date>>;
+  /**
+   * The league's latest run of each kind it has run, whichever event or Season it was for (#1865).
+   * Two reads. Called by: `SportLeaguePageReader`, for the Syncs card.
+   * Don't use for: an event's own runs (`findLatestOfEvents`).
+   */
+  findLatestOfLeague(sportLeagueId: string): Promise<SportLeaguePageRun[]>;
+  /**
+   * Each of these events' latest run of each kind, by the event's id; an event with none is absent.
+   * Two reads however many events. Called by: `SportLeaguePageReader`, for the Events grid and an Event page.
+   * Don't use for: the league's runs (`findLatestOfLeague`).
+   */
+  findLatestOfEvents(sportEventIds: readonly string[]): Promise<Map<string, SportLeaguePageRun[]>>;
   /**
    * The runs with these ids that exist, in one read, without the detailed diagnostics.
    * Don't use for: the runs of known background jobs (`findByBackgroundJobIds`), or one run with

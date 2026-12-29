@@ -83,7 +83,6 @@ import { ROUTE_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
-import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { activityModule } from '../../../packages/core-api/src/modules/activity/routes';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
@@ -374,7 +373,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     jobs: backgroundJobs.queue,
     providerRemap: new ProviderRemapService({
       now: () => new Date(),
-      remap: new PrismaProviderRemapRepository(getAppPrisma()),
+      remap: integrationAdapters().providerRemap,
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       schedule: integrationSeasonSchedule(getAppPrisma(), registry),
       findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),

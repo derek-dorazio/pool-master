@@ -64,6 +64,16 @@ export interface RosterWrite {
   jobs: readonly BackgroundJobRequest[];
 }
 
+/** A player's row on a Season's roster, its team, position and rated slot by id (`SportLeagueRosterRepository.findRowsOfSeason`). */
+export interface SeasonRosterRow {
+  participantId: string;
+  seasonTeamId: string;
+  positionId: string;
+  lastSeenAt: Date;
+  rating: number | null;
+  ratingAsOfSeasonSlotId: string | null;
+}
+
 export interface SportLeagueRosterRepository {
   /** The league's teams and players these feed ids name, and the Season's rows of those players, in a fixed few reads. */
   findRosterIds(input: {
@@ -73,6 +83,18 @@ export interface SportLeagueRosterRepository {
     teamExternalIds: readonly string[];
     playerExternalIds: readonly string[];
   }): Promise<RosterIds>;
+  /**
+   * The Season's roster rows, one per player on a team, in no order (#2025). One read.
+   * Called by: `SportLeaguePageReader`, for the Participants page.
+   * Don't use for: the players of an event's teams (`findFieldPlayersOfSeasonTeams`).
+   */
+  findRowsOfSeason(sportLeagueSeasonId: string): Promise<SeasonRosterRow[]>;
+  /**
+   * The position each of these players holds on the Season's rosters, by the player's id; a player on
+   * none is absent. One read. Called by: `SportLeaguePageReader`, for an event's player rows.
+   * Don't use for: a Season's whole rosters (`findRowsOfSeason`).
+   */
+  findPositionIds(sportLeagueSeasonId: string, playerParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Writes one roster's changes in the caller's unit of work. A row whose team is not one of its own Season's is refused. */
   applyRoster(write: RosterWrite): Promise<void>;
   /**

@@ -35,6 +35,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
     findPollRankCounts: () => { throw new Error('The provider settings service reads no poll size'); },
     findPlayerDataOfLeagues: () => { throw new Error('The provider settings service reads no league\'s player data by itself'); },
     findMappedLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
+    findSyncsCardLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
     findPacedLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
     findLeaguesToCall: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },
     findProvidersOfLeagues: () => { throw new Error('The provider settings service reads no sport league\'s mapping'); },

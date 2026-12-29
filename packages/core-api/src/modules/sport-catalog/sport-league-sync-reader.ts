@@ -60,9 +60,18 @@ export class SportLeagueSyncReader {
    * runs (`findEventSynced`); calling the provider (`findFeedSource`).
    */
   async findSyncProviders(ids: readonly string[]): Promise<SportLeagueSyncProviders[]> {
-    const rows = await this.deps.sportLeagues.findSyncRows(ids);
+    return this.withProviders(await this.deps.sportLeagues.findSyncRows(ids));
+  }
+
+  /**
+   * These rows, already read with the mapping each of their syncs reads, with the provider league
+   * and provider each mapping names in place of it, in the same order. One read however many.
+   * Called by: `SportLeagueOverviewReader`.
+   * Don't use for: leagues held by id only (`findSyncProviders`).
+   */
+  async withProviders<Row extends Pick<SportLeagueSyncRows, 'syncs'>>(rows: readonly Row[]): Promise<Array<Omit<Row, 'syncs'> & Pick<SportLeagueSyncProviders, 'syncProviders'>>> {
     const leagues = await this.deps.providers.findMappedLeagues(providerLeagueIdsOf(rows));
-    return rows.map(({ syncs, ...league }) => ({ ...league, syncProviders: syncProvidersOf(syncs, leagues) }));
+    return rows.map(({ syncs, ...row }) => ({ ...row, syncProviders: syncProvidersOf(syncs, leagues) }));
   }
 
   /**

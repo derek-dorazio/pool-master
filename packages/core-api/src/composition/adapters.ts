@@ -11,7 +11,6 @@ import type {
   ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
-  ProviderRemapRepository,
   ScopeLocks,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -21,10 +20,6 @@ import type {
   SportEventRoundRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
-  SportLeagueOverviewReader,
-  SportLeaguePageReader,
-  SyncDueWorkReader,
-  UpcomingStartsReader,
 } from '@poolmaster/shared/db';
 import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
 import { PrismaContestEntryPickWriter } from '../adapters/prisma-contest-entry-pick-writer';
@@ -35,13 +30,8 @@ import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
-import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotTierRepository, PrismaSportEventSlotParticipantValuationRepository } from '../adapters/prisma-sport-catalog-repositories';
-import { PrismaSportLeagueOverviewReader } from '../adapters/prisma-sport-league-overview-reader';
-import { PrismaSportLeaguePageReader } from '../adapters/prisma-sport-league-page-reader';
-import { PrismaSyncDueWorkReader } from '../adapters/prisma-sync-due-work-reader';
-import { PrismaUpcomingStartsReader } from '../adapters/prisma-upcoming-starts-reader';
 import { RowLocks } from '../adapters/row-locks';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -65,8 +55,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
-  const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
-  const sportLeaguePages: SportLeaguePageReader = new PrismaSportLeaguePageReader(prisma);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
   const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(prisma);
   const sportEventRoundMatches: SportEventRoundMatchRepository = new PrismaSportEventRoundMatchRepository(prisma);
@@ -78,9 +66,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
   const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
-  const providerRemap: ProviderRemapRepository = new PrismaProviderRemapRepository(prisma);
-  const syncDueWork: SyncDueWorkReader = new PrismaSyncDueWorkReader(prisma);
-  const upcomingStarts: UpcomingStartsReader = new PrismaUpcomingStartsReader(prisma);
   return {
     contests,
     contestConfigurations,
@@ -90,8 +75,6 @@ export function buildAdapters(fullClient: AppDatabase) {
     contestEntryPickWriter,
     contestEntryRoundMatchPredictions,
     gamePlayerScores,
-    sportLeagueOverviews,
-    sportLeaguePages,
     sportEvents,
     sportEventRounds,
     sportEventRoundMatches,
@@ -102,9 +85,6 @@ export function buildAdapters(fullClient: AppDatabase) {
     sportEventSlotParticipantValuations,
     fieldGames,
     scopeLocks,
-    providerRemap,
-    syncDueWork,
-    upcomingStarts,
   };
 }
 

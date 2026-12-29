@@ -4,7 +4,8 @@
  * admin can do about it. The rules are the domain's (`start-watch.ts`); this only applies them.
  */
 import type { Clock } from '../../core/clock';
-import type { AdminOverrideRepository, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { UpcomingStartsReader } from './upcoming-starts-reader';
+import type { AdminOverrideRepository, UpcomingStartFindingView, UpcomingStartGameView, UpcomingStartSlotView } from '@poolmaster/shared/db';
 import {
   adminLockAdjustRefusal,
   AdminOverrideFact,
@@ -51,7 +52,7 @@ export interface UpcomingStarts {
 }
 
 export interface UpcomingStartsServiceOptions {
-  reader: UpcomingStartsReader;
+  reader: Pick<UpcomingStartsReader, 'findUpcomingStarts'>;
   /** Which Games' kickoffs are a root admin's (#3281): the standing overrides, one read for every listed Game. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
   now: Clock;

@@ -144,6 +144,14 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
     return new Map(slots.map((slot) => [slot.sportLeagueSeasonCompetitionSlotId, { sportEventId: slot.sportEventId, hasPlacedGames: slot.games.length > 0 }] as const));
   }
 
+  async findTestSlotsToStart(now: Date): Promise<string[]> {
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { seasonSlot: { isTestData: true }, sportEvent: { status: { not: SportEventStatus.CANCELLED }, startDate: { gt: now } } },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+    });
+    return slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
+  }
+
   async findCompletedGames(seasonSlotIds: readonly string[]): Promise<CompletedSlotGame[]> {
     if (seasonSlotIds.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({

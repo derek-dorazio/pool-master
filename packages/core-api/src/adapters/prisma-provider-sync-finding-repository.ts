@@ -7,15 +7,19 @@ import { Prisma } from '@prisma/client';
 import type {
   BackgroundJobRepository,
   EventNameReader,
+  OpenStartFinding,
   ProviderSyncFindingAboutOverride,
   ProviderSyncFindingLeagueCount,
   ProviderSyncFindingSubjectCounts,
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,
+  ProviderSyncFindingOpenCount,
   ProviderSyncFindingRepository,
+  SportLeagueFailedSync,
 } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingStatus,
+  START_FINDING_KINDS,
   type ProviderSyncFinding,
   type SetupCheckOpenFindings,
   ProviderSyncFindingKind,
@@ -138,6 +142,37 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
       orderBy: { sportLeagueId: 'asc' },
     });
     return groups.map((group) => ({ sportLeagueId: group.sportLeagueId, count: group._count._all }));
+  }
+
+  async countOpenByLeagueAndSeverity(): Promise<ProviderSyncFindingOpenCount[]> {
+    const groups = await this.prisma.providerSyncFinding.groupBy({
+      by: ['sportLeagueId', 'severity'],
+      where: { status: ProviderSyncFindingStatus.OPEN, NOT: { kind: ProviderSyncFindingKind.SYNC_FAILED, syncRunId: { not: null } } },
+      _count: { _all: true },
+    });
+    return groups.map((group) => ({ sportLeagueId: group.sportLeagueId, severity: group.severity, count: group._count._all }));
+  }
+
+  async findFailedSyncs(): Promise<SportLeagueFailedSync[]> {
+    const rows = await this.prisma.providerSyncFinding.findMany({
+      relationLoadStrategy: 'join',
+      where: { kind: ProviderSyncFindingKind.SYNC_FAILED, status: ProviderSyncFindingStatus.OPEN },
+      select: { sportLeagueId: true, syncKind: true, lastSeenAt: true, syncRun: { select: { id: true, errorMessage: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ sportLeagueId, syncKind, lastSeenAt, syncRun }) => {
+      // The migration's check gives every SYNC_FAILED finding its sync kind.
+      if (syncKind === null) throw new Error(`A SYNC_FAILED finding of sport league ${sportLeagueId} has no sync kind`);
+      return { sportLeagueId, syncKind, lastFailedAt: lastSeenAt, run: syncRun };
+    });
+  }
+
+  async findOpenStartFindings(): Promise<OpenStartFinding[]> {
+    return this.prisma.providerSyncFinding.findMany({
+      where: { status: ProviderSyncFindingStatus.OPEN, kind: { in: [...START_FINDING_KINDS] } },
+      select: { id: true, kind: true, status: true, sportLeagueId: true, sportEventId: true, seasonSlotId: true, providerValue: true },
+      orderBy: { id: 'asc' },
+    });
   }
 
   async openAboutOverrides(severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingAboutOverride[]> {

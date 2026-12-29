@@ -3,7 +3,7 @@
  */
 
 import { Prisma } from '@prisma/client';
-import type { BackgroundJobRepository, FedParticipantMapping, ParticipantAtProvider, ParticipantProviderIdRow, ParticipantWithoutProviderId, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, FedParticipantMapping, ParticipantAtProvider, ParticipantProviderIdRow, ParticipantWithoutProviderId, ShownProviderId, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
 import { ParticipantType, type BackgroundJobRequest, type SportLeagueParticipantProviderMapping, type ProviderCode } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { ClientFor } from '../composition/model-owners';
@@ -28,6 +28,20 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     private readonly prisma: ClientFor<'participants'>,
     private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
   ) {}
+
+  async findShownIdsOfLeague(sportLeagueId: string): Promise<ReadonlyMap<string, ShownProviderId>> {
+    return this.shownIds({ sportLeagueId });
+  }
+
+  async findShownIds(sportLeagueId: string, participantIds: readonly string[]): Promise<ReadonlyMap<string, ShownProviderId>> {
+    return participantIds.length === 0 ? new Map() : this.shownIds({ sportLeagueId, participantId: { in: [...participantIds] } });
+  }
+
+  /** Oldest made first, so the latest made of a participant's ids is the one kept. */
+  private async shownIds(where: Prisma.SportLeagueParticipantProviderMappingWhereInput): Promise<ReadonlyMap<string, ShownProviderId>> {
+    const mappings = await this.prisma.sportLeagueParticipantProviderMapping.findMany({ where, select: { participantId: true, externalId: true, lastSeenAt: true }, orderBy: [{ mappedAt: 'asc' }, { id: 'desc' }] });
+    return new Map(mappings.map(({ participantId, ...shown }) => [participantId, shown]));
+  }
 
   async findWithoutIdAtProviders(sportLeagueId: string, providerIds: readonly string[]): Promise<ParticipantWithoutProviderId[]> {
     const asked = [...new Set(providerIds)];

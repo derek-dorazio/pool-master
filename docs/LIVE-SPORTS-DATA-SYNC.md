@@ -1041,7 +1041,7 @@ latest run per kind for its sync health.
 every provider call. Nothing is remembered between ticks: each sync is paced by its subject's
 latest job (`findLatestRunAt`), so a job a webhook or a root admin queued also counts. A league is
 synced while it is active and its selected mapping names a provider running here. Its reads are a
-fixed few statements however many leagues and events are due (`PrismaSyncDueWorkReader`). A job
+fixed few statements however many leagues and events are due (`SyncDueWorkReader`). A job
 carries only our own ids; the event's id at its provider is read when the job runs. A scores job
 runs only while live scores are on; a field job always runs (#2086).
 

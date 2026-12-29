@@ -234,10 +234,23 @@ export interface ContestConfigTemplateRepository {
   /**
    * Whether the sport league offers a contest picking players: an active template of one, so its box
    * scores are worth syncing (`syncKindsOffered`, #3288). One read.
-   * Called by: `SportLeagueService.selectSyncProviders`.
+   * Called by: `SportLeagueService.selectSyncProviders`; `SportLeaguePageReader`, for the Syncs card's box score sync.
    * Don't use for: which contest types it offers (`findOfferedContestTypes`).
    */
   offersPlayerPicks(sportLeagueId: string): Promise<boolean>;
+  /**
+   * Every sport league that offers a contest picking players, as `offersPlayerPicks` asks it of
+   * one: its box score sync runs (#2026, #3478). One read.
+   * Called by: `SportLeagueOverviewReader`.
+   * Don't use for: one league (`offersPlayerPicks`).
+   */
+  findPlayerPickLeagueIds(): Promise<Set<string>>;
+  /**
+   * Which of these sport leagues offer a contest picking players. One read; none for no leagues.
+   * Called by: `SyncDueWorkReader`.
+   * Don't use for: every league (`findPlayerPickLeagueIds`), or one (`offersPlayerPicks`).
+   */
+  findPlayerPickLeagueIdsOf(sportLeagueIds: readonly string[]): Promise<Set<string>>;
   /*
    * The template reads below are one per question a caller asks (#2984); each lists in the same
    * order, the catalog's (#3140): the platform's sport league order (sport, league place, league

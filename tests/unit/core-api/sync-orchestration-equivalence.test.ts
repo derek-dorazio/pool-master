@@ -57,7 +57,7 @@ function createLedgerStore() {
       if (update.details) details.set(id, update.details);
       return true;
     }),
-    findById: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn(),
+    findById: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), findScoresLastChanged: jest.fn(), findLatestOfLeague: jest.fn(), findLatestOfEvents: jest.fn(), findByBackgroundJobIds: jest.fn(), findSubmittedOfJob: jest.fn(), findInProgressOfJob: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn(),
   };
 
   return {

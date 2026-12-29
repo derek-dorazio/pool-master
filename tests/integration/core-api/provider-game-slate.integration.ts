@@ -27,7 +27,6 @@ import { post, reg } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { dateOnly, timed } from '../../support/timed-starts';
 import { dateSyncedSlot } from '../../support/test-slots';
-import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 import { FED_FACTS } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
@@ -510,7 +509,7 @@ describe('Provider game slate (#1728)', () => {
       await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { isActive: true } });
       const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
       await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: KICKOFF, endsAt: new Date(KICKOFF.getTime() + 4 * HOUR) });
-      const watch = new UpcomingStartsService({ reader: new PrismaUpcomingStartsReader(getAppPrisma()), overrides: integrationAdapters().adminOverrides, now: () => new Date(KICKOFF.getTime() - HOUR) });
+      const watch = new UpcomingStartsService({ reader: integrationAdapters().upcomingStarts, overrides: integrationAdapters().adminOverrides, now: () => new Date(KICKOFF.getTime() - HOUR) });
 
       expect((await enter(entered)).statusCode).toBe(200);
 
