@@ -683,11 +683,20 @@ describe('ContestRepository', () => {
     return { result, sql: statements.map(({ sql }) => sql).filter((sql) => sql.startsWith('SELECT "')) };
   }
 
-  it("lists a league's current contests with each Season slot read once, by id in one statement, however many of the contests cover it (#4146)", async () => {
+  it("lists a league's current contests with each Season slot read once, by id in one statement, however many of the contests cover it, and in play order whatever order its slots were stored in (#4146)", async () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
     const now = new Date('2026-06-01T12:00:00.000Z');
     for (const name of ['First', 'Second', 'Third']) await createContest(league.id, [event.id, later.event.id], name, ContestStatus.OPEN);
+    // The fixture stores covered slots by start: stored again latest first, so the order answered is the read's own.
+    const prisma = getPrisma();
+    const stored = await prisma.contestSeasonSlot.findMany({
+      where: { contest: { leagueId: league.id } },
+      orderBy: { seasonSlot: { startsAt: 'desc' } },
+      select: { id: true, contestId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionSlotId: true },
+    });
+    await prisma.contestSeasonSlot.deleteMany({ where: { id: { in: stored.map(({ id }) => id) } } });
+    await prisma.contestSeasonSlot.createMany({ data: stored });
 
     const { result, statements } = await recordStatements(() => repos().contests.findCurrentByLeague(league.id, now));
 

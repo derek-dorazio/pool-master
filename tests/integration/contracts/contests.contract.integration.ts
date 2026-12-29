@@ -188,7 +188,7 @@ describeRepositoryContract<ContestsWorld>(
         expect(ids(await w.contests.findCurrentByLeague(league, new Date()))).toEqual([draft, open]);
       });
 
-      it('answers each contest with every slot it covers in play order, as the one-contest read orders them, and nothing of a slot a list row does not read', async () => {
+      it('answers each contest with every slot it covers, as the one-contest read answers them, and nothing of a slot a list row does not read', async () => {
         const w = world();
         const league = await w.league();
         const first = await w.event({ startDate: at(48) });
