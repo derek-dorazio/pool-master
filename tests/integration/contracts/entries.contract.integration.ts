@@ -275,18 +275,18 @@ describeRepositoryContract<EntriesWorld>(
     });
 
     describe('ContestEntryRepository.findByContest', () => {
-      it('answers the contest\'s entries oldest first, with their team\'s name, not another contest\'s', async () => {
+      it('answers the contest\'s entries oldest first, with no team name, not another contest\'s', async () => {
         const w = world();
         const league = await w.league();
         const { contest } = await w.contest(league);
         const { contest: other } = await w.contest(league);
-        const squad = await w.squad(league, 'Birdies');
+        const squad = await w.squad(league);
         const first = await enter(w, contest, squad);
         const second = await enter(w, contest, await w.squad(league));
         await enter(w, other, squad);
         const rows = await w.entries.findByContest(contest.id);
         expect(ids(rows)).toEqual([first, second]);
-        expect(rows[0]?.squadName).toBe('Birdies');
+        expect(rows.some((row) => 'squadName' in row)).toBe(false);
       });
     });
 
@@ -364,20 +364,86 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    /** Three entries of two teams, made out of number order: one submitted on each of the contest's slots, and a draft. */
+    async function boardOfThree(w: EntriesWorld) {
+      const league = await w.league();
+      const { contest } = await w.contest(league);
+      const squad = await w.squad(league, 'Birdies');
+      const draft = await enter(w, contest, squad);
+      const onFirst = await enter(w, contest, squad);
+      const onSecond = await enter(w, contest, await w.squad(league, 'Eagles'));
+      const [first, second] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+      await w.submit(onFirst, expectDefined(first));
+      await w.submit(onSecond, expectDefined(second));
+      const { contest: other } = await w.contest(league);
+      await w.submit(await enter(w, other, squad), expectDefined(entrySlotIdsOf(other)[0]));
+      return { contest, first: expectDefined(first), draft, onFirst, onSecond };
+    }
+
     describe('ContestEntryRepository.findByContestWithSquad', () => {
-      it('answers the contest\'s entries by entry number, and only those submitted on a slot when asked', async () => {
+      it('answers the contest\'s entries by entry number, submitted or not, with their team\'s name', async () => {
         const w = world();
-        const league = await w.league();
-        const { contest } = await w.contest(league);
-        const squad = await w.squad(league);
-        const firstOfOne = await enter(w, contest, squad);
-        const secondOfOne = await enter(w, contest, squad);
-        const firstOfTwo = await enter(w, contest, await w.squad(league));
-        const [slot, otherSlot] = entrySlotIdsOf(contest);
-        await w.submit(secondOfOne, expectDefined(slot));
-        await w.submit(firstOfTwo, expectDefined(otherSlot));
-        expect(ids(await w.entries.findByContestWithSquad(contest.id))).toEqual([firstOfOne, firstOfTwo, secondOfOne]);
-        expect(ids(await w.entries.findByContestWithSquad(contest.id, { submittedFor: slot }))).toEqual([secondOfOne]);
+        const { contest, draft, onFirst, onSecond } = await boardOfThree(w);
+        expect((await w.entries.findByContestWithSquad(contest.id)).map((row) => [row.id, row.squadName])).toEqual([[draft, 'Birdies'], [onSecond, 'Eagles'], [onFirst, 'Birdies']]);
+      });
+    });
+
+    describe('ContestEntryRepository.findSubmittedForSlot', () => {
+      it('answers the entries submitted on that slot with their team\'s name, not a draft or one submitted on another slot', async () => {
+        const w = world();
+        const { contest, first, onFirst } = await boardOfThree(w);
+        expect((await w.entries.findSubmittedForSlot(contest.id, first)).map((row) => [row.id, row.squadName])).toEqual([[onFirst, 'Birdies']]);
+      });
+    });
+
+    describe('ContestEntryRepository.findToSettleSlot', () => {
+      it('answers the entries submitted on that slot with no team name, not a draft or one submitted on another slot', async () => {
+        const w = world();
+        const { contest, first, onFirst } = await boardOfThree(w);
+        const rows = await w.entries.findToSettleSlot(contest.id, first);
+        expect(ids(rows)).toEqual([onFirst]);
+        expect(rows.some((row) => 'squadName' in row)).toBe(false);
+      });
+    });
+
+    describe('ContestEntryRepository.findToSettleWeeks', () => {
+      it('answers the entries submitted on any slot by entry number, with no team name, not one that submitted none', async () => {
+        const w = world();
+        const { contest, onFirst, onSecond } = await boardOfThree(w);
+        const rows = await w.entries.findToSettleWeeks(contest.id);
+        expect(ids(rows)).toEqual([onSecond, onFirst]);
+        expect(rows.some((row) => 'squadName' in row)).toBe(false);
+      });
+    });
+
+    describe('ContestEntryRepository.findNamesByContest', () => {
+      it('answers every entry of the contest by entry number with its number, name and team id, and nothing else', async () => {
+        const w = world();
+        const { contest, draft, onFirst, onSecond } = await boardOfThree(w);
+        const rows = await w.entries.findNamesByContest(contest.id);
+        expect(rows.map((row) => [row.id, row.entryNumber])).toEqual([[draft, 1], [onSecond, 1], [onFirst, 2]]);
+        expect(rows.map((row) => Object.keys(row).sort())).toEqual(rows.map(() => ['entryNumber', 'id', 'name', 'squadId']));
+      });
+    });
+
+    describe('ContestEntryRepository.findNamesByContestWithSquad', () => {
+      it('answers every entry of the contest by entry number with its team\'s name and no slot row', async () => {
+        const w = world();
+        const { contest, draft, onFirst, onSecond } = await boardOfThree(w);
+        const rows = await w.entries.findNamesByContestWithSquad(contest.id);
+        expect(rows.map((row) => [row.id, row.squadName])).toEqual([[draft, 'Birdies'], [onSecond, 'Eagles'], [onFirst, 'Birdies']]);
+        expect(rows.some((row) => 'slots' in row)).toBe(false);
+      });
+    });
+
+    describe('ContestEntryRepository.findToRemind', () => {
+      it('answers every entry of the contest with its team and its status on each slot, and no name', async () => {
+        const w = world();
+        const { contest, first, draft, onFirst, onSecond } = await boardOfThree(w);
+        const rows = await w.entries.findToRemind(contest.id);
+        expect([...ids(rows)].sort()).toEqual([draft, onFirst, onSecond].sort());
+        expect(rows.find((row) => row.id === onFirst)?.slots.find((slot) => slot.contestSeasonSlotId === first)).toEqual({ contestSeasonSlotId: first, status: 'SUBMITTED' });
+        expect(rows.some((row) => 'name' in row)).toBe(false);
       });
     });
 
@@ -433,6 +499,28 @@ describeRepositoryContract<EntriesWorld>(
         await enter(w, (await w.contest(league)).contest, squad);
         const byContest = new Map([[one.id, [oneFirst, oneSecond]], [two.id, [twoFirst]]]);
         expect(ids(await w.entries.findByContestsWithSquad([one.id, two.id]))).toEqual([one.id, two.id].sort(byText).flatMap((id) => byContest.get(id) ?? []));
+      });
+    });
+
+    describe('ContestEntryRepository.findSubmittedWithSquad', () => {
+      it('answers the entries that submitted any slot by entry number, each with its team\'s name, leaving out one that submitted none', async () => {
+        const w = world();
+        const { contest, draft, onFirst, onSecond } = await boardOfThree(w);
+        const rows = await w.entries.findSubmittedWithSquad(contest.id);
+        expect(rows.map((row) => [row.id, row.squadName])).toEqual([[onSecond, 'Eagles'], [onFirst, 'Birdies']]);
+        expect(ids(rows)).not.toContain(draft);
+      });
+    });
+
+    describe('ContestEntryRepository.findSubmittedByContestsWithSquad', () => {
+      it('answers only the asked contests\' entries that submitted any slot, contest by contest in id order', async () => {
+        const w = world();
+        const [one, two, notAsked] = [await boardOfThree(w), await boardOfThree(w), await boardOfThree(w)];
+        const rows = await w.entries.findSubmittedByContestsWithSquad([one.contest.id, two.contest.id]);
+        expect(rows.map((row) => [row.id, row.squadName])).toEqual([one, two]
+          .sort((left, right) => byText(left.contest.id, right.contest.id))
+          .flatMap((board) => [[board.onSecond, 'Eagles'], [board.onFirst, 'Birdies']]));
+        expect(ids(rows)).not.toContain(notAsked.onFirst);
       });
     });
 

@@ -111,6 +111,17 @@ export function coversEventWhere(sportEventId: string | { in: string[] }): Prism
   return { seasonSlots: { some: { seasonSlot: { eventSlot: { sportEventId } } } } };
 }
 
+/**
+ * An open or live contest whose next reminder check is not `at` already: one set to it is left as it
+ * is, so a retry writes nothing (#2811).
+ */
+function openToRecheckWhere(at: Date) {
+  return {
+    status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
+    OR: [{ nextReminderAt: null }, { nextReminderAt: { not: at } }],
+  } satisfies Prisma.ContestWhereInput;
+}
+
 /** What a contest read shows of each covered Season slot (#2014): its definition, competition and event. */
 const COVERED_SEASON_SLOT_SELECT = {
   id: true,
@@ -681,16 +692,15 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async recheckReminders(scope: { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void> {
+  async recheckRemindersOnEvent(sportEventId: string, at: Date): Promise<void> {
     await this.prisma.contest.updateMany({
-      where: {
-        status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
-        ...('sportEventId' in scope && coversEventWhere(scope.sportEventId)),
-        // A contest already set to look at `at` is left as it is, so a retry writes nothing (#2811).
-        OR: [{ nextReminderAt: null }, { nextReminderAt: { not: at } }],
-      },
+      where: { ...openToRecheckWhere(at), ...coversEventWhere(sportEventId) },
       data: { nextReminderAt: at },
     });
+  }
+
+  async recheckRemindersOfOpenContests(at: Date): Promise<void> {
+    await this.prisma.contest.updateMany({ where: openToRecheckWhere(at), data: { nextReminderAt: at } });
   }
 
   async findDrawReceiptsPendingIds(): Promise<string[]> {

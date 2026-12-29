@@ -57,7 +57,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
     return store.addToField(event.id, team.id, { seedNumber: index + 1 });
   });
   let sequence = 0;
-  const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
+  const reminderRechecks = jest.fn<ContestRepository['recheckRemindersOnEvent']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
   // The bracket's result changes reach the results step (#3113), which writes their jobs to the store.
   const derivations = recordingDerivations(undefined, { results: testEventResults(domainEvents, store.sportEventRepo()) });
@@ -67,7 +67,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
     field: store.fieldRepo(),
     matches: store.matchRepo(),
     ...store.gameReaders(),
-    contests: { recheckReminders: reminderRechecks },
+    contests: { recheckRemindersOnEvent: reminderRechecks },
     ...picks,
     domainEvents,
     now: () => NOW,
@@ -340,7 +340,7 @@ describe('SportEventBracketService.updateMatch', () => {
     await context.service.updateMatch(storedMatch(context, { roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE } });
     await context.service.updateMatch(storedMatch(context, { roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE } });
 
-    expect(context.reminderRechecks.mock.calls).toEqual([[{ sportEventId: context.event.id }, NOW]]);
+    expect(context.reminderRechecks.mock.calls).toEqual([[context.event.id, NOW]]);
   });
 
   // #720, #3673: a game's spread, entered through its own route on any event and read from the home side by pools scored against the spread.
@@ -549,7 +549,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       field: store.fieldRepo(),
       matches: store.matchRepo(),
       ...store.gameReaders(),
-      contests: { recheckReminders: async () => undefined },
+      contests: { recheckRemindersOnEvent: async () => undefined },
       ...NO_PICKS_ON_EVENT,
     }), viaAdmin());
     const game = (matchNumber: number, roundNumber: number, home: string | null, away: string | null): HomeAwayBracketInput => (({

@@ -183,15 +183,18 @@ export interface ProviderSyncFindingRepository {
    */
   resolveOpenOfProviderEventsExceptSlots(question: OpenOfKind & { provider: ProviderRowRef; sportEventIds: readonly string[]; except: readonly { sportEventId: string; seasonSlotId: string }[] }, resolvedAt: Date): Promise<number>;
   /**
-   * The findings naming any of these Season slots, whatever league or Provider they name.
-   *
-   * Cases:
-   * - any-sighting: every one (an app check on the slots, #2158, #2670)
-   * - seen-before: only those last seen before `lastSeenBefore` (18.B): a Re-settle closes what was
-   *   raised before it began, and one raised again while it ran stays open
-   * Due: a sync run's stamp: an open finding not seen since this run started is resolved.
+   * The findings naming any of these Season slots, whatever league or Provider they name: an app
+   * check on the slots that no longer finds what it raised (#2158, #2670).
+   * Don't use for: what a Re-settle corrected (`resolveOpenOfSeasonSlotNotSeenSince`).
    */
-  resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[]; lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfSeasonSlots(question: OpenOfKind & { seasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number>;
+  /**
+   * The findings naming the Season slot last seen before `lastSeenBefore` (18.B): a Re-settle closes
+   * what was raised before it began, and one raised again while it ran stays open.
+   * Due: a Re-settle's own start: an open finding not seen since it was asked for is resolved.
+   * Don't use for: a check that no longer finds what it raised (`resolveOpenOfSeasonSlots`).
+   */
+  resolveOpenOfSeasonSlotNotSeenSince(question: OpenOfKind & { seasonSlotId: string; lastSeenBefore: Date }, resolvedAt: Date): Promise<number>;
   /** A cup's findings (#2036): those its crowning settles. */
   resolveOpenOfCup(question: OpenOfKind & { cupId: string }, resolvedAt: Date): Promise<number>;
   /**
@@ -213,15 +216,19 @@ export interface ProviderSyncFindingRepository {
    */
   resolveOpenOfLeagueExceptParticipants(question: OpenOfKind & { sportLeagueId: string; exceptParticipantIds: readonly string[] }, resolvedAt: Date): Promise<number>;
   /**
-   * A league's findings against a Provider, on any event or none.
-   *
-   * Cases:
-   * - any-sighting: every one (a sync that no longer finds what it raised)
-   * - seen-before: only those last seen before `lastSeenBefore`: a whole-league check that raised
-   *   again everything it still found this run (#2032, #2537)
-   * Due: a sync run's stamp: an open finding not seen since this run started is resolved.
+   * A league's findings against a Provider, on any event or none: a sync that no longer finds what
+   * it raised.
+   * Don't use for: a whole-league check that raised again what it still found
+   * (`resolveOpenOfLeagueAtProviderNotSeenSince`).
    */
-  resolveOpenOfLeagueAtProvider(question: OfLeagueAtProvider & { lastSeenBefore?: Date }, resolvedAt: Date): Promise<number>;
+  resolveOpenOfLeagueAtProvider(question: OfLeagueAtProvider, resolvedAt: Date): Promise<number>;
+  /**
+   * A league's findings against a Provider, on any event or none, last seen before `lastSeenBefore`:
+   * a whole-league check that raised again everything it still found this run (#2032, #2537).
+   * Due: a sync run's stamp: an open finding not seen since this run started is resolved.
+   * Don't use for: a sync that found nothing to raise (`resolveOpenOfLeagueAtProvider`).
+   */
+  resolveOpenOfLeagueAtProviderNotSeenSince(question: OfLeagueAtProvider & { lastSeenBefore: Date }, resolvedAt: Date): Promise<number>;
   /** A league's findings against one of these Providers about one of these provider values, on any event or none (#2069, #2433). */
   resolveOpenOfLeagueValues(question: OfLeagueAtProviders & { providerValues: readonly string[] }, resolvedAt: Date): Promise<number>;
   /** A league's findings against one of these Providers about one of these values within its competition (a seed group's, #3398): each pair a competition and a value it now maps. */

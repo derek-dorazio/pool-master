@@ -5,8 +5,9 @@
  * apart, as bracket-standings.ts is for brackets. A settled week is never ranked here for a board,
  * which reads what its settle saved (#4052). The scoring rules are in game-picks.ts.
  */
-import type { ContestConfigurationRepository, ContestEntryRoundMatchPredictionRepository, ContestEntrySeasonPrediction, ContestEntryWithSquad, WeekPollReader } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRoundMatchPredictionRepository, ContestEntrySeasonPrediction, WeekPollReader } from '@poolmaster/shared/db';
 import {
+  type ContestEntry,
   ContestEntryStatus,
   ContestType,
   SeasonSlotStatus,
@@ -37,15 +38,15 @@ export interface PickEmStandingsReadDeps {
   polls: Pick<WeekPollReader, 'findForEvents'>;
 }
 
-export interface PickEmEntryStanding {
-  entry: ContestEntryWithSquad;
+export interface PickEmEntryStanding<Entry extends ContestEntry> {
+  entry: Entry;
   score: BracketScore;
   tiebreakerValue: number | null;
   position: number;
   displayPosition: string;
 }
 
-export interface PickEmWeekStandings {
+export interface PickEmWeekStandings<Entry extends ContestEntry> {
   /** The covered slot the week is (#2016, 18.A0). */
   contestSeasonSlotId: string;
   sportEventId: string;
@@ -60,7 +61,7 @@ export interface PickEmWeekStandings {
   /** The standing picks scored: what the entries' scores key their picks' outcomes by game (#3969). */
   picks: Array<TeamPick<ContestEntrySeasonPrediction> & { participantId: string }>;
   /** Ranked, best first. */
-  entries: PickEmEntryStanding[];
+  entries: PickEmEntryStanding<Entry>[];
 }
 
 /** A pick'em contest whose stored rules are not pick'em rules: contest setup never writes one. */
@@ -134,12 +135,12 @@ export async function loadPickEmPolls(
 }
 
 /** One week to rank: its covered slot, the event playing it, and what the caller already holds of its contest. */
-export interface PickEmWeekToRank {
+export interface PickEmWeekToRank<Entry extends ContestEntry> {
   slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'seasonSlotId' | 'slotDefinitionId' | 'status'>;
   sportEventId: string;
   scoring: PickEmScoring;
   /** The contest's entries; those that submitted the week are ranked. */
-  entries: readonly ContestEntryWithSquad[];
+  entries: readonly Entry[];
   /** The stored polls of the events the caller ranks (`loadPickEmPolls`). */
   polls: ReadonlyMap<string, SeasonSlotPoll>;
 }
@@ -152,10 +153,10 @@ export interface PickEmWeekToRank {
  * Don't use for: a settled week on a board (its slot standings and its picks' saved results), or a
  * week not started.
  */
-export async function loadPickEmWeekStandings(
+export async function loadPickEmWeekStandings<Entry extends ContestEntry>(
   deps: Pick<PickEmStandingsReadDeps, 'gameResults' | 'predictions'>,
-  { slot, sportEventId, scoring, entries: contestEntries, polls }: PickEmWeekToRank,
-): Promise<PickEmWeekStandings> {
+  { slot, sportEventId, scoring, entries: contestEntries, polls }: PickEmWeekToRank<Entry>,
+): Promise<PickEmWeekStandings<Entry>> {
   const entrySlotId = slot.contestSeasonSlotId;
   const entries = contestEntries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
   const [matches, slotPicks] = await Promise.all([
@@ -166,7 +167,7 @@ export async function loadPickEmWeekStandings(
   // A voided pick counts for nothing (#2016).
   const predictions = weeklySeasonTeamPicks(standingPicks(slotPicks));
 
-  const picksByEntry = new Map<string, PickEmWeekStandings['picks']>();
+  const picksByEntry = new Map<string, typeof predictions>();
   for (const prediction of predictions) {
     const picks = picksByEntry.get(prediction.contestEntryId);
     if (picks) picks.push(prediction);

@@ -7,7 +7,7 @@
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonScheduleUnstatedView, SeasonSpanView, SlotNoEventPlaysView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
 import { ContestStatus, seasonSlotDueAt, seasonSlotEndsBy, slotsDueFirstByLeague, gameStartSpan, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, COMPLETE_SEASON_SCHEDULE_STATES, SeasonSlotStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, DAY_MS, DAY_ONLY_BAND_MS, sportEventEndsBy } from '@poolmaster/shared/domain';
-import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
+import { dayOnlyGamesDueInLeagues, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { eventOfSyncedLeagues, REAL_EVENT } from './prisma-synced-event';
@@ -58,7 +58,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
         AND: [
-          { OR: [gameInPlayWhere(input.now, await dayOnlyGamesDueForScoresInBand(this.prisma, input.now, { sportLeagueIds: input.leagues.map((league) => league.sportLeagueId) })), { status: MatchStatus.COMPLETED }] },
+          { OR: [gameInPlayWhere(input.now, await dayOnlyGamesDueInLeagues(this.prisma, input.now, input.leagues.map((league) => league.sportLeagueId))), { status: MatchStatus.COMPLETED }] },
           // Once for the read, not in each league's branch below: inside an OR, Postgres cannot
           // check it against each event's own slots, so it hashed every Season slot once per
           // league (#2840).
@@ -424,7 +424,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
   async findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]> {
     if (input.leagues.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
-      where: { ...gameInPlayWhere(input.now, await dayOnlyGamesDueForScoresInBand(this.prisma, input.now, { sportLeagueIds: input.leagues.map((league) => league.sportLeagueId) })), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
+      where: { ...gameInPlayWhere(input.now, await dayOnlyGamesDueInLeagues(this.prisma, input.now, input.leagues.map((league) => league.sportLeagueId))), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
       select: {
         sportEventId: true,
         status: true,

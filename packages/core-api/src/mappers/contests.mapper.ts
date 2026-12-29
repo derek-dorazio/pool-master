@@ -118,7 +118,6 @@ export interface ContestEntryStandingRow {
   entryName: string;
   entryNumber: number;
   squadId: string;
-  squadName: string;
   score: number | null;
   /** The entry's tiebreaker guess for the event (#368); null when it gave none. */
   tiebreakerValue: number | null;
@@ -141,6 +140,7 @@ export interface ContestEntryEventResultRow {
  * event, and its picks in the shown event with that event's counting.
  */
 export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
+  squadName: string;
   events: ContestEntryEventResultRow[];
   /**
    * The Season teams the entry holds that have no row in the shown event's field (#2971): they

@@ -28,6 +28,7 @@ import {
   fakeParticipantRepo,
   fakeSportEventParticipantRepo,
   fakeSquadMembershipRepo,
+  fakeSquadRepo,
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventReadsOf, sportEventRowOf } from '../../support/sport-event-reads';
@@ -242,6 +243,7 @@ function buildWorld(options: WorldOptions = {}) {
       findByLeagueAndUser: async (leagueId: string, userId: string) =>
         leagueMemberships.find((m) => m.leagueId === leagueId && m.userId === userId) ?? null,
     }),
+    squads: fakeSquadRepo(),
     squadMemberships: fakeSquadMembershipRepo({
       findBySquads: async (squadIds: readonly string[]) =>
         squadMemberships.filter((m) => squadIds.includes(m.squadId) && m.status === 'ACTIVE'),
