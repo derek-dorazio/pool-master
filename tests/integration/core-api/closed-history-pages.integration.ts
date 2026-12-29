@@ -208,16 +208,12 @@ describe('the pages of a year that is over (#3971)', () => {
 /** What a page of the open years is worked out from, which it hands to each of its parts rather than have them read it again. */
 const PAGE_INPUTS = ['leagues', 'league_championship_years', 'platform_championship_profiles', 'platform_points_profiles', 'platform_points_profile_places'];
 
-/** What a trophy run or a record is named from, beside the contest: read for each of the questions asked about contests on a page. */
-const CONTEST_RUN_TABLES = ['contest_config_templates', 'contest_configurations', 'contest_season_slots', 'sport_event_slots', 'sport_events', 'sport_league_competition_slots', 'sport_league_competitions', 'sport_league_phases', 'sport_league_season_competition_slots', 'sport_league_seasons', 'sport_leagues'];
-
 describe('the pages of a league\'s open years (#3983)', () => {
   it.each([
     ['the All years summary', () => 'summary', []],
-    // The cups' places, the team's trophies and the record book are three questions about contests,
-    // a read each, so what names the contests is read for each, and the open years' contests
-    // themselves for the trophies and the record book.
-    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, ['contests', ...CONTEST_RUN_TABLES]],
+    // The cups' places and the record book, whose contests the team's trophies are worked out from,
+    // are two questions about contests, so their setups, slot links and Season are read for each.
+    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, ['contest_configurations', 'contest_season_slots', 'sport_league_seasons', 'sport_leagues']],
     // Its cups and its contests each name their sports league, by their Season.
     ['a team\'s year', (squadId: string) => `squads/${squadId}/year?year=${String(YEAR)}`, ['sport_league_seasons', 'sport_leagues']],
   ])('%s reads the league\'s teams, years and profiles once, and no whole sports league', async (_page, pathOf, readForEachQuestion) => {
@@ -237,7 +233,7 @@ describe('the pages of a league\'s open years (#3983)', () => {
     expect(statementsOn(statements, StatementVerb.SELECT, 'sport_league_sync_providers')).toEqual([]);
   });
 
-  it('read every finish once for the places, only who came 1st for the trophies page, the team\'s own place beside them on its All time page, and every place of the contests for the record book', async () => {
+  it('read every finish once for the places, only who came 1st for the trophies page, and every place of the contests once for a team\'s All time page, its records and trophies alike', async () => {
     const { league, commissioner, squadIds, masters, open } = await playedYear();
     const finishReads = async (page: string) => {
       const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/history/${page}`, commissioner));
@@ -251,11 +247,11 @@ describe('the pages of a league\'s open years (#3983)', () => {
 
     await expect(finishReads('summary')).resolves.toEqual(['every finish of the year']);
     await expect(finishReads(`squads/${squadIds.bo}/year?year=${String(YEAR)}`)).resolves.toEqual(['every finish of the year']);
-    await expect(finishReads(`squads/${squadIds.bo}/all-time`)).resolves.toEqual(['every finish of the year', 'every place', 'who came 1st and the team']);
+    await expect(finishReads(`squads/${squadIds.bo}/all-time`)).resolves.toEqual(['every finish of the year', 'every place']);
     await expect(finishReads('trophies')).resolves.toEqual(['who came 1st']);
   });
 
-  it('read, for a team\'s recurring contests, its own finishes and the 1st places that say how many were ranked, and in a closed year its own alone', async () => {
+  it('read, for a team\'s recurring contests, no finish of its own beside the record book\'s, and in a closed year only its places for its medals', async () => {
     const world = await playedYear();
     const { league, commissioner, squadIds, masters, open } = world;
     const page = `/api/v1/leagues/${league.id}/history/squads/${squadIds.cy}/all-time`;
@@ -270,10 +266,9 @@ describe('the pages of a league\'s open years (#3983)', () => {
     // Third of three in the Masters pool, and not in the Open pool.
     const finishes = [[[[3, 3]]], [[]]];
 
-    await expect(read('contest_squad_finishes')).resolves.toEqual({ finishes, ownReads: 1 });
+    await expect(read('contest_squad_finishes')).resolves.toEqual({ finishes, ownReads: 0 });
     await endTheYear(world);
-    // In a closed year its places for its medals are saved beside them, a second question.
-    await expect(read('league_championship_year_contest_finishes')).resolves.toEqual({ finishes, ownReads: 2 });
+    await expect(read('league_championship_year_contest_finishes')).resolves.toEqual({ finishes, ownReads: 1 });
     const { statements } = await recordStatements(() => get(page, commissioner));
     expect(statements.filter(({ params }) => params.includes(masters.id) || params.includes(open.id))).toEqual([]);
   });

@@ -117,7 +117,6 @@ describe('YearReviewService', () => {
     squadCount,
     pointsBehindLeader: 100,
     contestsCounted: 20,
-    contestsToGo: 0,
   });
 
   const eaglesYear = (): Omit<SquadYearView, 'squad' | 'year' | 'isOver'> => ({

@@ -71,7 +71,7 @@ const noCups = () => ({
 const noChampionship = () => ({
   getClosedSquadYear: jest.fn().mockResolvedValue(null),
   getOpenYear: jest.fn((openYear: OpenYears, year: number) => Promise.resolve<ChampionshipYearView>({ leagueId: openYear.leagueId, year, cupName: openYear.cupName, isOver: false, contestsCounted: 0, contestsToGo: 0, standings: [], tiles: [] })),
-  getSquadYears: jest.fn().mockResolvedValue([]),
+  getSquadYears: jest.fn().mockReturnValue([]),
   getYear: jest.fn(),
   listClosedSquadYears: jest.fn().mockResolvedValue({ years: [], playedYears: new Set() }),
   listClosedYears: jest.fn().mockResolvedValue({ closedYears: [], years: [] }),
@@ -276,6 +276,26 @@ describe('HistoryService (#837)', () => {
       ['Masters Tiered', '2025'],
       ['Masters Tiered', '2023'],
     ]);
+  });
+
+  it('shows a team the same plates and recurring contests whether or not the league has the record book, which holds every place they need', async () => {
+    const { close, finish, past, service } = build();
+    finish('masters-2025', 2025, [['eagles', 2, 2], ['bogeys', 2, 2], ['birdies', 1, 1]]);
+    close(2025, { 'masters-2025': {
+      template: { id: 'masters-tiered', name: 'Tiered', coverageMode: TemplateCoverageMode.ONE_SLOT },
+      slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
+    } });
+    const { trophy } = buildHistoryContest('masters', 2026);
+    past('masters-2026', 2026, [['eagles', 1], ['bogeys', 1]], { trophy });
+    past('masters-2027', 2027, [['birdies', 1]], { trophy });
+    past('weekly-2027', 2027, [['eagles', 1]], { trophy: null });
+
+    const withRecords = await service.getSquadAllTimeHistory(LEAGUE, 'eagles', EVERY_FEATURE);
+    const without = await service.getSquadAllTimeHistory(LEAGUE, 'eagles', new Set([...EVERY_FEATURE].filter((feature) => feature !== PlanFeature.RECORD_BOOK)));
+
+    expect(withRecords.trophyCase.plates.map(({ plate }) => [plate.seasonName, plate.winners.map((winner) => winner.name)])).toEqual([['2026', ['Bogeys', 'Eagles']]]);
+    expect([withRecords.records.held.length > 0, without.records.lockedBy]).toEqual([true, PlanFeature.RECORD_BOOK]);
+    expect([withRecords.trophyCase, withRecords.recurringContests]).toEqual([without.trophyCase, without.recurringContests]);
   });
 
   it('gives a team its place in a recurring contest each Season the league ran it, shared places marked tied and a Season it sat out with no finish', async () => {
@@ -1000,7 +1020,7 @@ describe('HistoryService squad history (#872)', () => {
         ...noChampionship(),
         listClosedSquadYears: jest.fn().mockResolvedValue({ years: closedNumbers.map((year) => ({ year, isOver: true, championship: null })), playedYears: new Set(closedNumbers) }),
         loadOpenYears: jest.fn(async (_leagueId: string, closed: readonly number[]) => openYearsOn(finishRows.filter((finish) => !closed.includes(finish.championshipYear)))),
-        getSquadYears: jest.fn((_closed: ClosedSquadYears, _openYears: OpenYears, of: Squad, cupYears: ReadonlySet<number>) => Promise.resolve(yearNumbers
+        getSquadYears: jest.fn((_closed: ClosedSquadYears, _openYears: OpenYears, of: Squad, cupYears: ReadonlySet<number>) => yearNumbers
           .filter((year) => (byYear.get(year)?.standings.length ?? 0) > 0 || cupYears.has(year))
           .map((year) => squadChampionshipYearOf({
             leagueId: LEAGUE,
@@ -1011,7 +1031,7 @@ describe('HistoryService squad history (#872)', () => {
             contestsToGo: 0,
             standings: byYear.get(year)?.standings ?? [],
             tiles: [],
-          }, of.id)))),
+          }, of.id))),
       },
       cups: { ...noCups(), listSquadCups: jest.fn((_openYears: OpenYears, of: Squad) => Promise.resolve(cups.map((cup) => squadCupOf(cup, of.id)))) },
       closedYears,

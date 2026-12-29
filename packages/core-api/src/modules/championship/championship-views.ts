@@ -62,8 +62,8 @@ export interface ChampionshipYearSummaryView {
   leaders: Squad[];
 }
 
-/** One squad's row of a championship year, with what the squad page needs around it. */
-export interface SquadChampionshipView {
+/** One squad's row of a championship year, with what names and measures it. */
+export interface SquadChampionshipPlaceView {
   cupName: string;
   isOver: boolean;
   standing: ChampionshipStandingView;
@@ -71,11 +71,24 @@ export interface SquadChampionshipView {
   /** Tenths of a point behind 1st. */
   pointsBehindLeader: number;
   contestsCounted: number;
+}
+
+/** The same row for the squad's own page of the year, which also shows how much of the year is left. */
+export interface SquadChampionshipView extends SquadChampionshipPlaceView {
   contestsToGo: number;
 }
 
-/** A championship year as one squad's page lists it. */
-export interface SquadChampionshipYearView {
+/** A championship year as a list of a squad's years shows it: its place, and not how much of the year is left. */
+export interface SquadChampionshipYearPlaceView {
+  year: number;
+  /** True once the league's year is closed (#2021), whether or not the squad has a row in it. */
+  isOver: boolean;
+  /** Null for a squad with no row in the year's standings. */
+  championship: SquadChampionshipPlaceView | null;
+}
+
+/** A championship year as one squad's page of it shows it. */
+export interface SquadChampionshipYearView extends SquadChampionshipYearPlaceView {
   year: number;
   /** True once the league's year is closed (#2021), whether or not the squad has a row in it. */
   isOver: boolean;
@@ -83,8 +96,8 @@ export interface SquadChampionshipYearView {
   championship: SquadChampionshipView | null;
 }
 
-/** One squad's row of a championship year, for the views that read the whole year once for many squads. */
-export function squadChampionshipYearOf(year: ChampionshipYearView, squadId: string): SquadChampionshipYearView {
+/** One squad's place in a championship year, out of the year's standings: a list of a squad's years. */
+export function squadPlaceInYear(year: Omit<ChampionshipYearView, 'contestsToGo'>, squadId: string): SquadChampionshipYearPlaceView {
   const standing = year.standings.find((row) => row.squad.id === squadId);
   return {
     year: year.year,
@@ -96,9 +109,14 @@ export function squadChampionshipYearOf(year: ChampionshipYearView, squadId: str
       squadCount: year.standings.length,
       pointsBehindLeader: Math.max(...year.standings.map((row) => row.points)) - standing.points,
       contestsCounted: year.contestsCounted,
-      contestsToGo: year.contestsToGo,
     },
   };
+}
+
+/** One squad's row of a championship year, for the views that read the whole year once for many squads. */
+export function squadChampionshipYearOf(year: ChampionshipYearView, squadId: string): SquadChampionshipYearView {
+  const place = squadPlaceInYear(year, squadId);
+  return { ...place, championship: place.championship === null ? null : { ...place.championship, contestsToGo: year.contestsToGo } };
 }
 
 /** A ranked tally as the standings show it. */
