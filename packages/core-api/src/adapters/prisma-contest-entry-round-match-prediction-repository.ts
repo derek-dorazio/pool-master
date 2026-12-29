@@ -18,15 +18,13 @@ import {
 } from '@poolmaster/shared/domain';
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
-import { MATCH_LIST_ORDER } from './match-order';
+import { BY_MATCH_LIST_ORDER } from './match-order';
 import type { ClientFor } from '../composition/model-owners';
 
 type PredictionRow = Prisma.ContestEntryRoundMatchPredictionGetPayload<object>;
 
 /** The entry's row for one event, as a change reads and writes it. */
 const WEEK_SLOT = { contestSeasonSlotId: true, status: true, submittedAt: true, tiebreakerValue: true } as const;
-/** Picks in their games' order (`MATCH_LIST_ORDER`). */
-const IN_GAME_ORDER = MATCH_LIST_ORDER.map((order) => ({ sportEventRoundMatch: order })) satisfies Prisma.ContestEntryRoundMatchPredictionOrderByWithRelationInput[];
 
 function toPrediction(row: PredictionRow): ContestEntryRoundMatchPrediction {
   return {
@@ -88,7 +86,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
   async findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]> {
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId, sportEventRoundMatch: { sportEventId } },
-      orderBy: IN_GAME_ORDER,
+      orderBy: BY_MATCH_LIST_ORDER,
     });
     return rows.map(toPrediction);
   }
@@ -99,7 +97,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     }
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: { sportEventId } },
-      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
+      orderBy: [{ contestEntryId: 'asc' }, ...BY_MATCH_LIST_ORDER],
     });
     return rows.map(toPrediction);
   }
@@ -110,7 +108,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     }
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: { sportEventId: { in: [...sportEventIds] } } },
-      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
+      orderBy: [{ contestEntryId: 'asc' }, ...BY_MATCH_LIST_ORDER],
     });
     return rows.map(toPrediction);
   }
@@ -119,7 +117,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     if (contestEntryIds.length === 0 || seasonSlotIds.length === 0) return [];
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({
       where: { contestEntryId: { in: [...contestEntryIds] }, sportEventRoundMatch: inSeasonSlots({ in: [...new Set(seasonSlotIds)] }) },
-      orderBy: [{ contestEntryId: 'asc' }, ...IN_GAME_ORDER],
+      orderBy: [{ contestEntryId: 'asc' }, ...BY_MATCH_LIST_ORDER],
     });
     return rows.map(toPrediction);
   }
@@ -215,7 +213,7 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
       select: {
         contestId: true,
         slots: { ...(contestSeasonSlotId !== null && { where: { contestSeasonSlotId } }), select: WEEK_SLOT },
-        predictions: { where: { sportEventRoundMatch: { sportEventId: { in: [...new Set(sportEventIds)] } } }, orderBy: IN_GAME_ORDER },
+        predictions: { where: { sportEventRoundMatch: { sportEventId: { in: [...new Set(sportEventIds)] } } }, orderBy: BY_MATCH_LIST_ORDER },
       },
     });
     return { contestId, slots: slots.map(toEntrySlotStatus), predictions: predictions.map(toPrediction) };
