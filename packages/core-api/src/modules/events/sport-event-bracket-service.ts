@@ -742,8 +742,7 @@ export class SportEventBracketService {
   /** The teams entering a reseeded round on a bye, from the seats of the slots the bracket's matches are played in (#2749); none where no slot has a seat. */
   private async reseedByes(bracket: readonly SportEventRoundMatchStructure[], field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
     const rounds = [...new Map(bracket.map(({ roundNumber, slot }) => [roundNumber, { roundNumber, seasonSlotId: slot.seasonSlotId, slotKind: slot.slotKind, pairing: slot.pairing }])).values()];
-    const slots = await this.deps.seats.findSlotSeats(rounds.map((round) => round.seasonSlotId));
-    return reseedByesOf({ rounds, seats: slots.flatMap((slot) => slot.seats) }, field);
+    return reseedByesOf({ rounds, seats: await this.deps.seats.findSlotSeats(rounds.map((round) => round.seasonSlotId)) }, field);
   }
 
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */

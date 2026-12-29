@@ -104,7 +104,7 @@ export class PrismaSlotPlayWriter implements SlotPlayWriter {
   constructor(private readonly prisma: ClientFor<'events'>) {}
 
   async startPlayNow({ sportEventId, seasonSlotId }: EventSlotKey, startsNow: Date): Promise<void> {
-    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: { id: true } });
+    const slot = await this.prisma.sportEventSlot.findFirst({ where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, seasonSlot: { isTestData: true } }, select: { id: true } });
     if (slot === null) return;
     const matchesOfSlot = { sportEventId, sportEventRound: { sportEventId, sportEventSlotId: slot.id } } satisfies Prisma.SportEventRoundMatchWhereInput;
     const gamesOfSlot = { sportEventId, sportEventSlotId: slot.id } satisfies Prisma.SportEventRoundMatchGameWhereInput;

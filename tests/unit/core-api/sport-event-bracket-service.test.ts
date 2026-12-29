@@ -549,7 +549,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
       seatId: `seat-${String(seedNumber)}`, slotId: divisionalSlotId, seedGroupId: 'AFC', seed: seedNumber, matchNumber: null, startingSideNumber: null, participantId: expectDefined(seeds[seedNumber - 1]).participantId, teamSetAt: null,
     }));
     const seats = {
-      findSlotSeats: async (slotIds: readonly string[]) => slotIds.map((seasonSlotId) => ({ seasonSlotId, slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.RESEEDED, seats: byes.filter((seat) => seat.slotId === seasonSlotId) })),
+      findSlotSeats: async (slotIds: readonly string[]) => byes.filter((seat) => slotIds.includes(seat.slotId)),
     };
     const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), seats, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),

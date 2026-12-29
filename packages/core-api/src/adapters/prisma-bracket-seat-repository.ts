@@ -51,10 +51,14 @@ function toSlotSeats(slot: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ s
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
   constructor(private readonly prisma: ClientFor<'sportCatalog'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
-  async findSlotSeats(seasonSlotIds: readonly string[]): Promise<SlotSeats[]> {
+  async findSlotSeats(seasonSlotIds: readonly string[]): Promise<BracketSeat[]> {
     if (seasonSlotIds.length === 0) return [];
-    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(seasonSlotIds)] } }, select: SLOT_SEATS_SELECT });
-    return slots.map(toSlotSeats);
+    const seats = await this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } },
+      select: { ...SEAT_SELECT, sportLeagueSeasonCompetitionSlotId: true },
+    });
+    return seats.map((seat) => seatOf(seat, seat.sportLeagueSeasonCompetitionSlotId));
   }
 
   async findSlotBrackets(seasonSlotIds: readonly string[]): Promise<SlotBrackets> {

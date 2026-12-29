@@ -93,7 +93,6 @@ export interface ProviderSyncFindingServiceDeps {
   providers: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Mapping a participant from a finding goes through the participants' own bind. */
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
-  /** "Link to existing" reads and adds a league's NAME_PATTERN mappings (#2011). */
   /** A league's slot definitions, asked of the sport catalog, and the names a Provider's tournaments are placed on them by (#2011). */
   slotDefinitions: SlotDefinitionReader;
   slotNamePatterns: Pick<ProviderDefinitionMappingRepository, 'findSlotNamePatterns' | 'addSlotNamePattern'>;

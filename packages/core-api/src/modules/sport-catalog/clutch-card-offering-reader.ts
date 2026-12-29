@@ -35,8 +35,8 @@ export interface ClutchCardOfferingReaderDeps {
   leagues: ClutchCardLeagueRepository;
   providers: Pick<ProviderSettingsRepository, 'findPlayerDataOfLeagues' | 'holdProviderOfLeague' | 'holdForStatsEdit'>;
   contests: PlayerPickContestReader;
-  /** The sport league of each Season a contest is on, with its name. */
-  seasons: Pick<ChampionshipSeasonReader, 'findIdentities'>;
+  /** The sport league of each Season a contest is on: named for the contests listed, its id alone for a count. */
+  seasons: Pick<ChampionshipSeasonReader, 'findIdentities' | 'findSportLeagueIds'>;
 }
 
 /** A sport league as `offersClutchCard` judges it. */
@@ -112,10 +112,10 @@ export class ClutchCardOfferingReader {
     if (ids.length === 0) return [];
     await this.deps.leagues.holdForProfileEdit(ids);
     const [leagues, unfinished] = await Promise.all([this.judgedLeagues(ids), this.deps.contests.countUnfinishedBySeason(ids)]);
-    const seasons = await this.deps.seasons.findIdentities([...unfinished.keys()]);
+    const leagueIds = await this.deps.seasons.findSportLeagueIds([...unfinished.keys()]);
     const countOf = new Map<string, number>();
     for (const [seasonId, count] of unfinished) {
-      const sportLeagueId = seasons.get(seasonId)?.sportLeagueId;
+      const sportLeagueId = leagueIds.get(seasonId);
       if (sportLeagueId !== undefined) countOf.set(sportLeagueId, (countOf.get(sportLeagueId) ?? 0) + count);
     }
     return leagues.map((league) => ({ ...league, unfinishedCount: countOf.get(league.id) ?? 0 }));

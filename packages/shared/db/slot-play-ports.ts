@@ -61,7 +61,7 @@ export interface SlotPlayReader {
   findRounds(sportEventIds: readonly string[]): Promise<EventSlotRound[]>;
   /**
    * Every stored match of an event on one of these Season slots (of the one Season) with both sides
-   * set, by its teams. One read; none for no slots. Called by: `BracketSeatService`, placing a
+   * set, by its teams. One read; none for no slots. Called by: `SeasonSlotSeatsReader`, placing a
    * feed's game that names no round.
    * Don't use for: the pairs the seats name before a match is stored (`BracketSeatRepository.findSeatedPairs`).
    */
@@ -109,7 +109,7 @@ export interface SlotPlayWriter {
    * lock passes as a real slot's does when its first game kicks off. Its later games keep their
    * kickoffs, and their picks stay open until them. Called by: `AdminSlotStatusService`, in the unit
    * of work that moved the slot's status.
-   * Don't use for: a real slot, whose starts are the feed's.
+   * Don't use for: a real slot, whose starts are the feed's: it writes nothing on one.
    */
   startPlayNow(slot: EventSlotKey, startsNow: Date): Promise<void>;
   /**

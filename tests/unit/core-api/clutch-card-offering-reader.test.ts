@@ -38,6 +38,7 @@ function reader(leagues: readonly ClutchCardLeagueRow[], unfinished: ReadonlyMap
       countUnfinishedBySeason: async () => unfinished,
     },
     seasons: {
+      findSportLeagueIds: async (ids) => new Map(ids.map((id) => [id, id.slice(0, id.indexOf('-'))])),
       findIdentities: async (ids) => new Map(ids.map((id) => {
         const sportLeagueId = id.slice(0, id.indexOf('-'));
         return [id, { id, name: id, championshipYear: 2026, sportLeagueId, sportLeagueName: sportLeagueId.toUpperCase() }];

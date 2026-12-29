@@ -162,7 +162,7 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
     const { result, statements: largeStatements } = await recordStatements(() => repository.findSlotSeats(slotIds(whole?.rounds)));
 
     const byId = (left: { seatId: string }, right: { seatId: string }) => (left.seatId < right.seatId ? -1 : 1);
-    expect(result.flatMap((slot) => slot.seats).sort(byId)).toEqual([...(whole?.seats ?? [])].sort(byId));
+    expect([...result].sort(byId)).toEqual([...(whole?.seats ?? [])].sort(byId));
     expect(largeStatements).toHaveLength(smallStatements.length);
     expect(largeStatements).toHaveLength(1);
     await expect(repository.findSlotSeats([])).resolves.toEqual([]);
@@ -639,7 +639,7 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
   describe('the sport catalog\'s own reads of the seats', () => {
     const MADE_UP = randomUUID();
 
-    it('PrismaBracketSeatRepository.findSlotSeats answers each slot asked for with its own seats and none for a slot without any, in one statement however many slots', async () => {
+    it('PrismaBracketSeatRepository.findSlotSeats answers the seats of each slot asked for, each naming its slot, and none for a slot without any, in one statement however many slots', async () => {
       const [mine, other] = [await seatedPlayoff(1), await seatedPlayoff(2)];
       const { bracketSeats } = integrationAdapters();
       const slotIds = [mine.semifinalId, expectDefined(mine.finalId)];
@@ -647,11 +647,9 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
       const { result, statements } = await recordStatements(() => bracketSeats.findSlotSeats(slotIds));
       const { result: more, statements: moreStatements } = await recordStatements(() => bracketSeats.findSlotSeats([...slotIds, other.semifinalId, MADE_UP]));
 
-      expect(new Map(result.map((slot) => [slot.seasonSlotId, [slot.slotKind, slot.seats.map((seat) => [seat.slotId, seat.seed])]]))).toEqual(new Map<string | undefined, unknown>([
-        [mine.semifinalId, [SlotKind.SEMIFINAL, [[mine.semifinalId, 1], [mine.semifinalId, 2]]]],
-        [mine.finalId, [SlotKind.FINAL, []]],
-      ]));
-      expect(more.find((slot) => slot.seasonSlotId === other.semifinalId)?.seats).toHaveLength(4);
+      expect(new Set(result.map((seat) => `${seat.slotId} ${String(seat.seed)}`))).toEqual(new Set([`${mine.semifinalId} 1`, `${mine.semifinalId} 2`]));
+      expect(result).toHaveLength(2);
+      expect(more.filter((seat) => seat.slotId === other.semifinalId)).toHaveLength(4);
       expect([statements.length, moreStatements.length]).toEqual([1, 1]);
       await expect(bracketSeats.findSlotSeats([])).resolves.toEqual([]);
     });

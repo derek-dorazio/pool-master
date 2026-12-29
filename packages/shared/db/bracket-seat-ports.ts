@@ -130,12 +130,12 @@ export interface ConferencePlace {
 
 export interface BracketSeatRepository {
   /**
-   * These Season slots' seats, with how each slot is played, in one read however many; a slot with no
-   * seat has none. Called by: `SportEventBracketService`, with the slots of the bracket it holds, for
+   * These Season slots' seats, each naming its slot, in one read however many; a slot with no seat
+   * has none in the answer, and no slots read nothing. Called by: `SportEventBracketService`, with the slots of the bracket it holds, for
    * the teams entering a reseeded round on a bye (#2749).
-   * Don't use for: the seed groups, play-in links or field source (`findSlotBrackets`).
+   * Don't use for: how a slot is played, its seed groups, play-in links or field source (`findSlotBrackets`).
    */
-  findSlotSeats(seasonSlotIds: readonly string[]): Promise<SlotSeats[]>;
+  findSlotSeats(seasonSlotIds: readonly string[]): Promise<BracketSeat[]>;
   /**
    * These Season slots' seats with their competitions' field source and seed groups and their
    * play-in links: three statements at most, however many slots, and one when none has a seat, which
@@ -157,7 +157,7 @@ export interface BracketSeatRepository {
   setTeams(teams: readonly BracketSeatTeam[], groups: readonly SeasonSeatGroup[], jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * The pairs of these Season slots' seats that are both filled, one per match: the matches the
-   * seats already name. One read; none for no slots. Called by: `BracketSeatService`, placing a
+   * seats already name. One read; none for no slots. Called by: `SeasonSlotSeatsReader`, placing a
    * feed's game that names no round.
    * Don't use for: a seat whose match has one team, or a stored match (`SlotPlayReader.findPairedMatches`).
    */

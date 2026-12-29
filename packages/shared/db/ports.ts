@@ -1159,7 +1159,7 @@ export interface SportLeagueParticipantProviderMappingRepository {
    * team to one id per provider (the unique key is the id per league), so a team mapped twice takes
    * its lowest, as the sync's unlisted-team report does; a seed naming the other leaves its seat
    * empty for review. A team with none is not in the answer. One read. Called by:
-   * `SeasonSlotSeatsReader` and `BracketSeatService`.
+   * `SeasonSlotSeatsReader`.
    * Don't use for: the participant an id names (`findFedMappings`).
    */
   findTeamFeedIds(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, string>>;

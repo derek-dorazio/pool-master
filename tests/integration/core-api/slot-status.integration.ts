@@ -235,7 +235,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(await kickoffs(otherMatchId)).toEqual(otherBefore);
   });
 
-  it('PrismaSlotStatusRepository.moveStatus with startsNow moves no start of a real slot, nor a test slot\'s posted start already behind that moment, nor does PrismaSlotPlayWriter.startPlayNow a kickoff behind it', async () => {
+  it('PrismaSlotStatusRepository.moveStatus with startsNow moves no start of a real slot, nor a test slot\'s posted start already behind that moment, nor does PrismaSlotPlayWriter.startPlayNow a kickoff behind it, or a real slot\'s kickoff still ahead', async () => {
     const real = await week(1);
     const test = await week(1, 'SCHEDULED', { testSlot: true });
     const slots = slotRows();
@@ -250,6 +250,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(await slots.moveStatus(real.seasonSlotId, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.IN_PROGRESS, movedAt: new Date(), startsNow: new Date() }, [])).toBe(true);
     expect(await slots.moveStatus(test.seasonSlotId, { from: [SeasonSlotStatus.SCHEDULED], to: SeasonSlotStatus.COMPLETED, movedAt: now, startsNow: now }, [])).toBe(true);
     await asWriteRoute(() => integrationAdapters().slotPlayWriter.startPlayNow({ sportEventId: test.event.id, seasonSlotId: test.seasonSlotId }, now));
+    await asWriteRoute(() => integrationAdapters().slotPlayWriter.startPlayNow({ sportEventId: real.event.id, seasonSlotId: real.seasonSlotId }, new Date(KICKOFF.getTime() - 60 * 60_000)));
 
     expect(await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'))).toEqual(realBefore);
     expect(testBefore.match).toEqual(KICKOFF);
