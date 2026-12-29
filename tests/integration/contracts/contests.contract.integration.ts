@@ -307,6 +307,22 @@ describeRepositoryContract<ContestsWorld>(
         expect([typeof seasonName, typeof sportLeagueName]).toEqual(['string', 'string']);
         expect(await w.contests.findWithSportById(randomUUID())).toBeNull();
       });
+
+      it('answers a configured contest\'s coverage mode as its template has it, and its Season\'s and sport league\'s own names', async () => {
+        const w = world();
+        const league = await w.league();
+        const event = await w.event({ startDate: at(48) });
+        const contestId = await w.contest(league, [event.id]);
+        await w.configure(contestId);
+
+        const contest = expectDefined(await w.contests.findWithSportById(contestId) ?? undefined);
+        const forEdit = expectDefined(await w.configurations.findForEditByContest(contestId) ?? undefined);
+
+        expect(forEdit.coverageMode).not.toBeNull();
+        expect(contest.coverageMode).toBe(forEdit.coverageMode);
+        expect(contest.seasonName.length).toBeGreaterThan(0);
+        expect(contest.sportLeagueName.length).toBeGreaterThan(0);
+      });
     });
 
     describe('ContestRepository.findStatusSourceById', () => {

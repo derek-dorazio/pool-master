@@ -372,6 +372,9 @@ export class InMemoryContestWorld {
       ...overrides,
     };
     this.configurations.set(configuration.id, configuration);
+    // A contest's coverage mode is its configuration's template's, as the contest reads join it.
+    const contest = this.contests.get(contestId);
+    if (contest !== undefined) this.contests.set(contestId, { ...contest, coverageMode: configuration.coverageMode });
     return configuration;
   }
 
