@@ -357,6 +357,34 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
     await expect(repository().findSlotPlacements(randomUUID())).resolves.toEqual(new Map());
   });
 
+  it('PrismaProviderDefinitionMappingRepository.findSlotValuesOfLeague, findPositionCodesOfLeague and findValuesAt answer a slot\'s season type and place where it has one and null where it has a value, and the positions codes name, leaving out a code that states none and another league\'s (#3994)', async () => {
+    const prisma = getPrisma();
+    const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
+    const mappingId = mine.sportLeagueProviderMappingId;
+    await repository().addMissing(mine.league.id, [mappingId], ownKeyRows(mine));
+    await repository().addMissing(other.league.id, [other.sportLeagueProviderMappingId], ownKeyRows(other));
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: mine.league.id, sportLeagueProviderMappingId: mappingId, meaning: 'STATES_NO_POSITION', providerCode: 'NONE' } });
+    const slotPlacesOf = async () => {
+      const [ofLeague, atMappings] = [await repository().findSlotValuesOfLeague(mine.league.id), await repository().findValuesAt(mine.league.id, [mappingId, other.sportLeagueProviderMappingId])];
+      return [ofLeague.map((slot) => [slot.slotDefinitionId, slot.providerValue, slot.providerSeasonPlace]), atMappings.slots.map((slot) => [slot.definitionId, slot.providerValue, slot.providerSeasonPlace])];
+    };
+    const byCode = [mine.slot.id, mine.slot.key, null];
+    const byPlace = [mine.slot.id, null, { seasonType: 'REGULAR_SEASON', place: 3 }];
+
+    const placedByCode = await slotPlacesOf();
+    await prisma.sportLeagueCompetitionSlotProviderMapping.updateMany({
+      where: { sportLeagueId: mine.league.id, matchType: 'PROVIDER_CODE' },
+      data: { matchType: 'SEASON_PLACE', providerValue: null, providerSeasonType: 'REGULAR_SEASON', providerPlace: 3 },
+    });
+    const placedByPlace = await slotPlacesOf();
+    const values = await repository().findValuesAt(mine.league.id, [mappingId, other.sportLeagueProviderMappingId]);
+
+    for (const slots of placedByCode) expect(slots).toContainEqual(byCode);
+    for (const slots of placedByPlace) expect(slots).toContainEqual(byPlace);
+    expect(values.positions).toEqual([{ sportLeagueProviderMappingId: mappingId, providerValue: mine.position.code, definitionId: mine.position.id }]);
+    await expect(repository().findPositionCodesOfLeague(mine.league.id)).resolves.toEqual([{ sportLeagueProviderMappingId: mappingId, providerCode: mine.position.code, positionId: mine.position.id }]);
+  });
+
   describe('addMissing', () => {
     it('adds one row of each kind at the league\'s provider mapping, and adds none when the same rows are written again', async () => {
       const prisma = getPrisma();
