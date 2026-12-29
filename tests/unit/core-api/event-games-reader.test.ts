@@ -66,6 +66,10 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         const seated = STORED.filter((match) => match.sportEventId === sportEventId).flatMap((match) => match.sides.map((side) => side.sportEventParticipantId));
         return fieldRowIds.filter((id) => seated.includes(id));
       },
+      findSlotsWithMatchupsKnown: async (sportEventIds, seasonSlotIds) => {
+        reads.push(`matchupsKnown:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
+        return stored.findSlotsWithMatchupsKnown(sportEventIds, seasonSlotIds);
+      },
       findShapesInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
         reads.push(`slotShapes:${sportEventIds.join(',')}:${seasonSlotIds.join(',')}`);
         return STORED.filter((match) => sportEventIds.includes(match.sportEventId) && seasonSlotIds.includes(match.slot.seasonSlotId)).map(shapeOf);
@@ -273,6 +277,14 @@ describe('EventGamesReader', () => {
 
     expect([...slots].map(([matchId, slot]) => [matchId, slot.seasonSlotId])).toEqual([['moved', DIVISIONAL.seasonSlotId]]);
     expect(reads).toEqual([`movedTo:moved,${WON.id}`]);
+  });
+
+  it('names the slots whose matchups are known from one ask, leaving out one with a side still to be decided and reading no match', async () => {
+    const waiting = legacyMatch({ id: 'divisional-9', sportEventId: 'event-1', roundNumber: 2, matchNumber: 9, status: MatchStatus.SCHEDULED, slot: DIVISIONAL, homeSportEventParticipantId: 'row-1', awaySportEventParticipantId: null });
+    const { games, reads } = reader([...STORED, waiting]);
+
+    expect(await games.slotsWithMatchupsKnown(['event-1'], [WILD_CARD.seasonSlotId, DIVISIONAL.seasonSlotId])).toEqual(new Set([WILD_CARD.seasonSlotId]));
+    expect(reads).toEqual([`matchupsKnown:event-1:${WILD_CARD.seasonSlotId},${DIVISIONAL.seasonSlotId}`]);
   });
 
   it('counts the games of the named slots and how many are played, a cancelled one in neither, from one count', async () => {

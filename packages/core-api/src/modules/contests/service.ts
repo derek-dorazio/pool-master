@@ -262,7 +262,7 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotGamesPlayed' | 'batchedForLeaderboards'>;
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotGamesPlayed' | 'slotsWithMatchupsKnown' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -616,8 +616,8 @@ export class ContestService {
   /**
    * The pick window of each slot the contest covers (#2016), by `contestSeasonSlotId`, at this
    * service's clock (`slotPickWindow`), and whether its picking is over (`isContestPickingOver`):
-   * its cutoff, plus the lock of its one Game for a contest that closes at a Game, and one read of
-   * the matchups of the slots whose windows still wait on them (`slotWindowNeedsMatchups`): of a
+   * its cutoff, plus the lock of its one Game for a contest that closes at a Game, and one ask of
+   * which matchups are known, of the slots whose windows still wait on them (`slotWindowNeedsMatchups`): of a
    * contest picked slot by slot, the covered slots not closed yet; of any other, its first, while
    * its one window is open. `eventsById` holds the
    * contest's events, already read.
@@ -629,13 +629,12 @@ export class ContestService {
     const first = contest.coveredSlots.at(0);
     const cutoff = (await this.findCutoffs([contest])).get(contest.id) ?? contestCutoff(undefined, contest);
     const locks = await readCutoffLocks(this.deps.eventGames, [cutoff]);
-    const matches = await this.findWindowMatchups(picksSlotBySlot(contest)
+    const matchupsKnown = await this.findMatchupsKnown(picksSlotBySlot(contest)
       ? this.slotsNeedingMatchups(contest, cutoff, contest.coveredSlots, eventsById, locks, now, PickWindowScope.SLOT)
       : this.slotsNeedingMatchups(contest, cutoff, first === undefined ? [] : [first], eventsById, locks, now, PickWindowScope.CONTEST));
     const windowOf = (slot: ContestCoveredSlot, scope: PickWindowScope) => {
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
-      const ofEvent = sportEvent === undefined ? [] : matches.filter((match) => match.sportEventId === sportEvent.id);
-      return slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, locks, now, scope);
+      return slotPickWindow(contest, cutoff, slot, sportEvent, matchupsKnown, locks, now, scope);
     };
     const contestWindow = picksSlotBySlot(contest) || first === undefined ? null : windowOf(first, PickWindowScope.CONTEST);
     const pickWindows = new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, contestWindow ?? windowOf(slot, PickWindowScope.SLOT)] as const));
@@ -646,8 +645,8 @@ export class ContestService {
    * For each live contest picked slot by slot (pick'em, survivor), the covered slot taking picks
    * now (#2641), by contest id, as `contestSeasonSlotId`: its first covered slot whose own pick
    * window (`slotPickWindow`, the rule the one-contest read's `isOpen` uses) is open. Other
-   * contests, and one with no slot open, are left out. One read of matchups for every such contest,
-   * however many are listed: those of the slots whose picks have not closed (`slotWindowNeedsMatchups`).
+   * contests, and one with no slot open, are left out. One ask of which matchups are known for every such
+   * contest, however many are listed: of the slots whose picks have not closed (`slotWindowNeedsMatchups`).
    */
   async findOpenPickSlots(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
     const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
@@ -656,12 +655,12 @@ export class ContestService {
     // A contest picked slot by slot is never squares, so its windows need no rules (`findCutoffs`)
     // and no Game's lock.
     const cutoffs = weekly.map((contest) => ({ contest, cutoff: contestCutoff(undefined, contest) }));
-    const matchups = await this.findWindowMatchups(cutoffs.flatMap(({ contest, cutoff }) => (
+    const matchupsKnown = await this.findMatchupsKnown(cutoffs.flatMap(({ contest, cutoff }) => (
       this.slotsNeedingMatchups(contest, cutoff, contest.coveredSlots, eventsById, [], now, PickWindowScope.SLOT))));
     return new Map(cutoffs.flatMap(({ contest, cutoff }) => {
       const windows = new Map(contest.coveredSlots.map((slot) => {
         const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
-        return [slot.contestSeasonSlotId, slotPickWindow(contest, cutoff, slot, sportEvent, matchups, [], now, PickWindowScope.SLOT)] as const;
+        return [slot.contestSeasonSlotId, slotPickWindow(contest, cutoff, slot, sportEvent, matchupsKnown, [], now, PickWindowScope.SLOT)] as const;
       }));
       const open = this.openPickSlotOf(contest, windows);
       return open === null ? [] : [[contest.id, open] as const];
@@ -685,10 +684,10 @@ export class ContestService {
     });
   }
 
-  /** The matchups of these slots, in one read (`EventGamesReads.slotShapes`); none asked about, nothing read. */
-  private async findWindowMatchups(slots: readonly EventSeasonSlot[]): Promise<SportEventRoundMatchStructure[]> {
-    if (slots.length === 0) return [];
-    return this.deps.eventGames.slotShapes([...new Set(slots.map((slot) => slot.sportEventId))], [...new Set(slots.map((slot) => slot.seasonSlotId))]);
+  /** Which of these slots have their matchups known, in one read (`EventGamesReads.slotsWithMatchupsKnown`); none asked about, nothing read. */
+  private async findMatchupsKnown(slots: readonly EventSeasonSlot[]): Promise<ReadonlySet<string>> {
+    if (slots.length === 0) return new Set();
+    return this.deps.eventGames.slotsWithMatchupsKnown([...new Set(slots.map((slot) => slot.sportEventId))], [...new Set(slots.map((slot) => slot.seasonSlotId))]);
   }
 
   /**
