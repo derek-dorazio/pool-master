@@ -86,19 +86,7 @@ export class OpenChampionshipReader {
   /** One open year's standings, tiles and progress, from what `loadYear` read of it. */
   async readYear(openYear: OpenYears, year: number): Promise<ChampionshipYearView> {
     const unfinished = await this.deps.contestYears.countToGo(openYear.leagueId, [year]);
-    return openYearView(openYear, year, unfinished.get(year) ?? 0, countedFinishesByYear(openYear).get(year) ?? []);
-  }
-
-  /**
-   * The standings, tiles and progress of each open year named, from what `loadYears`
-   * read of them.
-   * Don't use for: one year (`readYear`), or who leads each year (`openYearLeaders`), which reads nothing more.
-   */
-  async readYears(openYears: OpenYears, years: readonly number[]): Promise<ChampionshipYearView[]> {
-    if (years.length === 0) return [];
-    const unfinished = await this.deps.contestYears.countToGo(openYears.leagueId, years);
-    const finishes = countedFinishesByYear(openYears);
-    return years.map((year) => openYearView(openYears, year, unfinished.get(year) ?? 0, finishes.get(year) ?? []));
+    return { ...openYearView(openYear, year, countedFinishesByYear(openYear).get(year) ?? []), contestsToGo: unfinished.get(year) ?? 0 };
   }
 
   /**
@@ -148,9 +136,23 @@ export function playedYearsOf(openYears: OpenYears): number[] {
   return [...countedFinishesByYear(openYears).keys()];
 }
 
+/** An open year's standings and tiles, without how many of its contests are still to go, which takes a read. */
+type OpenYearStandings = Omit<ChampionshipYearView, 'contestsToGo'>;
+
+/**
+ * The standings and tiles of each open year named, from what `loadYears` read of them: a squad's
+ * places over its years. It reads nothing more.
+ * Don't use for: one year's page (`OpenChampionshipReader.readYear`), which also shows the contests
+ * still to go, or who leads each year (`openYearLeaders`).
+ */
+export function openYearsStandings(openYears: OpenYears, years: readonly number[]): OpenYearStandings[] {
+  const finishes = countedFinishesByYear(openYears);
+  return years.map((year) => openYearView(openYears, year, finishes.get(year) ?? []));
+}
+
 /**
  * Every open year with a counted finish and who leads it: the open part of the All years list.
- * Don't use for: a year's standings (`OpenChampionshipReader.readYears`).
+ * Don't use for: a year's standings (`openYearsStandings`).
  */
 export function openYearLeaders(openYears: OpenYears): ChampionshipYearSummaryView[] {
   const { leagueSquads } = openYears;
@@ -183,7 +185,7 @@ function requireProfile<T extends PointsProfile | ChampionshipProfile>(profiles:
  * An open year from its counted finishes (in the order they were settled) and the league's squads,
  * ranked by `rankChampionshipYear` as its close will save it.
  */
-function openYearView({ leagueId, cupName, leagueSquads }: OpenYears, year: number, unfinished: number, finishes: readonly ScoredFinish[]): ChampionshipYearView {
+function openYearView({ leagueId, cupName, leagueSquads }: OpenYears, year: number, finishes: readonly ScoredFinish[]): OpenYearStandings {
   const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
   const ranked = rankChampionshipYear(leagueSquads, finishes);
   const before = positionsBeforeLatest(ranked.map((row) => row.squadId), finishes);
@@ -193,7 +195,6 @@ function openYearView({ leagueId, cupName, leagueSquads }: OpenYears, year: numb
     cupName,
     isOver: false,
     contestsCounted: new Set(finishes.map((finish) => finish.contestId)).size,
-    contestsToGo: unfinished,
     standings: ranked.flatMap((row) => {
       const squad = squadById.get(row.squadId);
       return squad === undefined ? [] : [standingView(squad, row, before === null ? null : (before.get(row.squadId) ?? row.position) - row.position)];
