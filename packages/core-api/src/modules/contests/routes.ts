@@ -6,7 +6,7 @@
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { listResponseRef } from '@poolmaster/shared/dto/summary-detail';
-import { ContestEntryListResponseSchema } from '@poolmaster/shared/dto/contests.dto';
+import { ContestEntryListResponseSchema, ContestListResponseSchema, MyContestEntryListResponseSchema } from '@poolmaster/shared/dto/contests.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
@@ -38,6 +38,7 @@ export interface ContestsModuleOptions extends PlanModuleOptions, LeagueScopedMo
 
 export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
+  const routes = typedRoutes(fastify);
 
   const { leagueMemberships: membershipRepo, contestService, contestManagementService } = opts;
   // Every write here is refused in an inactive league (#2692).
@@ -49,15 +50,15 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
   // --- League-scoped contest routes (under /api/v1/leagues/:id/contests) ---
   // Note: These are registered under the leagues prefix, so :id = leagueId
 
-  fastify.get('/', {
+  routes.get('/', {
     schema: {
       tags: ['Contests'],
-      summary: 'List contests for a league',
+      summary: "List a league's current contests",
       description:
-        "Returns the league's current contests: DRAFT, OPEN and ACTIVE, less any DRAFT that can never open: one with an event COMPLETED or CANCELLED, and one closing at its event's start once an event has started. A DRAFT with no events yet is listed, and so is a bracket starting after round 1 or a squares DRAFT with its game until its event finishes, since those close at their round or game. DRAFT contests are listed for the league's commissioners only. Don't use for finished contests (`listYearFinishedContests`, a championship year at a time). A single contest is `getContest`. Each contest carries its count of entries that submitted at least one event and its sport events' names and starts, so a list needs no per-event reads. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
-      operationId: 'listContests',
+        "DRAFT, OPEN and ACTIVE contests, less any DRAFT that can never open: one with an event COMPLETED or CANCELLED, and one closing at its event's start once an event has started. A DRAFT with no events yet is listed, and so is a bracket starting after round 1 or a squares DRAFT with its game until its event finishes, since those close at their round or game. DRAFT contests are listed for the league's commissioners only. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
+      operationId: 'listCurrentContests',
       response: {
-        200: schemaRef('ContestListResponse'),
+        200: listResponseRef(ContestListResponseSchema),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
       },
@@ -66,15 +67,15 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
     handler: handlers.listContests,
   });
 
-  fastify.get('/my-entries', {
+  routes.get('/my-entries', {
     schema: {
       tags: ['Contests'],
       summary: "List the requester's entries in a league's current contests",
       description:
-        "The requester's own squad's entries, drafts included, in each of the league's OPEN and ACTIVE contests, each with its status in every event of its contest and without its picks (#1197), and the place of each entry an ACTIVE contest's leaderboard ranks, read from the stored board the leaderboard answers from (#1565): one read for what league home, the Contests page and My team show, however many contests are current. Loads: only the contests that squad has entered, with their covered slots in play order, its entries' statuses, and a live contest's stored board. Don't use for the league's contests the squad has not entered (`listContests`), or an entry with its picks (`getContestEntry`). Empty without an active squad in the league. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
+        "One read for what League Home, the Contests page and My team show of the requester's entries, however many contests are current. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.",
       operationId: 'listMyContestEntries',
       response: {
-        200: schemaRef('MyContestEntriesResponse'),
+        200: listResponseRef(MyContestEntryListResponseSchema),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
       },
@@ -83,7 +84,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
     handler: handlers.listMyEntries,
   });
 
-  fastify.post('/', {
+  routes.post('/', {
     schema: {
       tags: ['Contests'],
       summary: 'Create a new contest in a league',
@@ -114,7 +115,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
     handler: createContest,
   });
 
-  fastify.get('/plan-usage', {
+  routes.get('/plan-usage', {
     schema: {
       tags: ['Contests'],
       summary: 'Show what a league uses of its plan\'s caps',

@@ -173,7 +173,6 @@ export type {
   ContestWithDraw,
   ContestWithSport,
   ContestEntryWindow,
-  EnteredContest,
   OpenContestWindow,
   ContestCoveredSlot,
   ContestSquaresGame,

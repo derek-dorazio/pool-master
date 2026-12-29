@@ -6,8 +6,8 @@ import {
   listContestEntriesQueryKey,
   listMyContestEntriesOptions,
   listMyContestEntriesQueryKey,
-  type ContestDto,
-  type MyContestEntriesInContestDto,
+  type ContestDetailDto,
+  type MyContestEntrySummaryDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { contestReads } from './use-contest-query';
@@ -43,7 +43,7 @@ export function useContestEntriesQuery(contestId: string) {
  * What an entry write can change (#1197): the contest's entries, the contest's entry counts and
  * the viewer's entry ids on the contest read, and the viewer's entries across the contest's league.
  */
-export function entryWriteReads(contest: Pick<ContestDto, 'id' | 'leagueId'>) {
+export function entryWriteReads(contest: Pick<ContestDetailDto, 'id' | 'leagueId'>) {
   return [...contestEntryReads(contest.id), ...contestReads(contest.id), ...myEntryReads(contest.leagueId)];
 }
 
@@ -57,8 +57,8 @@ export function useContestEntryQuery(contestId: string, entryId: string, enabled
 }
 
 export type MyContestEntries = {
-  /** The team's entries in each of the league's open and live contests it has entered, by contest, as the API answers them (#3317). */
-  contests: readonly MyContestEntriesInContestDto[];
+  /** The team's entries in the league's open and live contests, in the API's order: by contest, then entry number (#3317). */
+  entries: readonly MyContestEntrySummaryDto[];
   isError: boolean;
   isLoading: boolean;
   /** Whether the entries are known yet, as the rows that describe them read it. */
@@ -66,8 +66,8 @@ export type MyContestEntries = {
 };
 
 /**
- * The viewer's team's entries across the league's open and live contests, by contest, with each
- * live entry's place and each contest's best place, in one read however many there are (#1197,
+ * The viewer's team's entries across the league's open and live contests, with each live entry's
+ * place and the slot waiting for its picks, in one read however many there are (#1197,
  * #1565, #3317). The server answers for the viewer's own team, never another's: `enabled` only
  * says whether to read, false for a viewer without a team, who has nothing to read.
  */
@@ -78,14 +78,14 @@ export function useMyContestEntries(leagueId: string, enabled: boolean): MyConte
     retry: false,
   });
   return {
-    contests: query.data?.contests ?? [],
+    entries: query.data?.entries ?? [],
     isError: query.isError,
     isLoading: query.isLoading,
     state: query.isError ? 'failed' : query.isLoading ? 'loading' : 'ready',
   };
 }
 
-/** The API's row for one contest in the viewer's entries, or none where the team has no entry in it. */
-export function myContestEntriesOf(contests: readonly MyContestEntriesInContestDto[], contestId: string): MyContestEntriesInContestDto | undefined {
-  return contests.find((row) => row.contestId === contestId);
+/** The team's entries in one contest, in the API's order; none where the team has no entry in it. */
+export function myContestEntriesOf(entries: readonly MyContestEntrySummaryDto[], contestId: string): MyContestEntrySummaryDto[] {
+  return entries.filter((row) => row.contestId === contestId);
 }

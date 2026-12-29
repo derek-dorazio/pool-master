@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import type { ContestEntryStatus } from '@poolmaster/contract';
 import { Navigate, useLocation } from 'react-router';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import {
   buildContestBreadcrumb,
   buildLeagueContestPath,
@@ -15,7 +15,7 @@ import { EntryStatusPeek, type EntryStatusFact } from './entry-status-peek';
 import { describeScheduleChanges } from './schedule-changes';
 
 /** What a contest page's frame reads of its contest. */
-type FramedContest = Pick<ContestDto, 'championshipYear' | 'id' | 'leagueId' | 'name' | 'sportEvents' | 'status'>;
+type FramedContest = Pick<ContestDetailDto, 'championshipYear' | 'id' | 'leagueId' | 'name' | 'sportEvents' | 'status'>;
 
 /**
  * Where a contest page belongs when its URL names another league (#1412): the same page under the

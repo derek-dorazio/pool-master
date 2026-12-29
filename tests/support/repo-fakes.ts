@@ -80,7 +80,7 @@ import type {
   UserCredentialsRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, EnteredContest, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
+import type { ContestConfiguration, ContestEntry, ContestRow, ContestWithCoverage, ContestWithDraw, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
@@ -703,12 +703,6 @@ export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
   };
 }
 
-/** The contest as `findCurrentEnteredBySquad` reads it: its covered slots' own rows in play order. */
-export function enteredContestOf(contest: ContestWithCoverage): EnteredContest {
-  const { id, status, contestType, coveredSlots } = contest;
-  return { id, status, contestType, coveredSlots: coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })) };
-}
-
 export function fakeContestEntryRepo(
   overrides: Partial<ContestEntryRepository> = {},
 ): ContestEntryRepository {
@@ -737,7 +731,6 @@ export function fakeContestEntryRepo(
     countForContest: jest.fn().mockResolvedValue({ submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 }),
     countByContests: jest.fn().mockResolvedValue(new Map()),
     lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(true),
-    countSubmittedByContests: jest.fn().mockResolvedValue(new Map()),
     create: createdEntry(echoCreate('contest-entry')),
     edit: echoUpdate(),
     delete: jest.fn().mockResolvedValue({ status: 'deleted' }),

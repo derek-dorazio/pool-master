@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock, X } from 'lucide-react';
 import { ContestEntryStatus, SportEventStatus, SurvivorWeekOutcome, describeSurvivorRules } from '@poolmaster/contract';
-import type { ContestDto, GamePicksResponse } from '@/lib/api';
+import type { ContestDetailDto, GamePicksResponse } from '@/lib/api';
 import { Chip, DetailsPeek, PeekCard, Text, cn, formatDateTimeDisplay, formatNumber, useDisplayPreferences } from '@/features/shared/ui';
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { EventScheduleChip } from './event-schedule-chip';
@@ -56,7 +56,7 @@ function WeekHeading({ week, weekName }: { week: SurvivorWeek; weekName: Survivo
  * its game's kickoff, and an entry's own pick is its own to see before then. Only a submitted
  * week's pick counts, as on the board.
  */
-function useOwnWeekTeams(contest: ContestDto, ownEntryIds: readonly string[], week: SurvivorWeek | null): ReadonlyMap<string, string> {
+function useOwnWeekTeams(contest: ContestDetailDto, ownEntryIds: readonly string[], week: SurvivorWeek | null): ReadonlyMap<string, string> {
   // Each week is read on its own covered slot (18.A0), a playoff's rounds included.
   const reads = useGamePicksQueries(contest, week ? ownEntryIds : [], week?.contestSeasonSlotId ?? '');
   const teamOf = (picks: GamePicksResponse | undefined) => {
@@ -152,7 +152,7 @@ function WeekLine({ detail, formatKickoff, testId }: { detail: SurvivorDetailWee
  * from one line. On a playoff bracket (#785) each round is a week, named as the bracket names it.
  * Polled while the contest is live, so entries drop out as results come in.
  */
-export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
+export function SurvivorLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const contestId = contest.id;
   const { locale } = useDisplayPreferences();
   const { formatKickoff } = useKickoffFormat();

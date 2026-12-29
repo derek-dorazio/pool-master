@@ -1,34 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestDto, ContestEntryDetailDto, ContestEntryPlaceDto } from '@/lib/api';
-import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
-import { entrySlotIdOf } from './test/covered-slots';
+import type { ContestEntryPlaceDto, ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
+import { buildContest, buildContestSportEvent, myContestEntriesData } from './test/contest-admin-fixtures';
 import { describeContestNextStep } from './my-contest-entry';
 
 const open = buildContest({
   id: 'contest-1',
   status: ContestStatus.OPEN,
   sportEvents: [buildContestSportEvent({ startDate: '2026-04-10T12:00:00.000Z' })],
-  canEnter: true,
 });
 
-function entry(id: string, status: ContestEntryStatus) {
-  return buildContestEntry({ id, name: id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] });
+type MyEntryFixture = Parameters<typeof myContestEntriesData>[0][number];
+
+/** One of the team's entries in the contest, as the API's my-entries row gives it: with entries left unless told otherwise. */
+function entry(id: string, status: ContestEntryStatus, overrides: Partial<MyContestEntrySummaryDto> = {}): MyEntryFixture {
+  return { id, name: id, contestId: 'contest-1', status, canAddEntry: true, ...overrides };
 }
 
 type StepInput = Parameters<typeof describeContestNextStep>[0];
 
-/** The step for the team's entries and best place, given as the API's row for the contest (#3317). */
-function nextStep({ myEntries = [], bestPlace = null, ...overrides }: Partial<Omit<StepInput, 'mine'>> & { myEntries?: ContestEntryDetailDto[]; bestPlace?: ContestEntryPlaceDto | null } = {}) {
-  const contest = overrides.contest ?? open;
-  const mine = myEntries.length || bestPlace ? { contestId: contest.id, entries: myEntries.map((entry) => ({ entry, place: null })), bestPlace } : undefined;
+/** The step for the team's entries and their places, given as the API's my-entries rows (#3317). */
+function nextStep({ myEntries = [], places = [], ...overrides }: Partial<Omit<StepInput, 'mine'>> & { myEntries?: MyEntryFixture[]; places?: ContestEntryPlaceDto[] } = {}) {
   return describeContestNextStep({
-    contest,
+    contest: open,
     entriesState: 'ready',
     hasTeam: true,
     leagueCode: 'BIGDAWGS',
     ...overrides,
-    mine,
+    mine: myContestEntriesData(myEntries, places).entries,
   });
 }
 
@@ -58,47 +57,31 @@ describe('describeContestNextStep', () => {
     expect(step).toMatchObject({ kind: 'entered', edit: { label: 'Edit picks', to: '/league/BIGDAWGS/contests/contest-1' } });
   });
 
-  it('says Full on a full contest the team is not in, and offers no Add entry to a team that is', () => {
-    const full: ContestDto = { ...open, isFull: true, canEnter: false };
+  it('starts a new entry on an open contest whatever its row could say of room, since a list row does not say a contest is full', () => {
+    const row: Pick<ContestSummaryDto, 'id' | 'status' | 'entriesOpen'> = { id: open.id, status: open.status, entriesOpen: true };
 
-    expect(nextStep({ contest: full })).toEqual({ kind: 'full' });
-    expect(nextStep({ contest: full, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({ kind: 'entered', canAddEntry: false });
+    expect(nextStep({ contest: row })).toEqual({ kind: 'start' });
   });
 
-  it('follows the API\'s isFull alone, saying nothing rather than Full when the counts look full but the API says there is room', () => {
-    const countsLookFull: ContestDto = { ...open, entriesPerContest: 2, allEntryCount: 2, entryCount: 2, isFull: false, canEnter: false };
-
-    expect(nextStep({ contest: countsLookFull })).toEqual({ kind: 'none' });
+  it('offers no Add entry once the API answers none of the team\'s entries may add another', () => {
+    expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED, { canAddEntry: false })] })).toMatchObject({ kind: 'entered', canAddEntry: false });
   });
 
-  it('offers no Add entry to a team at its own entry limit in a contest with room, as the API says it cannot enter', () => {
-    const atTeamLimit: ContestDto = { ...open, entriesPerContest: 50, allEntryCount: 3, canEnter: false };
+  it('gives a live contest the place of the entry the API marks as its best, or none when the team is not in it', () => {
+    const live = { ...open, status: ContestStatus.ACTIVE };
+    const place: ContestEntryPlaceDto = { entryId: 'entry-1', position: 3, tied: false, displayPosition: '3', isOut: false };
+    const worse: ContestEntryPlaceDto = { entryId: 'entry-2', position: 9, tied: false, displayPosition: '9', isOut: false };
 
-    expect(nextStep({ contest: atTeamLimit, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({ kind: 'entered', canAddEntry: false });
-  });
-
-  it('gives a live contest the team\'s best place, or none when it is not in it', () => {
-    const live: ContestDto = { ...open, status: ContestStatus.ACTIVE };
-    const place = { entryId: 'entry-1', position: 3, tied: false, displayPosition: '3', isOut: false };
-
-    expect(nextStep({ contest: live, bestPlace: place })).toEqual({ kind: 'standing', place, picks: null });
+    expect(nextStep({ contest: live, myEntries: [entry('entry-2', ContestEntryStatus.SUBMITTED), entry('entry-1', ContestEntryStatus.SUBMITTED)], places: [worse, place] })).toEqual({ kind: 'standing', place, picks: null });
     expect(nextStep({ contest: live })).toEqual({ kind: 'standing', place: null, picks: null });
   });
 
   describe('a live contest picked week by week', () => {
-    const weeks = [1, 2].map((week) => buildContestSportEvent({ sportEventId: `week-${week}`, name: `Week ${week}`, startDate: `2026-04-0${week}T17:00:00.000Z` }));
-    const base = buildContest({ id: 'survivor', status: ContestStatus.ACTIVE, contestType: ContestType.SURVIVOR, sportEvents: weeks });
-    const survivor: ContestDto = {
-      ...base,
-      coveredSlots: base.coveredSlots.map((slot, index) => ({ ...slot, weekNumber: index + 1 })),
-      openPickSlotId: entrySlotIdOf('week-2'),
-    };
-    const onWeek2 = (id: string, status: ContestEntryStatus) => buildContestEntry({ id, name: id, slots: [
-      { contestSeasonSlotId: entrySlotIdOf('week-1'), status: ContestEntryStatus.SUBMITTED },
-      { contestSeasonSlotId: entrySlotIdOf('week-2'), status },
-    ] });
+    const survivor = { ...open, id: 'survivor', status: ContestStatus.ACTIVE, contestType: ContestType.SURVIVOR };
+    const week2 = (status: ContestEntryStatus): MyContestEntrySummaryDto['openPickSlot'] => ({ contestSeasonSlotId: 'contest-slot-week-2', weekNumber: 2, status });
+    const onWeek2 = (id: string, status: ContestEntryStatus): MyEntryFixture => ({ ...entry(id, ContestEntryStatus.SUBMITTED), contestId: 'survivor', openPickSlot: week2(status) });
 
-    it('offers Make week 2 picks beside the standing once week 1 has kicked off and week 2 takes picks, for an entry with none on week 2', () => {
+    it('offers Make week 2 picks beside the standing once the API names week 2 as taking the entry\'s picks, for an entry with none on it', () => {
       expect(nextStep({ contest: survivor, myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toEqual({
         kind: 'standing',
         place: null,
@@ -106,7 +89,13 @@ describe('describeContestNextStep', () => {
       });
     });
 
-    it('offers Edit picks once week 2\'s picks are in, and the contest page when the team has more than one entry', () => {
+    it('offers Finish your picks for an open slot that has no week number', () => {
+      const noWeek: MyEntryFixture = { ...onWeek2('entry-1', ContestEntryStatus.DRAFT), openPickSlot: { contestSeasonSlotId: 'contest-slot-round', weekNumber: null, status: ContestEntryStatus.DRAFT } };
+
+      expect(nextStep({ contest: survivor, myEntries: [noWeek] })).toMatchObject({ picks: { label: 'Finish your picks' } });
+    });
+
+    it('offers Edit picks once week 2\'s picks are in, and the contest page when the team has more than one entry asked for picks', () => {
       expect(nextStep({ contest: survivor, myEntries: [onWeek2('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({
         picks: { label: 'Edit picks', to: '/league/BIGDAWGS/contests/survivor/entries/entry-1' },
       });
@@ -115,10 +104,10 @@ describe('describeContestNextStep', () => {
       });
     });
 
-    it('offers no picks while no week takes picks, to a team with no entry, or while its entries are unknown', () => {
-      expect(nextStep({ contest: { ...survivor, openPickSlotId: null }, myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toMatchObject({ picks: null });
+    it('offers no picks while the API names no open slot on any entry, to a team with no entry, or while its entries are unknown', () => {
+      expect(nextStep({ contest: survivor, myEntries: [{ ...onWeek2('entry-1', ContestEntryStatus.DRAFT), openPickSlot: null }] })).toMatchObject({ picks: null });
       expect(nextStep({ contest: survivor })).toMatchObject({ picks: null });
-      expect(nextStep({ contest: survivor, entriesState: 'loading', myEntries: undefined })).toMatchObject({ kind: 'standing', picks: null });
+      expect(nextStep({ contest: survivor, entriesState: 'loading', myEntries: [onWeek2('entry-1', ContestEntryStatus.DRAFT)] })).toMatchObject({ kind: 'standing', picks: null });
     });
   });
 
@@ -128,8 +117,8 @@ describe('describeContestNextStep', () => {
   });
 
   it('only notes why while the entries are unknown or the viewer has no team, so it never starts a second entry', () => {
-    expect(nextStep({ entriesState: 'loading', myEntries: undefined })).toEqual({ kind: 'note', note: 'Checking your entry...' });
-    expect(nextStep({ entriesState: 'failed', myEntries: undefined })).toEqual({ kind: 'note', note: "We couldn't check your entry." });
+    expect(nextStep({ entriesState: 'loading' })).toEqual({ kind: 'note', note: 'Checking your entry...' });
+    expect(nextStep({ entriesState: 'failed' })).toEqual({ kind: 'note', note: "We couldn't check your entry." });
     expect(nextStep({ hasTeam: false })).toEqual({ kind: 'note', note: 'Create your team to enter.' });
   });
 });

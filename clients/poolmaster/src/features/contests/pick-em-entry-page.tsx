@@ -2,7 +2,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ContestEntryStatus, PickEmMode, type PredictionVoidReason, SlotKind, formatPickEmRulesName, formatContestTypeName } from '@poolmaster/contract';
-import type { ContestDto, SaveGamePicksRequest } from '@/lib/api';
+import type { ContestDetailDto, SaveGamePicksRequest } from '@/lib/api';
 import {
   Notice,
   ErrorState,
@@ -71,7 +71,7 @@ function voidedPickText(
  * picked and submitted on its own: a ONE_EVENT season's weeks and a playoff's rounds (#785) are
  * each a week of the switcher.
  */
-export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
+export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
   const displayPreferences = useDisplayPreferences();
   const { entryId = '' } = useParams<{ entryId: string }>();
   const contestId = contest.id;
@@ -192,7 +192,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
     { tiebreakerOpen: tiebreakerGameOpen },
   ) ?? (canSubmit ? null : submitClosed());
-  const nameEditable = gamePicks.ownEntry && contest.entriesOpen === true;
+  const nameEditable = gamePicks.ownEntry && contest.entriesOpen;
 
   return (
     <ContestEntryFrame
@@ -251,7 +251,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
           : gamePicks.mode === PickEmMode.CONFIDENCE
           ? displayString('page.contests.pickEmConfidenceHelp', { instruction: pickInstruction, n: gamePicks.confidenceCount ?? gamePicks.gameCount })
           : displayString('page.contests.pickEmStraightHelp', { instruction: pickInstruction })) : undefined}
-        helpLink={canChange ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
+        helpLink={canChange ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) } : undefined}
         padded
         testId="pick-em-picks"
         title={canChange ? (isSurvivor ? displayString('page.contests.pickEmPickAWinner') : displayString('page.contests.pickEmPickEachGame')) : displayString('page.contests.pickEmPicks')}

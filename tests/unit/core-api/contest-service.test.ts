@@ -501,6 +501,8 @@ describe('ContestService', () => {
     });
   });
 
+  });
+
   describe('getContest', () => {
     it.each([
       ['a member', LeagueRole.MEMBER, false],
@@ -800,67 +802,6 @@ describe('ContestService', () => {
 
       expect(result.map((contest) => contest.id)).toEqual(expected);
     });
-
-    it('counts the listed contests\' submitted entries in one grouped read, never reading entries one contest at a time (#1161)', async () => {
-      const entryRepo = createMockEntryRepo({
-        countSubmittedByContests: jest.fn().mockResolvedValue(new Map([['contest-1', 2], ['contest-2', 1]])),
-      });
-      const service = buildService({
-        contests: createMockContestRepo(),
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-        entries: entryRepo,
-      });
-
-      const counts = await service.countEntriesByContest(['contest-1', 'contest-2']);
-
-      expect(counts).toEqual(new Map([['contest-1', 2], ['contest-2', 1]]));
-      expect(entryRepo.countSubmittedByContests).toHaveBeenCalledTimes(1);
-      expect(entryRepo.findByContest).not.toHaveBeenCalled();
-    });
-
-    it('counts every entry the listed contests hold, drafts included, in one grouped read (#1781)', async () => {
-      const entryRepo = createMockEntryRepo({ countByContests: jest.fn().mockResolvedValue(new Map([['contest-1', 10]])) });
-      const service = buildService({ entries: entryRepo });
-
-      await expect(service.countAllEntriesByContest(['contest-1'])).resolves.toEqual(new Map([['contest-1', 10]]));
-      expect(entryRepo.countByContests).toHaveBeenCalledTimes(1);
-    });
-
-    it('gives each live contest its progress over its covered slots, counting games once for every one-slot pick\'em among them and never for a season or a roster contest (#1782, #2515)', async () => {
-      const slotGamesPlayed = jest.fn().mockResolvedValue([
-        { sportEventId: 'week-12', seasonSlotId: 'slot-12', games: 2, played: 1 },
-        { sportEventId: 'week-13', seasonSlotId: 'slot-13', games: 2, played: 1 },
-      ]);
-      const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotGamesPlayed }) });
-      const week = (seasonSlotId: string, sportEventId: string, status: SeasonSlotStatus) => buildCoveredSlot({ seasonSlotId, sportEventId, status, slotKind: SlotKind.WEEK });
-      const contests = [
-        buildContest({ id: 'one-week', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('slot-12', 'week-12', SeasonSlotStatus.IN_PROGRESS)] }),
-        buildContest({ id: 'other-week', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('slot-13', 'week-13', SeasonSlotStatus.IN_PROGRESS)] }),
-        buildContest({ id: 'season', contestType: 'PICK_EM', status: 'ACTIVE', coveredSlots: [week('w1', 'w1', SeasonSlotStatus.COMPLETED), week('w2', 'w2', SeasonSlotStatus.IN_PROGRESS)] }),
-        buildContest({ id: 'golf', status: 'ACTIVE', coveredSlots: [buildCoveredSlot({ sportEventId: 'masters', status: SeasonSlotStatus.IN_PROGRESS })] }),
-        buildContest({ id: 'open', status: 'OPEN', coveredSlots: [week('slot-12', 'week-12', SeasonSlotStatus.SCHEDULED)] }),
-      ];
-
-      const progress = await service.findLiveProgress(contests);
-
-      expect(progress).toEqual(new Map([
-        ['one-week', { played: 1, total: 2, unit: 'GAMES' }],
-        ['other-week', { played: 1, total: 2, unit: 'GAMES' }],
-        ['season', { played: 1, total: 2, unit: 'WEEKS' }],
-      ]));
-      expect(slotGamesPlayed).toHaveBeenCalledTimes(1);
-      expect(slotGamesPlayed).toHaveBeenCalledWith(['week-12', 'week-13'], ['slot-12', 'slot-13']);
-    });
-
-    it('counts no games when no listed contest counts them', async () => {
-      const slotGamesPlayed = jest.fn();
-      const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotGamesPlayed }) });
-
-      await expect(service.findLiveProgress([buildContest({ id: 'open', status: 'OPEN', coveredSlots: [buildCoveredSlot({ sportEventId: 'e1' })] })])).resolves.toEqual(new Map());
-      expect(slotGamesPlayed).not.toHaveBeenCalled();
-    });
-  });
 
   describe('getContest', () => {
     it('returns the contest', async () => {
@@ -2966,17 +2907,6 @@ describe('ContestService list reads', () => {
       ['contest-b', 100_000],
       ['contest-c', contestEntriesCap(platinum, null)],
     ]));
-  });
-
-  it('gives a live one-slot prediction contest whose slot has no games yet no progress', async () => {
-    const slotGamesPlayed = jest.fn().mockResolvedValue([]);
-    const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotGamesPlayed }) });
-    const contest = buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, coveredSlots: [buildCoveredSlot({ seasonSlotId: 'slot-1', sportEventId: 'event-1', slotKind: SlotKind.WEEK, status: SeasonSlotStatus.IN_PROGRESS })] });
-
-    const progress = await service.findLiveProgress([contest]);
-
-    expect(progress).toEqual(new Map());
-    expect(slotGamesPlayed).toHaveBeenCalledWith(['event-1'], ['slot-1']);
   });
 
   it('lists my entries only in the contests it was asked about, leaving out a row of any other contest', async () => {

@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { BracketLeaderboardResponse, ContestDto } from '@/lib/api';
+import type { BracketLeaderboardResponse, ContestDetailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { ErrorState, LoadingState, ReadOnlyDetailModal, formatPlace } from '@/features/shared/ui';
 import { describeBracketTiebreaker, formatPoints } from './bracket-layout';
@@ -24,7 +24,7 @@ function describeBracketStanding(row: BracketBoardRow): string {
 }
 
 /** The entry's bracket, drawn read-only once its picks load. */
-function EntryBracket({ contest, entryId, isMine, sportEventId }: { contest: ContestDto; entryId: string; isMine: boolean; sportEventId: string }) {
+function EntryBracket({ contest, entryId, isMine, sportEventId }: { contest: ContestDetailDto; entryId: string; isMine: boolean; sportEventId: string }) {
   const picksQuery = useGamePicksQuery(contest, entryId, entrySlotIdOfEvent(contest, sportEventId) ?? '');
   if (picksQuery.isError) {
     return (
@@ -62,7 +62,7 @@ export function BracketEntryDialog({
   row,
   sportEventId,
 }: {
-  contest: ContestDto;
+  contest: ContestDetailDto;
   isMine: boolean;
   onClose: () => void;
   /** The entry shown; null while the dialog is closed. */

@@ -111,7 +111,6 @@ export function LeagueHomePage() {
             {/* The guide replaces the empty contests line while it shows; with contests, both show. */}
             {more.length || finals.length || (!heroes.length && !setupGuideShown) ? (
               <MoreContestsCard
-                canExpand={viewer.managesLeague}
                 contests={more}
                 finals={finals}
                 focusContestId={focusContestId}

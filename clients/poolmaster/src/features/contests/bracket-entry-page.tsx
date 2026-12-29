@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from 'react-router';
 import { ContestEntryStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import {
   formatDateTimeDisplay,
   useDisplayPreferences,
@@ -34,7 +34,7 @@ import { TiebreakerNumberField } from './tiebreaker-number-field';
  * marked. Every pick answers with the whole bracket, which replaces the view: a changed pick may
  * have cleared later picks that no longer follow from it.
  */
-export function BracketEntryPage({ contest }: { contest: ContestDto }) {
+export function BracketEntryPage({ contest }: { contest: ContestDetailDto }) {
   const { entryId = '' } = useParams<{ entryId: string }>();
   const contestId = contest.id;
   const displayPreferences = useDisplayPreferences();
@@ -110,7 +110,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
     ? displayString('page.contests.bracketPickEvery', { match: match.one, n: stillToPick })
     : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? displayString('page.contests.bracketEnterTiebreaker')
     : canSubmit ? null : submitClosed();
-  const nameEditable = gamePicks.ownEntry && contest.entriesOpen === true;
+  const nameEditable = gamePicks.ownEntry && contest.entriesOpen;
   const status = picksHidden ? null : gamePicks.status;
 
   return (
@@ -145,7 +145,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
           <SectionCard
             headingLevel={3}
             help={canPick ? displayString('page.contests.bracketHelp', { match: match.one, participants: participant.many, closes: closesAt }) : undefined}
-            helpLink={canPick ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
+            helpLink={canPick ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) } : undefined}
             padded
             testId="bracket-picks"
             title={canPick ? displayString('page.contests.bracketFillIn') : displayString('page.contests.bracketTitle')}

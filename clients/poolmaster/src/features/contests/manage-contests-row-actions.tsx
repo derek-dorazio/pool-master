@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus } from '@poolmaster/contract';
 import { useState } from 'react';
-import type { ContestDto, FinishedContestDto } from '@/lib/api';
+import type { ContestSummaryDto, FinishedContestDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { RowActionsMenu, type RowAction } from '@/features/shared/ui';
 import { DeleteContestDialog } from './delete-contest-dialog';
@@ -20,7 +20,7 @@ export function ManageContestsRowActions({
   leagueCode,
   leagueId,
 }: {
-  contest: ContestDto;
+  contest: ContestSummaryDto;
   leagueCode: string;
   leagueId: string;
 }) {

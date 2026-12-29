@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus, type ContestType } from '@poolmaster/contract';
-import type { ContestDto, LeagueDto } from '@/lib/api';
+import type { ContestDetailDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
 
@@ -114,7 +114,7 @@ export function buildLeagueContestEntryLinkPath(leagueCode: string, contestId: s
  */
 export function buildContestBreadcrumb(
   leagueCode: string,
-  contest: Pick<ContestDto, 'championshipYear' | 'id' | 'status'>,
+  contest: Pick<ContestDetailDto, 'championshipYear' | 'id' | 'status'>,
 ): { href: string; label: string } {
   if (contest.status !== ContestStatus.COMPLETED) {
     return { href: `${buildLeaguePath(leagueCode)}?focus=${encodeURIComponent(contest.id)}`, label: displayString('page.leagues.menuHome') };

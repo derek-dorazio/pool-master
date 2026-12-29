@@ -204,14 +204,14 @@ const SyncProviderChangeOverrideDtoSchema = z.object({
 export type SyncProviderChangeOverrideDto = z.infer<typeof SyncProviderChangeOverrideDtoSchema>;
 
 const SyncProviderChangeRankedContestDtoSchema = z.object({
-  contestId: z.uuid().describe('The contest (ContestDto id).'),
+  contestId: z.uuid().describe('The contest (ContestSummaryDto id).'),
   name: z.string().describe('Its name.'),
   rankedTopN: z.number().int().min(1).describe('How many ranked teams its games count.'),
 }).describe('A ranked pick\'em contest not yet final that a provider change would leave waiting for a poll that never comes.');
 
 /** A Clutch Card not yet final that a change would leave with no player stats, ratings or tiers (#3536). */
 const StrandedClutchCardDtoSchema = registerSchema('StrandedClutchCardDto', z.object({
-  contestId: z.uuid().describe('The contest (ContestDto id).'),
+  contestId: z.uuid().describe('The contest (ContestSummaryDto id).'),
   name: z.string().describe('Its name.'),
   sportLeagueId: z.uuid().describe('The sport league it is played in.'),
   sportLeagueName: z.string().describe('That sport league\'s name.'),

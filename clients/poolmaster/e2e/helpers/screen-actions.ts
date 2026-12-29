@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, type Response } from '@playwright/test';
-import type { ContestDto, ContestManagementResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ContestDetailDto, ContestManagementResponse, ContestSummaryDto, MyContestEntrySummaryDto, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 
 /**
  * #2819 — the actions a contest's screens offer, and the API answer that allows each. Every
@@ -27,7 +27,11 @@ export type ContestAction =
 export type ViewerReads = {
   isCommissioner: boolean;
   /** The single-contest read as the viewer; null when the API refuses it (a member, before Open). */
-  contest: ContestDto | null;
+  contest: ContestDetailDto | null;
+  /** The contest's row on its league's list of current contests as the viewer reads it; null when the list leaves it out. */
+  listed: ContestSummaryDto | null;
+  /** The viewer's own entries in the contest, as the league's my-entries read answers them. */
+  myEntries: readonly MyContestEntrySummaryDto[];
   /** The managed-contest read; null for a member. */
   managed: ContestManagementResponse['contest'] | null;
   /** A squares contest's board as the viewer reads it; null for any other contest type. */
@@ -36,17 +40,28 @@ export type ViewerReads = {
   room: SelectionStateResponse | null;
 };
 
-const mine = (reads: ViewerReads) => reads.contest?.myEntryIds?.length ?? 0;
+const mine = (reads: ViewerReads) => reads.contest?.myEntryIds.length ?? 0;
 
-/** Each action's rule: when the API's answers allow it for this viewer now. */
-const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
-  'make-picks': (reads) => reads.contest?.canEnter === true && reads.contest.membersPick && mine(reads) === 0,
-  'join-draw': (reads) => reads.contest?.canEnter === true && !reads.contest.membersPick && mine(reads) === 0,
-  'add-entry': (reads) => reads.contest?.canEnter === true && mine(reads) > 0,
-  // A team's own entries take changes until the entry cutoff, as the API answers (#2873).
-  'edit-picks': (reads) => reads.contest?.canEditPicks === true,
-  // A live contest picked slot by slot asks for the slot taking picks now (#2641).
-  'week-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'ACTIVE' && (reads.contest.openPickSlotId ?? null) !== null,
+/** Whether the viewer has a team the contest could take an entry from: the one refusal a list row cannot show. */
+const hasTeam = (reads: ViewerReads) => reads.contest?.entryRefusal !== 'NO_TEAM';
+
+/**
+ * Whether a list of contests lets the viewer start an entry (#3980): its row says the contest takes
+ * entries, and the viewer has a team. A row does not say a contest is full, so the list offers the
+ * entry and the API refuses it; the contest's own page goes by `canEnter`.
+ */
+const listTakesEntry = (reads: ViewerReads) => reads.listed?.entriesOpen === true && hasTeam(reads);
+
+/** Each action's rule: when the API's answers allow it for this viewer now, on the surface asking. */
+const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads, surface: Surface) => boolean> = {
+  'make-picks': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.listed?.membersPick === true && reads.myEntries.length === 0 : reads.contest?.canEnter === true && reads.contest.membersPick && mine(reads) === 0),
+  'join-draw': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.listed?.membersPick === false && reads.myEntries.length === 0 : reads.contest?.canEnter === true && !reads.contest.membersPick && mine(reads) === 0),
+  // On a list, whether the team may add an entry is on its own entry rows (`canAddEntry`).
+  'add-entry': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.myEntries.some((entry) => entry.canAddEntry) : reads.contest?.canEnter === true && mine(reads) > 0),
+  // A team's own entries take changes until the entry cutoff, as the API answers (#2873): on a list, while its row takes entries.
+  'edit-picks': (reads, surface) => (surface === 'leagueHome' ? reads.listed?.entriesOpen === true && reads.myEntries.length > 0 : reads.contest?.canEditPicks === true),
+  // A live contest picked slot by slot asks for the slot taking picks now, named on the viewer's own entry rows (#2641, #3980).
+  'week-picks': (reads) => reads.listed?.status === 'ACTIVE' && reads.myEntries.some((entry) => entry.openPickSlot !== null),
   'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,
   // The contest page's header links to the manage page in Set up, where it stands in for the entry button, for whoever the API says manages the contest (#2873).
   'manage': ({ contest }) => contest?.canManage === true && contest.status === 'DRAFT',
@@ -78,7 +93,7 @@ function shownInAnotherForm(surface: Surface, action: ContestAction, reads: View
 
 /** The actions the API allows the viewer on a surface, sorted. */
 export function allowedActions(surface: Surface, reads: ViewerReads): string[] {
-  return SURFACES[surface].filter((action) => ALLOWED_WHEN[action](reads) && !shownInAnotherForm(surface, action, reads)).sort();
+  return SURFACES[surface].filter((action) => ALLOWED_WHEN[action](reads, surface) && !shownInAnotherForm(surface, action, reads)).sort();
 }
 
 /** The actions a screen offers: every `data-action` on it, each once, sorted. */

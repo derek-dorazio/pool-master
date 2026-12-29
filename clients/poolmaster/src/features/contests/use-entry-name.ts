@@ -1,6 +1,6 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { useState } from 'react';
-import { updateContestEntry, type ContestDto } from '@/lib/api';
+import { updateContestEntry, type ContestDetailDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { entryWriteReads } from './use-contest-entries';
 
@@ -8,7 +8,7 @@ import { entryWriteReads } from './use-contest-entries';
  * The entry's name on a pick screen whose picks save one at a time (#1769): the draft being typed
  * in the Name and submit card, and the save that the card's one button runs.
  */
-export function useEntryName({ contest, entryId, savedName }: { contest: Pick<ContestDto, 'id' | 'leagueId'>; entryId: string; savedName: string }) {
+export function useEntryName({ contest, entryId, savedName }: { contest: Pick<ContestDetailDto, 'id' | 'leagueId'>; entryId: string; savedName: string }) {
   // Null until the viewer types, so a refetch never overwrites what is being typed.
   const [draft, setDraft] = useState<string | null>(null);
   const rename = useInvalidatingMutation({

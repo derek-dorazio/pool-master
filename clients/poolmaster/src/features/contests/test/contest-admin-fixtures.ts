@@ -1,17 +1,17 @@
 import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/contract';
+import { ContestEntryStatus, ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/contract';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
   FinishedContestDto,
   ContestConfigTemplateDto,
-  ContestDto,
+  ContestDetailDto,
   ContestEntryDetailDto,
   ContestEntrySummaryDto,
   ContestEntryPlaceDto,
-  MyContestEntriesResponse,
-  MyContestEntryDto,
+  MyContestEntryListResponse,
+  MyContestEntrySummaryDto,
   ContestManagementDetailDto,
   ContestOfferingDto,
   ContestOfferingEventDto,
@@ -176,6 +176,7 @@ export function buildContestSportEvent(
     status: 'SCHEDULED',
     participantType: 'INDIVIDUAL',
     scoringFamily: 'STROKE_PLAY',
+    tierSetSeasonSlotId: null,
     ...overrides,
   };
 }
@@ -190,12 +191,16 @@ function fiveMinutesBefore(start: string | null | undefined): string | null {
   return start ? new Date(Date.parse(start) - 5 * 60_000).toISOString() : null;
 }
 
-export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
+export function buildContest(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
+  // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
+  // a contest whose start has passed says so with `entriesOpen: false`, as the API would.
+  const entriesOpen = overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt);
+  const canEnter = overrides.canEnter ?? false;
   return withCoverage({
     membersPick: true,
-    startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
-    locksAt: 'locksAt' in overrides ? overrides.locksAt : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
+    startsAt: 'startsAt' in overrides ? overrides.startsAt ?? null : sportEvents.at(0)?.startDate ?? null,
+    locksAt: 'locksAt' in overrides ? overrides.locksAt ?? null : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
     id: 'contest-1',
     name: 'Masters One-and-Done',
     status: 'DRAFT',
@@ -205,14 +210,25 @@ export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
     entriesPerContest: null,
     sportEvents,
     sport: 'GOLF',
+    sportUrlSegment: 'golf',
+    drawnAt: null,
     entryCount: 0,
     enteredSquadCount: 0,
     allEntryCount: 0,
+    isFull: false,
+    canWithdraw: false,
+    canEditPicks: false,
+    canManage: false,
+    isPickingOver: false,
     myEntryIds: [],
+    endsAt: null,
+    createdAt: '2026-04-01T00:00:00.000Z',
+    updatedAt: '2026-04-01T00:00:00.000Z',
     ...overrides,
-    // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
-    // a contest whose start has passed says so with `entriesOpen: false`, as the API would.
-    entriesOpen: overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt),
+    entriesOpen,
+    canEnter,
+    // Why the viewer cannot enter, as the API pairs it with `canEnter`: none when they can.
+    entryRefusal: overrides.entryRefusal ?? (canEnter ? null : entriesOpen ? 'CONTEST_FULL' : 'ENTRIES_CLOSED'),
   });
 }
 
@@ -437,23 +453,33 @@ async function servedEvent(
 }
 
 /**
- * The API's my-entries answer for these entries and places (#3317): by contest in entry order,
- * each entry with its place, and the contest's best place given as the API gives it, the lowest
- * position. Test data only: the web reads `bestPlace` and never ranks.
+ * The API's my-entries answer for these entries and places (#3317): one row per entry, in the
+ * order given, each with its place, and the one whose place its contest's row shows marked as the
+ * API marks it, the lowest position. An entry given `slots` is SUBMITTED once one of them is.
+ * Test data only: the web reads `isContestBest` and `status`, and never ranks.
  */
 export function myContestEntriesData(
-  entries: readonly (MyContestEntryDto['entry'] & { contestId: string })[],
+  entries: readonly (Pick<MyContestEntrySummaryDto, 'id' | 'name' | 'contestId'> & Partial<MyContestEntrySummaryDto> & { slots?: readonly { status: MyContestEntrySummaryDto['status'] }[] })[],
   places: readonly (Pick<ContestEntryPlaceDto, 'entryId' | 'position' | 'displayPosition'> & Partial<ContestEntryPlaceDto>)[] = [],
-): MyContestEntriesResponse {
-  const placeOf = new Map(places.map((place) => [place.entryId, { tied: false, isOut: false, ...place }]));
-  const contestIds = [...new Set(entries.map((entry) => entry.contestId))];
+): MyContestEntryListResponse {
+  const placeOf = new Map(places.map((place): [string, ContestEntryPlaceDto] => [place.entryId, { tied: false, isOut: false, ...place }]));
+  const bestOf = new Map<string, ContestEntryPlaceDto>();
+  for (const entry of entries) {
+    const place = placeOf.get(entry.id);
+    const best = bestOf.get(entry.contestId);
+    if (place !== undefined && (best === undefined || place.position < best.position)) bestOf.set(entry.contestId, place);
+  }
   return {
-    contests: contestIds.map((contestId) => {
-      const mine = entries.filter((entry) => entry.contestId === contestId).map(({ id, name, slots }) => ({ entry: { id, name, slots }, place: placeOf.get(id) ?? null }));
-      const ranked = mine.flatMap(({ place }) => (place === null ? [] : [place]));
-      const bestPlace = ranked.reduce<ContestEntryPlaceDto | null>((best, place) => (best === null || place.position < best.position ? place : best), null);
-      return { contestId, entries: mine, bestPlace };
-    }),
+    entries: entries.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      contestId: entry.contestId,
+      status: entry.status ?? (entry.slots?.some((slot) => slot.status === ContestEntryStatus.SUBMITTED) ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT),
+      openPickSlot: entry.openPickSlot ?? null,
+      canAddEntry: entry.canAddEntry ?? false,
+      place: placeOf.get(entry.id) ?? null,
+      isContestBest: bestOf.get(entry.contestId)?.entryId === entry.id,
+    })),
   };
 }
 

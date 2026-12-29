@@ -86,7 +86,6 @@ import {
   withCoverageOf,
   withDrawOf,
   openWindowOf,
-  enteredContestOf,
 } from './repo-fakes';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from './scoring-fixtures';
 import type { PlanConfig } from '@poolmaster/shared/dto';
@@ -562,7 +561,7 @@ export class InMemoryContestWorld {
           .sort(newestFirst).map(openWindowOf),
       findCurrentEnteredBySquad: async (squadId) =>
         [...this.contests.values()].filter((contest) => ACTIVE_LEAGUE_CONTEST_STATUSES.includes(contest.status)
-          && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).map(enteredContestOf),
+          && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).flatMap((contest) => withDrawOf(contest) ?? []),
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
@@ -833,9 +832,6 @@ export class InMemoryContestWorld {
         };
       },
       countByContests: unexercised('ContestEntryRepository.countByContests'),
-      countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
-        [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
-          && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
       // A lock: one process has no other writer to wait for.
       lockLeagueAndEnteredTeams: async () => true,
       create: async (input, limits) => {

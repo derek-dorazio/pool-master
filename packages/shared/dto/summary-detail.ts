@@ -34,7 +34,7 @@ import type { ModelName } from '../db/model-owners';
 import { registerSchema } from './schema-registry';
 
 /** How a row's field is loaded when it is not the row's own. Exported with its first use in a DTO module. */
-const LoadedKind = {
+export const LoadedKind = {
   /** A join to the row's child rows. Needs its reason. */
   CHILD_JOIN: 'CHILD_JOIN',
   /** A count, total or flag worked out from child rows. Needs its reason and the owner's decision. */

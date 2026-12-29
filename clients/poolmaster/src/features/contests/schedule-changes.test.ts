@@ -1,6 +1,6 @@
 import { SportEventStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import { contestScheduleChipStatus, describeScheduleChanges } from './schedule-changes';
+import { describeScheduleChanges } from './schedule-changes';
 
 describe('describeScheduleChanges', () => {
   it('says each cancelled event scores nothing, in contest order, in one line, and leaves out the events on schedule', () => {
@@ -24,17 +24,5 @@ describe('describeScheduleChanges', () => {
       { name: 'Week 12', weekName: null, status: SportEventStatus.SCHEDULED },
       { name: 'Week 13', weekName: null, status: SportEventStatus.IN_PROGRESS },
     ])).toBeNull();
-  });
-});
-
-describe('contestScheduleChipStatus', () => {
-  it('chips a contest Cancelled only once every event is cancelled', () => {
-    expect(contestScheduleChipStatus([{ status: SportEventStatus.CANCELLED }])).toBe(SportEventStatus.CANCELLED);
-    expect(contestScheduleChipStatus([{ status: SportEventStatus.CANCELLED }, { status: SportEventStatus.SCHEDULED }])).toBeNull();
-  });
-
-  it('gives no chip to a contest on schedule or with no events', () => {
-    expect(contestScheduleChipStatus([{ status: SportEventStatus.SCHEDULED }])).toBeNull();
-    expect(contestScheduleChipStatus([])).toBeNull();
   });
 });

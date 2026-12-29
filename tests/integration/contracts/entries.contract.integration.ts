@@ -551,7 +551,7 @@ describeRepositoryContract<EntriesWorld>(
     });
 
     describe('ContestRepository.findCurrentEnteredBySquad', () => {
-      it('answers the current contests the team is in, newest first and once each however many entries, with their covered slots in play order, not one only another team is in', async () => {
+      it('answers the current contests the team is in, newest first and once each however many entries, each as its pick windows read it with its covered slots in play order, not one only another team is in', async () => {
         const w = world();
         const league = await w.league();
         const { contest: older } = await w.contest(league);
@@ -567,11 +567,13 @@ describeRepositoryContract<EntriesWorld>(
 
         const answered = await w.contests.findCurrentEnteredBySquad(squad);
 
-        const entered = (contest: ContestWithDraw) => ({
-          id: contest.id, status: ContestStatus.OPEN, contestType: ContestType.PICK_EM,
-          coveredSlots: contest.coveredSlots.map(({ contestSeasonSlotId }) => ({ contestSeasonSlotId })),
+        // Each as its pick windows read it: the contest's row, its league's status and its covered slots with their statuses and locks.
+        const entered = ({ id, status, contestType, leagueStatus, drawnAt, coveredSlots }: ContestWithDraw) => ({
+          id, status, contestType, leagueStatus, drawnAt,
+          coveredSlots: coveredSlots.map(({ contestSeasonSlotId, seasonSlotId, sportEventId, status: slotStatus, locksAt }) => ({ contestSeasonSlotId, seasonSlotId, sportEventId, status: slotStatus, locksAt })),
         });
-        expect(answered).toEqual([entered(newer), entered(older)]);
+        expect(answered.map(entered)).toEqual([newer, older].map(entered));
+        expect(answered.map((contest) => contest.status)).toEqual([ContestStatus.OPEN, ContestStatus.OPEN]);
         expect(expectDefined(answered[0]).coveredSlots).toHaveLength(2);
       });
     });
@@ -606,22 +608,6 @@ describeRepositoryContract<EntriesWorld>(
         const { contest: other } = await w.contest(league);
         await w.submit(await enter(w, other, squad), expectDefined(entrySlotIdsOf(other)[0]));
         expect(await w.entries.countForContest(contest.id)).toEqual({ allEntryCount: 3, submittedEntryCount: 2, enteredSquadCount: 1 });
-      });
-    });
-
-    describe('ContestEntryRepository.countSubmittedByContests', () => {
-      it('counts each named contest\'s entries submitted on any slot, zero for one with none', async () => {
-        const w = world();
-        const league = await w.league();
-        const { contest: busy } = await w.contest(league);
-        const { contest: quiet } = await w.contest(league);
-        const squad = await w.squad(league);
-        const [, lastSlot] = entrySlotIdsOf(busy);
-        await w.submit(await enter(w, busy, squad), expectDefined(lastSlot));
-        await enter(w, busy, squad);
-        await enter(w, quiet, squad);
-        const counts = await w.entries.countSubmittedByContests([busy.id, quiet.id]);
-        expect([counts.get(busy.id), counts.get(quiet.id)]).toEqual([1, 0]);
       });
     });
 

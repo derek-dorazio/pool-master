@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import {
   listContestFinishedYearsOptions,
   listContestFinishedYearsQueryKey,
-  listContestsOptions,
-  listContestsQueryKey,
+  listCurrentContestsOptions,
+  listCurrentContestsQueryKey,
   listYearFinishedContestsOptions,
   listYearFinishedContestsQueryKey,
 } from '@/lib/api';
@@ -15,7 +15,7 @@ import { readsOf, readWhenKnown } from '@/lib/api-reads';
  */
 export function leagueContestReads(leagueId: string) {
   return [
-    readsOf(listContestsQueryKey, { path: { id: leagueId } }),
+    readsOf(listCurrentContestsQueryKey, { path: { id: leagueId } }),
     readsOf(listContestFinishedYearsQueryKey, { path: { id: leagueId } }),
     readsOf(listYearFinishedContestsQueryKey, { path: { id: leagueId } }),
   ];
@@ -27,7 +27,7 @@ export function leagueContestReads(leagueId: string) {
  */
 export function useLeagueContestsQuery(leagueId: string) {
   return useQuery({
-    ...listContestsOptions({ path: { id: leagueId } }),
+    ...listCurrentContestsOptions({ path: { id: leagueId } }),
     select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,

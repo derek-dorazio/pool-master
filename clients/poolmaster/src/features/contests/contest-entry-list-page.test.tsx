@@ -216,6 +216,8 @@ function primeMocks(opts?: {
   isFull?: boolean;
   /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
   canEnter?: boolean;
+  /** Why the API says the viewer cannot start an entry; none unless given. */
+  entryRefusal?: 'ENTRIES_CLOSED' | 'NO_TEAM' | 'TEAM_ENTRIES_USED' | 'CONTEST_FULL';
   /** Whether the API says the viewer can withdraw their entry; no unless given. */
   canWithdraw?: boolean;
   /** Whether the API says the viewer can change their entries' picks; while the contest is open and the team holds one unless given. */
@@ -247,6 +249,7 @@ function primeMocks(opts?: {
         // The API's answer (#3133): the cap reached by every team's entries, drafts included.
         isFull: opts?.isFull ?? (opts?.entriesPerContest !== undefined && (opts.allEntryCount ?? entries.length) >= opts.entriesPerContest),
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
+        entryRefusal: opts?.entryRefusal ?? null,
         canWithdraw: opts?.canWithdraw ?? false,
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
         entriesOpen: contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime(),
@@ -994,12 +997,13 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   // #947 — the league's plan caps how many entries a contest takes, every squad's drafts included.
   describe('a contest at its entry limit', () => {
-    it('offers no new entry to a team at its own entry limit, though the contest has room, as the API says it cannot enter', async () => {
-      primeMocks({ entries: [MINE], allEntryCount: 1, entriesPerContest: 50, canEnter: false });
+    it('tells a team at its own entry limit that its entries are used and offers no new entry, though the contest has room, as the API says why it cannot enter', async () => {
+      primeMocks({ entries: [MINE], allEntryCount: 1, entriesPerContest: 50, canEnter: false, entryRefusal: 'TEAM_ENTRIES_USED' });
 
       renderContestBoard();
 
       await screen.findByTestId('contest-entry-picks-entry-1');
+      expect(screen.getByTestId('contest-board-entries-used')).toHaveTextContent(/^Your team has used all its entries in this contest\.$/);
       expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 50 entered$/);
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
@@ -1012,6 +1016,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
       expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 2 entered$/);
+      expect(screen.queryByTestId('contest-board-entries-used')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
     });
 

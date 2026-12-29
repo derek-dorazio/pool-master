@@ -1,6 +1,6 @@
 import { Navigate, useParams } from 'react-router';
 import { ContestStatus } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryListPage } from './contest-entry-list-page';
 import { ContestPagePending } from './contest-page-pending';
@@ -8,7 +8,7 @@ import { ContestLeaderboardPage } from './contest-leaderboard-page';
 import { useContestQuery } from './use-contest-query';
 
 /** Whether a contest's page shows its leaderboard: once it is live, and when it is final. */
-function showsLeaderboard(contest: Pick<ContestDto, 'status'>) {
+function showsLeaderboard(contest: Pick<ContestDetailDto, 'status'>) {
   return contest.status === ContestStatus.ACTIVE || contest.status === ContestStatus.COMPLETED;
 }
 

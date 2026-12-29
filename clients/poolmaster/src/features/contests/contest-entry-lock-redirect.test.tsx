@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { bracketContestFixture, bracketLeagueContextFixture } from './test/bracket-fixtures';
@@ -33,7 +33,7 @@ function LocationProbe() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderPickScreen(contest: ContestDto) {
+function renderPickScreen(contest: ContestDetailDto) {
   getContestMock.mockResolvedValue({ data: { contest } });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -48,7 +48,7 @@ function renderPickScreen(contest: ContestDto) {
 }
 
 const startedEvent = (sportEventId: string) => ({
-  sportEventId, name: sportEventId, weekName: null, startDate: STARTED, endDate: null, status: 'IN_PROGRESS' as const, participantType: 'INDIVIDUAL' as const, scoringFamily: 'STROKE_PLAY' as const,
+  sportEventId, name: sportEventId, weekName: null, startDate: STARTED, endDate: null, status: 'IN_PROGRESS' as const, participantType: 'INDIVIDUAL' as const, scoringFamily: 'STROKE_PLAY' as const, tierSetSeasonSlotId: null,
 });
 
 afterEach(() => {

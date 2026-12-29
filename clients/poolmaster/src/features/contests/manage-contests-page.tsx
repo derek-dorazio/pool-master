@@ -1,9 +1,9 @@
-import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { ContestStatus, formatContestTypeName, LeagueStatus } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import type { ContestDto, FinishedContestDto } from '@/lib/api';
+import type { ContestSummaryDto, FinishedContestDto } from '@/lib/api';
 import {
   buildLeagueAdminContestCreatePath,
   buildLeagueAdminContestPath,
@@ -23,7 +23,6 @@ import {
   formatNumber,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { eventOfFirstSlot, type ContestEvent } from './contest-events';
 import { ContestHistoryYearPicker } from './contest-history-year-picker';
 import { ContestStatusBadge } from './contest-status-badge';
 import { FinishedContestRowActions, ManageContestsRowActions } from './manage-contests-row-actions';
@@ -36,11 +35,10 @@ import {
 
 type ContestFilter = 'active' | 'history';
 
-/** A contest in setup, open or live, on its first event. */
+/** A contest in setup, open or live, as the league's list of current contests answers it. */
 interface CurrentRow {
   view: 'active';
-  contest: ContestDto;
-  event: ContestEvent | null;
+  contest: ContestSummaryDto;
 }
 
 /** A finished contest, as its championship year lists it. */
@@ -56,20 +54,16 @@ function contestIdOf(row: ContestRow): string | null {
   return row.view === 'history' ? row.contest.contestId : row.contest.id;
 }
 
-/** What the Event column shows and searches by: a current contest's first event, a finished one's sports league. */
-function eventNameOf(row: ContestRow): string {
-  if (row.view === 'history') return row.contest.sportLeagueName;
-  return row.event === null ? '' : eventNameLabel(row.event);
+/** What the On column shows and searches by: a current contest's sport, a finished one's sports league. */
+function onOf(row: ContestRow): string {
+  return row.view === 'history' ? row.contest.sportLeagueName : enumLabel('Sport', row.contest.sport);
 }
 
 /** What a contest is on, over what its date is and the date. */
-function OnAndWhen({ on, more, when, date }: { on: string; more?: string; when: string; date: string }) {
+function OnAndWhen({ on, when, date }: { on: string; when: string; date: string }) {
   return (
     <div>
-      <div>
-        {on}
-        {more === undefined ? null : <span className="text-muted-foreground">{more}</span>}
-      </div>
+      <div>{on}</div>
       <div className="text-xs text-muted-foreground">
         {when} <DateDisplay tone="inherit" value={date} />
       </div>
@@ -77,41 +71,31 @@ function OnAndWhen({ on, more, when, date }: { on: string; more?: string; when: 
   );
 }
 
-/** A current contest's first event and what its date means; a finished one's sports league and when it went final, since a closed year saves no event of its contests. */
-function EventCell({ row }: { row: ContestRow }) {
+/**
+ * A current contest's sport with when its entries close (Open) or when it starts (Set up, Live), as
+ * its row answers them; a finished one's sports league and when it went final. A current contest's
+ * events are on its own page (#3980).
+ */
+function OnCell({ row }: { row: ContestRow }) {
   if (row.view === 'history') {
     return <OnAndWhen date={row.contest.completedAt} on={row.contest.sportLeagueName} when={displayString('page.contests.contestsFinished')} />;
   }
-  const { contest, event } = row;
-  if (!event) {
-    return <span className="text-muted-foreground">{displayString('page.contests.contestsNoEvent')}</span>;
+  const { contest } = row;
+  const isOpen = contest.status === ContestStatus.OPEN;
+  const date = isOpen ? contest.locksAt : contest.startsAt;
+  if (date === null) {
+    return <span>{onOf(row)}</span>;
   }
-  const when = contest.status === ContestStatus.OPEN
+  const when = isOpen
     ? displayString('page.contests.contestsEntriesClose')
     : contest.status === ContestStatus.DRAFT ? displayString('page.contests.contestsStarts') : displayString('page.contests.contestsStarted');
-
-  return (
-    <OnAndWhen
-      date={event.startDate}
-      more={contest.sportEvents.length > 1 ? displayString('page.contests.contestsAndMore', { n: contest.sportEvents.length - 1 }) : undefined}
-      on={eventNameLabel(event)}
-      when={when}
-    />
-  );
+  return <OnAndWhen date={date} on={onOf(row)} when={when} />;
 }
 
-/** How many entries a contest has: a finished one's are the ones it ranked. */
-function EntriesCell({ row, teamCount }: { row: ContestRow; teamCount: number }) {
+/** How many entries a finished contest ranked. A current contest's entries are counted on its own page, which lists them (#3980). */
+function RankedEntriesCell({ contest }: { contest: FinishedContestDto }) {
   const { locale } = useDisplayPreferences();
-  if (row.view === 'active' && row.contest.status === ContestStatus.DRAFT) {
-    return <span className="text-muted-foreground">{displayString('page.contests.contestsNotOpen')}</span>;
-  }
-  return (
-    <span className="tabular-nums">
-      {formatNumber(row.view === 'history' ? row.contest.rankedEntryCount : row.contest.entryCount ?? 0, locale)}
-      {row.view === 'active' && row.contest.status === ContestStatus.OPEN ? <span className="text-muted-foreground">{displayString('page.contests.contestsOfMembers', { total: formatNumber(teamCount, locale) })}</span> : null}
-    </span>
-  );
+  return <span className="tabular-nums">{formatNumber(contest.rankedEntryCount, locale)}</span>;
 }
 
 /**
@@ -123,7 +107,7 @@ function EntriesCell({ row, teamCount }: { row: ContestRow; teamCount: number })
 export function ManageContestsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
-  const { query: leagueQuery, league } = useLeagueContext(leagueCode);
+  const { league } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const contestsQuery = useLeagueContestsQuery(leagueId);
   const yearsQuery = useContestFinishedYearsQuery(leagueId);
@@ -137,15 +121,13 @@ export function ManageContestsPage() {
   const historyContests = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
 
   // The rows keep the API's order (#3140): current contests Open, Live, then Set up, each by start;
-  // finished ones newest first. A row's event (its sports league, once finished) searches the table.
+  // finished ones newest first. A row's sport (its sports league, once finished) searches the table.
   const rows = useMemo<ContestRow[]>(
     () => filter === 'active'
-      ? activeContests.map((contest) => ({ view: 'active', contest, event: eventOfFirstSlot(contest) }))
+      ? activeContests.map((contest) => ({ view: 'active', contest }))
       : historyContests.map((contest) => ({ view: 'history', contest })),
     [activeContests, filter, historyContests],
   );
-
-  const teamCount = leagueQuery.data?.activeTeamCount ?? 0;
 
   const columns = useMemo<ColumnDef<ContestRow, string>[]>(
     () => [
@@ -158,9 +140,9 @@ export function ManageContestsPage() {
           <div>
             <div className="font-semibold">{row.original.contest.name}</div>
             <div className="text-xs text-muted-foreground">{formatContestTypeName(row.original.contest.contestType)}</div>
-            {/* A phone has no room for the Event column: the event goes under the name (#2699). */}
+            {/* A phone has no room for the On column: it goes under the name (#2699). */}
             <div className="mt-1 sm:hidden" data-testid={`manage-contests-row-${row.original.contest.id}-event-phone`}>
-              <EventCell row={row.original} />
+              <OnCell row={row.original} />
             </div>
           </div>
         ),
@@ -174,21 +156,22 @@ export function ManageContestsPage() {
       },
       {
         id: 'event',
-        header: displayString('page.contests.contestsEvent'),
-        accessorFn: eventNameOf,
+        header: displayString('page.contests.contestsOn'),
+        accessorFn: onOf,
         enableSorting: false,
         meta: { screen: 'wide' },
-        cell: ({ row }) => <EventCell row={row.original} />,
+        cell: ({ row }) => <OnCell row={row.original} />,
       },
-      {
+      // Only History counts entries: the ones each finished contest ranked.
+      ...(filter === 'history' ? [{
         id: 'entries',
         header: displayString('page.contests.contestsEntries'),
         enableSorting: false,
         enableGlobalFilter: false,
-        cell: ({ row }) => <EntriesCell row={row.original} teamCount={teamCount} />,
-      },
+        cell: ({ row }) => (row.original.view === 'history' ? <RankedEntriesCell contest={row.original.contest} /> : null),
+      } satisfies ColumnDef<ContestRow, string>] : []),
     ],
-    [teamCount],
+    [filter],
   );
 
   if (!league) {

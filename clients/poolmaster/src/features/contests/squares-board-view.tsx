@@ -7,7 +7,7 @@ import {
   claimSquaresBox,
   clearSquaresBox,
   drawSquaresNumbers,
-  type ContestDto,
+  type ContestDetailDto,
   type SquaresBoardResponse,
   type SquaresBoxDto,
 } from '@/lib/api';
@@ -53,7 +53,7 @@ export function SquaresBoardView({
 }: {
   /** Whether the viewer is a commissioner of the league (or a root admin). */
   canManage: boolean;
-  contest: ContestDto;
+  contest: ContestDetailDto;
   /**
    * The entry a link names (`?entry=`, #1762): once the board holds it, its boxes are shaded as
    * the viewer's own are and the page scrolls to the board, once. An id the board doesn't hold is ignored.

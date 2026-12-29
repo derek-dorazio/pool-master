@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ContestType, PickOutcome } from '@poolmaster/contract';
 import { useState } from 'react';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { Button, TeamLine } from '@/features/shared/ui';
 import { BracketEntryDialog, type BracketBoardRow } from './bracket-entry-dialog';
 import { formatPoints } from './bracket-layout';
@@ -110,7 +110,7 @@ function bracketColumns({
  * the contest is live, so places move with the results; once the contest settles the same read
  * serves the frozen standings.
  */
-export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
+export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const contestId = contest.id;
   const myEntriesFilter = useMyEntriesFilter();
   // The whole board heads the page; the rows are the API's answer to My entries (#3173).

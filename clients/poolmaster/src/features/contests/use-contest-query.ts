@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { ContestStatus } from '@poolmaster/contract';
-import { getContestOptions, getContestQueryKey, type ContestDto } from '@/lib/api';
+import { getContestOptions, getContestQueryKey, type ContestDetailDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { contestRefetchInterval, refreshOnContestStatusChange } from './contest-status';
 
@@ -25,7 +25,7 @@ export function useContestQuery(contestId: string) {
  * under it. When the contest's status changes, `dependentReads` names that read, which is then
  * read again at once: its own poll starts at go-live and reads the final standings at settlement.
  */
-export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDto) => readonly QueryKey[]) {
+export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDetailDto) => readonly QueryKey[]) {
   const queryClient = useQueryClient();
   const query = useQuery({
     ...getContestOptions({ path: { contestId } }),

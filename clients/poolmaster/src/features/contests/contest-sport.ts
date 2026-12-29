@@ -1,16 +1,14 @@
 import { type DisplayStringValues, sportWord } from '@poolmaster/contract/display-strings';
 import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
 
 /**
  * "team" in basketball, "golfer" in golf: what a roster contest's screens call one pick. It is the
- * sport's word, so a contest whose events are not listed keeps it. A contest with no sport reads
- * the generic word: every contest created today runs on an event and so has a sport; this is the
- * reading of the `sport: null` the contest contract still allows.
+ * sport's word, so a contest whose events are not listed keeps it.
  */
-export function contestRosterParticipantNoun(contest: Pick<ContestDto, 'sport' | 'sportEvents'>): SportNoun {
-  return sportNoun(contest.sport ?? null, 'participant');
+export function contestRosterParticipantNoun(contest: Pick<ContestDetailDto, 'sport' | 'sportEvents'>): SportNoun {
+  return sportNoun(contest.sport, 'participant');
 }
 
 /** "golfer" for a golf contest, "horse" for a horse race: the contest's sport's word for a participant. */

@@ -42,7 +42,7 @@ const getSquadLatestContestsMock = vi.fn();
 const listRecordsMock = vi.fn();
 const listPerpetualTrophiesMock = vi.fn();
 const listMyContestEntriesMock = vi.fn();
-const listContestsMock = vi.fn();
+const listCurrentContestsMock = vi.fn();
 const listContestFinishedYearsMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const listLeagueMembersMock = vi.fn();
@@ -66,7 +66,7 @@ bindApiMocks({
   listSquadCountedContests: listSquadCountedContestsMock,
   getSquadLatestContests: getSquadLatestContestsMock,
   listMyContestEntries: listMyContestEntriesMock,
-  listContests: listContestsMock,
+  listCurrentContests: listCurrentContestsMock,
   listContestFinishedYears: listContestFinishedYearsMock,
   listPerpetualTrophies: listPerpetualTrophiesMock,
   listRecords: listRecordsMock,
@@ -174,7 +174,7 @@ function primeTeam({
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
   getSquadRecurringContestsMock.mockResolvedValue(apiSuccess({ sportLeagues: [] }));
   listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [] }));
-  listContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
+  listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
   listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([])));
   listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
 }
@@ -184,7 +184,7 @@ afterEach(() => {
     createLeagueSquadMock, createSquadOwnerInvitationMock, getCurrentUserMock, getLeagueByCodeMock,
     listLeagueMembersMock, getLeagueSquadMock, listSquadOwnerInvitationsMock, refreshTokenMock,
     replaceSquadOwnerMock, revokeSquadOwnerInvitationMock, updateLeagueSquadMock,
-    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, getSquadRecurringContestsMock, listSquadEnteredContestsMock, listSquadCountedContestsMock, getSquadLatestContestsMock, listRecordsMock, listPerpetualTrophiesMock,
+    getContestLeaderboardMock, listMyContestEntriesMock, listCurrentContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, getSquadRecurringContestsMock, listSquadEnteredContestsMock, listSquadCountedContestsMock, getSquadLatestContestsMock, listRecordsMock, listPerpetualTrophiesMock,
   ]) {
     mock.mockReset();
   }
@@ -295,7 +295,7 @@ describe('My team › Your entries', () => {
   it('lists each of the team\'s current entries by entry and contest, with Edit picks on an open one and its place on a live one, reading no leaderboard', async () => {
     primeTeam();
     // In the API's order: Open, then Live.
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
         buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1' }),
@@ -307,7 +307,7 @@ describe('My team › Your entries', () => {
     expect(await section.findByText('Sharks 1 · CFP Championship Stars')).toBeInTheDocument();
     expect(screen.getByTestId('my-team-entry-entry-open-status')).toHaveTextContent(/^Submitted · closes .*Nov 23, 2099/);
     expect(section.getByRole('link', { name: 'Edit picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-open/entries/entry-open');
-    expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent('Live · 3rd of 14');
+    expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent(/^Live · 3rd$/);
     expect(screen.getByTestId('my-team-entry-entry-live')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-live');
     // The open contest leads, as on Home.
     expect(section.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
@@ -319,25 +319,28 @@ describe('My team › Your entries', () => {
 
   it('offers Make week 2 picks on a live weekly contest\'s entry while week 2 takes picks, beside its place', async () => {
     primeTeam();
-    const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] })], [{ entryId: 'entry-live', position: 3, displayPosition: '3' }])));
+    const survivor = { ...live, contestType: ContestType.SURVIVOR };
+    // The API names the week taking picks on each entry it asks for them.
+    const week2 = { contestSeasonSlotId: 'contest-slot-event-1', weekNumber: 2, status: 'DRAFT' as const };
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([{ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 1', openPickSlot: week2 }], [{ entryId: 'entry-live', position: 3, displayPosition: '3' }])));
 
     renderTeamRoutes();
 
     const section = within(await screen.findByTestId('my-team-your-entries'));
     expect(await section.findByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-live/entries/entry-live');
-    expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent('Live · 3rd of 14');
+    expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent(/^Live · 3rd$/);
   });
 
   it('offers week 2 picks only to the survivor entry still in, never to the entry already out', async () => {
     primeTeam();
-    const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
-    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const }];
+    const survivor = { ...live, contestType: ContestType.SURVIVOR };
+    // The API names the week taking picks on each entry it asks for them.
+    const week2 = { contestSeasonSlotId: 'contest-slot-event-1', weekNumber: 2, status: 'DRAFT' as const };
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
-        buildContestEntry({ id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', slots: draft }),
-        buildContestEntry({ id: 'entry-out', contestId: 'contest-live', name: 'Sharks 2', slots: draft }),
+        { id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', openPickSlot: week2 },
+        { id: 'entry-out', contestId: 'contest-live', name: 'Sharks 2', openPickSlot: null },
       ], [
         { entryId: 'entry-in', position: 1, tied: false, displayPosition: '1', isOut: false },
         { entryId: 'entry-out', position: 9, tied: false, displayPosition: '9', isOut: true },
@@ -353,7 +356,7 @@ describe('My team › Your entries', () => {
   it('asks a draft entry on an open contest to finish its picks, and says only Live for a live entry with no place yet', async () => {
     primeTeam();
     // In the API's order: Open, then Live.
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
         buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' }] }),
         buildContestEntry({ id: 'entry-live', contestId: 'contest-live', name: 'Sharks 2' }),
@@ -370,7 +373,7 @@ describe('My team › Your entries', () => {
   it('says the entries could not load, with a retry, when the team\'s entries fail', async () => {
     primeTeam();
     // In the API's order: Open, then Live.
-    listContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
     listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
 
     renderTeamRoutes();

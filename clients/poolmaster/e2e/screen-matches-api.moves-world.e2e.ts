@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestListResponse, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, MyContestEntryListResponse, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import {
@@ -33,7 +33,7 @@ import { generatePassword } from './helpers/user-session';
  * Lower layers test the API's answer and each component alone; only a browser sees a screen call
  * the wrong route or offer an action the API refuses (`rules/testing-rules.md` §6 *Browser E2E
  * Tests*). The rows come from the contract, not a hand list: the contest types and statuses
- * `ContestDto` declares. A contest type the API serves no template for on this stack is skipped
+ * `ContestDetailDto` declares. A contest type the API serves no template for on this stack is skipped
  * and says so; the Clutch Card is served, its league given a roster by the loader (#3225).
  *
  * The world is the stack's loaded test data (#3587): the CI job loads synced leagues' test data
@@ -227,19 +227,26 @@ async function readAsViewer(viewer: Viewer, row: Row): Promise<ViewerReads> {
   const room = contest?.contestType === 'RANDOM_DRAW' && contest.status !== 'DRAFT'
     ? await viewer.call<SelectionStateResponse>('get', `/api/v1/selections/${row.contestId}`)
     : null;
-  return { isCommissioner: viewer.role === 'commissioner', contest, managed, squares, room };
+  // What a list of contests shows comes from the league's two list reads, never the contest's own (#3980).
+  const { contests } = await viewer.call<ContestListResponse>('get', `/api/v1/leagues/${row.leagueId}/contests/`);
+  const { entries } = await viewer.call<MyContestEntryListResponse>('get', `/api/v1/leagues/${row.leagueId}/contests/my-entries`);
+  const listed = contests.find((each) => each.id === row.contestId) ?? null;
+  const myEntries = entries.filter((entry) => entry.contestId === row.contestId);
+  return { isCommissioner: viewer.role === 'commissioner', contest, listed, myEntries, managed, squares, room };
 }
 
 /** The API's answers an action rule reads, for a failure message. */
-function describeReads({ contest, managed, squares, room }: ViewerReads): string {
+function describeReads({ contest, listed, myEntries, managed, squares, room }: ViewerReads): string {
   return JSON.stringify({
     status: contest?.status ?? managed?.status ?? null,
     canEnter: contest?.canEnter,
     canWithdraw: contest?.canWithdraw,
     membersPick: contest?.membersPick,
     isPickingOver: contest?.isPickingOver,
-    myEntries: contest?.myEntryIds?.length,
-    openPickSlotId: contest?.openPickSlotId ?? null,
+    myEntries: contest?.myEntryIds.length,
+    entryRefusal: contest?.entryRefusal ?? null,
+    listedEntriesOpen: listed?.entriesOpen ?? null,
+    myEntryRows: myEntries.map((entry) => ({ canAddEntry: entry.canAddEntry, openPickSlot: entry.openPickSlot?.contestSeasonSlotId ?? null })),
     drawnAt: contest?.drawnAt ?? null,
     openBlockedBy: managed?.openBlockedBy,
     canChangeCoverage: managed?.canChangeCoverage,

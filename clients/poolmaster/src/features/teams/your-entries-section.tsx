@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDto, MyContestEntriesInContestDto } from '@/lib/api';
-import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
+import type { ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { shownCurrentContests } from '@/features/contests/current-contests';
 import { myContestEntriesOf, useMyContestEntries } from '@/features/contests/use-contest-entries';
@@ -17,9 +16,7 @@ import {
   SectionEmpty,
   SectionRow,
   SectionRows,
-  formatNumber,
   formatPlace,
-  useDisplayPreferences,
 } from '@/features/shared/ui';
 
 /**
@@ -44,7 +41,7 @@ export function YourEntriesSection({ leagueCode, leagueId }: { leagueCode: strin
         <EntryRows
           contests={contests}
           leagueCode={leagueCode}
-          mine={myEntries.contests}
+          mine={myEntries.entries}
         />
       )}
     </SectionCard>
@@ -56,35 +53,33 @@ function EntryRows({
   leagueCode,
   mine,
 }: {
-  contests: readonly ContestDto[];
+  contests: readonly ContestSummaryDto[];
   leagueCode: string;
-  /** The team's entries by contest, each with its place, as the API answers them (#3317). */
-  mine: readonly MyContestEntriesInContestDto[];
+  /** The team's entries, each with its status, its place and the slot waiting for its picks, as the API answers them (#3317). */
+  mine: readonly MyContestEntrySummaryDto[];
 }) {
-  const { locale } = useDisplayPreferences();
-  const rows = contests.flatMap((contest) => (myContestEntriesOf(mine, contest.id)?.entries ?? []).map((row) => ({ contest, row })));
+  const rows = contests.flatMap((contest) => myContestEntriesOf(mine, contest.id).map((entry) => ({ contest, entry })));
   if (!rows.length) {
     return <SectionEmpty testId="my-team-your-entries-none">{displayString('page.teams.yourEntriesYouHaveNo')}</SectionEmpty>;
   }
 
   return (
     <SectionRows>
-      {rows.map(({ contest, row }) => {
-        const { entry, place } = row;
+      {rows.map(({ contest, entry }) => {
+        const { place, status } = entry;
         const testId = `my-team-entry-${entry.id}`;
         // Whether the entry can still change is the API's answer (#2881).
-        const isOpen = contest.entriesOpen === true;
-        const status = entryCurrentSlotStatus(entry, contest);
+        const isOpen = contest.entriesOpen;
         let facts: ReactNode;
         if (contest.status === ContestStatus.ACTIVE) {
-          facts = place ? displayString('page.teams.entriesLivePlace', { place: formatPlace(place), n: formatNumber(contest.entryCount ?? 0, locale) }) : displayString('page.teams.yourEntriesLive');
+          facts = place ? displayString('page.teams.entriesLivePlace', { place: formatPlace(place) }) : displayString('page.teams.yourEntriesLive');
         } else if (isOpen && contest.locksAt) {
           facts = <>{enumLabel('ContestEntryStatus', status)} · {displayString('page.teams.entriesCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></>;
         } else {
           facts = enumLabel('ContestEntryStatus', status);
         }
         // A live contest picked week by week still asks this entry for the week taking picks now (#2641).
-        const weekPicks = contest.status === ContestStatus.ACTIVE ? describeOpenSlotPicks(leagueCode, contest, [row]) : null;
+        const weekPicks = contest.status === ContestStatus.ACTIVE ? describeOpenSlotPicks(leagueCode, contest.id, [entry]) : null;
         return (
           <SectionRow
             actions={isOpen ? (

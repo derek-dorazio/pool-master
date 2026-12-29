@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
+import type { ContestDetailDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
 import { SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -127,7 +127,7 @@ function primeMocks({
   features?: PlanFeature[];
   expansion?: ContestExpansionResponse;
   isRootAdmin?: boolean;
-  contest?: ContestDto;
+  contest?: ContestDetailDto;
   event?: SportEventDto;
   managedContest?: ContestManagementDetailDto;
 } = {}) {
@@ -402,18 +402,6 @@ describe('Commissioner tools › Contests › one contest', () => {
     fireEvent.click(await screen.findByTestId('contest-status-card-help'));
     expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('Entries close 4/8/2099, 8:00 AM EDT');
     expect(screen.getByTestId('contest-status-card-help-callout')).not.toHaveTextContent('8:40');
-  });
-
-  it('says members can enter now, with no entry stats, for an open contest whose read carries no entry counts', async () => {
-    primeMocks({
-      contest: buildContest({ status: 'OPEN', entryCount: undefined, enteredSquadCount: undefined }),
-      managedContest: buildManagedContest({ status: 'OPEN' }),
-    });
-
-    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
-
-    expect(await screen.findByText('Members can enter now')).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-stat-entries')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1106,7 +1094,7 @@ function basketballEvent(overrides: Partial<SportEventDto> = {}) {
   return buildSportEvent({ sport: 'BASKETBALL', name: 'March Madness', venue: null, roundCount: 6, tierCount: 4, ...overrides });
 }
 
-function bracketContest(overrides: Partial<ContestDto> = {}) {
+function bracketContest(overrides: Partial<ContestDetailDto> = {}) {
   return buildContest({
     name: 'March Madness Bracket',
     sport: 'BASKETBALL',

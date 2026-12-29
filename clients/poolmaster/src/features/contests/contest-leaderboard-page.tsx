@@ -2,7 +2,7 @@ import { eventNameLabel, displayString } from '@poolmaster/contract/display-stri
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import {
   Button,
   Chip,
@@ -183,7 +183,7 @@ function EntryBlock({
   /** The contest's league, for the entry's (i) peek at its team. */
   league: { code: string; id: string };
   /** The contest's events by id when it covers several, for the per-event line; else null. */
-  contestEvents: ReadonlyMap<string, ContestDto['sportEvents'][number]> | null;
+  contestEvents: ReadonlyMap<string, ContestDetailDto['sportEvents'][number]> | null;
   gridTemplateColumns: string;
   isCollapsed: boolean;
   isMine: boolean;
@@ -578,6 +578,6 @@ export function ContestLeaderboardPage() {
 }
 
 /** An entry's event as its leaderboard row names it: its name (#2314), or the word for an event the contest no longer lists. */
-function eventLabelOf(event: ContestDto['sportEvents'][number] | undefined): string {
+function eventLabelOf(event: ContestDetailDto['sportEvents'][number] | undefined): string {
   return event === undefined ? displayString('page.contests.switcherEvent') : eventNameLabel(event);
 }

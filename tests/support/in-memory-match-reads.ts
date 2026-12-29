@@ -17,7 +17,7 @@ import { unexercised } from './unexercised';
 export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]>;
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
-  | 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
+  | 'countBySportEvents' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
   | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
@@ -45,13 +45,6 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
       .map(({ sideResults: _sideResults, ...game }) => ({ game, match: shapeOf(match) })))
     .sort((left, right) => (left.game.id < right.game.id ? -1 : 1));
   return {
-    countPlayedInSeasonSlots: async (sportEventIds, seasonSlotIds) => {
-      const matches = (await inSlots(sportEventIds, seasonSlotIds)).filter((match) => match.status !== MatchStatus.CANCELLED);
-      return [...new Set(sportEventIds)].sort().flatMap((sportEventId) => [...new Set(seasonSlotIds)].sort().flatMap((seasonSlotId) => {
-        const games = matches.filter((match) => match.sportEventId === sportEventId && match.slot.seasonSlotId === seasonSlotId);
-        return games.length === 0 ? [] : [{ sportEventId, seasonSlotId, games: games.length, played: games.filter((match) => match.status === MatchStatus.COMPLETED).length }];
-      }));
-    },
     findPostponedOrMoved: async (sportEventId) => (await ofEvents([sportEventId]))
       .filter((match) => match.status === MatchStatus.POSTPONED || match.games.some((game) => game.movedToGameId !== null))
       .map((match) => ({ id: match.id, seasonSlotId: match.slot.seasonSlotId, status: match.status, games: match.games.map(({ movedToGameId }) => ({ movedToGameId })) })),

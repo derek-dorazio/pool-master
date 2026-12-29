@@ -388,14 +388,6 @@ export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' |
 export type OpenContestWindow = ContestEntryWindow & Pick<Contest, 'name'>;
 
 /**
- * A contest the viewer's team is in, as their entries in it are listed (#3978): its status, its type
- * and its covered slots' own rows in play order, which order each entry's.
- * Don't use for: the contest itself, which a screen reads from the contest list.
- */
-export type EnteredContest = Pick<Contest, 'id' | 'status' | 'contestType'>
-  & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId'>[] };
-
-/**
  * One Season slot a contest covers (#2014), with what a screen names and orders it by. Its status
  * is the Season slot's own; its event is the event that plays it, absent until one does.
  */

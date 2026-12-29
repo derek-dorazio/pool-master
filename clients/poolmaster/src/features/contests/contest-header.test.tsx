@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto } from '@/lib/api';
+import type { ContestDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryFrame, ContestPageFrame } from './contest-header';
 
@@ -23,9 +23,9 @@ const contest = {
   leagueId: 'league-1',
   myEntryIds: ['entry-1'],
   name: 'Masters Pool',
-  sportEvents: [] as ContestDto['sportEvents'],
+  sportEvents: [] as ContestDetailDto['sportEvents'],
   status: ContestStatus.ACTIVE,
-} as ContestDto;
+} as ContestDetailDto;
 
 function leagueRead(leagueCode: string) {
   return { data: { league: { id: 'league-1', leagueCode, name: 'Big Dawgs' }, membership: null, squadMembership: null } };
@@ -64,7 +64,7 @@ function renderFrame({
   title,
   url,
 }: {
-  contestOverrides?: Partial<ContestDto>;
+  contestOverrides?: Partial<ContestDetailDto>;
   entryName?: string;
   leagueCode?: string;
   title?: string;
@@ -228,8 +228,8 @@ describe('ContestPageFrame schedule notice', () => {
   it('says under the header, in one line, that a cancelled event scores nothing', async () => {
     renderFrame({ contestOverrides: {
       sportEvents: [
-        { endDate: null, name: 'BUF @ KC', weekName: null, participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sportEventId: 'e1', startDate: '2026-11-25T01:15:00.000Z', status: 'SCHEDULED' },
-        { endDate: null, name: 'SEA @ SF', weekName: null, participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sportEventId: 'e2', startDate: '2026-11-25T21:00:00.000Z', status: 'CANCELLED' },
+        { tierSetSeasonSlotId: null, endDate: null, name: 'BUF @ KC', weekName: null, participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sportEventId: 'e1', startDate: '2026-11-25T01:15:00.000Z', status: 'SCHEDULED' },
+        { tierSetSeasonSlotId: null, endDate: null, name: 'SEA @ SF', weekName: null, participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD', sportEventId: 'e2', startDate: '2026-11-25T21:00:00.000Z', status: 'CANCELLED' },
       ],
     } });
 

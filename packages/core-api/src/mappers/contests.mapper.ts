@@ -2,8 +2,8 @@
  * Contest mappers — convert internal domain/Prisma objects to DTOs.
  */
 import type {
-  ContestDto,
-  ContestProgressDto,
+  ContestDetailDto,
+  ContestSummaryDto,
   ContestCoveredSlotDto,
   ContestSportEventDto,
   ContestResponse,
@@ -15,7 +15,7 @@ import type {
   ContestEntryDetailResponse,
   ContestEntryResponse,
   ContestLeaderboardResponse,
-  MyContestEntriesResponse,
+  MyContestEntryListResponse,
   SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
 import type { EventWeekName,
@@ -29,12 +29,11 @@ import type { EventWeekName,
   ContestType,
   LineupValue,
   SportEventStatus } from '@poolmaster/shared/domain';
-import type { ContestEntrySummaryRow, ContestEntryTotals, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
   contestFormatForContestType,
-  contestHasEntryRoom,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   markSharedPlaces,
@@ -47,7 +46,7 @@ import {
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
-import type { ContestTimes, MyLeagueEntries } from '../modules/contests/service';
+import type { ContestDetail, CurrentContest, MyLeagueEntry } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
 interface ContestRow {
@@ -195,10 +194,10 @@ export interface ContestSportEventRow {
 
 function toContestSportEventDto(
   event: ContestSportEventRow,
-  tierSetSeasonSlots?: ReadonlyMap<string, string>,
+  tierSetSeasonSlots: ReadonlyMap<string, string>,
 ): ContestSportEventDto {
   return {
-    ...(tierSetSeasonSlots === undefined ? {} : { tierSetSeasonSlotId: tierSetSeasonSlots.get(event.id) ?? null }),
+    tierSetSeasonSlotId: tierSetSeasonSlots.get(event.id) ?? null,
     sportEventId: event.id,
     name: event.name,
     weekName: event.weekName,
@@ -213,7 +212,7 @@ function toContestSportEventDto(
 /** One covered slot's pick window as the single-contest read shows it (#2016). */
 export interface SlotPickWindowRow { closesAt: Date | null; isOpen: boolean; isRevealed: boolean }
 
-function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'coveredSlots'>, slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow | undefined): ContestCoveredSlotDto {
+function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'coveredSlots'>, slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow): ContestCoveredSlotDto {
   return {
     contestSeasonSlotId: slot.contestSeasonSlotId,
     seasonSlotId: slot.seasonSlotId,
@@ -229,123 +228,80 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
     // A covered slot always has its entry slot: itself, or the contest's first.
     entrySlotId: entrySlotOfCoveredSlot(contest, slot.contestSeasonSlotId) ?? slot.contestSeasonSlotId,
     competitionCode: slot.competitionCode,
-    ...(pickWindow === undefined ? {} : {
-      closesAt: pickWindow.closesAt?.toISOString() ?? null,
-      isOpen: pickWindow.isOpen,
-      isRevealed: pickWindow.isRevealed,
-    }),
+    closesAt: pickWindow.closesAt?.toISOString() ?? null,
+    isOpen: pickWindow.isOpen,
+    isRevealed: pickWindow.isRevealed,
   };
 }
 
-/** A contest with its events in the order their covered slots are played, read from `eventsById` (#713). */
-export function toContestDto(
-  contest: ContestRow,
-  eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntryFactsRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
-): ContestDto {
-  const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
+/**
+ * A contest as a list row (`ContestSummaryDto`): its own columns, its sport, when it closes and
+ * starts and whether it takes entries now.
+ * Don't use for: one contest whole. Use `toContestDetail`, which calls this.
+ */
+function toContestSummary({ contest, locksAt, startsAt, entriesOpen }: Pick<CurrentContest, 'contest' | 'locksAt' | 'startsAt' | 'entriesOpen'>): ContestSummaryDto {
   return {
     id: contest.id,
     name: contest.name,
     status: contest.status,
     contestFormat: contestFormatForContestType(contest.contestType),
     contestType: contest.contestType,
-    membersPick: membersPick(contest.contestType),
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
-    sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
-      const event = eventsById.get(sportEventId);
-      return event ? [toContestSportEventDto(event, opts.tierSetSeasonSlots)] : [];
-    }),
-    coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(contest, slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
-    currentSlotId: opts.currentSlotId,
-    ...(opts.openPickSlotId === undefined ? {} : { openPickSlotId: opts.openPickSlotId }),
+    membersPick: membersPick(contest.contestType),
+    drawnAt: contest.drawnAt?.toISOString() ?? null,
     sport: contest.sport,
     sportUrlSegment: contest.sportUrlSegment,
-    entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
-    enteredSquadCount: opts.detail?.totals.enteredSquadCount,
-    allEntryCount,
-    // The cap rule the entry create applies (#3133): screens read this, never the counts.
-    ...(allEntryCount === undefined ? {} : { isFull: !contestHasEntryRoom(allEntryCount, opts.entriesPerContest) }),
-    myEntryIds: opts.detail?.myEntryIds,
-    ...(opts.entriesOpen === undefined ? {} : { entriesOpen: opts.entriesOpen }),
-    ...(opts.canEnter === undefined ? {} : { canEnter: opts.canEnter }),
-    ...(opts.canWithdraw === undefined ? {} : { canWithdraw: opts.canWithdraw }),
-    ...(opts.canEditPicks === undefined ? {} : { canEditPicks: opts.canEditPicks }),
-    ...(opts.canManage === undefined ? {} : { canManage: opts.canManage }),
-    ...(opts.detail?.isPickingOver === undefined ? {} : { isPickingOver: opts.detail.isPickingOver }),
-    ...(opts.progress === undefined ? {} : { progress: opts.progress }),
-    entriesPerContest: opts.entriesPerContest,
-    locksAt: opts.times?.locksAt?.toISOString() ?? null,
-    startsAt: opts.times?.startsAt?.toISOString() ?? null,
+    locksAt: locksAt?.toISOString() ?? null,
+    startsAt: startsAt?.toISOString() ?? null,
+    entriesOpen,
+  };
+}
+
+/**
+ * One contest whole (`ContestDetailDto`): its list row, and its events in the order their covered
+ * slots are played (#713), each covered slot with its pick window, its entry counts and cap, and
+ * what the viewer may do in it.
+ * Don't use for: a list of contests. Use `toContestSummary`.
+ */
+function toContestDetail(detail: ContestDetail): ContestDetailDto {
+  const { contest } = detail;
+  return {
+    ...toContestSummary({ contest, ...detail.times, entriesOpen: detail.entriesOpen }),
+    sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
+      const event = detail.eventsById.get(sportEventId);
+      return event ? [toContestSportEventDto(event, detail.tierSetSeasonSlots)] : [];
+    }),
+    coveredSlots: contest.coveredSlots.flatMap((slot) => {
+      const pickWindow = detail.pickWindows.get(slot.contestSeasonSlotId);
+      return pickWindow === undefined ? [] : [toContestCoveredSlotDto(contest, slot, pickWindow)];
+    }),
+    currentSlotId: detail.currentSlotId,
+    entryCount: detail.totals.submittedEntryCount,
+    enteredSquadCount: detail.totals.enteredSquadCount,
+    allEntryCount: detail.totals.allEntryCount,
+    entriesPerContest: detail.entriesPerContest,
+    isFull: detail.isFull,
+    canEnter: detail.entryRefusal === null,
+    entryRefusal: detail.entryRefusal,
+    canWithdraw: detail.canWithdraw,
+    canEditPicks: detail.canEditPicks,
+    canManage: detail.canManage,
+    isPickingOver: detail.isPickingOver,
+    myEntryIds: detail.myEntryIds,
     endsAt: contest.endsAt?.toISOString() ?? null,
-    drawnAt: contest.drawnAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
   };
 }
 
-/**
- * What the single-contest read adds (#1197): the contest's entry totals and the viewer's entry
- * ids, the Season slot whose set each event's picks come from (#2044), by event id, and each
- * covered slot's pick window with whether picking is over (#2016).
- */
-export interface ContestEntryFactsRow {
-  totals: ContestEntryTotals;
-  myEntryIds: string[];
-  tierSetSeasonSlots?: ReadonlyMap<string, string>;
-  /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */
-  pickWindows?: ReadonlyMap<string, SlotPickWindowRow>;
-  /** Whether the contest takes no more picks on any slot (#2016). */
-  isPickingOver?: boolean;
+export function toContestResponse(detail: ContestDetail): ContestResponse {
+  return { contest: toContestDetail(detail) };
 }
 
-/** One contest; the single-contest read passes its entry summary (#1197), the writes do not. */
-export function toContestResponse(
-  contest: ContestRow,
-  eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
-  detail?: ContestEntryFactsRow,
-): ContestResponse {
-  return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
-}
-
-/**
- * Each listed contest with its submitted and total entry counts (#1781), its entry cap (#987), its
- * events' names and starts (#577), and a live contest's progress (#1782).
- */
-export function toContestListResponse(
-  contests: ContestRow[],
-  counts: {
-    allEntryCounts: ReadonlyMap<string, number>;
-    entryCaps: ReadonlyMap<string, number | null>;
-    entryCounts: ReadonlyMap<string, number>;
-    progress: ReadonlyMap<string, ContestProgressDto>;
-    currentSlotIds: ReadonlyMap<string, string>;
-    /** Each live weekly contest's slot taking picks now (`findOpenPickSlots`), by contest id. */
-    openPickSlotIds: ReadonlyMap<string, string>;
-    /** Each contest's lock and first start (`findContestTimes`), by contest id. */
-    times: ReadonlyMap<string, ContestTimes>;
-    /** Whether the viewer can start an entry in each contest now (#2633), by contest id. */
-    canEnter: ReadonlyMap<string, boolean>;
-    /** The ids of the contests taking entries now (#2881, `filterEntriesOpen`). */
-    entriesOpen: ReadonlySet<string>;
-  },
-  eventsById: ReadonlyMap<string, ContestSportEventRow>,
-): ContestListResponse {
-  return {
-    contests: contests.map((c) => toContestDto(c, eventsById, {
-      entryCount: counts.entryCounts.get(c.id),
-      allEntryCount: counts.allEntryCounts.get(c.id),
-      canEnter: counts.canEnter.get(c.id) ?? false,
-      entriesOpen: counts.entriesOpen.has(c.id),
-      entriesPerContest: counts.entryCaps.get(c.id) ?? null,
-      progress: counts.progress.get(c.id) ?? null,
-      currentSlotId: counts.currentSlotIds.get(c.id) ?? null,
-      openPickSlotId: counts.openPickSlotIds.get(c.id) ?? null,
-      times: counts.times.get(c.id) ?? null,
-    })),
-  };
+/** The league's current contests, in the order the service lists them. */
+export function toContestListResponse(contests: readonly CurrentContest[]): ContestListResponse {
+  return { contests: contests.map(toContestSummary) };
 }
 
 /**
@@ -416,9 +372,9 @@ export function toContestEntryListResponse(entries: ContestEntrySummaryDto[]): C
   return { entries };
 }
 
-/** The viewer's own squad's entries across a league's current contests (#1197). */
-export function toMyContestEntriesResponse(mine: MyLeagueEntries): MyContestEntriesResponse {
-  return { contests: mine.contests.map((contest) => ({ contestId: contest.contestId, entries: contest.entries.map(({ entry, place }) => ({ entry: { id: entry.id, name: entry.name, slots: entry.slots.map((slot) => ({ contestSeasonSlotId: slot.contestSeasonSlotId, status: slot.status })) }, place })), bestPlace: contest.bestPlace })) };
+/** The viewer's own squad's entries across a league's current contests (#1197), as the service lists them. */
+export function toMyContestEntryListResponse(entries: MyLeagueEntry[]): MyContestEntryListResponse {
+  return { entries };
 }
 
 type LeaderboardEntryDto = ContestLeaderboardResponse['entries'][number];

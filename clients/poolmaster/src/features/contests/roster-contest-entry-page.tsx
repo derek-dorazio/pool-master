@@ -393,14 +393,14 @@ export function RosterContestEntryPage() {
   // whose entries submit without one.
   const tiebreaker = entryTiebreakerUi(selectionState.tiebreaker);
   const entrySummary = entryQuery.data?.entry ?? null;
-  const myEntryIds = contest.myEntryIds ?? [];
+  const myEntryIds = contest.myEntryIds;
   const isMyEntry = myEntryIds.includes(entryId);
   const isRandomDraw = contest.contestType === ContestType.RANDOM_DRAW;
   const shownEventId = selectionState.sportEventId;
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
   // Whether the entry's name and tiebreaker can still change is the API's answer (#2881).
-  const detailsEditable = contest.entriesOpen === true;
+  const detailsEditable = contest.entriesOpen;
   // The shown event's picks are its own (#713): open while the API's selection state says they
   // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes). The API
   // locks at the contest's covered slot, not the event's first (#3129), so the room trusts it alone.
@@ -551,7 +551,7 @@ export function RosterContestEntryPage() {
           help: isBudget
             ? displayString('page.contests.rosterBudgetHelp', { participants: participantNoun.many })
             : displayString('page.contests.rosterTieredHelp', { participants: participantNoun.many }),
-          link: { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) },
+          link: { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
         } : null}
         isBudget={isBudget}
         isBusy={pickChangeMutation.isPending}
@@ -565,7 +565,7 @@ export function RosterContestEntryPage() {
         pickedAtById={buildPickedAtById(selectionState, entryId)}
         picksHidden={picksHidden}
         selectionGroups={selectionGroups}
-        sport={contest.sport ?? null}
+        sport={contest.sport}
       />
 
       {isMyEntry ? null : (

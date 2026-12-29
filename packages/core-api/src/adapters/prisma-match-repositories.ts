@@ -38,7 +38,6 @@ import type {
   GameTimes,
   NextSquaresLock,
   PostponedOrMovedMatch,
-  SlotGamesPlayed,
   FeedBracketWrite,
   HeldBracket,
   KeptBracketMatch,
@@ -241,35 +240,6 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { sportEventId: 'asc' },
     });
     return rows.map((row) => ({ sportEventId: row.sportEventId, matches: row._count._all }));
-  }
-
-  async countPlayedInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotGamesPlayed[]> {
-    if (sportEventIds.length === 0 || seasonSlotIds.length === 0) return [];
-    const inSlots: Prisma.SportEventRoundWhereInput = { sportEventId: { in: [...new Set(sportEventIds)] }, eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } } };
-    const [groups, rounds] = await Promise.all([
-      this.prisma.sportEventRoundMatch.groupBy({
-        by: ['sportEventRoundId', 'status'],
-        where: { sportEventRound: inSlots, status: { not: MatchStatus.CANCELLED }, NOT: FIELD_MATCH_WHERE },
-        _count: { _all: true },
-      }),
-      this.prisma.sportEventRound.findMany({
-        relationLoadStrategy: 'join',
-        where: inSlots,
-        select: { id: true, sportEventId: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
-        orderBy: [{ sportEventId: 'asc' }, { eventSlot: { sportLeagueSeasonCompetitionSlotId: 'asc' } }],
-      }),
-    ]);
-    // A slot can hold several rounds (a tennis draw), so its rounds' counts add up.
-    const counted = new Map<string, SlotGamesPlayed>();
-    for (const round of rounds) {
-      const seasonSlotId = round.eventSlot.sportLeagueSeasonCompetitionSlotId;
-      for (const { status, _count } of groups.filter((group) => group.sportEventRoundId === round.id)) {
-        const key = `${round.sportEventId}:${seasonSlotId}`;
-        const { games, played } = counted.get(key) ?? { games: 0, played: 0 };
-        counted.set(key, { sportEventId: round.sportEventId, seasonSlotId, games: games + _count._all, played: played + (status === MatchStatus.COMPLETED ? _count._all : 0) });
-      }
-    }
-    return [...counted.values()];
   }
 
   async findPostponedOrMoved(sportEventId: string): Promise<PostponedOrMovedMatch[]> {

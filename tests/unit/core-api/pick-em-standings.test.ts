@@ -869,33 +869,44 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     expect(mine.places).toEqual([]);
   });
 
-  it('answers the viewer\'s entries by contest, each with its place, and gives the contest its best place, the lowest position (#3317)', async () => {
+  it('answers the viewer\'s entries as flat rows, each with its contest and place, and marks as the contest\'s best the one in the lowest position (#3317, #3980)', async () => {
     const context = setup();
     context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
     const { teammate } = onAlicesTeam(context);
 
     const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
 
-    expect(mine.contests.map((contest) => ({
-      contestId: contest.contestId,
-      places: contest.entries.map(({ entry, place }) => [entry.id, place?.displayPosition ?? null]),
-      bestPlace: contest.bestPlace,
-    }))).toEqual([{
-      contestId: context.contest.id,
-      places: expect.arrayContaining([['entry-alice', 'T1'], ['entry-alice-2', 'T3'], ['entry-alice-3', null]]),
-      bestPlace: { entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false },
-    }]);
+    expect(mine.map((entry) => [entry.id, entry.contestId, entry.place?.displayPosition ?? null, entry.isContestBest])).toEqual(expect.arrayContaining([
+      ['entry-alice', context.contest.id, 'T1', true],
+      ['entry-alice-2', context.contest.id, 'T3', false],
+      ['entry-alice-3', context.contest.id, null, false],
+    ]));
+    expect(mine).toHaveLength(3);
+    expect(mine.find((entry) => entry.isContestBest)?.place).toEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
   });
 
-  it('gives a contest none of whose entries is ranked yet no best place (#3317)', async () => {
+  it('marks none of a contest\'s entries as its best while none of them is ranked yet (#3317)', async () => {
     const context = setup();
     context.setNow(BEFORE_KICKOFF);
     const { teammate } = onAlicesTeam(context);
 
     const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
 
-    expect(mine.contests.map(({ contestId, bestPlace }) => ({ contestId, bestPlace }))).toEqual([{ contestId: context.contest.id, bestPlace: null }]);
-    expect(mine.contests[0]?.entries.every(({ place }) => place === null)).toBe(true);
+    expect(mine.map((entry) => [entry.place, entry.isContestBest])).toEqual(mine.map(() => [null, false]));
+  });
+
+  it('names on each entry of a live contest picked week by week the week taking picks now and whether that entry has submitted it, and lets no entry add another once the contest is live (#2641, #3980)', async () => {
+    const context = setup();
+    context.play(context.week1Games.g1, MatchSide.HOME, 24, 17);
+    const { teammate } = onAlicesTeam(context);
+
+    const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
+
+    const week2 = context.slotOf(context.week2.id);
+    expect(mine.map((entry) => entry.openPickSlot?.contestSeasonSlotId)).toEqual(mine.map(() => week2));
+    // Alice's third entry submitted week 2 above; the open slot's status is each entry's own.
+    expect(mine.find((entry) => entry.id === 'entry-alice-3')?.openPickSlot?.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect(mine.map((entry) => entry.canAddEntry)).toEqual(mine.map(() => false));
   });
 
   it('gives each of the viewer\'s ranked entries the place its leaderboard shows, ties as "T1", and leaves out an entry not ranked yet and other teams\' entries', async () => {

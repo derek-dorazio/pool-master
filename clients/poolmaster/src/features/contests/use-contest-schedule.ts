@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEventOptions, type ContestDto, type SportEventResponse } from '@/lib/api';
+import { getEventOptions, type ContestDetailDto, type SportEventResponse } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { eventOfLastSlot } from './contest-events';
 
@@ -8,7 +8,7 @@ export type ContestSchedule = {
   endsAt: string | null;
 };
 
-type ScheduledContest = Pick<ContestDto, 'sportEvents' | 'coveredSlots' | 'startsAt' | 'endsAt'>;
+type ScheduledContest = Pick<ContestDetailDto, 'sportEvents' | 'coveredSlots' | 'startsAt' | 'endsAt'>;
 
 /**
  * One sport event, the shared read: the event is cached whole, and every contest on the same

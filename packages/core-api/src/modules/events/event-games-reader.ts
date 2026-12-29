@@ -15,7 +15,7 @@
  * it is for*).
  */
 
-import type { EventGames, EventMatchStructures, GameLock, GameProviderId, GameTimes, SlotGamesPlayed, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { EventGames, EventMatchStructures, GameLock, GameProviderId, GameTimes, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { gamePickVoidReasonOf, inSquaresChoiceOrder, knockedOutBefore, type PredictionVoidReason, type ProviderCode, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, type SquaresGameChoice, type MatchPlace, type NamedScheduledGame, type SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
 
@@ -58,20 +58,9 @@ export interface EventGamesReads {
    * with no game counts 0. What an email says of an event ("16 games"). One statement however
    * many events. Called by the contest notices.
    *
-   * Don't use for: the games a member has picked or still owes (a pick window's question); how many
-   * of a slot's games are played (use `slotGamesPlayed`).
+   * Don't use for: the games a member has picked or still owes (a pick window's question).
    */
   gameCounts(sportEventIds: readonly string[]): Promise<Map<string, EventGameCount>>;
-  /**
-   * How far each of these events' play of the named Season slots has got (#4064): its games,
-   * cancelled ones left out, and those with a result, counted by the database. A slot with no game
-   * is not in the answer. Two statements however many events and slots. Called by the contests
-   * module, for the progress of live contests whose one slot counts its games.
-   *
-   * Don't use for: a whole event's number of games (use `gameCounts`); which games are left (use
-   * `slotSchedules`); a contest of several slots, whose slots are what it counts.
-   */
-  slotGamesPlayed(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotGamesPlayed[]>;
   /**
    * The event's games that will not be played in their slot, each with its slot and why its picks
    * are void (`gamePickVoidReasonOf`, #2016): postponed by the feed, or its every Game moved to
@@ -249,8 +238,8 @@ export interface EventGamesReads {
    * counted by the database. Called by the contest management module, for whether Create contest
    * takes a survivor or pick'em setup on an event.
    *
-   * Don't use for: a number of games to show (use `gameCounts`); how far a slot has got (use
-   * `slotGamesPlayed`); the matches themselves (use `eventShapes`).
+   * Don't use for: a number of games to show (use `gameCounts`); the matches themselves (use
+   * `eventShapes`).
    */
   weekGameCounts(sportEventIds: readonly string[]): Promise<Map<string, EventGames>>;
   /**
@@ -276,7 +265,7 @@ export interface EventGamesReads {
 export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countPlayedInSeasonSlots' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -294,10 +283,6 @@ export class EventGamesReader implements EventGamesReads {
   async gameCounts(sportEventIds: readonly string[]): Promise<Map<string, EventGameCount>> {
     const counted = new Map((await this.deps.matches.countBySportEvents(sportEventIds)).map((count) => [count.sportEventId, count.matches]));
     return new Map(sportEventIds.map((sportEventId) => [sportEventId, { games: counted.get(sportEventId) ?? 0 }]));
-  }
-
-  async slotGamesPlayed(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SlotGamesPlayed[]> {
-    return this.deps.matches.countPlayedInSeasonSlots(sportEventIds, seasonSlotIds);
   }
 
   async gamesOutOfSlot(sportEventId: string): Promise<GameOutOfSlot[]> {

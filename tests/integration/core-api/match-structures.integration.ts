@@ -457,21 +457,6 @@ async function slotsOf(eventIds: readonly string[]) {
 }
 
 describe('the narrow asks of an event\'s games (#4064)', () => {
-  it('countPlayedInSeasonSlots counts a slot\'s games and those with a result, a cancelled one in neither, in two statements that read no side, Game or result, for one slot as for ten', async () => {
-    const { eventIds } = await seedWeeks(10);
-    const golf = await seedGolfRound();
-    const slotIds = await slotsOf([...eventIds, golf]);
-    const cancelled = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventIds[1], status: MatchStatus.SCHEDULED }, select: { id: true } });
-    await getPrisma().sportEventRoundMatch.update({ where: { id: cancelled.id }, data: { status: MatchStatus.CANCELLED } });
-
-    const one = await recordStatements(() => repository().countPlayedInSeasonSlots(eventIds.slice(0, 1), slotIds));
-    const ten = await recordStatements(() => repository().countPlayedInSeasonSlots([...eventIds, golf], slotIds));
-
-    expect(one.result.map(({ games: count, played }) => [count, played])).toEqual([[2, 1]]);
-    expect(new Map(ten.result.map(({ sportEventId, games: count, played }) => [sportEventId, [count, played]]))).toEqual(new Map(eventIds.map((id) => [id, id === eventIds[1] ? [1, 1] : [2, 1]])));
-    expect(statementCounts(ten.statements)).toEqual([['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 1]]);
-  });
-
   it('findPostponedOrMoved reads a postponed match alone, in one statement that names no score', async () => {
     const { eventIds } = await seedWeeks(1);
     const sportEventId = expectDefined(eventIds[0]);

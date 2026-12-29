@@ -2,23 +2,25 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
+import type { ContestDetailDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { apiSuccess } from '@/features/leagues/test/fixtures';
 import { OpenContestFromListDialog } from './open-contest-from-list-dialog';
 import { buildContest, buildManagedContest, buildSportEvent } from './test/contest-admin-fixtures';
 
+const getContestMock = vi.fn();
 const getEventMock = vi.fn();
 const getContestConfigurationMock = vi.fn();
 const openContestMock = vi.fn();
 
 bindApiMocks({
+  getContest: getContestMock,
   getEvent: getEventMock,
   getContestConfiguration: getContestConfigurationMock,
   openContest: openContestMock,
 });
 
-function renderDialog(contest: ContestDto = buildContest(), open = true) {
+function renderDialog(contest: ContestDetailDto = buildContest(), open = true) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -27,14 +29,16 @@ function renderDialog(contest: ContestDto = buildContest(), open = true) {
   );
 }
 
+/** The reads the open dialog makes: the contest whole (the list's row names no event), its first event, and its own readiness. */
 function primeEvent(overrides: Partial<SportEventDto> = {}, managed: Partial<ContestManagementDetailDto> = {}) {
+  getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest() }));
   getEventMock.mockResolvedValue(apiSuccess({ event: buildSportEvent(overrides) }));
   getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest(managed) }));
 }
 
 describe('OpenContestFromListDialog', () => {
   afterEach(() => {
-    for (const mock of [getEventMock, getContestConfigurationMock, openContestMock]) {
+    for (const mock of [getContestMock, getEventMock, getContestConfigurationMock, openContestMock]) {
       mock.mockReset();
     }
   });
@@ -43,6 +47,7 @@ describe('OpenContestFromListDialog', () => {
     primeEvent();
     renderDialog(buildContest(), false);
 
+    expect(getContestMock).not.toHaveBeenCalled();
     expect(getEventMock).not.toHaveBeenCalled();
     expect(getContestConfigurationMock).not.toHaveBeenCalled();
   });
@@ -89,6 +94,7 @@ describe('OpenContestFromListDialog', () => {
   });
 
   it('holds Open while the checks load', () => {
+    getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest() }));
     getEventMock.mockReturnValue(new Promise(() => undefined));
     renderDialog();
 
@@ -97,6 +103,7 @@ describe('OpenContestFromListDialog', () => {
   });
 
   it('says the checks could not be read, offers to try again, and still lets the server decide', async () => {
+    getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest() }));
     getEventMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
     getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
     renderDialog();
