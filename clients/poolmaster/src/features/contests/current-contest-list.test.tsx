@@ -22,7 +22,7 @@ const liveNotIn = buildContest({ id: 'live-not-in', name: 'NHL Playoffs pool', s
 const setUp = buildContest({ id: 'set-up', name: 'Super Bowl Squares', status: ContestStatus.DRAFT, sportEvents: [buildContestSportEvent({ startDate: '2027-01-20T12:00:00.000Z' })] });
 
 function entry(contestId: string, id = `${contestId}-1`, status: ContestEntryStatus = ContestEntryStatus.SUBMITTED): ContestEntryDetailDto {
-  return buildContestEntry({ contestId, id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status }] });
+  return buildContestEntry({ contestId, id, slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status, canEdit: false }] });
 }
 
 const entriesByContestId = new Map<string, ContestEntryDetailDto[]>([

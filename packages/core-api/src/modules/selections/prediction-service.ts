@@ -101,7 +101,8 @@ import type {
   ScopeLocks,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
-import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, matchPickLocksAt, type EventTiming } from '../contests/entry-window';
+import { gamesTakingChanges } from '../contests/slots-taking-picks';
+import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, SlotPicksRefusal, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
 import { holderIdOf, holderOf, PickHolderKind, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
@@ -126,7 +127,6 @@ import type { GameResultsReads } from '../events/game-results-reader';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
@@ -449,6 +449,14 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
   };
 }
 
+/**
+ * Whether the entry went out in a week before this one, so picks it no more: a playoff's later
+ * rounds (#785) too, each its own covered slot.
+ */
+function isOutBefore(season: PredictionSeason): boolean {
+  return season.eliminatedInWeek !== null && season.eliminatedInWeek < season.weekNumber;
+}
+
 /** What the week that put the entry out is called, as the pick screen and board name it (#2634). */
 function eliminatedWeekName(season: PredictionSeason | null): string {
   return season?.slotWeeks.find((week) => week.contestSeasonSlotId === season.eliminatedInSlotId)?.name ?? 'an earlier week';
@@ -642,7 +650,6 @@ export class PredictionService {
       const game = gamesById.get(pick.sportEventRoundMatchId);
       if (!game) throw this.gameNotPickedError(context, pick.sportEventRoundMatchId);
       this.assertGameOpen(context, game);
-      this.assertNotEliminated(context);
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
       if (pick.sportEventParticipantId !== null && context.withdrawn.has(pick.sportEventParticipantId)) {
         throw selectionErrors.teamNotInGame(pick.sportEventParticipantId, game.id);
@@ -663,7 +670,10 @@ export class PredictionService {
       const refused = resolved.stranded.find((pick) => saved.has(pick.sportEventRoundMatchId));
       if (refused) throw selectionErrors.teamNotInGame(holderIdOf(holderOf(refused)), refused.sportEventRoundMatchId);
       for (const pick of input.picks) this.assertTeamUnused(current, pick, resolved.kept);
-      // A pick a new one replaces (survivor's one pick a week) is cleared only while its game is open.
+      // The week's one pick stands once its game locks (survivor), so no other can replace it.
+      const lockedPick = this.lockedOnlyPick(current);
+      if (this.weekPicksRefusal(current) === SlotPicksRefusal.PICK_LOCKED && lockedPick !== null) throw selectionErrors.gameStarted(lockedPick.sportEventRoundMatchId);
+      // A pick this change clears (its team no longer in the game) is cleared only while its game is open.
       for (const pick of resolved.stranded) {
         const game = gamesById.get(pick.sportEventRoundMatchId);
         if (game && !saved.has(game.id)) this.assertGameOpen(current, game);
@@ -703,11 +713,7 @@ export class PredictionService {
     if (contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED) {
       return this.buildView(context);
     }
-    this.assertContestTakesPicks(context);
-    this.assertNotEliminated(context);
-    if (hasSportEventStarted(context.window, context.now)) {
-      throw selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
-    }
+    this.assertWeekTakesChanges(context);
     // A ranked week awaiting its poll has no games to pick yet, so nothing to submit (#2165).
     if (context.slate?.waiting === true) throw selectionErrors.slateNotSet(context.sportEvent.id);
 
@@ -1018,57 +1024,66 @@ export class PredictionService {
     if (!context.ownEntry) throw selectionErrors.entryAccessDenied();
   }
 
-  private assertContestTakesPicks(context: WeekContext): void {
-    const { contest } = context;
-    if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) {
-      throw selectionErrors.weekLocked(contest.id, contest.status);
-    }
-  }
-
-  /** The owner may change picks while the contest takes them, and after the first kickoff only in a submitted week. */
+  /** The owner may change the week's picks only while `weekPicksRefusal` lets them. */
   private assertCanChange(context: WeekContext, actorUserId: string | undefined): void {
     if (!actorUserId) throw selectionErrors.authSessionRequired();
-    const refusal = this.weekChangeRefusal(context);
-    if (refusal !== null) throw refusal;
+    this.assertWeekTakesChanges(context);
   }
 
   /**
-   * Why the caller's entry cannot change this week's picks, or null when it can (#2633): the one
-   * rule the writes throw and the week view answers as `canEdit`. Only the entry's owner changes
-   * it, only while the contest takes picks, never once a survivor entry is out, and after the
-   * week's first kickoff only in a week submitted in time.
+   * Whether the viewer may change the entry's picks for the week, and why not (`slotPicksRefusal`,
+   * the one rule every read and save asks), from the facts the week was loaded with.
    */
-  private weekChangeRefusal(context: WeekContext): SelectionError | null {
-    const { contest } = context;
-    if (!context.ownEntry) return selectionErrors.entryAccessDenied();
-    if (isLeagueReadOnly({ status: contest.leagueStatus })) return selectionErrors.leagueReadOnly();
-    if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) {
-      return selectionErrors.weekLocked(contest.id, contest.status);
-    }
-    const eliminated = this.eliminationRefusal(context);
-    if (eliminated !== null) return eliminated;
-    if (
-      hasSportEventStarted(context.window, context.now)
-      && contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED
-    ) {
-      return selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
-    }
-    return null;
+  private weekPicksRefusal(context: WeekContext): SlotPicksRefusal | null {
+    const { contest, engine, window, weekGames, season, now } = context;
+    const slate = { games: context.games, waiting: context.slate?.waiting === true };
+    const tiebreakerGame = context.configuration?.tiebreaker == null ? null : context.tiebreakerGame;
+    return slotPicksRefusal(
+      contest,
+      window,
+      engine.pickWindow === PickWindow.UNTIL_MATCH_START
+        ? { pickWindow: engine.pickWindow, gameToLock: hasGameToLock(gamesTakingChanges(weekGames, slate, tiebreakerGame), now) }
+        : { pickWindow: engine.pickWindow },
+      {
+        own: context.ownEntry,
+        submitted: contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED,
+        out: season !== null && isOutBefore(season),
+        onlyPickLocked: this.lockedOnlyPick(context) !== null,
+      },
+      now,
+    );
   }
 
-  private assertNotEliminated(context: WeekContext): void {
-    const refusal = this.eliminationRefusal(context);
-    if (refusal !== null) throw refusal;
+  /** The week's one pick once its game has locked; null while it can change, and in a pool that picks every game. */
+  private lockedOnlyPick({ engine, contest, window, weekGames, predictions, now }: WeekContext): WeekPrediction | null {
+    return engine.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
   }
 
   /**
-   * A survivor entry that is out picks no later week, a playoff's later rounds (#785) among them:
-   * each week is its own covered slot.
+   * Refuses a week the entry cannot change at all, with the refusal's own error. One whose games
+   * have locked is refused by the game asked for, once it is known to be the week's
+   * (`assertGameOpen`), so the answer names it.
    */
-  private eliminationRefusal(context: WeekContext): SelectionError | null {
-    const season = context.season;
-    if (season === null || season.eliminatedInWeek === null) return null;
-    return season.eliminatedInWeek < season.weekNumber ? selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season)) : null;
+  private assertWeekTakesChanges(context: WeekContext): void {
+    const { contest, entry, season } = context;
+    const refusal = this.weekPicksRefusal(context);
+    switch (refusal) {
+      case SlotPicksRefusal.NOT_OWN_ENTRY:
+        throw selectionErrors.entryAccessDenied();
+      case SlotPicksRefusal.LEAGUE_READ_ONLY:
+        throw selectionErrors.leagueReadOnly();
+      case SlotPicksRefusal.CONTEST_NOT_PICKING:
+      case SlotPicksRefusal.DRAWN:
+        throw selectionErrors.weekLocked(contest.id, contest.status);
+      case SlotPicksRefusal.ENTRY_OUT:
+        throw selectionErrors.entryEliminated(entry.id, eliminatedWeekName(season));
+      case SlotPicksRefusal.NOT_SUBMITTED_IN_TIME:
+        throw selectionErrors.weekNotSubmittedInTime(entry.id, context.sportEvent.id);
+      case SlotPicksRefusal.LOCKED:
+      case SlotPicksRefusal.NO_LOCK_YET:
+      case SlotPicksRefusal.PICK_LOCKED:
+      case null:
+    }
   }
 
   private assertGameOpen(context: WeekContext, game: SportEventRoundMatchSchedule): void {
@@ -1279,17 +1294,6 @@ export class PredictionService {
     });
   }
 
-  /**
-   * Whether the caller's own entry can still change its picks for the week (#2633): the writes'
-   * own rule (`weekChangeRefusal`) allows it, some game is still open, and a survivor week's
-   * pick is not already the week's because its game kicked off. The web reads this, never works it out.
-   */
-  private canEditWeek(context: WeekContext, games: readonly GamePickGame[]): boolean {
-    if (this.weekChangeRefusal(context) !== null) return false;
-    if (!games.some((game) => !game.locked)) return false;
-    return context.season === null || !games.some((game) => game.locked && game.pick !== null);
-  }
-
   private async buildView(context: WeekContext): Promise<GamePicksView> {
     const { contest, engine, sportEvent, window, entry, games, weekGames, now, ownEntry, field } = context;
     const teams = await this.teamLookup(field);
@@ -1322,7 +1326,7 @@ export class PredictionService {
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
       && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
-    const canEdit = this.canEditWeek(context, viewGames);
+    const canEdit = this.weekPicksRefusal(context) === null;
     const missedWeek = ownEntry && status !== ContestEntryStatus.SUBMITTED && hasSportEventStarted(window, now);
 
     return {
@@ -1452,7 +1456,7 @@ export class PredictionService {
    * a week's own loss shows from the next week on. Null when this week is not closed off by it.
    */
   private eliminatedInSlotShown(season: PredictionSeason): string | null {
-    return season.eliminatedInWeek !== null && season.eliminatedInWeek < season.weekNumber ? season.eliminatedInSlotId : null;
+    return isOutBefore(season) ? season.eliminatedInSlotId : null;
   }
 
   /**

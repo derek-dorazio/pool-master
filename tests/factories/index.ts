@@ -386,7 +386,7 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> =
 
 /** An entry's DRAFT status on one covered slot. */
 export function buildContestEntrySlotDto(contestSeasonSlotId: string): ContestEntryDetailDto['slots'][number] {
-  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT };
+  return { contestSeasonSlotId, status: ContestEntryStatus.DRAFT, canEdit: false };
 }
 
 /** A golf contest's leaderboard with no field and no entries yet. */

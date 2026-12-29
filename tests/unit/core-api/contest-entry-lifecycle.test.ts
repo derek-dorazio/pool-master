@@ -79,7 +79,7 @@ describe('ContestService entries — entering a contest', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ entryNumber: 1, name: 'Birdie Brigade 1' });
     expect(stored[0].slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
-    expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
+    expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT', canEdit: true }]);
     expect(dto).toMatchObject({ id: stored[0].id, squad: { id: squad.id, name: 'Birdie Brigade' }, picksCount: 0, participants: [], spends: [] });
   });
 
