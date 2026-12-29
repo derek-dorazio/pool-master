@@ -99,6 +99,7 @@ are covered by the `sports/` row, not one row each.
 | A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |
 | Which contest types pick players | `player-picks.ts` | `picksPlayers`, `PLAYER_PICK_CONTEST_TYPES` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
+| What makes a team entered in a contest: submitting, holding a box, or joining | `member-picks.ts` | `enteredBy` |
 | Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |

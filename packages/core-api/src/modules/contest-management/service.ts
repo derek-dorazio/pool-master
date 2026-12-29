@@ -1315,7 +1315,7 @@ export class ContestManagementService {
    * a contest in any other status, where nobody can enter. One read, for an Open contest only.
    */
   private async squadsYetToEnterOf(contest: ContestRow): Promise<ContestSquadYetToEnter[]> {
-    return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest.id) : [];
+    return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest) : [];
   }
 
   /**
