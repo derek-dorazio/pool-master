@@ -793,7 +793,8 @@ export interface SportEventRepository {
   /**
    * Whether there is such an event, a draft too: the guard of a read or action that answers 404
    * without it (#3981). One statement, one column.
-   * Called by: `SportEventService.requireEvent`, for the event routes.
+   * Called by: `SportEventService.requireEvent`, for the event routes, and `LockTimeService.locksOf`,
+   * to tell a missing event from a slot or Game it does not have.
    * Don't use for: anything about the event. A caller about to read it asks for that instead.
    */
   existsById(id: string): Promise<boolean>;
@@ -2737,7 +2738,8 @@ export interface SportLeagueSeasonRepository {
    * whether they moved, their kickoff (`gameKickoffOf`) and lock. An unknown event has no entry. A
    * fixed number of reads however many events (#3117).
    * Don't use for: a lock profile change, which moves every unfinished event of the league
-   * (`findUnfinishedEventLocks`), or the lock of one slot alone (`findSlotLocks`).
+   * (`findUnfinishedEventLocks`), or the lock of one slot alone (`findSlotLocks`) or of one Game
+   * (`findGameSlotLocks`).
    */
   findEventLocks(sportEventIds: readonly string[]): Promise<EventLocks[]>;
   /**
