@@ -7,7 +7,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import {
-  getContest, getContestLeaderboard, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent, selectContestPick, submitContestEntry,
+  getContest, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent, selectContestPick, submitContestEntry,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome } from '@poolmaster/test-data-documents';
@@ -16,6 +16,7 @@ import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const SET = 'american-football-2025-cfp/ncaamf';
 const PLAYOFF = 'cfp-2025-26';
@@ -100,9 +101,8 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
   const final = (await bracketOf()).find((match) => match.roundNumber === 4);
   expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['Indiana Hoosiers', 'WON', 27], ['Miami Hurricanes', 'LOST', 21]]);
 
-  const board = await must(getContestLeaderboard({ client: member.client, path: { contestId } }), 'Read the leaderboard');
-  const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
-    .map((pick): [string, number | null | undefined] => [nameOf(pick.sportEventParticipantId) ?? '', pick.knockout?.points]));
+  const board = await openedLineupBoard(member.client, contestId);
+  const points = Object.fromEntries(board.entries.flatMap((entry) => entry.lineup.picks).map((pick) => [pick.participantName, scoreOfText(pick.totalText)]));
   // Texas Tech's bye counts as a win, 1, and it loses its quarterfinal; Oregon wins two before
   // losing its semifinal, 1 + 2; Miami loses the final, 1 + 2 + 4.
   expect(points).toEqual({
@@ -110,7 +110,7 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
     'Oregon Ducks': 3,
     'Miami Hurricanes': 7,
   });
-  expect(board.entries.map((entry) => [scoreOfText(entry.totalScoreText), entry.displayPosition])).toEqual([[11, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalText), entry.displayPosition])).toEqual([[11, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

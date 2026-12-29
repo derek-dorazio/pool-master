@@ -5,7 +5,7 @@
  * event's kind reads the id that event's syncs read it by (`feedEventIdOf`), a Season's kind the
  * provider's id for the Season asked for, the league's current one when none is.
  */
-import type { EventDocumentKind, ProviderDocumentRepository, ProviderDocumentScope, SeasonDocumentKind, SportEventRepository, SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventDocumentKind, ProviderDocumentRepository, ProviderDocumentScope, SeasonDocumentKind, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   eventFeedRef,
   feedEventIdOf,
@@ -17,6 +17,7 @@ import {
   type SportLeagueProviderMapping,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 type ProviderDocumentReadErrorCode =
   | 'SPORT_LEAGUE_NOT_FOUND'
@@ -71,7 +72,7 @@ export interface ResolvedProviderDocumentScope {
 }
 
 export interface ProviderDocumentScopesDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   sportEvents: Pick<SportEventRepository, 'findFeedReference' | 'findFeedScope'>;
   documents: Pick<ProviderDocumentRepository, 'findLoadedScopes'>;

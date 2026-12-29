@@ -9,7 +9,6 @@ import { zAdminOverrideActionResponse, zAdminOverrideResponse, zErrorEnvelope } 
 import { randomUUID } from 'node:crypto';
 import { type BackgroundJobOutcome, AdminOverrideFact, AdminOverrideKind, JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -77,7 +76,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   const sync = new LeagueRosterSync({
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     rosterSource: { listSeasonRoster: async () => roster() },
     rosters: integrationOwners().participants.sportLeagueRosters,

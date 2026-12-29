@@ -28,10 +28,11 @@ import { type ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ProviderNotifiedEvent, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { ProviderNotifiedEvent, SportEventRepository, SportEventRoundMatchGameRepository } from '@poolmaster/shared/db';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncOf, EventSyncWait } from './event-sync-job-requests';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /** Where in play a notification falls: play starting, under way, or ended. */
 export type ProviderNotificationPhase = 'START' | 'PROGRESS' | 'END';
@@ -73,7 +74,7 @@ export interface ProviderNotificationServiceDependencies {
   sportEvents: Pick<SportEventRepository, 'findNotifiedEventsByProviderId' | 'findNotifiedEventsOfGames'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findNotifiedGames' | 'recordProviderNotification' | 'recordEventNotification'>;
   /** The leagues whose scores the provider's league sends, to raise an unknown game's finding on. */
-  sportLeagues: Pick<SportLeagueRepository, 'findScoredFromProviderLeague'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findScoredFromProviderLeague'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider'>;
   /** Builds the syncs a notification asks for; the webhook route starts them (#3152). */
   jobs: JobRequests;

@@ -8,13 +8,12 @@
  */
 import { expect } from '@jest/globals';
 import { matchProviderSlots, type ProviderSlotPlay, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { ncaabBracketListSchema, ncaaBracketListSchema } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { toNcaaScheduledGames } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { readBalldontlieFixture } from '../../support/balldontlie-vendor-spec';
 import { ncaaFullBracket } from '../../support/ncaa-full-bracket';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 const UNTIMED = new Date('2025-03-18T00:00:00Z');
 
@@ -29,7 +28,7 @@ async function slotKindsOf(providerLeagueCode: string, games: readonly ProviderS
   const prisma = getPrisma();
   const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { providerLeague: { code: providerLeagueCode } }, select: { id: true, sportLeagueId: true } });
   const season = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId: mapping.sportLeagueId }, select: { id: true } });
-  const slots = await new PrismaSportLeagueSeasonRepository(getAppPrisma()).findSyncSlots(season.id, mapping.id);
+  const slots = await integrationAdapters().syncSlots.findSyncSlots(season.id, mapping.id);
   const kinds = new Map((await prisma.sportLeagueSeasonCompetitionSlot.findMany({
     where: { id: { in: slots.map((slot) => slot.seasonSlotId) } },
     select: { id: true, definition: { select: { slotKind: true } } },

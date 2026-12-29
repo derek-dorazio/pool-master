@@ -149,10 +149,9 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
       [commissionerEntryId]: { totalScore: commissionerPoints, displayPosition: placeOf(commissionerPoints, memberPoints) },
       [memberEntryId]: { totalScore: memberPoints, displayPosition: placeOf(memberPoints, commissionerPoints) },
     };
-    const standingsOf = (entries: Array<{ entryId: string; displayPosition: string | null; totalScoreText: string | null }>) =>
-      Object.fromEntries(entries.map((entry) => [entry.entryId, { totalScore: scoreOfText(entry.totalScoreText), displayPosition: entry.displayPosition }]));
+    const standingsOf = (entries: Array<{ id: string; displayPosition: string | null; totalText: string | null }>) =>
+      Object.fromEntries(entries.map((entry) => [entry.id, { totalScore: scoreOfText(entry.totalText), displayPosition: entry.displayPosition }]));
     const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
-    expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
     expect(standingsOf(board.entries)).toEqual(expected);
 
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');

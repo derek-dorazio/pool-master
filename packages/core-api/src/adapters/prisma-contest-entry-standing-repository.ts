@@ -6,6 +6,7 @@
 import type { Prisma } from '@prisma/client';
 import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick, type SettledSurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type {
+  BackgroundJobRepository,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntrySlotStandingWrite,
@@ -21,11 +22,10 @@ import type {
   SurvivorSettledSeason,
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 export class PrismaContestEntryStandingRepository implements ContestEntryStandingRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>) {}
 
   async findByContest(contestId: string): Promise<ContestEntryStandingResult[]> {
     const rows = await this.prisma.contestEntryStanding.findMany({
@@ -135,7 +135,7 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
 
 /** Prisma adapter for the per-slot entry standing (#713, #2016), the same columns narrowed to a covered slot. */
 export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlotStandingRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
   findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]> {
     return this.findByContests([contestId]);
@@ -242,7 +242,7 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     if (outside !== undefined) throw new Error(`A slot standing of slot ${outside.contestSeasonSlotId} was written, but that slot is not one being replaced`);
     // With no slot to replace, the jobs are the only write: one insert needs no transaction.
     if (slotIds.length === 0) {
-      await insertBackgroundJobs(this.prisma, jobs);
+      await this.jobQueue.enqueueAll(jobs);
       return;
     }
     const keyOf = (standing: { contestEntryId: string; contestSeasonSlotId: string }) => `${standing.contestEntryId}:${standing.contestSeasonSlotId}`;
@@ -257,7 +257,7 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     const survivors = writes.flatMap((write) => (write.survivor === null ? [] : [{ key: keyOf(write), ...write.survivor }]));
     const rosters = writes.flatMap((write) => (write.rosterPicks === null ? [] : [{ key: keyOf(write), ...write.rosterPicks }]));
     if (creates.length === 0 && updates.length === 0 && staleIds.length === 0 && survivors.length === 0 && rosters.length === 0) {
-      await insertBackgroundJobs(this.prisma, jobs);
+      await this.jobQueue.enqueueAll(jobs);
       return;
     }
     await this.prisma.$transaction(async (tx) => {
@@ -266,7 +266,7 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
         // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172), each row its own value (waits on #2837)
         tx.contestEntrySlotStanding.update({ where: { id }, data: standing })));
       if (creates.length > 0) await tx.contestEntrySlotStanding.createMany({ data: creates.map(({ survivor: _survivor, rosterPicks: _rosterPicks, ...standing }) => standing), skipDuplicates: true });
-      await insertBackgroundJobs(tx, jobs);
+      await this.jobQueue.enqueueAll(jobs);
       if (survivors.length === 0 && rosters.length === 0) return;
       const idOf = new Map((await tx.contestEntrySlotStanding.findMany({
         where: { contestId, contestSeasonSlotId: { in: slotIds } },
@@ -346,7 +346,7 @@ function toSettledRosterPick({ result, scoredValue }: { result: RosterPickResult
 }
 
 /** The one statement that saves the same settled values on several of a contest's covered slots (#3969). */
-function settledSlotsUpdate(prisma: RepositoryClient, contestId: string, contestSeasonSlotIds: readonly string[], values: Omit<SettledSlot, 'contestSeasonSlotId'>) {
+function settledSlotsUpdate(prisma: ClientFor<'contests'>, contestId: string, contestSeasonSlotIds: readonly string[], values: Omit<SettledSlot, 'contestSeasonSlotId'>) {
   return prisma.contestSeasonSlot.updateMany({ where: { contestId, id: { in: [...contestSeasonSlotIds] } }, data: values });
 }
 

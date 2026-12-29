@@ -10,7 +10,6 @@ import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import { ProviderSyncFindingListResponseSchema, type RaceSessionUpdate } from '@poolmaster/shared/dto';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -41,7 +40,6 @@ import {
 } from '../helpers';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
-import { rowLocksOver } from '../../support/lock-code';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { expectDefined } from '../../support/expect-defined';
@@ -104,7 +102,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
     years: integrationAdapters().championshipYears,
-    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).

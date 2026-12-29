@@ -1,6 +1,6 @@
 import { readingThenWriting } from '../../support/fetch-then-write';
 import type { GamePlayerStatRepository, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
@@ -27,7 +27,6 @@ const GAME: StatGame = {
   sportLeagueSeasonId: 'season-2026',
   providerGameId: '7001',
   seasonSlotId: 'slot-week-1',
-  coveredBySettledPlayerPickContest: false,
   completedAt: null,
   finalBoxScoreRead: false,
   sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-chiefs' }, { sportEventRoundMatchSideId: 'side-2', participantId: 'team-bills' }],
@@ -45,14 +44,11 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findFinalBoxScoreAwaitedGames: () => Promise.resolve([]),
     findLatestFinalBoxScoreAt: () => Promise.resolve(null),
     findStatGames: () => Promise.resolve([GAME, { ...GAME, sportEventRoundMatchGameId: 'game-unmapped', providerGameId: null }]),
-    findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes' }]])),
-    findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),
     findGameStats: () => Promise.resolve(rows),
     findPlayerLine: () => Promise.reject(new Error('The feed sync reads whole Games')),
     findStats: () => Promise.reject(new Error('The feed sync reads whole Games')),
     replaceGameStats: (input) => { rows = input.rows.map((row, index) => ({ ...row, id: `stat-row-${String(index)}` })); return Promise.resolve(); },
     emptyStatValue: () => Promise.reject(new Error('The feed sync empties no stat')),
-    findLeagueParticipantIds: () => Promise.reject(new Error('The feed sync does not check a test box score')),
   };
   const sync = readingThenWriting(new GameBoxScoreSync({
     years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
@@ -70,6 +66,8 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
       },
     },
     stats,
+    playerPickContests: { findSettledSlotIds: () => Promise.resolve(new Set()) },
+    mappings: { findOfKindInLeague: ({ participantType }) => Promise.resolve(new Map([participantType === ParticipantType.TEAM ? ['12', 'team-chiefs'] : ['33', 'mahomes']])) },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseOfProvider: (provider, raises) => { raised.push(...raises.map((raise) => ({ ...raise, providerId: provider.id }))); return Promise.resolve(); },

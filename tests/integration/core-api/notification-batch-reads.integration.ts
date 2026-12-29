@@ -6,9 +6,9 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestEntryStandingRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
 import { rowLocksOver } from '../../support/lock-code';
@@ -119,7 +119,7 @@ describe('notification batch reads (#1336)', () => {
     await place(single.id, 0, 1, 'Green Jackets', 1);
     await place(single.id, 1, 1, 'Runners-up', 2);
     await place(other.id, 0, 1, 'Elsewhere', 1);
-    const standings = new PrismaContestEntryStandingRepository(getAppPrisma());
+    const standings = integrationOwners().contests.contestEntryStandings;
 
     const winners = await standings.findWinnersByContests([tied.id, single.id]);
 

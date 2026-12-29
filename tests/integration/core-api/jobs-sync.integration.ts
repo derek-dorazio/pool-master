@@ -13,7 +13,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
@@ -25,9 +24,9 @@ import {
   cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants, integrationJobUnitOfWork,
   asJobUnit,
   integrationOwners,
+  integrationAdapters,
 } from '../helpers';
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
-import { rowLocksOver } from '../../support/lock-code';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
@@ -71,7 +70,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const sync = new LeagueRosterSync({
       years: OPEN_CHAMPIONSHIP_YEARS,
       now: () => new Date(),
-      sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
+      sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
       seasons: new PrismaSportLeagueSeasonRepository(appPrisma),
       rosterSource: { listSeasonRoster },
       rosters: integrationOwners(appPrisma).participants.sportLeagueRosters,

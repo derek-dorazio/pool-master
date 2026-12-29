@@ -6,7 +6,8 @@ import { GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, Pro
 import { selectSyncProvider } from '../../support/league-sync';
 import type { EventDerivations } from '../../../packages/core-api/src/modules/events/event-derivations';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
-import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
+import { lineupLeaderboardSchema } from '../../support/registered-schema';
+import { openedLineup } from '../opened-lineup';
 import { PrismaFieldGameRepository, PrismaSportEventParticipantRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { readFieldMatchIds } from '../../../packages/core-api/src/adapters/field-match-read';
 import { createRoundRows } from '../../support/sport-event-rows';
@@ -392,14 +393,14 @@ describe('horse racing contest — read and settled from the finishing order', (
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
     expect(response.statusCode).toBe(200);
-    const board = ContestLeaderboardResponseSchema.parse(response.json());
-    expect(board.scoringDefinitionId).toBe('FINISH_POSITION_POINTS');
-    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, scoreOfText(entry.totalScoreText)])).toEqual([
+    const board = lineupLeaderboardSchema.parse(response.json());
+    expect(board.entries.map((entry) => [entry.id, entry.displayPosition, scoreOfText(entry.totalText)])).toEqual([
       [winners.id, '1', 6],
       [scratch.id, '2', 3],
     ]);
-    expect(board.participants.find((participant) => participant.participant.name === `Arrow ${suffix}`)?.race)
-      .toMatchObject({ finishPosition: 1, resultStatus: 'FINISHED', isOfficial: true });
+    const { picks } = await openedLineup(contest.id, winners.id, event.id, owner.headers);
+    expect(picks.picks.find((pick) => pick.participantName === `Arrow ${suffix}`)?.race)
+      .toEqual({ finishPosition: 1, resultStatus: 'FINISHED', isOfficial: true });
   });
 
   it('moves the event\'s results version once with the official order, and not when the same order is sent again (#3113)', async () => {
@@ -419,10 +420,10 @@ describe('horse racing contest — read and settled from the finishing order', (
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
-    const board = ContestLeaderboardResponseSchema.parse(response.json());
+    const board = lineupLeaderboardSchema.parse(response.json());
     // No points yet, so the live board stands level: each entry reads the level score (#2632).
     expect(board.standsLevel).toBe(true);
-    expect(board.entries.map((entry) => entry.totalScoreText)).toEqual(['0', '0']);
+    expect(board.entries.map((entry) => entry.totalText)).toEqual(['0', '0']);
   });
 
   it('settles the contest, freezing each entry\'s points as its standing total, and the completed board reads them back', async () => {
@@ -445,8 +446,8 @@ describe('horse racing contest — read and settled from the finishing order', (
       .resolves.toEqual({ status: 'COMPLETED' });
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
-    const board = ContestLeaderboardResponseSchema.parse(response.json());
-    expect(board.entries.map((entry) => [entry.entryId, entry.displayPosition, scoreOfText(entry.totalScoreText)])).toEqual([
+    const board = lineupLeaderboardSchema.parse(response.json());
+    expect(board.entries.map((entry) => [entry.id, entry.displayPosition, scoreOfText(entry.totalText)])).toEqual([
       [winners.id, '1', 6],
       [scratch.id, '2', 3],
     ]);

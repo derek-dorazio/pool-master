@@ -3,8 +3,7 @@
  * `SportLeagueSeasonCompetitionSlotPollRank`, written once by the events sync or a root admin's
  * fill. These two interfaces are everything code outside the events owner can ask of the poll rows:
  * the composition root builds their adapters in the events owner (`composition/owners.ts`) and
- * hands out only these. Inside the owner, the week's tiebreaker adapter also reads which teams a
- * week's poll ranks, with the slot it chooses for.
+ * hands out only these.
  *
  * Don't use for: how many teams a league's poll ranks, which is a fact of the league's feed, not of
  * a week's rows (`LeaguePollSizes`); or the ranked contests that run on a week, which are the
@@ -34,7 +33,8 @@ export interface WeekPollReader {
    * The stored poll of each of these Season slots, each team by our participant with its rank,
    * best rank first (#3898). A slot with no poll has no entry. One read.
    * Called by: a root admin's poll fill (what the week holds, and what an override shows as its
-   * value) and the events sync (what the feed's poll is compared with).
+   * value), the events sync (what the feed's poll is compared with) and `SlotTiebreakerReader`
+   * (which weeks have a poll and which teams it ranks, for the tiebreaker rule).
    * Don't use for: a ranked pick'em's slate, which needs each rank on the event's field row
    * (`findForEvents`).
    */

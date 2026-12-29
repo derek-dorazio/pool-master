@@ -3,7 +3,7 @@
  */
 
 import type { League as PrismaLeague, Prisma } from '@prisma/client';
-import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolmaster/shared/db';
+import type { LeagueCupSettings, LeagueDetails, LeagueName, LeagueRepository } from '@poolmaster/shared/db';
 import { LEAGUE_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, LeagueStatus, planOnGiftExtended, type League, type LeaguePlan, type LeagueStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -36,6 +36,11 @@ export class PrismaLeagueRepository implements LeagueRepository {
     if (ids.length === 0) return [];
     const rows = await this.prisma.league.findMany({ where: { id: { in: [...new Set(ids)] } } });
     return rows.map(mapToLeague);
+  }
+
+  async findNames(ids: readonly string[]): Promise<LeagueName[]> {
+    if (ids.length === 0) return [];
+    return this.prisma.league.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, leagueCode: true, name: true } });
   }
 
   async holdForDelete(id: string): Promise<boolean> {

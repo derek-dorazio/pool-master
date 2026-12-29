@@ -2,9 +2,8 @@
  * League Home's derivations: which contests are heroes, and the top of a live leaderboard. Pure, so each rule is testable on its own.
  */
 import { ContestStatus } from '@poolmaster/contract';
-import type { BracketLeaderboardResponse, ContestEntryStandingDto, ContestLeaderboardResponse, ContestSummaryDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
-import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
-import { toBoardRow } from '@/features/contests/leaderboard-columns';
+import type { ContestLeaderboardResponse, ContestSummaryDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
+import { toBoardRow, type BoardRow } from '@/features/contests/leaderboard-columns';
 import { shownCurrentContests } from '@/features/contests/current-contests';
 
 /** The most hero tiles Home shows: one row on a computer. */
@@ -59,27 +58,9 @@ export type TopStandings = {
 /** How many leaders a live hero shows above the viewer's own rows. */
 const HERO_STANDINGS = 3;
 
-/** The top `limit` entries of a leaderboard by entry name, in the server's order, marking the viewer's team. */
+/** The top `limit` entries of a leaderboard of summary rows (#4097), a lineup's or a bracket's, in the server's order, marking the viewer's team. */
 export function buildTopStandings(
-  response: ContestLeaderboardResponse,
-  mySquadId: string | null,
-  limit = HERO_STANDINGS,
-): TopStandings {
-  // Home shows standings only on its live heroes.
-  const view = buildLeaderboardView(response);
-  return topOf(response.entries.map((entry, index): StandingRow => ({
-    entryId: entry.entryId,
-    isMine: mySquadId !== null && entry.squadId === mySquadId,
-    name: entry.entryName,
-    position: view.entries[index]?.displayPosition ?? null,
-    squadId: entry.squadId,
-    total: view.entries[index]?.total ?? null,
-  })), limit);
-}
-
-/** The top `limit` entries of a bracket contest's leaderboard (#721), by points. */
-export function buildBracketTopStandings(
-  response: BracketLeaderboardResponse,
+  response: Pick<ContestLeaderboardResponse, 'entries'>,
   mySquadId: string | null,
   limit = HERO_STANDINGS,
 ): TopStandings {
@@ -105,7 +86,7 @@ export function buildSurvivorTopStandings(
 }
 
 /** An entry of a board that ranks its entries itself: its own place, ties shown as the board shows them. */
-type RankedBoardEntry = Pick<ContestEntryStandingDto, 'entryId' | 'entryName' | 'squadId' | 'displayPosition'>;
+type RankedBoardEntry = Pick<BoardRow, 'displayPosition' | 'entryId' | 'entryName'> & Required<Pick<BoardRow, 'squadId'>>;
 
 /** The top `limit` entries of a board that ranks its entries itself, with the total each shows. */
 function rankedTopOf<Entry extends RankedBoardEntry>(entries: readonly Entry[], totalOf: (entry: Entry) => string | null, mySquadId: string | null, limit: number): TopStandings {

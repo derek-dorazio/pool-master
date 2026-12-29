@@ -474,12 +474,14 @@ administration area (root admin included), reusing the same shared components.
    is the leaderboard: the counting rule ("Best 4 of 6 golfers count") shows once
    in the header, never on each entry, and an opened entry lists every pick, the
    ones outside the count struck through and in italics. A team-picks board's Status
-   is a chip, "In" or "Out · <round>" with the round's full name; its entry bar carries
-   one Stats switch (the viewer's own start on, "Show all stats" turns it on for every
-   opened entry) that puts each team's latest game under its name ("Elite Eight: beat Tennessee 69–50"); Wins is a `DetailsPeek` on every
+   is a chip, "In" or "Out · <round>" with the round's full name; Wins is a `DetailsPeek` on every
    game played and, for a team still in, its next one; the Upset column shows only
-   when the contest has the bonus on, as "+3". No pick row opens on its own. Rows open and close with the shared `ExpandableRow`, the
-   viewer's own start open, and "Show all details" / "Hide all details" above the
+   when the contest has the bonus on, as "+3". Rows open and close with the shared `ExpandableRow`. **On a lineup's or a
+   bracket's leaderboard every row starts closed, the viewer's own too, and opening one makes
+   the one read of that entry's picks** (#4097): the list carries each entry's place and total
+   alone, so no control opens every row, and a contest of several events leads an opened row
+   with the entry's place and total in the event shown. In the entry list and a weekly pool's
+   leaderboard the viewer's own start open, and "Show all details" / "Hide all details" above the
    list opens or closes every row that has details. The old `/leaderboard`
    address redirects to it. **Buttons never land on the contest page**: Make
    your picks, Create another entry (the header's action while more entries are

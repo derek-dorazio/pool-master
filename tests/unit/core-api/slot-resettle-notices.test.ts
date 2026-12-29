@@ -5,7 +5,6 @@
  */
 import { expect } from '@jest/globals';
 import { EmailSubjectKind, ScoringFamily, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, type SportLeagueSeasonSlot, type User } from '@poolmaster/shared/domain';
-import type { SeasonSlotWithEvent } from '@poolmaster/shared/db';
 import { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
 import { buildSportEvent, buildUser } from '../../factories';
 import { emailServiceInto } from '../../support/email-service';
@@ -15,24 +14,19 @@ import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
 const EVENT = buildSportEvent({ id: 'event-1', name: 'NFL Regular Season', scoringFamily: ScoringFamily.HEAD_TO_HEAD });
 const REQUESTED = new Date('2026-12-02T12:30:00.000Z');
 
-function slot(overrides: Partial<SportLeagueSeasonSlot> = {}): SeasonSlotWithEvent {
+function slot(overrides: Partial<SportLeagueSeasonSlot> = {}): SportLeagueSeasonSlot {
   return {
-    slot: {
-      id: 'slot-1', slotDefinitionId: 'def-1', key: 'WEEK_12', slotKind: SlotKind.WEEK, weekNumber: 12, name: null,
-      startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, locksAt: null, status: SeasonSlotStatus.COMPLETED, statusSetAt: null,
-      seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null,
-      ...overrides,
-    },
-    sportLeagueId: 'nfl',
-    sportLeagueSeasonId: 'season-1',
-    sportEventId: EVENT.id,
+    id: 'slot-1', slotDefinitionId: 'def-1', key: 'WEEK_12', slotKind: SlotKind.WEEK, weekNumber: 12, name: null,
+    startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, locksAt: null, status: SeasonSlotStatus.COMPLETED, statusSetAt: null,
+    seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null,
+    ...overrides,
   };
 }
 
 function setup({ rootAdmins = [buildUser({ firstName: 'Riley' }), buildUser({ firstName: 'Sam' })], event = EVENT, slots = [slot()] }: {
   rootAdmins?: User[];
   event?: typeof EVENT | null;
-  slots?: SeasonSlotWithEvent[];
+  slots?: SportLeagueSeasonSlot[];
 } = {}) {
   const outbox = inMemoryEmailMessages();
   const logger = fakeLogger();
@@ -40,7 +34,7 @@ function setup({ rootAdmins = [buildUser({ firstName: 'Riley' }), buildUser({ fi
     users: { findActiveRootAdmins: async () => rootAdmins },
     email: emailServiceInto(outbox),
     sportEvents: { findNoticeEvents: async (ids) => (event !== null && ids.includes(event.id) ? [{ ...event, sportLeagueName: 'PGA Tour' }] : []) },
-    seasons: { findSlotsByIds: async (ids) => slots.filter((each) => ids.includes(each.slot.id)) },
+    seasons: { findSlotNames: async (ids) => new Map(slots.filter((each) => ids.includes(each.id)).map((each) => [each.id, { name: each.label ?? each.name, slotKind: each.slotKind, weekNumber: each.weekNumber }])) },
     appBaseUrl: 'https://app.example.test',
     logger,
   });

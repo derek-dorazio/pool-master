@@ -30,7 +30,6 @@ import type {
   ProviderSettingsRepository,
   ProviderSyncRunRepository,
   SportEventRepository,
-  SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import type { ProviderRegistry } from './core/provider-registry';
 import type { SportDataProvider } from './core/provider-interface';
@@ -40,6 +39,7 @@ import type { JobRequests, JobWake } from '../background-jobs/background-job-que
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /** The window the provider list counts rate-limited jobs over (#1881). */
 const HOUR_MS = 3_600_000;
@@ -175,7 +175,7 @@ export interface IngestionServiceDependencies {
   sportEvents: SportEventRepository;
   syncRuns: ProviderSyncRunRepository;
   /** The synced sport leagues, counted per provider on the provider list. */
-  sportLeagues: Pick<SportLeagueRepository, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
   /** The Provider rows (#1997). */
   providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Whether each provider's webhooks are on, and its secret set. */
@@ -199,7 +199,7 @@ export class IngestionService {
   private readonly registry: ProviderRegistry;
   private readonly sportEvents: SportEventRepository;
   private readonly syncRuns: ProviderSyncRunRepository;
-  private readonly sportLeagues: Pick<SportLeagueRepository, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
+  private readonly sportLeagues: Pick<SportLeagueSyncReads, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
   private readonly providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   private readonly webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;
   private readonly jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;

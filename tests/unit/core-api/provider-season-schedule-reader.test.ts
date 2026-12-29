@@ -9,6 +9,7 @@ import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-da
 import type { SeasonSlateScope, SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/shared/db';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
+import type { SportLeagueSyncReads } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-sync-reader';
 
 function buildProviderEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -42,15 +43,20 @@ function leagueRow(providerLeagueCode: string | null, extra: Record<string, unkn
   } as SportLeagueFeedSource;
 }
 
+/** The reader's two ports over one set of reads, which a test looks at together. */
+function portsOf<Reads extends Pick<SportLeagueSyncReads, 'findFeedSource'> & Pick<SportLeagueRepository, 'findSeasonSlateScope'>>(reads: Reads) {
+  return { ...reads, syncs: reads, sportLeagues: reads };
+}
+
 /**
  * The sport league reads the reader makes: the league as a sync reads its provider, and what its
  * Season's slate is asked for by (no season types and no window unless given).
  */
 function prismaOf(league: SportLeagueFeedSource | null, scope: Partial<SeasonSlateScope> = {}) {
-  return {
+  return portsOf({
     findFeedSource: jest.fn(async (_id: string) => league),
     findSeasonSlateScope: jest.fn(async (_mappingId: string, _providerSeasonId: string): Promise<SeasonSlateScope> => ({ seasonTypes: [], dateWindow: null, ...scope })),
-  } satisfies Pick<SportLeagueRepository, 'findFeedSource' | 'findSeasonSlateScope'>;
+  });
 }
 
 describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {

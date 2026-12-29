@@ -23,11 +23,11 @@ import type {
   SportEventRepository,
   SportEventRoundMatchGameRepository,
   SportLeagueParticipantProviderMappingRepository,
-  SportLeagueRepository,
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 type ProviderIdentityMappingErrorCode = 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NAMES_ITS_OWN_VALUES';
 
@@ -55,7 +55,7 @@ const NONE_ADDED: ProviderIdentityMappingCounts = { slots: 0, positions: 0, conf
 export interface ProviderIdentityMappingServiceDeps {
   mappings: Pick<ProviderDefinitionMappingRepository, 'addMissing'>;
   /** The league's definitions, and the rows of ours a provider reads by an id, each read and written by its own owner in the caller's unit of work. */
-  sportLeagues: Pick<SportLeagueRepository, 'findMappingDefinitions'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findMappingDefinitions'>;
   seasons: Pick<SportLeagueSeasonRepository, 'addMissingProviderIds'>;
   sportEvents: Pick<SportEventRepository, 'findIdsNamedByEventsProvider' | 'addMissingProviderIds'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findIdsOfSportLeague' | 'addMissingProviderIds'>;

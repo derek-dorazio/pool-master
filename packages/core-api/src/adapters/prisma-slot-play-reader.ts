@@ -4,7 +4,7 @@
  */
 
 import { PrismaStartPrecision, type Prisma } from '@prisma/client';
-import type { EventOnSlot, EventSlotKey, EventSlotPlay, EventSlotRound, FinalSlotPlay, PairedMatch, PlayInMatchAdvances, SlotPlay, SlotPlayReader, SlotPlayWriter } from '@poolmaster/shared/db';
+import type { DatedSlot, EventOnSlot, EventSlotKey, EventSlotPlay, EventSlotRound, FinalSlotPlay, PairedMatch, PlayInMatchAdvances, SlotPlay, SlotPlayReader, SlotPlayWriter } from '@poolmaster/shared/db';
 import { SportEventStatus } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
@@ -18,6 +18,21 @@ const SLOT_PLAY_SELECT = {
 function toSlotPlay(slot: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_PLAY_SELECT }>): SlotPlay {
   return { matchStatuses: slot.rounds.flatMap((round) => round.matches.map((match) => match.status)), feedFinal: slot.feedFinalAt !== null };
 }
+
+/**
+ * A Game that dates its slot (#2689): not moved to another Game, with a kickoff (Game 1's is its
+ * match's, `gameKickoffOf`). The events sync reads it (`findSlotsDatedByGames`) to leave
+ * such a slot alone; `findEventSlotKickoffs` reads the same Games through `gameKickoffOf` to date
+ * it. Change one and change the other: if they disagree, both writers date the slot and it flaps.
+ * A test pins that they agree (sync-slot-matching integration).
+ */
+const DATED_GAME_WHERE = {
+  movedToGameId: null,
+  OR: [
+    { gameNumber: 1, match: { scheduledDate: { not: null } } },
+    { gameNumber: { gt: 1 }, scheduledDate: { not: null } },
+  ],
+} satisfies Prisma.SportEventRoundMatchGameWhereInput;
 
 export class PrismaSlotPlayReader implements SlotPlayReader {
   constructor(private readonly prisma: ClientFor<'events'>) {}
@@ -71,6 +86,24 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
   async findEventIdOnSlot(seasonSlotId: string): Promise<string | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({ where: { seasonSlot: { id: seasonSlotId } }, select: { sportEventId: true } });
     return slot?.sportEventId ?? null;
+  }
+
+  async findEventIdsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } },
+      select: { sportEventId: true, sportLeagueSeasonCompetitionSlotId: true },
+    });
+    return new Map(slots.map((slot) => [slot.sportLeagueSeasonCompetitionSlotId, slot.sportEventId] as const));
+  }
+
+  async findSlotsDatedByGames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, DatedSlot>> {
+    if (seasonSlotIds.length === 0) return new Map();
+    const slots = await this.prisma.sportEventSlot.findMany({
+      where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } },
+      select: { sportEventId: true, sportLeagueSeasonCompetitionSlotId: true, games: { where: DATED_GAME_WHERE, select: { id: true }, take: 1 } },
+    });
+    return new Map(slots.map((slot) => [slot.sportLeagueSeasonCompetitionSlotId, { sportEventId: slot.sportEventId, datedByGames: slot.games.length > 0 }] as const));
   }
 
   async findFinals(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, FinalSlotPlay>> {

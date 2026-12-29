@@ -27,7 +27,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ScopeLocks, SlotTiebreakerChoice, SlotTiebreakerChoiceGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { ScopeLocks, SlotTiebreakerChoiceGame, SlotTiebreakerRepository, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import {
   MatchStatus,
   ProviderSyncFindingKind,
@@ -42,6 +42,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { SlotTiebreakerChoice, SlotTiebreakerReader, SlotTiebreakerRuleSlot } from './slot-tiebreaker-reader';
 import { SportEventError } from './errors';
 import type { EventResults } from './event-derivations';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -49,7 +50,10 @@ import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championshi
 export interface SlotTiebreakerServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  slots: SlotTiebreakerRepository;
+  /** The slots with their Games as the rule weighs them, and the one write of a slot's tiebreaker game. */
+  games: Pick<SlotTiebreakerRepository, 'findBySportEvents' | 'findRuleSlot' | 'saveTiebreakerGames'>;
+  /** What else a slot's game is decided on, joined over its owners: its lock and its poll. */
+  slots: Pick<SlotTiebreakerReader, 'withLocks' | 'withPolls' | 'findChoice' | 'findChoices'>;
   /** The events' row locks, taken before the slots are read (#3555). */
   scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
   findings: Pick<ProviderSyncFindingService, 'raise'>;
@@ -103,7 +107,7 @@ export class SlotTiebreakerService {
   /** Each slot of the event with its tiebreaker game and the Games it could be; none can be chosen once the event's championship year is closing or settled (#4017). */
   async listSlotTiebreakers(sportEventId: string): Promise<SlotTiebreakerView[]> {
     const now = this.now();
-    const [slots, yearClosed] = await Promise.all([this.deps.slots.findChoicesByEvent(sportEventId), this.deps.years.isFrozen({ sportEventId })]);
+    const [slots, yearClosed] = await Promise.all([this.deps.slots.findChoices(sportEventId), this.deps.years.isFrozen({ sportEventId })]);
     return slots.map((slot) => viewOf(slot, now, yearClosed));
   }
 
@@ -127,7 +131,7 @@ export class SlotTiebreakerService {
    * Don't use for: a change to one slot's own Games (`refreshHeldSlot`).
    */
   async refreshHeld(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
-    return this.applyRule(await this.deps.slots.findBySportEvents(sportEventIds), recordsResults);
+    return this.applyRule(await this.deps.games.findBySportEvents(sportEventIds), recordsResults);
   }
 
   /**
@@ -138,18 +142,21 @@ export class SlotTiebreakerService {
    * Don't use for: a write that reaches several slots of the event (`refreshHeld`).
    */
   async refreshHeldSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerRefresh> {
-    const slot = await this.deps.slots.findRuleSlot(sportEventId, seasonSlotId);
+    const slot = await this.deps.games.findRuleSlot(sportEventId, seasonSlotId);
     return this.applyRule(slot === null ? [] : [slot], false);
   }
 
   /** The rule over the slots as read: writes the games that change, logs them and raises the findings of those replaced. */
-  private async applyRule(slots: readonly SlotTiebreakerState[], recordsResults: boolean): Promise<SlotTiebreakerRefresh> {
+  private async applyRule(rows: readonly SlotTiebreakerRuleRow[], recordsResults: boolean): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
     const writes: RuleWrite[] = [];
-    for (const slot of slots) {
-      const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
-      const lost = current !== null && (current.moved || current.status === MatchStatus.CANCELLED);
-      if (!lost && current !== null && (isLocked(slot, now) || hasTiebreakerGameStarted(current, now) || slot.chosen !== null)) continue;
+    const lostIds = new Set(rows.filter(hasLostGame).map((row) => row.sportEventSlotId));
+    // Asked for in turn, each only of the slots still open to the rule: what a slot's own game
+    // settles first, then its lock, and a polled week's poll last.
+    const open = rows.filter((row) => lostIds.has(row.sportEventSlotId) || !keepsItsGame(row, now));
+    const unlocked = (await this.deps.slots.withLocks(open)).filter((slot) => lostIds.has(slot.sportEventSlotId) || currentGame(slot) === null || !isLocked(slot, now));
+    for (const slot of await this.deps.slots.withPolls(unlocked)) {
+      const lost = lostIds.has(slot.sportEventSlotId);
       // A polled week chooses among its ranked games, once its poll is in (#2165).
       const next = chooseSlotTiebreakerGame(slotTiebreakerCandidates(slot.pollStatus, slot.games, now));
       if (!lost && (next?.id ?? null) === slot.tiebreakerGameId) continue;
@@ -227,7 +234,7 @@ export class SlotTiebreakerService {
   private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[], recordsResults = true): Promise<W[]> {
     if (writes.length === 0) return [];
     let queued = (): void => undefined;
-    const written = await this.deps.slots.saveTiebreakerGames(writes, async (made) => {
+    const written = await this.deps.games.saveTiebreakerGames(writes, async (made) => {
       const changes = made.flatMap((write) => (write.change === null ? [] : [{ sportEventId: write.sportEventId, ...write.change }]));
       const replacedEvents = [...new Set(changes.map((change) => change.sportEventId))];
       const followUps = await this.deps.domainEvents.collectAll([
@@ -248,6 +255,23 @@ export class SlotTiebreakerService {
   }
 }
 
+/** The slot's tiebreaker game among its Games; null when it names none of them. */
+function currentGame<Game extends { id: string }>(slot: { tiebreakerGameId: string | null; games: readonly Game[] }): Game | null {
+  return slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
+}
+
+/** Whether the slot's tiebreaker game was cancelled or moved out of it: the rule replaces it whoever chose it, locked or not. */
+function hasLostGame(slot: SlotTiebreakerRuleRow): boolean {
+  const current = currentGame(slot);
+  return current !== null && (current.moved || current.status === MatchStatus.CANCELLED);
+}
+
+/** Whether the slot keeps its game by what it holds itself: a game that has started, or a root admin's choice. */
+function keepsItsGame(slot: SlotTiebreakerRuleRow, now: Date): boolean {
+  const current = currentGame(slot);
+  return current !== null && (hasTiebreakerGameStarted(current, now) || slot.chosen !== null);
+}
+
 /** What a slot's write carries for its follow-ups: its event, and the game it replaces for the entries that guessed it, if any. */
 interface Followed {
   sportEventId: string;
@@ -258,7 +282,7 @@ interface Followed {
 type RuleWrite = SlotTiebreakerRuleWrite & Followed & {
   seasonSlotId: string;
   /** The slot as read, when its game was cancelled or moved: a TIEBREAKER_GAME_REPLACED finding once written. */
-  replaced: SlotTiebreakerState | null;
+  replaced: SlotTiebreakerRuleSlot | null;
 };
 
 /** The slot's game replaced by `game`. */
@@ -278,7 +302,7 @@ function viewOf(slot: SlotTiebreakerChoice, now: Date, yearClosed: boolean): Slo
   };
 }
 
-function replacedFinding(slot: SlotTiebreakerState): ProviderSyncFindingRaise {
+function replacedFinding(slot: SlotTiebreakerRuleSlot): ProviderSyncFindingRaise {
   return {
     kind: ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED,
     severity: ProviderSyncFindingSeverity.WARNING,

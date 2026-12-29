@@ -32,7 +32,7 @@ import type {
   SlotKind,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
-import { compareCoveredSlots } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -251,6 +251,24 @@ export class PrismaContestConfigTemplateRepository
   async findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (ids.length === 0) return [];
     return this.findTemplates({ id: { in: [...new Set(ids)] } });
+  }
+
+  async findListedSlotDefinitionIds(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
+    if (slotDefinitionIds.length === 0) return new Set();
+    const rows = await this.prisma.contestConfigTemplateSlot.findMany({
+      where: { sportLeagueId, sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] }, template: { active: true } },
+      select: { sportLeagueCompetitionSlotId: true },
+      distinct: ['sportLeagueCompetitionSlotId'],
+    });
+    return new Set(rows.map((row) => row.sportLeagueCompetitionSlotId));
+  }
+
+  async offersPlayerPicks(sportLeagueId: string): Promise<boolean> {
+    const row = await this.prisma.contestConfigTemplate.findFirst({
+      where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
+      select: { id: true },
+    });
+    return row !== null;
   }
 
   async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {

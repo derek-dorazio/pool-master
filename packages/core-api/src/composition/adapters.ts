@@ -8,20 +8,12 @@ import type {
   ContestEntryPickWriter,
   ContestEntryRepository,
   ContestEntryRoundMatchPredictionRepository,
-  ContestEntrySlotStandingRepository,
-  ContestEntryStandingRepository,
   ContestRepository,
-  ContestResettleRepository,
-  ContestSquaresRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
-  GamePlayerStatRepository,
   PlayerRatingRepository,
-  PlayerTierSetRepository,
   ProviderRemapRepository,
-  SlotTiebreakerRepository,
   ScopeLocks,
-  SportEventContestReader,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundMatchGameRepository,
@@ -34,33 +26,25 @@ import type {
   SportLeaguePageReader,
   SportLeagueRepository,
   SportLeagueSeasonRepository,
-  StandingsEmailPositionRepository,
   SyncDueWorkReader,
   UpcomingStartsReader,
 } from '@poolmaster/shared/db';
 import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
 import { PrismaContestEntryPickWriter } from '../adapters/prisma-contest-entry-pick-writer';
-import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository } from '../adapters/prisma-contest-entry-repository';
+import { PrismaContestEntryRepository } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
-import { PrismaContestEntryStandingRepository, PrismaContestEntrySlotStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
-import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
-import { PrismaGamePlayerStatRepository } from '../adapters/prisma-game-player-stat-repository';
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
 import { PrismaPlayerRatingRepository } from '../adapters/prisma-player-rating-repository';
-import { PrismaPlayerTierSetRepository } from '../adapters/prisma-player-tier-set-repository';
 import { PrismaProviderRemapRepository } from '../adapters/prisma-provider-remap-repository';
-import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
 import { PrismaSportLeagueRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotTierRepository, PrismaSportEventSlotParticipantValuationRepository } from '../adapters/prisma-sport-catalog-repositories';
-import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueOverviewReader } from '../adapters/prisma-sport-league-overview-reader';
 import { PrismaSportLeaguePageReader } from '../adapters/prisma-sport-league-page-reader';
 import { PrismaSportLeagueSeasonRepository } from '../adapters/prisma-sport-league-season-repository';
-import { PrismaSquaresRepository } from '../adapters/prisma-squares-repository';
 import { PrismaSyncDueWorkReader } from '../adapters/prisma-sync-due-work-reader';
 import { PrismaUpcomingStartsReader } from '../adapters/prisma-upcoming-starts-reader';
 import { RowLocks } from '../adapters/row-locks';
@@ -85,15 +69,8 @@ export function buildAdapters(fullClient: AppDatabase) {
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(prisma);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(prisma, locks);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(prisma);
-  const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(prisma);
-  const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(prisma);
-  const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(prisma);
-  const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(prisma);
-  const squares: ContestSquaresRepository = new PrismaSquaresRepository(prisma, locks);
   const playerRatings: PlayerRatingRepository = new PrismaPlayerRatingRepository(prisma, locks);
-  const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
-  const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(prisma, locks);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(prisma, locks);
   const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(prisma);
   const sportLeagueOverviews: SportLeagueOverviewReader = new PrismaSportLeagueOverviewReader(prisma);
@@ -106,11 +83,9 @@ export function buildAdapters(fullClient: AppDatabase) {
   const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(prisma);
   const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(prisma);
   const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(prisma);
-  const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(prisma);
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
   const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
-  const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const providerRemap: ProviderRemapRepository = new PrismaProviderRemapRepository(prisma);
   const syncDueWork: SyncDueWorkReader = new PrismaSyncDueWorkReader(prisma);
   const upcomingStarts: UpcomingStartsReader = new PrismaUpcomingStartsReader(prisma);
@@ -122,15 +97,8 @@ export function buildAdapters(fullClient: AppDatabase) {
     contestEntryPicks,
     contestEntryPickWriter,
     contestEntryRoundMatchPredictions,
-    contestEntryStandings,
-    contestEntrySlotStandings,
-    standingsEmailPositions,
-    contestResettles,
-    squares,
     playerRatings,
-    playerTierSets,
     gamePlayerScores,
-    gamePlayerStats,
     sportLeagues,
     sportLeagueSeasons,
     sportLeagueOverviews,
@@ -143,9 +111,7 @@ export function buildAdapters(fullClient: AppDatabase) {
     sportEventParticipants,
     sportEventSlotTiers,
     sportEventSlotParticipantValuations,
-    sportEventContests,
     fieldGames,
-    slotTiebreakers,
     scopeLocks,
     providerRemap,
     syncDueWork,

@@ -31,7 +31,6 @@ import {
 import {
   PrismaContestEntryRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
-  PrismaContestEntryStandingRepository,
   PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -48,7 +47,7 @@ import { writePicks } from '../../support/prediction-writes';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { rowLocksOver } from '../../support/lock-code';
 import { feedWrite } from '../../support/feed-bracket-load';
@@ -116,7 +115,7 @@ async function postgresWorld(): Promise<PicksWorld> {
     matches: matchRepo,
     field,
     predictions: asWriteRouteCalls(new PrismaContestEntryRoundMatchPredictionRepository(app)),
-    standings: asWriteRouteCalls(new PrismaContestEntryStandingRepository(app)),
+    standings: asWriteRouteCalls(integrationOwners(app).contests.contestEntryStandings),
     week: async (startDate) => {
       const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(app)), {
         sportLeagueId: sportLeague.id,
@@ -525,7 +524,7 @@ it('ContestEntryStandingRepository.findSettledChampionOfEntry answers the team a
     contestId: each.contestId, contestEntryId: each.entryId, position: 1, displayPosition: '1', scoredPickCount: 1, correctPickCount: 0, asOf: AT, settledAt: AT, totalScore: 0,
     survivor: null, bracket: { championPredictionId: (await pickOf(each)).id },
   }))));
-  const standings = new PrismaContestEntryStandingRepository(getAppPrisma());
+  const standings = integrationOwners().contests.contestEntryStandings;
 
   expect(await standings.findSettledChampionOfEntry(mine.entryId))
     .toEqual({ contestEntryId: mine.entryId, sportEventParticipantId: expectDefined(sideParticipantId(week.game(3), 2)), result: PickOutcome.BUSTED });

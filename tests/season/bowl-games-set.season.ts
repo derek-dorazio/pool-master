@@ -7,7 +7,7 @@
  * sweepstakes whose dealt team's bowl win scores 1 (#2225), the bowls being a slate of one-off
  * games. The league's reference rows (its BOWLS slot and the bowls' setups) are the migrations' own.
  */
-import { getContest, getContestLeaderboard, getEvent, getEventBracket, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, listEventSquaresGames, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventBracket, getPickEmLeaderboard, listContestConfigTemplates, listEventParticipants, listEventRounds, listEventSquaresGames, releaseEvent, runContestDraw } from '@poolmaster/contract/sdk';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
@@ -15,6 +15,7 @@ import { must, SEASON_DATABASE_URL } from './harness';
 import { contestFromSetup, enter, entrySlotOf, pickSlot, seasonCast } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const SET = 'american-football-2025-ncaa-bowls/ncaamf';
 const BOWLS = 'ncaaf-bowl-games-2025-26';
@@ -95,11 +96,11 @@ test('releases the bowls event though its unseeded field fills none of the leagu
 
   // Each dealt team scores 1 for its bowl win, and 0 for a loss.
   expect((await must(getContest({ client: member.client, path: { contestId: sweepstakes.id } }), 'Read the sweepstakes')).contest.status).toBe(ContestStatus.COMPLETED);
-  const sweepstakesBoard = await must(getContestLeaderboard({ client: member.client, path: { contestId: sweepstakes.id } }), 'Read the sweepstakes leaderboard');
+  const sweepstakesBoard = await openedLineupBoard(member.client, sweepstakes.id);
   expect(sweepstakesBoard.entries).toHaveLength(2);
   for (const entry of sweepstakesBoard.entries) {
-    expect(entry.picks).toHaveLength(1);
-    expect(scoreOfText(entry.totalScoreText)).toBe(entry.picks.every((pick) => winners.has(pick.sportEventParticipantId)) ? 1 : 0);
+    expect(entry.lineup.picks).toHaveLength(1);
+    expect(scoreOfText(entry.totalText)).toBe(entry.lineup.picks.every((pick) => winners.has(pick.sportEventParticipantId)) ? 1 : 0);
   }
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);
 }, 20 * 60 * 1000);

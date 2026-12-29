@@ -204,10 +204,12 @@ The provider of loaded documents takes new ones through the API:
 `POST /api/v1/ingestion/provider-settings/{providerId}/leagues` (`createProviderLeague`, root
 admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for a called
 provider). Every task serves the league at once: a load, a sync being turned on and a sync job
-each read the provider league with its provider from the database when they run (#3383), and a
-repository read of a sport league or event joins its selected mapping's provider league and
-provider (`SYNC_PROVIDER_SELECT`, #3366), so none depends on rows a task read earlier. The sync tick and the findings check read each synced
-league with its provider league's pace in the same query (`findEventSynced`, #3384).
+each read the provider league with its provider from the database when they run (#3383), so none
+depends on rows a task read earlier. A sport league's mappings are the sport catalog's and the
+provider leagues they name the provider data's, so `SportLeagueSyncReader` reads the mappings and
+asks the provider data for their leagues (#3994); the sync tick and the findings check get each
+synced league with its provider league's pace that way (`SportLeagueSyncReader.findEventSynced`). A
+read of an event joins its league's provider league and provider (`SYNC_PROVIDER_SELECT`, #3366).
 
 **Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
 the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
@@ -352,8 +354,9 @@ provider and creating a test slot each answer 403 `TEST_DATA_NOT_ALLOWED` and wr
 
 **Provider rows that change while a task runs.** No request, job or adapter works from a held
 copy of a Provider or ProviderLeague row (#3383). Each piece of work reads the rows with the read
-it already makes: an event's feed scope (`findFeedScope`) and a league's feed source
-(`findFeedSource`) join the provider league and its provider, a load reads the league by its
+it already makes: an event's feed scope (`findFeedScope`) joins the provider league and its
+provider, a league's feed source (`SportLeagueSyncReader.findFeedSource`) reads the league's
+mapping and asks the provider data for its provider league and provider, a load reads the league by its
 provider's and its own code, and turning a sync on reads the provider league by id
 (`ProviderSettingsRepository.findLeagueByCode`, `findLeagueById`, `findEnabled`, `findByCode`).
 The rows ride on every adapter call (`ProviderLeagueWithProvider`), so the base URL, the rate
@@ -368,7 +371,8 @@ rebuilt. `requireEnabledProvidersBuilt` reads the enabled rows once as a deploye
 refuses the start when an enabled called provider's adapter was not built, or none was.
 
 Nothing else holds the rows either: the sync tick and the findings check read each synced league
-with its provider league's pace (`findEventSynced`, #3384); a webhook delivery reads its
+with its provider league's pace (`SportLeagueSyncReader.findEventSynced`, which asks the provider
+data for the pace); a webhook delivery reads its
 provider's row once and acts on its enabled leagues; the webhook pace, the rate-limit finding, the
 box score sync's plan check, the findings' Provider ids and the Providers page each read the rows
 when they act.

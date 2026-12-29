@@ -69,7 +69,6 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   EventMatchStructures,
-  SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import {
   ContestManagementService,
@@ -91,6 +90,7 @@ function testSlotsLockedAtStart(cutoff: ContestCutoff, sportEvent: { startDate: 
     : cutoff;
 }
 import { createBatchedContestOpeningReader, createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import type { SeasonSlotEventsReads } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
   configurationPartsOf,
@@ -288,7 +288,7 @@ const PICK_EM_ATS_TEMPLATE_ID = 'template-pick_em-against-the-spread';
  * their own, so the reader locks them at their event's start (`testSlotsLockedAtStart`); `slot`
  * sets a synced slot's own, locked at its start unless it says otherwise.
  */
-function coverableSeasons(slot: { status: SeasonSlotStatus; startsAt: Date | null; locksAt?: Date | null } | null = null): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'> {
+function coverableSeasons(slot: { status: SeasonSlotStatus; startsAt: Date | null; locksAt?: Date | null } | null = null): Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'> {
   return {
     findCurrentSeasonSlots: jest.fn(async () => []),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => slotDefinitionIds.map((slotDefinitionId) => ({
@@ -362,9 +362,11 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
       : { ...template, id, contestType, templateKey: id, tiebreaker: null, scoring: PREDICTION_TEMPLATE_SCORING[contestType] ?? template.scoring };
   };
   return {
+    findListedSlotDefinitionIds: jest.fn(async () => new Set<string>()),
     findById: jest.fn(async (id: string) => templateOf(id)),
     findByIds: jest.fn(async (ids: readonly string[]) => ids.map(templateOf)),
     findOfferedContestTypes: jest.fn(async () => new Map()),
+    offersPlayerPicks: jest.fn().mockResolvedValue(false),
     findOfLeague: jest.fn().mockResolvedValue([template]),
     findCatalogEntries: jest.fn().mockResolvedValue([]),
     findActiveOfLeagues: jest.fn().mockResolvedValue([template]),
@@ -2811,7 +2813,7 @@ describe('ContestManagementService — a contest of several events', () => {
   /** Each event's one Season slot. */
   const slotOf = (sportEventId: string) => `season-slot-${sportEventId}`;
   /** Every event's Season slot, playing the definition the template lists. */
-  const eachEventsSlot = (): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'> => ({
+  const eachEventsSlot = (): Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'> => ({
     findCurrentSeasonSlots: jest.fn(async () => []),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
@@ -2846,7 +2848,7 @@ describe('ContestManagementService — a contest of several events', () => {
     /** Each event's salary cap, its covered slot's pricing (#2050). */
     salaryCaps?: Readonly<Record<string, number | null>>;
     configTemplates?: ContestManagementServiceDeps['configTemplates'];
-    seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
+    seasons?: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
     clutchCardOffering?: ReturnType<typeof offeringLeagues>;
   } = {}) {
     const contestRepo = createContestRepo();

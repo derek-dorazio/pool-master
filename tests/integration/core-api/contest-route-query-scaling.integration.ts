@@ -25,7 +25,6 @@ import {
   ContestEntryListResponseSchema,
   ContestExpansionResponseSchema,
   ContestFinishedYearsResponseSchema,
-  ContestLeaderboardResponseSchema,
   ContestListResponseSchema,
   ContestEventListResponseSchema,
   ContestOfferingAtSlotResponseSchema,
@@ -47,7 +46,7 @@ import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestReposito
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
-import { bracketLeaderboardSchema, expectEntryStanding } from '../../support/registered-schema';
+import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
@@ -85,6 +84,7 @@ import { newScoringConfigurationId, newScoringConfigurationIds, PICK_EM_SCORING,
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { scoreOfText } from '../../support/score-text';
 import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
 
 // No mocks.
@@ -815,7 +815,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/leaderboard',
       seed: (entries) => seedRosterContest({ entries, events: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, ContestLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, lineupLeaderboardSchema).entries.length,
     });
   });
 
@@ -825,7 +825,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/leaderboard',
       seed: (entries) => seedRosterContest({ entries, events: 2 }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard?mine=true&search=team`, commissioner),
-      rowsShown: (response) => okBody(response, ContestLeaderboardResponseSchema).entries.length,
+      rowsShown: (response) => okBody(response, lineupLeaderboardSchema).entries.length,
     });
   });
 
@@ -834,7 +834,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/leaderboard',
       seed: (events) => seedRosterContest({ entries: 2, events }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner),
-      rowsShown: (response) => expectDefined(okBody(response, ContestLeaderboardResponseSchema).entries[0]).events.length,
+      rowsShown: (response) => okBody(response, lineupLeaderboardSchema).events.length,
     });
   });
 
@@ -843,12 +843,13 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       route: 'GET /api/v1/contests/{contestId}/leaderboard',
       seed: (games) => seedTeamRosterContest({ games }),
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner),
-      rowsShown: (response) => okBody(response, ContestLeaderboardResponseSchema).entries[0]?.picks.length ?? 0,
+      // Its one round's points are a point a game won: the total grows with the field.
+      rowsShown: (response) => scoreOfText(okBody(response, lineupLeaderboardSchema).entries[0]?.totalText) ?? 0,
     });
     const { contest, commissioner } = await seedTeamRosterContest({ games: 2 });
     const { result: response, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner));
 
-    expect(okBody(response, ContestLeaderboardResponseSchema).entries.map((entry) => entry.totalScoreText)).toEqual(['2', '2']);
+    expect(okBody(response, lineupLeaderboardSchema).entries.map((entry) => entry.totalText)).toEqual(['2', '2']);
     expect(statementsNamingScores(statements)).toEqual([]);
   });
 
@@ -1717,8 +1718,8 @@ describe("One entry's opened leaderboard row (#4096)", () => {
   }
 
   const KINDS = [
-    ['lineup in a live event', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedRosterContest({ entries, events: 1 }), -1],
-    ['team lineup in a live knockout week', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedTeamRosterContest({ games: 2, entries }), -1],
+    ['lineup in a live event', 'leaderboard', lineupLeaderboardSchema, (entries: number) => seedRosterContest({ entries, events: 1 }), -1],
+    ['team lineup in a live knockout week', 'leaderboard', lineupLeaderboardSchema, (entries: number) => seedTeamRosterContest({ games: 2, entries }), -1],
     ['bracket under way', 'bracket-leaderboard', bracketLeaderboardSchema, seedBracketContest, -1],
     ["pick'em entry in the week under way", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), -1],
     ["pick'em entry in a settled week", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 0],
@@ -1758,14 +1759,17 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     });
   });
 
-  it("shows a lineup's picks in a live event with the names, scores and tiers its board has, and the entry's total there beside the contest's", async () => {
-    const { board, entryId, detail } = await openedOnKeptBoard(await seedTeamRosterContest({ games: 2 }), 'leaderboard', ContestLeaderboardResponseSchema, -1);
-    const row = expectDefined(board.entries.find((entry) => entry.entryId === entryId));
+  it("shows a lineup's picks in a live event with their names, scores and tiers, and the entry's total there beside the contest's", async () => {
+    const { board, entryId, detail } = await openedOnKeptBoard(await seedTeamRosterContest({ games: 2 }), 'leaderboard', lineupLeaderboardSchema, -1);
+    const row = expectDefined(board.entries.find((entry) => entry.id === entryId));
 
-    expect([detail.totalText, detail.slotResult?.totalText]).toEqual([row.totalScoreText, row.events[0]?.totalScoreText]);
+    // The contest's one event, so its total there is the contest's: a point for each of the two games' winners.
+    expect([row.totalText, detail.totalText, detail.slotResult?.totalText]).toEqual(['2', '2', '2']);
     if (detail.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
-    const nameOf = new Map(board.participants.map((participant) => [participant.id, participant.participant.name]));
-    expect(detail.picks.picks.map((pick) => [pick.pickId, pick.participantName, pick.totalText, pick.isDropped])).toEqual(row.picks.map((pick) => [pick.pickId, nameOf.get(pick.sportEventParticipantId), pick.knockout?.pointsText, pick.isDropped]));
+    const field = await getPrisma().sportEventParticipant.findMany({ where: { id: { in: detail.picks.picks.map((pick) => pick.sportEventParticipantId) } }, include: { participant: { select: { name: true } } } });
+    const nameOf = new Map(field.map((participant) => [participant.id, participant.participant.name]));
+    expect(detail.picks.picks.map((pick) => [pick.participantName, pick.isDropped])).toEqual(detail.picks.picks.map((pick) => [nameOf.get(pick.sportEventParticipantId), false]));
+    expect(detail.picks.picks.map((pick) => pick.totalText)).toEqual(['1', '1', '0', '0']);
     expect(detail.picks.picks.filter((pick) => pick.tierNumber === 1)).toHaveLength(2);
     // Each team played one game, against the other team of its game, by name.
     for (const pick of detail.picks.picks) {
@@ -2080,7 +2084,7 @@ describe('a cold board of the largest shapes is computed well within a request (
 
     const { response, ms } = await timedColdRead(`/api/v1/contests/${contest.id}/leaderboard`, commissioner);
 
-    expect(okBody(response, ContestLeaderboardResponseSchema).entries).toHaveLength(100);
+    expect(okBody(response, lineupLeaderboardSchema).entries).toHaveLength(100);
     expect(ms).toBeLessThan(5_000);
   }, 180_000);
 

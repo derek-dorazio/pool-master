@@ -28,7 +28,7 @@
  * to be submitted again, and each team scores as the sweepstake's does in every event it plays,
  * every team counting in each event and the events summed.
  */
-import { getContest, getContestLeaderboard, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSelectionState, getSurvivorLeaderboard, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
+import { getContest, getEvent, getEventBracket, getGamePicks, getPickEmLeaderboard, getSelectionState, getSurvivorLeaderboard, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry } from '@poolmaster/contract/sdk';
 import { ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { dueMomentsOf, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
@@ -37,6 +37,7 @@ import { contestFromSetup, coveredSlots, enter, entrySlotOf, pickBySeed, pickRos
 import { SeasonRun } from './run';
 import { expectDefined } from '../support/expect-defined';
 import { scoreOfText } from '../support/score-text';
+import { openedLineupBoard } from '../support/opened-lineups';
 
 const SET = 'soccer-2026-fifa-world-cup/world-cup';
 const MATCHDAY_ONE = 'fifa-world-cup-2026-matchday-1';
@@ -258,13 +259,13 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   }
   expect(Math.max(...pointsOf.values())).toBe(31);
   expect((await must(getContest({ client: member.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake')).contest.status).toBe(ContestStatus.COMPLETED);
-  const sweepstakeBoard = await must(getContestLeaderboard({ client: member.client, path: { contestId: sweepstake.id } }), 'Read the sweepstake leaderboard');
+  const sweepstakeBoard = await openedLineupBoard(member.client, sweepstake.id);
   expect(sweepstakeBoard.entries).toHaveLength(2);
   for (const entry of sweepstakeBoard.entries) {
-    expect(entry.picks).toHaveLength(1);
-    const [pick] = entry.picks;
+    expect(entry.lineup.picks).toHaveLength(1);
+    const [pick] = entry.lineup.picks;
     expect(seated.has(pick.sportEventParticipantId)).toBe(true);
-    expect(scoreOfText(entry.totalScoreText)).toBe(pointsOf.get(pick.sportEventParticipantId) ?? 0);
+    expect(scoreOfText(entry.totalText)).toBe(pointsOf.get(pick.sportEventParticipantId) ?? 0);
   }
 
   // --- The full-tournament sweepstake: each entry's one team, scored in every event ------------------
@@ -274,8 +275,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   /** Each entry's score in each event, and the team it holds there, by entry. */
   const scoredIn = new Map<string, { teams: Set<string>; expected: number }>();
   let fullBoard: Awaited<ReturnType<typeof readFullBoard>> | undefined;
-  const readFullBoard = (sportEventId: string) =>
-    must(getContestLeaderboard({ client: member.client, path: { contestId: fullTournament.id }, query: { sportEventId } }), 'Read the full-tournament leaderboard');
+  const readFullBoard = (sportEventId: string) => openedLineupBoard(member.client, fullTournament.id, sportEventId);
   for (const sportEventId of fullTournamentEventIds) {
     const eventBoard = await readFullBoard(sportEventId);
     fullBoard = eventBoard;
@@ -290,38 +290,35 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     }
     expect(eventBoard.entries).toHaveLength(2);
     for (const entry of eventBoard.entries) {
-      const sofar = scoredIn.get(entry.entryId) ?? { teams: new Set<string>(), expected: 0 };
-      scoredIn.set(entry.entryId, sofar);
-      const eventScore = scoreOfText(entry.events.find((event) => event.sportEventId === sportEventId)?.totalScoreText ?? null);
+      const sofar = scoredIn.get(entry.id) ?? { teams: new Set<string>(), expected: 0 };
+      scoredIn.set(entry.id, sofar);
+      const eventScore = scoreOfText(entry.slotResult?.totalText);
       // One dealt team, shown in each event as its own field row there. The knockout's field is
       // its 32 seated teams, so a team that went out in the groups has no row there: the entry has
-      // no pick to score and so no score in that event, and the board lists the team apart, as out.
-      const pick = entry.picks.at(0);
+      // no pick to score and so no score in that event, and its opened row lists the team apart, as out.
+      const pick = entry.lineup.picks.at(0);
       if (pick === undefined) {
         expect(isKnockout).toBe(true);
         expect(eventScore).toBeNull();
-        expect(entry.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.isAlive])).toEqual([[true, false]]);
+        expect(entry.lineup.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.isAlive])).toEqual([[true, false]]);
         continue;
       }
-      expect(entry.picks).toHaveLength(1);
-      expect(entry.picksOutsideField).toEqual([]);
-      const row = eventBoard.participants.find((participant) => participant.id === pick.sportEventParticipantId);
-      if (row === undefined) throw new Error('The pick points at no row of the shown event\'s field');
+      expect(entry.lineup.picks).toHaveLength(1);
+      expect(entry.lineup.picksOutsideField).toEqual([]);
       const expected = isKnockout ? 2 * (pointsOf.get(pick.sportEventParticipantId) ?? 0) : groupWinsOf.get(pick.sportEventParticipantId) ?? 0;
-      expect(pick.knockout?.points).toBe(expected);
+      expect(scoreOfText(pick.totalText)).toBe(expected);
       expect(eventScore).toBe(expected);
       // After the final only the champion is still in.
       if (isKnockout) expect(pick.knockout?.isAlive).toBe(pick.sportEventParticipantId === champion);
-      sofar.teams.add(row.participantId);
+      sofar.teams.add(pick.participantId);
       sofar.expected += expected;
     }
   }
   // The same team in all four events, and the contest total their sum; the two entries hold different teams.
   for (const entry of fullBoard?.entries ?? []) {
-    const scored = scoredIn.get(entry.entryId);
+    const scored = scoredIn.get(entry.id);
     expect(scored?.teams.size).toBe(1);
-    expect(entry.events).toHaveLength(4);
-    expect(scoreOfText(entry.totalScoreText)).toBe(scored?.expected);
+    expect(scoreOfText(entry.totalText)).toBe(scored?.expected);
   }
   expect(new Set([...scoredIn.values()].flatMap((scored) => [...scored.teams])).size).toBe(2);
 
@@ -362,13 +359,13 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   // --- The knockout's tiered and budget contests: each entry's total is its counted picks' knockout points --
   for (const contest of knockoutRosters) {
     expect((await must(getContest({ client: member.client, path: { contestId: contest.id } }), `Read ${contest.name}`)).contest.status).toBe(ContestStatus.COMPLETED);
-    const board = await must(getContestLeaderboard({ client: member.client, path: { contestId: contest.id } }), `Read ${contest.name}'s leaderboard`);
+    const board = await openedLineupBoard(member.client, contest.id);
     expect(board.entries).toHaveLength(2);
     for (const entry of board.entries) {
-      const counted = entry.picks.map((pick) => pick.knockout?.points ?? 0).sort((left, right) => right - left).slice(0, board.countingRule.count);
-      expect(scoreOfText(entry.totalScoreText)).toBe(counted.reduce((sum, points) => sum + points, 0));
+      const counted = entry.lineup.picks.map((pick) => scoreOfText(pick.totalText) ?? 0).sort((left, right) => right - left).slice(0, board.countingRule.count);
+      expect(scoreOfText(entry.totalText)).toBe(counted.reduce((sum, points) => sum + points, 0));
     }
-    expect(board.entries.some((entry) => scoreOfText(entry.totalScoreText) !== 0)).toBe(true);
+    expect(board.entries.some((entry) => scoreOfText(entry.totalText) !== 0)).toBe(true);
   }
 
   // --- The full-tournament tiered and budget contests: four teams, all counting in each event --------
@@ -376,7 +373,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     expect((await must(getContest({ client: member.client, path: { contestId: contest.id } }), `Read ${contest.name}`)).contest.status).toBe(ContestStatus.COMPLETED);
     const heldTeams = new Map<string, Set<string>>();
     const expectedTotal = new Map<string, number>();
-    const readRosterBoard = (sportEventId: string) => must(getContestLeaderboard({ client: member.client, path: { contestId: contest.id }, query: { sportEventId } }), `Read ${contest.name}'s leaderboard`);
+    const readRosterBoard = (sportEventId: string) => openedLineupBoard(member.client, contest.id, sportEventId);
     let lastBoard: Awaited<ReturnType<typeof readRosterBoard>> | undefined;
     for (const sportEventId of fullTournamentEventIds) {
       const eventBoard = await readRosterBoard(sportEventId);
@@ -391,34 +388,32 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       }
       expect(eventBoard.entries).toHaveLength(2);
       for (const entry of eventBoard.entries) {
-        const teams = heldTeams.get(entry.entryId) ?? new Set<string>();
-        heldTeams.set(entry.entryId, teams);
+        const teams = heldTeams.get(entry.id) ?? new Set<string>();
+        heldTeams.set(entry.id, teams);
         // Every group matchday's field holds all 48 teams, so all four picks play there; the
         // knockout's holds the 32 seated, so a team out in the groups is listed apart, as out.
-        if (!isKnockout) expect(entry.picks).toHaveLength(4);
-        expect(entry.picks.length + entry.picksOutsideField.length).toBe(4);
+        if (!isKnockout) expect(entry.lineup.picks).toHaveLength(4);
+        expect(entry.lineup.picks.length + entry.lineup.picksOutsideField.length).toBe(4);
         let eventTotal = 0;
-        for (const pick of entry.picks) {
-          const row = expectDefined(eventBoard.participants.find((participant) => participant.id === pick.sportEventParticipantId));
-          if (sportEventId === matchdayId) teams.add(row.participantId);
-          else expect(teams.has(row.participantId)).toBe(true);
+        for (const pick of entry.lineup.picks) {
+          if (sportEventId === matchdayId) teams.add(pick.participantId);
+          else expect(teams.has(pick.participantId)).toBe(true);
           const expected = isKnockout ? 2 * (pointsOf.get(pick.sportEventParticipantId) ?? 0) : groupWinsOf.get(pick.sportEventParticipantId) ?? 0;
-          expect(pick.knockout?.points).toBe(expected);
+          expect(scoreOfText(pick.totalText)).toBe(expected);
           eventTotal += expected;
         }
-        for (const outside of entry.picksOutsideField) {
+        for (const outside of entry.lineup.picksOutsideField) {
           expect([teams.has(outside.participantId), outside.isAlive]).toEqual([true, false]);
         }
         // Every pick counts in each event (the best 4 of 4), and the event's score is their sum.
-        expect(scoreOfText(entry.events.find((event) => event.sportEventId === sportEventId)?.totalScoreText ?? null) ?? 0).toBe(eventTotal);
-        expectedTotal.set(entry.entryId, (expectedTotal.get(entry.entryId) ?? 0) + eventTotal);
+        expect(scoreOfText(entry.slotResult?.totalText) ?? 0).toBe(eventTotal);
+        expectedTotal.set(entry.id, (expectedTotal.get(entry.id) ?? 0) + eventTotal);
       }
     }
     // The same four teams in every event, and the contest total the sum of its events.
     for (const entry of lastBoard?.entries ?? []) {
-      expect(heldTeams.get(entry.entryId)?.size).toBe(4);
-      expect(entry.events).toHaveLength(4);
-      expect(scoreOfText(entry.totalScoreText)).toBe(expectedTotal.get(entry.entryId));
+      expect(heldTeams.get(entry.id)?.size).toBe(4);
+        expect(scoreOfText(entry.totalText)).toBe(expectedTotal.get(entry.id));
     }
   }
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);

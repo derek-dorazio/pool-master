@@ -6,7 +6,6 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
-  getContestLeaderboard,
   getEvent,
   getEventBracket,
   listContestConfigTemplates,
@@ -26,6 +25,8 @@ import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet, type TestDataLeague } from '../support/test-data-league';
 import { tierSetSlotPath } from './tier-set-slot';
+import { openedLineupBoard } from '../support/opened-lineups';
+import { scoreOfText } from '../support/score-text';
 
 // The 2026 US Open men's and women's singles end to end over HTTP (#704, #3685): each draw's
 // committed test data set (128 players, every match as played, the two men's retirements stated
@@ -145,9 +146,8 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, eventId) })).response?.status).toBe(200);
 
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    const board = expectDefined((await getContestLeaderboard({ client: member.client, path: { contestId } })).data);
-    const points = Object.fromEntries(board.entries.flatMap((entry) => entry.picks)
-      .map((pick) => [expectDefined(field.find((row) => row.id === pick.sportEventParticipantId)).participant.name, pick.knockout?.points]));
+    const board = await openedLineupBoard(member.client, contestId);
+    const points = Object.fromEntries(board.entries.flatMap((entry) => entry.lineup.picks).map((pick) => [pick.participantName, scoreOfText(pick.totalText)]));
     // Zverev wins all seven rounds, 1 + 2 + ... + 64; Tiafoe loses the semifinal; Blockx retires
     // in the quarterfinal, so his four wins count and the retirement is a loss; Sweeny's first-round
     // win over Moutet, who retired, counts in full. The setup adds the upset bonus, so a win over a
