@@ -127,6 +127,8 @@ export function createContestService(
     tiers: ContestServiceDeps['tiers'];
     email?: EmailService;
     appBaseUrl?: string;
+    /** How late a kept board may be sent while its successor computes; the environment's setting when left out. */
+    leaderboardCacheMaxStaleMs?: number;
   },
 ): ContestService {
   return new ContestService({
@@ -153,7 +155,7 @@ export function createContestService(
     // The task's one store of boards (#3114): built here, once, with the one contest service.
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(leaderboardCacheMaxBoards),
     settledBoardParts: new SettledBoardParts(leaderboardCacheMaxBoards),
-    leaderboardCacheMaxStaleMs,
+    leaderboardCacheMaxStaleMs: options.leaderboardCacheMaxStaleMs ?? leaderboardCacheMaxStaleMs,
     contestStatusCache: new ReadCache(contestStatusCacheTtlMs),
   });
 }

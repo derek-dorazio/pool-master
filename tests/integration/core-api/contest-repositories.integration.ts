@@ -2861,7 +2861,7 @@ describe('ContestEntrySlotStandingRepository', () => {
   });
 
   /** A contest over `slots` events with one entry holding a settled standing of 9 on each. */
-  async function seedSettledSlots(slots: number, survivor: ContestEntrySlotStandingWrite['survivor'] = null): Promise<{ contestId: string; entryId: string }> {
+  async function seedSettledSlots(slots: number, survivor: ContestEntrySlotStandingWrite['survivor'] = null): Promise<{ contestId: string; entryId: string; slotIds: string[] }> {
     const prisma = getPrisma();
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const eventIds = [event.id];
@@ -2884,17 +2884,20 @@ describe('ContestEntrySlotStandingRepository', () => {
       settledAt: new Date('2026-06-07T22:00:00.000Z'),
       totalScore: 9,
     })), []));
-    return { contestId: contest.id, entryId: entry.id };
+    return { contestId: contest.id, entryId: entry.id, slotIds };
   }
 
   it('sumByEntryOfContest totals an entry\'s settled slots in one statement on slot standings alone, reading no pick, game or prediction (#4098)', async () => {
-    const { contestId, entryId } = await seedSettledSlots(3);
+    const { contestId, entryId, slotIds } = await seedSettledSlots(3);
 
-    const { result, statements } = await recordStatements(() => repos().slotStandings.sumByEntryOfContest(contestId));
+    const { result, statements } = await recordStatements(() => repos().slotStandings.sumByEntryOfContest(contestId, slotIds));
+    const twoSlots = await repos().slotStandings.sumByEntryOfContest(contestId, slotIds.slice(0, 2));
 
     expect(statementCounts(statements)).toEqual([['SELECT contest_entry_slot_standings', 1]]);
     expect(statements.map(({ sql }) => sql).join()).not.toMatch(/JOIN|"contest_entry_slot_(picks|game)|"sport_event|"contest_entries"/);
     expect(result).toEqual([{ contestEntryId: entryId, totalScore: 27, scoredPickCount: 48, correctPickCount: 30, asOf: new Date('2026-06-07T21:00:00.000Z') }]);
+    // Only the slots named are totalled.
+    expect(twoSlots.map((total) => total.totalScore)).toEqual([18]);
   });
 
   it('findSettledSurvivorWeeks reads 18 saved weeks in the same one statement as 2, of the saved survivor rows and their standings alone: no game, pick or prediction (#4098)', async () => {
@@ -2927,8 +2930,8 @@ describe('ContestEntrySlotStandingRepository', () => {
 
   it('sumByEntryOfContest reads a contest of 18 settled slots in the same statements as one of 2 (#4098)', async () => {
     const statementsFor = async (slots: number) => {
-      const { contestId } = await seedSettledSlots(slots);
-      const { result, statements } = await recordStatements(() => repos().slotStandings.sumByEntryOfContest(contestId));
+      const { contestId, slotIds } = await seedSettledSlots(slots);
+      const { result, statements } = await recordStatements(() => repos().slotStandings.sumByEntryOfContest(contestId, slotIds));
       return { total: result[0]?.totalScore, shape: statementCounts(statements) };
     };
 

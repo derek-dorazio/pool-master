@@ -749,7 +749,7 @@ describeRepositoryContract<EntriesWorld>(
     });
 
     describe('ContestEntrySlotStandingRepository.sumByEntryOfContest', () => {
-      it('answers each entry\'s settled slots totalled in entry id order: scores and pick counts summed, the latest as-of time, and not another contest\'s rows', async () => {
+      it('answers each entry\'s named slots totalled in entry id order: scores and pick counts summed, the latest as-of time, and not a slot left unnamed or another contest\'s rows', async () => {
         const w = world();
         const league = await w.league();
         const { contest } = await w.contest(league);
@@ -769,13 +769,14 @@ describeRepositoryContract<EntriesWorld>(
         ], []);
         await w.slotStandings.upsertMany(other.id, [otherSlot], [scored(otherSlot, otherEntry, { totalScore: 99, scoredPickCount: 1, correctPickCount: 1, asOf: late }, other.id)], []);
 
-        expect(await w.slotStandings.sumByEntryOfContest(contest.id)).toEqual([
+        expect((await w.slotStandings.sumByEntryOfContest(contest.id, [second])).map((total) => [total.contestEntryId, total.totalScore])).toEqual([[a, 5]]);
+        expect(await w.slotStandings.sumByEntryOfContest(contest.id, [first, second, otherSlot])).toEqual([
           { contestEntryId: a, totalScore: 12, scoredPickCount: 19, correctPickCount: 12, asOf: late },
           { contestEntryId: b, totalScore: 3, scoredPickCount: 4, correctPickCount: null, asOf: null },
         ].sort((left, right) => byText(left.contestEntryId, right.contestEntryId)));
       });
 
-      it('answers null for an entry no settled slot scored, counts none of its picks correct where no slot counts any, and nothing for a contest with no settled slot', async () => {
+      it('answers null for an entry no settled slot scored, counts none of its picks correct where no slot counts any, and nothing for a contest with no settled slot or when no slot is named', async () => {
         const w = world();
         const league = await w.league();
         const { contest } = await w.contest(league);
@@ -785,8 +786,9 @@ describeRepositoryContract<EntriesWorld>(
         const slots = entrySlotIdsOf(contest).map((id) => expectDefined(id));
         await w.slotStandings.upsertMany(contest.id, slots, slots.map((slotId) => slotStanding(contest.id, entry, null, slotId)), []);
 
-        expect(await w.slotStandings.sumByEntryOfContest(contest.id)).toEqual([{ contestEntryId: entry, totalScore: null, scoredPickCount: 0, correctPickCount: null, asOf: null }]);
-        expect(await w.slotStandings.sumByEntryOfContest(unsettled.id)).toEqual([]);
+        expect(await w.slotStandings.sumByEntryOfContest(contest.id, [])).toEqual([]);
+        expect(await w.slotStandings.sumByEntryOfContest(contest.id, slots)).toEqual([{ contestEntryId: entry, totalScore: null, scoredPickCount: 0, correctPickCount: null, asOf: null }]);
+        expect(await w.slotStandings.sumByEntryOfContest(unsettled.id, entrySlotIdsOf(unsettled).map((id) => expectDefined(id)))).toEqual([]);
       });
     });
 

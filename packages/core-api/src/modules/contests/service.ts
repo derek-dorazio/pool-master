@@ -1500,10 +1500,9 @@ export class ContestService {
     // A completed contest reads neither: its totals are the final standings its settle saved.
     const severalWeeks = contest.coveredSlots.length > 1;
     const completed = contest.status === ContestStatus.COMPLETED;
-    const [events, counted, settledTotals] = await Promise.all([
+    const [events, counted] = await Promise.all([
       this.findContestEvents(contest),
       this.deps.entries.findSubmittedWithSquad(contestId),
-      severalWeeks && !completed ? this.deps.settledBoardParts.of({ contestId, kind: LeaderboardKind.PICK_EM }, settledVersion, () => this.deps.slotStandings.sumByEntryOfContest(contestId)) : [],
     ]);
 
     // A pick'em week is a covered slot (18.A0): a weekly league's event plays one, a ONE_EVENT
@@ -1521,6 +1520,17 @@ export class ContestService {
     // A ranked pick'em's polls in one read for every week being played (#2165).
     const polls = await loadPickEmPolls(this.deps, scoring, [...new Set(contestWeeks.filter(isLive).map((week) => week.event.id))]);
 
+    // The contest as read decides both sides: a week it calls settled is in the saved total and is
+    // not scored live, and no other week is in it. The total is kept under those weeks too, so a
+    // part kept before a week settled is never used after it.
+    const settledWeekIds = contestWeeks.filter((week) => week.settled).map((week) => week.weekId).sort();
+    const settledTotals = severalWeeks && !completed
+      ? await this.deps.settledBoardParts.of(
+        { contestId, kind: LeaderboardKind.PICK_EM },
+        settledVersion === null ? null : JSON.stringify([settledVersion, settledWeekIds]),
+        () => this.deps.slotStandings.sumByEntryOfContest(contestId, settledWeekIds),
+      )
+      : [];
     // The settled weeks whose own rows are read: each one named, and the one week of a contest covering one.
     const frozenRows = await this.deps.slotStandings.findOfContestInSlots(contestId, contestWeeks.filter((week) => week.settled && (!severalWeeks || namedWeekIds.has(week.weekId))).map((week) => week.weekId));
     const weeks = await Promise.all(contestWeeks.map(async (week) => {
@@ -1686,12 +1696,22 @@ export class ContestService {
     const counted = await this.deps.entries.findSubmittedWithSquad(contestId);
     // What the settled weeks saved is the board's settled part (#4098): every entry's saved weeks in
     // one statement, kept under the settled version, so a live score reads them again from no row.
-    const settledWeeksOf: SurvivorRecordsReadDeps['slotStandings']['findSettledSurvivorWeeks'] = (entryIds) =>
-      this.deps.settledBoardParts.of({ contestId, kind: LeaderboardKind.SURVIVOR }, settledVersion, () => this.deps.slotStandings.findSettledSurvivorWeeks(entryIds));
-    const season = await loadSurvivorSeason(
-      { ...this.deps, slotStandings: { findSettledGameSlots: (contestIds) => this.deps.slotStandings.findSettledGameSlots(contestIds), findSettledSurvivorWeeks: settledWeeksOf } },
-      contest, counted, now, rules.lives, readOpenGames,
-    );
+    // The season reads which weeks are settled first, then what they saved: the saved rows are kept
+    // under those weeks too, so rows kept before a week settled are never used after it.
+    let settledWeekIds: string[] = [];
+    const settledSlots: SurvivorRecordsReadDeps['slotStandings'] = {
+      findSettledGameSlots: async (contestIds) => {
+        const slots = await this.deps.slotStandings.findSettledGameSlots(contestIds);
+        settledWeekIds = slots.map((slot) => slot.contestSeasonSlotId).sort();
+        return slots;
+      },
+      findSettledSurvivorWeeks: (entryIds) => this.deps.settledBoardParts.of(
+        { contestId, kind: LeaderboardKind.SURVIVOR },
+        settledVersion === null ? null : JSON.stringify([settledVersion, settledWeekIds]),
+        () => this.deps.slotStandings.findSettledSurvivorWeeks(entryIds),
+      ),
+    };
+    const season = await loadSurvivorSeason({ ...this.deps, slotStandings: settledSlots }, contest, counted, now, rules.lives, readOpenGames);
     if (contest.status === ContestStatus.COMPLETED) requireSettledWeeks(contest, season.weeks);
     // A settled week's games are not read: an opened row reads its own picks from what its settle saved.
     const gameById = new Map(season.weeks.flatMap((week) => week.games.map((game) => [game.id, { week, game }] as const)));

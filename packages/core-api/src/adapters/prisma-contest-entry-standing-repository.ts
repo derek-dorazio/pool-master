@@ -151,10 +151,11 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return rows.map((row) => ({ ...toStandingResult(row), contestSeasonSlotId: row.contestSeasonSlotId }));
   }
 
-  async sumByEntryOfContest(contestId: string): Promise<ContestEntrySlotTotal[]> {
+  async sumByEntryOfContest(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotTotal[]> {
+    if (contestSeasonSlotIds.length === 0) return [];
     const rows = await this.prisma.contestEntrySlotStanding.groupBy({
       by: ['contestEntryId'],
-      where: { contestId },
+      where: { contestId, contestSeasonSlotId: { in: [...new Set(contestSeasonSlotIds)] } },
       _sum: { totalScore: true, scoredPickCount: true, correctPickCount: true },
       _max: { asOf: true },
       orderBy: { contestEntryId: 'asc' },

@@ -282,7 +282,7 @@ function world({
     slotStandings: fakeContestEntrySlotStandingRepo({
       findByContest: async (contestId) => slotStandings.filter((row) => row.contestId === contestId),
       findByContests: async (contestIds) => slotStandings.filter((row) => contestIds.includes(row.contestId)),
-      sumByEntryOfContest: async (contestId) => sumSlotStandingsByEntry(slotStandings.filter((row) => row.contestId === contestId)),
+      sumByEntryOfContest: async (contestId, slotIds) => sumSlotStandingsByEntry(slotStandings.filter((row) => row.contestId === contestId && slotIds.includes(row.contestSeasonSlotId))),
       findSlotsSettled: settledReads,
       upsertMany: eventStandingWrites,
       saveSettledSlots: tiebreakerWrites,

@@ -730,15 +730,17 @@ export interface ContestEntrySlotStandingRepository {
    */
   findByContests(contestIds: readonly string[]): Promise<ContestEntrySlotStandingResult[]>;
   /**
-   * Each entry's settled slot results of the contest totalled (#4098), one row an entry that has a
-   * settled slot, in entry id order: the running total of a contest over several slots, and what its
-   * final settle ranks. A grouped sum in one statement over the slot standings alone: no pick, game
-   * or prediction is read, however many slots have settled.
+   * Each entry's saved results in the named covered slots of the contest totalled (#4098), one row
+   * an entry that has one, in entry id order: the running total of a contest over several slots, and
+   * what its final settle ranks. The caller names the slots it takes as settled, from the contest it
+   * read, so a slot is in the total exactly when the caller does not score it live. A grouped sum in
+   * one statement over the slot standings alone: no pick, game or prediction is read, however many
+   * slots are named; none named reads nothing.
    * Don't use for: a finished contest's standings (`ContestEntryStandingRepository.findByContest`,
    * the saved final row); one slot's places (`findByContest`); a contest covering one slot, whose
    * total is that slot's standing with its own places.
    */
-  sumByEntryOfContest(contestId: string): Promise<ContestEntrySlotTotal[]>;
+  sumByEntryOfContest(contestId: string, contestSeasonSlotIds: readonly string[]): Promise<ContestEntrySlotTotal[]>;
   /**
    * The standings of the named covered slots of the contest, by slot, best first within each
    * (#4098): the settled weeks a read names, in one statement. No other slot's row is read, however

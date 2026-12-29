@@ -1182,7 +1182,7 @@ export class InMemoryContestWorld {
       findOfContestInSlots: async (contestId, contestSeasonSlotIds) =>
         [...this.slotStandings.values()].filter((row) => row.contestId === contestId && contestSeasonSlotIds.includes(row.contestSeasonSlotId))
           .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId) || bestFirst(left, right)),
-      sumByEntryOfContest: async (contestId) => sumSlotStandingsByEntry([...this.slotStandings.values()].filter((row) => row.contestId === contestId)),
+      sumByEntryOfContest: async (contestId, contestSeasonSlotIds) => sumSlotStandingsByEntry([...this.slotStandings.values()].filter((row) => row.contestId === contestId && contestSeasonSlotIds.includes(row.contestSeasonSlotId))),
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),

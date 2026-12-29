@@ -956,7 +956,7 @@ export class ContestSettlementService {
    */
   private async readSlotTotals(contest: ContestWithCoverage): Promise<{ slotTotals: readonly ContestEntrySlotTotal[]; places: ReturnType<typeof oneSlotPlaces> }> {
     if (contest.coveredSlots.length > 1) {
-      return { slotTotals: await this.deps.slotStandings.sumByEntryOfContest(contest.id), places: null };
+      return { slotTotals: await this.deps.slotStandings.sumByEntryOfContest(contest.id, contest.coveredSlots.map((slot) => slot.contestSeasonSlotId)), places: null };
     }
     const slotStandings = await this.deps.slotStandings.findByContest(contest.id);
     return {
