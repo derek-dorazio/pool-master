@@ -1855,16 +1855,17 @@ export type EntryToRemind = EntryOfSquad & { slots: Pick<ContestEntry['slots'][n
 
 export interface ContestEntryRepository {
   /**
-   * One entry with its slot rows (its status per covered slot), and no squad: what a pick change
-   * checks the entry against (#3973).
-   * Don't use for: anything that shows whose entry it is. Use `findByIdWithSquad`.
+   * One entry with its slot rows (its status per covered slot), and no squad: what a pick change is
+   * checked against (#3973), and what a game pick screen, a pick save and a voided week's reopen
+   * read (#3989).
+   * Don't use for: anything that names whose entry it is. Use `findByIdWithSquad`.
    */
   findById(id: string): Promise<ContestEntry | null>;
   /**
-   * One entry with its squad's name, for an entry's own page and edits and the pick writes that check
-   * whose entry it is.
+   * One entry with its squad's name: for an entry's own page and edits, and a game pick submit,
+   * whose receipt names the squad (#3989).
    * Don't use for: a contest's entries (`findByContestWithSquad`), one squad's entries
-   * (`findBySquadAndContests`), or a pick change, which never shows the squad (`findById`).
+   * (`findBySquadAndContests`), or a pick screen or pick change, which never names the squad (`findById`).
    */
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
   /**
@@ -1941,6 +1942,13 @@ export interface ContestEntryRepository {
    * what an entry submitted.
    */
   findNamesByContest(contestId: string): Promise<EntryName[]>;
+  /**
+   * One entry of the contest by its number, name and team id, null when the contest has no such
+   * entry: whose squares box is being claimed or cleared (#3989). One statement.
+   * Don't use for: every entry of a contest (`findNamesByContest`), or what the entry submitted
+   * (`findById`).
+   */
+  findNameInContest(contestId: string, entryId: string): Promise<EntryName | null>;
   /**
    * As `findNamesByContest`, each with its squad's name: the final results email and the receipts of
    * a squares draw, which name each entry's team and read no slot row (#3990).

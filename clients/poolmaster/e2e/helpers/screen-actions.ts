@@ -44,7 +44,7 @@ const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads) => boolean> = {
   'join-draw': (reads) => reads.contest?.canEnter === true && !reads.contest.membersPick && mine(reads) === 0,
   'add-entry': (reads) => reads.contest?.canEnter === true && mine(reads) > 0,
   // A team's own entries take changes until the entry cutoff, as the API answers (#2873).
-  'edit-picks': (reads) => reads.contest?.canEditPicks === true,
+  'edit-picks': (reads) => reads.contest?.canWithdraw === true,
   // A live contest picked slot by slot asks for the slot taking picks now (#2641).
   'week-picks': (reads) => mine(reads) > 0 && reads.contest?.status === 'ACTIVE' && (reads.contest.openPickSlotId ?? null) !== null,
   'withdraw': (reads) => mine(reads) > 0 && reads.contest?.canWithdraw === true,

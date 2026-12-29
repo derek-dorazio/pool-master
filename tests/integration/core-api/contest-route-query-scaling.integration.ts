@@ -46,11 +46,14 @@ import {
 import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
+import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
+import { expectEntryStanding } from '../../support/expect-entry-standing';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
   asJobUnit,
+  authHeaders,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -60,10 +63,13 @@ import {
   integrationSettlementWiring,
   setupIntegrationTests,
   teardownIntegrationTests,
+  withoutJsonBodyHeaders,
 } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
-import { expectConstantQueries } from '../query-scaling';
-import { recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
+import { readsBeyondEntry } from '../one-entry-reads';
+import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
+import { homePicks, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { expectCountsWithin, recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
@@ -1330,6 +1336,165 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   });
 });
 
+describe('squares actions read what each one checks (#3989)', () => {
+  /** A contest of `entries` teams, with its first team's entry and that team's owner. */
+  async function seedOwnEntry(entries: number) {
+    const seeded = await seedSquaresContest(entries);
+    const squad = expectDefined(seeded.squads[0]);
+    const owner = await getPrisma().user.findUniqueOrThrow({ where: { id: squad.createdBy } });
+    const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: seeded.contest.id, squadId: squad.id } });
+    return { ...seeded, owner, entry, entries };
+  }
+  type Seeded = Awaited<ReturnType<typeof seedOwnEntry>>;
+  const act = async (method: 'PUT' | 'DELETE' | 'POST', path: string, { contest }: Seeded, user: { id: string; email: string }, payload?: { contestEntryId: string }) => {
+    const headers = authHeaders(user.id, user.email);
+    const answer = await getApp().inject({ method, url: `/api/v1/selections/${contest.id}/squares/${path}`, headers: payload === undefined ? withoutJsonBodyHeaders(headers) : headers, ...(payload && { payload }) });
+    return okBody(answer, SquaresBoardResponseSchema);
+  };
+  const claim = (seeded: Seeded) => act('PUT', '9/9', seeded, seeded.owner, { contestEntryId: seeded.entry.id });
+  const clear = (seeded: Seeded) => act('DELETE', '0/0', seeded, seeded.owner);
+
+  /** What every board answered after an action reads: the contest, its rules, its one Game and its two teams. */
+  const BOARD_CEILINGS = [
+    ['SELECT contest_configurations', 1],
+    ['SELECT contests', 3],
+    ['SELECT leagues', 1],
+    ['SELECT sport_event_participants', 1],
+    ['SELECT sport_event_round_match_games', 1],
+    ['SELECT sport_league_participants', 1],
+    ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
+    ['SELECT squad_memberships', 1],
+  ] as const;
+
+  it('claims a box reading the one entry it is for, and the grid only once, after the write', async () => {
+    const seeded = await seedOwnEntry(3);
+
+    const { result: board, statements } = await recordStatements(() => claim(seeded));
+
+    expect(board.boxes).toHaveLength(4);
+    expectCountsWithin(statementCounts(statements), [
+      ...BOARD_CEILINGS,
+      ['INSERT contest_entry_squares', 1],
+      // The one entry by its id, then the grid's names.
+      ['SELECT contest_entries', 2],
+      // The claim's count of the entry's boxes under its lock, then the grid.
+      ['SELECT contest_entry_squares', 2],
+      // The claim's own check under its lock: whether the contest is drawn is on its row.
+      ['SELECT contest_squares_draws', 1],
+      ['SELECT league_memberships', 1],
+      ['SELECT users', 1],
+    ]);
+  });
+
+  it('clears a box reading that box and its entry, and the grid only once, after the write', async () => {
+    const seeded = await seedOwnEntry(3);
+
+    const { result: board, statements } = await recordStatements(() => clear(seeded));
+
+    expect(board.boxes).toHaveLength(2);
+    expectCountsWithin(statementCounts(statements), [
+      ...BOARD_CEILINGS,
+      ['DELETE contest_entry_squares', 1],
+      ['SELECT contest_entries', 2],
+      ['SELECT contest_entry_squares', 2],
+      ['SELECT contest_squares_draws', 1],
+      ['SELECT league_memberships', 1],
+      ['SELECT users', 1],
+    ]);
+  });
+
+  it('draws the numbers reading the boxes and the entries once each, and no draw before its own', async () => {
+    const seeded = await seedOwnEntry(3);
+
+    const { result: board, statements } = await recordStatements(() => act('POST', 'draw', seeded, seeded.commissioner.user));
+
+    expect(board.digits).not.toBeNull();
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_squares_draws')).toHaveLength(0);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_squares')).toHaveLength(1);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entries')).toHaveLength(1);
+  });
+
+  it('claiming a box sends the same statements with 2 entries holding boxes and with 20', async () => {
+    await expectSameStatementCount({
+      route: 'PUT /api/v1/selections/{contestId}/squares/{rowIndex}/{columnIndex}',
+      seed: seedOwnEntry,
+      call: async (seeded) => {
+        await claim(seeded);
+        return seeded.entries;
+      },
+      rowsShown: (entries) => entries,
+    });
+  });
+
+  it('clearing a box sends the same statements with 2 entries holding boxes and with 20', async () => {
+    await expectSameStatementCount({
+      route: 'DELETE /api/v1/selections/{contestId}/squares/{rowIndex}/{columnIndex}',
+      seed: seedOwnEntry,
+      call: async (seeded) => {
+        await clear(seeded);
+        return seeded.entries;
+      },
+      rowsShown: (entries) => entries,
+    });
+  });
+});
+
+describe('game pick actions read what each one checks (#3989)', () => {
+  /** An open pick'em week of two games, with the owner of its one entry. */
+  async function seedWeek() {
+    const { week1: { input, games } } = await seedSeasonOfTwoWeeks();
+    const owner = await getPrisma().user.findUniqueOrThrow({ where: { id: input.actorUserId } });
+    const url = `/api/v1/selections/${input.contestId}/entries/${input.entryId}/slots/${input.contestSeasonSlotId}/game-picks`;
+    const headers = authHeaders(owner.id, owner.email);
+    const save = async () => okBody(await getApp().inject({ method: 'PUT', url, headers, payload: { picks: homePicks(games), tiebreakerValue: 37 } }), GamePicksResponseSchema);
+    const submit = async () => okBody(await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: withoutJsonBodyHeaders(headers) }), GamePicksResponseSchema);
+    return { save, submit };
+  }
+
+  it("saves a week's picks reading the viewer's own seat on the team, and the entry's picks once more only under its lock", async () => {
+    const { save } = await seedWeek();
+
+    const { result: week, statements } = await recordStatements(save);
+
+    expect(week).toMatchObject({ pickedCount: 2, canSubmit: true });
+    expectCountsWithin(statementCounts(statements), [
+      // The entry by its address, then its lock; its picks as the screen shows them, then under the lock.
+      ['DELETE contest_entry_round_match_predictions', 1],
+      ['INSERT contest_entry_round_match_predictions', 1],
+      ['INSERT contest_entry_slots', 1],
+      ['SELECT contest_configurations', 1],
+      ['SELECT contest_entries', 2],
+      ['SELECT contest_entry_round_match_predictions', 2],
+      ['SELECT contest_entry_slots', 2],
+      ['SELECT contests', 2],
+      ['SELECT league_memberships', 1],
+      ['SELECT leagues', 1],
+      ['SELECT sport_event_participants', 1],
+      ['SELECT sport_event_round_match_sides', 1],
+      ['SELECT sport_event_round_matches', 2],
+      ['SELECT sport_event_rounds', 1],
+      ['SELECT sport_events', 1],
+      ['SELECT sport_league_participants', 1],
+      ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
+      ['SELECT squad_memberships', 1],
+      ['SELECT users', 1],
+      ['UPDATE contest_entries', 1],
+    ]);
+  });
+
+  it("submits a week reading the team's owners once, for the check and the receipt", async () => {
+    const { save, submit } = await seedWeek();
+    await save();
+
+    const { result: week, statements } = await recordStatements(submit);
+
+    expect(week.status).toBe(ContestEntryStatus.SUBMITTED);
+    // Not every statement: the outbox's sender wakes on the receipt and reads it at its own time.
+    expect(statementsOn(statements, StatementVerb.SELECT, 'squad_memberships')).toHaveLength(1);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contests')).toHaveLength(2);
+  });
+});
+
 describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
   it.each([
     ['bracket', 'bracket-leaderboard', () => seedBracketContest(3)],
@@ -1366,6 +1531,132 @@ describe('A poll of a kept prediction leaderboard (#1435, #3114)', () => {
 
     expect(etag).toMatch(/^"lb-[\w-]+"$/);
     expect([unchanged.statusCode, unchanged.body, unchanged.headers.etag]).toEqual([304, '', etag]);
+  });
+});
+
+describe("One entry's opened leaderboard row (#4096)", () => {
+  /** The opened row a 200 answers. */
+  const openedRow = (response: Parameters<typeof okBody>[0]) => {
+    expect(response.statusCode).toBe(200);
+    return expectEntryStanding(response.json());
+  };
+
+  /** The contest's covered slots, first to last. */
+  const slotsOf = async (contestId: string) => expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(contestId)).coveredSlots.map((slot) => slot.contestSeasonSlotId);
+
+  /** An entry's row opened on one of the contest's slots, with its board kept by the task: the answer, the board's own answer and the statements the open sent. */
+  async function openedOnKeptBoard<Schema extends z.ZodType>({ contest, commissioner }: { contest: { id: string }; commissioner: Awaited<ReturnType<typeof createTestUser>> }, path: string, schema: Schema, slotIndex: number) {
+    const board = okBody(await get(`/api/v1/contests/${contest.id}/${path}`, commissioner), schema);
+    const entries = await getPrisma().contestEntry.findMany({ where: { contestId: contest.id }, orderBy: { id: 'asc' }, select: { id: true } });
+    const entryId = expectDefined(entries[0]).id;
+    const slotId = expectDefined((await slotsOf(contest.id)).at(slotIndex));
+    const { result, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}/leaderboard/entries/${entryId}?contestSeasonSlotId=${slotId}`, commissioner));
+    return { board, entryId, slotId, detail: openedRow(result), statements };
+  }
+
+  const KINDS = [
+    ['lineup in a live event', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedRosterContest({ entries, events: 1 }), -1],
+    ['team lineup in a live knockout week', 'leaderboard', ContestLeaderboardResponseSchema, (entries: number) => seedTeamRosterContest({ games: 2, entries }), -1],
+    ['bracket under way', 'bracket-leaderboard', BracketLeaderboardResponseSchema, seedBracketContest, -1],
+    ["pick'em entry in the week under way", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), -1],
+    ["pick'em entry in a settled week", 'pick-em-leaderboard', PickEmLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.PICK_EM, { entries, weeks: 2 }), 0],
+    ['survivor entry in the week under way', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), -1],
+    ['survivor entry in a settled week', 'survivor-leaderboard', SurvivorLeaderboardResponseSchema, (entries: number) => seedPredictionContest(ContestType.SURVIVOR, { entries, weeks: 2 }), 0],
+  ] as const;
+
+  it.each(KINDS)('a %s: with the current board kept, reads only that entry\'s rows and computes no board, in the same statements for 2 entries as for 20, at the place its board gives it', async (_kind, path, schema, seed, slotIndex) => {
+    const two = await openedOnKeptBoard(await seed(2), path, schema, slotIndex);
+    const twenty = await openedOnKeptBoard(await seed(20), path, schema, slotIndex);
+
+    expect(statementCounts(twenty.statements)).toEqual(statementCounts(two.statements));
+    // Beside its own rows, a lineup's open asks only whether its slot has settled.
+    const { reads, beyond } = await readsBeyondEntry(twenty.statements, twenty.entryId);
+    expect(reads).toBeGreaterThan(0);
+    expect(beyond.filter((statement) => !statementParams(statement).includes(twenty.slotId))).toEqual([]);
+    const boardRow = expectDefined(twenty.board.entries.find((entry) => entry.entryId === twenty.entryId));
+    expect([twenty.detail.id, twenty.detail.position, twenty.detail.tied, twenty.detail.displayPosition]).toEqual([twenty.entryId, boardRow.position, boardRow.tied, boardRow.displayPosition]);
+  });
+
+  it.each([
+    ["pick'em entry in a settled week", (games: number) => seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 2, games })],
+    ['team lineup in a live week', (games: number) => seedTeamRosterContest({ games })],
+  ] as const)('GET the row of a %s: the same statements for a week of 2 games as for one of 20', async (_kind, seedContest) => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/leaderboard/entries/{entryId}',
+      seed: async (games) => {
+        const { contest, commissioner } = await seedContest(games);
+        const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: contest.id } });
+        return { contest, commissioner, entry, slotId: expectDefined((await slotsOf(contest.id))[0]) };
+      },
+      call: ({ contest, commissioner, entry, slotId }) => get(`/api/v1/contests/${contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${slotId}`, commissioner),
+      rowsShown: (response) => {
+        const { picks } = openedRow(response);
+        return picks.kind === 'PICK_EM' || picks.kind === 'ROSTER' ? picks.picks.length : 0;
+      },
+    });
+  });
+
+  it("shows a lineup's picks in a live event with the names, scores and tiers its board has, and the entry's total there beside the contest's", async () => {
+    const { board, entryId, detail } = await openedOnKeptBoard(await seedTeamRosterContest({ games: 2 }), 'leaderboard', ContestLeaderboardResponseSchema, -1);
+    const row = expectDefined(board.entries.find((entry) => entry.entryId === entryId));
+
+    expect([detail.totalText, detail.slotResult?.totalText]).toEqual([row.totalScoreText, row.events[0]?.totalScoreText]);
+    if (detail.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
+    const nameOf = new Map(board.participants.map((participant) => [participant.id, participant.participant.name]));
+    expect(detail.picks.picks.map((pick) => [pick.pickId, pick.participantName, pick.totalText, pick.isDropped])).toEqual(row.picks.map((pick) => [pick.pickId, nameOf.get(pick.sportEventParticipantId), pick.knockout?.pointsText, pick.isDropped]));
+    expect(detail.picks.picks.filter((pick) => pick.tierNumber === 1)).toHaveLength(2);
+    // Each team played one game, against the other team of its game, by name.
+    for (const pick of detail.picks.picks) {
+      const games = pick.knockout?.games ?? [];
+      expect(games.map((game) => [game.roundNumber, game.outcome])).toEqual([[1, pick.knockout?.wins === 1 ? 'WON' : 'LOST']]);
+      const opponentName = games[0]?.opponent?.name;
+      expect([...nameOf.values()]).toContain(opponentName);
+      expect(opponentName).not.toBe(pick.participantName);
+    }
+  });
+
+  it("shows a bracket's picks round by round over the teams really playing, each with how it stands", async () => {
+    const { detail } = await openedOnKeptBoard(await seedBracketContest(2), 'bracket-leaderboard', BracketLeaderboardResponseSchema, -1);
+
+    if (detail.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
+    expect(detail.slotResult).toBeNull();
+    expect(detail.picks.games.map((game) => [game.roundNumber, game.isFinal, game.pick?.outcome, game.pick?.points])).toEqual([[1, false, 'CORRECT', 1], [1, false, 'CORRECT', 1], [2, true, 'PENDING', null]]);
+    const final = expectDefined(detail.picks.games[2]);
+    expect(final.sides.map((side) => side.predictedTeam?.sportEventParticipantId)).toEqual(final.sides.map((side) => side.team?.sportEventParticipantId));
+  });
+
+  it("shows another team's pick'em and survivor picks only from their games' kickoffs, and the entry's own team all of them", async () => {
+    const seeded = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });
+    const { contest, season, entries, squads, commissioner } = seeded;
+    const [kickedOff, ...later] = expectDefined(season[0]).games;
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: { in: later.map((game) => game.id) } }, data: { locksAt: new Date(Date.now() + DAY) } });
+    const url = `/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entries[0]).id}?contestSeasonSlotId=${expectDefined((await slotsOf(contest.id))[0])}`;
+    const ownerId = expectDefined(squads[0]).createdBy;
+    const own = await getApp().inject({ method: 'GET', url, headers: authHeaders(ownerId, `test-${ownerId}@integration.test`) });
+
+    const picksOf = (response: Parameters<typeof okBody>[0]) => {
+      const { picks } = openedRow(response);
+      if (picks.kind !== 'PICK_EM') throw new Error("expected a pick'em week");
+      return picks.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome]);
+    };
+    expect(picksOf(await get(url, commissioner))).toEqual([[expectDefined(kickedOff).id, 'CORRECT']]);
+    expect(picksOf(own)).toHaveLength(3);
+  });
+
+  it('refuses a squares contest, a slot the contest does not cover, and an entry of another contest, each with its own code', async () => {
+    const squares = await seedSquaresContest(2);
+    const pool = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });
+    const other = await seedPredictionContest(ContestType.PICK_EM, { entries: 2, weeks: 1 });
+    const entryOf = async (contestId: string) => (await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId } })).id;
+    const refused = async (contestId: string, entryId: string, slotId: string | undefined, viewer: typeof pool.commissioner) => {
+      const response = await get(`/api/v1/contests/${contestId}/leaderboard/entries/${entryId}?contestSeasonSlotId=${expectDefined(slotId)}`, viewer);
+      return [response.statusCode, response.json<{ error: { code: string } }>().error.code];
+    };
+    const [poolSlot] = await slotsOf(pool.contest.id);
+
+    expect(await refused(squares.contest.id, await entryOf(squares.contest.id), (await slotsOf(squares.contest.id))[0], squares.commissioner)).toEqual([400, 'CONTEST_FORMAT_MISMATCH']);
+    expect(await refused(pool.contest.id, await entryOf(pool.contest.id), (await slotsOf(other.contest.id))[0], pool.commissioner)).toEqual([404, 'CONTEST_SLOT_NOT_IN_CONTEST']);
+    expect(await refused(pool.contest.id, await entryOf(other.contest.id), poolSlot, pool.commissioner)).toEqual([404, 'CONTEST_ENTRY_NOT_FOUND']);
   });
 });
 

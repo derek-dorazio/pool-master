@@ -788,6 +788,8 @@ export class InMemoryContestWorld {
         [...contestIds].sort((left, right) => left.localeCompare(right)).flatMap((contestId) => this.submittedAnySlot(contestId)).map((entry) => this.withSquad(entry)),
       findNamesByContest: async (contestId) =>
         this.entriesInOrder(contestId).map(({ id, squadId, entryNumber, name }) => ({ id, squadId, entryNumber, name })),
+      findNameInContest: async (contestId, entryId) =>
+        this.entriesInOrder(contestId).filter((entry) => entry.id === entryId).map(({ id, squadId, entryNumber, name }) => ({ id, squadId, entryNumber, name })).at(0) ?? null,
       findNamesByContestWithSquad: async (contestId) =>
         this.entriesInOrder(contestId).map((entry) => this.withSquad(entry)).map(({ id, squadId, entryNumber, name, squadName }) => ({ id, squadId, entryNumber, name, squadName })),
       findSummariesListedTo: async (contestId, viewerSquadId) =>
@@ -985,13 +987,14 @@ export class InMemoryContestWorld {
 
   squadMembershipRepo(): SquadMembershipRepository {
     const active = (row: SquadMembership) => row.status === SquadMembershipStatus.ACTIVE;
+    const activeOf = (squadIds: readonly string[]) => [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row))
+      .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id));
     return {
-      findBySquad: unexercised('SquadMembershipRepository.findBySquad'),
+      findBySquad: async (squadId) => activeOf([squadId]),
       countOfUser: unexercised('SquadMembershipRepository.countOfUser'),
-      findBySquads: async (squadIds) =>
-        [...this.squadMemberships.values()].filter((row) => squadIds.includes(row.squadId) && active(row))
-          .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || compareIds(left.id, right.id)),
-      findBySquadAndUser: unexercised('SquadMembershipRepository.findBySquadAndUser'),
+      findBySquads: async (squadIds) => activeOf(squadIds),
+      findBySquadAndUser: async (squadId, userId) =>
+        [...this.squadMemberships.values()].find((row) => row.squadId === squadId && row.userId === userId) ?? null,
       // The adapter prefers the ACTIVE row when a user has several in a league.
       findByLeagueAndUser: async (leagueId, userId) => {
         const rows = [...this.squadMemberships.values()].filter((row) =>
@@ -1122,6 +1125,9 @@ export class InMemoryContestWorld {
       findByContest: async (contestId) =>
         [...this.standings.values()].filter((row) => row.contestId === contestId).sort(bestFirst),
       countFinishedPlacesOfSquad: unexercised('ContestEntryStandingRepository.countFinishedPlacesOfSquad'),
+      findOfEntry: unexercised('ContestEntryStandingRepository.findOfEntry'),
+      findSettledChampionOfEntry: unexercised('ContestEntryStandingRepository.findSettledChampionOfEntry'),
+      findSettledSurvivorSeasonOfEntry: unexercised('ContestEntryStandingRepository.findSettledSurvivorSeasonOfEntry'),
       findWinnersByContests: async (contestIds) => [...this.standings.values()]
         .filter((row) => contestIds.includes(row.contestId) && row.position === 1)
         .flatMap((row) => {
@@ -1186,6 +1192,13 @@ export class InMemoryContestWorld {
         }),
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
+      findOfEntryInSlot: unexercised('ContestEntrySlotStandingRepository.findOfEntryInSlot'),
+      findSettledSurvivorOutcomeOfEntry: async (contestEntryId, contestSeasonSlotId) => {
+        const row = [...this.slotStandings.entries()].find(([, held]) => held.contestEntryId === contestEntryId && held.contestSeasonSlotId === contestSeasonSlotId);
+        return (row && this.survivorWeeks.get(row[0])?.outcome) ?? null;
+      },
+      findSettledPicksOfEntry: unexercised('ContestEntrySlotStandingRepository.findSettledPicksOfEntry'),
+      findSettledSeasonTeamPicksOfEntry: unexercised('ContestEntrySlotStandingRepository.findSettledSeasonTeamPicksOfEntry'),
       saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
         const contest = this.contests.get(contestId);

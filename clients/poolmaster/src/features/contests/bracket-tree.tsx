@@ -10,7 +10,7 @@ export interface BracketPicking {
 
 function GameLines({ drawn, isMirrored, picking }: { drawn: BracketDrawnGame; isMirrored: boolean; picking: BracketPicking | null }) {
   const { game } = drawn;
-  const choosable = picking !== null && !game.locked;
+  const choosable = picking !== null && game.locked === false;
   return (
     <div className="flex flex-1 flex-col justify-center gap-0.5 py-1" data-testid={`bracket-game-${game.roundNumber}-${game.matchNumber}`}>
       {drawn.lines.map((line, index) => {

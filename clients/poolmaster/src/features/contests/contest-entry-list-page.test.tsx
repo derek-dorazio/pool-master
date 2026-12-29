@@ -216,10 +216,8 @@ function primeMocks(opts?: {
   isFull?: boolean;
   /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
   canEnter?: boolean;
-  /** Whether the API says the viewer can withdraw their entry; no unless given. */
+  /** Whether the API says the viewer can withdraw or rename their entries; while the contest is open and the team holds one unless given. */
   canWithdraw?: boolean;
-  /** Whether the API says the viewer can change their entries' picks; while the contest is open and the team holds one unless given. */
-  canEditPicks?: boolean;
   /** Whether the API says the viewer manages the contest; as their league role says unless given. */
   canManage?: boolean;
 }) {
@@ -247,10 +245,9 @@ function primeMocks(opts?: {
         // The API's answer (#3133): the cap reached by every team's entries, drafts included.
         isFull: opts?.isFull ?? (opts?.entriesPerContest !== undefined && (opts.allEntryCount ?? entries.length) >= opts.entriesPerContest),
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
-        canWithdraw: opts?.canWithdraw ?? false,
+        canWithdraw: opts?.canWithdraw ?? (contestStatus === 'OPEN' && myEntries.length > 0),
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
         entriesOpen: contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime(),
-        canEditPicks: opts?.canEditPicks ?? (contestStatus === 'OPEN' && myEntries.length > 0),
         canManage: opts?.canManage ?? opts?.role === 'COMMISSIONER',
         sportEvents: [{
           sportEventId: 'event-1',
@@ -846,7 +843,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       entries: [MINE],
       // The API says no one can enter or change picks once its entries have closed.
       canEnter: false,
-      canEditPicks: false,
+      canWithdraw: false,
     });
 
     renderContestBoard();
@@ -869,9 +866,9 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.queryByTestId('contest-board-total-count')).not.toBeInTheDocument();
   });
 
-  it('offers no ✎ on the viewer\'s own entry of an open contest when the API says its picks can no longer change', async () => {
+  it('offers no ✎ on the viewer\'s own entry of an open contest when the API says it can no longer be withdrawn or renamed', async () => {
     // The contest still reads Open and its start is ahead, but the API has closed its entries.
-    primeMocks({ entries: [MINE, THEIRS], canEditPicks: false });
+    primeMocks({ entries: [MINE, THEIRS], canWithdraw: false });
 
     renderContestBoard();
 

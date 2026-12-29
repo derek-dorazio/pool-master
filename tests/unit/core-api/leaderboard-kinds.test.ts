@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { ContestType } from '@poolmaster/shared/domain';
-import { leaderboardKindOf, LeaderboardKind, nextStartAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
+import { LeaderboardKind } from '@poolmaster/contract';
+import { leaderboardKindOf, nextStartAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 
 describe('nextStartAfter', () => {
   const now = new Date('2026-11-08T18:00:00.000Z');

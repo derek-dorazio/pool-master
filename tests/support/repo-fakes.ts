@@ -553,6 +553,8 @@ export function fakeSportEventParticipantRepo(
 ): SportEventParticipantRepository {
   return {
     findById: one(),
+    findPickedRows: many(),
+    findHighestStartedRound: jest.fn().mockResolvedValue(null),
     findSportEventIdOf: one(),
     countByParticipant: jest.fn().mockResolvedValue(0),
     findOnField: one(),
@@ -766,6 +768,7 @@ export function fakeContestEntryRepo(
     findToSettleSlot: many(),
     findToSettleWeeks: many(),
     findNamesByContest: many(),
+    findNameInContest: one(),
     findNamesByContestWithSquad: many(),
     findByContestsWithSquad: many(),
     findSubmittedByContestsWithSquad: many(),
@@ -833,6 +836,9 @@ export function fakeContestEntryStandingRepo(
     findByContest: many(),
     findWinnersByContests: many(),
     findSettledChampions: many(),
+    findOfEntry: one(),
+    findSettledChampionOfEntry: one(),
+    findSettledSurvivorSeasonOfEntry: one(),
     countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
@@ -848,8 +854,12 @@ export function fakeContestEntrySlotStandingRepo(
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
     findSettledGameSlots: many(),
     findSettledSurvivorWeeks: many(),
+    findSettledSurvivorOutcomeOfEntry: one(),
     findSettledPicks: many(),
     findSettledSeasonTeamPicks: many(),
+    findOfEntryInSlot: one(),
+    findSettledPicksOfEntry: many(),
+    findSettledSeasonTeamPicksOfEntry: many(),
     upsertMany: nothing(),
     saveSettledSlots: nothing(),
     ...overrides,
@@ -896,6 +906,7 @@ export function configurationPartsOf(
       const configuration = await whole(contestId);
       return configuration === null ? null : { rules: configuration.rules, coverageMode: configuration.coverageMode, tiebreaker: configuration.tiebreaker };
     },
+    findGamePickRulesByContest: partOf(({ rules, tiebreaker }) => ({ rules, tiebreaker })).one,
     findRosterRulesByContest: partOf(({ rules, coverageMode }) => ({ rules, coverageMode })).one,
     findScoringSetupByContest: scoringSetup.one,
     findScoringSetupByContests: scoringSetup.several,
@@ -940,6 +951,8 @@ export function fakeContestConfigTemplateRepo(
 export function fakeSquaresRepo(overrides: Partial<ContestSquaresRepository> = {}): ContestSquaresRepository {
   return {
     findSquares: many(),
+    countSquares: async () => 0,
+    findSquareAt: one(),
     claim: jest.fn().mockResolvedValue('claimed'),
     clear: jest.fn().mockResolvedValue('cleared'),
     findDraw: one(),

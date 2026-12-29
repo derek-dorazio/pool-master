@@ -112,9 +112,16 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): BracketFie
   return { rows: fieldRows, matches };
 }
 
-/** The field scored as the event's results stand. */
+/**
+ * The field scored as the event's results stand. Every case here also holds one team at a time to
+ * the same record (#4096): an entry's settled picks are explained without the rest of the field.
+ */
 function scoreField(field: BracketField, scoring: ContestScoringSettings, coverage: ContestRoundCoverage) {
-  return family.scoreField(field.rows, { ...TOURNAMENT, matches: field.matches }, scoring, coverage);
+  const event = { ...TOURNAMENT, matches: field.matches };
+  const scores = family.scoreField(field.rows, event, scoring, coverage);
+  const wholeField = { highestStartedRound: 0, seedById: knockoutSeeds(field.rows.map((row) => row.entry)) };
+  expect(field.rows.flatMap((row) => family.detailOfRows([row], wholeField, event, scoring, coverage))).toEqual(scores.map((score) => score.detail));
+  return scores;
 }
 
 /** The same field with other matches in the event. */
@@ -728,7 +735,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
     expect(outOf(afterItsGame)).toMatchObject({ Erie: [false, 2], Argentina: [true, null] });
   });
 
-  const outWithNoRow = (field: BracketField, event: { status: SportEventStatus }) => isOutWithNoFieldRow(field.rows, field.matches, event);
+  const outWithNoRow = (field: BracketField, event: { status: SportEventStatus }) => isOutWithNoFieldRow(field.rows.some((row) => row.holdsSeat !== null), field.matches, event);
 
   // A match neither of whose teams is known is no field row's, and still belongs to its round (#3985).
   it('keeps a team holding no seat in, and a team with no field row too, while a game of the first knockout round has neither side drawn', () => {
@@ -763,7 +770,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
   it('says a team with no row in the field of an event with no seats is out once the event is released, and not while it is a draft', () => {
     expect(outWithNoRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
     expect(outWithNoRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
-    expect(isOutWithNoFieldRow([], [], { status: SportEventStatus.DRAFT })).toBe(false);
+    expect(isOutWithNoFieldRow(false, [], { status: SportEventStatus.DRAFT })).toBe(false);
   });
 });
 

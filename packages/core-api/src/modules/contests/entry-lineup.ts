@@ -31,6 +31,19 @@ export function lineupValueShown(contestType: ContestType): LineupValue | null {
   }
 }
 
+/** A pick's tier or price as its contest type shows it (`lineupValueShown`), from the event's values: one of the two, or neither. */
+export function shownPickValue(
+  shown: LineupValue | null,
+  values: EventPickValues | undefined,
+  sportEventParticipantId: string,
+): Pick<ContestEntryParticipantRow, 'tierNumber' | 'price'> {
+  const value = values?.byRowId.get(sportEventParticipantId);
+  return {
+    tierNumber: shown === LineupValue.TIER ? value?.tierNumber ?? null : null,
+    price: shown === LineupValue.PRICE ? value?.price ?? null : null,
+  };
+}
+
 /**
  * An entry's picks as its lineup shows them (#3140): each with its tier or price in the set its
  * event's picks come from (`values`, by event), in lineup order (`compareLineupPicks`), and for a
@@ -44,19 +57,15 @@ export function entryLineup(
 ): EntryLineup {
   const shown = lineupValueShown(contest.contestType);
   const participants = picks
-    .map((pick): ContestEntryParticipantRow => {
-      const value = values.get(pick.sportEventId)?.byRowId.get(pick.sportEventParticipantId);
-      return {
-        pickId: pick.id,
-        sportEventParticipantId: pick.sportEventParticipantId,
-        sportEventId: pick.sportEventId,
-        participantId: pick.participant.participantId,
-        participantName: pick.participant.participantName,
-        pickedAt: pick.pickedAt,
-        tierNumber: shown === LineupValue.TIER ? value?.tierNumber ?? null : null,
-        price: shown === LineupValue.PRICE ? value?.price ?? null : null,
-      };
-    })
+    .map((pick): ContestEntryParticipantRow => ({
+      pickId: pick.id,
+      sportEventParticipantId: pick.sportEventParticipantId,
+      sportEventId: pick.sportEventId,
+      participantId: pick.participant.participantId,
+      participantName: pick.participant.participantName,
+      pickedAt: pick.pickedAt,
+      ...shownPickValue(shown, values.get(pick.sportEventId), pick.sportEventParticipantId),
+    }))
     .sort(compareLineupPicks(contest.sportEventIds));
   const spends = shown !== LineupValue.PRICE ? [] : contest.sportEventIds.flatMap((sportEventId) => {
     const inEvent = participants.filter((pick) => pick.sportEventId === sportEventId);

@@ -880,6 +880,27 @@ export const BoardLayoutOrder = explicitOrder<BoardLayout>({
 });
 
 /**
+ * Which leaderboard a contest has, by how its entries pick (#4096): the discriminator of what a
+ * row and its detail hold for the type (`ContestEntryStandingSummaryDto`, `ContestEntryStandingDetailDto`).
+ * ROSTER covers every contest that picks a lineup (tiered, budget, random draw, Clutch Card).
+ * Never a sport's or a league's. A squares contest has none: its grid is its board.
+ */
+export const LeaderboardKind = {
+  ROSTER: 'ROSTER',
+  BRACKET: 'BRACKET',
+  PICK_EM: 'PICK_EM',
+  SURVIVOR: 'SURVIVOR',
+} as const;
+export type LeaderboardKind = (typeof LeaderboardKind)[keyof typeof LeaderboardKind];
+/** The order the values are declared in. */
+export const LeaderboardKindOrder = explicitOrder<LeaderboardKind>({
+  [LeaderboardKind.ROSTER]: 0,
+  [LeaderboardKind.BRACKET]: 1,
+  [LeaderboardKind.PICK_EM]: 2,
+  [LeaderboardKind.SURVIVOR]: 3,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.

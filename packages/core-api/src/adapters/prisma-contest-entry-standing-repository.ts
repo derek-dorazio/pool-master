@@ -3,7 +3,8 @@
  * settled total every scoring family stores on the one row (#695).
  */
 
-import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick } from '@poolmaster/shared/domain';
+import type { Prisma } from '@prisma/client';
+import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick, type SettledSurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
@@ -17,6 +18,7 @@ import type {
   SettledGameSlot,
   SettledSlot,
   SettledSlotPick,
+  SurvivorSettledSeason,
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -30,18 +32,27 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       where: { contestId },
       orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
-    return rows.map((row) => ({
-      id: row.id,
-      contestId: row.contestId,
-      contestEntryId: row.contestEntryId,
-      position: row.position,
-      displayPosition: row.displayPosition,
-      scoredPickCount: row.scoredPickCount,
-      correctPickCount: row.correctPickCount,
-      asOf: row.asOf,
-      settledAt: row.settledAt,
-      totalScore: row.totalScore,
-    }));
+    return rows.map(toStandingResult);
+  }
+
+  async findOfEntry(contestEntryId: string): Promise<ContestEntryStandingResult | null> {
+    const row = await this.prisma.contestEntryStanding.findUnique({ where: { contestEntryId } });
+    return row === null ? null : toStandingResult(row);
+  }
+
+  async findSettledChampionOfEntry(contestEntryId: string): Promise<SettledChampion | null> {
+    const row = await this.prisma.contestEntryBracketStanding.findFirst({
+      where: { standing: { contestEntryId }, championPick: { settledResult: { not: null } } },
+      select: CHAMPION_SELECT,
+    });
+    return row === null ? null : toSettledChampion(row);
+  }
+
+  async findSettledSurvivorSeasonOfEntry(contestEntryId: string): Promise<SurvivorSettledSeason | null> {
+    return this.prisma.contestEntrySurvivorStanding.findFirst({
+      where: { standing: { contestEntryId } },
+      select: { weeksSurvived: true, outContestSeasonSlotId: true },
+    });
   }
 
   countFinishedPlacesOfSquad(squadId: string): Promise<number> {
@@ -64,13 +75,10 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
     const rows = await this.prisma.contestEntryBracketStanding.findMany({
       // By the standing's contest, which is indexed, not the row's own copy of it.
       where: { standing: { contestId }, championPick: { settledResult: { not: null } } },
-      select: { championPick: { select: { contestEntryId: true, settledResult: true, settledSportEventParticipantId: true } } },
+      select: CHAMPION_SELECT,
       orderBy: { championPick: { contestEntryId: 'asc' } },
     });
-    // The database keeps a pick's result and its team set together.
-    return rows.flatMap(({ championPick: { contestEntryId, settledResult, settledSportEventParticipantId } }) => (
-      settledResult === null || settledSportEventParticipantId === null ? [] : [{ contestEntryId, sportEventParticipantId: settledSportEventParticipantId, result: settledResult }]
-    ));
+    return rows.flatMap((row) => toSettledChampion(row) ?? []);
   }
 
   async upsertMany(contestId: string, writes: readonly ContestEntryStandingWrite[]): Promise<void> {
@@ -139,19 +147,12 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       where: { contestId: { in: [...contestIds] } },
       orderBy: [{ contestId: 'asc' }, { contestSeasonSlotId: 'asc' }, { position: { sort: 'asc', nulls: 'last' } }, { contestEntryId: 'asc' }],
     });
-    return rows.map((row) => ({
-      id: row.id,
-      contestId: row.contestId,
-      contestEntryId: row.contestEntryId,
-      contestSeasonSlotId: row.contestSeasonSlotId,
-      position: row.position,
-      displayPosition: row.displayPosition,
-      scoredPickCount: row.scoredPickCount,
-      correctPickCount: row.correctPickCount,
-      asOf: row.asOf,
-      settledAt: row.settledAt,
-      totalScore: row.totalScore,
-    }));
+    return rows.map((row) => ({ ...toStandingResult(row), contestSeasonSlotId: row.contestSeasonSlotId }));
+  }
+
+  async findOfEntryInSlot(contestEntryId: string, contestSeasonSlotId: string): Promise<ContestEntrySlotStandingResult | null> {
+    const row = await this.prisma.contestEntrySlotStanding.findUnique({ where: { contestEntryId_contestSeasonSlotId: { contestEntryId, contestSeasonSlotId } } });
+    return row === null ? null : { ...toStandingResult(row), contestSeasonSlotId: row.contestSeasonSlotId };
   }
 
   async findSlotsSettled(slots: readonly { contestId: string; contestSeasonSlotId: string }[]): Promise<Set<string>> {
@@ -187,6 +188,14 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     return rows.map(({ slotStanding, ...week }) => ({ ...slotStanding, ...week }));
   }
 
+  async findSettledSurvivorOutcomeOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSurvivorWeekOutcome | null> {
+    const week = await this.prisma.contestEntrySlotSurvivorStanding.findFirst({
+      where: { slotStanding: { contestEntryId, contestSeasonSlotId } },
+      select: { outcome: true },
+    });
+    return week?.outcome ?? null;
+  }
+
   async findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {
     if (contestSeasonSlotIds.length === 0) return [];
     // Through the covered slot, so its (contest, slot) pair reaches the standings' index.
@@ -196,6 +205,24 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       orderBy: { contestEntryPickId: 'asc' },
     });
     return rows.map(({ contestEntryPickId, slotStanding, ...settled }) => ({ pickId: contestEntryPickId, contestSeasonSlotId: slotStanding.contestSeasonSlotId, ...toSettledRosterPick(settled) }));
+  }
+
+  async findSettledPicksOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSlotPick[]> {
+    const rows = await this.prisma.contestEntryPickResult.findMany({
+      where: { slotStanding: { contestEntryId, contestSeasonSlotId } },
+      select: { contestEntryPickId: true, result: true, scoredValue: true },
+      orderBy: { contestEntryPickId: 'asc' },
+    });
+    return rows.map(({ contestEntryPickId, ...settled }) => ({ pickId: contestEntryPickId, contestSeasonSlotId, ...toSettledRosterPick(settled) }));
+  }
+
+  async findSettledSeasonTeamPicksOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSlotPick[]> {
+    const rows = await this.prisma.contestEntrySeasonTeamPickResult.findMany({
+      where: { slotStanding: { contestEntryId, contestSeasonSlotId } },
+      select: { contestEntrySeasonTeamPickId: true, result: true, scoredValue: true },
+      orderBy: { contestEntrySeasonTeamPickId: 'asc' },
+    });
+    return rows.map(({ contestEntrySeasonTeamPickId, ...settled }) => ({ pickId: contestEntrySeasonTeamPickId, contestSeasonSlotId, ...toSettledRosterPick(settled) }));
   }
 
   async findSettledSeasonTeamPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {
@@ -285,6 +312,30 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     }
     await this.prisma.$transaction([...groups.values()].map(({ values, slotIds }) => settledSlotsUpdate(this.prisma, contestId, slotIds, values)));
   }
+}
+
+/** The columns a contest's and a covered slot's saved standing share, as the ports answer them. */
+function toStandingResult(row: ContestEntryStandingResult): ContestEntryStandingResult {
+  return {
+    id: row.id,
+    contestId: row.contestId,
+    contestEntryId: row.contestEntryId,
+    position: row.position,
+    displayPosition: row.displayPosition,
+    scoredPickCount: row.scoredPickCount,
+    correctPickCount: row.correctPickCount,
+    asOf: row.asOf,
+    settledAt: row.settledAt,
+    totalScore: row.totalScore,
+  };
+}
+
+const CHAMPION_SELECT = { championPick: { select: { contestEntryId: true, settledResult: true, settledSportEventParticipantId: true } } } as const satisfies Prisma.ContestEntryBracketStandingSelect;
+
+/** A settled champion pick, or null for one never decided: the database keeps a pick's result and its team set together. */
+function toSettledChampion({ championPick }: Prisma.ContestEntryBracketStandingGetPayload<{ select: typeof CHAMPION_SELECT }>): SettledChampion | null {
+  const { contestEntryId, settledResult, settledSportEventParticipantId } = championPick;
+  return settledResult === null || settledSportEventParticipantId === null ? null : { contestEntryId, sportEventParticipantId: settledSportEventParticipantId, result: settledResult };
 }
 
 /** A saved pick result as the domain types it: NOT_SCORED holds no value and every other result one, which the database keeps. */
