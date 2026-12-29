@@ -16,7 +16,7 @@ import { AuthService } from '../modules/auth/auth-service';
 import { PasswordChangedNotifier } from '../modules/auth/password-changed-notifier';
 import { UserService } from '../modules/users/user-service';
 import type { EmailService } from '../modules/email';
-import { ContestEntryPickService, GamePicks } from '../modules/contest-entry-picks';
+import { ContestEntryPickService, GamePicks, RosterPicks } from '../modules/contest-entry-picks';
 import { ParticipantService } from '../modules/participants/service';
 import { ParticipantFactEntries } from '../modules/participants/participant-fact-entries';
 import { AdminOverridePlaces } from '../modules/admin-overrides/admin-override-places';
@@ -138,7 +138,7 @@ export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresSer
   });
 }
 
-export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'sportEvents' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
@@ -149,7 +149,8 @@ export function buildSelectionService(adapters: ModulePorts, deps: Omit<Selectio
     squads: adapters.squads,
     field: adapters.sportEventParticipants,
     participants: adapters.participants,
-    picks: adapters.contestEntryPicks,
+    picks: adapters.rosterPicks,
+    pickCounts: adapters.contestEntryPicks,
     sportEvents: adapters.sportEvents,
     seasonTeams: adapters.bracketSeats,
   });
@@ -165,7 +166,7 @@ export function buildEntryPickChangeService(adapters: ModulePorts, deps: Omit<En
     squadMemberships: adapters.squadMemberships,
     sportEvents: adapters.sportEvents,
     field: adapters.sportEventParticipants,
-    picks: adapters.contestEntryPicks,
+    picks: adapters.rosterPicks,
   });
 }
 
@@ -454,8 +455,8 @@ export function buildBackgroundJobQueue(adapters: ModulePorts, deps: Omit<Constr
 }
 
 /** The one insert path for roster picks and draws. */
-export function buildContestEntryPickService(adapters: Adapters, logger?: FastifyBaseLogger): ContestEntryPickService {
-  return new ContestEntryPickService(adapters.contestEntryPickWriter, logger);
+export function buildContestEntryPickService(adapters: ModulePorts, logger?: FastifyBaseLogger): ContestEntryPickService {
+  return new ContestEntryPickService(adapters.contestEntryPickWriter, { rosterPicks: adapters.rosterPicks, seasonTeams: adapters.bracketSeats }, logger);
 }
 
 /**
@@ -505,6 +506,11 @@ function buildEventBracketSeats(owners: Owners): EventBracketSeatsReader {
 /** Entries' game picks with what they are of (#3995): joined from the contests' and the events' owners. */
 function buildGamePicks(owners: Owners): GamePicks {
   return new GamePicks({ picks: owners.contests.contestEntryRoundMatchPredictions, play: owners.events.pickedPlays });
+}
+
+/** Entries' roster picks with who each is (#3995): joined from the contests', the events', the sport catalog's and the participants' owners. */
+function buildRosterPicks(owners: Owners): RosterPicks {
+  return new RosterPicks({ picks: owners.contests.contestEntryPicks, play: owners.events.pickedPlays, seasonTeams: owners.sportCatalog.bracketSeats, participants: owners.participants.participants });
 }
 
 /** Season slots with the event on each (#3994): joined from the sport catalog's and the events' owners. */
@@ -570,6 +576,7 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     clutchCardOfferings: buildClutchCardOfferings(owners),
     eventBracketSeats: buildEventBracketSeats(owners),
     gamePicks: buildGamePicks(owners),
+    rosterPicks: buildRosterPicks(owners),
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(adapters, owners),
     syncSlots: buildSyncSlots(adapters, owners),

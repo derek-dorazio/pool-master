@@ -27,7 +27,7 @@ import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import {
-  fakeContestConfigurationRepo, fakeContestEntryPickRepo, fakeContestEntryRepo, fakeContestEntrySlotStandingRepo, fakeContestEntryStandingRepo, fakeContestRepo, fakeSportEventParticipantRepo, fakeSportEventRepo,
+  fakeContestConfigurationRepo, fakeRosterPicks, fakeContestEntryRepo, fakeContestEntrySlotStandingRepo, fakeContestEntryStandingRepo, fakeContestRepo, fakeSportEventParticipantRepo, fakeSportEventRepo,
   fakeSquadMembershipRepo,
 } from '../../support/repo-fakes';
 
@@ -106,7 +106,7 @@ function open(contest: ContestWithDraw, deps: Partial<ContestEntryStandingServic
     participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Name of ${id}`, shortName: id.toUpperCase() })) },
     tiers: { pickValuesOfRows: async () => null },
     configurations: fakeContestConfigurationRepo({ findRosterScoringByContest: async () => buildContestConfiguration() }),
-    picks: fakeContestEntryPickRepo(),
+    picks: fakeRosterPicks(),
     compositeTotals: { findCompositeTotals: async () => [] },
     fieldGames: { findFieldRounds: async () => [] },
     logger: fakeLogger(),
@@ -233,7 +233,7 @@ describe('a lineup', () => {
   });
   const pickIn = (sportEventParticipantId: string) => ({ id: `pick-${sportEventParticipantId}`, entryId: 'entry-1', pickedAt: NOW, isAutoPicked: false, createdAt: NOW, updatedAt: NOW, sportEventId: 'event-open', sportEventParticipantId });
   const settledGolf = {
-    picks: fakeContestEntryPickRepo({ findByEntriesAndEvents: async () => [pickIn('scottie'), pickIn('rory')] }),
+    picks: fakeRosterPicks({ findByEntriesAndEvents: async () => [pickIn('scottie'), pickIn('rory')] }),
     eventField: { pickedRows: async (_event: string, ids: readonly string[]) => ids.map(golferRow), highestStartedRound: async () => 1, bracketTeams: async () => [] },
   };
 
@@ -294,7 +294,7 @@ describe('a lineup', () => {
           coverageMode: TemplateCoverageMode.SEASON, rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 2 }, scoring: ONE_A_WIN,
         }),
       }),
-      picks: fakeContestEntryPickRepo({
+      picks: fakeRosterPicks({
         findByEntriesAndEvents: async () => [
           pickIn('duke'),
           { id: 'pick-absent', entryId: 'entry-1', pickedAt: NOW, sportEventId: 'event-open', sportEventParticipantId: null, seasonTeam: { sportLeagueSeasonTeamId: 'st-1', participantId: 'p-absent', participantName: 'Absent State' } },

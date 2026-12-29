@@ -324,7 +324,8 @@ export class InMemoryGamePicks {
       findMatchSides: async (ids) => matchesOf(ids).map(({ id, roundNumber, matchNumber, sides }) => ({
         sportEventRoundMatchId: id, roundNumber, matchNumber, sides: sides.map((side) => ({ id: side.id, sideNumber: side.sideNumber })),
       })),
-      findFieldRows: async (ids) => [...new Set(ids)].flatMap((id) => this.field.get(id) ?? []).map(({ id, sportEventId, participantId, status }) => ({ id, sportEventId, participantId, status })),
+      findFieldRows: async (ids) => [...new Set(ids)].flatMap((id) => this.field.get(id) ?? []).map(({ id, sportEventId, participantId }) => ({ id, sportEventId, participantId })),
+      findFieldRowsOf: unexercised('PickedPlayReader.findFieldRowsOf'),
     };
   }
 

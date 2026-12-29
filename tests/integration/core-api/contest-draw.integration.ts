@@ -137,7 +137,7 @@ function drawOf(fixture: DrawFixture) {
     entryOrder: [second, first],
     drawnByUserId: fixture.userId,
     pool: RosterPickPool.EVENT_FIELD,
-    sportEventId: fixture.sportEventId,
+    receiptsContestSeasonSlotId: fixture.contestSeasonSlotId,
     entries: [
       { entryId: second, dealtIds: [c, d] as string[] },
       { entryId: first, dealtIds: [a, b] as string[] },
@@ -845,16 +845,6 @@ describe('ContestEntryPickWriter', () => {
 
       expect([...(ids ?? [])].sort()).toEqual([...fixture.entryIds].sort());
       await expect(writer().findDrawEntryIds(randomUUID())).resolves.toBeNull();
-    });
-  });
-
-  describe('findDealtSlot', () => {
-    it('reads the contest\'s covered slot on the event, and null for an event the contest does not cover', async () => {
-      const fixture = await seedRandomDrawContest();
-      const other = await seedRandomDrawContest();
-
-      await expect(writer().findDealtSlot(fixture.contestId, fixture.sportEventId)).resolves.toBe(fixture.contestSeasonSlotId);
-      await expect(writer().findDealtSlot(fixture.contestId, other.sportEventId)).resolves.toBeNull();
     });
   });
 

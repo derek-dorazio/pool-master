@@ -561,7 +561,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
   // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
   // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
-  const pickWrites = buildContestEntryPickService(adapters, app.log);
+  const pickWrites = buildContestEntryPickService(ports, app.log);
   const selectionService = buildSelectionService(ports, {
     now,
     pickWrites,

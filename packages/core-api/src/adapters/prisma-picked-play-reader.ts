@@ -30,7 +30,15 @@ export class PrismaPickedPlayReader implements PickedPlayReader {
     if (sportEventParticipantIds.length === 0) return [];
     return this.prisma.sportEventParticipant.findMany({
       where: { id: { in: [...new Set(sportEventParticipantIds)] } },
-      select: { id: true, sportEventId: true, participantId: true, status: true },
+      select: { id: true, sportEventId: true, participantId: true },
+    });
+  }
+
+  async findFieldRowsOf(participantIds: readonly string[], sportEventIds: readonly string[]): Promise<PickedFieldRowFacts[]> {
+    if (participantIds.length === 0 || sportEventIds.length === 0) return [];
+    return this.prisma.sportEventParticipant.findMany({
+      where: { participantId: { in: [...new Set(participantIds)] }, sportEventId: { in: [...new Set(sportEventIds)] } },
+      select: { id: true, sportEventId: true, participantId: true },
     });
   }
 }

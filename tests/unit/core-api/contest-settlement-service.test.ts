@@ -47,7 +47,7 @@ import { ContestSettlementService } from '../../../packages/core-api/src/modules
 import { buildContest, buildCoveredSlot } from '../../factories';
 import {
   fakeContestConfigurationRepo,
-  fakeContestEntryPickRepo,
+  fakeRosterPicks,
   fakeContestEntryRepo,
   fakeContestEntrySlotStandingRepo,
   fakeContestEntryStandingRepo,
@@ -263,7 +263,7 @@ function world({
         entries.filter((row) => row.slots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId && slot.status === 'SUBMITTED'))),
       findNamesByContest: mockFn<ContestEntryRepository['findNamesByContest']>(async () => entries),
     }),
-    picks: fakeContestEntryPickRepo({
+    picks: fakeRosterPicks({
       findByEntriesAndEvents: jest.fn().mockImplementation(async (entryIds: readonly string[], sportEventIds: readonly string[]) =>
         picks.filter((row) => entryIds.includes(row.entryId) && sportEventIds.includes(row.sportEventId))),
     }),

@@ -37,6 +37,7 @@ import {
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
+  firstCoveredSlotOfEvent,
   contestRoundCoverage,
   isInField,
   isPredictionContestType,
@@ -116,6 +117,7 @@ import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
+import type { RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
@@ -129,7 +131,9 @@ export interface SelectionServiceDeps {
   field: SportEventParticipantRepository;
   participants: SportLeagueParticipantRepository;
   /** Read-only by design (#247); the two pick writes below go through `pickWrites`. */
-  picks: ContestEntryPickRepository;
+  picks: Pick<RosterPicks, 'findByEntriesInEvent'>;
+  /** How many picks each team holds, while its room hides them. */
+  pickCounts: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
   /**
    * The single enforced pick-write path (plans/117 §7.1): `changeEntryPick` locks the entry,
    * reads its picks and writes the change in one transaction, and `recordDraw` deals a random
@@ -553,7 +557,7 @@ export class SelectionService {
         fieldOrder: deal.fieldOrder,
         entryOrder: deal.entryOrder,
         drawnByUserId,
-        sportEventId: draw.sportEvent.id,
+        receiptsContestSeasonSlotId: firstCoveredSlotOfEvent(draw.contest, draw.sportEvent.id),
         entries: deal.entries,
         jobs: followUps.jobs,
       }));
@@ -601,7 +605,7 @@ export class SelectionService {
     }
     const [picks, pickCounts] = await Promise.all([
       actorEntryIds.size === 0 ? Promise.resolve([]) : this.findEventPicks({ sportEventId: context.sportEvent.id, pool: context.pool }, [...actorEntryIds]),
-      this.deps.picks.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
+      this.deps.pickCounts.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
     ]);
     return { picks, pickCounts };
   }

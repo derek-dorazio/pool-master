@@ -6,6 +6,7 @@
  * never the pick's (#2361).
  */
 
+import type { SeasonTeamPick } from '@poolmaster/shared/db';
 import type { ContestEntryPick } from '@poolmaster/shared/domain';
 
 /**
@@ -24,12 +25,11 @@ export interface ContestEntryPickRow {
   updatedAt: Date;
 }
 
-/** Domain-shape ContestEntryPick (no DTO, used by service-internal code). */
-export function mapContestEntryPickRowToDomain(row: ContestEntryPickRow): ContestEntryPick {
+/** What the rows of the two pick tables share. */
+function mapPickFacts(row: Omit<ContestEntryPickRow, 'sportEventParticipantId'>): Omit<ContestEntryPick, 'sportEventParticipantId'> {
   return {
     id: row.id,
     entryId: row.entryId,
-    sportEventParticipantId: row.sportEventParticipantId,
     isAutoPicked: row.isAutoPicked,
     lineupSlot: row.lineupSlot ?? undefined,
     pickSequence: row.pickSequence ?? undefined,
@@ -37,4 +37,14 @@ export function mapContestEntryPickRowToDomain(row: ContestEntryPickRow): Contes
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+/** Domain-shape ContestEntryPick (no DTO, used by service-internal code). */
+export function mapContestEntryPickRowToDomain(row: ContestEntryPickRow): ContestEntryPick {
+  return { ...mapPickFacts(row), sportEventParticipantId: row.sportEventParticipantId };
+}
+
+/** A whole-Season contest's pick (#2971), of a Season team. */
+export function mapSeasonTeamPickRowToDomain(row: Omit<ContestEntryPickRow, 'sportEventParticipantId'> & { sportLeagueSeasonTeamId: string }): SeasonTeamPick {
+  return { ...mapPickFacts(row), sportLeagueSeasonTeamId: row.sportLeagueSeasonTeamId };
 }

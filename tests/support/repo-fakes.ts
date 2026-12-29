@@ -50,6 +50,7 @@
  * Do NOT put assertions or test-specific data here. This is scaffolding — the behaviour
  * under test belongs in the test.
  */
+import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import type {
   ContestCreate,
   ContestEntryCreate,
@@ -807,11 +808,13 @@ function createdEntry(create: (input: ContestEntryCreate) => Promise<Omit<Contes
   return jest.fn(async (input: ContestEntryCreate) => ({ status: 'created' as const, entry: { events: [], ...(await create(input)) } }));
 }
 
-/** Read-only, like the port: a pick is only ever inserted through ContestEntryPickService. */
-export function fakeContestEntryPickRepo(
-  overrides: Partial<ContestEntryPickRepository> = {},
-): ContestEntryPickRepository {
-  const repo: Omit<ContestEntryPickRepository, 'countByEntriesInEvent'> & Partial<ContestEntryPickRepository> = {
+type RosterPickFake = RosterPickReads & Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
+
+/** Picks as `RosterPicks` answers them, and their counts. Read-only: a pick is only ever inserted through ContestEntryPickService. */
+export function fakeRosterPicks(
+  overrides: Partial<RosterPickFake> = {},
+): RosterPickFake {
+  const repo: RosterPickReads & Partial<RosterPickFake> = {
     findByEntriesAndEvents: many(),
     findByEntriesWithParticipant: many(),
     findByEntriesInEvent: many(),
@@ -821,7 +824,7 @@ export function fakeContestEntryPickRepo(
   // read without counting as a call to it, so a test's pick read and its counts never disagree.
   const countByEntriesInEvent = jest.fn(async (entryIds: readonly string[], sportEventId: string, pool: Parameters<ContestEntryPickRepository['countByEntriesInEvent']>[2]) => {
     const read = repo.findByEntriesInEvent;
-    const answer: ContestEntryPickRepository['findByEntriesInEvent'] | undefined = jest.isMockFunction(read) ? read.getMockImplementation() : read;
+    const answer: RosterPickReads['findByEntriesInEvent'] | undefined = jest.isMockFunction(read) ? read.getMockImplementation() : read;
     const counts = new Map<string, number>();
     for (const pick of (await answer?.(entryIds, sportEventId, pool)) ?? []) {
       if (entryIds.includes(pick.entryId)) counts.set(pick.entryId, (counts.get(pick.entryId) ?? 0) + 1);

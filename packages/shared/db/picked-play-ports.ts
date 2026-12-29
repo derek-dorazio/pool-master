@@ -2,7 +2,6 @@
  * What a contest pick's ids name in the events owner's tables (#3995): the match a game pick is on,
  * and the field row picked. A pick keeps the ids; the contests owner's services ask here by them.
  */
-import type { SportEventParticipantStatus } from '../domain';
 
 /** The event a match is in and the Season slot it is played in: the week a pick on it is of. */
 export interface PickedMatchWeek {
@@ -19,12 +18,11 @@ export interface PickedMatchSides {
   sides: { id: string; sideNumber: number }[];
 }
 
-/** A picked field row: the event it is in, who it stands for, and whether they are still in it. */
+/** A picked field row: the event it is in and who it stands for. */
 export interface PickedFieldRowFacts {
   id: string;
   sportEventId: string;
   participantId: string;
-  status: SportEventParticipantStatus;
 }
 
 export interface PickedPlayReader {
@@ -46,4 +44,11 @@ export interface PickedPlayReader {
    * Don't use for: a row's standing, seed or valuation (`SportEventParticipantRepository`).
    */
   findFieldRows(sportEventParticipantIds: readonly string[]): Promise<PickedFieldRowFacts[]>;
+  /**
+   * The participants' field rows in these events, in no particular order; an event whose field does
+   * not hold one answers no row for them. One read however many. Called by: `RosterPicks`, for a
+   * pick of a Season team, which in each event is its team's row there.
+   * Don't use for: a whole field (`SportEventParticipantRepository.findBySportEvent`).
+   */
+  findFieldRowsOf(participantIds: readonly string[], sportEventIds: readonly string[]): Promise<PickedFieldRowFacts[]>;
 }

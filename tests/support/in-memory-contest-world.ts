@@ -73,7 +73,7 @@ import { LeagueStatus,
   SportEventStatus,
   SquadMembershipStatus,
   SquadStatus,
-  TeamIconKey, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+  TeamIconKey } from '@poolmaster/shared/domain';
 import type { ContestSettlementDeps } from '../../packages/core-api/src/modules/contests/contest-settlement-service';
 import type { ComputedLeaderboard, ContestServiceDeps } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -96,6 +96,7 @@ import type { PlanEntitlementsService } from '../../packages/core-api/src/module
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
 import { contestCutoff, ContestCutoffKind, cutoffTiming } from '../../packages/core-api/src/modules/contests/entry-window';
 import { planEntitlementsOver } from './plan-entitlements';
+import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { fieldReads } from './field-reads';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
 import { sportRowKeys } from './sport-rows';
@@ -483,7 +484,6 @@ export class InMemoryContestWorld {
       participant: {
         participantId: `participant-of-${sportEventParticipantId}`,
         participantName: `Golfer ${sportEventParticipantId}`,
-        status: SportEventParticipantStatus.ACTIVE,
       },
     };
     this.picks.set(pick.id, pick);
@@ -909,14 +909,15 @@ export class InMemoryContestWorld {
     };
   }
 
-  pickRepo(): ContestEntryPickRepository {
+  /** The stored picks as `RosterPicks` answers them, each kept with who it is, and their counts. */
+  rosterPickReads(): RosterPickReads & Pick<ContestEntryPickRepository, 'countByEntriesInEvent'> {
     const ordered = () => [...this.picks.values()].sort((left, right) =>
       left.pickedAt.getTime() - right.pickedAt.getTime() || left.id.localeCompare(right.id));
     return {
-      findByEntriesAndEvents: unexercised('ContestEntryPickRepository.findByEntriesAndEvents'),
+      findByEntriesAndEvents: unexercised('RosterPicks.findByEntriesAndEvents'),
       findByEntriesWithParticipant: async (entryIds) => ordered().filter((pick) => entryIds.includes(pick.entryId)),
       findByEntriesInEvent: async (entryIds, sportEventId, pool) => {
-        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('ContestEntryPickRepository.findByEntriesInEvent season-teams')();
+        if (pool === RosterPickPool.SEASON_TEAMS) return unexercised('RosterPicks.findByEntriesInEvent season-teams')();
         return ordered().filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId);
       },
       countByEntriesInEvent: async (entryIds, sportEventId, pool) => {
@@ -1247,7 +1248,7 @@ export class InMemoryContestWorld {
       fieldGames: { findFieldRounds: async () => [] },
       configurations: this.configurationRepo(),
       entries: this.entryRepo(),
-      picks: this.pickRepo(),
+      picks: this.rosterPickReads(),
       predictions: { findByEntriesAndEvent: async () => [] },
       gamePicks: { findByEntriesAndEvents: async () => [], findInSeasonSlots: async () => [], findMissedInSettledSlots: async () => [] },
       seats: NO_BRACKET_SEATS,

@@ -6,7 +6,6 @@
 import type {
   BracketTeam,
   ContestConfigurationRepository,
-  ContestEntryPickRepository,
   ContestEntrySeasonTeamEventPick,
   FieldGameRepository,
   GamePlayerScoreRepository,
@@ -30,6 +29,7 @@ import { scoringFamilyForEvent, type FieldScoringEvent, type FieldScoringEventRe
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { weightedStatPoints } from '../player-scores/composite-score';
+import type { RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface ContestLeaderboardReadDeps {
   eventField: SettlementFieldReads;
@@ -38,7 +38,7 @@ export interface ContestLeaderboardReadDeps {
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
   fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   configurations: ContestConfigurationRepository;
-  picks: ContestEntryPickRepository;
+  picks: Pick<RosterPicks, 'findByEntriesAndEvents'>;
 }
 
 /** What `loadScoredMatches` reads through: one event's matches, with who won each and no score (#4052). */

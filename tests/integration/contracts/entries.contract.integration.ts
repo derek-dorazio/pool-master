@@ -6,7 +6,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import type {
-  ContestEntryPickRepository,
   ContestEntryRepository,
   ContestRepository,
   ContestEntrySlotStandingRepository,
@@ -35,7 +34,7 @@ import { LeagueStatus,
   type ContestWithDraw,
   type SettledSurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
-import { PrismaContestEntryPickRepository, PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -45,12 +44,13 @@ import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent } from './postgres-rows';
 import { seasonTeamIdOf } from '../../support/season-team';
+import type { RosterPicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { rowLocksOver } from '../../support/lock-code';
 
 interface EntriesWorld {
   contests: Pick<ContestRepository, 'findCurrentEnteredBySquad'>;
   entries: ContestEntryRepository;
-  picks: Pick<ContestEntryPickRepository, 'findByEntriesWithParticipant' | 'findByEntriesInEvent'>;
+  picks: Pick<RosterPicks, 'findByEntriesWithParticipant' | 'findByEntriesInEvent'>;
   standings: ContestEntryStandingRepository;
   slotStandings: ContestEntrySlotStandingRepository;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
@@ -93,7 +93,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
   return {
     contests,
     entries: asWriteRouteCalls(new PrismaContestEntryRepository(app, rowLocksOver(app))),
-    picks: asWriteRouteCalls(new PrismaContestEntryPickRepository(app)),
+    picks: asWriteRouteCalls(integrationAdapters(app).rosterPicks),
     standings: asWriteRouteCalls(integrationOwners(app).contests.contestEntryStandings),
     slotStandings: asWriteRouteCalls(integrationOwners(app).contests.contestEntrySlotStandings),
     memberships: asWriteRouteCalls(integrationAdapters(app).leagueMemberships),
@@ -152,7 +152,7 @@ function inMemoryWorld(): EntriesWorld {
   return {
     contests: world.contestRepo(),
     entries: world.entryRepo(),
-    picks: world.pickRepo(),
+    picks: world.rosterPickReads(),
     standings: world.standingRepo(),
     slotStandings: world.slotStandingRepo(),
     memberships: world.membershipRepo(),
@@ -652,7 +652,7 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('ContestEntryPickRepository.findByEntriesWithParticipant', () => {
+    describe('RosterPicks.findByEntriesWithParticipant', () => {
       it('answers the entries\' picks in the order picked, narrowed to one event when asked', async () => {
         const w = world();
         const league = await w.league();
@@ -662,8 +662,8 @@ describeRepositoryContract<EntriesWorld>(
         const other = await enter(w, contest, squad);
         const picked = [await w.pick(entry, first), await w.pick(other, second), await w.pick(entry, second)];
         await w.pick(await enter(w, contest, squad), first);
-        expect(ids(await w.picks.findByEntriesWithParticipant([entry, other]))).toEqual(picked);
-        expect(await w.picks.findByEntriesWithParticipant([])).toEqual([]);
+        expect(ids(await w.picks.findByEntriesWithParticipant([entry, other], [first, second]))).toEqual(picked);
+        expect(await w.picks.findByEntriesWithParticipant([], [first, second])).toEqual([]);
       });
 
       it('answers only the asked entries\' picks in the asked event, leaving out another entry\'s pick there and the entry\'s own pick in another event', async () => {
@@ -683,7 +683,7 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('ContestEntryPickRepository.findByEntriesInEvent', () => {
+    describe('RosterPicks.findByEntriesInEvent', () => {
       it('answers the entries\' field-row picks in one event in the order picked, leaving another event\'s and another entry\'s out', async () => {
         const w = world();
         const league = await w.league();

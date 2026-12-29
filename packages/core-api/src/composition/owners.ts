@@ -12,6 +12,8 @@ import type {
   ClosedYearReader,
   ClutchCardLeagueRepository,
   ContestDeletes,
+  ContestEntryPickRepository,
+  ContestEntryPickWriter,
   ContestEntryReminderSendRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntrySlotStandingRepository,
@@ -149,6 +151,8 @@ import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-o
 import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
 import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
 import { PrismaUserRepository } from '../adapters/prisma-user-repository';
+import { PrismaContestEntryPickRepository } from '../adapters/prisma-contest-entry-pick-repository';
+import { PrismaContestEntryPickWriter } from '../adapters/prisma-contest-entry-pick-writer';
 import { PrismaContestEntryRoundMatchPredictionRepository } from '../adapters/prisma-contest-entry-round-match-prediction-repository';
 import { PrismaPickedPlayReader } from '../adapters/prisma-picked-play-reader';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
@@ -397,7 +401,7 @@ function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, '
 
 /** What the contests owner is handed besides its client. */
 export interface ContestsOwnerDeps {
-  readonly locks: Pick<RowLocks, 'contest' | 'contests'>;
+  readonly locks: Pick<RowLocks, 'contest' | 'contestEntry' | 'contests'>;
   /** The job queue owner's write of the jobs that follow a contest's settlement or Re-settle. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
 }
@@ -425,8 +429,10 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue }: 
   const squares: ContestSquaresRepository = new PrismaSquaresRepository(client, locks);
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(client);
   const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, locks, jobQueue);
+  const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(client);
+  const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(client, locks, jobQueue);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
-  return { contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */

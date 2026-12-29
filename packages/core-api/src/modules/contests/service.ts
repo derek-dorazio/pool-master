@@ -16,7 +16,6 @@ import type {
   GameLock,
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionRepository,
-  ContestEntryPickRepository,
   ContestEntryPickWithParticipant,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
@@ -211,6 +210,7 @@ import {
 import { errorMessage } from '../../core/error-message';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { GamePickReads } from '../contest-entry-picks/game-picks';
+import type { RosterPickReads } from '../contest-entry-picks/roster-picks';
 
 /** Who is reading contests, for what they may see: DRAFT contests are commissioner-only (#117). */
 export interface ContestViewer {
@@ -267,7 +267,7 @@ export interface ContestServiceDeps {
   contests: ContestRepository;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
-  picks: ContestEntryPickRepository;
+  picks: Pick<RosterPickReads, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
   gamePicks: GamePickReads;
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
@@ -983,7 +983,7 @@ export class ContestService {
     // whose picks are revealed (#713), so none before any is; owning squad members see all of
     // their own picks regardless of contest status.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
-    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id]);
+    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id], context.contest.sportEventIds);
     const revealedEventIds = isOwner ? null : await this.findRevealedEventIds(context.contest);
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
 
@@ -2357,7 +2357,7 @@ export class ContestService {
       );
     }
 
-    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id]);
+    const picks = await this.deps.picks.findByEntriesWithParticipant([row.id], contest.sportEventIds);
     return toContestEntryDetail(
       { ...withContestSlotOrder(row, contest), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
