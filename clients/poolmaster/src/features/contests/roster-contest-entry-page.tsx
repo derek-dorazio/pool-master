@@ -417,10 +417,9 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
 
   // When picks close: the contest's lock, as the API gives it (#3079), in the words the status line and the card use.
   const closes = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
-  const drawnAt = contest.drawnAt ?? selectionState.drawnAt ?? null;
-  const drawnAtText = drawnAt ? formatDateTimeDisplay(drawnAt, displayPreferences) : null;
+  // A draw entry is on this page only until the draw: once dealt, its page is its result.
   const statusLine = isRandomDraw
-    ? drawnAtText ? displayString('page.contests.rosterDrawnAt', { when: drawnAtText }) : displayString('page.contests.rosterWaitingForDraw')
+    ? displayString('page.contests.rosterWaitingForDraw')
     : entryStatusLine({ closes, isOpen: isEditable, status: entryStatus });
   // What still blocks Submit, in the order the entry would fix it.
   const submitHint = !lineupComplete
@@ -482,13 +481,13 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
 
       <StatStrip
         items={isRandomDraw
-          ? drawProgressItems({ drawnAt: drawnAtText, noun: participantNoun, rosterSize: selectionState.rosterSize })
+          ? drawProgressItems({ noun: participantNoun, rosterSize: selectionState.rosterSize })
           : rosterProgressItems({ isBudget, isEditable, lineupSummary, selectionGroups })}
         testId="contest-entry-progress"
       />
 
       <RosterContestEntryLineupSection
-        drawState={isRandomDraw ? selectionState : null}
+        drawRosterSize={isRandomDraw ? selectionState.rosterSize : null}
         expandedGroupId={expandedGroupId}
         groupToggleRefs={groupToggleRefs}
         howToPlay={isEditable && !isRandomDraw ? {

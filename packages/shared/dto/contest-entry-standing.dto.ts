@@ -99,6 +99,7 @@ const ContestEntryStandingPickDtoSchema = z.object({
   golf: z.object({
     unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the lineup\'s `unplayedRoundToParText` because the golfer did not play them.'),
     rounds: z.array(RosterPickRoundDtoSchema).describe('The golfer\'s own rounds, in round order.'),
+    currentRoundNumber: z.number().int().nullable().describe('The highest round the golfer has a score in, the same fact as a field row\'s `standing.currentRound`; null before the first.'),
   }).nullable().describe('Present for an event scored by strokes; null otherwise.'),
   race: z.object({
     finishPosition: z.number().int().nullable().describe('Where the runner finished; null when it did not finish, or before a result.'),

@@ -76,7 +76,7 @@ function RosterPickPreview({
     <div className="space-y-4">
     <StatStrip items={rosterProgressItems({ isBudget, isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
     <RosterContestEntryLineupSection
-      drawState={null}
+      drawRosterSize={null}
       expandedGroupId={expandedGroupId}
       groupToggleRefs={groupToggleRefs}
       isBudget={isBudget}

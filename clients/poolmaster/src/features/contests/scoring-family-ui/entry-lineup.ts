@@ -50,9 +50,7 @@ function columnsOf(lineup: EntryLineup, sport: Sport): Pick<EntryLineupView, 'co
 function detailOf(entryId: string, lineup: EntryLineup, pick: LineupPick, sport: Sport, context: LeaderboardContext): LeaderboardPickDetail {
   const { composite, eventDisplayPosition, fieldStatus, golf, knockout, pickId, race, standingStatus, totalText: total } = pick;
   if (golf) {
-    // The current round is the highest the golfer has a score in.
-    const currentRoundNumber = Math.max(...golf.rounds.map((round) => round.roundNumber));
-    const thru = strokeThru(standingStatus, golf.rounds.find((round) => round.roundNumber === currentRoundNumber), sport);
+    const thru = strokeThru(standingStatus, golf.rounds.find((round) => round.roundNumber === golf.currentRoundNumber), sport);
     return strokePickDetail(entryId, pickId, { total, thru, rounds: golf.rounds, unplayedRoundNumbers: golf.unplayedRoundNumbers }, lineup);
   }
   if (race) return finishPickDetail(entryId, pickId, total, finishText({ displayPosition: eventDisplayPosition, fieldStatus, race }, sport));

@@ -18,7 +18,7 @@ import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
 import type { LeaderboardPickDto } from './contests.mapper';
 import type { PickEmBoardGameRow } from './pick-em-leaderboard.mapper';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
-import { raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
+import { currentRoundNumberOf, raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
 
 /** The entry's place and total in the contest, off its board or its saved standing, with its type's own facts. */
 export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 'tied' | 'displayPosition' | 'totalText' | 'standing'>;
@@ -47,6 +47,8 @@ export interface PickedParticipant {
   standingStatus: ParticipantStandingStatus | null;
   eventDisplayPosition: string | null;
   rounds: SportEventParticipantDto['rounds'];
+  /** The highest round it has a score in; null before the first. */
+  currentRoundNumber: number | null;
   race: SportEventParticipantDto['race'];
 }
 
@@ -59,6 +61,7 @@ export function pickedParticipantOfField(row: SportEventParticipantDto): PickedP
     standingStatus: row.standing?.status ?? null,
     eventDisplayPosition: row.standing?.displayPosition ?? null,
     rounds: row.rounds,
+    currentRoundNumber: row.standing?.currentRound ?? null,
     race: row.race,
   };
 }
@@ -72,6 +75,7 @@ export function pickedParticipantOfRow(row: PickedFieldRow): PickedParticipant {
     standingStatus: row.standing?.status ?? null,
     eventDisplayPosition: row.standing?.displayPosition ?? null,
     rounds: roundBlocksOf(row),
+    currentRoundNumber: currentRoundNumberOf(row),
     race: raceBlockOf(row),
   };
 }
@@ -102,6 +106,7 @@ export function toEntryStandingPick(
     golf: golf === null ? null : {
       unplayedRoundNumbers: golf.unplayedRoundNumbers,
       rounds: participant.rounds.flatMap(({ roundNumber, status, periodsCompleted, golf: round }) => (round === null ? [] : [{ roundNumber, status, periodsCompleted, scoreText: round.scoreText }])),
+      currentRoundNumber: participant.currentRoundNumber,
     },
     race: race === null ? null : {
       finishPosition: participant.race?.finishPosition ?? null,

@@ -25,6 +25,7 @@ export function standingPick(overrides: Partial<RosterPick> = {}): RosterPick {
     standingStatus: 'ACTIVE',
     golf: {
       unplayedRoundNumbers: [],
+      currentRoundNumber: 2,
       rounds: [
         { roundNumber: 1, status: 'FINISHED', periodsCompleted: 18, scoreText: '68' },
         { roundNumber: 2, status: null, periodsCompleted: 9, scoreText: '-3' },

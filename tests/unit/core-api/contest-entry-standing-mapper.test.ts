@@ -5,7 +5,7 @@ import { shownRoundNumbers, toEntryStandingPick, toSurvivorStandingPick, type Pi
 
 type ScoredPick = Parameters<typeof toEntryStandingPick>[0];
 const pick: ScoredPick = { pickId: 'pick-1', sportEventParticipantId: 'row-1', pickedAt: '2026-10-04T20:00:00.000Z', slot: null, isDropped: false, golf: null, race: null, knockout: null, composite: null };
-const participant: PickedParticipant = { participantId: 'p-1', name: 'Arrow', fieldStatus: SportEventParticipantStatus.ACTIVE, standingStatus: ParticipantStandingStatus.COMPLETE, eventDisplayPosition: '2', rounds: [], race: null };
+const participant: PickedParticipant = { participantId: 'p-1', name: 'Arrow', fieldStatus: SportEventParticipantStatus.ACTIVE, standingStatus: ParticipantStandingStatus.COMPLETE, eventDisplayPosition: '2', rounds: [], currentRoundNumber: null, race: null };
 const shown = (scored: Partial<ScoredPick>, who: Partial<PickedParticipant> = {}) => toEntryStandingPick({ ...pick, ...scored }, { ...participant, ...who }, { tierNumber: null, price: null }, () => null);
 
 describe('a pick of an opened lineup row', () => {
@@ -33,8 +33,8 @@ describe('the round columns of an opened lineup', () => {
 
   it('are every round a pick played or is scored for without playing, once each in order, and none for picks not scored by strokes', () => {
     expect(shownRoundNumbers([
-      { golf: { rounds: [round(2), round(1)], unplayedRoundNumbers: [4, 3] } },
-      { golf: { rounds: [round(1)], unplayedRoundNumbers: [] } },
+      { golf: { rounds: [round(2), round(1)], currentRoundNumber: 2, unplayedRoundNumbers: [4, 3] } },
+      { golf: { rounds: [round(1)], currentRoundNumber: 1, unplayedRoundNumbers: [] } },
       { golf: null },
     ])).toEqual([1, 2, 3, 4]);
     expect(shownRoundNumbers([{ golf: null }])).toEqual([]);

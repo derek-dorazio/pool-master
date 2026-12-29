@@ -1583,41 +1583,39 @@ describe('ContestEntryPage — a random-draw entry', () => {
 
   const NAMES: Record<string, string> = { 'sep-1': 'Scottie Scheffler', 'sep-2': 'Rory McIlroy', 'sep-3': 'Jordan Spieth' };
 
-  function drawState(dealtIds: string[], drawnAt: string | null) {
+  function undrawnState() {
     const field = {
       groupId: 'field',
       groupName: 'Field',
       groupNumber: 1,
       picksFromGroup: 2,
-      selectedParticipantIds: dealtIds,
+      selectedParticipantIds: [],
       participants: Object.keys(NAMES).map((id, index) =>
-        buildGolfParticipant(id, NAMES[id] ?? id, index + 1, dealtIds.includes(id))),
+        buildGolfParticipant(id, NAMES[id] ?? id, index + 1, false)),
     };
     return {
       ...buildSelectionState([field]),
       contestType: 'RANDOM_DRAW',
-      drawnAt,
-      // A dealt contest takes no more pick changes.
-      acceptsPicks: drawnAt === null,
+      drawnAt: null,
+      acceptsPicks: true,
       entries: [
-        { id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: drawnAt ? 'SUBMITTED' : 'DRAFT' },
+        { id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'DRAFT' },
       ],
     };
   }
 
-  function primeDrawMocks(dealtIds: string[], drawnAt: string | null) {
+  function primeDrawMocks() {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        // The API closes entries once the draw has dealt (#2881).
-        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: drawnAt === null }),
+        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: true }),
       },
     });
-    getSelectionStateMock.mockResolvedValue({ data: drawState(dealtIds, drawnAt) });
+    getSelectionStateMock.mockResolvedValue({ data: undrawnState() });
   }
 
   it('ends a draw entry with an Entry name card, there being nothing to submit, whose Save shows once the name changes', async () => {
-    primeDrawMocks([], null);
+    primeDrawMocks();
     updateContestEntryMock.mockResolvedValue({ data: { entry: { id: 'entry-1', name: 'Lucky Draw' } } });
 
     renderContestEntryPage();
@@ -1634,17 +1632,8 @@ describe('ContestEntryPage — a random-draw entry', () => {
     await waitFor(() => expect(updateContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ body: { name: 'Lucky Draw' } })));
   });
 
-  it('offers no name change once the draw has run, entries being closed', async () => {
-    primeDrawMocks(['sep-1', 'sep-3'], '2026-04-08T15:00:00.000Z');
-
-    renderContestEntryPage();
-
-    await screen.findByText('Scottie Scheffler');
-    expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
-  });
-
   it('before the draw, says the commissioner\'s draw will deal the entry its golfers and offers nothing to pick or submit', async () => {
-    primeDrawMocks([], null);
+    primeDrawMocks();
 
     renderContestEntryPage();
 
@@ -1656,24 +1645,6 @@ describe('ContestEntryPage — a random-draw entry', () => {
     expect(screen.queryByText('Scottie Scheffler')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-submit')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Name and submit' })).not.toBeInTheDocument();
-  });
-
-  it('after the draw, lists only the golfers the entry was dealt, read-only, with entries closed', async () => {
-    primeDrawMocks(['sep-1', 'sep-3'], '2026-04-08T15:00:00.000Z');
-
-    renderContestEntryPage();
-
-    const dealt = await screen.findByRole('list', { name: 'Dealt golfers' });
-    expect(within(dealt).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Scottie Scheffler', 'Jordan Spieth']);
-    expect(screen.queryByText('Rory McIlroy')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-draw-done')).toHaveTextContent('The draw is final.');
-    expect(screen.getByTestId('contest-entry-draw-status')).toHaveTextContent('2026');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Drawn /);
-    expect(screen.getByRole('heading', { name: 'Dealt golfers' })).toBeInTheDocument();
-    // The status icon is the one thing to press: the dealt golfers are read-only.
-    expect(screen.getAllByRole('button')).toEqual([screen.getByTestId('contest-entry-status')]);
-    expect(within(await openStatusCallout()).getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Entries closed');
-    expect(screen.queryByTestId('contest-entry-draw-pending')).not.toBeInTheDocument();
   });
 });
 
