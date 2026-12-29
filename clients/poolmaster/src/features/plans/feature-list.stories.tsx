@@ -18,5 +18,5 @@ export const Included: Story = {};
 
 /** What a lower plan hides, on the move-down check: muted dashes and muted names. */
 export const Removed: Story = {
-  args: { features: ['Championships', 'Custom entry limits'], label: 'Hidden on Free', removed: true },
+  args: { features: ['Championships', 'Custom entry limits'], label: 'Locked on Free', removed: true },
 };

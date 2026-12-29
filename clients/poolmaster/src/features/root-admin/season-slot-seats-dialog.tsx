@@ -8,6 +8,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { groupNameChanges, groupNameValuesOf, namedGroupsOf, seatChanges, seatGroupValuesOf, seatLabel, seatValuesOf, type GroupNameValues, type SeatGroupValues, type SeatValues } from './season-slot-seats-form';
 import { getSeasonSlotBracketSeatsQueryKey } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { syncFindingReads } from './sync-finding-reads';
 
 const logger = getLogger().child({ feature: 'root-admin-season-slot-seats' });
 
@@ -60,7 +61,7 @@ export function SeasonSlotSeatsDialog({
         },
       });
     },
-    invalidates: [readsOf(getSeasonSlotBracketSeatsQueryKey, { path: { seasonSlotId: seats.seasonSlotId } }), ...invalidates],
+    invalidates: [readsOf(getSeasonSlotBracketSeatsQueryKey, { path: { seasonSlotId: seats.seasonSlotId } }), ...syncFindingReads(), ...invalidates],
     onSuccess: onClose,
     onError: (error) =>
       logger.warn({ action: 'season.slot.seats.set.failed', data: { seasonSlotId: seats.seasonSlotId }, err: error }, 'Setting the slot\'s bracket seats was rejected'),
@@ -70,7 +71,7 @@ export function SeasonSlotSeatsDialog({
     mutationFn: async () => {
       await loadSeasonSlotProviderSeeds({ path: { seasonSlotId: seats.seasonSlotId } });
     },
-    invalidates: [readsOf(getSeasonSlotBracketSeatsQueryKey, { path: { seasonSlotId: seats.seasonSlotId } }), ...invalidates],
+    invalidates: [readsOf(getSeasonSlotBracketSeatsQueryKey, { path: { seasonSlotId: seats.seasonSlotId } }), ...syncFindingReads(), ...invalidates],
     onError: (error) =>
       logger.warn({ action: 'season.slot.seats.load.failed', data: { seasonSlotId: seats.seasonSlotId }, err: error }, 'Loading the slot\'s seeds from the provider was rejected'),
   });

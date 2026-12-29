@@ -504,8 +504,8 @@ administration area (root admin included), reusing the same shared components.
    history has one home, under Championships** (#4122): one year of it at
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
-   the records it holds, its years). The Teams tab opens on the viewer's own team, a team
-   picker changes the address. Each page makes one read of its own; the picker reads the
+   the records it holds, its years). The Teams tab opens on the viewer's own team, and a
+   team picker changes the address. Each page makes one read of its own; the picker reads the
    teams' names (`listLeagueSquadNames`), and the year page reads the contests of a place
    once one is picked. Every section always
    shows: one the league's plan or a switch keeps off shows the locked or switched-off

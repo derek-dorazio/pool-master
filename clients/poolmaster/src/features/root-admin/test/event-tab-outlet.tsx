@@ -12,7 +12,7 @@ import { useSportEventQuery } from '../use-sport-event';
 export function EventTabOutlet({ isSynced = false, overview }: { isSynced?: boolean; overview?: SportEventOverviewDto }) {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const eventQuery = useSportEventQuery(eventId);
-  const activity = useActivity({ sportEventId: eventId }, { poll: false });
+  const activity = useActivity({ sportEventId: eventId });
   if (eventQuery.data === undefined) return null;
   const context: EventPageContext = { event: eventQuery.data, overview, sportLeague: undefined, isSynced, activity };
   return <Outlet context={context} />;

@@ -75,8 +75,8 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
   const basePath = buildSportEventPath(event.sportUrlSegment, event.id);
   const openSegment = pathname.slice(basePath.length + 1).split('/')[0];
-  // Held here, not in the Activity tab, so the tab keeps its failed count; it re-reads only while open.
-  const activity = useActivity({ sportEventId: event.id }, { poll: openSegment === 'activity' });
+  // Held here, not in the Activity tab, so the tab keeps its failed count; it is read only while open.
+  const activity = useActivity({ sportEventId: event.id }, { open: openSegment === 'activity' });
   const failedCount = activity.query.data === undefined ? 0 : failedJobCount(activity.query.data.jobs);
 
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
