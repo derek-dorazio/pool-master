@@ -1,7 +1,8 @@
 import { sportPlay } from '../../support/sport-play';
 import { NAMED_PLACE_OWNERS } from '../../support/standing-overrides';
 import { expect } from '@jest/globals';
-import type { SportLeagueSeasonRepository, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
+import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { UnfinishedPlayerPickContests } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';

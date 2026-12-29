@@ -279,6 +279,7 @@ enum PrismaBackgroundJobType {
   SETTLE_GAME_CONTEST
   DRAW_SWEEPSTAKES
   CONTEST_ENTRY_REMINDERS
+  SEND_CONTEST_ENTRY_REMINDER
   CHECK_PROVIDER_FINDINGS
   SWEEPSTAKES_DRAW_RECEIPTS
   REOPEN_VOIDED_ENTRY_WEEKS
@@ -349,6 +350,7 @@ enum PrismaEmailSubjectKind {
   EVENT_COUNTDOWN
   SLOT_RESETTLE
   CONTEST_LOCK_MOVED
+  CONTEST_ENTRY_REMINDER_SEND
 }
 
 enum PrismaEmailSkipReason {
@@ -1099,6 +1101,7 @@ model User {
   squadOwnerInvitationsAccepted SquadOwnerInvitation[] @relation("SquadOwnerAcceptedBy")
 
   contestDraws             ContestDraw[]
+  entryReminderSends       ContestEntryReminderSend[]
   squaresClaimed           ContestEntrySquare[]
   squaresDrawn             ContestSquaresDraw[]
   refreshTokens            RefreshToken[]
@@ -1731,7 +1734,7 @@ model EmailMessage {
   adminCopyOf EmailMessage?     @relation("EmailMessageAdminCopy", fields: [adminCopyOfEmailMessageId], references: [id], onDelete: Cascade)
 
   suppressions                   EmailSuppression[]
-  adminCopies                    EmailMessage[]                        @relation("EmailMessageAdminCopy")
+  adminCopies                    EmailMessage[]                         @relation("EmailMessageAdminCopy")
   subjectLeagueInvitationCodes   EmailSubjectLeagueInvitationCode[]
   subjectLeagueInvitations       EmailSubjectLeagueInvitation[]
   subjectOwnerInvitationCodes    EmailSubjectOwnerInvitationCode[]
@@ -1754,6 +1757,7 @@ model EmailMessage {
   subjectContestSlotCountdowns   EmailSubjectContestSlotCountdown[]
   subjectContestEventCountdowns  EmailSubjectContestEventCountdown[]
   subjectContestSlots            EmailSubjectContestSlot[]
+  subjectEntryReminderSends      EmailSubjectContestEntryReminderSend[]
   subjectLeagueSlotSets          EmailSubjectLeagueSlotSet[]
   subjectLeagueDays              EmailSubjectLeagueDay[]
   subjectLeagueMemberships       EmailSubjectLeagueMembership[]
@@ -2346,6 +2350,31 @@ model EmailSubjectContestTiebreakerGame {
   @@index([seasonSlotId])
   @@index([sportEventRoundMatchGameId])
   @@map("email_subject_contest_tiebreaker_games")
+}
+
+/// An entry reminder a commissioner sent by hand (#4109): the send, so each press reaches a person once.
+/// Definitive for: which manual send an entry reminder to its recipient was; the unique key says once.
+model EmailSubjectContestEntryReminderSend {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId             String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_ENTRY_REMINDER_SEND (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind                PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey                PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey               String                 @map("recipient_key") @db.VarChar(255)
+  /// The send, which names its contest and slot.
+  /// Source: FK (ContestEntryReminderSend). Write: ONCE.
+  contestEntryReminderSendId String                 @map("contest_entry_reminder_send_id") @db.Uuid
+
+  emailMessage             EmailMessage             @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_entry_reminder_sends_email_message_fkey")
+  contestEntryReminderSend ContestEntryReminderSend @relation(fields: [contestEntryReminderSendId], references: [id], onDelete: Cascade, map: "email_subject_contest_entry_reminder_sends_send_fkey")
+
+  @@unique([templateKey, recipientKey, contestEntryReminderSendId], map: "email_subject_contest_entry_reminder_sends_once_key")
+  @@index([contestEntryReminderSendId], map: "email_subject_contest_entry_reminder_sends_send_idx")
+  @@map("email_subject_contest_entry_reminder_sends")
 }
 
 /// An entry reminder for one of a contest's slots (#2418): the slot and how many hours before its picks close, so each reminder offset is sent once.
@@ -3527,6 +3556,8 @@ model Contest {
   emailSubjectEventCountdowns  EmailSubjectContestEventCountdown[]
   emailSubjectContestSlots     EmailSubjectContestSlot[]
 
+  entryReminderSends ContestEntryReminderSend[]
+
   closedYearContest  LeagueChampionshipYearContest?
   crownedCupContests CupContest[]
 
@@ -4153,6 +4184,7 @@ model ContestSeasonSlot {
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
+  entryReminderSends       ContestEntryReminderSend[]
 
   @@unique([contestId, sportLeagueSeasonCompetitionSlotId])
   /// The key an entry slot's (slot, contest) foreign key names, so its slot is its contest's.
@@ -5113,6 +5145,38 @@ model ContestDraw {
   @@index([drawnByUserId])
   @@index([receiptsPendingContestSeasonSlotId])
   @@map("contest_draws")
+}
+
+/// One press of a commissioner's "Send reminder" (#4109): the contest, the covered slot whose entries
+/// were closing next, when and by whom. Its emails go to the members of teams not entered then. The
+/// contest's last manual send is its newest row; no copy is kept on the contest.
+/// Definitive for: a commissioner asked for an entry reminder for this slot, when and who.
+/// Don't use for: the automatic reminders (`EmailSubjectContestSlotCountdown`,
+/// `EmailSubjectContestEventCountdown`), or who was emailed (`EmailSubjectContestEntryReminderSend`).
+model ContestEntryReminderSend {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (Contest). Write: ONCE.
+  contestId           String   @map("contest_id") @db.Uuid
+  /// The covered slot it was for: the one whose entries closed next, a contest picked once's first.
+  /// Source: FK (ContestSeasonSlot). Write: ONCE.
+  contestSeasonSlotId String   @map("contest_season_slot_id") @db.Uuid
+  /// Source: SYSTEM (when the button was pressed). Write: ONCE.
+  sentAt              DateTime @map("sent_at") @db.Timestamptz
+  /// The commissioner who pressed; null once their account is deleted.
+  /// Source: FK (User). Write: ONCE.
+  sentByUserId        String?  @map("sent_by_user_id") @db.Uuid
+
+  contest           Contest           @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  /// The composite key keeps the slot one of the contest's own.
+  contestSeasonSlot ContestSeasonSlot @relation(fields: [contestId, contestSeasonSlotId], references: [contestId, id], onDelete: Cascade, map: "contest_entry_reminder_sends_season_slot_fkey")
+  sentBy            User?             @relation(fields: [sentByUserId], references: [id], onDelete: SetNull)
+
+  emailSubjects EmailSubjectContestEntryReminderSend[]
+
+  /// A slot's newest send, which the wait before the next is counted from.
+  @@index([contestId, contestSeasonSlotId, sentAt])
+  @@index([sentByUserId])
+  @@map("contest_entry_reminder_sends")
 }
 
 /// The one Game a squares contest is played on (#711, #2050): a Game of a covered slot's match,

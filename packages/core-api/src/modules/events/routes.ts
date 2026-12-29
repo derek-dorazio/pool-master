@@ -550,8 +550,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.patch('/:eventId/rounds/:roundNumber/golf-scores/:sportEventParticipantId', {
     ...write,
     queryCeiling: {
-      statements: 28,
-      why: 'One golfer\'s round writes the Game, the side result and the standing, with the override and its consequence, asks how the event is fed apart from what its slots\' statuses follow (#3981), and answers the golfer\'s row as it then stands, once the event\'s lock is held and its championship year still takes a change (#4017): '
+      statements: 29,
+      why: 'One golfer\'s round writes the Game, the side result and the standing, with the override and its consequence, asks how the event is fed apart from what its slots\' statuses follow (#3981), the slots and what was played in them of their two owners (#3994), and answers the golfer\'s row as it then stands, once the event\'s lock is held and its championship year still takes a change (#4017): '
         + 'a fixed number of statements whatever the field\'s size, held by the scaling case; this number is a correction of a finished round.',
     },
     schema: {
@@ -1206,8 +1206,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.put('/:eventId/games/:gameId/status', {
     ...write,
     queryCeiling: {
-      statements: 37,
-      why: 'Calling off a synced week\'s last game asks how the event is fed, what its contests follow and what its slots follow, each on its own (#3981), writes the Game, the match and its standings, then moves the Season slot, the event slot and the event in the same unit of work, '
+      statements: 38,
+      why: 'Calling off a synced week\'s last game asks how the event is fed, what its contests follow and what its slots follow, each on its own (#3981), the slots and what was played in them of their two owners (#3994), writes the Game, the match and its standings, then moves the Season slot, the event slot and the event in the same unit of work, '
         + 'with the override, its findings and the follow-up jobs, the slot\'s and the event\'s status moves each writing theirs, the event pages\' clear among them (#3830, #3884), and reads the one Game named before and its one match after, each by id (#4052): a fixed number of statements whatever the week\'s size, held by the scaling case; this number is the week the suite calls off.',
     },
     schema: {

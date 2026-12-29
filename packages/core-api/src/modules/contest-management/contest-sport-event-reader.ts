@@ -10,10 +10,9 @@ import type {
   SportEventSlotTierRepository,
   PlayerTierSetRepository,
   SportEventRepository,
-  BracketSeatRepository,
-  EventBracketSeats,
 } from '@poolmaster/shared/db';
 import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import { reseededRounds } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
@@ -42,7 +41,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   /** The event's bracket seats, for the byes a reseeded bracket seats on no match (#2749) and the seats a play-in feeds (#2778). */
-  seats: Pick<BracketSeatRepository, 'findForEvents'>;
+  seats: Pick<EventBracketSeatsReads, 'findForEvents'>;
   /** The events' matches as their shape, for the bracket and knockout checks (#3955), and the two narrow asks beside them: a slot's teams and a squares contest's Game (#4064). */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot' | 'matchStructures' | 'weekGameCounts'>;
 }): ContestCreateSportEventReader {
@@ -179,7 +178,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
-  seats: Pick<BracketSeatRepository, 'findForEvents'>;
+  seats: Pick<EventBracketSeatsReads, 'findForEvents'>;
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'gameLocks' | 'squaresGameSlot' | 'matchStructures' | 'weekGameCounts' | 'nextSquaresLocks'>;
 }): ContestOpeningReader {
   const eventsById = batchedByIds((ids) => sportEvents.findContestEvents(ids), (event) => event.id);

@@ -180,7 +180,7 @@ describe('A contest page under the wrong league', () => {
 describe('ContestEntryFrame', () => {
   const entry = { createdAt: '2026-10-20T15:00:00.000Z', updatedAt: '2026-10-29T15:00:00.000Z' };
 
-  function drawEntryFrame(status: ContestEntryStatus | null = ContestEntryStatus.DRAFT) {
+  function drawEntryFrame(status: ContestEntryStatus = ContestEntryStatus.DRAFT) {
     renderAt(
         <ContestEntryFrame
           contest={contest}

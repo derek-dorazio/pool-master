@@ -54,6 +54,7 @@ const EMAIL_DEFAULTS = {
   allowedRecipients: [] as string[],
   sendRatePerSecond: 10,
   entryReminderHours: [48, 24, 3],
+  manualEntryReminderWaitHours: 24,
   standingsBufferMinutes: 30,
   rescheduleNoticeGapHours: 24,
   weeklyDigestHour: 3,
@@ -335,6 +336,7 @@ describe('Notifications page: Email settings', () => {
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-allowedRecipients')).toHaveTextContent('@example.com');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-sendRatePerSecond')).toHaveTextContent('10');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-entryReminderHours')).toHaveTextContent('48, 24, 3 hours before picks close');
+    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-manualEntryReminderWaitHours')).toHaveTextContent('At most one every 24 hours');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-standingsBufferMinutes')).toHaveTextContent('30 minutes');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-rescheduleNoticeGapHours')).toHaveTextContent('At most one every 24 hours');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-weeklyDigestHour')).toHaveTextContent('Mondays at 3:00 AM Eastern');
@@ -393,6 +395,7 @@ describe('Notifications page: Email settings', () => {
           allowedRecipients: ['tester@gmail.com'],
           sendRatePerSecond: 10,
           entryReminderHours: [48, 24, 3],
+          manualEntryReminderWaitHours: 24,
           standingsBufferMinutes: 30,
           rescheduleNoticeGapHours: 24,
           weeklyDigestHour: 3,
@@ -484,6 +487,25 @@ describe('Notifications page: Email settings', () => {
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
     const request = z.object({ body: z.object({ value: z.object({ rescheduleNoticeGapHours: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
     expect(request.body.value.rescheduleNoticeGapHours).toBe(12);
+  });
+
+  it('saves the wait between two reminders sent by hand as a number of hours, and refuses none', async () => {
+    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
+    renderPage();
+    await openEmailSettingsEdit();
+
+    const field = screen.getByTestId('root-admin-email-settings-manual-reminder-wait');
+    expect(field).toHaveValue(24);
+    fireEvent.change(field, { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
+    expect(await screen.findByText('From 1 to 168 hours.')).toBeInTheDocument();
+    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: '48' } });
+    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
+    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
+    const request = z.object({ body: z.object({ value: z.object({ manualEntryReminderWaitHours: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
+    expect(request.body.value.manualEntryReminderWaitHours).toBe(48);
   });
 
   it('saves the weekly event digest hour, and refuses one past 23', async () => {

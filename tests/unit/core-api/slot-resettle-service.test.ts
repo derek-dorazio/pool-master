@@ -5,7 +5,7 @@
  */
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
-import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } from '@poolmaster/shared/db';
+import type { ContestResettleRepository, EventSlotState, ResettleCandidate } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -43,7 +43,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   /** Whether the slot's championship year takes no change any more (#4017). */
   years?: ChampionshipYearFrozenRead;
 } = {}) {
-  const slot: SlotStatusState = { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false, feedFinal: true, matchStatuses };
+  const slot: EventSlotState = { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false };
   const jobRows = inMemoryBackgroundJobs();
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');
@@ -60,7 +60,8 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
   const service = calledVia(new SlotResettleService({
     years,
-    slots: { findSlots: async (asked) => [slot].filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId)), findSlotWithMatchStatuses: async (key) => (key.sportEventId === slot.sportEventId && key.seasonSlotId === slot.seasonSlotId ? slot : null) },
+    slots: { findSlots: async (asked) => [slot].filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId)) },
+    slotPlays: { findOfSlot: async (key) => (key.sportEventId === slot.sportEventId && key.seasonSlotId === slot.seasonSlotId ? { matchStatuses, feedFinal: true } : null) },
     sportEvents: { findScoringFamily: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
     notices,
     resettles,
@@ -193,8 +194,8 @@ describe('a root admin\'s Re-settle of a slot', () => {
 });
 
 /** The COMPLETED slot a change to a settled result is in, as the settled-slot rule answers it. */
-function completedSlot(): SlotStatusState {
-  return { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [] };
+function completedSlot(): EventSlotState {
+  return { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status: SeasonSlotStatus.COMPLETED, isTestData: false };
 }
 
 describe('the automatic Re-settle a change to a settled result is followed by', () => {

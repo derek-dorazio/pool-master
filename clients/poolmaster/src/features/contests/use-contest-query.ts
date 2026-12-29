@@ -28,7 +28,7 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
  * (`answeredAt`), so a device whose clock is wrong still waits the right time. False when it wants
  * no more checks. A wait longer than a timer keeps ends early, and the next answer sets the rest.
  */
-function nextCheckIn(check: ContestStatusDto | undefined): number | false {
+export function nextCheckIn(check: Pick<ContestStatusDto, 'answeredAt' | 'checkAgainAt'> | undefined): number | false {
   if (!check?.checkAgainAt) return false;
   return Math.min(Date.parse(check.checkAgainAt) - Date.parse(check.answeredAt), LONGEST_TIMER_MS);
 }
@@ -84,6 +84,24 @@ function useContestStatusCheck(contestId: string) {
 export function useContestStatusOfBoard(contestId: string, board: { data: { contestStatus: ContestStatus } | undefined; dataUpdatedAt: number }) {
   const { data, dataUpdatedAt } = board;
   useContestReadAgain(contestId, dataUpdatedAt, (contest) => data !== undefined && contest.status !== data.contestStatus);
+}
+
+/**
+ * Reads the contest again when an entry being watched has just settled (its read asked for more
+ * checks and now asks for none): how the entry's own page, with no board under it, learns its
+ * contest is final. An entry settled when it was opened reads nothing more.
+ */
+export function useContestOnceSettled(contestId: string, standing: { checkAgainAt: string | null } | undefined) {
+  const queryClient = useQueryClient();
+  const isWatched = useRef(false);
+  const checkAgainAt = standing?.checkAgainAt;
+  useEffect(() => {
+    if (checkAgainAt === undefined) return;
+    if (checkAgainAt === null && isWatched.current) {
+      void queryClient.invalidateQueries({ queryKey: readsOf(getContestQueryKey, { path: { contestId } }) });
+    }
+    isWatched.current = checkAgainAt !== null;
+  }, [checkAgainAt, contestId, queryClient]);
 }
 
 /**

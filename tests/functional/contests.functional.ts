@@ -549,20 +549,18 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(entriesResponse.data).toBeDefined();
-    expect(entriesResponse.data.entries).toHaveLength(1);
+    // The team's own draft is listed to it, and it has not entered yet: one team in the league, none in.
+    expect(entriesResponse.data).toMatchObject({ entries: [{ id: enterResponse.data.entry.id }], enteredTeamCount: 0, leagueTeamCount: 1 });
 
-    // The contest read names the viewer's entry and counts it among every entry, drafts
-    // included, but not among submitted ones (#1197).
+    // The contest read names the viewer's entry (#1197), and counts no entry and no team (#4108).
     const contestWithEntry = await getContest({ client: commissioner.client, path: { contestId } });
     // At its one entry the team is at its limit, so no read offers another, as the create refuses one (#2633).
     expect(contestWithEntry.data.contest).toMatchObject({
       myEntryIds: [enterResponse.data.entry.id],
-      entryCount: 0,
-      enteredSquadCount: 0,
-      allEntryCount: 1,
       canEnter: false,
       entryRefusal: 'TEAM_ENTRIES_USED',
     });
+    expect(contestWithEntry.data.contest).not.toHaveProperty('entryCount');
     // The league-wide read lists it among the viewer's entries in current contests (#1197).
     const myEntriesWithEntry = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
     expect(myEntriesWithEntry.data.entries).toEqual([{
@@ -604,7 +602,7 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(afterLeaveEntries.data.entries).toHaveLength(0);
 
     const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId } });
-    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [], allEntryCount: 0 });
+    expect(contestAfterLeave.data.contest).toMatchObject({ myEntryIds: [] });
     const myEntriesAfterLeave = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
     expect(myEntriesAfterLeave.data.entries).toEqual([]);
 

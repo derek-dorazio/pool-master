@@ -11,7 +11,7 @@ import type {
   ContestEntryDeleteResult,
   ContestEntryRepository,
   ContestEntrySummaryRow,
-  ContestEntryTotals,
+  ListedContestEntryRow,
   ContestEntryWithSquad,
   EntryName,
   EntryNameWithSquad,
@@ -43,6 +43,13 @@ const ENTRY_OF_SQUAD = { id: true, squadId: true } as const satisfies Prisma.Con
 const ENTRY_NAME = { ...ENTRY_OF_SQUAD, entryNumber: true, name: true } as const satisfies Prisma.ContestEntrySelect;
 
 const ENTRY_ORDER = [{ entryNumber: 'asc' }, { createdAt: 'asc' }] satisfies Prisma.ContestEntryOrderByWithRelationInput[];
+
+/** An entry's row on its contest's entry list (`ContestEntrySummaryRow`). */
+const ENTRY_SUMMARY = { ...ENTRY_OF_SQUAD, name: true, squad: SQUAD_NAME } as const satisfies Prisma.ContestEntrySelect;
+
+function toEntrySummaryRow({ squad, ...row }: Prisma.ContestEntryGetPayload<{ select: typeof ENTRY_SUMMARY }>): ContestEntrySummaryRow {
+  return { ...row, squadName: squad.name };
+}
 
 /** Creation order, then id: the order a selection room lists entries in (#324). */
 const ROOM_ORDER = [{ createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.ContestEntryOrderByWithRelationInput[];
@@ -113,16 +120,34 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     });
   }
 
-  async findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ContestEntrySummaryRow[]> {
+  async findSummariesListedTo(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
     const rows = await this.prisma.contestEntry.findMany({
       where: {
         contestId,
         ...(viewerSquadId === null ? SUBMITTED_ENTRY_WHERE : { OR: [SUBMITTED_ENTRY_WHERE, { squadId: viewerSquadId }] }),
       },
-      select: { id: true, name: true, squadId: true, squad: { select: { name: true } } },
-      orderBy: [{ entryNumber: 'asc' }, { createdAt: 'asc' }],
+      // The submitted slots are counted inside the entries' statement, so no slot row is read. Naming
+      // the contest again keeps the count to its own slots: without it every contest's are grouped.
+      select: { ...ENTRY_SUMMARY, _count: { select: { slots: { where: { contestId, ...SUBMITTED_ENTRY_WHERE.slots.some } } } } },
+      orderBy: ENTRY_ORDER,
     });
-    return rows.map((row) => ({ id: row.id, name: row.name, squadId: row.squadId, squadName: row.squad.name }));
+    return rows.map(({ _count, ...row }) => ({ ...toEntrySummaryRow(row), hasEntered: _count.slots > 0 }));
+  }
+
+  async findSummariesOfAll(contestId: string): Promise<ContestEntrySummaryRow[]> {
+    const rows = await this.prisma.contestEntry.findMany({ where: { contestId }, select: ENTRY_SUMMARY, orderBy: ENTRY_ORDER });
+    return rows.map(toEntrySummaryRow);
+  }
+
+  async findSummariesOnGrid(contestId: string, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
+    const holdsABox = { squares: { some: {} } } satisfies Prisma.ContestEntryWhereInput;
+    const rows = await this.prisma.contestEntry.findMany({
+      where: { contestId, ...(viewerSquadId === null ? holdsABox : { OR: [holdsABox, { squadId: viewerSquadId }] }) },
+      // Counted inside the entries' statement over this contest's boxes, as `findSummariesListedTo` counts slots.
+      select: { ...ENTRY_SUMMARY, _count: { select: { squares: { where: { contestId } } } } },
+      orderBy: ENTRY_ORDER,
+    });
+    return rows.map(({ _count, ...row }) => ({ ...toEntrySummaryRow(row), hasEntered: _count.squares > 0 }));
   }
 
   async findEntrants(contestId: string): Promise<EntryOfSquad[]> {
@@ -218,22 +243,6 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       include: SQUAD_AND_SLOTS,
     });
     return rows.map(mapToEntryWithSquad);
-  }
-
-  async countForContest(contestId: string): Promise<ContestEntryTotals> {
-    const [allEntryCount, submittedBySquad] = await Promise.all([
-      this.prisma.contestEntry.count({ where: { contestId } }),
-      this.prisma.contestEntry.groupBy({
-        by: ['squadId'],
-        where: { contestId, ...SUBMITTED_ENTRY_WHERE },
-        _count: { _all: true },
-      }),
-    ]);
-    return {
-      submittedEntryCount: submittedBySquad.reduce((sum, row) => sum + row._count._all, 0),
-      enteredSquadCount: submittedBySquad.length,
-      allEntryCount,
-    };
   }
 
   async lockLeagueAndEnteredTeams(contestId: string): Promise<boolean> {

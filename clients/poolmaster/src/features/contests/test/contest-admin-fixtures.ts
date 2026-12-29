@@ -204,6 +204,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
   const canEnter = overrides.canEnter ?? false;
   return withCoverage({
     membersPick: true,
+    picksPlayers: false,
     startsAt: 'startsAt' in overrides ? overrides.startsAt ?? null : sportEvents.at(0)?.startDate ?? null,
     locksAt: 'locksAt' in overrides ? overrides.locksAt ?? null : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
     // As the API names what a contest is played on: its one event, or its Season across several.
@@ -219,12 +220,10 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     drawnAt: null,
-    entryCount: 0,
-    enteredSquadCount: 0,
-    allEntryCount: 0,
     isFull: false,
     canWithdraw: false,
     canManage: false,
+    entryReminder: null,
     isPickingOver: false,
     myEntryIds: [],
     endsAt: null,
@@ -305,6 +304,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     squad: { id: 'team-1', name: 'Team One' },
     name: 'Entry 1',
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', canEdit: false }],
+    shownSlotId: 'contest-slot-event-1',
     tiebreakerValue: null,
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',

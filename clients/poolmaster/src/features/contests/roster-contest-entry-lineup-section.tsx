@@ -9,25 +9,24 @@ import {
   type SelectionGroup,
 } from './contest-entry-selection';
 import { BudgetLineupBuilder, LockedBudgetLineup } from './contest-entry-budget';
-import { DrawLineup, type DrawState } from './contest-entry-draw';
+import { DrawPending } from './contest-entry-draw';
 import { getNextSelectedParticipantIds } from './contest-entry-lineup';
 
 /** One tap on a field row: `isSelected` is whether the entry held it before the tap. */
 export type PickChange = { participantId: string; isSelected: boolean };
 
 /**
- * The roster entry's lineup: the dealt field of a random draw, or each tier (or the one budget
+ * The roster entry's lineup: what a random draw will deal it, or each tier (or the one budget
  * group) to pick from, open for picks while the event has not started and read-only after.
  */
 export function RosterContestEntryLineupSection({
-  drawState,
+  drawRosterSize,
   expandedGroupId,
   groupToggleRefs,
   howToPlay = null,
   isBudget,
   isBusy,
   isEditable,
-  isMyEntry,
   isPreview = false,
   lineupSummary,
   noun,
@@ -35,12 +34,11 @@ export function RosterContestEntryLineupSection({
   onPick,
   pickError,
   pickedAtById,
-  picksHidden,
   selectionGroups,
   sport,
 }: {
-  /** A random draw's room, whose dealt field replaces the picking; null for every other format. */
-  drawState: DrawState | null;
+  /** How many a random draw will deal the entry, in place of picking; null for every other format. */
+  drawRosterSize: number | null;
   expandedGroupId: string | null;
   groupToggleRefs: RefObject<Record<string, HTMLButtonElement | null>>;
   /** How to pick, behind the title's (?), with its link to How to Play; none on a preview. */
@@ -48,7 +46,6 @@ export function RosterContestEntryLineupSection({
   isBudget: boolean;
   isBusy: boolean;
   isEditable: boolean;
-  isMyEntry: boolean;
   /** A setup's preview (#1612): nothing is saved, so the tiers count what is picked. */
   isPreview?: boolean;
   lineupSummary: NonNullable<SelectionStateResponse['lineupSummary']> | null;
@@ -61,13 +58,12 @@ export function RosterContestEntryLineupSection({
   pickError: string | null;
   /** When each picked participant was picked, so a full tier's swap drops the newest. */
   pickedAtById: ReadonlyMap<string, string>;
-  picksHidden: boolean;
   selectionGroups: SelectionGroup[];
   sport: Sport | null;
 }) {
   const many = noun.many;
-  const title = drawState
-    ? drawState.drawnAt ? displayString('page.contests.rosterDealt', { participants: many }) : many.charAt(0).toUpperCase() + many.slice(1)
+  const title = drawRosterSize !== null
+    ? many.charAt(0).toUpperCase() + many.slice(1)
     : isEditable ? displayString('page.contests.rosterBuild') : displayString('page.contests.rosterSaved');
 
   return (
@@ -80,18 +76,12 @@ export function RosterContestEntryLineupSection({
       title={title}
       titleTestId="contest-entry-builder-heading"
     >
-      {drawState ? (
-        <DrawLineup noun={noun} selectionState={drawState} />
+      {drawRosterSize !== null ? (
+        <DrawPending noun={noun} rosterSize={drawRosterSize} />
       ) : (
         <div className="space-y-5">
-          {picksHidden ? (
-            <Notice data-testid="contest-entry-picks-hidden">
-              {displayString('page.contests.rosterPicksHidden')}
-            </Notice>
-          ) : null}
           {isBudget ? selectionGroups.map((group) => (isEditable ? (
             <BudgetLineupBuilder
-              canSelect={isMyEntry}
               sport={sport}
               group={group}
               isBusy={isBusy}
@@ -117,8 +107,7 @@ export function RosterContestEntryLineupSection({
 
             return (
               <EditableSelectionGroup
-                canSelect={isMyEntry}
-                sport={sport}
+                  sport={sport}
                 group={group}
                 isBusy={isBusy}
                 isExpanded={isExpanded}

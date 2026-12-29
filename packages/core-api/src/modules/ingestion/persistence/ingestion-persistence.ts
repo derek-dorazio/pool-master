@@ -47,7 +47,8 @@ import { ParticipantOverrides, participantFactsToWrite, type FedParticipantFacts
 
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
-  bracketSeats: SeasonTeamPorts & Pick<BracketSeatRepository, 'hasSeasonTeams' | 'findSeasonTeamIdsOf'>;
+  bracketSeats: SeasonTeamPorts['bracketSeats'] & Pick<BracketSeatRepository, 'hasSeasonTeams' | 'findSeasonTeamIdsOf'>;
+  providerDefinitionMappings: SeasonTeamPorts['providerDefinitionMappings'];
   participants: Pick<SportLeagueParticipantRepository, 'refreshFedParticipants' | 'addFedParticipants' | 'findByIds'>;
   participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findFedMappings'>;
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
@@ -110,7 +111,7 @@ export class IngestionPersistence {
     if (season === null || season.participantType !== ParticipantType.TEAM) return emptySyncWriteDiagnostics();
     const sportLeague = { id: season.sportLeagueId, participantType: season.participantType };
     const { participantIdByKey, rows: participantRows } = await this.persistParticipants(teams, sportLeague, scope.providerCode);
-    const written = await writeSeasonTeams(this.ports.bracketSeats, {
+    const written = await writeSeasonTeams(this.ports, {
       sportLeagueId: sportLeague.id,
       sportLeagueSeasonId: scope.sportLeagueSeasonId,
       providerCode: scope.providerCode,
@@ -323,7 +324,7 @@ export class IngestionPersistence {
     // its games name (#2907): a field can list a team no game of it names (the edition's whole teams
     // list, a team on a bye). A league of individuals has no Season teams.
     if (sportLeague.participantType === ParticipantType.TEAM) {
-      const seasonTeams = await writeSeasonTeams(this.ports.bracketSeats, {
+      const seasonTeams = await writeSeasonTeams(this.ports, {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
         providerCode: detail.providerCode,

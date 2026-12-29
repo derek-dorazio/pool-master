@@ -669,10 +669,11 @@ describe('ContestLeaderboardPage', () => {
     renderLeaderboard();
 
     const row = await screen.findByTestId('contest-leaderboard-pick-entry-1-pick-1');
+    const opaque = 'bg-[var(--lineup-surface,var(--background))]';
     const hoverTint = 'group-hover/pick:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]';
     expect(row).toHaveClass('group/pick');
-    expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-position')).toHaveClass('bg-background', hoverTint);
-    expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-name')).toHaveClass('bg-background', hoverTint);
+    expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-position')).toHaveClass(opaque, hoverTint);
+    expect(screen.getByTestId('contest-leaderboard-pick-entry-1-pick-1-name')).toHaveClass(opaque, hoverTint);
   });
 
   it('puts a roster board in the shared section titled Standings, the same frame as every other format', async () => {
@@ -711,6 +712,17 @@ describe('ContestLeaderboardPage', () => {
 
     await screen.findByTestId('contest-leaderboard-position-entry-1');
     expect(screen.getByTestId('contest-leaderboard-column-headers')).toHaveTextContent('PosGolferTotThrR1R2');
+  });
+
+  it('heads the picks and the counting rule with players in a contest that picks players, though the sport\'s competitors are teams', async () => {
+    primeMocks({ leaderboard: { ...teamPicksBoard(), countingRule: { type: 'BEST_N', count: 4, pickCount: 6 } } });
+    const { data } = contestResponse('ACTIVE');
+    getContestMock.mockResolvedValue({ data: { contest: { ...data.contest, sport: 'BASKETBALL', picksPlayers: true } } });
+
+    renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-leaderboard-column-headers')).toHaveTextContent('PosPlayerTot');
+    expect(screen.getByText(/4 of 6 players/)).toBeInTheDocument();
   });
 
   it('keeps a minimum width for the name column, so a name never squeezes to nothing on a phone', async () => {

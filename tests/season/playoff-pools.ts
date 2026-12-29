@@ -44,9 +44,8 @@ import {
   submitGamePicks,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestEntryStatus, ContestStatus, ContestType, ScoringDefinition, SlotKind, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, LeaderboardKind, ScoringDefinition, SlotKind, type KnockoutRoundPointsSettings } from '@poolmaster/shared/domain';
 import {
-  BracketLeaderboardResponseSchema,
   GamePicksResponseSchema,
   SportEventBracketResponseSchema,
   SurvivorLeaderboardResponseSchema,
@@ -57,6 +56,7 @@ import {
 import { loadedOffsetOf, WEEK_MS, type PlayStep } from '@poolmaster/test-data-documents';
 import { PrismaClient } from '@prisma/client';
 import { expectDefined } from '../support/expect-defined';
+import { bracketLeaderboardSchema } from '../support/registered-schema';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { scoreOfText } from '../support/score-text';
 import { type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
@@ -114,8 +114,6 @@ interface PlayedResults {
   /** Each round's beaten team, by the field row of the team that beat it there. */
   beatenBy: Map<number, Map<string, string>>;
   rounds: number;
-  /** How many games the rounds hold: a bracket pool's are its covered rounds. */
-  gameCountIn: (roundNumbers: readonly number[]) => number;
   finalTotal: number | null;
 }
 
@@ -161,7 +159,7 @@ async function playedResultsOn(admin: Client, eventId: string): Promise<PlayedRe
   const rounds = Math.max(...matches.map((match) => match.roundNumber));
   const final = expectDefined(matches.find((match) => match.roundNumber === rounds), 'the final');
   const finalTotal = final.homeScore === null || final.awayScore === null ? null : final.homeScore + final.awayScore;
-  return { winners, beatenBy, rounds, finalTotal, gameCountIn: (roundNumbers) => matches.filter((match) => roundNumbers.includes(match.roundNumber)).length };
+  return { winners, beatenBy, rounds, finalTotal };
 }
 
 /** Who won each meeting of two teams in a played postseason, and each team's meetings in order, by the teams' test data ids. */
@@ -387,7 +385,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         return {
           expectBoard: async () => {
           // --- The bracket board ---------------------------------------------------------------------
-          const board = expectMatchesSchema(BracketLeaderboardResponseSchema, await must(getBracketLeaderboard({ client: northRival.client, path: { contestId: bracket.id } }), 'Read the bracket board'));
+          const board = expectMatchesSchema(bracketLeaderboardSchema, await must(getBracketLeaderboard({ client: northRival.client, path: { contestId: bracket.id } }), 'Read the bracket board'));
           const perfectPoints = coveredRounds.reduce((sum, roundNumber) => sum + [...(results().winners.get(roundNumber) ?? [])].reduce((roundSum, rowId) => roundSum + winScore(roundNumber, rowId), 0), 0);
           const rivalPoints = rivalBracket.games.reduce((sum, game) => {
             const pick = expectDefined(game.pick, `game ${game.matchNumber}'s pick`);
@@ -397,11 +395,10 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
             return sum + (winner === undefined ? 0 : winScore(game.roundNumber, winner));
           }, 0);
           expect(board.finalTotalPoints).toBe(results().finalTotal);
-          expect(board.entries.map((entry) => [entry.entryId, entry.points, entry.maxPossiblePoints])).toEqual([
-            [perfect.entryId, perfectPoints, perfectPoints],
-            [rival.entryId, rivalPoints, rivalPoints],
+          expect(board.entries.map((entry) => [entry.id, entry.totalText, entry.standing.kind === LeaderboardKind.BRACKET && entry.standing.maxPossiblePoints])).toEqual([
+            [perfect.entryId, String(perfectPoints), perfectPoints],
+            [rival.entryId, String(rivalPoints), rivalPoints],
           ]);
-          expect(board.entries[0].correctPickCount).toBe(results().gameCountIn(coveredRounds));
           expect(rivalPoints).toBeLessThan(perfectPoints);
           await expectSettled(bracket.id, northRival.client, [[perfect.entryId, perfectPoints], [rival.entryId, rivalPoints]]);
 

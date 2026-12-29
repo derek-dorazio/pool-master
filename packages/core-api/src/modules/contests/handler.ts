@@ -36,7 +36,8 @@ import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestEntryStandingService } from './entry-standing';
-import type { ContestService, ContestViewer } from './service';
+import type { ContestDetail, ContestService, ContestViewer } from './service';
+import type { EntryReminderOffer, EntryReminderSends } from '../notifications/entry-reminder-sends';
 import {
   type ContestManagementService,
 } from '../contest-management/service';
@@ -82,8 +83,13 @@ export function createGetContestEntryStandingHandler(entryStandings: ContestEntr
   };
 }
 
-/** The contest route handlers; each calls `ContestService` and holds no rule of its own. */
-export function createContestHandlers(contestService: ContestService) {
+/** A commissioner's offer of the contest's entry reminder (#4109); null for a viewer who does not manage it, for whom nothing is read. */
+function entryReminderOfferOf(entryReminderSends: Pick<EntryReminderSends, 'offerOf'>, detail: ContestDetail): Promise<EntryReminderOffer | null> {
+  return detail.canManage ? entryReminderSends.offerOf(detail.contest, detail.entriesOpen) : Promise.resolve(null);
+}
+
+/** The contest route handlers; each calls `ContestService`, and the contest page `EntryReminderSends` for its commissioner's offer, and holds no rule of its own. */
+export function createContestHandlers(contestService: ContestService, entryReminderSends: Pick<EntryReminderSends, 'offerOf'>) {
   return {
     listCurrentContests,
     listMyEntries,
@@ -137,10 +143,10 @@ export function createContestHandlers(contestService: ContestService) {
     }
     logger.info({
       contestId: request.params.contestId,
-      entryCount: detail.totals.allEntryCount,
       myEntryCount: detail.myEntryIds.length,
     }, 'contest get route completed');
-    return reply.send(toContestResponse(detail));
+    // A commissioner's offer of the entry reminder (#4109): a member's page asks nothing about it.
+    return reply.send(toContestResponse(detail, await entryReminderOfferOf(entryReminderSends, detail)));
   }
 
   async function getContestStatus(
@@ -173,7 +179,7 @@ export function createContestHandlers(contestService: ContestService) {
         userId,
         entryCount: result.entries.length,
       }, 'contest entries list route completed');
-      return toContestEntryListResponse(result.entries);
+      return toContestEntryListResponse(result);
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest entries list route missing contest');
@@ -491,6 +497,7 @@ export function createContestHandlers(contestService: ContestService) {
 export function createCreateContestHandler(
   contestService: ContestService,
   contestManagementService: ContestManagementService,
+  entryReminderSends: Pick<EntryReminderSends, 'offerOf'>,
 ) {
   return async function createContest(
     request: FastifyRequest<{ Params: { id: string }; Body: unknown }>,
@@ -524,7 +531,7 @@ export function createCreateContestHandler(
       }
       logger.info({ contestId, leagueId: request.params.id }, 'contest create route completed');
       reply.code(201);
-      return toContestResponse(created);
+      return toContestResponse(created, await entryReminderOfferOf(entryReminderSends, created));
     } catch (error) {
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;

@@ -3,7 +3,7 @@
  * slice and a settled slot's saved rows are both shaped here, by the same functions, so an entry
  * reads the same before and after its slot settles.
  */
-import type { LineupValue, LeaderboardKind, MatchStatus, PickOutcome, SportEventParticipantStatus, ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import type { LeaderboardKind, MatchStatus, PickOutcome, SportEventParticipantStatus, ParticipantStandingStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, PickedFieldRow } from '@poolmaster/shared/db';
 import type {
   ContestEntryBracketGameDto,
@@ -13,11 +13,12 @@ import type {
   PickEmBoardGameDto,
   SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
+import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
 import type { LeaderboardPickDto } from './contests.mapper';
 import type { PickEmBoardGameRow } from './pick-em-leaderboard.mapper';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
-import { raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
+import { currentRoundNumberOf, raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
 
 /** The entry's place and total in the contest, off its board or its saved standing, with its type's own facts. */
 export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 'tied' | 'displayPosition' | 'totalText' | 'standing'>;
@@ -25,8 +26,17 @@ export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 
 /** The entry in the slot shown. */
 export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;
 
-export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail): ContestEntryStandingDetailDto {
-  return { id: entry.id, name: entry.name, squad: { id: entry.squadId, name: entry.squadName }, ...row, contestSeasonSlotId, ...shown };
+export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, { answeredAt, checkAgainAt }: BoardCheckTimes): ContestEntryStandingDetailDto {
+  return {
+    id: entry.id,
+    name: entry.name,
+    squad: { id: entry.squadId, name: entry.squadName },
+    ...row,
+    contestSeasonSlotId,
+    ...shown,
+    answeredAt: answeredAt.toISOString(),
+    checkAgainAt: checkAgainAt?.toISOString() ?? null,
+  };
 }
 
 /** What an opened row shows of a picked participant beside its score: who it is, and its own result lines. */
@@ -37,6 +47,8 @@ export interface PickedParticipant {
   standingStatus: ParticipantStandingStatus | null;
   eventDisplayPosition: string | null;
   rounds: SportEventParticipantDto['rounds'];
+  /** The highest round it has a score in; null before the first. */
+  currentRoundNumber: number | null;
   race: SportEventParticipantDto['race'];
 }
 
@@ -49,6 +61,7 @@ export function pickedParticipantOfField(row: SportEventParticipantDto): PickedP
     standingStatus: row.standing?.status ?? null,
     eventDisplayPosition: row.standing?.displayPosition ?? null,
     rounds: row.rounds,
+    currentRoundNumber: row.standing?.currentRound ?? null,
     race: row.race,
   };
 }
@@ -62,6 +75,7 @@ export function pickedParticipantOfRow(row: PickedFieldRow): PickedParticipant {
     standingStatus: row.standing?.status ?? null,
     eventDisplayPosition: row.standing?.displayPosition ?? null,
     rounds: roundBlocksOf(row),
+    currentRoundNumber: currentRoundNumberOf(row),
     race: raceBlockOf(row),
   };
 }
@@ -92,6 +106,7 @@ export function toEntryStandingPick(
     golf: golf === null ? null : {
       unplayedRoundNumbers: golf.unplayedRoundNumbers,
       rounds: participant.rounds.flatMap(({ roundNumber, status, periodsCompleted, golf: round }) => (round === null ? [] : [{ roundNumber, status, periodsCompleted, scoreText: round.scoreText }])),
+      currentRoundNumber: participant.currentRoundNumber,
     },
     race: race === null ? null : {
       finishPosition: participant.race?.finishPosition ?? null,
@@ -121,7 +136,13 @@ export type PickEmPicks = PicksOf<typeof LeaderboardKind.PICK_EM>;
 export type SurvivorPicks = PicksOf<typeof LeaderboardKind.SURVIVOR>;
 
 /** What a lineup's opened row shows beside its picks. */
-export type LineupTotals = { lineupValue: LineupValue | null; spend: RosterPicks['spend'] };
+export type LineupTotals = Pick<RosterPicks, 'lineupValue' | 'spend' | 'roundNumbers'>;
+
+/** The rounds the picks have a score in, and those they are scored for without playing, in round order. */
+export function shownRoundNumbers(picks: readonly Pick<ContestEntryStandingPickDto, 'golf'>[]): number[] {
+  const roundNumbers = picks.flatMap(({ golf }) => (golf === null ? [] : [...golf.rounds.map((round) => round.roundNumber), ...golf.unplayedRoundNumbers]));
+  return [...new Set(roundNumbers)].sort((left, right) => left - right);
+}
 
 /** A pick'em game as its board shows it. */
 function toPickEmBoardGame(game: PickEmBoardGameRow): PickEmBoardGameDto {

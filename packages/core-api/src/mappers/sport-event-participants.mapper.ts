@@ -12,11 +12,14 @@ import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish
 import { scoredRoundsOf } from '../modules/scoring-families/stroke-play/scored-rounds';
 import { mapSportLeagueParticipantToDto } from './participants.mapper';
 
+/** The highest round a field row has a score in (#2047): read off its rounds, never stored; null before the first. */
+export function currentRoundNumberOf(row: Pick<ScoringFieldRow, 'fieldResults'>): number | null {
+  return latestParticipantRound(scoredRoundsOf(row), (round) => round)?.roundNumber ?? null;
+}
+
 export function mapSportEventParticipantToDto(view: SportEventParticipantView): SportEventParticipantDto {
   const { entry, valuation, standing } = view;
   const rounds = scoredRoundsOf(view);
-  // The highest round it has a score in (#2047): read off its rounds, never stored.
-  const current = latestParticipantRound(rounds, (round) => round);
   return {
     id: entry.id,
     sportEventId: entry.sportEventId,
@@ -45,7 +48,7 @@ export function mapSportEventParticipantToDto(view: SportEventParticipantView): 
           displayPosition: standing.displayPosition,
           status: standing.status,
           asOf: standing.asOf?.toISOString() ?? null,
-          currentRound: current?.roundNumber ?? null,
+          currentRound: currentRoundNumberOf(view),
           golf: standing.total !== null && standing.scoreToPar !== null
             ? {
                 eventScoreToPar: standing.scoreToPar,

@@ -78,30 +78,19 @@ function NotOpenCard({
   );
 }
 
-/**
- * The entries that submitted an event and the squads they belong to, as the single-contest read
- * counts them (#1197).
- */
-function enteredTeams(contest: ContestDetailDto) {
-  return { submittedEntryCount: contest.entryCount, teamCount: contest.enteredSquadCount };
-}
-
 function OpenCard({
   contest,
   event,
   leagueCode,
   squadsYetToEnter,
-  teamCount,
 }: {
   contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
   squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
-  teamCount: number;
 }) {
   const displayPreferences = useDisplayPreferences();
   const { locale } = displayPreferences;
-  const entered = enteredTeams(contest);
 
   return (
     <LifecyclePanel
@@ -110,12 +99,11 @@ function OpenCard({
         ? displayString('page.contests.statusOpenHelpAt', { eventStart: sportVocabulary(event.sport).eventStart, locksAt: formatDateTimeDisplay(contest.locksAt, displayPreferences) })
         : displayString('page.contests.statusOpenHelp', { eventStart: sportVocabulary(event.sport).eventStart })}
       stats={[
-          { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
-          { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(squadsYetToEnter.length, locale) },
-          { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.locksAt ? formatTimeUntil(contest.locksAt) : displayString('word.notScheduled') },
+        { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(squadsYetToEnter.length, locale) },
+        { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.locksAt ? formatTimeUntil(contest.locksAt) : displayString('word.notScheduled') },
       ]}
       status={contest.status}
-      title={displayString('page.contests.statusMembersEntered', { entered: formatNumber(entered.teamCount, locale), total: formatNumber(teamCount, locale) })}
+      title={displayString('page.contests.statusMembersCanEnter')}
     >
       {/* Who to chase (#3437): the API's names, a team that started an entry marked so. */}
       {squadsYetToEnter.length ? (
@@ -153,9 +141,9 @@ function DrawOpenCard({
   leagueCode: string;
 }) {
   const displayPreferences = useDisplayPreferences();
-  // Every entry, submitted or not: before a draw no entry is submitted, and the draw deals to all.
-  const entryCount = contest.allEntryCount;
   const drawState = useContestDrawState(contest.id);
+  // The entries the draw deals to, as its own read lists them: none is submitted before it runs.
+  const entryCount = drawState.data?.entries.length;
   const drawnAt = contest.drawnAt;
 
   const { participant } = sportVocabulary(event.sport);
@@ -183,7 +171,7 @@ function DrawOpenCard({
       actions={(
         <>
           {/* Whether the draw can run now is the API's (`drawOpen`, #2854): the page works out no rule of its own. */}
-          {drawState.data?.drawOpen ? (
+          {drawState.data?.drawOpen && entryCount !== undefined ? (
             <RunDrawAction
               contestId={contest.id}
               entryCount={entryCount}
@@ -196,9 +184,11 @@ function DrawOpenCard({
         </>
       )}
       help={displayString('page.contests.statusDrawHelp', { locksAt, participants: participant.many })}
-      stats={[{ label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilClose]}
+      stats={entryCount === undefined
+        ? undefined
+        : [{ label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilClose]}
       status={contest.status}
-      title={displayString('page.contests.statusWaitingForDraw', { count: entryCount })}
+      title={entryCount === undefined ? displayString('page.contests.statusMembersCanEnter') : displayString('page.contests.statusWaitingForDraw', { count: entryCount })}
     >
       {drawState.isError ? (
         <Notice data-testid="contest-draw-state-error" tone="danger">
@@ -218,9 +208,6 @@ function PlayedCard({
   isFinal: boolean;
   leagueCode: string;
 }) {
-  const { locale } = useDisplayPreferences();
-  const entered = enteredTeams(contest);
-
   return (
     <LifecyclePanel
       actions={(
@@ -228,10 +215,6 @@ function PlayedCard({
           {isFinal ? displayString('page.contests.statusSeeResults') : displayString('page.contests.statusFullLeaderboard')}
         </LinkButton>
       )}
-      stats={[
-          { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
-          { label: displayString('page.contests.statusEntered'), testId: 'contest-stat-teams', value: formatNumber(entered.teamCount, locale) },
-      ]}
       status={contest.status}
       title={isFinal ? displayString('page.contests.statusFinal') : displayString('page.contests.statusUnderWay')}
     />
@@ -240,7 +223,7 @@ function PlayedCard({
 
 /**
  * What a contest needs from its commissioner now, by status: before opening, the readiness checks,
- * Open to league and Preview contest entry; while open, how many squads have entered (or, for a random draw, Run draw
+ * Open to league and Preview contest entry; while open, which teams are yet to enter (or, for a random draw, Run draw
  * and then when it ran); once live or final, the way to
  * its leaderboard.
  */
@@ -251,7 +234,6 @@ export function ContestStatusCard({
   leagueCode,
   openBlockedBy,
   squadsYetToEnter,
-  teamCount,
   tiebreaker,
   tierCount,
 }: {
@@ -264,7 +246,6 @@ export function ContestStatusCard({
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
   /** The teams an open contest is still waiting on, the API's (#3437). */
   squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
-  teamCount: number;
   /** The contest's tiebreaker, the API's: a set-up contest's preview takes guesses in its range. */
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
   /** The event's tier count, which a tiered preview needs. */
@@ -291,7 +272,6 @@ export function ContestStatusCard({
             event={event}
             leagueCode={leagueCode}
             squadsYetToEnter={squadsYetToEnter}
-            teamCount={teamCount}
           />
         );
     case ContestStatus.ACTIVE:

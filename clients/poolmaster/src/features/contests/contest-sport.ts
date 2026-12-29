@@ -1,14 +1,20 @@
-import { type DisplayStringValues, sportWord } from '@poolmaster/contract/display-strings';
+import { type DisplayStringValues, displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
 
+/** "player": one of a team's own, whatever the sport calls its competitors. */
+export function playerNoun(): SportNoun {
+  return { one: displayString('word.player', { count: 1 }), many: displayString('word.player', { count: 2 }) };
+}
+
 /**
- * "team" in basketball, "golfer" in golf: what a roster contest's screens call one pick. It is the
- * sport's word, so a contest whose events are not listed keeps it.
+ * "team" in basketball, "golfer" in golf, "player" in a contest that picks players (#4105): what a
+ * roster contest's screens call one pick, from the entry to the leaderboard's heads. It is the
+ * sport's word unless the contest read says players, so a contest whose events are not listed keeps it.
  */
-export function contestRosterParticipantNoun(contest: Pick<ContestDetailDto, 'sport' | 'sportEvents'>): SportNoun {
-  return sportNoun(contest.sport, 'participant');
+export function contestRosterParticipantNoun(contest: Pick<ContestDetailDto, 'picksPlayers' | 'sport'>): SportNoun {
+  return contest.picksPlayers ? playerNoun() : sportNoun(contest.sport, 'participant');
 }
 
 /** "golfer" for a golf contest, "horse" for a horse race: the contest's sport's word for a participant. */

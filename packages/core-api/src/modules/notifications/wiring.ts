@@ -90,6 +90,8 @@ export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConf
   logger?: FastifyBaseLogger;
   /** The app's one tier service (#3004). */
   tiers: EntryReminderDeps['tiers'];
+  /** The contests owner's manual sends (#4109). */
+  sends: EntryReminderDeps['sends'];
 }): EntryReminders {
   return new EntryReminders({
     contests: ports.contests,

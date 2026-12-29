@@ -118,12 +118,11 @@ export function buildLeagueContestPath(leagueCode: string, contestId: string) {
   return `/league/${leagueCode}/contests/${contestId}`;
 }
 
-/** One entry's bracket opened from the leaderboard, on its own page (#4096). */
-export function buildLeagueContestBracketPath(leagueCode: string, contestId: string, entryId: string) {
-  return `${buildLeagueContestPath(leagueCode, contestId)}/leaderboard/${encodeURIComponent(entryId)}`;
-}
-
-/** One entry opened on its contest's page (`?entry=`, #1762), as emails and shared links name it. */
+/**
+ * One entry opened in its contest's leaderboard (`?entry=`, #1762): the leaderboard's own expanded
+ * row, and where a squares entry's address lands. Don't use for: a link to an entry. Use
+ * `buildLeagueContestEntryPath`.
+ */
 export function buildLeagueContestEntryLinkPath(leagueCode: string, contestId: string, entryId: string) {
   return `${buildLeagueContestPath(leagueCode, contestId)}?entry=${encodeURIComponent(entryId)}`;
 }
@@ -144,6 +143,7 @@ export function buildContestBreadcrumb(
   return { href: buildLeagueTeamPastContestsPath(leagueCode, { focusContestId: contest.id, year: contest.championshipYear }), label: displayString('page.leagues.menuMyTeam') };
 }
 
+/** An entry's one page (#4105): every link to an entry names it, whatever the contest's type or stage. */
 export function buildLeagueContestEntryPath(leagueCode: string, contestId: string, entryId: string) {
   return `/league/${leagueCode}/contests/${contestId}/entries/${entryId}`;
 }

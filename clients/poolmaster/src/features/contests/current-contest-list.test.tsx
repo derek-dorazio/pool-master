@@ -128,7 +128,7 @@ describe('CurrentContestList', () => {
   });
 
   it('still offers Make your picks on an open contest that is full, since a list row does not say a contest is full', () => {
-    const fullContest = buildContest({ id: 'full', name: 'Masters Budget', status: ContestStatus.OPEN, entriesPerContest: 3, allEntryCount: 3, isFull: true, ...onEvent });
+    const fullContest = buildContest({ id: 'full', name: 'Masters Budget', status: ContestStatus.OPEN, entriesPerContest: 3, isFull: true, ...onEvent });
     drawList({ contests: [fullContest] });
 
     expect(row('full').getByRole('button', { name: 'Make your picks' })).toBeInTheDocument();

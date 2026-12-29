@@ -20,6 +20,7 @@ import {
 } from '../leagues/permissions';
 import type { ContestEntryStandingService } from './entry-standing';
 import type { ContestService } from './service';
+import type { EntryReminderSends } from '../notifications/entry-reminder-sends';
 import {
   createContestHandlers,
   createCreateContestHandler,
@@ -33,6 +34,8 @@ import { typedRoutes } from '../../core/typed-routes';
 
 export interface ContestsModuleOptions extends PlanModuleOptions, LeagueScopedModuleOptions {
   contestService: ContestService;
+  /** Whether a commissioner may send the contest's entry reminder now (#4109). */
+  entryReminderSends: Pick<EntryReminderSends, 'offerOf'>;
   contestManagementService: ContestManagementService;
   /** The league a route's path names, for the inactive-league refusal. */
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -45,8 +48,8 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
   const { leagueMemberships: membershipRepo, contestService, contestManagementService } = opts;
   // Every write here is refused in an inactive league (#2692).
   const writableLeague = requireWritableLeague(opts.leagues, leagueFromPath);
-  const handlers = createContestHandlers(contestService);
-  const createContest = createCreateContestHandler(contestService, contestManagementService);
+  const handlers = createContestHandlers(contestService, opts.entryReminderSends);
+  const createContest = createCreateContestHandler(contestService, contestManagementService, opts.entryReminderSends);
   const getLeaguePlanUsage = createGetLeaguePlanUsageHandler(contestService, contestManagementService, opts.planEntitlements);
 
   // --- League-scoped contest routes (under /api/v1/leagues/:id/contests) ---
@@ -141,6 +144,8 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
  */
 export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
   contestService: ContestService;
+  /** Whether a commissioner may send the contest's entry reminder now (#4109). */
+  entryReminderSends: Pick<EntryReminderSends, 'offerOf'>;
   /** One entry's row opened on a leaderboard. */
   entryStandings: ContestEntryStandingService;
   /** The contest a route's path names: its league is the route's access scope. */
@@ -154,7 +159,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
   const routes = typedRoutes(fastify);
 
   const { leagueMemberships: membershipRepo, contestService, contests: contestRepo } = opts;
-  const handlers = createContestHandlers(contestService);
+  const handlers = createContestHandlers(contestService, opts.entryReminderSends);
   // The league that owns the contest in the path (Sage Pass 3, #193): its members read, its
   // commissioner changes contest state; every route declares which (#3161). It comes from the
   // contest's own row, all a leaderboard poll answered from its kept board reads of it (#2089).
@@ -168,7 +173,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Get a contest by ID',
       description:
-        'Returns detailed contest information by contest ID for league, entry, and history surfaces that already know the contest identifier, with its entries counted and the ids of the requester\'s own entries in it (#1197). Don\'t use for: checking on a timer whether it changed (`getContestStatus`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Returns detailed contest information by contest ID for league, entry, and history surfaces that already know the contest identifier, with the ids of the requester\'s own entries in it (#1197), and for a commissioner whether they may send its entry reminder now (`entryReminder`, #4109). Don\'t use for: checking on a timer whether it changed (`getContestStatus`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getContest',
       response: {
         200: schemaRef('ContestResponse'),
@@ -205,7 +210,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       summary: 'List who has entered a contest',
       // What follows the lines `listResponse` writes: order, which entries, access.
       description:
-        'The requester\'s own team\'s entries first, then entry-number order. Another team\'s entry is listed once it has been submitted for one of the contest\'s slots; drafts are listed only to their own team. It reads no pick. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'The requester\'s own team\'s entries first, then entry-number order. Another team\'s entry is listed once it has been submitted for one of the contest\'s slots; drafts are listed only to their own team. In a contest whose members make no picks (a random draw), joining is entering, so every entry is listed. It reads no pick. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'listContestEntries',
       response: {
         200: listResponseRef(ContestEntryListResponseSchema),
@@ -292,7 +297,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Get a bracket contest leaderboard',
       description:
-        'Returns a bracket contest\'s leaderboard (#721): each entry that submitted its bracket, with its points so far (a correct pick earns its round\'s value plus any upset bonus, under the contest\'s knockout round points), the most it can still reach (its points plus the round value of every pick whose team is still in), and its place. Entries level on points are ordered, once the final is played, by how close their tiebreaker was to the final\'s total points; entries still level share a place. Available once the event has started and picks are revealed. Once the contest is COMPLETED, points and places come from the standings frozen at settlement, so a later result correction does not change a settled place. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Returns a bracket contest\'s leaderboard (#721): each entry that submitted its bracket, with its points so far (a correct pick earns its round\'s value plus any upset bonus, under the contest\'s knockout round points), the most it can still reach (its points plus the round value of every pick whose team is still in), its pick to win the final, and its place. A row is a `ContestEntryStandingSummaryDto`, with no other pick: `getContestEntryStanding` opens one entry\'s bracket. `checkAgainAt` says when to read the board again, 30 seconds on while the contest is live. Entries level on points are ordered, once the final is played, by how close their tiebreaker was to the final\'s total points; entries still level share a place. Available once the event has started and picks are revealed. Once the contest is COMPLETED, points and places come from the standings frozen at settlement, so a later result correction does not change a settled place. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'getBracketLeaderboard',
       querystring: schemaRef('PredictionLeaderboardQuery'),
       response: {

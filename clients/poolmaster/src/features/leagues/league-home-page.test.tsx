@@ -98,6 +98,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     contestFormat: 'ROSTER',
     contestType: 'TIERED',
     membersPick: true,
+    picksPlayers: false,
     leagueId: 'league-1',
     sportEvents,
     sport: 'GOLF',

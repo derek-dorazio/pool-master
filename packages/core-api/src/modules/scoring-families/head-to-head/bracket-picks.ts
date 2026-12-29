@@ -57,7 +57,7 @@ import {
   itemAt,
   soleItem,
 } from '@poolmaster/shared/domain';
-import type { EventBracketSeats } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../events/event-bracket-seats-reader';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';

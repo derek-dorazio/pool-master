@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PickOutcome, SportEventStatus, formatPickEmRulesName } from '@poolmaster/contract';
 import type { ContestDetailDto, PickEmLeaderboardResponse } from '@/lib/api';
@@ -9,6 +8,7 @@ import { EventScheduleChip } from './event-schedule-chip';
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, YourBestNote } from './leaderboard-kit';
 import { pickEmBoardGames, pickEmShownWeeks, pickEmWeekCell, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames, type PickEmBoardPick } from './pick-em-board';
+import { PickCell } from './pick-em-pick-cell';
 import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
 import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
 import { useMyEntriesFilter } from './use-my-entries-filter';
@@ -49,28 +49,6 @@ function WeekCell({ entry, week }: { entry: PickEmRow; week: PickEmWeek }) {
       </DetailsPeek>
       {view.medal ? <span aria-label={displayString('page.contests.lbTopThree')} data-testid={`${testId}-medal`} role="img">{view.medal}</span> : null}
     </span>
-  );
-}
-
-const OUTCOME_TONES: Partial<Record<PickOutcome, 'done' | 'danger'>> = { [PickOutcome.CORRECT]: 'done', [PickOutcome.BUSTED]: 'danger' };
-
-/** An entry's pick on a game: the team, then a green ✓ once it came true or a red ✗ once it missed. */
-function PickCell({ label, pick, testId }: { label: string; pick: Pick<PickEmBoardPick, 'outcome'>; testId: string }) {
-  return (
-    <Text
-      as="span"
-      className="inline-flex items-center gap-1 whitespace-nowrap"
-      data-outcome={pick.outcome}
-      data-testid={testId}
-      size="inherit"
-      tone={OUTCOME_TONES[pick.outcome] ?? 'inherit'}
-      weight="medium"
-    >
-      <span className="max-w-20 truncate sm:max-w-none">{label}</span>
-      {pick.outcome === PickOutcome.CORRECT ? <Check aria-label={displayString('page.contests.lbRight')} size={14} strokeWidth={3} /> : null}
-      {pick.outcome === PickOutcome.BUSTED ? <X aria-label={displayString('page.contests.lbMissed')} size={14} strokeWidth={3} /> : null}
-      {pick.outcome === PickOutcome.PUSH ? <Text tone="muted" variant="caption">{displayString('page.contests.lbPush')}</Text> : null}
-    </Text>
   );
 }
 
@@ -177,7 +155,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDetailDto }) {
         hasMine={ownEntryIds.length > 0}
         summaryColumns={[totalColumn<PickEmRow>(TEST_ID, { format: formatPoints, header: displayString('page.contests.lbSeason'), id: 'total', value: (row) => row.totalPoints })]}
         testIdPrefix={TEST_ID}
-        trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.totalPoints} testId="pick-em-leaderboard-my-best" />}
+        trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} testId="pick-em-leaderboard-my-best" total={(entry) => formatPoints(entry.totalPoints)} />}
         weekCell={(entry, week) => <WeekCell entry={entry} week={week} />}
         weekHeading={weekHeading}
         weekId={(week) => week.contestSeasonSlotId}

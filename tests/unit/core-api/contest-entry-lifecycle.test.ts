@@ -556,7 +556,7 @@ describe('ContestService entries — reads', () => {
     expect(asRival.entries.map((entry) => entry.id)).toEqual([theirDraft.id]);
   });
 
-  it('lists the reader\'s own entries first, each as its id, its name and its team and nothing it holds', async () => {
+  it('lists the reader\'s own entries first, each as its id, its name, its team and whether it has entered, and nothing it holds', async () => {
     const { world, owner, rival, contest, service } = setup();
     const event = withUpcomingEvent(world, contest);
     const theirs = await service.createEntry(contest.id, rival.id);
@@ -568,8 +568,8 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
 
     expect(result.entries).toEqual([
-      { id: mine.id, name: mine.name, squad: mine.squad },
-      { id: theirs.id, name: theirs.name, squad: theirs.squad },
+      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false },
+      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true },
     ]);
   });
 
@@ -586,7 +586,7 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
     const detail = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squad: theirs.squad }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true }]);
     expect(detail.entry.participants.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
@@ -599,7 +599,7 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, commissioner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squad: theirs.squad }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true }]);
   });
 
   it('hides another squad\'s picks in entry detail while open and shows the owner their own', async () => {
@@ -697,26 +697,55 @@ describe('ContestService.getContestDetail — whether the viewer can start an en
   });
 });
 
-describe('ContestService entries — the viewer\'s own entries and the counts a contest read shows (#1197)', () => {
+describe('ContestService entries — the viewer\'s own entries, and who has entered (#1197, #4108)', () => {
   function submit(world: InMemoryContestWorld, entryId: string) {
     const entry = world.entries.get(entryId);
     if (!entry) throw new Error(`unknown entry ${entryId}`);
     world.entries.set(entryId, { ...entry, slots: [{ contestSeasonSlotId: 'contest-slot-1', status: ContestEntryStatus.SUBMITTED }] });
   }
 
-  it('counts a contest\'s submitted entries, the squads that submitted one and every entry with drafts, and names the viewer\'s own entries', async () => {
-    const { world, owner, rival, commissioner, contest, service } = setup();
+  it('names the viewer\'s own squad\'s entries, drafts included, and none for a viewer with no squad in the league', async () => {
+    const { owner, rival, commissioner, contest, service } = setup();
     const mine = await service.createEntry(contest.id, owner.id);
-    const theirs = await service.createEntry(contest.id, rival.id);
-    submit(world, theirs.id);
+    await service.createEntry(contest.id, rival.id);
 
     const forOwner = expectDefined(await service.getContestDetail(contest.id, { userId: owner.id, isRootAdmin: false }), 'contest');
     const forCommissioner = expectDefined(await service.getContestDetail(contest.id, { userId: commissioner.id, isRootAdmin: false }), 'contest');
 
-    expect(forOwner.totals).toEqual({ submittedEntryCount: 1, enteredSquadCount: 1, allEntryCount: 2 });
     expect(forOwner.myEntryIds).toEqual([mine.id]);
     // The commissioner has no squad in the league, so no entry is theirs.
     expect(forCommissioner.myEntryIds).toEqual([]);
+  });
+
+  it('counts beside the entry list each team with a submitted entry once and no team with only a draft, against the league\'s active teams', async () => {
+    const { world, owner, rival, contest, service } = setup();
+    const theirs = await service.createEntry(contest.id, rival.id);
+    submit(world, theirs.id);
+    const twin = { ...expectDefined(world.entries.get(theirs.id)), id: 'their-second', entryNumber: 2, name: 'Their second' };
+    world.entries.set(twin.id, twin);
+    const mine = await service.createEntry(contest.id, owner.id);
+
+    const list = await service.listEntries(contest.id, owner.id);
+
+    // The owner's own draft is listed to them, and their team has still not entered.
+    expect(list.entries.map((entry) => entry.id)).toEqual([mine.id, theirs.id, twin.id]);
+    expect(list).toMatchObject({ enteredTeamCount: 1, leagueTeamCount: [...world.squads.values()].filter((squad) => squad.leagueId === contest.leagueId).length });
+
+    submit(world, mine.id);
+    await expect(service.listEntries(contest.id, owner.id)).resolves.toMatchObject({ enteredTeamCount: 2 });
+  });
+
+  it('lists every joined team of a random draw to everyone before it runs and counts each as entered, since its members make no picks', async () => {
+    const { world, owner, rival, contest, service } = setup();
+    const theirs = await service.createEntry(contest.id, rival.id);
+
+    // In a contest whose members pick, the rival's unsubmitted entry is a draft: theirs alone to see.
+    await expect(service.listEntries(contest.id, owner.id)).resolves.toMatchObject({ entries: [], enteredTeamCount: 0 });
+
+    world.contests.set(contest.id, { ...contest, contestType: ContestType.RANDOM_DRAW });
+    const list = await service.listEntries(contest.id, owner.id);
+    expect(list.entries.map((entry) => entry.id)).toEqual([theirs.id]);
+    expect(list.enteredTeamCount).toBe(1);
   });
 
   it('names none of the entries as the viewer\'s once their squad membership has ended', async () => {
@@ -726,10 +755,9 @@ describe('ContestService entries — the viewer\'s own entries and the counts a 
       if (membership.squadId === squad.id) world.squadMemberships.set(id, { ...membership, status: SquadMembershipStatus.INACTIVE });
     }
 
-    const summary = expectDefined(await service.getContestDetail(contest.id, { userId: owner.id, isRootAdmin: false }), 'contest');
+    const detail = expectDefined(await service.getContestDetail(contest.id, { userId: owner.id, isRootAdmin: false }), 'contest');
 
-    expect(summary.myEntryIds).toEqual([]);
-    expect(summary.totals.allEntryCount).toBe(1);
+    expect(detail.myEntryIds).toEqual([]);
   });
 
   it('lists the viewer\'s squad\'s entries across the league\'s open and live contests only, with pick counts and without picks', async () => {

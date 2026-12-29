@@ -16,7 +16,7 @@ import { passSlotKickoffs } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { expectEntryStanding } from '../../support/expect-entry-standing';
+import { expectEntryStanding } from '../../support/registered-schema';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -129,6 +129,9 @@ async function awayWonAfterAll(sportEventId: string, game: GameRow) {
 /** The weeks less their event's own status: a hand-made correction moves it on, and it is nothing settlement saved. */
 const withoutStatus = <Week extends { status: string }>(weeks: readonly Week[]) => weeks.map(({ status: _status, ...week }) => week);
 
+/** An opened row less when it was answered (#4105), which is the read's own time and nothing settlement saved. */
+const withoutAnsweredAt = <Row extends { answeredAt: string }>({ answeredAt: _answeredAt, ...row }: Row) => row;
+
 /** Reads what settlement decided of the board, corrects `game` against what was settled, and reads it again on a task that kept nothing: the same answer, neither read naming a score. */
 async function expectCorrectionMovesNothing<Board>(read: () => Promise<Board>, sportEventId: string, game: GameRow): Promise<Board> {
   const settled = await recordStatements(read);
@@ -207,12 +210,16 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
     await settle(seasonSlotIds);
     expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
 
-    const board = await expectCorrectionMovesNothing(async () => (await freshService().getBracketLeaderboard(contest.id, viewerId)).board, event.id, played);
+    // The board also names its event with its status as it stands, which the correction moves.
+    const board = await expectCorrectionMovesNothing(async () => {
+      const { entries, eventCancelled, finalTotalPoints, standsLevel } = (await freshService().getBracketLeaderboard(contest.id, viewerId)).board;
+      return { entries, eventCancelled, finalTotalPoints, standsLevel };
+    }, event.id, played);
 
-    expect([board.gameCount, board.entries.map((entry) => [entry.entryName, entry.position, entry.correctPickCount, entry.champion?.outcome])]).toEqual([3, [
-      ['Entry 1', 1, 3, 'CORRECT'],
-      ['Entry 2', 2, 2, 'BUSTED'],
-    ]]);
+    expect(board.entries.map((entry) => [entry.name, entry.position, entry.standing.kind === 'BRACKET' && entry.standing.champion?.outcome])).toEqual([
+      ['Entry 1', 1, 'CORRECT'],
+      ['Entry 2', 2, 'BUSTED'],
+    ]);
   });
 });
 
@@ -292,7 +299,7 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
 
     // Which team won is the game's own fact, not one the settle saved: what the entry got for it is.
     const row = await expectCorrectionMovesNothing(async () => {
-      const { picks, ...opened } = await openedRow(2, 2);
+      const { picks, ...opened } = withoutAnsweredAt(await openedRow(2, 2));
       if (picks.kind !== 'PICK_EM') throw new Error("expected a pick'em week");
       return { ...opened, tiebreakerValue: picks.tiebreakerValue, picks: picks.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick.outcome, pick.points]) };
     }, event.id, expectDefined(week2.games.at(-1)));
@@ -339,7 +346,7 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
     await playGames(event.id, [first.id, second.id, final.id]);
     await settle(seasonSlotIds);
 
-    const row = await expectCorrectionMovesNothing(() => openedRow(2, 1), event.id, final);
+    const row = await expectCorrectionMovesNothing(async () => withoutAnsweredAt(await openedRow(2, 1)), event.id, final);
 
     expect([row.displayPosition, row.standing]).toMatchObject(['2', { kind: 'BRACKET', maxPossiblePoints: Number(row.totalText), champion: { outcome: 'BUSTED' } }]);
     if (row.picks.kind !== 'BRACKET') throw new Error('expected a bracket');

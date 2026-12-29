@@ -1,12 +1,11 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ContestStatus, ContestType, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, MatchSideOutcome, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ScoredContestEntryPickRow,
   toContestEntryDetailResponse,
   toContestEntryDetail,
-  toContestEntrySummary,
   toContestEntryListResponse,
   toContestEntryResponse,
   toContestLeaderboardResponse,
@@ -15,12 +14,13 @@ import {
   toContestResponse,
   toMyContestEntryListResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { ContestWithSport, SportEvent } from '@poolmaster/shared/domain';
 import type { ParticipantScore } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-calculator';
 import { buildContest, buildCoveredSlot, buildSportEvent, buildSportEventParticipantView } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import type { ContestDetail, CurrentContest } from '../../../packages/core-api/src/modules/contests/service';
+import type { EntryReminderOffer } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
 import { golfRound } from '../../support/golf-rounds';
 import { scoreOfText } from '../../support/score-text';
 
@@ -43,7 +43,6 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     eventName: null,
     pickWindows: new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, { closesAt: null, isOpen: true, isRevealed: false, hasClosed: false }])),
     isPickingOver: false,
-    totals: { submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 },
     myEntryIds: [],
     entriesPerContest: null,
     isFull: false,
@@ -53,6 +52,11 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     canManage: false,
     ...overrides,
   };
+}
+
+/** The one-contest answer, with no entry reminder offer (a member's) unless one is given. */
+function answerOf(contestDetail: ContestDetail, entryReminder: EntryReminderOffer | null = null) {
+  return toContestResponse(contestDetail, entryReminder);
 }
 
 describe('toContestListResponse', () => {
@@ -88,11 +92,11 @@ describe('toContestResponse', () => {
     const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };
     const [row] = toContestListResponse([listed(contest, { ...times, entriesOpen: true })]).contests;
 
-    expect(toContestResponse(detail(contest, { times, entriesOpen: true })).contest).toMatchObject({ ...row });
+    expect(answerOf(detail(contest, { times, entriesOpen: true })).contest).toMatchObject({ ...row });
   });
 
   it('gives a one-contest read its events, each with its id, name, start and status, so a page reads them from it', () => {
-    expect(toContestResponse(detail(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }))).contest.sportEvents).toEqual([expect.objectContaining({
+    expect(answerOf(detail(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }))).contest.sportEvents).toEqual([expect.objectContaining({
       sportEventId: 'event-1', name: 'The Masters', startDate: '2026-04-09T12:40:00.000Z', status: SportEventStatus.SCHEDULED,
     })]);
   });
@@ -100,12 +104,12 @@ describe('toContestResponse', () => {
   it('carries each event\'s scheduled end, and null for an event with none, so a contest\'s schedule needs no event read (#1198)', () => {
     const eventsById = new Map<string, SportEvent>([['event-1', { ...MASTERS, endDate: new Date('2026-04-12T23:00:00.000Z') }], ['event-2', PGA]]);
 
-    expect(toContestResponse(detail(buildContest({ id: 'majors', sportEventIds: ['event-1', 'event-2'] }), { eventsById })).contest.sportEvents.map((event) => event.endDate))
+    expect(answerOf(detail(buildContest({ id: 'majors', sportEventIds: ['event-1', 'event-2'] }), { eventsById })).contest.sportEvents.map((event) => event.endDate))
       .toEqual(['2026-04-12T23:00:00.000Z', null]);
   });
 
   it('names on each event the Season slot whose set its picks come from, and null for an event that picks from none (#2044)', () => {
-    const answered = toContestResponse(detail(buildContest({ id: 'majors', sportEventIds: ['event-1', 'event-2'] }), {
+    const answered = answerOf(detail(buildContest({ id: 'majors', sportEventIds: ['event-1', 'event-2'] }), {
       eventsById: new Map([['event-1', MASTERS], ['event-2', PGA]]),
       tierSetSeasonSlots: new Map([['event-1', 'season-slot-1']]),
     }));
@@ -115,15 +119,15 @@ describe('toContestResponse', () => {
 
   it('carries each event\'s sport league participant type and scoring family on the contest\'s event, so a page reads the event\'s definition', () => {
     const worldSeries = { ...MASTERS, name: 'World Series', participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD };
-    const [golfEvent] = toContestResponse(detail(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }))).contest.sportEvents;
-    const [bracketEvent] = toContestResponse(detail(buildContest({ id: 'contest-2', sportEventIds: ['event-1'] }), { eventsById: new Map([['event-1', worldSeries]]) })).contest.sportEvents;
+    const [golfEvent] = answerOf(detail(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }))).contest.sportEvents;
+    const [bracketEvent] = answerOf(detail(buildContest({ id: 'contest-2', sportEventIds: ['event-1'] }), { eventsById: new Map([['event-1', worldSeries]]) })).contest.sportEvents;
 
     expect([golfEvent.participantType, golfEvent.scoringFamily]).toEqual([ParticipantType.INDIVIDUAL, ScoringFamily.STROKE_PLAY]);
     expect([bracketEvent.participantType, bracketEvent.scoringFamily]).toEqual([ParticipantType.TEAM, ScoringFamily.HEAD_TO_HEAD]);
   });
 
   it('leaves an event that was not found out of the contest\'s events rather than inventing one', () => {
-    expect(toContestResponse(detail(buildContest({ id: 'lost-event', sportEventIds: ['event-gone'] }))).contest.sportEvents).toEqual([]);
+    expect(answerOf(detail(buildContest({ id: 'lost-event', sportEventIds: ['event-gone'] }))).contest.sportEvents).toEqual([]);
   });
 
   it('lists a contest\'s covered slots in play order, each with its event, kind, status, competition code, entry slot (the contest\'s one, for a contest picked once) and pick window, and dates as ISO strings (#2014, 18.A0)', () => {
@@ -134,7 +138,7 @@ describe('toContestResponse', () => {
       ['contest-slot-slot-15', { closesAt: null, isOpen: false, isRevealed: true, hasClosed: true }],
     ]);
 
-    const answered = toContestResponse(detail(buildContest({ id: 'pickem', sportEventIds: ['event-1'], coveredSlots: [week14, week15] }), { pickWindows }));
+    const answered = answerOf(detail(buildContest({ id: 'pickem', sportEventIds: ['event-1'], coveredSlots: [week14, week15] }), { pickWindows }));
 
     expect(answered.contest.coveredSlots).toEqual([
       { seasonSlotId: 'slot-14', contestSeasonSlotId: 'contest-slot-slot-14', slotDefinitionId: 'def-14', key: 'WEEK_14', name: null, slotKind: SlotKind.WEEK, weekNumber: 14, status: SeasonSlotStatus.SCHEDULED, startsAt: '2026-12-06T18:00:00.000Z', endsAt: null, sportEventId: 'event-1', entrySlotId: 'contest-slot-slot-14', competitionCode: 'REGULAR', closesAt: '2026-12-06T17:55:00.000Z', isOpen: true, isRevealed: false },
@@ -145,21 +149,37 @@ describe('toContestResponse', () => {
   it('sends the contest\'s lock as when entries close and its first game\'s start apart from it, and neither while the service has none (#3079)', () => {
     const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };
 
-    expect(toContestResponse(detail(buildContest({ id: 'contest-1' }), { times })).contest).toMatchObject({ locksAt: '2026-04-09T12:35:00.000Z', startsAt: '2026-04-09T12:40:00.000Z' });
-    expect(toContestResponse(detail(buildContest({ id: 'contest-1' }))).contest).toMatchObject({ locksAt: null, startsAt: null });
+    expect(answerOf(detail(buildContest({ id: 'contest-1' }), { times })).contest).toMatchObject({ locksAt: '2026-04-09T12:35:00.000Z', startsAt: '2026-04-09T12:40:00.000Z' });
+    expect(answerOf(detail(buildContest({ id: 'contest-1' }))).contest).toMatchObject({ locksAt: null, startsAt: null });
   });
 
-  it('gives a one-contest read its entry cap and its three entry counts, and a contest with no cap none', () => {
-    const totals = { submittedEntryCount: 4, enteredSquadCount: 3, allEntryCount: 10 };
+  it('gives a one-contest read its entry cap, a contest with no cap none, and no count of its entries (#4108)', () => {
+    const capped = answerOf(detail(buildContest({ id: 'contest-1' }), { entriesPerContest: 200 })).contest;
 
-    expect(toContestResponse(detail(buildContest({ id: 'contest-1' }), { entriesPerContest: 200, totals })).contest)
-      .toMatchObject({ entriesPerContest: 200, entryCount: 4, enteredSquadCount: 3, allEntryCount: 10 });
-    expect(toContestResponse(detail(buildContest({ id: 'contest-1' }))).contest.entriesPerContest).toBeNull();
+    expect(capped.entriesPerContest).toBe(200);
+    expect(Object.keys(capped).filter((key) => /count/i.test(key))).toEqual([]);
+    expect(answerOf(detail(buildContest({ id: 'contest-1' }))).contest.entriesPerContest).toBeNull();
+  });
+
+  it('says whether the contest picks players: a Clutch Card does, a tiered contest picks the event\'s own competitors (#4105)', () => {
+    const picksPlayersOf = (contestType: ContestType) => answerOf(detail(buildContest({ id: 'contest-1', contestType, sportEventIds: ['event-1'] }))).contest.picksPlayers;
+
+    expect([picksPlayersOf(ContestType.CLUTCH_CARD), picksPlayersOf(ContestType.TIERED)]).toEqual([true, false]);
+  });
+
+  it('hands on a commissioner\'s entry reminder offer with its time as an ISO string, and null for a viewer given none (#4109)', () => {
+    const availableAgainAt = new Date('2026-04-08T12:00:00.000Z');
+    const contest = buildContest({ id: 'contest-1' });
+
+    expect(answerOf(detail(contest), { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt }).contest.entryReminder)
+      .toEqual({ block: 'SENT_RECENTLY', availableAgainAt: '2026-04-08T12:00:00.000Z' });
+    expect(answerOf(detail(contest), { block: null, availableAgainAt: null }).contest.entryReminder).toEqual({ block: null, availableAgainAt: null });
+    expect(answerOf(detail(contest)).contest.entryReminder).toBeNull();
   });
 
   it('says the viewer can enter exactly when the service gives no refusal, and hands on the reason and whether the contest is full as given (#2633, #3980)', () => {
     const answer = (overrides: Partial<ContestDetail>) => {
-      const { canEnter, entryRefusal, isFull } = toContestResponse(detail(buildContest({ id: 'contest-1' }), overrides)).contest;
+      const { canEnter, entryRefusal, isFull } = answerOf(detail(buildContest({ id: 'contest-1' }), overrides)).contest;
       return { canEnter, entryRefusal, isFull };
     };
 
@@ -448,23 +468,26 @@ describe('contest entry mappers', () => {
     updatedAt: CREATED,
   };
 
+  /** The entry as the entry list answers it. */
+  const listRowOf = (entry: ContestEntrySummaryRow) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
   const noPicks = { lineupValue: null, participants: [], spends: [] };
 
   it('maps a list row to the entry\'s id, its name and its team, and nothing else', () => {
-    expect(toContestEntrySummary({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
+    expect(listRowOf({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
       .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
   });
 
-  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, and each slot\'s status and whether its picks can still change', () => {
+  it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, each slot\'s status and whether its picks can still change, and the slot its page opens on', () => {
     const editable = row.slots[1].contestSeasonSlotId;
-    const dto = toContestEntryDetail(row, noPicks, new Set([editable]));
+    const dto = toContestEntryDetail(row, noPicks, { editableSlotIds: new Set([editable]), shownSlotId: editable });
 
-    expect(dto).toMatchObject(toContestEntrySummary(row));
+    expect(dto).toMatchObject(listRowOf(row));
     expect(dto.participants).toEqual([]);
     expect(dto.spends).toEqual([]);
     expect(dto.lineupValue).toBeNull();
     expect(dto.tiebreakerValue).toBeNull();
     expect(dto.slots).toEqual(row.slots.map(({ contestSeasonSlotId, status }) => ({ contestSeasonSlotId, status, canEdit: contestSeasonSlotId === editable })));
+    expect(dto.shownSlotId).toBe(editable);
   });
 
   it('shows an entry\'s picks when given, each with its field row, when it was picked, its tier and price, the value its picks show, and the entry\'s spends', () => {
@@ -484,7 +507,7 @@ describe('contest entry mappers', () => {
         },
       ],
       spends: [{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }],
-    }, new Set());
+    }, { editableSlotIds: new Set(), shownSlotId: null });
 
     expect(dto.tiebreakerValue).toBe(140);
     expect(dto.participants.map((pick) => [pick.sportEventParticipantId, pick.pickedAt, pick.tierNumber, pick.price])).toEqual([
@@ -495,13 +518,13 @@ describe('contest entry mappers', () => {
     expect(dto.spends).toEqual([{ sportEventId: 'event-1', spent: 12_000, salaryCap: 50_000 }]);
   });
 
-  it('wraps an entry for its write and detail responses, and a list of rows as the one list and nothing else', () => {
-    const entry = toContestEntryDetail(row, noPicks, new Set());
-    const listed = toContestEntrySummary(row);
+  it('wraps an entry for its write and detail responses, and a list of rows with the two numbers beside it', () => {
+    const entry = toContestEntryDetail(row, noPicks, { editableSlotIds: new Set(), shownSlotId: null });
+    const listed = listRowOf(row);
 
     expect(toContestEntryResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
     expect(toContestEntryDetailResponse('contest-1', entry)).toEqual({ contestId: 'contest-1', entry });
-    expect(toContestEntryListResponse([listed, listed])).toEqual({ entries: [listed, listed] });
+    expect(toContestEntryListResponse({ entries: [row, row], enteredTeamCount: 1, leagueTeamCount: 4 })).toEqual({ entries: [listed, listed], enteredTeamCount: 1, leagueTeamCount: 4 });
   });
 
   it('answers the viewer\'s entries as the one list of rows the service gives, in its order, and nothing else', () => {

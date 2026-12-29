@@ -16,6 +16,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ApiErrorCode, RoundName } from '@poolmaster/contract';
 import type { ContestEntryEventResultDto, ContestEntryStandingDto, ContestLeaderboardResponse } from '@/lib/api';
+import { hasErrorCode } from '@/lib/errors';
 import {
   formatCurrentRoundLabel,
 } from './contest-leaderboard-rounds';
@@ -143,3 +144,8 @@ export const LEADERBOARD_REFUSAL_CODES: readonly ApiErrorCode[] = [
   'LEAGUE_MEMBERSHIP_REQUIRED',
   'LEAGUE_MEMBERSHIP_INACTIVE',
 ];
+
+/** The refusal a failed board read met; undefined for a failure another read may get past. */
+export function leaderboardRefusalOf(error: unknown): ApiErrorCode | undefined {
+  return LEADERBOARD_REFUSAL_CODES.find((code) => hasErrorCode(error, code));
+}

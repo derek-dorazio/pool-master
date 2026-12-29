@@ -3,6 +3,7 @@
  */
 import type {
   ContestDetailDto,
+  ContestEntryReminderOfferDto,
   ContestSummaryDto,
   ContestCoveredSlotDto,
   ContestSportEventDto,
@@ -39,6 +40,7 @@ import {
   formatParticipantScore,
   markSharedPlaces,
   membersPick,
+  picksPlayers,
   ScoringDefinition,
 } from '@poolmaster/shared/domain';
 import {
@@ -47,6 +49,7 @@ import {
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
+import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
 import type { ContestDetail, CurrentContest, MyLeagueEntry } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
@@ -151,6 +154,11 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
 }
 
 export type ContestLeaderboardEventRow = Pick<ContestSportEventRow, 'id' | 'name' | 'weekName' | 'startDate' | 'status'> & { isRevealed: boolean };
+
+/** One of a contest's events as every leaderboard lists it. */
+export function toContestLeaderboardEvent({ id, name, weekName, startDate, status, isRevealed }: ContestLeaderboardEventRow): ContestLeaderboardResponse['events'][number] {
+  return { sportEventId: id, name, weekName, startDate: startDate.toISOString(), status, isRevealed };
+}
 
 export interface ContestLeaderboardModel {
   contestId: string;
@@ -268,11 +276,12 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }
 
 /**
  * One contest whole (`ContestDetailDto`): its list row, and its events in the order their covered
- * slots are played (#713), each covered slot with its pick window, its entry counts and cap, and
- * what the viewer may do in it.
+ * slots are played (#713), each covered slot with its pick window, its entry cap, and what the
+ * viewer may do in it. `entryReminder` is a commissioner's offer of the entry reminder (#4109), null
+ * for a viewer who does not manage the contest.
  * Don't use for: a list of contests. Use `toContestSummary`.
  */
-function toContestDetail(detail: ContestDetail): ContestDetailDto {
+function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffer | null): ContestDetailDto {
   const { contest } = detail;
   return {
     ...toContestSummary({ contest, ...detail.times, eventName: detail.eventName, entriesOpen: detail.entriesOpen }),
@@ -286,21 +295,25 @@ function toContestDetail(detail: ContestDetail): ContestDetailDto {
       return toContestCoveredSlotDto(contest, slot, pickWindow);
     }),
     currentSlotId: detail.currentSlotId,
-    entryCount: detail.totals.submittedEntryCount,
-    enteredSquadCount: detail.totals.enteredSquadCount,
-    allEntryCount: detail.totals.allEntryCount,
+    picksPlayers: picksPlayers(contest.contestType),
     entriesPerContest: detail.entriesPerContest,
     isFull: detail.isFull,
     canEnter: detail.entryRefusal === null,
     entryRefusal: detail.entryRefusal,
     canWithdraw: detail.canWithdraw,
     canManage: detail.canManage,
+    entryReminder: entryReminder && toContestEntryReminderOfferDto(entryReminder),
     isPickingOver: detail.isPickingOver,
     myEntryIds: detail.myEntryIds,
     endsAt: contest.endsAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
     updatedAt: contest.updatedAt.toISOString(),
   };
+}
+
+/** Whether the viewer may send the contest's entry reminder now (#4109). */
+function toContestEntryReminderOfferDto({ block, availableAgainAt }: EntryReminderOffer): ContestEntryReminderOfferDto {
+  return { block, availableAgainAt: availableAgainAt?.toISOString() ?? null };
 }
 
 /** The contest status check as the API answers it (#4095). */
@@ -319,8 +332,9 @@ export function toContestStatusResponse(check: ContestStatusCheck): ContestStatu
   };
 }
 
-export function toContestResponse(detail: ContestDetail): ContestResponse {
-  return { contest: toContestDetail(detail) };
+/** One contest whole, with its commissioner's offer of the entry reminder (null for anyone else). */
+export function toContestResponse(detail: ContestDetail, entryReminder: EntryReminderOffer | null): ContestResponse {
+  return { contest: toContestDetail(detail, entryReminder) };
 }
 
 /** The league's current contests, in the order the service lists them. */
@@ -328,11 +342,20 @@ export function toContestListResponse(contests: readonly CurrentContest[]): Cont
   return { contests: contests.map(toContestSummary) };
 }
 
+/** A contest's entry list as the service answers it: its rows, and the two numbers beside them (#4108). */
+export interface ContestEntryListView {
+  entries: readonly ContestEntrySummaryRow[];
+  /** The teams that have entered, each once, worked out from the rows. */
+  enteredTeamCount: number;
+  /** The league's active teams. */
+  leagueTeamCount: number;
+}
+
 /**
  * An entry as a list row: its id and name and the team that made it.
  * Don't use for: one entry whole. Use `toContestEntryDetail`, which calls this.
  */
-export function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySummaryDto {
+function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySummaryDto {
   return {
     id: entry.id,
     name: entry.name,
@@ -343,13 +366,14 @@ export function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEnt
 /**
  * One entry whole: its list row, and its slots, tiebreaker, pick count and its lineup as the
  * viewer may see it (`lineup` holds only the picks shown; none of them is an empty lineup), and
- * which slots' picks the viewer may still change (`editableEntrySlots`).
- * Don't use for: a list of entries. Use `toContestEntrySummary`.
+ * which slots' picks the viewer may still change (`editableEntrySlots`) and which slot its page
+ * opens on (`entryPageSlot`).
+ * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
   entry: ContestEntryRow & { squadName: string },
   lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
-  editableSlotIds: ReadonlySet<string>,
+  { editableSlotIds, shownSlotId }: { editableSlotIds: ReadonlySet<string>; shownSlotId: string | null },
 ): ContestEntryDetailDto {
   return {
     ...toContestEntrySummary(entry),
@@ -359,6 +383,7 @@ export function toContestEntryDetail(
       status: slot.status,
       canEdit: editableSlotIds.has(slot.contestSeasonSlotId),
     })),
+    shownSlotId,
     tiebreakerValue: entry.tiebreakerValue,
     picksCount: entry.picksCount,
     createdAt: entry.createdAt.toISOString(),
@@ -395,8 +420,8 @@ export function toContestEntryDetailResponse(
   return { contestId, entry };
 }
 
-export function toContestEntryListResponse(entries: ContestEntrySummaryDto[]): ContestEntryListResponse {
-  return { entries };
+export function toContestEntryListResponse({ entries, enteredTeamCount, leagueTeamCount }: ContestEntryListView): ContestEntryListResponse {
+  return { entries: entries.map(toContestEntrySummary), enteredTeamCount, leagueTeamCount };
 }
 
 /** The viewer's own squad's entries across a league's current contests (#1197), as the service lists them. */
@@ -525,7 +550,7 @@ export function toContestLeaderboardResponse(
   return {
     contestId: leaderboard.contestId,
     contestStatus: leaderboard.contestStatus,
-    events: leaderboard.events.map(({ id, name, weekName, startDate, status, isRevealed }) => ({ sportEventId: id, name, weekName, startDate: startDate.toISOString(), status, isRevealed })),
+    events: leaderboard.events.map(toContestLeaderboardEvent),
     sportEventId: leaderboard.sportEventId,
     sport: leaderboard.sport,
     participantType: leaderboard.participantType,

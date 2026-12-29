@@ -4,7 +4,7 @@
  * (squares), against the in-memory world. A survivor entry's are in survivor.test.ts.
  */
 import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, entrySlotOfCoveredSlot, type ContestEntry, type ContestRules, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import { editableEntrySlots } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
+import { editableEntrySlots, entryPageSlot } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -56,7 +56,12 @@ async function setup(contestType: ContestType, rules: ContestRules | undefined, 
     if (open === undefined) return null;
     return slotIds.indexOf(entrySlotOfCoveredSlot(read, open) ?? open) + 1;
   };
-  return { editable, openPickWeek, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
+  /** The week its page opens on, by number. */
+  const opensOn = async (hours: number, own = true) => {
+    const slot = entryPageSlot(read, await editableEntrySlots(deps, read, entry, own, at(hours)), at(hours));
+    return read.coveredSlots.findIndex((covered) => covered.contestSeasonSlotId === slot?.contestSeasonSlotId) + 1;
+  };
+  return { editable, openPickWeek, opensOn, locksRead, eventsRead, findForEvents, schedulesRead, weekIds: weeks.map((week) => week.id) };
 }
 
 const PICK_EM = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
@@ -151,5 +156,26 @@ describe('editableEntrySlots', () => {
 
     expect(await editable(-1)).toEqual([]);
     expect(locksRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('entryPageSlot — the week an entry\'s page opens on', () => {
+  it('is the week being picked for the entry\'s own team, and the latest week that has locked for anyone else', async () => {
+    const { opensOn } = await setup(ContestType.PICK_EM, PICK_EM);
+
+    expect([await opensOn(1), await opensOn(1, false)]).toEqual([2, 1]);
+    expect(await opensOn(169, false)).toBe(2);
+  });
+
+  it('is the first week before any has locked, whoever is looking', async () => {
+    const { opensOn } = await setup(ContestType.PICK_EM, PICK_EM);
+
+    expect([await opensOn(-1), await opensOn(-1, false)]).toEqual([1, 1]);
+  });
+
+  it('is the latest locked event of a lineup picked once, whose picks can no longer change, not the event still to come', async () => {
+    const { opensOn } = await setup(ContestType.RANDOM_DRAW, undefined);
+
+    expect(await opensOn(1, false)).toBe(1);
   });
 });

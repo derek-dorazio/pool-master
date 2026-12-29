@@ -29,7 +29,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
-import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
@@ -123,7 +122,8 @@ function findingsService() {
     queuedJobs: integrationAdapters(prisma).backgroundJobs,
     providers: providerRowsReading([{ ...provider, leagues: [] }]),
     participants: integrationParticipantService(prisma, testDomainEvents()),
-    slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
+    slotDefinitions: integrationAdapters(prisma).slotDefinitions,
+    slotNamePatterns: integrationAdapters(prisma).providerDefinitionMappings,
     now: () => NOW,
   });
 }

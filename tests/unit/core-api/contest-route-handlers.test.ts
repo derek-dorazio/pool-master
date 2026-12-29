@@ -5,7 +5,7 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestStatus, ContestType, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestListResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
@@ -23,6 +23,7 @@ import {
   type ContestDetail,
   type MyLeagueEntry,
 } from '../../../packages/core-api/src/modules/contests/service';
+import type { EntryReminderOffer } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
 import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { planEntitlementsOver } from '../../support/plan-entitlements';
@@ -43,7 +44,6 @@ const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
   openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, canAddEntry: false, place: MY_PLACE, isContestBest: true,
 };
-const totals = { submittedEntryCount: 2, enteredSquadCount: 2, allEntryCount: 3 };
 const me = authUser('user-1');
 const etag = '"lb-board-key-hash"';
 const read = <Board>(board: Board) => ({ etag, board });
@@ -66,7 +66,6 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
     times: { locksAt: CONTEST_LOCK, startsAt: CONTEST_START },
     pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
     isPickingOver: false,
-    totals,
     myEntryIds: ['entry-1'],
     entriesPerContest: 50,
     isFull: false,
@@ -86,10 +85,10 @@ function contestService(overrides: Partial<ContestService> = {}) {
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
       contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
     })),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [listed] })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name }], enteredTeamCount: 1, leagueTeamCount: 4 })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildContestLeaderboard()))),
-    getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildBracketLeaderboard()))),
+    getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildBracketLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
     getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildPickEmLeaderboard()))),
     getSurvivorLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read(buildSurvivorLeaderboard()))),
     createEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
@@ -107,7 +106,9 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
     ...overrides,
   };
 }
-const handlersOver = (fake = contestService()) => createContestHandlers(asContests(fake));
+/** The commissioner's reminder offer: allowed, unless a test says otherwise. */
+const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
+const handlersOver = (fake = contestService(), offers = reminderOffers()) => createContestHandlers(asContests(fake), offers);
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
 /** The real plan entitlements, with league-1 on Pro under the shipped plan settings. */
@@ -154,7 +155,7 @@ describe('contest read handlers', () => {
     }] });
   });
 
-  it('answers a contest whole for the reader: its row, its events each with the slot whose set it picks from, its entry cap and counts, each covered slot\'s pick window, and what this viewer may do', async () => {
+  it('answers a contest whole for the reader: its row, its events each with the slot whose set it picks from, its entry cap, each covered slot\'s pick window, and what this viewer may do', async () => {
     const fake = contestService();
 
     const reply = await callHandler(handlersOver(fake).getContest, stubRequest({ params: contestParams, authUser: me }));
@@ -164,7 +165,7 @@ describe('contest read handlers', () => {
       id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', name: 'The Masters', tierSetSeasonSlotId: 'season-slot-1' }],
       locksAt: CONTEST_LOCK.toISOString(), startsAt: CONTEST_START.toISOString(), currentSlotId: 'slot-1',
       isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
-      entryCount: 2, enteredSquadCount: 2, allEntryCount: 3, myEntryIds: ['entry-1'],
+      myEntryIds: ['entry-1'], picksPlayers: false, entryReminder: null,
       entriesOpen: true, isFull: false, canEnter: true, entryRefusal: null, canWithdraw: true, canManage: false,
     } } });
   });
@@ -180,6 +181,20 @@ describe('contest read handlers', () => {
     const reply = await callHandler(handlersOver(fake).getContest, stubRequest({ params: contestParams, authUser: me }));
 
     expect(reply.body).toMatchObject({ contest: { canEnter: false, entryRefusal, isFull } });
+  });
+
+  it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {
+    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT });
+    const request = () => stubRequest({ params: contestParams, authUser: me });
+
+    const commissioner = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ canManage: true })) }), offers).getContest, request());
+    expect(commissioner.body).toMatchObject({ contest: { canManage: true, entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: AT.toISOString() } } });
+    expect(offers.offerOf).toHaveBeenCalledWith(contest, true);
+
+    offers.offerOf.mockClear();
+    const member = await callHandler(handlersOver(contestService(), offers).getContest, request());
+    expect(member.body).toMatchObject({ contest: { canManage: false, entryReminder: null } });
+    expect(offers.offerOf).not.toHaveBeenCalled();
   });
 
   it('answers a contest with no entry cap with none', async () => {
@@ -211,13 +226,13 @@ describe('contest read handlers', () => {
     expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
   });
 
-  it('lists a contest\'s entries as the one list of rows and nothing else, and answers one entry whole', async () => {
+  it('lists a contest\'s entries as the one list of rows with how many of the league\'s teams have entered, and answers one entry whole', async () => {
     const handlers = handlersOver();
 
     const list = await callHandler(handlers.listEntries, stubRequest({ params: contestParams, authUser: me }));
     const one = await callHandler(handlers.getEntry, stubRequest({ params: entryParams, authUser: me }));
 
-    expect(list.body).toEqual({ entries: [listed] });
+    expect(list.body).toEqual({ entries: [listed], enteredTeamCount: 1, leagueTeamCount: 4 });
     expect(one.body).toEqual({ contestId: 'contest-1', entry });
   });
 });
@@ -371,7 +386,7 @@ describe('contest create handler', () => {
     contestType: ContestType.TIERED,
     templateId: '7a2b3c4d-5e6f-4a1b-9c8d-0e1f2a3b4c5d',
   };
-  const createOver = (contests = contestService(), management = managementService()) => createCreateContestHandler(asContests(contests), asManagement(management));
+  const createOver = (contests = contestService(), management = managementService()) => createCreateContestHandler(asContests(contests), asManagement(management), reminderOffers());
 
   it('creates a contest in the league with 201 and the contest as a read answers it', async () => {
     const management = managementService();

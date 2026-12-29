@@ -80,7 +80,7 @@ describe('splitHomeContests', () => {
   });
 
   it('makes a hero of a full open contest like any other taking entries, since a list row does not say a contest is full', () => {
-    const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, allEntryCount: 4, isFull: true });
+    const full = onEvent('full', '2026-04-18T12:00:00.000Z', { entriesPerContest: 4, isFull: true });
     const { heroes, more } = splitHomeContests([full, openSoon], { showDrafts: false });
 
     expect(heroes.map((contest) => contest.id)).toEqual(['full', 'open-soon']);

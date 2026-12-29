@@ -47,6 +47,12 @@ export class PrismaChampionshipSeasonReader implements ChampionshipSeasonReader 
     return new Map(rows.map(({ sportLeague, ...row }) => [row.id, { ...row, sportLeagueName: sportLeague.name }] as const));
   }
 
+  async findSportLeagueIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (sportLeagueSeasonIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...new Set(sportLeagueSeasonIds)] } }, select: { id: true, sportLeagueId: true } });
+    return new Map(rows.map((row) => [row.id, row.sportLeagueId] as const));
+  }
+
   async findPreviousIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
     if (sportLeagueSeasonIds.length === 0) return new Map();
     // Every Season of their sports leagues, since the one before is the next lower year there is.

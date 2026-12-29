@@ -43,6 +43,7 @@ import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { MineMarker } from './mine-marker';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
+import { SendReminderAction } from './send-reminder-action';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
 import { WithdrawEntryButton } from './withdraw-entry-button';
@@ -322,8 +323,7 @@ export function ContestEntryListPage() {
   const entries = contestEntriesQuery.data?.entries ?? [];
   // Whether the contest takes entries now is the API's answer (#2881).
   const entriesOpen = contest.entriesOpen;
-  // The cap counts every team's drafts too: its plan's (#947), or its expansion (#987).
-  const entryCount = contest.allEntryCount;
+  const entryList = contestEntriesQuery.data;
   const entryCap = contest.entriesPerContest;
   // Whether the contest is full is the API's answer (#3133), by the cap rule the entry create applies.
   const isFull = contest.isFull;
@@ -343,9 +343,10 @@ export function ContestEntryListPage() {
   const isSetUp = contest.status === ContestStatus.DRAFT;
   // Whether the viewer manages the contest is the API's answer (#2873): its commissioners and root admins.
   const canManage = contest.canManage;
+  const listedCount = formatNumber(entries.length, locale);
   const countFigure = entryCap === null
-    ? formatNumber(entryCount, locale)
-    : displayString('page.contests.listCountOfCap', { entered: formatNumber(entryCount, locale), cap: formatPlanLimit(entryCap, locale) });
+    ? listedCount
+    : displayString('page.contests.listCountOfCap', { entered: listedCount, cap: formatPlanLimit(entryCap, locale) });
 
   return (
     <ContestPageFrame
@@ -390,8 +391,8 @@ export function ContestEntryListPage() {
               ) : null}
             </span>
           ) : null}
-          {/* Nobody can enter a contest being set up, so it has no count to give. */}
-          {isSetUp ? null : <span data-testid="contest-board-total-count">{displayString('page.contests.listEnteredCount', { entered: countFigure })}</span>}
+          {/* The list's own rows, counted once it is here. Nobody can enter a contest being set up, so it has no count to give. */}
+          {isSetUp || !entryList ? null : <span data-testid="contest-board-total-count">{displayString('page.contests.listEnteredCount', { entered: countFigure })}</span>}
         </>
       )}
       testId="contest-board"
@@ -407,7 +408,7 @@ export function ContestEntryListPage() {
 
       {entriesOpen && isFull ? (
         <Notice data-testid="contest-board-full">
-          {displayString('page.contests.listFull', { entered: countFigure })}
+          {displayString('page.contests.listFull', { cap: formatPlanLimit(entryCap, locale) })}
           {/* Members never see expansions or prices; its commissioners can expand it. */}
           {viewer.managesLeague ? (
             <>
@@ -422,6 +423,16 @@ export function ContestEntryListPage() {
             </>
           ) : null}
         </Notice>
+      ) : null}
+
+      {/* Both numbers are the entry list's (#4108): how many teams have entered, and how many the league has. Its commissioner can remind the rest (#4109). */}
+      {entriesOpen && entryList ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Text as="p" data-testid="contest-board-members-entered">
+            {displayString('page.contests.listMembersEntered', { entered: formatNumber(entryList.enteredTeamCount, locale), total: formatNumber(entryList.leagueTeamCount, locale) })}
+          </Text>
+          {contest.entryReminder ? <SendReminderAction contest={contest} leagueCode={leagueCode} offer={contest.entryReminder} /> : null}
+        </div>
       ) : null}
 
       {/* A contest being set up has nobody to list (#1768); a squares board waits for it to open. */}

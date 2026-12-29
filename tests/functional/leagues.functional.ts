@@ -81,7 +81,6 @@ describe('SDK Functional: Leagues', () => {
     expect(createResponse.data.squadMembership?.userId).toBe(commissioner.userId);
     expect(createResponse.data.squadMembership?.status).toBe('ACTIVE');
     expect(createResponse.data.squadName).toBeTruthy();
-    expect(createResponse.data.activeTeamCount).toBe(1);
 
     const listResponse = await listLeagues({
       client: commissioner.client,
@@ -1050,7 +1049,6 @@ describe('SDK Functional: Leagues', () => {
       path: { id: leagueId, squadId: memberLeagueResponse.data.squadMembership?.squadId as string },
     });
     expect(memberLeagueResponse.data.squadName).toBe(memberSquad.data.squad.name);
-    expect(memberLeagueResponse.data.activeTeamCount).toBe(2);
     expect(memberSquad.data.squad.members.map((owner) => owner.userId)).toEqual([member.userId]);
 
     const outsiderLeagueResponse = await getLeagueByCode({

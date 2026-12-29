@@ -1,8 +1,8 @@
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, PlayInLinkTargetKind, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
 import { SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -151,7 +151,7 @@ describe('play-in links (10h.2f.2)', () => {
     expect(await getPrisma().sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: fixture.playIn.id, toSeasonSeatId: fixture.seedSeat[3], matchNumber: 1 } })).toBe(1);
   });
 
-  it('[leaves-others] PrismaBracketSeatRepository.setPlayInLinks replaces its own play-in slot\'s links through writePlayInLinks, leaving another playoff\'s links and matches', async () => {
+  it('[leaves-others] PrismaBracketSeatRepository.setPlayInLinks replaces its own play-in slot\'s links, and PrismaSlotPlayWriter.setPlayInAdvances re-points its own matches, leaving another playoff\'s links and matches', async () => {
     const mine = await playInPlayoff();
     const other = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
@@ -166,6 +166,21 @@ describe('play-in links (10h.2f.2)', () => {
 
     expect((await bracketOf(mine.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
     expect({ links: await linksOf(other.playIn.id), bracket: await bracketOf(other.event.id) }).toEqual(before);
+  });
+
+  it('PrismaBracketSeatRepository.findSlotBrackets answers a play-in slot\'s links, and none for a slot with no link of its own', async () => {
+    const fixture = await playInPlayoff();
+    const { seats } = integrationSportEventServices();
+    await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
+    const { bracketSeats } = integrationAdapters();
+
+    const { playInLinks } = await bracketSeats.findSlotBrackets([fixture.playIn.id, fixture.semifinal.id]);
+
+    expect(playInLinks).toHaveLength(2);
+    expect(playInLinks.map((link) => [link.slotId, link.matchNumber, link.target])).toEqual(expect.arrayContaining([
+      [fixture.playIn.id, 1, { kind: PlayInLinkTargetKind.SEAT, seatId: fixture.seedSeat[4] }], [fixture.playIn.id, 2, { kind: PlayInLinkTargetKind.SEAT, seatId: fixture.seedSeat[3] }],
+    ]));
+    expect((await bracketSeats.findSlotBrackets([fixture.semifinal.id])).playInLinks).toEqual([]);
   });
 
   it('writes the event pages\' clear with changed links and changed seats, and none with the same links again (#3896)', async () => {

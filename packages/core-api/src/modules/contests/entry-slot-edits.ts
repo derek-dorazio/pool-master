@@ -6,9 +6,13 @@ import {
   ContestEntryStatus,
   contestEntrySlotStatus,
   ContestType,
+  currentCoveredSlot,
   entrySlotScope,
   isPredictionContestType,
+  latestLockedSlot,
+  picksSlotBySlot,
   survivorLivesOf,
+  type ContestCoveredSlot,
   type ContestEntry,
   type ContestWithDraw,
   type SportEventRoundMatchSchedule,
@@ -103,4 +107,19 @@ export async function editableEntrySlots(
       onlyPickLocked: slot.windows.some((window) => lockedOnlyPick(contest, window, games, standing, now) !== null),
     });
   }).map((slot) => slot.contestSeasonSlotId));
+}
+
+/**
+ * The covered slot an entry's page opens on for this viewer when none is named (#4105): the slot
+ * the contest's pages open on while they may still change its picks (`editable`, from
+ * `editableEntrySlots`), else the latest one that has locked, whose results there are to show.
+ * Before any has locked, the slot the contest's pages open on. It reads nothing.
+ *
+ * Don't use for: the slot a contest's own page opens on. Use `currentCoveredSlot`.
+ */
+export function entryPageSlot(contest: Pick<ContestWithDraw, 'contestType' | 'coveredSlots'>, editable: ReadonlySet<string>, now: Date): ContestCoveredSlot | undefined {
+  const current = currentCoveredSlot(contest.coveredSlots, now);
+  // A contest picked once keeps its one row on its first slot, whichever slot is current.
+  const canEditCurrent = picksSlotBySlot(contest) ? current !== undefined && editable.has(current.contestSeasonSlotId) : editable.size > 0;
+  return canEditCurrent ? current : latestLockedSlot(contest.coveredSlots, now) ?? current;
 }

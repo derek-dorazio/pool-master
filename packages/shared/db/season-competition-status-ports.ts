@@ -1,4 +1,4 @@
-import type { FinalSlot, SeasonCompetitionStatus, SeasonCompetitionStatusMove, SeasonSlotStatus } from '../domain';
+import type { SeasonCompetitionStatus, SeasonCompetitionStatusMove, SeasonSlotStatus } from '../domain';
 
 /**
  * What a Season competition's status and champion are computed from (#2158), read in one go: where
@@ -13,12 +13,8 @@ export interface SeasonCompetitionStatusState {
   championParticipantId: string | null;
   /** The status of each of its real Season slots. */
   realSlotStatuses: SeasonSlotStatus[];
-  /**
-   * Its real FINAL Season slots (by slot kind), each with the Matches played in it, their sides'
-   * outcomes and participants, and the event it is played in (null before one is placed), which a
-   * finding names.
-   */
-  finalSlots: Array<FinalSlot & { sportEventId: string | null }>;
+  /** Its real FINAL Season slots (by slot kind). What was played in them is the events owner's (`SlotPlayReader.findFinals`). */
+  finalSlotIds: string[];
 }
 
 /** What a Season phase's status is computed from: where it stands, and the statuses of its competitions that have a real Season slot. */
@@ -42,7 +38,11 @@ export interface SeasonCompetitionMove {
 
 /** Season competition and phase status (#2158): what the refresh reads, and its guarded writes. */
 export interface SeasonCompetitionStatusRepository {
-  /** A competition with its real slots and its FINALs' results, in one read. */
+  /**
+   * A competition with its real slots' statuses, in one read. Called by: its refresh
+   * (`SeasonCompetitionStatusService`).
+   * Don't use for: the results its champion is read off (`SlotPlayReader.findFinals`).
+   */
   findCompetition(seasonCompetitionId: string): Promise<SeasonCompetitionStatusState | null>;
   /** The Season competitions whose real FINAL Season slot any of the events plays, each once; none for no events. */
   findCompetitionIdsOfEventFinals(sportEventIds: readonly string[]): Promise<string[]>;

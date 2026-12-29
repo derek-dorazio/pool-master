@@ -30,7 +30,7 @@ import {
   AdminOverrideLockScope,
   MatchStatus,
 } from '@poolmaster/shared/domain';
-import type { ListedStandingAdminOverride, SlotStatusState, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { ListedStandingAdminOverride, EventSlotState, SubjectAdminOverride } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, AdminOverrideFeedReturn, storedFactAccesses, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { AdminOverridePlaces } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-places';
@@ -91,9 +91,9 @@ const STANDING: StandingAdminOverride = {
 };
 
 /** The settled slot a change to the value leaves behind, and what its automatic Re-settle reaches. */
-const SETTLED_SLOT: SlotStatusState = {
+const SETTLED_SLOT: EventSlotState = {
   sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1',
-  status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [],
+  status: SeasonSlotStatus.COMPLETED, isTestData: false,
 };
 const AUTOMATIC_RESETTLE: AutomaticResettle = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 } };
 const DUE = new Date('2027-01-12T12:30:00Z');

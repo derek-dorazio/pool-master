@@ -27,7 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
-import type { EventBracketSeats } from '@poolmaster/shared/db';
+import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import {
   EIGHT_SEEDS,
   NFL_SEEDS,

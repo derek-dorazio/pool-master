@@ -96,11 +96,6 @@ export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>
   return gamePicks.contestType === ContestType.SURVIVOR;
 }
 
-/** A survivor entry that is out: it picks no later week. */
-export function isEliminated(gamePicks: Pick<GamePicksResponse, 'survivor'>): boolean {
-  return (gamePicks.survivor?.eliminatedInSlotId ?? null) !== null;
-}
-
 /** The week, named as the API names it, the survivor entry picked the team in, in another week it submitted (#1757, #2634); null for a team it has not used. */
 export function teamUsedInWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>, team: PickEmTeam): SlotWeek | null {
   const used = gamePicks.survivor?.usedTeams?.find((each) => each.participantId === team.participantId);
@@ -108,7 +103,7 @@ export function teamUsedInWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>, t
 }
 
 /** One of the season's weeks, by its covered slot, as the API names it (#2634); null for a slot it does not list. */
-export function seasonWeekOf(gamePicks: Pick<GamePicksResponse, 'survivor'>, contestSeasonSlotId: string | null): SlotWeek | null {
+function seasonWeekOf(gamePicks: Pick<GamePicksResponse, 'survivor'>, contestSeasonSlotId: string | null): SlotWeek | null {
   return gamePicks.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === contestSeasonSlotId) ?? null;
 }
 

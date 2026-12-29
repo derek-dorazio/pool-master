@@ -317,7 +317,7 @@ describe('My team › Your entries', () => {
     status: ContestStatus.OPEN,
     sportEvents: [buildContestSportEvent({ startDate: '2099-11-23T12:00:00.000Z' })],
   });
-  const live = buildContest({ id: 'contest-live', name: 'Week 12 Pick\'em', status: ContestStatus.ACTIVE, entryCount: 14 });
+  const live = buildContest({ id: 'contest-live', name: 'Week 12 Pick\'em', status: ContestStatus.ACTIVE });
 
   it('lists each of the team\'s current entries by entry and contest, with Edit picks on an open one and its place on a live one, reading no leaderboard', async () => {
     primeTeam();

@@ -651,8 +651,10 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
       sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       backgroundJob: { createMany: jest.fn((_args: { data: Array<{ type: string; payload: unknown }> }) => Promise.resolve({ count: 1 })) },
       sportLeagueConference: { findMany: jest.fn().mockResolvedValue([
-        { id: 'conf-afc', name: 'AFC', providerCodes: [{ providerCode: 'AFC', sportLeagueProviderMappingId: 'mapping-1' }], divisions: [] },
+        { id: 'conf-afc', name: 'AFC', divisions: [] },
       ]) },
+      sportLeagueConferenceProviderMapping: { findMany: jest.fn().mockResolvedValue([{ conferenceId: 'conf-afc', providerCode: 'AFC', sportLeagueProviderMappingId: 'mapping-1' }]) },
+      sportLeagueConferenceDivisionProviderMapping: { findMany: jest.fn().mockResolvedValue([]) },
       sportLeagueSeasonTeam: { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn(({ data }: { data: unknown[] }) => Promise.resolve({ count: data.length })) },
     };
     return double;

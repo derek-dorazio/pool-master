@@ -1,8 +1,8 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { ContestEntryStatus, PickEmMode, type PredictionVoidReason, SlotKind, formatPickEmRulesName, formatContestTypeName } from '@poolmaster/contract';
-import type { ContestDetailDto, SaveGamePicksRequest } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, SaveGamePicksRequest } from '@/lib/api';
 import {
   Notice,
   ErrorState,
@@ -15,8 +15,7 @@ import {
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { extractErrorMessage } from '@/lib/errors';
 import { formatEntryScore } from './bracket-layout';
-import { ContestSlotSwitcher } from './contest-event-switcher';
-import { currentSlot, entrySlotStatus, eventOfSlot } from './contest-events';
+import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
@@ -26,10 +25,8 @@ import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErr
 import { PickEmGames } from './pick-em-games';
 import {
   confidencePicks,
-  isEliminated,
   isPlayoffSurvivor,
   isSurvivorWeek,
-  seasonWeekOf,
   survivorPickTeam,
   teamPick,
   tiebreakerLabel,
@@ -37,7 +34,6 @@ import {
   type PickEmGame,
   type PickEmTeam,
 } from './pick-em-week';
-import { useContestEntryQuery } from './use-contest-entries';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
 import { useEntryName } from './use-entry-name';
 import { useGamePicks } from './use-game-picks';
@@ -60,26 +56,26 @@ function voidedPickText(
 }
 
 /**
- * A pick'em contest's entry page (#718): one week at a time, with a switcher for the season's
- * weeks. The entry's own week takes a pick on each game, a confidence value in a confidence pool,
- * the tiebreaker on the week's last game, and a submit before the first kickoff; after that its
- * picks lock game by game. Another entry's week shows each pick from its game's kickoff.
+ * A pick'em contest's pick screen (#718): one week of the viewer's own entry, which takes a pick on
+ * each game, a confidence value in a confidence pool, the tiebreaker on the week's last game, and a
+ * submit before the first kickoff; after that its picks lock game by game.
  *
  * A survivor contest's week (#719) is the same screen with one pick: a tap picks the team, in
- * place of the entry's other pick; teams used in another week can't be picked, there is no
- * tiebreaker, and an entry that is out picks no more weeks. Each week is a covered slot (18.A0),
- * picked and submitted on its own: a ONE_EVENT season's weeks and a playoff's rounds (#785) are
- * each a week of the switcher.
+ * place of the entry's other pick; teams used in another week can't be picked, and there is no
+ * tiebreaker. Each week is a covered slot (18.A0), picked and submitted on its own: a ONE_EVENT
+ * season's weeks and a playoff's rounds (#785) are each a week of the switcher.
  */
-export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
+export function PickEmEntryPage({ contest, entry, slot, switcher }: {
+  contest: ContestDetailDto;
+  entry: ContestEntryDetailDto;
+  /** The week on screen: a covered slot an event plays (18.A0). */
+  slot: ContestCoveredSlot;
+  /** What turns the page to another week. */
+  switcher: ReactNode;
+}) {
   const displayPreferences = useDisplayPreferences();
-  const { entryId = '' } = useParams<{ entryId: string }>();
   const contestId = contest.id;
-  // The week on screen: a covered slot an event plays (18.A0), the one the contest's pages open on
-  // until the member switches.
-  const [requestedSlotId, setRequestedSlotId] = useState<string | null>(null);
-  const weekSlots = contest.coveredSlots.filter((slot) => slot.sportEventId !== null);
-  const shownSlot = weekSlots.find((slot) => slot.contestSeasonSlotId === requestedSlotId) ?? currentSlot(contest) ?? weekSlots.at(0) ?? null;
+  const entryId = entry.id;
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
 
@@ -88,22 +84,14 @@ export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
     contest,
     entryId,
     feature: 'pick-em-entry-page',
-    contestSeasonSlotId: shownSlot?.entrySlotId ?? '',
+    contestSeasonSlotId: slot.entrySlotId,
     submitInvalidates: leaderboardReads(contestId),
   });
-  const entryQuery = useContestEntryQuery(contestId, entryId);
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
   const name = useEntryName({ contest, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
 
-  const switchWeek = (next: string) => {
-    saveMutation.reset();
-    submitMutation.reset();
-    setTiebreakerDraft(null);
-    setRequestedSlotId(next);
-  };
-
-  if (gamePicksQuery.isLoading || entryQuery.isLoading) {
+  if (gamePicksQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.pickEmLoading')} />;
   }
   if (gamePicksQuery.isError || !gamePicksQuery.data) {
@@ -118,25 +106,13 @@ export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
 
   const gamePicks = gamePicksQuery.data;
   // A survivor playoff's round is one of several weeks of its event that is no regular-season week.
-  const isPlayoff = isPlayoffSurvivor(gamePicks) && shownSlot?.slotKind !== SlotKind.WEEK;
+  const isPlayoff = isPlayoffSurvivor(gamePicks) && slot.slotKind !== SlotKind.WEEK;
   /** What one pick covers: a week, or a playoff's round. */
   const period = isPlayoff ? displayString('page.contests.pickEmPeriodRound') : displayString('page.contests.pickEmPeriodWeek');
-  const entrySummary = entryQuery.data?.entry ?? null;
   // Whether the week can still change is the API's answer (#2633).
   const canChange = gamePicks.canEdit;
   const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
   const isSurvivor = isSurvivorWeek(gamePicks);
-  const isOut = isEliminated(gamePicks);
-  // Every week goes by the name the API gives it, keyed by its covered slot (#2634), never by its
-  // place in the contest: a contest from Week 5 names its first week "Week 5".
-  const eliminatedWeek = seasonWeekOf(gamePicks, gamePicks.survivor?.eliminatedInSlotId ?? null);
-  // A playoff's round reads "the Conference Championship"; a week, "Week 5".
-  const eliminatedSlot = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === eliminatedWeek?.contestSeasonSlotId);
-  const outLine = eliminatedWeek === null
-    ? displayString('page.contests.pickEmOut')
-    : displayString('page.contests.pickEmOutIn', {
-      slot: eliminatedSlot !== undefined && eliminatedSlot.slotKind !== SlotKind.WEEK ? displayString('page.contests.pickEmTheSlot', { slot: eliminatedWeek.name }) : eliminatedWeek.name,
-    });
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
   const save = (body: SaveGamePicksRequest) => {
@@ -160,14 +136,8 @@ export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
   // Each pick locks at its own game's lock, so a submitted week says that rather than one time.
   const locks = isSurvivor ? displayString('page.contests.pickEmYourPickLocks') : displayString('page.contests.pickEmEachPickLocks');
   // When the week's picks close: the shown week's lock, as the API gives it (#3079), in the words the status line and the card use.
-  const closes = shownSlot?.closesAt ? formatDateTimeDisplay(shownSlot.closesAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
-  const statusLine = !gamePicks.ownEntry
-    ? entryStatusLine({ closes, isOpen: false, status: gamePicks.status })
-    : isOut
-    ? outLine
-    : gamePicks.missedWeek
-    ? isSurvivor ? displayString('page.contests.pickEmMissedOut') : displayString('page.contests.pickEmMissedNothing')
-    : entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
+  const closes = slot.closesAt ? formatDateTimeDisplay(slot.closesAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
+  const statusLine = entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
 
   // The Name and submit card: the name, the tiebreaker while its game is open, and one button.
   const tiebreakerGameOpen = canChange && gamePicks.games.some((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId && !game.locked);
@@ -192,12 +162,12 @@ export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
     { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
     { tiebreakerOpen: tiebreakerGameOpen },
   ) ?? (canSubmit ? null : submitClosed());
-  const nameEditable = gamePicks.ownEntry && contest.entriesOpen;
+  const nameEditable = contest.entriesOpen;
 
   return (
     <ContestEntryFrame
       contest={contest}
-      entry={entrySummary}
+      entry={entry}
       leagueCode={leagueCode}
       phaseLabel={enumLabel('ContestStatus', contest.status)}
       rules={[
@@ -210,20 +180,12 @@ export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
       title={gamePicks.entryName}
     >
 
-      <ContestSlotSwitcher
-        describe={(slot) => (entrySummary ? enumLabel('ContestEntryStatus', entrySlotStatus(entrySummary, slot)) : null)}
-        eventStartOf={(slot) => eventOfSlot(contest, slot)?.startDate ?? null}
-        label={shownSlot && shownSlot.slotKind !== SlotKind.WEEK ? displayString('word.roundHeading') : displayString('word.week')}
-        onChange={switchWeek}
-        slots={weekSlots}
-        testId="pick-em-week-switcher"
-        value={shownSlot?.contestSeasonSlotId ?? ''}
-      />
+      {switcher}
 
       <StatStrip
         items={isSurvivor ? [
           { label: displayString('page.contests.pickEmYourPick'), value: survivorTeam?.name ?? displayString('page.contests.pickEmNoneYet'), testId: 'survivor-pick' },
-          { label: displayString('page.contests.pickEmStatus'), value: !isOut ? displayString('page.contests.pickEmIn') : displayString('page.contests.pickEmOut'), testId: 'survivor-status' },
+          { label: displayString('page.contests.pickEmStatus'), value: displayString('page.contests.pickEmIn'), testId: 'survivor-status' },
         ] : [
           { label: displayString('page.contests.entryPicked'), value: displayString('page.contests.entryPickedOf', { picked: gamePicks.pickedCount, total: gamePicks.gameCount }), testId: 'pick-em-picked-count' },
           { label: displayString('page.contests.entryPoints'), value: formatEntryScore(gamePicks.points), testId: 'pick-em-points' },
@@ -266,7 +228,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDetailDto }) {
         />
       </SectionCard>
 
-      {gamePicks.ownEntry && (submits || isSubmitted || nameEditable) ? (
+      {submits || isSubmitted || nameEditable ? (
         <EntryFinishCard
           action={submits ? {
             disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || isFinishing,

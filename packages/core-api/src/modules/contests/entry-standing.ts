@@ -22,6 +22,7 @@ import {
   LeaderboardKind,
   LineupValue,
   PickOutcome,
+  ScoringDefinition,
   SeasonSlotStatus,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
@@ -58,6 +59,7 @@ import type { EventGamesReads } from '../events/event-games-reader';
 import type { PickedRowReads } from '../events/event-field-reader';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { weeklyTeamPicks } from '../scoring-families/head-to-head/game-picks';
+import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
 import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
 import { gamePickTeamOf, settledWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, weekGameKickoff } from '../selections/week-games';
 import { scoreText, toLeaderboardPick, type LeaderboardPickDto } from '../../mappers/contests.mapper';
@@ -65,6 +67,7 @@ import type { PickEmBoardGameRow } from '../../mappers/pick-em-leaderboard.mappe
 import {
   pickedParticipantOfField,
   pickedParticipantOfRow,
+  shownRoundNumbers,
   toContestEntryStandingDetail,
   toEntryBracketGame,
   toEntryStandingPick,
@@ -76,10 +79,12 @@ import {
   type OpponentOf,
   type PickedParticipant,
 } from '../../mappers/contest-entry-standing.mapper';
+import { boardCheckTimesOf } from './contest-status-check';
 import { bracketSheetOf, type ShownBracketPick } from './bracket-sheet';
 import { loadBracketGames, type BracketGames, type BracketStandingsReadDeps } from './bracket-standings';
 import {
   buildContestEntryStanding,
+  hasUpsetBonus,
   resolveContestCountingRule,
   resolveContestScoringDefinition,
   settledContestEntryStandings,
@@ -95,6 +100,7 @@ import {
 import { lineupValueShown, shownPickValue } from './entry-lineup';
 import { PickWindow, areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
+import { rowIdentityOf, type LeaderboardRow } from './leaderboard-narrowing';
 import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type StoredBoardOf } from './service';
 import { countedForContest, toSettledStanding } from './settled-contest-checks';
 
@@ -163,27 +169,30 @@ export class ContestEntryStandingService {
     if (entry?.contestId !== contestId) throw new ContestEntryNotFoundError(contestId, entryId);
 
     const opened: OpenedRow = { contest, entry, slot, completed: contest.status === ContestStatus.COMPLETED && countedForContest(contest) };
-    const { row, shown } = await this.open(kind, opened, viewerUserId);
+    const { row, shown, settled } = await this.open(kind, opened, viewerUserId);
+    // A settled slot's results are saved and no longer move, so nothing asks for them again.
+    const times = boardCheckTimesOf(settled ? ContestStatus.COMPLETED : contest.status, this.deps.now());
     this.deps.logger.info({ contestId, entryId, contestSeasonSlotId, kind, completed: opened.completed }, 'contest entry standing completed');
-    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, shown);
+    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, shown, times);
   }
 
-  private open(kind: LeaderboardKind, opened: OpenedRow, viewerUserId: string): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail }> {
+  private async open(kind: LeaderboardKind, opened: OpenedRow, viewerUserId: string): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail; settled: boolean }> {
+    const settled = opened.completed || opened.slot.gamesSettled;
     switch (kind) {
       case LeaderboardKind.ROSTER:
         return this.openRoster(opened);
       case LeaderboardKind.BRACKET:
-        return this.openBracket(opened);
+        return { ...await this.openBracket(opened), settled };
       case LeaderboardKind.PICK_EM:
-        return this.openPickEm(opened, viewerUserId);
+        return { ...await this.openPickEm(opened, viewerUserId), settled };
       case LeaderboardKind.SURVIVOR:
-        return this.openSurvivor(opened, viewerUserId);
+        return { ...await this.openSurvivor(opened, viewerUserId), settled };
     }
   }
 
   // --- A lineup ---
 
-  private async openRoster(opened: OpenedRow): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail }> {
+  private async openRoster(opened: OpenedRow): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail; settled: boolean }> {
     const { contest, entry, slot, completed } = opened;
     // An event's standings, and its board, are kept on its first covered slot (#2016).
     const sportEventId = eventOf(slot);
@@ -193,7 +202,7 @@ export class ContestEntryStandingService {
     const settled = completed || slotStanding !== null || (await this.deps.slotStandings.findSlotsSettled([{ contestId: contest.id, contestSeasonSlotId: eventSlotId }])).has(eventSlotId);
     if (!settled) {
       const board = await this.rosterBoardShowing(contest.id, sportEventId, eventSlotId);
-      return { row: rosterRowOf(board, entry), shown: await this.liveRosterSlot(contest, entry, board) };
+      return { row: rosterRowOf(board, entry), shown: await this.liveRosterSlot(contest, entry, board), settled };
     }
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const scoring = resolveContestScoringDefinition(configuration);
@@ -204,7 +213,7 @@ export class ContestEntryStandingService {
         : this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.ROSTER, DEFAULT_BOARD).then(({ board }) => rosterRowOf(board, entry)),
       this.savedRosterSlot(contest, entry, { sportEventId, eventSlotId, slotStanding }, scoring, resolveContestCountingRule(configuration)),
     ]);
-    return { row, shown };
+    return { row, shown, settled };
   }
 
   /** The kept board that shows the event: the one a leaderboard read naming no event gets where it does, so no second is worked out, else the event's own. */
@@ -228,6 +237,8 @@ export class ContestEntryStandingService {
       picks: {
         kind: LeaderboardKind.ROSTER,
         ...await this.lineupPicks(contest, board.sportEventId, boardRow.picks, participantOf, opponentOf),
+        upsetBonus: board.upsetBonus,
+        unplayedRoundToParText: board.unplayedRoundToParText,
         picksOutsideField: boardRow.picksOutsideField.map(({ pickId, participantId, participantName, isAlive }) => ({ pickId, participantId, participantName, isAlive })),
       },
     };
@@ -276,6 +287,8 @@ export class ContestEntryStandingService {
       picks: {
         kind: LeaderboardKind.ROSTER,
         ...await this.lineupPicks(contest, sportEventId, shownPicks, (rowId) => itemById(participantOfRow, rowId, 'picked field row'), opponentOf),
+        upsetBonus: hasUpsetBonus(scoring.scoring),
+        unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, unplayedRoundToParOf(scoring.scoring)),
         picksOutsideField: outsideField.map((pick) => ({ pickId: pick.id, participantId: pick.seasonTeam.participantId, participantName: pick.seasonTeam.participantName, isAlive: !noRowIsOut })),
       },
     };
@@ -316,6 +329,7 @@ export class ContestEntryStandingService {
     return {
       lineupValue,
       spend: lineupValue !== LineupValue.PRICE ? null : { spent: lineupSpent(shown.map((pick) => pick.price)), salaryCap: values?.salaryCap ?? null },
+      roundNumbers: shownRoundNumbers(shown),
       picks: shown,
     };
   }
@@ -331,11 +345,7 @@ export class ContestEntryStandingService {
     if (!completed) {
       const { board, detail } = await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.BRACKET, DEFAULT_BOARD);
       const boardRow = boardRowOf(contest.id, board, entry);
-      const row: EntryStandingRow = {
-        ...placeOf(boardRow),
-        totalText: String(boardRow.points),
-        standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: boardRow.maxPossiblePoints, champion: boardRow.champion },
-      };
+      const row: EntryStandingRow = { ...placeOf(boardRow), totalText: boardRow.totalText, standing: boardRow.standing };
       if (detail !== null) return { row, shown: shownOf(detail.bracket, detail.picksByEntry.get(entry.id) ?? []) };
       // A completed bracket that counted for nothing keeps no live picks beside its board.
       const { bracket, picks } = await this.savedBracket(contest, entry, slot);
@@ -519,8 +529,8 @@ function eventOf(slot: ContestCoveredSlot): string {
 }
 
 /** The entry's row on a kept board; an entry with none has not submitted, so it has no row to open. */
-function boardRowOf<Row extends { entryId: string }>(contestId: string, board: { entries: readonly Row[] }, entry: Pick<ContestEntryWithSquad, 'id'>): Row {
-  const row = board.entries.find((each) => each.entryId === entry.id);
+function boardRowOf<Row extends LeaderboardRow>(contestId: string, board: { entries: readonly Row[] }, entry: Pick<ContestEntryWithSquad, 'id'>): Row {
+  const row = board.entries.find((each) => rowIdentityOf(each).entryId === entry.id);
   if (row === undefined) throw new ContestEntryNotFoundError(contestId, entry.id);
   return row;
 }

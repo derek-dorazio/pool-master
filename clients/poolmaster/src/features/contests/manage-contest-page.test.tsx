@@ -135,7 +135,7 @@ function primeMocks({
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
     buildLeague({ planEntitlements: buildPlanEntitlements({ features }) }),
-    { membership: buildLeagueMembership(), activeTeamCount: 3 },
+    { membership: buildLeagueMembership() },
   )));
   getContestMock.mockResolvedValue(apiSuccess({ contest }));
   getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: managedContest }));
@@ -365,10 +365,9 @@ describe('Commissioner tools › Contests › one contest', () => {
     );
   });
 
-  it('counts an open contest\'s teams with a submitted entry against the league\'s active teams', async () => {
-    // Two submitted entries, both team-1's, and team-2's draft: as the contest read counts them (#1197).
+  it('names the teams an open contest is still waiting on and how many, and leaves how many have entered to the contest\'s own page', async () => {
     primeMocks({
-      contest: buildContest({ status: 'OPEN', entryCount: 2, enteredSquadCount: 1, allEntryCount: 3 }),
+      contest: buildContest({ status: 'OPEN' }),
       managedContest: buildManagedContest({
         status: 'OPEN',
         squadsYetToEnter: [
@@ -380,12 +379,11 @@ describe('Commissioner tools › Contests › one contest', () => {
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
-    expect(await screen.findByText('1 of 3 members have entered')).toBeInTheDocument();
+    expect(await screen.findByText('Members can enter now')).toBeInTheDocument();
+    expect(screen.queryByText(/have entered/)).not.toBeInTheDocument();
     // Who to chase, as the API names them (#3437): a team that started an entry says so.
     expect(screen.getByTestId('contest-yet-to-enter')).toHaveTextContent('Yet to enter: Started Sharks (started) and Absent Ants');
-    // The active team count comes with the league context, not from the team list.
-    expect(listLeagueSquadsMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('contest-stat-entries')).toHaveTextContent('2');
+    expect(screen.queryByTestId('contest-stat-entries')).not.toBeInTheDocument();
     expect(screen.getByTestId('contest-stat-teams-to-go')).toHaveTextContent('2');
     expect(screen.getByRole('link', { name: 'View in league' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
     expect(screen.queryByTestId('manage-contest-danger-zone')).not.toBeInTheDocument();
@@ -455,7 +453,7 @@ describe('Commissioner tools › Contests › one contest › lifecycle', () => 
     ['COMPLETED', 3, 'Final'],
   ] as const)('shows a %s contest at stage %i, "%s", on the panel\'s track and in the header\'s badge alike', async (status, index, label) => {
     primeMocks({
-      contest: buildContest({ status, entryCount: 4, enteredSquadCount: 3 }),
+      contest: buildContest({ status }),
       managedContest: buildManagedContest({ status }),
     });
 
@@ -470,17 +468,17 @@ describe('Commissioner tools › Contests › one contest › lifecycle', () => 
     }
   });
 
-  it('gives a live contest\'s panel its numbers without boxes and a plain leaderboard link, not a gold one', async () => {
+  it('gives a live contest\'s panel no entry counts and a plain leaderboard link, not a gold one', async () => {
     primeMocks({
-      contest: buildContest({ status: 'ACTIVE', entryCount: 4, enteredSquadCount: 3 }),
+      contest: buildContest({ status: 'ACTIVE' }),
       managedContest: buildManagedContest({ status: 'ACTIVE' }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
-    expect(await screen.findByTestId('contest-stat-entries')).toHaveTextContent(/^Entries\s*4$|^4\s*Entries$/);
-    expect(screen.getByTestId('contest-stat-teams')).toHaveTextContent('3');
-    expect(screen.getByTestId('contest-status-leaderboard')).not.toHaveClass('bg-primary');
+    expect(await screen.findByTestId('contest-status-leaderboard')).not.toHaveClass('bg-primary');
+    expect(screen.queryByTestId('contest-stat-entries')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-stat-teams')).not.toBeInTheDocument();
   });
 });
 
@@ -583,11 +581,11 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
 
 describe('Commissioner tools › Contests › one random-draw contest', () => {
   const DRAWN_AT = '2099-04-08T15:00:00.000Z';
+  const DRAW_ENTRIES = ['entry-1', 'entry-2'].map((id) => ({ id, userId: `user-of-${id}`, name: id, status: 'DRAFT' as const }));
 
   function primeDrawMocks(drawnAt: string | null = null, drawOpen = true) {
     primeMocks({
-      // Two entries, both drafts until the draw deals them their picks.
-      contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt, allEntryCount: 2 }),
+      contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt }),
       managedContest: buildManagedContest({
         status: 'OPEN',
         configuration: {
@@ -602,7 +600,8 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
       }),
     });
     // The room is never drawn here: the card must read the draw from the contest itself.
-    getSelectionStateMock.mockResolvedValue(apiSuccess(buildSelectionState({ drawnAt: null, drawOpen })));
+    // It lists the two entries the draw deals to, both unsubmitted until then.
+    getSelectionStateMock.mockResolvedValue(apiSuccess(buildSelectionState({ drawnAt: null, drawOpen, entries: DRAW_ENTRIES })));
   }
 
   it('reads the random-draw rules and offers Run draw for an open contest not yet drawn, when the API says the draw can run', async () => {
