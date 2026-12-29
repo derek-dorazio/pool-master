@@ -2,8 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import type { RecurringContestHistoryDto, RecurringSportLeagueDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ErrorState, FilterPicker, LoadingState, SectionCard, SectionRow, SectionRows, formatPlace } from '@/features/shared/ui';
-import { useSquadRecurringContestsQuery } from './use-championship-query';
+import { FilterPicker, SectionCard, SectionEmpty, SectionRow, SectionRows, formatPlace } from '@/features/shared/ui';
 
 /**
  * A recurring contest's picker value: its key's typed ids side by side, as the perpetual trophies
@@ -19,25 +18,22 @@ function pickerValue(recurring: Pick<RecurringContestHistoryDto, 'templateId' | 
  * newest first, with the team's place or that it did not play. The API lists the sport leagues,
  * the contests and the rows; this only picks one and shows it.
  */
-export function RecurringContestHistory({ leagueCode, leagueId, squadId }: { leagueCode: string; leagueId: string; squadId: string }) {
-  const query = useSquadRecurringContestsQuery(leagueId, squadId);
+export function RecurringContestHistory({ leagueCode, sportLeagues }: { leagueCode: string; sportLeagues: RecurringSportLeagueDto[] }) {
   const [picked, setPicked] = useState<string | null>(null);
 
-  if (query.isError) {
-    return <ErrorState body={displayString('page.championships.recurringWeCouldNot')} onRetry={() => void query.refetch()} testId="recurring-history-error" />;
-  }
-  if (!query.data) {
-    return <LoadingState body={displayString('page.championships.recurringLoading')} />;
-  }
-  const sportLeagues: RecurringSportLeagueDto[] = query.data;
   const all = sportLeagues.flatMap((sportLeague) => sportLeague.recurringContests);
   if (all.length === 0) {
-    return null;
+    return (
+      <SectionCard headingLevel={3} title={displayString('page.championships.recurringTitle')}>
+        <SectionEmpty testId="recurring-history-none">{displayString('page.championships.recurringNone')}</SectionEmpty>
+      </SectionCard>
+    );
   }
   const chosen = all.find((recurring) => pickerValue(recurring) === picked) ?? all[0];
 
   return (
     <SectionCard
+      headingLevel={3}
       help={displayString('page.championships.recurringHelp')}
       testId="recurring-history"
       title={displayString('page.championships.recurringTitle')}

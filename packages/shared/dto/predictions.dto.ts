@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
+import { ContestEntryStatus, ContestStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/contract';
 import { SURVIVOR_LIVES_MAX, SurvivorContestRulesSchema } from '../domain/contest-rules';
 
 // --- Requests ---
@@ -185,6 +185,7 @@ export type BracketLeaderboardEntryDto = z.infer<typeof BracketLeaderboardEntryD
 
 export const BracketLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
+  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
   sportEventId: z.uuid(),
   eventCancelled: z.boolean().describe('The event was cancelled: it counts for nothing, so every entry stands unscored and no game counts.'),
   gameCount: z.number().int().describe('The bracket\'s games: an entry picks each one. None when the event was cancelled.'),
@@ -263,6 +264,7 @@ export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
 
 export const PickEmLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
+  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
   currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.'),
   currentWeekLive: z.boolean().describe('Whether the current week is being played (#3246): it has started and has not settled, so its points and places are scored live.'),
   mode: z.enum(PickEmMode),
@@ -330,6 +332,7 @@ export type SurvivorLeaderboardEntryDto = z.infer<typeof SurvivorLeaderboardEntr
 
 export const SurvivorLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
+  contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095). A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
   rules: SurvivorContestRulesSchema.describe('The contest\'s survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.'),
   currentWeekId: z.uuid().nullable().describe('The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.'),
   currentWeekLive: z.boolean().describe('Whether the current week is being played: it has started and is not yet decided.'),

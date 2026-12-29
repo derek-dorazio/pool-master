@@ -7,7 +7,8 @@ import { displayString } from '@poolmaster/contract/display-strings';
  * the two components defined in it could never be hot-updated -- an edit to either
  * reloaded the whole app. Here they are ordinary component modules.
  */
-import { Navigate, useLocation, useParams } from 'react-router';
+import { Navigate, Outlet, useLocation, useParams, useSearchParams } from 'react-router';
+import { parseChampionshipYearParam } from '@/features/championships/championship-year';
 import { HOW_TO_PLAY_PATH } from '@/features/event-pages/event-page-paths';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import {
@@ -18,6 +19,8 @@ import {
   buildLeagueContestTypesPath,
   buildLeaguePath,
   buildLeagueTeamPastContestsPath,
+  buildLeagueTeamYearIndexPath,
+  buildLeagueTeamYearPath,
 } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { ACTIVITY_PATH, buildManageUserPath, FINDINGS_PATH, LEGACY_SYNC_PATH, PROVIDERS_PATH, STARTING_SOON_PATH } from '@/features/root-admin/manage-navigation';
@@ -57,6 +60,20 @@ export function LegacyContestHistoryRedirect() {
       })}
     />
   );
+}
+
+/**
+ * A team's year moved from its team page to Championships (#4122): an old link with `?year=`, such as
+ * an earlier Year in review email's, opens the team's page of that year. Any other opens the team page.
+ */
+export function TeamPageYearLinkRedirect() {
+  const { leagueCode = '', teamId } = useParams<{ leagueCode: string; teamId: string }>();
+  const [searchParams] = useSearchParams();
+  const year = parseChampionshipYearParam(searchParams.get('year') ?? undefined);
+  if (year === null) {
+    return <Outlet />;
+  }
+  return <Navigate replace to={teamId === undefined ? buildLeagueTeamYearIndexPath(leagueCode, year) : buildLeagueTeamYearPath(leagueCode, year, teamId)} />;
 }
 
 export function LegacyLeagueEntriesRedirect() {

@@ -4,10 +4,11 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import {
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   drainBackgroundJobs,
@@ -750,10 +751,40 @@ describe('Contest leaderboards kept by the cache (#3114)', () => {
         const shown = after.json<{ sportEventId: string; entries: { picks: { sportEventParticipantId: string }[] }[] }>();
         expect(shown.sportEventId).toBe(next.event.id);
         expect(shown.entries.flatMap((entry) => entry.picks.map((pick) => pick.sportEventParticipantId)).sort()).toEqual([pickOf(next, 0), pickOf(next, 1)].sort());
+        // The events a page switches between move with the picks (#4095).
+        expect([before, after].map(eventsShown)).toEqual([
+          [[live.event.id, SportEventStatus.IN_PROGRESS, true], [next.event.id, SportEventStatus.SCHEDULED, false]],
+          [[live.event.id, SportEventStatus.IN_PROGRESS, true], [next.event.id, SportEventStatus.SCHEDULED, true]],
+        ]);
       } finally {
         jest.useRealTimers();
       }
     });
+
+    it.each([
+      { from: [SportEventStatus.IN_PROGRESS], to: SportEventStatus.COMPLETED },
+      { from: [SportEventStatus.IN_PROGRESS], to: SportEventStatus.CANCELLED },
+    ])('sends the board again, naming the event $to, once a write moves that event\'s status', async (move) => {
+      const { live, contest, viewerHeaders } = await liveAndNext(60);
+      const before = await poll(contest.id, viewerHeaders);
+      const etag = String(before.headers.etag);
+
+      await asWriteRoute(() => new PrismaSportEventRepository(getAppPrisma()).moveStatus([live.event.id], move));
+      let after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      for (let attempt = 0; attempt < 100 && after.statusCode === 304; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        after = await poll(contest.id, { ...viewerHeaders, 'if-none-match': etag });
+      }
+
+      expect(eventsShown(before).at(0)).toEqual([live.event.id, SportEventStatus.IN_PROGRESS, true]);
+      expect(after.headers.etag).not.toBe(etag);
+      expect(eventsShown(after).at(0)).toEqual([live.event.id, move.to, true]);
+    });
+
+    /** Each event the board lists: its id, status and whether its picks are revealed. */
+    function eventsShown(read: Awaited<ReturnType<typeof poll>>) {
+      return ContestLeaderboardResponseSchema.parse(read.json()).events.map((event) => [event.sportEventId, event.status, event.isRevealed]);
+    }
 
     /** A live major and the next, starting `startsInMinutes` from now, with one entry picking in both. */
     async function liveAndNext(startsInMinutes: number) {

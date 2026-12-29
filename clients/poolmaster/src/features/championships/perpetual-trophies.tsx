@@ -57,13 +57,14 @@ export function SquadPerpetualPlates({ plates }: { plates: SquadPerpetualPlateDt
   return plates.map((won) => (
     <SectionRow
       key={`${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
+      layout="stacked"
       name={(
         <>
           <Icon icon={Award} inline size={16} tone="muted" />
           {describeWonPlate(won)}
         </>
       )}
-      testId={`squad-history-plate-${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
+      testId={`team-history-plate-${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
     />
   ));
 }

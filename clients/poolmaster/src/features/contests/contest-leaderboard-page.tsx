@@ -2,7 +2,7 @@ import { eventNameLabel, displayString } from '@poolmaster/contract/display-stri
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import type { ContestDto } from '@/lib/api';
+import type { ContestLeaderboardEventDto } from '@/lib/api';
 import {
   Button,
   Chip,
@@ -170,7 +170,7 @@ function PickRow({
 
 function EntryBlock({
   entry,
-  contestEvents,
+  boardEvents,
   gridTemplateColumns,
   isCollapsed,
   isMine,
@@ -182,8 +182,8 @@ function EntryBlock({
   entry: LeaderboardEntryRow;
   /** The contest's league, for the entry's (i) peek at its team. */
   league: { code: string; id: string };
-  /** The contest's events by id when it covers several, for the per-event line; else null. */
-  contestEvents: ReadonlyMap<string, ContestDto['sportEvents'][number]> | null;
+  /** The board's events by id when the contest covers several, for the per-event line; else null. */
+  boardEvents: ReadonlyMap<string, ContestLeaderboardEventDto> | null;
   gridTemplateColumns: string;
   isCollapsed: boolean;
   isMine: boolean;
@@ -246,14 +246,14 @@ function EntryBlock({
                 </span>
                 {isMine ? <MineMarker /> : null}
               </span>
-              {contestEvents && entry.events.length > 0 ? (
+              {boardEvents && entry.events.length > 0 ? (
                 <span className="mt-1 block text-xs text-muted-foreground" data-testid={`contest-leaderboard-events-${entry.entryId}`}>
                   {entry.events.map((event, index) => (
                     <span key={event.sportEventId}>
                       {index > 0 ? ' · ' : null}
-                      {displayString('page.contests.boardEventResult', { event: eventLabelOf(contestEvents.get(event.sportEventId)), position: event.displayPosition ?? NO_SCORE, total: event.total ?? NO_SCORE })}
+                      {displayString('page.contests.boardEventResult', { event: eventLabelOf(boardEvents.get(event.sportEventId)), position: event.displayPosition ?? NO_SCORE, total: event.total ?? NO_SCORE })}
                       {/* A final event's first place won it (#714): each major has its own winner. */}
-                      {event.position === 1 && contestEvents.get(event.sportEventId)?.status === SportEventStatus.COMPLETED ? (
+                      {event.position === 1 && boardEvents.get(event.sportEventId)?.status === SportEventStatus.COMPLETED ? (
                         <Trophy
                           aria-label={displayString('page.contests.boardEventWinner')}
                           className="ml-1 inline text-primary"
@@ -311,9 +311,9 @@ export function ContestLeaderboardPage() {
   const contestQuery = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
 
   // #112 — the same cadence the contest board polls entries on, driven by the same predicate.
-  // The contest read above refreshes until settlement (#362), so this starts when play starts and
-  // stops when the contest settles, and each status change it sees reads the leaderboard once
-  // more, which is how the final standings land.
+  // The contest above is read again when its status check or this board says its status changed
+  // (#4095), so this starts when play starts and stops when the contest settles, and each status
+  // change reads the leaderboard once more, which is how the final standings land.
   // A bracket (#721), a pick'em contest (#718) and a survivor contest (#719) have their own boards; the roster board waits
   // for the contest to say which it is, since it refuses a prediction contest.
   const contestType = contestQuery.data?.contestType;
@@ -402,14 +402,10 @@ export function ContestLeaderboardPage() {
   const participantNoun = sportVocabulary(leaderboardQuery.data).participant;
   const gridTemplateColumns = leaderboardGridColumns(view);
   const hasStatLines = view.entries.some((entry) => entry.picks.some((pick) => pick.statLine));
-  const isMultiEvent = contest.sportEvents.length > 1;
-  const contestEvents = isMultiEvent
-    ? new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent]))
-    : null;
-  // An event's picks are on the board once the API reveals a slot it plays (#2633): from its
-  // close on a live contest, at once after a random draw deals, and on a final contest.
-  const revealedEventIds = new Set(contest.coveredSlots.filter((slot) => slot.isRevealed).map((slot) => slot.sportEventId));
-  const revealedEvents = contest.sportEvents.filter((sportEvent) => revealedEventIds.has(sportEvent.sportEventId));
+  // The events come from the board, the page's one repeating read, so a live page sees the next
+  // one revealed, won or cancelled (#4095).
+  const { events } = leaderboardQuery.data;
+  const boardEvents = events.length > 1 ? new Map(events.map((event) => [event.sportEventId, event])) : null;
 
   // #1740 — the counting rule shows once, in the header, rather than on every entry's bar. M is
   // what a full entry holds under the contest's rules, so a short entry cannot shrink it; where
@@ -446,6 +442,7 @@ export function ContestLeaderboardPage() {
           {view.currentRoundLabel}
         </Chip>
       ) : null}
+      scheduledEvents={events}
       summary={countingRule ? <span data-testid="contest-leaderboard-counting-rule">{countingRule}</span> : undefined}
       // #246 — an entry's standing is frozen at settlement while each participant's own score
       // stays live, so a late correction can make the two disagree on this very page. Say so
@@ -453,7 +450,7 @@ export function ContestLeaderboardPage() {
       settledNote={displayString('page.contests.boardSettledNote', { when: formatDateTimeDisplay(contest.endsAt, displayPreferences, displayString('page.contests.boardAtEventEnd')) })}
     >
       <ContestEventSwitcher
-        events={revealedEvents}
+        events={events.filter((event) => event.isRevealed)}
         onChange={(sportEventId) => {
           setRequestedEventId(sportEventId);
         }}
@@ -535,7 +532,7 @@ export function ContestLeaderboardPage() {
                 matchingEntries.map((entry) => (
                   <EntryBlock
                     entry={entry}
-                    contestEvents={contestEvents}
+                    boardEvents={boardEvents}
                     gridTemplateColumns={gridTemplateColumns}
                     isCollapsed={!openRows.isOpen(entry.entryId)}
                     isMine={isMySquadsEntry(mySquadId)(entry)}
@@ -577,7 +574,7 @@ export function ContestLeaderboardPage() {
   );
 }
 
-/** An entry's event as its leaderboard row names it: its name (#2314), or the word for an event the contest no longer lists. */
-function eventLabelOf(event: ContestDto['sportEvents'][number] | undefined): string {
+/** An entry's event as its leaderboard row names it: its name (#2314), or the word for an event the board does not list. */
+function eventLabelOf(event: ContestLeaderboardEventDto | undefined): string {
   return event === undefined ? displayString('page.contests.switcherEvent') : eventNameLabel(event);
 }

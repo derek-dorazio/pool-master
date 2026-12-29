@@ -179,7 +179,7 @@ Do not hide broken requests with local fallbacks.
 ### Generated Query Options
 
 Every read has one generated options function and one generated key function, named for
-its API operation (`getSquadYearOptions`, `getSquadYearQueryKey`). The SDK generator's
+its API operation (`getSquadYearHistoryOptions`, `getSquadYearHistoryQueryKey`). The SDK generator's
 TanStack Query plugin writes them beside the SDK into
 `packages/contract/generated/hey-api/@tanstack/`, built with the rest of the contract output
 and never committed (`architecture-rules.md` §2 *Contract Output Is Built, Never Committed*).
@@ -195,7 +195,7 @@ that folder: the contract package's build leaves it out, it has its own entry
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
 - **A read that cannot be asked yet** (an id or a year still loading) is
-  `readWhenKnown(getSquadYearOptions, year === null ? null : { ... })` from
+  `readWhenKnown(getSquadYearHistoryOptions, year === null ? null : { ... })` from
   `@/lib/api-reads`: no request and no data until the values are known. It compiles only for
   an operation that needs a value; a read that can be asked with nothing never waits.
 - **A write names the reads it makes stale by operation**, with

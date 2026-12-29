@@ -16,10 +16,10 @@ import {
   isActiveSquad,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
-import type { SquadDto, SquadMembershipDto } from '@poolmaster/shared/dto';
+import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import { toSquadDetailsDto, toSquadMembershipDto } from '../../mappers/squads.mapper';
+import { toSquadDetailsDto, toSquadSummary, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
 import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails } from './squad-name';
 import {
@@ -90,7 +90,8 @@ export class SquadService {
   /**
    * Every squad of a league, active or not, each with its owners, for the Teams page and Manage
    * teams.
-   * Don't use for: a page about one squad. Use `getSquad`.
+   * Don't use for: a page about one squad (`getSquad`), or a list to pick a squad from
+   * (`listSquadNames`).
    */
   async listSquads(leagueId: string, userId: string): Promise<SquadDto[]> {
     this.logger?.debug({
@@ -104,6 +105,14 @@ export class SquadService {
       data: { leagueId, userId, squadCount: result.length },
     }, 'Listed squads');
     return result;
+  }
+
+  /**
+   * Every squad of a league by id and name, active or not, oldest first: what a team picker offers.
+   * Don't use for: a squad's owners, status or icon. Use `listSquads` or `getSquad`.
+   */
+  async listSquadNames(leagueId: string): Promise<SquadSummaryDto[]> {
+    return (await this.squadRepo.findAllOfLeague(leagueId)).map(toSquadSummary);
   }
 
   /**

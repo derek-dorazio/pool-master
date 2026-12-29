@@ -60,6 +60,7 @@ import {
   fakeSquadMembershipRepo,
   fakeSquadRepo,
   fakeUserRepo,
+  statusSourceOf,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import { CORRECT_PICK_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
@@ -69,6 +70,7 @@ import { DEFAULT_BOARD, LeaderboardKind } from '../../../packages/core-api/src/m
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyError } from '../../support/unique-key-taken';
+import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { platinumEntitlements } from '../../support/plan-entitlements';
@@ -272,6 +274,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     // A fake key read reports newer results each time (repo-fakes), so with no late board sent every read computes.
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(100),
     leaderboardCacheMaxStaleMs: 0,
+    contestStatusCache: new ReadCache(0),
     ...deps,
   });
 }
@@ -519,6 +522,84 @@ describe('ContestService', () => {
       const result = await service.getContest('draft', { userId: 'user-1', isRootAdmin: false });
 
       expect(result !== null).toBe(found);
+    });
+  });
+
+  describe('getContestStatus (#4095)', () => {
+    const LOCK = new Date('2026-04-09T11:35:00.000Z');
+    const member = { userId: 'user-1', isRootAdmin: false };
+    const beforeLock = (seconds: number) => new Date(LOCK.getTime() - seconds * 1000);
+
+    /** The service over one contest, keeping its status facts 30 seconds, with a clock the test moves. */
+    function watched(contest: Contest, memberships = createMockMembershipRepo()) {
+      const findStatusSourceById = jest.fn().mockImplementation(async () => statusSourceOf(contest));
+      const findWithSportById = jest.fn().mockResolvedValue(contest);
+      const clock = { now: beforeLock(600) };
+      const service = buildService({
+        contests: createMockContestRepo({ findWithSportById, findStatusSourceById }),
+        memberships,
+        contestStatusCache: new ReadCache(30_000),
+        now: () => clock.now,
+      });
+      return { service, clock, findStatusSourceById, findWithSportById };
+    }
+    const open = buildContest({ id: 'c-1', status: ContestStatus.OPEN, sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1', LOCK)] });
+
+    it('reads the contest once for two viewers in the same half minute, and works out when to check again for each request, never keeping it', async () => {
+      const { service, clock, findStatusSourceById } = watched(open);
+
+      const first = await service.getContestStatus('c-1', member);
+      clock.now = beforeLock(580);
+      const second = await service.getContestStatus('c-1', { userId: 'user-2', isRootAdmin: false });
+
+      expect(findStatusSourceById).toHaveBeenCalledTimes(1);
+      expect([first, second].map((check) => [check?.answeredAt, check?.checkAgainAt])).toEqual([
+        [beforeLock(600), beforeLock(570)],
+        [beforeLock(580), beforeLock(550)],
+      ]);
+    });
+
+    it('reads the contest again once half a minute has passed', async () => {
+      const { service, clock, findStatusSourceById } = watched(open);
+
+      await service.getContestStatus('c-1', member);
+      clock.now = beforeLock(570);
+      await service.getContestStatus('c-1', member);
+
+      expect(findStatusSourceById).toHaveBeenCalledTimes(2);
+    });
+
+    it('answers a contest that went live within the kept half minute as live, with its new last change and no further check', async () => {
+      const { service, clock, findWithSportById } = watched(open);
+      const updatedAt = beforeLock(0);
+
+      const before = await service.getContestStatus('c-1', member);
+      clock.now = beforeLock(-1);
+      findWithSportById.mockResolvedValue({ ...open, status: ContestStatus.ACTIVE, updatedAt });
+      const after = await service.getContestStatus('c-1', member);
+
+      expect(before).toMatchObject({ status: ContestStatus.OPEN, checkAgainAt: beforeLock(570) });
+      expect(after).toMatchObject({ status: ContestStatus.ACTIVE, updatedAt, checkAgainAt: null });
+    });
+
+    it('answers a member a draft as missing even after its commissioner\'s check was kept', async () => {
+      const findByLeagueAndUser = mockFn<LeagueMembershipRepository['findByLeagueAndUser']>(async (_leagueId, userId) => buildMembership({ role: userId === 'boss' ? LeagueRole.COMMISSIONER : LeagueRole.MEMBER }));
+      const { service } = watched({ ...open, status: ContestStatus.DRAFT }, createMockMembershipRepo({ findByLeagueAndUser }));
+
+      const asCommissioner = await service.getContestStatus('c-1', { userId: 'boss', isRootAdmin: false });
+      const asMember = await service.getContestStatus('c-1', member);
+
+      expect([asCommissioner?.status, asMember]).toEqual([ContestStatus.DRAFT, null]);
+    });
+
+    it('answers a contest that is not there as missing', async () => {
+      await expect(buildService().getContestStatus('gone', member)).resolves.toBeNull();
+    });
+
+    it('answers a contest deleted while its status was being read as missing', async () => {
+      const service = buildService({ contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(open), findStatusSourceById: jest.fn().mockResolvedValue(null) }) });
+
+      await expect(service.getContestStatus('c-1', member)).resolves.toBeNull();
     });
   });
 
@@ -3073,6 +3154,31 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     const times = await service.findContestTimes([covering('scheduled', slotStart, slotLock), covering('unscheduled', null, null)], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 
     expect(times).toEqual(new Map([['scheduled', { locksAt: slotLock, startsAt: slotStart }], ['unscheduled', { locksAt: null, startsAt: null }]]));
+  });
+
+  it('answers a squares contest\'s status check with the lock and kickoff of its own game, as its contest read has them (#4095)', async () => {
+    const { service } = squaresService(new Date(KICKOFF.getTime() - 60 * 60_000));
+    const match = legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF });
+    const checking = buildService({
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(squares) }),
+      eventGames: gameReadersOver(inMemoryMatchReads(async () => [match])).eventGames,
+      now: () => new Date(KICKOFF.getTime() - 60 * 60_000),
+    });
+
+    const check = await checking.getContestStatus(squares.id, { userId: 'user-1', isRootAdmin: false });
+
+    const times = (await service.findContestTimes([squares], new Map([[STARTED_EVENT.id, STARTED_EVENT]]))).get(squares.id);
+    expect(check).toMatchObject({ locksAt: expectDefined(times?.locksAt), startsAt: KICKOFF });
+    expect(check?.checkAgainAt).toEqual(new Date(expectDefined(times?.locksAt).getTime() - 30 * 60_000));
+  });
+
+  it('keeps a contest\'s real lock once its event has finished, on its page as on its status check (#4095)', async () => {
+    const lock = new Date(KICKOFF.getTime() - 5 * 60_000);
+    const contest = buildContest({ id: 'finished', status: ContestStatus.ACTIVE, sportEventIds: [STARTED_EVENT.id], coveredSlots: [buildCoveredSlot({ seasonSlotId: 'slot-1', sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.COMPLETED, startsAt: KICKOFF, locksAt: lock })] });
+
+    const times = await buildService().findContestTimes([contest], new Map([[STARTED_EVENT.id, { ...STARTED_EVENT, status: SportEventStatus.COMPLETED }]]));
+
+    expect(times.get('finished')).toEqual({ locksAt: lock, startsAt: KICKOFF });
   });
 
   it('leaves a cancelled covered slot out of a contest\'s lock and first start, reading them from the slots still played (#3079)', async () => {

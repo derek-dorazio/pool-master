@@ -878,7 +878,7 @@ The year in review (`YEAR_IN_REVIEW`, #872, #2666, category Results) goes out by
 league's championship year closes: the close queues a `YEAR_IN_REVIEW_EMAILS` job in its own
 write, and nobody presses Send. Each active owner of an active squad that placed that year gets
 its year: championship place and points (with its trophy), its contest 1sts, 2nds and 3rds and
-contests played, each cup it placed in, and a link to its squad page for that year. It follows
+contests played, each cup it placed in, and a link to its Team history page of that year (#4122). It follows
 the league's switches (#2667), read through `PlanEntitlementsService.forLeagueRow`: with the
 championship off it has no championship section, with the cups off no cups and no medal counts,
 and with both off nothing is sent. Its subject (league, year, per person) sends each once, so a

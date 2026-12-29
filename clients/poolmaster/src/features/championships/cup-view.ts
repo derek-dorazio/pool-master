@@ -19,12 +19,6 @@ export function describeMovement(movement: number | null): Movement {
     : { label: `▼${places}`, description: displayString('page.championships.cupDown', { count: places }), direction: 'down' };
 }
 
-/** Whether a cup has a projection to show: it is open and a contest it counts is live. */
-export function hasLiveContest(cup: CupDto): boolean {
-  return cup.status === CupStatus.OPEN
-    && cup.contests.some((contest) => contest.status === ContestStatus.ACTIVE && contest.count === CupContestCount.NOT_FINAL);
-}
-
 /** What the greyed "If it ended now" column shows for a squad: "2nd · 25", "T1 · 72.5". */
 export function formatProjectedStanding(
   row: Pick<CupProjectedStandingDto, 'position' | 'tied' | 'points'>,

@@ -623,7 +623,7 @@ test.describe('the member journey, acts 1-3', () => {
 // Act 4 writes round scores and moves the event to IN_PROGRESS: the least reversible step in the
 // journey, and one that activates the contest and mails its members.
 test('act 4: the feed reports round 1, which starts the tournament, and the root admin reads every role\'s writes back', async ({ page }) => {
-  // The leaderboard page left open across the start waits out one of its own polls.
+  // The contest page left open across the start waits until the start's jobs have run.
   test.setTimeout(240_000);
   const state = requireJourney();
   const { run } = state;
@@ -650,10 +650,14 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
 
   await test.step('the contest page opened before the start turns into the leaderboard without a reload', async () => {
     // The browser reproduction of #362: before the fix this page kept the contest status it
-    // loaded with and never fetched the leaderboard again.
+    // loaded with and never fetched the leaderboard again. The play moves the start here from days
+    // off, so the page learns of it as a member returning to the tab does (#4095). A headless tab
+    // counts as looked at all along, so the return is told to it, until the start's jobs have run.
     await leaderboardTab.bringToFront();
-    await expect(leaderboardTab.getByTestId(`contest-leaderboard-entry-${state.entryId}`))
-      .toBeVisible({ timeout: LIVE_PAGE_TIMEOUT_MS });
+    await expect(async () => {
+      await leaderboardTab.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+      await expect(leaderboardTab.getByTestId(`contest-leaderboard-entry-${state.entryId}`)).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: LIVE_PAGE_TIMEOUT_MS });
     await expect(leaderboardTab.getByTestId('contest-board-entries')).toHaveCount(0);
     await leaderboardTab.close();
   });
@@ -852,6 +856,15 @@ test('act 6: completing the event settles the contest and freezes its standing a
     return tab;
   });
 
+  await test.step('the Points race works out where the squads would stand if the live contest ended now, once asked', async () => {
+    await page.goto(`/league/${run.leagueCode}/championships/${state.championshipYear}/race/${state.tourId}`);
+    await expect(page.getByTestId('cup-standings')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'If it ended now' })).toHaveCount(0);
+    await page.getByTestId('cup-projection-show').click();
+    await expect(page.getByTestId('cup-projection-as-of')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'If it ended now' })).toBeVisible();
+  });
+
   await test.step(`the card is short exactly round ${ACT_6_FINAL_ROUND}`, async () => {
     // Which rounds are outstanding comes from the event's own schedule, not from a count this
     // file knows — and is then held to the single round this act has a plan for. If act 5 ever
@@ -942,6 +955,33 @@ test('act 6: completing the event settles the contest and freezes its standing a
     await expect(page.getByTestId('championship-standings')).toBeVisible();
   });
 
+  await test.step('the member\'s team page opens the team\'s history, whose year lists the settled contest, another team is one pick away, and the address opens the same page on its own', async () => {
+    const answer = await page.request.get(`/api/v1/leagues/${state.leagueId}/squads/`);
+    expect(answer.ok(), `GET the league's squads answered ${answer.status()}`).toBe(true);
+    const { squads } = (await answer.json()) as { squads: { id: string; name: string }[] };
+    const teamId = squads.find((squad) => squad.name === run.squadName)?.id;
+    const other = squads.find((squad) => squad.name !== run.squadName);
+    await page.goto(`/league/${run.leagueCode}/teams/${teamId}`);
+    await page.getByTestId('team-history-link').click();
+    await expect(page.getByTestId('team-all-time-page')).toBeVisible();
+    await expect(page.getByTestId('team-history-name')).toHaveText(run.squadName);
+    await expect(page.getByTestId('team-history-trophy-case')).toBeVisible();
+    await page.getByTestId(`team-history-year-${state.championshipYear}`).click();
+    await expect(page.getByTestId('team-year')).toBeVisible();
+    await expect(page.getByTestId(`team-year-contest-${state.contestId}`)).toBeVisible();
+    const teamYearUrl = page.url();
+
+    await page.getByTestId('team-history-picker').selectOption(String(other?.id));
+    await expect(page).toHaveURL(new RegExp(`/championships/${state.championshipYear}/teams/${other?.id}$`));
+    await expect(page.getByTestId('team-history-name')).toHaveText(String(other?.name));
+
+    const sharedTab = await page.context().newPage();
+    await sharedTab.goto(teamYearUrl);
+    await expect(sharedTab.getByTestId('team-history-name')).toHaveText(run.squadName);
+    await expect(sharedTab.getByTestId(`team-year-contest-${state.contestId}`)).toBeVisible();
+    await sharedTab.close();
+  });
+
   await test.step('a late score correction moves the golfer and leaves the settled standing alone', async () => {
     const counting = bestOf(settled, settled.entry.countingIds);
     const scoreBefore = scoreOn(settled, counting);
@@ -977,9 +1017,9 @@ test('act 6: completing the event settles the contest and freezes its standing a
 });
 
 /**
- * #362 — how long a leaderboard page left open gets to catch up on its own: one 30-second poll,
- * of the contest to see a status change (which reads the leaderboard straight away) or of the
- * leaderboard to see a new round, with room to spare. Comfortably over one interval rather than
+ * #362 — how long a leaderboard page left open gets to catch up on its own: one 30-second poll of
+ * the leaderboard, to see a new round or that the contest is final (which reads the contest
+ * straight away, #4095), with room to spare. Comfortably over one interval rather than
  * a sleep.
  */
 const LIVE_PAGE_TIMEOUT_MS = 75_000;

@@ -249,8 +249,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       orderBy: { squadId: 'asc' },
       select: { contestId: true, squadId: true },
     });
-    const winnerIds = new Map(runs.map((run): [string, string[]] => [run.id, []]));
-    for (const { contestId, squadId } of winners) winnerIds.get(contestId)?.push(squadId);
+    const winnerIds = winnersByRun(runs, winners);
     return runs.map((run) => ({ ...run, winnerSquadIds: winnerIds.get(run.id) ?? [] }));
   }
 
@@ -259,11 +258,13 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
     // Every finish of a contest carries how many entries were ranked in it, so a 1st place's says it where the squad has none.
     const finishes = runs.length === 0 ? [] : await this.prisma.contestSquadFinish.findMany({
       where: { contestId: { in: runs.map((run) => run.id) }, OR: [{ place: 1 }, { squadId }] },
+      orderBy: { squadId: 'asc' },
       select: { contestId: true, squadId: true, place: true, tiedCount: true, rankedEntryCount: true },
     });
     const rankedEntryCounts = new Map(finishes.map((finish) => [finish.contestId, finish.rankedEntryCount]));
     const own = new Map(finishes.filter((finish) => finish.squadId === squadId).map(({ contestId, place, tiedCount }) => [contestId, { place, tiedCount }]));
-    return runs.map((run) => ({ ...run, contestId: run.id, rankedEntryCount: rankedEntryCounts.get(run.id) ?? 0, squadFinish: own.get(run.id) ?? null }));
+    const winnerIds = winnersByRun(runs, finishes.filter((finish) => finish.place === 1));
+    return runs.map((run) => ({ ...run, contestId: run.id, winnerSquadIds: winnerIds.get(run.id) ?? [], rankedEntryCount: rankedEntryCounts.get(run.id) ?? 0, squadFinish: own.get(run.id) ?? null }));
   }
 
   /** The open years' contests that earn a trophy, which is `trophyKeyOf`'s to say, so a caller reads finishes only of those that do. */
@@ -276,6 +277,13 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       return part === undefined || trophy === null ? [] : [{ ...openRunOf(row, part), trophy }];
     });
   }
+}
+
+/** The squads in 1st place of each run, in the order their finishes came. */
+function winnersByRun(runs: ReadonlyArray<{ id: string }>, wins: ReadonlyArray<{ contestId: string; squadId: string }>): ReadonlyMap<string, string[]> {
+  const winnerIds = new Map(runs.map((run): [string, string[]] => [run.id, []]));
+  for (const { contestId, squadId } of wins) winnerIds.get(contestId)?.push(squadId);
+  return winnerIds;
 }
 
 /** The league's completed contests History works from, squares aside, of every year but the closed ones named, in the order they settled. */

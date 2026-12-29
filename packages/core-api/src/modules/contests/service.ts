@@ -127,6 +127,7 @@ import {
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf } from './leaderboard-keys';
+import { contestStatusCheckOf, contestStatusFactsOf, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
 import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, settledWeekGameSidesOf } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames } from './pick-em-standings';
 import { narrowedEntries } from './leaderboard-narrowing';
@@ -174,6 +175,7 @@ import {
   contestCutoff,
   slotWindowNeedsMatchups,
   cutoffFirstStart,
+  cutoffLock,
   cutoffTiming,
   type ContestCutoff,
   type EventTiming,
@@ -300,6 +302,8 @@ export interface ContestServiceDeps {
   leaderboardStore: LeaderboardStore<ComputedLeaderboard>;
   /** How long a kept board may last have been current and still be sent while its successor computes (#3114). */
   leaderboardCacheMaxStaleMs: number;
+  /** The task's kept status checks (#4095): one read a contest while it lasts, however many viewers ask. */
+  contestStatusCache: ContestStatusCache;
 }
 
 /** A board as the cache keeps it (#3114): the board, and when time alone changes it. */
@@ -384,16 +388,45 @@ export class ContestService {
       this.logger.warn({ contestId }, 'contest get missing contest');
       return null;
     }
-    if (
-      viewer
-      && contest.status === ContestStatus.DRAFT
-      && !(await this.canManageContests(contest.leagueId, viewer))
-    ) {
+    if (viewer && await this.hidesDraftFrom(contest, viewer)) {
       this.logger.warn({ contestId, userId: viewer.userId }, 'contest get hid a draft contest from a member');
       return null;
     }
     this.logger.info({ contestId }, 'contest get completed');
     return contest;
+  }
+
+  /** Whether the contest is a DRAFT the viewer may not see (#117): only its commissioners and root admins may. */
+  private async hidesDraftFrom(contest: Pick<ContestRow, 'status' | 'leagueId'>, viewer: ContestViewer): Promise<boolean> {
+    return contest.status === ContestStatus.DRAFT && !(await this.canManageContests(contest.leagueId, viewer));
+  }
+
+  /**
+   * Whether a contest has changed since an open page read it, and when to ask again (#4095): the
+   * contest page's status check. A DRAFT answers as missing, as `getContest` has it, judged on the
+   * contest's row before anything kept is used. Its status and last change are that row's, so a
+   * contest that has gone live is answered as live at once. Its times are kept for every viewer;
+   * those worked out from now are not.
+   * Don't use for: loading the page (`getContest`).
+   * Returns: the contest's status, lock, first start, draw and last change; no event, slot or entry.
+   */
+  async getContestStatus(contestId: string, viewer: ContestViewer): Promise<ContestStatusCheck | null> {
+    const contest = await this.deps.contests.findRowById(contestId);
+    if (!contest || await this.hidesDraftFrom(contest, viewer)) {
+      this.logger.warn({ contestId, userId: viewer.userId }, 'contest status check missing contest');
+      return null;
+    }
+    const facts = await this.deps.contestStatusCache.get(contestId, this.now(), () => this.readStatusFacts(contestId));
+    if (facts === null) return null;
+    return contestStatusCheckOf(contest, facts, this.now());
+  }
+
+  /** What the status check keeps of a contest: one read, and one more for a squares contest's Game. */
+  private async readStatusFacts(contestId: string): Promise<ContestStatusFacts | null> {
+    const source = await this.deps.contests.findStatusSourceById(contestId);
+    if (source === null) return null;
+    const gameTimes = source.squaresGame === undefined ? [] : await this.deps.eventGames.gameTimes([source.squaresGame.sportEventRoundMatchGameId]);
+    return contestStatusFactsOf(source, gameTimes);
   }
 
   /**
@@ -567,7 +600,7 @@ export class ContestService {
       const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
       const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
       return [contest.id, first === undefined ? { locksAt: null, startsAt: null } : {
-        locksAt: cutoffTiming(cutoff, first, gameTimes).startDate,
+        locksAt: cutoffLock(cutoff, first, gameTimes),
         startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, first, gameTimes),
       }];
     }));
@@ -1227,6 +1260,10 @@ export class ContestService {
       .reduce<Date | null>((soonest, revealsAt) => (soonest === null || revealsAt < soonest ? revealsAt : soonest), null);
     const leaderboard: ContestLeaderboardModel = {
       contestId,
+      contestStatus: contest.status,
+      // Right for as long as the board is kept: a status move gives its event a new results
+      // version, and the board is not sent from the next reveal on (`validUntil`).
+      events: reveals.map(({ event, reveal }) => ({ id: event.id, name: event.name, weekName: event.weekName, startDate: event.startDate, status: event.status, isRevealed: reveal.revealed })),
       sportEventId: shownEvent.id,
       sport: shownEvent.sport,
       participantType: shownEvent.participantType,
@@ -1292,6 +1329,7 @@ export class ContestService {
     const boardOf = (gameCount: number, finalTotalPoints: number | null, entries: BracketLeaderboardEntryRow[]): { leaderboard: BracketLeaderboardModel } => ({
       leaderboard: {
         contestId,
+        contestStatus: contest.status,
         sportEventId: event.id,
         eventCancelled: event.status === SportEventStatus.CANCELLED,
         gameCount,
@@ -1564,6 +1602,7 @@ export class ContestService {
 
     const leaderboard: PickEmLeaderboardModel = {
       contestId,
+      contestStatus: contest.status,
       currentWeekId: currentWeek?.weekId ?? null,
       // Live while its standings are scored live: started and not yet settled.
       currentWeekLive: boardCurrentWeekLive(currentWeek, (week) => week.settled),
@@ -1739,6 +1778,7 @@ export class ContestService {
     const currentWeek = boardCurrentWeek(season.weeks);
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
+      contestStatus: contest.status,
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
       currentWeekLive: boardCurrentWeekLive(currentWeek, decidedOf),
@@ -2356,7 +2396,7 @@ function leaderboardScoringRefusal(contestId: string, reason: ContestScoringReso
   );
 }
 
-/** Each event's timing as a contest's window runs on it: its cutoff's, over the event's covered slots or its Game (`window`, whose start is the lock). */
+/** Each event's timing as a contest's window runs on it: its cutoff's, over the event's covered slots or its Game (`window`, whose start is the lock until the event finishes). */
 function eventWindows<Event extends EventTiming & { id: string }>(
   events: readonly Event[],
   cutoff: ContestCutoff,

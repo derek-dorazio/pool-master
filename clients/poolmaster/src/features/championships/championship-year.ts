@@ -2,7 +2,7 @@ import { slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
 import { type DisplayPreferences, formatDateDisplay, formatDayDisplay } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
-import { buildLeagueChampionshipsPath, buildLeaguePointsRaceIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeaguePointsRaceIndexPath, buildLeagueTeamYearIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 
 /** A year from the route, such as "2026"; null for anything else. */
 export function parseChampionshipYearParam(value: string | undefined): number | null {
@@ -34,8 +34,8 @@ export function championshipsTitle(year: number, isClosed: boolean) {
   return isClosed ? displayString('page.championships.yearChampionships', { year }) : displayString('page.championships.yearRace', { year });
 }
 
-/** The Championships tabs that read one year, which the season picker moves between years; All years is the fourth. */
-export type ChampionshipsYearTab = 'championship' | 'trophies' | 'race';
+/** The Championships tabs that read one year, which the season picker moves between years; All years is the other one. */
+export type ChampionshipsYearTab = 'championship' | 'trophies' | 'race' | 'teams';
 
 /** Where each year-based tab opens for a year. */
 export function championshipsYearTabPaths(leagueCode: string, year: number): Record<ChampionshipsYearTab, string> {
@@ -43,6 +43,7 @@ export function championshipsYearTabPaths(leagueCode: string, year: number): Rec
     championship: buildLeagueChampionshipsPath(leagueCode, year),
     trophies: buildLeagueTrophyCasePath(leagueCode, year),
     race: buildLeaguePointsRaceIndexPath(leagueCode, year),
+    teams: buildLeagueTeamYearIndexPath(leagueCode, year),
   };
 }
 
