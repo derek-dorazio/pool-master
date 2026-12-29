@@ -9,7 +9,7 @@
  * BEST member picks the best-rated players and a WORST member the worst for the final's Clutch
  * Card, which settles once the final's box scores are read. See `README.md` for how a run is built.
  */
-import { getEvent, getEventBracket, getSeasonSlotBracketSeats, getSportLeagueSettings, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
+import { getEvent, getEventSchedule, getSeasonSlotBracketSeats, getSportLeagueSettings, listEventParticipants, listPlatformScoringProfiles, setSeasonSlotBracketSeats, updateEventParticipants, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { scoreOfText } from '../support/score-text';
 import { awaitJobsIdle, must } from './harness';
 import { asksAboutSchedule, awaitJob, awaitPickRoom, contestFromSetup, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncEvents, syncField, syncReferenceSeason, syncScores, type SeasonSlot, type SyncedLeague } from './journey';
@@ -236,7 +236,7 @@ function unweighted(stat: string): never {
 /** The bracket's matches of the wave's round still to play whose two nations are known, the stronger first. */
 async function waveMatches(active: SeasonRun, world: FifaWorld, league: SyncedLeague, eventId: string, wave: SeasonSlot['slotKind']): Promise<WaveMatch[]> {
   const slots = await seasonSlots(active.admin, league);
-  const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: active.admin, path: { eventId } }), 'Read the bracket');
   const { participants } = await must(listEventParticipants({ client: active.admin, path: { eventId } }), 'List the field');
   const nationOf = (fieldRowId: string | null | undefined) => {
     const row = participants.find((each) => each.id === fieldRowId);

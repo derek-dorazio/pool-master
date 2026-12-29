@@ -21,7 +21,7 @@ export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'findPostponedOrMoved' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
-  | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds'
+  | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent'
   | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'
   | 'findMatchResults' | 'findResultsInRound' | 'roundHoldsPeriodScore'>
   & SlotResultsBatchRepository;
@@ -30,7 +30,7 @@ function shapeOf({ games: _games, ...match }: SportEventRoundMatchResults): Spor
   return match;
 }
 
-function scheduleOf(match: SportEventRoundMatchResults): SportEventRoundMatchSchedule {
+export function scheduleOf(match: SportEventRoundMatchResults): SportEventRoundMatchSchedule {
   return { ...match, games: match.games.map(({ sideResults: _sideResults, ...game }) => game) };
 }
 
@@ -114,6 +114,7 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
     findMatchResults: async (matchId) => (await stored()).find((match) => match.id === matchId) ?? null,
     findResultsInRound: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).filter((match) => match.roundNumber === roundNumber),
     roundHoldsPeriodScore: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).some((match) => match.roundNumber === roundNumber && hasPeriodScores(match)),
+    findGameInEvent: async (sportEventId, gameId) => (await ofEvents([sportEventId])).flatMap((match) => match.games).find((game) => game.id === gameId) ?? null,
     findResultsByGameIds: async (gameIds) => {
       const games = (await stored()).flatMap(({ games: played, ...match }) => played.map((game) => ({ match, game })));
       return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter(({ game }) => game.id === gameId));

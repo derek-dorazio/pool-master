@@ -1,3 +1,4 @@
+import { gameOneScores } from '../support/game-results';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
@@ -9,7 +10,7 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
-  getEventBracket,
+  getEventSchedule,
   getSquaresBoard,
   listContestConfigTemplates,
   getContestConfiguration,
@@ -80,7 +81,7 @@ async function titleGame(a: Client, sport: Sport, periods: TestSlotPeriods, { ga
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, released.response?.status]).toEqual([undefined, 200]);
-  const [game] = expectDefined((await getEventBracket({ client: a, path: { eventId } })).data).matches.map(withHomeAwayRead);
+  const [game] = expectDefined((await getEventSchedule({ client: a, path: { eventId } })).data).matches.map(withHomeAwayRead);
   const described = { eventExternalId: title.externalId, gameExternalId: weekGameKey(title.externalId, 1) };
   /** The feed states the final, with each period's points taken from the scoreboard at each period's end. */
   const playFinal = (ends: readonly { homeScore: number; awayScore: number }[]) => {
@@ -100,7 +101,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     // --- The title game, not yet played ------------------------------------------------------------
     const { sportLeagueId, eventId, game: superBowl, kickOff, playFinal } = await titleGame(a, Sport.FOOTBALL, { unit: PeriodUnit.QUARTER, count: 4 }, { games: 4 });
     const event = { id: eventId };
-    expect([superBowl.status, superBowl.homeScore]).toEqual(['SCHEDULED', null]);
+    expect([superBowl.status, (await gameOneScores(a, superBowl)).homeScore]).toEqual(['SCHEDULED', null]);
 
     // --- The league, and a squares contest from the NFL's squares preset ----------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Squares Commissioner', leagueName: `Squares ${RUN}` });

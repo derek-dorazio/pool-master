@@ -174,7 +174,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const golf = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { onPgaTour: true })), name: `Field Open ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, slots: [{ startsAt: KICKOFF }] });
 
-    const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${golf.id}/bracket`, headers: rootAdmin.headers });
+    const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${golf.id}/schedule`, headers: rootAdmin.headers });
 
     expect(errorOf(refused)).toEqual([422, 'SPORT_EVENT_NOT_BRACKET']);
   });

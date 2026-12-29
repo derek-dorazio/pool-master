@@ -1,8 +1,8 @@
 import { HomeAway, MatchSideOutcome } from '@poolmaster/contract';
-import type { GamePicksResponse, GameSideResultDto, SportEventRoundMatchDto, SportEventRoundMatchGameDto, SportEventRoundMatchSideDto } from './api';
+import type { GamePicksResponse, ScheduledGameDto, SportEventRoundMatchDto, SportEventRoundMatchSideDto } from './api';
 
 /**
- * Reading a match on its sides (#2184): each side by its number, the team on it, its result, and
+ * Reading a match on its sides (#2184): each side by its number, the team on it, how it came out, and
  * where it played game 1. Every screen that shows a match reads it through these, so none of them
  * reaches into the sides list on its own. The facts are the API's; these only look them up.
  */
@@ -39,13 +39,8 @@ export function isTied(match: { sides: readonly DecidedSide[] }): boolean {
 }
 
 /** A match's game 1: a single game's only game, a series' opener. */
-export function gameOne(match: Pick<SportEventRoundMatchDto, 'games'>): SportEventRoundMatchGameDto | undefined {
+function gameOne(match: Pick<SportEventRoundMatchDto, 'games'>): ScheduledGameDto | undefined {
   return match.games.find((game) => game.gameNumber === 1);
-}
-
-/** One side's result in a game. */
-export function sideResultIn(game: SportEventRoundMatchGameDto | undefined, sideNumber: number): GameSideResultDto | undefined {
-  return game?.sideResults.find((result) => result.sideNumber === sideNumber);
 }
 
 /** Two sides in the order a schedule names them, and whether a "vs" joins them in place of "at". */
@@ -73,7 +68,7 @@ function billInOrder<Side extends { sideNumber: number }>(sides: readonly Side[]
 /** A match's two sides as a schedule bills them, from where each side plays game 1. */
 export function billedSides(match: Pick<SportEventRoundMatchDto, 'sides' | 'games'>): BilledSides<SportEventRoundMatchSideDto> {
   const game = gameOne(match);
-  return billInOrder(match.sides, (side) => sideResultIn(game, side.sideNumber)?.homeAway ?? HomeAway.NONE);
+  return billInOrder(match.sides, (side) => game?.sides.find((each) => each.sideNumber === side.sideNumber)?.homeAway ?? HomeAway.NONE);
 }
 
 /** The two sides of a game whose read says where each plays (a pick screen's, #2016, a pick'em board's, a squares game choice's), as a schedule bills them. */

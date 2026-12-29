@@ -732,7 +732,7 @@ describe('ContestService.livePositionsOfMany, for one contest', () => {
     const context = setup();
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK);
 
-    const positions = (await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id);
+    const positions = (await context.contestService.livePositionsOfMany([context.contest])).get(context.contest.id);
 
     expect(positions).toEqual([
       { squadId: squadOf(context, 'entry-alice'), position: 1 },
@@ -745,19 +745,14 @@ describe('ContestService.livePositionsOfMany, for one contest', () => {
     const context = setup({ contestStatus: ContestStatus.OPEN });
     context.setNow(BEFORE_START);
 
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
+    expect((await context.contestService.livePositionsOfMany([context.contest])).get(context.contest.id)).toEqual([]);
   });
 
   it('ranks nobody in a squares contest, whose grid has no places until it settles', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.SQUARES });
+    const squares = { ...context.contest, contestType: ContestType.SQUARES };
+    context.world.contests.set(squares.id, squares);
 
-    expect((await context.contestService.livePositionsOfMany([context.contest.id])).get(context.contest.id)).toEqual([]);
-  });
-
-  it('refuses a contest that does not exist with CONTEST_NOT_FOUND', async () => {
-    const context = setup();
-
-    await expect(context.contestService.livePositionsOfMany(['contest-missing'])).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
+    expect((await context.contestService.livePositionsOfMany([squares])).get(context.contest.id)).toEqual([]);
   });
 });

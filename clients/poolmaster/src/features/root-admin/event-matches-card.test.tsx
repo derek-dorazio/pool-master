@@ -1,6 +1,6 @@
 import { SlotKind } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { EventRoundsTab } from './event-rounds-tab';
 import { EventTabOutlet } from './test/event-tab-outlet';
 import { sportEventFixture, sportLeagueFixture } from './sport-test-fixtures';
-import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
+import { homeAwayMatchFixture, homeAwaySideResults, type HomeAwayMatchFixture } from '@/features/contests/test/match-fixtures';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 // The Event page's Matches grid and each match's dialog (#1890). Results come only from the feed
@@ -18,7 +18,8 @@ import { roundSlot } from '@/features/contests/test/round-slots';
 
 const {
   getEventMock,
-  getEventBracketMock,
+  getEventScheduleMock,
+  getGameResultMock,
   listEventBracketTeamsMock,
   listSportLeaguesMock,
   mockLogger,
@@ -34,7 +35,8 @@ const {
   logger.child.mockReturnValue(logger);
   return {
     getEventMock: vi.fn(),
-    getEventBracketMock: vi.fn(),
+    getEventScheduleMock: vi.fn(),
+    getGameResultMock: vi.fn(),
     listEventBracketTeamsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     mockLogger: logger,
@@ -47,7 +49,8 @@ const listEventRoundsMock = vi.fn(() => ({ data: { rounds: [] } }));
 bindApiMocks({
   listEventRounds: listEventRoundsMock,
   getEvent: getEventMock,
-  getEventBracket: getEventBracketMock,
+  getEventSchedule: getEventScheduleMock,
+  getGameResult: getGameResultMock,
   listEventBracketTeams: listEventBracketTeamsMock,
   listSportLeagues: listSportLeaguesMock,
 });
@@ -97,13 +100,20 @@ const MATCHES = [
   }),
 ];
 
+/** Each game's result, as the read by its id answers it. */
+const RESULTS: Record<string, HomeAwayMatchFixture> = {
+  'm-1-g1': { homeScore: 80, awayScore: 61, isNeutralSite: true, periodScores: [{ periodNumber: 1, homeScore: 38, awayScore: 30 }, { periodNumber: 2, homeScore: 80, awayScore: 61 }] },
+  'm-2-g1': { homeScore: 1, awayScore: 1, homeShootoutScore: 3, awayShootoutScore: 4 },
+};
+
 function seed(matches: SportEventRoundMatchDto[] = MATCHES) {
   getEventMock.mockResolvedValue({ data: { event: tournament } });
   listSportLeaguesMock.mockResolvedValue({
     data: { sportLeagues: [sportLeagueFixture({ id: tournament.sportLeagueId, name: 'NCAA Men\'s Basketball' })] },
   });
   listEventBracketTeamsMock.mockResolvedValue({ data: { teams: [duke, vermont, houston, texas] } });
-  getEventBracketMock.mockResolvedValue({ data: { matches } });
+  getEventScheduleMock.mockResolvedValue({ data: { matches } });
+  getGameResultMock.mockImplementation(({ path: { gameId } }: { path: { gameId: string } }) => Promise.resolve({ data: { result: { gameId, sideResults: homeAwaySideResults(RESULTS[gameId] ?? {}) } } }));
 }
 
 function renderPage() {
@@ -142,18 +152,22 @@ describe('The Event page\'s Matches grid', () => {
     expect(screen.getByTestId('root-admin-event-match-2-1')).toHaveTextContent('(1) Duke vs TBD');
   });
 
-  it('shows each score home first, with the shoot-out after it, and nothing for a match not yet scored', async () => {
+  it('shows who won each match, a tie, and nothing for one not decided, and reads no score', async () => {
     seed();
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-event-match-1-1')).toHaveTextContent('80–61');
-    expect(screen.getByTestId('root-admin-event-match-1-2')).toHaveTextContent('1–1 (3–4 shoot-out)');
-    expect(screen.getByTestId('root-admin-event-match-2-1')).not.toHaveTextContent('–');
+    expect(await screen.findByTestId('root-admin-event-match-1-2')).toHaveTextContent('(15) Texas @ Houston');
+    const winnerOf = (row: string) => within(screen.getByTestId(`root-admin-event-match-${row}`)).getAllByRole('cell').map((cell) => cell.textContent);
+    expect(winnerOf('1-1')).toContain('(1) Duke');
+    expect(winnerOf('1-2')).toContain('(15) Texas');
+    expect(winnerOf('2-2')).toContain('Tie');
+    expect(winnerOf('2-1')).not.toContain('Tie');
+    expect(getGameResultMock).not.toHaveBeenCalled();
   });
 
   it('says the matches could not load when the bracket read fails', async () => {
     seed();
-    getEventBracketMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'Down for a moment.' } } });
+    getEventScheduleMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'Down for a moment.' } } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-event-matches-state-error')).toBeInTheDocument();
@@ -164,7 +178,6 @@ describe('The Event page\'s Matches grid', () => {
     renderPage();
 
     const dialog = await openMatch(1, 1);
-    expect(within(dialog).getByTestId('root-admin-event-match-dialog-score')).toHaveTextContent('80–61');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('(1) Duke');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-last-result')).not.toHaveTextContent('Not yet');
     expect(within(dialog).queryByRole('button', { name: /settle/i })).not.toBeInTheDocument();
@@ -177,13 +190,15 @@ describe('The Event page\'s Matches grid', () => {
     const neutral = await openMatch(1, 1);
     expect(within(neutral).getByTestId('root-admin-event-match-dialog-side-1')).toHaveTextContent('(16) VermontLost');
     expect(within(neutral).getByTestId('root-admin-event-match-dialog-side-2')).toHaveTextContent('(1) DukeWon');
-    expect(within(neutral).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('Final · (16) Vermont 61 · (1) Duke 80');
-    expect(within(neutral).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(16) Vermont: Neutral site · (1) Duke: Neutral site');
+    await waitFor(() => expect(within(neutral).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('Final · (16) Vermont 61 · (1) Duke 80'));
+    expect(within(neutral).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(16) Vermont: Neutral site, Period 1 30, Period 2 61 · (1) Duke: Neutral site, Period 1 38, Period 2 80');
+    expect(getGameResultMock).toHaveBeenCalledTimes(1);
+    expect(getGameResultMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', gameId: 'm-1-g1' } }));
     expect(within(neutral).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
 
     const away = await openMatch(1, 2);
-    expect(within(away).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(15) Texas 1 (4 shoot-out) · Houston 1 (3 shoot-out)');
+    await waitFor(() => expect(within(away).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(15) Texas 1 (4 shoot-out) · Houston 1 (3 shoot-out)'));
     expect(within(away).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(15) Texas: Away · Houston: Home');
   });
 
@@ -209,8 +224,37 @@ describe('The Event page\'s Matches grid', () => {
 
     const dialog = await openMatch(2, 1);
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-starts')).toHaveTextContent('Not announced');
-    expect(within(dialog).getByTestId('root-admin-event-match-dialog-score')).toHaveTextContent('None yet');
+    expect(await within(dialog).findByText(/TBD no score · \(1\) Duke no score/)).toBeInTheDocument();
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('Not decided');
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-last-result')).toHaveTextContent('Not yet');
+  });
+
+  it('reads one game\'s score per click in a series, and none until then', async () => {
+    const [series] = MATCHES;
+    const [first] = series.games;
+    seed([{ ...series, games: [first, { ...first, id: 'm-1-g2', gameNumber: 2 }] }]);
+    renderPage();
+
+    const dialog = await openMatch(1, 1);
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-2')).toHaveTextContent('Final Show score');
+    expect(getGameResultMock).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-match-dialog-game-1-score-show'));
+    await waitFor(() => expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(1) Duke 80'));
+    expect(getGameResultMock).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-2')).toHaveTextContent('Final Show score');
+  });
+
+  it('says a score could not load, keeps the rest of the match, and reads it again on Retry', async () => {
+    seed();
+    getGameResultMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL', message: 'Down for a moment.' } } });
+    renderPage();
+
+    const dialog = await openMatch(1, 1);
+    const failed = await within(dialog).findByTestId('root-admin-event-match-dialog-game-1-score-error');
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent(/^Game 1\s*Final|^Final/);
+    expect(within(dialog).getByTestId('root-admin-event-match-dialog-winner')).toHaveTextContent('(1) Duke');
+    await userEvent.click(within(failed).getByRole('button'));
+    await waitFor(() => expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-1')).toHaveTextContent('(1) Duke 80'));
   });
 });

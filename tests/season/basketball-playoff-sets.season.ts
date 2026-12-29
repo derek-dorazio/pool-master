@@ -5,8 +5,10 @@
  * and 8 seeds and a tiered contest scores by series won; the WNBA plays three rounds. Every
  * league's reference rows (rounds, seats, play-in links, tiers, setups) are the migrations' own.
  */
+import { expectDefined } from '../support/expect-defined';
+import { gamesWonOf } from '../support/game-results';
 import {
-  getContest, getEvent, getEventBracket, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent,
+  getContest, getEvent, getEventSchedule, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent,
   selectContestPick, submitContestEntry,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
@@ -106,9 +108,10 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
     ['Orlando Magic', 8], ['Philadelphia 76ers', 7], ['Phoenix Suns', 8], ['Portland Trail Blazers', 7],
   ]);
   const nameOf = (rowId: string | null) => field.find((row) => row.id === rowId)?.participant.name ?? null;
-  const final = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches.find((match) => match.roundNumber === 4);
+  const final = (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bracket')).matches.find((match) => match.roundNumber === 4);
+  const wins = await gamesWonOf(a, expectDefined(final, 'the Finals'));
   // The set gives each Game of the series, so the Finals score is the Games won: the Knicks win four of five.
-  expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['New York Knicks', 'WON', 4], ['San Antonio Spurs', 'LOST', 1]]);
+  expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, wins.get(side.sideNumber) ?? 0]).sort()).toEqual([['New York Knicks', 'WON', 4], ['San Antonio Spurs', 'LOST', 1]]);
 
   const board = await openedLineupBoard(member.client, contestId);
   const points = Object.fromEntries(board.entries.flatMap((entry) => entry.lineup.picks).map((pick) => [pick.participantName, scoreOfText(pick.totalText)]));
@@ -134,10 +137,11 @@ test('loads the played WNBA playoffs as three rounds named by the WNBA, Golden S
   await playedToTheEnd(committed, sportLeagueId);
   const field = (await must(listEventParticipants({ client: a, path: { eventId } }), 'Read the field')).participants;
   const nameOf = (rowId: string | null) => field.find((row) => row.id === rowId)?.participant.name ?? null;
-  const bracket = (await must(getEventBracket({ client: a, path: { eventId } }), 'Read the bracket')).matches;
+  const bracket = (await must(getEventSchedule({ client: a, path: { eventId } }), 'Read the bracket')).matches;
   const final = bracket.find((match) => match.roundNumber === 3);
+  const wins = await gamesWonOf(a, expectDefined(final, 'the Finals'));
   // The set gives each Game, so the Finals score is the Games won.
-  expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, side.score]).sort()).toEqual([['Atlanta Dream', 'LOST', 3], ['Golden State Valkyries', 'WON', 4]]);
+  expect(final?.sides.map((side) => [nameOf(side.sportEventParticipantId), side.outcome, wins.get(side.sideNumber) ?? 0]).sort()).toEqual([['Atlanta Dream', 'LOST', 3], ['Golden State Valkyries', 'WON', 4]]);
   expect(bracket.every((match) => match.status === 'COMPLETED')).toBe(true);
 }, LIMIT_MS);
 

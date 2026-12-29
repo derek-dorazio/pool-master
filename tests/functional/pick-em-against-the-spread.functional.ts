@@ -7,7 +7,7 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
-  getEventBracket,
+  getEventSchedule,
   getGamePicks,
   getPickEmLeaderboard,
   listEventParticipants,
@@ -33,7 +33,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
   SportEventRoundMatchResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
@@ -122,7 +122,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     );
     // A released game's spread can change but not be cleared: a pool that took the week checked it once.
     expectFunctionalError(await setSpread(1, null), { status: 422, code: 'MATCH_SPREAD_REQUIRED' });
-    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber), `game ${matchNumber}`);
     const pick = (matchNumber: number, side: Side) => ({
       sportEventRoundMatchId: game(matchNumber).id,

@@ -160,7 +160,6 @@ import {
   resolveContestCountingRule,
   hasUpsetBonus,
   resolveLineupSize,
-  tiersInPlay,
   resolveContestScoringDefinition,
   type ContestEntryEventScore,
   type ContestScoringResolutionFailure,
@@ -1270,7 +1269,7 @@ export class ContestService {
       scoringFamily: shownEvent.scoringFamily,
       scoringDefinitionId,
       // #1740 — M of "best N of M": the picks a full entry holds, said once in the header.
-      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.rules, live ? tiersInPlay(shown.field) : await this.savedTierCount(contest, shownEvent.id)) },
+      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.rules, await this.pickedTierCount(contest, shownEvent.id)) },
       // #1748 — whether the board has an Upset column, which members cannot read from the settings.
       upsetBonus: hasUpsetBonus(scoring.scoring),
       unplayedRoundToPar: unplayedRoundToParOf(scoring.scoring),
@@ -1283,8 +1282,8 @@ export class ContestService {
     return { leaderboard, live, validUntil: nextReveal };
   }
 
-  /** How many tiers the set the contest picked an event's lineups from has (#4159), asked without its field; 0 for a contest that picks by no tier. */
-  private async savedTierCount(contest: ContestWithDraw, sportEventId: string): Promise<number> {
+  /** How many tiers the set the contest picks an event's lineups from has (#4159, #4176), live or settled, asked without its field; 0 for a contest that picks by no tier. */
+  private async pickedTierCount(contest: ContestWithDraw, sportEventId: string): Promise<number> {
     return picksByTier(contest.contestType)
       ? this.deps.tiers.countTiersOfSet(sportEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
       : 0;
@@ -1378,18 +1377,16 @@ export class ContestService {
    * no place and is left out. In the same statements however many contests (#1315): their keys
    * are read together, and the boards not kept are built side by side on reads batched across them
    * (#3114). A board that cannot be shown for another reason is logged and ranks nobody, so one
-   * broken contest leaves the rest answered; any other failure fails the read.
+   * broken contest leaves the rest answered; any other failure fails the read. Takes
+   * contests the caller has read, so none is read again.
    */
-  async livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>> {
-    const contests = new Map((await this.deps.contests.findRowsByIds(contestIds)).map((contest) => [contest.id, contest]));
-    const subjects = contestIds.flatMap((contestId): BoardSubject[] => {
-      const contest = contests.get(contestId);
-      if (contest === undefined) throw new ContestNotFoundError(contestId);
+  async livePositionsOfMany(contests: readonly Pick<Contest, 'id' | 'contestType'>[]): Promise<Map<string, RankedContestEntry[]>> {
+    const subjects = contests.flatMap((contest): BoardSubject[] => {
       const kind = leaderboardKindOf(contest);
-      return kind === null ? [] : [{ contestId, kind, shownSlot: DEFAULT_BOARD }];
+      return kind === null ? [] : [{ contestId: contest.id, kind, shownSlot: DEFAULT_BOARD }];
     });
     const outcomes = await this.leaderboards.getMany(subjects);
-    return new Map(contestIds.map((contestId): [string, RankedContestEntry[]] => {
+    return new Map(contests.map(({ id: contestId }): [string, RankedContestEntry[]] => {
       const subject = subjects.find((each) => each.contestId === contestId);
       const outcome = subject === undefined ? undefined : outcomes.get(subject);
       if (outcome === undefined) return [contestId, []];

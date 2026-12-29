@@ -9,7 +9,7 @@
  * a tiered, a budget and a random draw contest on its playoffs from its setups (`roster-journeys.ts`),
  * set up before play and settled by it; the NBA's run in `basketball-playoff-sets.season.ts`.
  */
-import { getEventBracket, releaseEvent } from '@poolmaster/contract/sdk';
+import { getEventSchedule, releaseEvent } from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
 import { dueMomentsOf, loadCommittedSet, playCommittedSet } from './committed-set';
 import { expectDefined } from '../support/expect-defined';
@@ -48,7 +48,7 @@ test.each(SETS)('a loaded and released set played through its last document has 
   const events = await leagueEventsListed(started.admin, sportLeagueId);
   expect(events).toHaveLength(new Set(committed.documents.flatMap(({ document }) => (document.kind === 'EVENTS' ? document.events.map((event) => event.externalId) : []))).size);
   for (const event of events) {
-    const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId: event.id } }), `Read the matches of ${event.name}`);
+    const { matches } = await must(getEventSchedule({ client: started.admin, path: { eventId: event.id } }), `Read the matches of ${event.name}`);
     expect(matches.length).toBeGreaterThan(0);
     expect(matches.filter((match) => !match.isFinal).map((match) => `${event.name} ${match.id}`)).toEqual([]);
   }

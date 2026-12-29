@@ -1,3 +1,4 @@
+import { withScoresRead } from '../support/game-results';
 import { randomUUID } from 'node:crypto';
 import { entrySlotPath, readEntrySlotId } from '../support/entry-slots';
 import { DOUBLING_KNOCKOUT_SCORING } from '../support/scoring-configuration';
@@ -13,7 +14,7 @@ import {
   getContest,
   getContestEntry,
   getContestLeaderboard,
-  getEventBracket,
+  getEventSchedule,
   getSelectionState,
   listContestEntries,
   listEventParticipants,
@@ -32,7 +33,7 @@ import {
   ContestEntryResponseSchema,
   SelectionPickResponseSchema,
   SelectionStateResponseSchema,
-  SportEventBracketResponseSchema,
+  SportEventScheduleResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -136,7 +137,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const rowOf = (name: string) => expectDefined(field.find((row) => row.participant.name === `${name} ${RUN}`)).id;
     const nameOf = (rowId: string) => expectDefined(field.find((row) => row.id === rowId)).participant.name.replace(` ${RUN}`, '');
 
-    expect(expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches).toHaveLength(3);
+    expect(expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches).toHaveLength(3);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([(await getEvent({ client: a, path: { eventId } })).data.event.status, released.error]).toEqual(['SCHEDULED', undefined]);
 
@@ -196,7 +197,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
 
     // --- The tournament tips off and the results go in ------------------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
-    const bracketOf = async () => expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
+    const bracketOf = async () => expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     // The final waits for its teams, so it takes no score yet, even by a root admin's hand.
     const finalGameId = expectDefined(expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))).games.at(0)).id;
     expectFunctionalError(
@@ -265,7 +266,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
 
     // The final is decided; a first-round score the feed corrects still changes.
     await season.play(a, [{ ...gameOf('houston-vermont'), final: { homeScore: 66, awayScore: 73 } }]);
-    expect(withHomeAwayRead(expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 2 }))))).toMatchObject({ status: MatchStatus.COMPLETED, awayScore: 73 });
+    expect(await withScoresRead(a, expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 2 }))))).toMatchObject({ status: MatchStatus.COMPLETED, awayScore: 73 });
 
     // --- Settled ------------------------------------------------------------------------------
     expect((await setEventSlotsStatus(a, eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');

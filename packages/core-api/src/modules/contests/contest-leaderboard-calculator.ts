@@ -28,7 +28,7 @@ import {
   type SportStat,
   itemAt,
 } from '@poolmaster/shared/domain';
-import type { RosterPickPool, SettledSlotPick, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { RosterPickPool, SettledSlotPick } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
   ScoredContestEntryPickRow,
@@ -118,11 +118,6 @@ export interface ParticipantScore {
   score: number | null;
   detail: ParticipantScoreDetail;
   asOf: Date | null;
-}
-
-/** How many tiers an event's field is placed in: its set's, since a released event has no empty tier. */
-export function tiersInPlay(field: readonly Pick<SportEventParticipantView, 'valuation'>[]): number {
-  return new Set(field.flatMap((row) => (row.valuation?.sportEventSlotTierId ? [row.valuation.sportEventSlotTierId] : []))).size;
 }
 
 /**

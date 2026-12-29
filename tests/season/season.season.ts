@@ -8,7 +8,7 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listSquadCountedContests, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
+import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventSchedule, keepAdminOverride, listSquadCountedContests, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
@@ -123,7 +123,7 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
   // week, so nothing settles on it.
   const admin = run.admin;
   const overriddenEvent = eventOfSlot(weekKeys[0]);
-  const [overriddenMatch] = (await must(getEventBracket({ client: admin, path: { eventId: overriddenEvent } }), 'Read the first week\'s games')).matches;
+  const [overriddenMatch] = (await must(getEventSchedule({ client: admin, path: { eventId: overriddenEvent } }), 'Read the first week\'s games')).matches;
   const overriddenGame = overriddenMatch.games[0];
   // Each side's line of the game, its first quarter only (#3284): one request per side, each one override.
   const enterFirstQuarter = async (note: string) => {

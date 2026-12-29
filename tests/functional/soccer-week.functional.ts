@@ -1,6 +1,7 @@
-import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getEventBracket, listEventParticipants, releaseEvent, updateEvent } from '@poolmaster/contract/sdk';
+import { gameOneScores } from '../support/game-results';
+import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getEventSchedule, listEventParticipants, releaseEvent, updateEvent } from '@poolmaster/contract/sdk';
 import { MatchStatus } from '@poolmaster/shared/domain';
-import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';
+import { SportEventScheduleResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -46,11 +47,12 @@ describe('SDK Functional: a soccer week with postponed games', () => {
 
     const event = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
     expect(event.status).toBe('SCHEDULED');
-    const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
+    const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId: event.id } })).data).matches.map(withHomeAwayRead);
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: event.id } })).data).participants;
     const nameOf = (id: string | null) => expectDefined(field.find((row) => row.id === id)).participant.name;
-    expect(games.filter((game) => game.status === MatchStatus.CANCELLED).map((game) => [nameOf(game.homeSportEventParticipantId), nameOf(game.awaySportEventParticipantId), game.homeScore]))
-      .toEqual([['Manchester City', 'Crystal Palace', null], ['Wolverhampton Wanderers', 'Arsenal', null]]);
+    expect(games.filter((game) => game.status === MatchStatus.CANCELLED).map((game) => [nameOf(game.homeSportEventParticipantId), nameOf(game.awaySportEventParticipantId)]))
+      .toEqual([['Manchester City', 'Crystal Palace'], ['Wolverhampton Wanderers', 'Arsenal']]);
+    for (const game of games.filter((each) => each.status === MatchStatus.CANCELLED)) expect((await gameOneScores(a, game)).homeScore).toBeNull();
     expect(games.filter((game) => game.status === MatchStatus.COMPLETED)).toHaveLength(8);
 
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');

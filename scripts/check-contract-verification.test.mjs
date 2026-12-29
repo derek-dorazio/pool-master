@@ -8,7 +8,7 @@ import {
 } from './check-contract-verification.mjs';
 
 const dtoFile = `
-export const SportEventBracketResponseSchema = z.object({ matches: z.array(MatchSchema) });
+export const SportEventScheduleResponseSchema = z.object({ matches: z.array(MatchSchema) });
 export const SportEventRoundMatchResponseSchema = z.object({ match: MatchSchema });
 export const LoadSportEventBracketRequestSchema = z.object({ matches: z.array(MatchSchema) });
 const InternalResponseSchema = z.object({});
@@ -18,15 +18,15 @@ const schemas = readResponseSchemaNames(dtoFile).map((name) => ({ name, file: 'p
 
 describe('check-contract-verification', () => {
   it('reads only the exported response schemas, not request or unexported ones', () => {
-    assert.deepEqual(schemas.map((schema) => schema.name), ['SportEventBracketResponseSchema', 'SportEventRoundMatchResponseSchema']);
+    assert.deepEqual(schemas.map((schema) => schema.name), ['SportEventScheduleResponseSchema', 'SportEventRoundMatchResponseSchema']);
   });
 
   it('counts a safeParse, a parse or an expectMatchesSchema call as a check, and an import alone as none', () => {
-    const names = ['SportEventBracketResponseSchema', 'SportEventRoundMatchResponseSchema'];
-    assert.deepEqual([...findCheckedSchemas(names, ['expect(SportEventBracketResponseSchema.safeParse(res.json()).success).toBe(true);'])], ['SportEventBracketResponseSchema']);
+    const names = ['SportEventScheduleResponseSchema', 'SportEventRoundMatchResponseSchema'];
+    assert.deepEqual([...findCheckedSchemas(names, ['expect(SportEventScheduleResponseSchema.safeParse(res.json()).success).toBe(true);'])], ['SportEventScheduleResponseSchema']);
     assert.deepEqual([...findCheckedSchemas(names, ['const board = SportEventRoundMatchResponseSchema.parse(body);'])], ['SportEventRoundMatchResponseSchema']);
     assert.deepEqual([...findCheckedSchemas(names, ['expectMatchesSchema(\n  SportEventRoundMatchResponseSchema,\n  moved.data)'])], ['SportEventRoundMatchResponseSchema']);
-    assert.deepEqual([...findCheckedSchemas(names, ["import { SportEventBracketResponseSchema } from '@poolmaster/shared/dto';"])], []);
+    assert.deepEqual([...findCheckedSchemas(names, ["import { SportEventScheduleResponseSchema } from '@poolmaster/shared/dto';"])], []);
   });
 
   it('does not count a check of a schema whose name merely ends the same way', () => {
@@ -34,13 +34,13 @@ describe('check-contract-verification', () => {
   });
 
   it('fails a response schema that no test checks', () => {
-    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventBracketResponseSchema']) });
+    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventScheduleResponseSchema']) });
     assert.equal(findings.length, 1);
     assert.match(findings[0].message, /SportEventRoundMatchResponseSchema is never checked/);
   });
 
   it('passes when every schema is checked', () => {
-    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventBracketResponseSchema', 'SportEventRoundMatchResponseSchema']) });
+    const findings = evaluateContractVerification({ schemas, checked: new Set(['SportEventScheduleResponseSchema', 'SportEventRoundMatchResponseSchema']) });
     assert.deepEqual(findings, []);
   });
 

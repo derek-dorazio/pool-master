@@ -378,6 +378,16 @@ describe('EventGamesReader', () => {
     expect(reads).toEqual(['slotSchedules:event-1:season-wild-card', 'matchSchedules:divisional-1']);
   });
 
+  it('answers the one match an edit changed with its games as they are scheduled, and fails, naming it, for a match that is gone', async () => {
+    const { games, reads } = reader();
+
+    const match = await games.matchSchedule('divisional-1');
+
+    expect([match.id, match.games.some((game) => 'sideResults' in game)]).toEqual(['divisional-1', false]);
+    await expect(games.matchSchedule('no-such-match')).rejects.toThrow('Match no-such-match was not found.');
+    expect(reads).toEqual(['matchSchedules:divisional-1', 'matchSchedules:no-such-match']);
+  });
+
   it('reads once for the leaderboards built side by side, giving each only its own events\', slots\' and picks\' games', async () => {
     const { games, reads } = reader();
     const boards = games.batchedForLeaderboards();

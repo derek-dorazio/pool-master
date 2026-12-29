@@ -9,7 +9,7 @@
  * final, from the documents alone, with no finding left open and nothing read from a vendor.
  */
 import { join } from 'node:path';
-import { getEventBracket, listEventParticipants, listSportLeagues } from '@poolmaster/contract/sdk';
+import { getEventSchedule, listEventParticipants, listSportLeagues } from '@poolmaster/contract/sdk';
 import { loadedOffsetOf, playedThrough, readDocumentSet, sendDocumentSet, SendOutcome, WEEK_MS } from '@poolmaster/test-data-documents';
 import { must } from './harness';
 import { contestFromSetup, coveredSlots, enter, openFindings, pickBySeed, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
@@ -84,7 +84,7 @@ async function playsToChampion({ set, bracket, seeds, unseeded, matches: matchCo
   const rows = await sendDocumentSet(played, { client: started.admin, now: () => new Date(Date.parse(through) + offset.weeks * WEEK_MS), firstStartAfterMs: 0, release: true });
   expect(rows.filter((row) => !TAKEN.has(row.outcome)).map((row) => `${row.file} ${row.kind} ${row.outcome} ${row.detail}`)).toEqual([]);
 
-  const { matches } = await must(getEventBracket({ client: started.admin, path: { eventId } }), 'Read the bracket');
+  const { matches } = await must(getEventSchedule({ client: started.admin, path: { eventId } }), 'Read the bracket');
   expect(matches).toHaveLength(matchCount);
   expect(matches.filter((match) => !match.isFinal).map((match) => `${match.slot.slotKind} ${String(match.matchNumber)}`)).toEqual([]);
   expect(matches.find((match) => match.slot.slotKind === 'FINAL')?.sides.some((side) => side.outcome === 'WON')).toBe(true);

@@ -8,7 +8,7 @@ import {
   getContestEntryStanding,
   getContest,
   getContestLeaderboard,
-  getEventBracket,
+  getEventSchedule,
   getGamePicks,
   openContest,
   saveGamePicks,
@@ -272,7 +272,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // --- The results go in, round by round ------------------------------------------------------
     /** The feed states a round's results in one document: at each place the team seeded `seed` wins, by `winnerScore` to `loserScore`. */
     const win = async (...results: readonly (readonly [place: MatchPlace, seed: number, winnerScore?: number, loserScore?: number])[]) => {
-      const matchesNow = async () => expectDefined((await getEventBracket({ client: a, path: { eventId } })).data).matches;
+      const matchesNow = async () => expectDefined((await getEventSchedule({ client: a, path: { eventId } })).data).matches;
       const before = await matchesNow();
       for (const [place, seed] of results) {
         const { homeSportEventParticipantId, awaySportEventParticipantId } = readHomeAway(expectDefined(before.find((match) => isAtPlace(match, place))));

@@ -1,5 +1,5 @@
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, SlotKind } from '@poolmaster/contract';
-import type { SportEventRoundMatchDto } from '@/lib/api';
+import type { GameResultDto, SportEventRoundMatchDto } from '@/lib/api';
 import { roundSlot } from './round-slots';
 
 /** Home or away, as these fixtures name a match's sides: home is side 2 and away side 1. */
@@ -40,36 +40,46 @@ function winnerOf(homeScore: number | null, awayScore: number | null): MatchSide
   return homeScore > awayScore ? MatchSide.HOME : MatchSide.AWAY;
 }
 
-/** A game of an event as the contract carries it, on its sides. */
-export function homeAwayMatchFixture({
-  home = null,
-  away = null,
-  homeScore = null,
-  awayScore = null,
-  winnerSide,
-  homeShootoutScore = null,
-  awayShootoutScore = null,
-  periodScores = [],
-  homeSpread = null,
-  ...overrides
-}: HomeAwayMatchFixture = {}): SportEventRoundMatchDto {
-  const status = overrides.status ?? MatchStatus.SCHEDULED;
-  const isNeutralSite = overrides.isNeutralSite ?? false;
-  const winner = winnerSide === undefined ? winnerOf(homeScore, awayScore) : winnerSide;
-  const side = (sideNumber: number, matchSide: MatchSide, team: string | null, score: number | null) => ({
-    sideNumber,
-    sportEventParticipantId: team,
-    outcome: outcomeOf(status, winner, matchSide),
-    score,
-    // The spread is held on side 1 only, the away side: the home spread turned round.
-    spread: sideNumber === AWAY_SIDE && homeSpread !== null ? -homeSpread : null,
-  });
+/** Each side's result in a game a test describes, as a read of one game's result carries it. */
+export function homeAwaySideResults({
+  homeScore = null, awayScore = null, homeShootoutScore = null, awayShootoutScore = null, periodScores = [], isNeutralSite = false,
+}: HomeAwayMatchFixture): GameResultDto['sideResults'] {
   const result = (sideNumber: number, homeAway: HomeAway, score: number | null, shootoutScore: number | null, own: 'homeScore' | 'awayScore') => ({
     sideNumber,
     score,
     homeAway: isNeutralSite ? HomeAway.NONE : homeAway,
     shootoutScore,
     periodScores: periodScores.map((period) => ({ kind: PeriodKind.REGULAR, periodNumber: period.periodNumber, score: period[own] })),
+  });
+  return [
+    result(AWAY_SIDE, HomeAway.AWAY, awayScore, awayShootoutScore, 'awayScore'),
+    result(HOME_SIDE, HomeAway.HOME, homeScore, homeShootoutScore, 'homeScore'),
+  ];
+}
+
+/** A game of an event as its schedule carries it, on its sides. */
+export function homeAwayMatchFixture({
+  home = null,
+  away = null,
+  homeScore = null,
+  awayScore = null,
+  winnerSide,
+  homeSpread = null,
+  // A schedule carries no score: `homeAwaySideResults` builds a game's.
+  homeShootoutScore: _homeShootoutScore,
+  awayShootoutScore: _awayShootoutScore,
+  periodScores: _periodScores,
+  ...overrides
+}: HomeAwayMatchFixture = {}): SportEventRoundMatchDto {
+  const status = overrides.status ?? MatchStatus.SCHEDULED;
+  const isNeutralSite = overrides.isNeutralSite ?? false;
+  const winner = winnerSide === undefined ? winnerOf(homeScore, awayScore) : winnerSide;
+  const side = (sideNumber: number, matchSide: MatchSide, team: string | null) => ({
+    sideNumber,
+    sportEventParticipantId: team,
+    outcome: outcomeOf(status, winner, matchSide),
+    // The spread is held on side 1 only, the away side: the home spread turned round.
+    spread: sideNumber === AWAY_SIDE && homeSpread !== null ? -homeSpread : null,
   });
   return {
     id: 'game-1',
@@ -90,16 +100,16 @@ export function homeAwayMatchFixture({
     // As the server's mapper reads them from the status.
     isUnplayed: overrides.isUnplayed ?? (status === MatchStatus.SCHEDULED || status === MatchStatus.POSTPONED),
     isFinal: overrides.isFinal ?? status === MatchStatus.COMPLETED,
-    sides: [side(AWAY_SIDE, MatchSide.AWAY, away, awayScore), side(HOME_SIDE, MatchSide.HOME, home, homeScore)],
+    sides: [side(AWAY_SIDE, MatchSide.AWAY, away), side(HOME_SIDE, MatchSide.HOME, home)],
     games: [{
       id: `${overrides.id ?? 'game-1'}-g1`,
       gameNumber: 1,
       status,
       isFinal: status === MatchStatus.COMPLETED,
       scheduledDate: overrides.scheduledDate ?? null,
-      sideResults: [
-        result(AWAY_SIDE, HomeAway.AWAY, awayScore, awayShootoutScore, 'awayScore'),
-        result(HOME_SIDE, HomeAway.HOME, homeScore, homeShootoutScore, 'homeScore'),
+      sides: [
+        { sideNumber: AWAY_SIDE, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.AWAY },
+        { sideNumber: HOME_SIDE, homeAway: isNeutralSite ? HomeAway.NONE : HomeAway.HOME },
       ],
     }],
   };
