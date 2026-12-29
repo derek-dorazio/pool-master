@@ -43,11 +43,12 @@ import {
   SquaresBoardResponseSchema,
   SurvivorLeaderboardResponseSchema,
 } from '@poolmaster/shared/dto';
-import type { ContestConfigTemplateChoiceListResponse, ContestEntryStandingDetailDto, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import { PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
+import { expectEntryStanding } from '../../support/expect-entry-standing';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import {
@@ -1376,7 +1377,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
   /** The opened row a 200 answers. */
   const openedRow = (response: Parameters<typeof okBody>[0]) => {
     expect(response.statusCode).toBe(200);
-    return response.json<ContestEntryStandingDetailDto>();
+    return expectEntryStanding(response.json());
   };
 
   /** The contest's covered slots, first to last. */

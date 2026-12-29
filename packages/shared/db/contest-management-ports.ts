@@ -702,6 +702,12 @@ export interface ContestEntrySlotStandingRepository {
    */
   findSettledSurvivorWeeks(contestEntryIds: readonly string[]): Promise<EntrySettledSurvivorWeek[]>;
   /**
+   * How one settled survivor week went for one entry (#4096), for its opened leaderboard row; null
+   * where its settle saved the entry no week: it was out, or had not yet entered a pick.
+   * Don't use for: the entry's other weeks, or several entries (`findSettledSurvivorWeeks`).
+   */
+  findSettledSurvivorOutcomeOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSurvivorWeekOutcome | null>;
+  /**
    * How each roster pick settled in the named covered slots (#3970, #4052): counted, dropped or not
    * scored, and its score. For the settled event a roster board shows, of a contest whose pool is
    * EVENT_FIELD (`rosterPickPoolOf`). One statement however many slots.

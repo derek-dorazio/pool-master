@@ -10,12 +10,13 @@ import { expect } from '@jest/globals';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestEntryStatus, ContestStatus, ContestType, RosterPickResult, SeasonSlotStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import type { ContestEntryStandingDetailDto } from '@poolmaster/shared/dto';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { moveEventStart } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
+import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { expectDefined } from '../../support/expect-defined';
+import { expectEntryStanding } from '../../support/expect-entry-standing';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -24,7 +25,7 @@ import { asJobUnit, asWriteRoute, authHeaders, cleanupTestData, createTestUser, 
 import { seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { readsBeyondEntry } from '../one-entry-reads';
 import { integrationPlanEntitlements } from '../plan-entitlements';
-import { recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, StatementVerb, statementCounts, statementParams, statementsOn } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -246,6 +247,15 @@ describe('one entry\'s opened row on a settled event\'s roster board (#4096)', (
     await roster.score(roster.first.field, FIRST_SCORES);
     await roster.finish(roster.first.event.id);
     await roster.settle();
+    // Each picked golfer in a tier of its own, and one nobody picked, whose tier and results are never read.
+    const golfer = expectDefined((await seedEventWithField(1, { startsInDays: 21 })).field[0]);
+    const unpicked = await getPrisma().sportEventParticipant.create({ data: { sportEventId: roster.first.event.id, participantId: golfer.participantId } });
+    const set = await tierSetSlot(getPrisma(), roster.first.event.id);
+    const tierKeyOf = (index: number) => `tier-${String(index + 1)}`;
+    await defineTiersByHand(getPrisma(), set, roster.first.field.map((_row, index) => ({ tierKey: tierKeyOf(index), tierNumber: index + 1 })));
+    await valueByHand(getPrisma(), set, [...roster.first.field.map((row, index) => ({ sportEventParticipantId: row.id, tierKey: tierKeyOf(index) })), { sportEventParticipantId: unpicked.id, tierKey: tierKeyOf(0), tierOrderIndex: 2 }]);
+    // A random draw has no tiers, so its picks show none.
+    const tier = (tierNumber: number) => (wholeSeason ? null : tierNumber);
     const covered = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(roster.contest.id));
     const slotId = expectDefined(covered.coveredSlots.find((slot) => slot.sportEventId === roster.first.event.id)).contestSeasonSlotId;
     const entry = await getPrisma().contestEntry.findFirstOrThrow({ where: { contestId: roster.contest.id }, orderBy: { entryNumber: 'asc' } });
@@ -255,19 +265,26 @@ describe('one entry\'s opened row on a settled event\'s roster board (#4096)', (
         method: 'GET', url: `/api/v1/contests/${roster.contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${slotId}`, headers: authHeaders(roster.viewerId, `test-${roster.viewerId}@integration.test`),
       });
       expect(response.statusCode).toBe(200);
-      const row = response.json<ContestEntryStandingDetailDto>();
+      const row = expectEntryStanding(response.json());
       if (row.picks.kind !== 'ROSTER') throw new Error('expected a lineup');
       const picks = [...row.picks.picks].sort((left, right) => golferOf(left.sportEventParticipantId) - golferOf(right.sportEventParticipantId));
-      return { place: [row.displayPosition, row.tied, row.totalText], slotResult: row.slotResult, picks: picks.map((pick) => [pick.isDropped, pick.totalText]) };
+      return { place: [row.displayPosition, row.tied, row.totalText], slotResult: row.slotResult, picks: picks.map((pick) => [pick.isDropped, pick.totalText, pick.tierNumber]) };
     };
 
     const settled = await read();
-    expect(settled).toEqual({ place: ['T1', true, '-7'], slotResult: { displayPosition: 'T1', totalText: '-7' }, picks: [[false, '-5'], [false, '-2'], [true, '+1'], [false, null]] });
+    expect(settled).toEqual({ place: ['T1', true, '-7'], slotResult: { displayPosition: 'T1', totalText: '-7' }, picks: [[false, '-5', tier(1)], [false, '-2', tier(2)], [true, '+1', tier(3)], [false, null, tier(4)]] });
 
     await roster.score(roster.first.field, [4, 3, -9, -8]);
     const { result, statements } = await recordStatements(read);
     expect(result).toEqual(settled);
     expect((await readsBeyondEntry(statements, entry.id)).beyond).toEqual([]);
+    // What it reads of the field, result lines and tiers alike, it asks for by its picked golfers.
+    const named = [roster.first.field.map((row) => row.id), roster.first.field.map((row) => row.participantId)];
+    for (const table of ['sport_event_participants', ...(wholeSeason ? [] : ['sport_event_slot_participant_valuations'])]) {
+      const reads = statementsOn(statements, StatementVerb.SELECT, table);
+      expect(reads.length).toBeGreaterThan(0);
+      expect(reads.filter((read) => !named.some((ids) => ids.every((id) => statementParams(read).flat().includes(id))))).toEqual([]);
+    }
   });
 });
 

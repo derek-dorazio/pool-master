@@ -31,6 +31,7 @@ import { LeagueStatus,
   SurvivorWeekOutcome,
   entrySlotIdsOf,
   type ContestWithDraw,
+  type SettledSurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
 import {
   PrismaContestEntryPickRepository,
@@ -809,6 +810,26 @@ describeRepositoryContract<EntriesWorld>(
         expect(await w.slotStandings.findSettledSurvivorWeeks([out, alive, alive]))
           .toEqual([alive, out].sort(byText).flatMap((contestEntryId) => (weeks.get(contestEntryId) ?? []).map(({ slot, saved }) => ({ contestEntryId, contestSeasonSlotId: slot, outcome: saved.outcome, cause: saved.cause }))));
         expect(await w.slotStandings.findSettledSurvivorWeeks([])).toEqual([]);
+      });
+    });
+
+    describe('ContestEntrySlotStandingRepository.findSettledSurvivorOutcomeOfEntry', () => {
+      it('answers how the asked week went for the entry, not another week or another entry in it, and none for a week it has no saved row in', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const squad = await w.squad(league);
+        const [out, other] = [await enter(w, contest, squad), await enter(w, contest, squad)];
+        const slots = entrySlotIdsOf(contest);
+        const [first, second] = slots.map((id) => expectDefined(id));
+        const row = (entryId: string, slotId: string, outcome: SettledSurvivorWeekOutcome, livesLost: number) => ({ ...slotStanding(contest.id, entryId, 1, slotId), survivor: { outcome, cause: SurvivorWeekCause.PICK, livesLost } });
+        await w.slotStandings.upsertMany(contest.id, slots, [
+          row(other, first, SurvivorWeekOutcome.SURVIVED, 0), row(out, first, SurvivorWeekOutcome.ELIMINATED, 1), row(other, second, SurvivorWeekOutcome.SURVIVED, 0),
+        ], []);
+
+        expect(await w.slotStandings.findSettledSurvivorOutcomeOfEntry(out, first)).toBe(SurvivorWeekOutcome.ELIMINATED);
+        expect(await w.slotStandings.findSettledSurvivorOutcomeOfEntry(other, first)).toBe(SurvivorWeekOutcome.SURVIVED);
+        expect(await w.slotStandings.findSettledSurvivorOutcomeOfEntry(out, second)).toBeNull();
       });
     });
 

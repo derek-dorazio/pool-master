@@ -104,6 +104,16 @@ describe('A bracket opened from the leaderboard', () => {
     expect(within(missing).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('says picks are not revealed yet, with the way back and no retry, when the bracket is opened before then', async () => {
+    getContestEntryStandingMock.mockResolvedValueOnce({ error: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' } }, status: 400 });
+    renderPage();
+
+    const hidden = await screen.findByTestId('bracket-standing-error');
+    expect(hidden).toHaveTextContent('Scores appear once picks are revealed.');
+    expect(within(hidden).getByRole('link', { name: 'Back to the leaderboard' })).toBeInTheDocument();
+    expect(within(hidden).queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('reads the bracket again from Try again when the read failed', async () => {
     getContestEntryStandingMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL', message: 'Boom.' } }, status: 500 });
     renderPage();

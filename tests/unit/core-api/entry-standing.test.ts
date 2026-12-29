@@ -5,7 +5,6 @@
  */
 import { expect } from '@jest/globals';
 import {
-  SurvivorWeekCause,
   ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchStatus, ParticipantStandingStatus, PickOutcome, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode,
   type Contest, type ContestCoveredSlot, type ContestEntryRoundMatchPrediction, type ContestScoring, type ContestWithDraw,
 } from '@poolmaster/shared/domain';
@@ -104,7 +103,7 @@ function open(contest: ContestWithDraw, deps: Partial<ContestEntryStandingServic
     predictions: { findByEntryAndEvent: async () => [], findInSeasonSlots: async () => [] },
     fieldRows: fakeSportEventParticipantRepo(),
     participants: { findByIds: async (ids) => ids.map((id) => buildParticipant({ id, name: `Name of ${id}`, shortName: id.toUpperCase() })) },
-    tiers: { pickValuesForSportEvents: async () => new Map() },
+    tiers: { pickValuesOfRows: async () => null },
     configurations: fakeContestConfigurationRepo({ findRosterScoringByContest: async () => buildContestConfiguration() }),
     picks: fakeContestEntryPickRepo(),
     compositeTotals: { findCompositeTotals: async () => [] },
@@ -167,7 +166,7 @@ describe('a lineup', () => {
       [{ sportEventId: 'event-open', position: 1, displayPosition: '1', totalScoreText: '-9' }],
     )]) });
     const detail = await open(contestOf(ContestType.TIERED, [golf]), {
-      boards, tiers: { pickValuesForSportEvents: async () => new Map([['event-open', { byRowId: new Map([['scottie', { tierNumber: 3, price: 900 }]]), salaryCap: null }]]) },
+      boards, tiers: { pickValuesOfRows: async () => ({ byRowId: new Map([['scottie', { tierNumber: 3, price: 900 }]]), salaryCap: null }) },
     });
 
     expect(asked).toHaveLength(1);
@@ -223,7 +222,7 @@ describe('a lineup', () => {
           { contestSeasonSlotId: 'slot-open', pickId: 'pick-rory', result: 'DROPPED', scoredValue: -1 },
         ],
       }),
-      tiers: { pickValuesForSportEvents: async () => new Map([['event-open', { byRowId: new Map([['scottie', { tierNumber: 1, price: 900 }], ['rory', { tierNumber: 1, price: 700 }]]), salaryCap: 5000 }]]) },
+      tiers: { pickValuesOfRows: async () => ({ byRowId: new Map([['scottie', { tierNumber: 1, price: 900 }], ['rory', { tierNumber: 1, price: 700 }]]), salaryCap: 5000 }) },
     });
 
     expect(detail).toMatchObject({ ...PLACE, totalText: '-8', slotResult: { displayPosition: '1', totalText: '-8' }, picks: { lineupValue: 'PRICE', spend: { spent: 1600, salaryCap: 5000 } } });
@@ -450,7 +449,7 @@ describe('a survivor week', () => {
   it('settled, shows its saved outcome and pick', async () => {
     const detail = await open(contest, {
       ...reads('away'), boards: boards({ team: null, teamShortName: null, game: null }), predictions: prediction({ result: PickOutcome.CORRECT, points: null, sportEventParticipantId: 'home' }),
-      slotStandings: fakeContestEntrySlotStandingRepo({ findSettledSurvivorWeeks: async () => [{ contestEntryId: 'entry-1', contestSeasonSlotId: 'slot-week-1', outcome: SurvivorWeekOutcome.SURVIVED, cause: SurvivorWeekCause.PICK }] }),
+      slotStandings: fakeContestEntrySlotStandingRepo({ findSettledSurvivorOutcomeOfEntry: async () => SurvivorWeekOutcome.SURVIVED }),
     });
 
     expect(detail.picks).toMatchObject({ outcome: SurvivorWeekOutcome.SURVIVED, pick: { team: 'Name of p-home', game: { opponent: 'Name of p-away' } } });

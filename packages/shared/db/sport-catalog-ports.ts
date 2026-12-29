@@ -1462,7 +1462,7 @@ export interface ScoringFieldRow {
  * One picked row's own result lines in an event, as an opened leaderboard row shows how its picks
  * scored (#4096): what scoring reads of it, with its place in the event as shown.
  *
- * Don't use for: a whole field (`ScoringFieldRow`), or its price or tier (`SportEventTierService.pickValuesForSportEvents`).
+ * Don't use for: a whole field (`ScoringFieldRow`), or its price or tier (`SportEventTierService.pickValuesOfRows`).
  */
 export type PickedFieldRow = Omit<ScoringFieldRow, 'standing'> & {
   standing: (NonNullable<ScoringFieldRow['standing']> & Pick<SportEventParticipantStanding, 'displayPosition'>) | null;
@@ -1973,6 +1973,13 @@ export interface RowValuation extends ValuationTierKeyAndPrice {
   sportEventParticipantId: string;
 }
 
+/** What a picked row shows of a slot's set: its tier's number and its price, each null where the set gives none. */
+export interface PickedRowValue {
+  sportEventParticipantId: string;
+  tierNumber: number | null;
+  price: number | null;
+}
+
 /** An event slot due a player tier set (`SportEventRepository.findPlayerSetDue`), as its build reads it. */
 export interface PlayerSetDueSlot extends ValuedSlot {
   /** The event's Season slots before it in play order: a team that lost a decided match in one is out of the set. */
@@ -2019,6 +2026,13 @@ export interface SportEventSlotParticipantValuationRepository {
    * (`findTierKeysAndPrices`), or the ids alone (`findIdsOfRows`).
    */
   findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]>;
+  /**
+   * What the slot's set of `setKind` shows of these picked rows (#4096), each by its row, in one
+   * read: its tier's number and its price, for one entry's lineup on its opened leaderboard row. A
+   * row with no valuation is left out; none for no rows.
+   * Don't use for: the whole set (`findBySlot`), or what a root admin's save compares (`findOfRows`).
+   */
+  findPickValuesOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<PickedRowValue[]>;
   /**
    * The ids of these field rows' valuations in the slot's set of `setKind`, by field row, in one
    * read: what the overrides a save opens are keyed by, once the save has written each row's

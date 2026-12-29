@@ -371,6 +371,7 @@ export type {
   SportRepository,
   TierAssignment,
   HandTierPlacement,
+  PickedRowValue,
   RowValuation,
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,

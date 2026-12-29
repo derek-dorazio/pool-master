@@ -4,7 +4,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick } from '@poolmaster/shared/domain';
+import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick, type SettledSurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
@@ -186,6 +186,14 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       orderBy: [{ slotStanding: { contestEntryId: 'asc' } }, { slotStanding: { contestSeasonSlotId: 'asc' } }],
     });
     return rows.map(({ slotStanding, ...week }) => ({ ...slotStanding, ...week }));
+  }
+
+  async findSettledSurvivorOutcomeOfEntry(contestEntryId: string, contestSeasonSlotId: string): Promise<SettledSurvivorWeekOutcome | null> {
+    const week = await this.prisma.contestEntrySlotSurvivorStanding.findFirst({
+      where: { slotStanding: { contestEntryId, contestSeasonSlotId } },
+      select: { outcome: true },
+    });
+    return week?.outcome ?? null;
   }
 
   async findSettledPicks(contestSeasonSlotIds: readonly string[]): Promise<SettledSlotPick[]> {

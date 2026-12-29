@@ -9,6 +9,7 @@ import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stat
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { createEventFieldReader, createEventGamesReader, createGameResultsReader } from '../events/wiring';
 import type { EventGamesReader } from '../events/event-games-reader';
 import type { GameResultsReader } from '../events/game-results-reader';
@@ -155,7 +156,7 @@ export function createContestService(
 export function createContestEntryStandingService(
   ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
   logger: FastifyBaseLogger,
-  options: { boards: Pick<ContestService, 'keptBoardOf'>; tiers: ContestServiceDeps['tiers'] },
+  options: { boards: Pick<ContestService, 'keptBoardOf'>; tiers: Pick<SportEventTierService, 'pickValuesOfRows'> },
 ): ContestEntryStandingService {
   return new ContestEntryStandingService({
     now: systemClock,

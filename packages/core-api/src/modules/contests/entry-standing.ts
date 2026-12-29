@@ -105,7 +105,7 @@ export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboard
   entries: Pick<ContestEntryRepository, 'findByIdWithSquad'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   standings: Pick<ContestEntryStandingRepository, 'findOfEntry' | 'findSettledChampionOfEntry' | 'findSettledSurvivorSeasonOfEntry'>;
-  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findOfEntryInSlot' | 'findSettledPicksOfEntry' | 'findSettledSeasonTeamPicksOfEntry' | 'findSettledSurvivorWeeks' | 'findSlotsSettled'>;
+  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findOfEntryInSlot' | 'findSettledPicksOfEntry' | 'findSettledSeasonTeamPicksOfEntry' | 'findSettledSurvivorOutcomeOfEntry' | 'findSlotsSettled'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   /** The entry's own picks' rows and result lines, and what explaining their scores reads of the rest of the field. */
   eventField: PickedRowReads;
@@ -114,7 +114,7 @@ export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboard
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent' | 'findInSeasonSlots'>;
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds' | 'isSeated'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
-  tiers: Pick<SportEventTierService, 'pickValuesForSportEvents'>;
+  tiers: Pick<SportEventTierService, 'pickValuesOfRows'>;
   logger: Pick<FastifyBaseLogger, 'debug' | 'info'>;
   now: Clock;
 }
@@ -310,9 +310,9 @@ export class ContestEntryStandingService {
   ): Promise<LineupTotals & { picks: ReturnType<typeof toEntryStandingPick>[] }> {
     const lineupValue = lineupValueShown(contest.contestType);
     const values = lineupValue === null || picks.length === 0
-      ? undefined
-      : (await this.deps.tiers.pickValuesForSportEvents([sportEventId], contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))).get(sportEventId);
-    const shown = picks.map((pick) => toEntryStandingPick(pick, participantOf(pick.sportEventParticipantId), shownPickValue(lineupValue, values, pick.sportEventParticipantId), opponentOf));
+      ? null
+      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));
+    const shown = picks.map((pick) => toEntryStandingPick(pick, participantOf(pick.sportEventParticipantId), shownPickValue(lineupValue, values ?? undefined, pick.sportEventParticipantId), opponentOf));
     return {
       lineupValue,
       spend: lineupValue !== LineupValue.PRICE ? null : { spent: lineupSpent(shown.map((pick) => pick.price)), salaryCap: values?.salaryCap ?? null },
@@ -422,11 +422,11 @@ export class ContestEntryStandingService {
     if (!slot.gamesSettled && boardWeek !== undefined && boardWeek.team !== null) {
       return shownOf(boardWeek.outcome, { team: boardWeek.team, teamShortName: boardWeek.teamShortName, game: boardWeek.game });
     }
-    const [own, savedWeeks] = await Promise.all([
+    const [own, savedOutcome] = await Promise.all([
       this.isOwnEntry(contest, entry, viewerUserId),
-      slot.gamesSettled ? this.deps.slotStandings.findSettledSurvivorWeeks([entry.id]) : [],
+      slot.gamesSettled ? this.deps.slotStandings.findSettledSurvivorOutcomeOfEntry(entry.id, weekId) : null,
     ]);
-    const outcome = slot.gamesSettled ? savedWeeks.find((week) => week.contestSeasonSlotId === weekId)?.outcome ?? null : boardWeek?.outcome ?? null;
+    const outcome = slot.gamesSettled ? savedOutcome : boardWeek?.outcome ?? null;
     const picked = (await this.weekPicks(contest, entry, slot, own)).at(0);
     return shownOf(outcome, picked === undefined ? null : toSurvivorStandingPick(picked.game, picked.scheduledDate, picked.pick.sportEventParticipantId));
   }

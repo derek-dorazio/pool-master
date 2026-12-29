@@ -1179,6 +1179,10 @@ export class InMemoryContestWorld {
       findSettledPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicks: async (slotIds) => this.settledRosterPicks(slotIds, RosterPickPool.SEASON_TEAMS),
       findOfEntryInSlot: unexercised('ContestEntrySlotStandingRepository.findOfEntryInSlot'),
+      findSettledSurvivorOutcomeOfEntry: async (contestEntryId, contestSeasonSlotId) => {
+        const row = [...this.slotStandings.entries()].find(([, held]) => held.contestEntryId === contestEntryId && held.contestSeasonSlotId === contestSeasonSlotId);
+        return (row && this.survivorWeeks.get(row[0])?.outcome) ?? null;
+      },
       findSettledPicksOfEntry: unexercised('ContestEntrySlotStandingRepository.findSettledPicksOfEntry'),
       findSettledSeasonTeamPicksOfEntry: unexercised('ContestEntrySlotStandingRepository.findSettledSeasonTeamPicksOfEntry'),
       saveSettledSlots: async (contestId, slots) => {

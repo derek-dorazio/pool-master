@@ -97,6 +97,7 @@ import type {
   SportRepository,
   TierAssignment,
   HandTierPlacement,
+  PickedRowValue,
   RowValuation,
   ValuationTierKeyAndPrice,
   ValuedSlot,
@@ -2905,6 +2906,16 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       relationLoadStrategy: 'join',
     });
     return rows.map(({ id, sportEventParticipantId, price, tier }) => ({ id, sportEventParticipantId, tierKey: tier?.tierKey ?? null, price: price === null ? null : Number(price) }));
+  }
+
+  async findPickValuesOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<PickedRowValue[]> {
+    if (sportEventParticipantIds.length === 0) return [];
+    const rows = await this.prisma.sportEventSlotParticipantValuation.findMany({
+      where: { sportEventSlotId, setKind, sportEventParticipantId: { in: [...sportEventParticipantIds] } },
+      select: { sportEventParticipantId: true, price: true, tier: { select: { tierNumber: true } } },
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(({ sportEventParticipantId, price, tier }) => ({ sportEventParticipantId, tierNumber: tier?.tierNumber ?? null, price: price === null ? null : Number(price) }));
   }
 
   async findIdsOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<ReadonlyMap<string, string>> {

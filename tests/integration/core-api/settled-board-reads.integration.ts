@@ -9,13 +9,14 @@ import { randomUUID } from 'node:crypto';
 import {
   ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, matchPlaceOf, storedContestRules, type ContestRules,
 } from '@poolmaster/shared/domain';
-import { type ContestEntryStandingDetailDto, GamePicksResponseSchema } from '@poolmaster/shared/dto';
+import { GamePicksResponseSchema } from '@poolmaster/shared/dto';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
+import { expectEntryStanding } from '../../support/expect-entry-standing';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -94,7 +95,7 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
       method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entries[entryNumber - 1]).id}?contestSeasonSlotId=${contestSeasonSlotId}`, headers: commissioner.headers,
     });
     expect(response.statusCode).toBe(200);
-    return response.json<ContestEntryStandingDetailDto>();
+    return expectEntryStanding(response.json());
   };
   /** Expects the statements to read this entry's rows and no other's. */
   const expectOneEntryRead = async (statements: readonly RecordedStatement[], entryNumber: number) => {

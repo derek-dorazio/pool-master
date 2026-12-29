@@ -4,11 +4,12 @@ import { Navigate, useParams } from 'react-router';
 import type { ContestDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { buildLeagueContestEntryLinkPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ErrorState, LinkButton, LoadingState, SectionCard, StatStrip, TeamLine, formatPlace } from '@/features/shared/ui';
-import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { describeBracketTiebreaker } from './bracket-layout';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { currentSlot } from './contest-events';
+import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
 import { ContestPageFrame } from './contest-header';
 import { ContestPagePending } from './contest-page-pending';
 import { contestScoreUnit } from './contest-sport';
@@ -56,13 +57,13 @@ function BracketStanding({ contest, entry, isMine }: { contest: ContestDto; entr
 /** The page's body while its entry's read has no answer: loading, or why there is none. */
 function StandingPending({ contestId, error, leagueCode, onRetry }: { contestId: string; error: unknown; leagueCode: string; onRetry: () => void }) {
   if (error === null) return <LoadingState body={displayString('page.contests.bracketLoading')} testId="bracket-standing-loading" />;
-  // Reading again cannot find an entry the contest does not have.
-  const isMissing = hasErrorCode(error, 'CONTEST_ENTRY_NOT_FOUND');
+  // Reading again cannot find an entry the contest does not have, or reveal picks before their time.
+  const refusal = [...LEADERBOARD_REFUSAL_CODES, 'CONTEST_ENTRY_NOT_FOUND' as const].find((code) => hasErrorCode(error, code));
   return (
     <ErrorState
-      action={isMissing ? <LinkButton to={buildLeagueContestPath(leagueCode, contestId)} variant="subtle">{displayString('page.contests.standingBackToBoard')}</LinkButton> : undefined}
-      body={extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
-      onRetry={isMissing ? null : onRetry}
+      action={refusal ? <LinkButton to={buildLeagueContestPath(leagueCode, contestId)} variant="subtle">{displayString('page.contests.standingBackToBoard')}</LinkButton> : undefined}
+      body={refusal ? errorCodeMessage(refusal) : extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
+      onRetry={refusal ? null : onRetry}
       testId="bracket-standing-error"
     />
   );

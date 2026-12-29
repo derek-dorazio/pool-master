@@ -8,6 +8,7 @@ import { StatementVerb, statementParams, statementsOn, type RecordedStatement } 
 /** The tables that hold an entry, its picks and its saved results. */
 const ENTRY_TABLES = [
   'contest_entries', 'contest_entry_slots', 'contest_entry_picks', 'contest_entry_season_team_picks', 'contest_entry_round_match_predictions', 'contest_entry_standings', 'contest_entry_slot_standings',
+  'contest_entry_pick_results', 'contest_entry_season_team_pick_results', 'contest_entry_slot_survivor_standings', 'contest_entry_bracket_standings', 'contest_entry_survivor_standings',
 ];
 
 /** The recorded reads of those tables that name neither the entry nor a row of its own, so read more than its rows; and how many reads there were. */
