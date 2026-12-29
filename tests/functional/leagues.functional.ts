@@ -17,15 +17,13 @@ import {
   revokeInviteLink,
   sendLeagueInvitations,
   listLeagueSquads,
-  updateLeagueCupSettings,
   updateLeagueDetails,
 } from '@poolmaster/contract/sdk';
 import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { LeagueStatus, ContestType, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
-import { ALL_CONTESTS_PROFILE, placesOf } from '../support/points-profiles';
+import { LeagueStatus, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
-import { buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';
+import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
@@ -64,7 +62,6 @@ describe('SDK Functional: Leagues', () => {
     expect(createResponse.data).toBeDefined();
     expect(createResponse.data.league.id).toBeTruthy();
     expect(createResponse.data.league.name).toBe('Functional League');
-    expect(createResponse.data.league.memberCount).toBe(1);
 
     const leagueId = createResponse.data.league.id;
     expect(leagueId).toBeTruthy();
@@ -119,7 +116,6 @@ describe('SDK Functional: Leagues', () => {
     expect(detailResponse.data).toBeDefined();
     expect(detailResponse.data.league.id).toBe(leagueId);
     expect(detailResponse.data.league.name).toBe('Functional League');
-    expect(detailResponse.data.league.memberCount).toBe(1);
 
     const commissionerSquads = await listLeagueSquads({
       client: commissioner.client,
@@ -184,43 +180,6 @@ describe('SDK Functional: Leagues', () => {
       status: 400,
       code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
     });
-  });
-
-  it('answers a league settings save, a cup settings save, an inactivation and a reactivation with the league\'s real member and open contest counts, not zeros', async () => {
-    const commissioner = await buildRegisteredUser({ displayName: 'Counts Commissioner' });
-    const member = await buildRegisteredUser({ displayName: 'Counts Member' });
-    const createResponse = await createLeague({
-      client: commissioner.client,
-      body: buildCreateLeagueBody('Counted Functional League'),
-    });
-    const leagueId = createResponse.data.league.id;
-    const invite = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: { maxUses: 1 } });
-    await acceptInvitation({ client: member.client, body: { inviteCode: invite.data.invitation.inviteCode } });
-    await seedContestFixture(leagueId, { name: 'Counted Open Contest', contestType: ContestType.TIERED, status: 'OPEN' });
-    const context = await getLeague({ client: commissioner.client, path: { id: leagueId } });
-    const counts = {
-      memberCount: context.data.league.memberCount,
-      activeContestCount: context.data.league.activeContestCount,
-    };
-    expect(counts.memberCount).toBe(2);
-    expect(counts.activeContestCount).toBe(1);
-
-    const saved = await updateLeagueDetails({
-      client: commissioner.client,
-      path: { id: leagueId },
-      body: { name: 'Counted League Renamed', description: 'Counted', iconKey: 'TROPHY' },
-    });
-    const cupSaved = await updateLeagueCupSettings({
-      client: commissioner.client,
-      path: { id: leagueId },
-      body: { cupName: 'Counted Cup', platformPointsProfileId: null, customPoints: placesOf([10, 5]), platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
-    });
-    const inactivated = await inactivateLeague({ client: commissioner.client, path: { id: leagueId } });
-    const reactivated = await activateLeague({ client: commissioner.client, path: { id: leagueId } });
-
-    for (const response of [saved, cupSaved, inactivated, reactivated]) {
-      expect(response.data.league).toMatchObject(counts);
-    }
   });
 
   it('lists a league\'s pending invites to its commissioner newest first with the newest usable join link named to share, until each is accepted or cancelled, and refuses to cancel one already accepted', async () => {
@@ -1147,6 +1106,5 @@ describe('SDK Functional: Leagues', () => {
     expect(adminView.response?.status).toBe(200);
     expect(adminView.data?.league.id).toBe(leagueId);
     expect(adminView.data?.membership).toBeNull();
-    expect(adminView.data?.league.memberCount).toBe(1);
   });
 });

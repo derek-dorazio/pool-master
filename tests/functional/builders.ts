@@ -172,8 +172,6 @@ export async function buildLeagueWithCommissioner(overrides?: {
     id: string;
     leagueCode: string;
     name: string;
-    memberCount: number;
-    activeContestCount: number;
     status: LeagueStatus;
     iconKey: string;
     createdAt?: string;

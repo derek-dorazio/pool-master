@@ -557,7 +557,6 @@ export class InMemoryContestWorld {
           events: [...new Set(contest.coveredSlots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId])))].map((sportEventId) => ({ sportEventId, resultsVersion: 0, scheduleVersion: 0, fieldVersion: 0 })),
         }];
       }),
-      countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
       findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
       findOpenWindowsByLeague: async (leagueId) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
@@ -565,9 +564,6 @@ export class InMemoryContestWorld {
       findCurrentEnteredBySquad: async (squadId) =>
         [...this.contests.values()].filter((contest) => ACTIVE_LEAGUE_CONTEST_STATUSES.includes(contest.status)
           && this.entriesOf(contest.id, squadId).length > 0).sort(newestFirst).map(enteredContestOf),
-      findByLeagues: async (leagueIds, statuses) =>
-        [...this.contests.values()].filter((contest) => leagueIds.includes(contest.leagueId) && statuses.includes(contest.status))
-          .sort(oldestFirst),
       findCurrentByLeague: async (leagueId, now) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED

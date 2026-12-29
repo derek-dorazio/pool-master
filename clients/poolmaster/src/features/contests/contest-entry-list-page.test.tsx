@@ -289,8 +289,6 @@ function primeMocks(opts?: {
         name: 'Big Dawgs',
         isActive: true,
         iconKey: 'TROPHY',
-        memberCount: 3,
-        activeContestCount: 1,
         createdAt: '2026-04-15T00:00:00.000Z',
         planEntitlements: buildPlanEntitlements({
           caps: { ENTRIES_PER_CONTEST: opts?.planEntriesPerContest ?? opts?.entriesPerContest ?? null, SPORTS_LEAGUES_PER_YEAR: null },

@@ -213,8 +213,6 @@ function primeCommonMocks(overrides?: {
         name: 'Big Dawgs',
         isActive: true,
         iconKey: 'TROPHY',
-        memberCount: 2,
-        activeContestCount: 1,
         createdAt: '2026-04-15T00:00:00.000Z',
       },
       membership: null,

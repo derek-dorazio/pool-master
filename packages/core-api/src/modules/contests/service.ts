@@ -2175,53 +2175,13 @@ export class ContestService {
    * other takes entries.
    */
   async filterEntriesOpen<C extends ContestEntryWindow>(contests: readonly C[]): Promise<C[]> {
-    const facts = await this.entryFactsOf(contests);
-    return contests.filter((contest) => facts.get(contest.id)?.entriesOpen === true);
-  }
-
-  /**
-   * Whether each contest takes entries now and when it locks, by contest id, its events and
-   * windows read once (#3169): `entriesOpen` by `areContestEntriesOpen`, `locksAt` by
-   * `contestTimesOf`. Only an OPEN contest's events, their own rows, and rules are read; any other is answered
-   * closed with no lock, as no other takes entries.
-   */
-  private async entryFactsOf(contests: readonly ContestEntryWindow[]): Promise<Map<string, { entriesOpen: boolean; locksAt: Date | null }>> {
     const open = contests.filter((contest) => contest.status === ContestStatus.OPEN);
     const eventIds = [...new Set(open.flatMap((contest) => contest.sportEventIds))];
     const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const now = this.now();
     const windows = await this.findWindowsOfContests(open, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
-    return new Map(contests.map((contest) => {
-      const contestWindows = windows.get(contest.id) ?? [];
-      return [contest.id, {
-        entriesOpen: areContestEntriesOpen(contest, contestWindows.map(({ window }) => window), now),
-        locksAt: contestTimesOf(contestWindows).locksAt,
-      }];
-    }));
-  }
-
-  /**
-   * What each of the leagues has open (#3169): how many of its contests take entries now, by the
-   * rule `filterEntriesOpen` applies, and the earliest of their locks (`findContestTimes`), when
-   * the first of them closes. A league with no contest open is left out. The same few reads
-   * however many leagues and contests.
-   */
-  async summarizeOpenContests(leagueIds: readonly string[]): Promise<Map<string, OpenContestsSummary>> {
-    if (leagueIds.length === 0) return new Map();
-    const contests = await this.deps.contests.findByLeagues(leagueIds, [ContestStatus.OPEN]);
-    if (contests.length === 0) return new Map();
-    const facts = await this.entryFactsOf(contests);
-    const summaries = new Map<string, OpenContestsSummary>();
-    for (const contest of contests) {
-      const fact = facts.get(contest.id);
-      if (fact?.entriesOpen !== true) continue;
-      const { locksAt } = fact;
-      const before = summaries.get(contest.leagueId);
-      const closesAt = before === undefined ? locksAt : earlierLock(before.closesAt, locksAt);
-      summaries.set(contest.leagueId, { openCount: (before?.openCount ?? 0) + 1, closesAt });
-    }
-    return summaries;
+    return open.filter((contest) => areContestEntriesOpen(contest, (windows.get(contest.id) ?? []).map(({ window }) => window), now));
   }
 
   private async findEntriesBySquad(
@@ -2560,23 +2520,10 @@ function positionsOn(board: LiveBoard): RankedContestEntry[] {
   return board.rows.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
 }
 
-/** What a league has open (#3169): its contests taking entries now, and when the first of them closes. */
-export interface OpenContestsSummary {
-  openCount: number;
-  /** The earliest lock among them; null while none has a lock (none of those takes entries, so never in practice). */
-  closesAt: Date | null;
-}
-
-function earlierLock(a: Date | null, b: Date | null): Date | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a.getTime() <= b.getTime() ? a : b;
-}
-
 /**
  * When a contest locks and starts, from its event windows in play order (#2015, #3079): the first
- * window's lock and real first start, each null until set. `findContestTimes` and the entry facts
- * both read it, so the lock is worked out in one place.
+ * window's lock and real first start, each null until set. Read by
+ * `findContestTimes`.
  */
 function contestTimesOf(windows: readonly EventWindow<EventTiming>[]): ContestTimes {
   const first = windows.at(0);

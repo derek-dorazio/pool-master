@@ -710,22 +710,6 @@ describe('ContestRepository', () => {
     expect(sql.join()).not.toMatch(/"locks_at"|"contest_draws"|"contest_squares_draws"|"sport_league_seasons"/);
   });
 
-  it("lists the contests of several leagues in the given statuses in one read, oldest first, and leaves other leagues' and statuses' out", async () => {
-    const first = await createLeagueAndEvent();
-    const second = await createLeagueAndEvent();
-    const third = await createLeagueAndEvent();
-    const older = await createContest(first.league.id, first.event.id, 'Older Open', ContestStatus.OPEN);
-    await createContest(first.league.id, first.event.id, 'Draft', ContestStatus.DRAFT);
-    const newer = await createContest(second.league.id, second.event.id, 'Newer Open', ContestStatus.OPEN);
-    await createContest(third.league.id, third.event.id, 'Open Elsewhere', ContestStatus.OPEN);
-    await getPrisma().contest.update({ where: { id: older.id }, data: { createdAt: new Date('2025-01-01T00:00:00.000Z') } });
-
-    const found = await repos().contests.findByLeagues([first.league.id, second.league.id], [ContestStatus.OPEN]);
-
-    expect(found.map((contest) => contest.id)).toEqual([older.id, newer.id]);
-    expect(await repos().contests.findByLeagues([], [ContestStatus.OPEN])).toEqual([]);
-  });
-
   it('transitions a contest only from the given statuses: the second run changes nothing and says so', async () => {
     const { league, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'To Start', ContestStatus.OPEN);
@@ -1832,7 +1816,6 @@ describe('ContestRepository — the order contests are read in', () => {
 
     expect((await repos().contests.findBySportEvent(event.id, [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findOpenByLeague(league.id)).map((contest) => contest.id)).toEqual(oldestFirst);
-    expect((await repos().contests.findByLeagues([league.id], [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findBySportEvents([event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findLeagueContestsOnSportEvents(league.id, [event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
     const [seasonSlotId] = (await coverageOfEvents(prisma, [event.id])).seasonSlotIds;

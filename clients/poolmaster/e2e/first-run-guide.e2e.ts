@@ -94,7 +94,7 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     expect(sent.sent).toHaveLength(2);
 
     await page.goto(`/league/${run.leagueCode}`);
-    await expect(page.getByTestId('league-setup-step-INVITE_MEMBERS')).toContainText('2 invitations sent');
+    await expect(page.getByTestId('league-setup-step-INVITE_MEMBERS')).toContainText('Invitations sent');
   });
 
   await test.step('starring a sport league on Favorite sports ticks the favorites step', async () => {

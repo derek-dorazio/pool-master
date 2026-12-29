@@ -4,7 +4,6 @@
  * refuses, the status each refusal is sent with, and that an error the handler does not own
  * reaches the global error handler unchanged.
  */
-import type { OpenContestsSummary } from '../../../packages/core-api/src/modules/contests/service';
 import { expect } from '@jest/globals';
 import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, PlanFeature, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
@@ -21,7 +20,6 @@ const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
 const league = buildLeague({ id: 'league-1', leagueCode: 'OFFICE' });
 const membership = buildMembership({ leagueId: 'league-1', userId: 'user-1', status: LeagueMembershipStatus.ACTIVE });
-const counts = { memberCount: 4, activeContestCount: 2 };
 const squadEdge = {
   id: 'sm-1', squadId: 'squad-1', leagueId: 'league-1', userId: 'user-1', status: SquadMembershipStatus.ACTIVE,
   joinedAt: AT, createdAt: AT, updatedAt: AT, squadName: 'The Squad',
@@ -32,13 +30,12 @@ const admin = authUser('admin', { isRootAdmin: true });
 function leagueService(overrides: Partial<LeagueService> = {}) {
   const defaults = {
     listLeagues: jest.fn((..._args: unknown[]) => Promise.resolve([
-      { league, membership, ...counts },
-      { league: buildLeague({ id: 'league-2' }), membership: null, ...counts },
+      { league, membership },
+      { league: buildLeague({ id: 'league-2' }), membership: null },
     ])),
     createLeague: jest.fn((..._args: unknown[]) => Promise.resolve({ league, membership })),
     getLeagueForViewer: jest.fn((..._args: unknown[]) => Promise.resolve({ league, membership })),
     getLeagueByCodeForViewer: jest.fn((..._args: unknown[]) => Promise.resolve({ league, membership })),
-    countActivityFor: jest.fn((..._args: unknown[]) => Promise.resolve(counts)),
     inactivateLeague: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     activateLeague: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     updateLeagueDetails: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
@@ -56,9 +53,9 @@ function planService(overrides: Partial<LeaguePlanService> = {}) {
   } satisfies Partial<LeaguePlanService>;
   return Object.assign(defaults, overrides);
 }
-interface Repos { viewer?: boolean; squadEdge?: boolean; openContests?: Map<string, OpenContestsSummary> }
+interface Repos { viewer?: boolean; squadEdge?: boolean }
 function handlersOver(service = leagueService(), plans = planService(), repos: Repos = {}) {
-  const { viewer = true, squadEdge: hasEdge = true, openContests = new Map<string, OpenContestsSummary>() } = repos;
+  const { viewer = true, squadEdge: hasEdge = true } = repos;
   const users = fakeUserRepo({ findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) });
   const squads = fakeSquadRepo({ countActiveByLeague: () => Promise.resolve(5) });
   const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) });
@@ -69,7 +66,6 @@ function handlersOver(service = leagueService(), plans = planService(), repos: R
     users,
     platinumEntitlements(),
     stubInstance(LeaguePlanService, plans),
-    { summarizeOpenContests: () => Promise.resolve(openContests) },
     () => new Date(),
   );
 }
@@ -82,7 +78,7 @@ describe('league list handler', () => {
 
     expect(fake.listLeagues).toHaveBeenCalledWith({ userId: 'user-1' });
     expect(reply.body).toMatchObject({
-      leagues: [{ id: 'league-1', memberCount: 4, activeContestCount: 2 }, { id: 'league-2' }],
+      leagues: [{ id: 'league-1' }, { id: 'league-2' }],
       memberships: [{ leagueId: 'league-1', user: { id: 'user-1' } }],
     });
     expect(reply.body).toHaveProperty('memberships.length', 1);
@@ -91,29 +87,16 @@ describe('league list handler', () => {
   it('names the leagues where the caller holds an active commissioner membership, and no other', async () => {
     const fake = leagueService({
       listLeagues: () => Promise.resolve([
-        { league, membership: buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }), ...counts },
-        { league: buildLeague({ id: 'league-2' }), membership: buildMembership({ leagueId: 'league-2', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }), ...counts },
-        { league: buildLeague({ id: 'league-3' }), membership: buildMembership({ leagueId: 'league-3', userId: 'user-1' }), ...counts },
-        { league: buildLeague({ id: 'league-4' }), membership: null, ...counts },
+        { league, membership: buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE }) },
+        { league: buildLeague({ id: 'league-2' }), membership: buildMembership({ leagueId: 'league-2', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE }) },
+        { league: buildLeague({ id: 'league-3' }), membership: buildMembership({ leagueId: 'league-3', userId: 'user-1' }) },
+        { league: buildLeague({ id: 'league-4' }), membership: null },
       ]),
     });
 
     const reply = await callHandler(handlersOver(fake).listLeagues, stubRequest({ query: {}, authUser: admin }));
 
     expect(reply.body).toMatchObject({ commissionerLeagueIds: ['league-1'], runningLeagueIds: ['league-1'], runsOnlyInactiveLeagues: false });
-  });
-
-  it('answers what each league has open as the contest service sums it, in league order, leaving out a league with nothing open', async () => {
-    const fake = leagueService();
-    const closesAt = new Date('2099-05-01T12:00:00.000Z');
-    const openContests = new Map([['league-2', { openCount: 3, closesAt }], ['league-1', { openCount: 1, closesAt: null }]]);
-
-    const reply = await callHandler(handlersOver(fake, planService(), { openContests }).listLeagues, stubRequest({ query: {}, authUser: me }));
-
-    expect(reply.body).toMatchObject({ openContests: [
-      { leagueId: 'league-1', openCount: 1, closesAt: null },
-      { leagueId: 'league-2', openCount: 3, closesAt: closesAt.toISOString() },
-    ] });
   });
 
   it('sends no memberships when the viewer\'s user record is gone', async () => {
@@ -146,7 +129,7 @@ describe('league create handler', () => {
     expect(reply).toMatchObject({
       statusCode: 201,
       body: {
-        league: { id: 'league-1', memberCount: 1, activeContestCount: 0 },
+        league: { id: 'league-1' },
         membership: { leagueId: 'league-1' },
         squadMembership: { squadId: 'squad-1', user: { id: 'user-1' } },
         squadName: 'The Squad',
@@ -188,13 +171,13 @@ describe.each([
   ['getLeague', 'getLeagueForViewer', { id: 'league-1' }],
   ['getLeagueByCode', 'getLeagueByCodeForViewer', { leagueCode: 'OFFICE' }],
 ] as const)('league context handler %s', (handler, method, params) => {
-  it('answers an active member with the league, their membership, their squad and the counts', async () => {
+  it('answers an active member with the league, their membership, their squad and the league\'s active team count', async () => {
     const reply = await callHandler(handlersOver()[handler], stubRequest({ params, authUser: me }));
 
     expect(reply).toMatchObject({
       statusCode: 200,
       body: {
-        league: { id: 'league-1', memberCount: 4 },
+        league: { id: 'league-1' },
         membership: { leagueId: 'league-1', user: { id: 'user-1' } },
         squadMembership: { squadId: 'squad-1' },
         squadName: 'The Squad',
@@ -257,14 +240,14 @@ type Write = keyof typeof writes;
 const writeNames = Object.keys(writes) as Write[];
 
 describe('league write handlers', () => {
-  it.each(writeNames)('%s answers with the changed league and its counts read back', async (handler) => {
+  it.each(writeNames)('%s answers with the changed league', async (handler) => {
     const fake = leagueService();
     const { request } = writes[handler];
 
     const reply = await callHandler(handlersOver(fake)[handler], request());
 
     expect(reply.statusCode).toBe(200);
-    expect(reply.body).toEqual(handler === 'deleteLeague' ? { success: true } : { league: expect.objectContaining({ id: 'league-1', memberCount: 4 }) as unknown });
+    expect(reply.body).toEqual(handler === 'deleteLeague' ? { success: true } : { league: expect.objectContaining({ id: 'league-1' }) as unknown });
   });
 
   it('passes the league, the details and the confirming code on to the service', async () => {

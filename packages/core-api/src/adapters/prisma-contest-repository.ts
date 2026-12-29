@@ -375,16 +375,6 @@ export class PrismaContestRepository implements ContestRepository {
     }));
   }
 
-  async findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]> {
-    if (leagueIds.length === 0 || statuses.length === 0) return [];
-    const rows = await this.prisma.contest.findMany({
-      where: { leagueId: { in: [...leagueIds] }, status: { in: [...statuses] } },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: CONTEST_WITH_DRAW_SELECT,
-    });
-    return rows.map(toContestWithDraw);
-  }
-
   async findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]> {
     // One read: the league's active teams with no submitted entry in the contest, each with at
     // most one of its unsubmitted entries there, so a draft says "started" without a second read.
@@ -398,16 +388,6 @@ export class PrismaContestRepository implements ContestRepository {
       select: { id: true, name: true, entries: { where: { contestId }, select: { id: true }, take: 1 } },
     });
     return rows.map((row) => ({ squadId: row.id, name: row.name, hasUnsubmittedEntry: row.entries.length > 0 }));
-  }
-
-  async countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>> {
-    if (leagueIds.length === 0) return new Map();
-    const grouped = await this.prisma.contest.groupBy({
-      by: ['leagueId'],
-      where: { leagueId: { in: [...leagueIds] }, status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } },
-      _count: { _all: true },
-    });
-    return new Map(grouped.map((row) => [row.leagueId, row._count._all]));
   }
 
   async findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithSport[]> {

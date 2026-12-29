@@ -7,13 +7,11 @@ import { toLeagueDto, toLeagueFavoriteSportLeaguesDto } from '../../mappers/leag
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt } from '../plans/league-plan-service';
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
-import { type LeagueService } from './service';
 
 /** The league event email settings route handlers: the favorites read and the settings update, each calling its service. */
 export function createLeagueEventEmailSettingsHandlers(
   settings: LeagueEventEmailSettingsService,
   planEntitlements: PlanEntitlementsService,
-  leagues: Pick<LeagueService, 'countActivityFor'>,
   now: Clock,
 ) {
   async function getLeagueFavoriteSportLeagues(
@@ -31,8 +29,7 @@ export function createLeagueEventEmailSettingsHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     const league = await settings.update(request.params.id, request.body);
-    const counts = await leagues.countActivityFor(league.id);
-    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, now())) });
+    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), leagueGiftEndsAt(league, now())) });
   }
 
   return { getLeagueFavoriteSportLeagues, updateLeagueEventEmailSettings };

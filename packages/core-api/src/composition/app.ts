@@ -646,7 +646,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     users: adapters.users,
     pointsProfiles: ports.pointsProfiles,
     championshipProfiles: ports.championshipProfiles,
-    contests: adapters.contests,
     logger: app.log,
   });
   const invitationService = new InvitationService({ now: now,
@@ -1094,7 +1093,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     squads: adapters.squads,
     squadMemberships: adapters.squadMemberships,
     users: adapters.users,
-    openContests: contestService,
   });
   app.register(plansModule, {
     prefix: '/api/v1/plans',

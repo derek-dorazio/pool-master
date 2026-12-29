@@ -45,12 +45,12 @@ describe('SDK Functional: league setup guide (#2705)', () => {
 
     await sendLeagueInvitations({ client: commissioner.client, path: { id: league.id }, body: { emails: [`a-${RUN}@functional.test`, `b-${RUN}@functional.test`] } });
     const invited = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
-    expect(invited.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED, count: 2 });
+    expect(invited.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED });
 
     const sportLeague = expectDefined(expectDefined((await listSportLeagues({ client: commissioner.client })).data).sportLeagues.find((entry) => entry.isActive));
     await updateLeagueEventEmailSettings({ client: commissioner.client, path: { id: league.id }, body: { favoriteSportLeagueIds: [sportLeague.id], eventEmailDelivery: 'PER_EVENT' } });
     const favored = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
-    expect(favored.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 1 });
+    expect(favored.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN });
 
     const switched = await updateLeagueFeatureSwitches({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } });
     expect(switched.response?.status).toBe(200);
@@ -66,10 +66,10 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     expect(confirmed.response?.status).toBe(200);
     const confirmedGuide = LeagueSetupGuideResponseSchema.parse(expectDefined(confirmed.data)).guide;
     expect(confirmedGuide.steps.slice(0, 4)).toEqual([
-      { step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: 1 },
-      { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 1 },
-      { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, count: null },
-      { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null },
+      { step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED },
+      { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN },
+      { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN },
+      { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED },
     ]);
     expect(confirmedGuide.isShown).toBe(true);
 

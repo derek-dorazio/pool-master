@@ -281,20 +281,21 @@ export type LeagueCupSettings = Pick<League, 'cupName' | 'platformPointsProfileI
 
 /**
  * The facts a league's setup guide is worked out from (#2705): the two guide timestamps on the
- * league, and counts of rows that already exist. Nothing else about the guide is stored.
+ * league, and whether rows that already exist are there, never how many (#4106). Nothing else
+ * about the guide is stored.
  */
 export interface LeagueSetupFacts {
   status: LeagueStatus;
-  /** Active memberships, the league's first (its creator) included. */
-  activeMemberCount: number;
-  /** Email invitations ever sent, in any state. */
-  emailInvitationCount: number;
+  /** Whether the league has an active member beyond its first (its creator). */
+  hasMemberBeyondFirst: boolean;
+  /** Whether an email invitation was ever sent, whatever its state now. */
+  hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
   /** Whether the league has any contest, a Set up draft included. */
   hasContest: boolean;
-  /** The league's favorite sport leagues (#2709). */
-  favoriteCount: number;
+  /** Whether the league has a favorite sport league (#2709). */
+  hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
   settingsReviewedAt: Date | null;
@@ -528,12 +529,10 @@ export interface LeagueMembershipRepository {
 
   /**
    * Active member counts for several leagues at once, keyed by league id. Leagues with no
-   * active members are absent from the map rather than present with 0.
-   *
-   * One grouped query for a list, instead of a count per row (#202), so a league list is
-   * assembled from its league read plus this, rather than from one hand-written `findMany`
-   * with nested `select`s — which is what produced the shape the old admin service invented
-   * (§2y).
+   * active members are absent from the map rather than present with 0. Called by the member
+   * joined email, which says how many the league now has.
+   * Don't use for: a number on a league list or page; a page shows no count of a list it does not
+   * show (#4106).
    */
   countActiveByLeagues(leagueIds: string[]): Promise<Map<string, number>>;
   /**
@@ -707,7 +706,7 @@ export interface SquadMembershipRepository {
   /**
    * The active memberships of several squads at once, join order then id. One grouped query instead
    * of one per squad — added in #324 so a selection room can resolve every entry's owner without a
-   * query per entry, the same reason `countActiveByLeagues` exists above.
+   * query per entry.
    * Don't use for: one squad (`findBySquad`).
    */
   findBySquads(squadIds: readonly string[]): Promise<SquadMembership[]>;
@@ -1245,17 +1244,6 @@ export interface ContestRepository {
    * Don't use for: the contests a league runs, entered or not (`findCurrentByLeague`).
    */
   findCurrentEnteredBySquad(squadId: string): Promise<EnteredContest[]>;
-  /**
-   * The contests of any of these leagues in any of these statuses, with their draws, in one read,
-   * oldest first (#3169): for how many of each league's contests take entries now.
-   * Don't use for: one league's contests (`findOpenWindowsByLeague`).
-   */
-  findByLeagues(leagueIds: readonly string[], statuses: readonly Contest['status'][]): Promise<ContestWithDraw[]>;
-  /**
-   * How many of each league's contests are in a status a league counts as active
-   * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read; a league with none is absent from the map.
-   */
-  countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered

@@ -293,8 +293,6 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       description: null,
       status: LeagueStatus.ACTIVE,
       iconKey: 'TROPHY',
-      memberCount: 2,
-      activeContestCount: 1,
       createdAt: '2026-04-15T00:00:00.000Z',
       cupName: 'Big Dawgs Cup',
       platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
