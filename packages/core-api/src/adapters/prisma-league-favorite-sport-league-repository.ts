@@ -4,22 +4,21 @@
  */
 
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
-import type { EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
+import type { EventEmailDelivery } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import { updateLeague } from './prisma-league-repository';
 
 export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavoriteSportLeagueRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'leagues'>) {}
 
-  /** One read, with each favorite's sport league and sport for the order. */
-  async findByLeague(leagueId: string): Promise<{ sportLeagueId: string; sport: Sport }[]> {
+  async findByLeague(leagueId: string): Promise<string[]> {
     const rows = await this.prisma.leagueFavoriteSportLeague.findMany({
       where: { leagueId },
-      select: { sportLeagueId: true, sportLeague: { select: { sport: { select: { sport: true } } } } },
+      select: { sportLeagueId: true },
       orderBy: [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { sportLeague: { name: 'asc' } }],
     });
-    return rows.map((row) => ({ sportLeagueId: row.sportLeagueId, sport: row.sportLeague.sport.sport }));
+    return rows.map((row) => row.sportLeagueId);
   }
 
   async findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>> {

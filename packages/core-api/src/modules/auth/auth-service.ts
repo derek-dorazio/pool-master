@@ -84,8 +84,8 @@ export class AuthService {
   private readonly jwtSecret: string;
 
   constructor(
-    private readonly users: UserRepository,
-    private readonly refreshTokens: RefreshTokenRepository,
+    private readonly users: Pick<UserRepository, 'findById' | 'findActiveRootAdmins' | 'findByIdentifier' | 'create' | 'recordSignIn' | 'lockForSessionChange'>,
+    private readonly refreshTokens: Pick<RefreshTokenRepository, 'findByTokenHash' | 'issue' | 'rotate' | 'revokeByTokenHash' | 'revokeSession'>,
     private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId'>,
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
@@ -293,7 +293,16 @@ export class AuthService {
     }
     // An inactive account keeps its session, for the same reason it may sign in (A9). A suspended
     // one does not (#2415): suspending revokes its sessions, and this refuses any it missed.
-    this.refuseSuspended(stored.user, 'authService.refresh.suspended');
+    const user = await this.users.findById(stored.userId);
+    // Its account's delete, which takes its tokens too, committed since the token was read.
+    if (user === null) {
+      this.logger?.warn({
+        action: 'authService.refresh.accountGone',
+        data: { userId: stored.userId },
+      }, 'Rejected refresh for a deleted account');
+      throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+    }
+    this.refuseSuspended(user, 'authService.refresh.suspended');
 
     // Revoke the old refresh token (rotation). The read above is not enough: two refreshes with
     // the same token can both see it live, so only the one whose conditional update revokes it
@@ -305,22 +314,22 @@ export class AuthService {
       this.logger?.warn({
         action: 'authService.refresh.alreadyRotated',
         data: {
-          userId: stored.user.id,
+          userId: user.id,
           sessionId: stored.sessionId,
         },
       }, 'Rejected refresh for a token another refresh already rotated');
       throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
     }
     const tokens = await this.issueTokens(
-      stored.user.id,
-      stored.user.email,
-      stored.user.isRootAdmin,
+      user.id,
+      user.email,
+      user.isRootAdmin === true,
       stored.sessionId,
     );
     this.logger?.info({
       action: 'authService.refresh.success',
       data: {
-        userId: stored.user.id,
+        userId: user.id,
         sessionId: stored.sessionId,
       },
     }, 'Refreshed session');

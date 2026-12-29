@@ -15,17 +15,15 @@ import { whileTableRefuses } from '../refused-writes';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
-import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
-import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
+import { cleanupTestData, drainBackgroundJobs, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { correctResult, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -109,7 +107,7 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
       readConfig,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
-      planEntitlements: new PlanEntitlementsService({ leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), readConfig: () => PLAN_SETTINGS.defaults({}) }),
+      planEntitlements: new PlanEntitlementsService({ leagues: integrationAdapters().leagues, readConfig: () => PLAN_SETTINGS.defaults({}) }),
     }), viaJobHandler);
   }
 

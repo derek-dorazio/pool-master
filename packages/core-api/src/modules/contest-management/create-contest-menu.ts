@@ -81,7 +81,7 @@ export class CreateContestMenuReader {
       sports.set(sportRow.id, { ...sport, isUsed: sport.isUsed || league.isUsed, leagues: [...sport.leagues, league] });
     }
     const menuOrder = [...leaguesById.values()];
-    const favoriteIds = new Set(favorites.map((favorite) => favorite.sportLeagueId));
+    const favoriteIds = new Set(favorites);
     const yourLeagues = [
       ...menuOrder.filter((league) => league.isUsed),
       ...menuOrder.filter((league) => !league.isUsed && favoriteIds.has(league.sportLeagueId)),

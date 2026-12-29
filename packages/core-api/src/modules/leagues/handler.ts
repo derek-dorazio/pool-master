@@ -29,8 +29,8 @@ import type {
 /** The league route handlers; each calls `LeagueService`. */
 export function createLeagueHandlers(
   leagueService: LeagueService,
-  squadMembershipRepo: SquadMembershipRepository,
-  userRepo: UserRepository,
+  squadMembershipRepo: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>,
+  userRepo: Pick<UserRepository, 'findById'>,
   planEntitlements: PlanEntitlementsService,
   leaguePlanService: LeaguePlanService,
   now: Clock,

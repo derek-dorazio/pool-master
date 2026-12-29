@@ -15,22 +15,9 @@ import {
   type LeagueContextResponse,
 } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { PrismaLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-league-repository';
-import {
-  buildCreateLeaguePayload,
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  asWriteRoute,
-  integrationAdapters,
-} from '../helpers';
+import { buildCreateLeaguePayload, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, asWriteRoute, integrationAdapters } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { whileTableRefuses } from '../refused-writes';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -170,7 +157,7 @@ describe('League plans', () => {
 
   it('changes nothing and logs nothing when the league has left the plan the change started from, so the log never records a stale from-plan', async () => {
     const { commissioner, league } = await createLeague();
-    const repository = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repository = integrationAdapters().leagues;
     await repository.changePlan(league.id, { fromPlan: LeaguePlan.PREMIUM, toPlan: LeaguePlan.FREE, changedById: commissioner.user.id });
 
     // A second commissioner's change read the league while it was still on Premium.
@@ -321,7 +308,7 @@ describe('League plans', () => {
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
     const now = new Date();
     await getPrisma().league.update({ where: { id: league.id }, data: { planRenewsAt: new Date(now.getTime() - 60_000) } });
-    await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).moveEndedPlansToFree(now);
+    await integrationAdapters().leagues.moveEndedPlansToFree(now);
 
     const res = await getApp().inject({
       method: 'POST',
@@ -345,7 +332,7 @@ describe('League plans', () => {
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
     const now = new Date();
     await getPrisma().league.update({ where: { id: league.id }, data: { planRenewsAt: new Date(now.getTime() - 60_000) } });
-    await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).moveEndedPlansToFree(now);
+    await integrationAdapters().leagues.moveEndedPlansToFree(now);
     await getApp().inject({
       method: 'PUT',
       url: API_ROUTES.leagues.plan(league.id),
@@ -484,7 +471,7 @@ describe('League plans', () => {
       const before = await getPrisma().league.findUniqueOrThrow({ where: { id: running.id } });
       const later = new Date(before.planRenewsAt.getTime() + 500 * 24 * 60 * 60_000);
 
-      const extended = await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))
+      const extended = await integrationAdapters().leagues
         .extendRunningPlanRenewals({ renewsAt: later, now: new Date(), changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
 
       expect(extended).toBeGreaterThanOrEqual(1);
@@ -502,7 +489,7 @@ describe('League plans', () => {
       const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
       const later = new Date(before.planRenewsAt.getTime() + 90 * 24 * 60 * 60_000);
 
-      const extended = await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))
+      const extended = await integrationAdapters().leagues
         .extendPlanRenewal(league.id, { renewsAt: later, changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
 
       expect(extended).toMatchObject({ id: league.id, plan: LeaguePlan.PREMIUM, planRenewsAt: later });
@@ -515,7 +502,7 @@ describe('League plans', () => {
       const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
       const missing = randomUUID();
 
-      const extended = await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))
+      const extended = await integrationAdapters().leagues
         .extendPlanRenewal(missing, { renewsAt: new Date(), changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
 
       expect(extended).toBeNull();
@@ -529,7 +516,7 @@ describe('League plans', () => {
       await getPrisma().league.updateMany({ where: { id: { in: [league.id, bystander.id] } }, data: { plan: LeaguePlan.FREE } });
       const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
 
-      const extended = await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))
+      const extended = await integrationAdapters().leagues
         .extendPlanRenewal(league.id, { renewsAt: before.planRenewsAt, changedById: rootAdmin.user.id, giftPlan: LeaguePlan.PREMIUM });
 
       expect(extended).toMatchObject({ id: league.id, plan: LeaguePlan.PREMIUM });
@@ -543,7 +530,7 @@ describe('League plans', () => {
   it('lets an extension that starts while another write holds the league wait for it, then log the move from the date that write left', async () => {
     const { league } = await createLeague();
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
-    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = integrationAdapters().leagues;
     const movedMeanwhile = new Date(Date.now() + 200 * 24 * 60 * 60_000);
     const later = new Date(Date.now() + 400 * 24 * 60 * 60_000);
     let release: () => void = () => undefined;
@@ -570,7 +557,7 @@ describe('League plans', () => {
   it('lets an extend-all that starts while another write holds a running league wait for it, then log that league\'s move from the date that write left', async () => {
     const { league } = await createLeague();
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
-    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = integrationAdapters().leagues;
     const movedMeanwhile = new Date(Date.now() + 200 * 24 * 60 * 60_000);
     const later = new Date(Date.now() + 400 * 24 * 60 * 60_000);
     let release: () => void = () => undefined;
@@ -595,7 +582,7 @@ describe('League plans', () => {
   });
 
   it('moves every league whose preview period has ended to Free, logged as made by no one, once, leaving a running gift alone', async () => {
-    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = integrationAdapters().leagues;
     const { league: ended } = await createLeague();
     const { league: running } = await createLeague();
     const now = new Date();
@@ -615,7 +602,7 @@ describe('League plans', () => {
   });
 
   it('stamps each move to Free with the time the sweep picked the league by, not the database clock', async () => {
-    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = integrationAdapters().leagues;
     const { league } = await createLeague();
     const sweptAt = new Date(Date.now() - 60 * 60_000);
     await getPrisma().league.update({ where: { id: league.id }, data: { planRenewsAt: new Date(sweptAt.getTime() - 60_000) } });
@@ -627,7 +614,7 @@ describe('League plans', () => {
   });
 
   it('leaves an ended league on its plan when an extension holding it commits while the move to Free waits', async () => {
-    const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = integrationAdapters().leagues;
     const { league } = await createLeague();
     const now = new Date();
     await getPrisma().league.update({ where: { id: league.id }, data: { planRenewsAt: new Date(now.getTime() - 60_000) } });
@@ -654,7 +641,7 @@ describe('League plans', () => {
 
   describe('PrismaLeagueRepository.findPlansEndingBetween', () => {
     it('finds the active leagues not on Free whose preview period ends within the window, soonest first, for the reminders', async () => {
-      const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+      const repo = integrationAdapters().leagues;
       const now = new Date();
       const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
       const { league: inWeek } = await createLeague();
@@ -676,7 +663,7 @@ describe('League plans', () => {
     });
 
     it('findWithPlanEndingBetween reads the one league asked about while its preview period ends within the window, and none for one on Free or ending later', async () => {
-      const repo = new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+      const repo = integrationAdapters().leagues;
       const now = new Date();
       const at = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
       const { league: asked } = await createLeague();

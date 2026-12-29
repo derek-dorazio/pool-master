@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { InvitationStatus, InviteType, type LeagueInvitation } from '@poolmaster/shared/domain';
 import { PrismaLeagueInvitationRepository } from '../../../packages/core-api/src/adapters/prisma-league-invitation-repository';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asOwnerClient } from '../../support/prisma-double';
 
 // Counting a league invitation's use (#2405): one conditional update against the row as last
 // seen. A taker that finds no match (another taker's use committed first) reads the row again and
@@ -50,7 +50,7 @@ const noMatch = () => new Prisma.PrismaClientKnownRequestError('No record was fo
 });
 
 function repositoryOver(update: jest.Mock, findUnique: jest.Mock = jest.fn()) {
-  const prisma = asPrismaClient({ leagueInvitation: { update, findUnique } });
+  const prisma = asOwnerClient<'leagues'>({ leagueInvitation: { update, findUnique } });
   return new PrismaLeagueInvitationRepository(prisma);
 }
 

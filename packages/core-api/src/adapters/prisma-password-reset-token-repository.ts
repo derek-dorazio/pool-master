@@ -1,9 +1,9 @@
 import type { PasswordResetTokenIssue, PasswordResetTokenRepository } from '@poolmaster/shared/db';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 /** Prisma adapter for `PasswordResetTokenRepository`. */
 export class PrismaPasswordResetTokenRepository implements PasswordResetTokenRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'auth'>) {}
 
   countIssuedSince(userId: string, since: Date): Promise<number> {
     return this.prisma.passwordResetToken.count({ where: { userId, createdAt: { gt: since } } });
@@ -52,5 +52,9 @@ export class PrismaPasswordResetTokenRepository implements PasswordResetTokenRep
       select: { userId: true },
     });
     return userId;
+  }
+
+  async deleteAllOfUser(userId: string): Promise<void> {
+    await this.prisma.passwordResetToken.deleteMany({ where: { userId } });
   }
 }

@@ -10,20 +10,8 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ErrorEnvelope, LeagueContextResponse, SendLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import { InvitationStatus, InviteType, SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
-import { PrismaLeagueInvitationRepository, PrismaSquadOwnerInvitationRepository } from '../../../packages/core-api/src/adapters';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
-import {
-  buildCreateLeaguePayload,
-  cleanupTestData,
-  createTestUser,
-  getApp,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-  type TestUserResult,
-  eachCallAsWriteRoute,
-} from '../helpers';
+import { buildCreateLeaguePayload, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -137,7 +125,7 @@ describe('sending the same invitation request twice at once', () => {
 });
 
 describe('the pending invitation index', () => {
-  const repository = () => eachCallAsWriteRoute(new PrismaLeagueInvitationRepository(getAppPrisma()), ['create', 'createMany', 'revokePending']);
+  const repository = () => eachCallAsWriteRoute(integrationAdapters().leagueInvitations, ['create', 'createMany', 'revokePending']);
   const emailed = (leagueId: string, invitedBy: string, email: string | undefined, inviteType: InviteType = InviteType.EMAIL) => ({
     leagueId,
     email,
@@ -189,7 +177,7 @@ describe('the pending invitation index', () => {
   it('refuses a second pending co-owner invitation to the same address in the league as the pending invitation key, on another team too', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner('Owner Index');
     const other = await getPrisma().squad.create({ data: { leagueId, name: 'Other Team', createdBy: commissioner.user.id } });
-    const owners = eachCallAsWriteRoute(new PrismaSquadOwnerInvitationRepository(getAppPrisma()), ['create']);
+    const owners = eachCallAsWriteRoute(integrationAdapters().squadOwnerInvitations, ['create']);
     const invitation = (squad: string) => ({
       leagueId,
       squadId: squad,

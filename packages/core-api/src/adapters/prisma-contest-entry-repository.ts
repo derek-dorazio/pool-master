@@ -172,6 +172,10 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return rows.map(mapToEntryWithSquad);
   }
 
+  async countAllOfContest(contestId: string): Promise<number> {
+    return this.prisma.contestEntry.count({ where: { contestId } });
+  }
+
   async countByContests(contestIds: readonly string[]): Promise<Map<string, number>> {
     const counts = new Map(contestIds.map((contestId) => [contestId, 0]));
     if (!contestIds.length) return counts;

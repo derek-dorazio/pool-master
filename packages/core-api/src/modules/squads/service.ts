@@ -1,6 +1,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  ContestDeletes,
   ContestEntryStandingRepository,
   CupRepository,
   LeagueChampionshipYearRepository,
@@ -18,7 +19,6 @@ import {
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
-import { forgetReads, ReadMemoKey } from '../../core/request-read-memo';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadSummary, toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
@@ -28,6 +28,7 @@ import {
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import { revokePendingOwnerInvitations, seatOwner } from './owner-membership';
+import { squadDetailsOf, type SquadDetailsReads } from './squad-details';
 import type { SquadActor } from './squad-actor';
 
 /**
@@ -53,28 +54,32 @@ interface UpdateSquadInput {
 
 export interface SquadServiceDeps {
   now: Clock;
-  squads: SquadRepository;
-  squadMemberships: SquadMembershipRepository;
-  leagueMemberships: LeagueMembershipRepository;
-  users: UserRepository;
+  squads: Pick<SquadRepository, 'findById' | 'findWithSeatsById' | 'findAllWithSeatsOfLeague' | 'findAllOfLeague' | 'create' | 'editDetails' | 'activate' | 'inactivateIfOwnerless' | 'holdForDelete' | 'deleteHeld'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser' | 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat' | 'inactivate'>;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'findCommissioners' | 'lockLeague' | 'findByLeagueAndUser' | 'findByLeagueAndUsers' | 'inactivate'>;
+  users: Pick<UserRepository, 'findById' | 'findByIds'>;
   standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   /** The squad's saved history, a closed year's and a crowned cup's, which keeps it from being deleted (#4017). */
   closedYears: Pick<LeagueChampionshipYearRepository, 'countSavedHistoryOfSquad'>;
   cups: Pick<CupRepository, 'countSavedStandingsOfSquad'>;
-  squadOwnerInvitations: SquadOwnerInvitationRepository;
+  /** The entries a deleted squad takes with it (#3997). */
+  contestDeletes: Pick<ContestDeletes, 'lockEnteredBySquad' | 'deleteEntriesOfSquad'>;
+  squadOwnerInvitations: Pick<SquadOwnerInvitationRepository, 'revokePendingBySquad'>;
   logger?: FastifyBaseLogger;
 }
 
 /** Owns squads: creation, reads, edits and membership. */
 export class SquadService {
-  private readonly squadRepo: SquadRepository;
-  private readonly squadMembershipRepo: SquadMembershipRepository;
-  private readonly leagueMembershipRepo: LeagueMembershipRepository;
-  private readonly users: UserRepository;
+  private readonly squadRepo: Pick<SquadRepository, 'findById' | 'findWithSeatsById' | 'findAllWithSeatsOfLeague' | 'findAllOfLeague' | 'create' | 'editDetails' | 'activate' | 'inactivateIfOwnerless' | 'holdForDelete' | 'deleteHeld'>;
+  private readonly squadMembershipRepo: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser' | 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat' | 'inactivate'>;
+  private readonly leagueMembershipRepo: Pick<LeagueMembershipRepository, 'findCommissioners' | 'lockLeague' | 'findByLeagueAndUser' | 'inactivate'>;
+  private readonly users: Pick<UserRepository, 'findById'>;
   private readonly standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'>;
   private readonly closedYears: SquadServiceDeps['closedYears'];
   private readonly cups: SquadServiceDeps['cups'];
-  private readonly ownerInvitationRepo: SquadOwnerInvitationRepository;
+  private readonly contestDeletes: SquadServiceDeps['contestDeletes'];
+  private readonly detailsReads: SquadDetailsReads;
+  private readonly ownerInvitationRepo: Pick<SquadOwnerInvitationRepository, 'revokePendingBySquad'>;
   private readonly logger?: FastifyBaseLogger;
   private readonly now: Clock;
 
@@ -87,6 +92,8 @@ export class SquadService {
     this.standings = deps.standings;
     this.closedYears = deps.closedYears;
     this.cups = deps.cups;
+    this.contestDeletes = deps.contestDeletes;
+    this.detailsReads = { users: deps.users, leagueMemberships: deps.leagueMemberships };
     this.ownerInvitationRepo = deps.squadOwnerInvitations;
     this.logger = deps.logger;
   }
@@ -103,7 +110,8 @@ export class SquadService {
       data: { leagueId, userId },
     }, 'Listing squads');
 
-    const result = (await this.squadRepo.findDetailsByLeague(leagueId)).map(toSquadDetailsDto);
+    const squads = await this.squadRepo.findAllWithSeatsOfLeague(leagueId);
+    const result = (await squadDetailsOf(leagueId, squads, this.detailsReads)).map(toSquadDetailsDto);
     this.logger?.info({
       action: 'squad.list.success',
       data: { leagueId, userId, squadCount: result.length },
@@ -406,9 +414,21 @@ export class SquadService {
       );
     }
 
-    // The contests' row locks come before any entry is touched, the order a random draw takes
-    // them in, so a delete racing a draw waits for it instead of deadlocking (#646).
-    await this.squadRepo.lockEnteredContests(squadId);
+    // Behind the team's row lock, held until the delete commits: an owner seated since the check
+    // above keeps it (#3024).
+    if (!(await this.squadRepo.holdForDelete(squadId))) {
+      this.logger?.warn({
+        action: 'squad.delete.activatedMeanwhile',
+        data: { leagueId, squadId, userId },
+      }, 'Rejected squad delete because an owner was seated on the team meanwhile');
+      throw new SquadOperationError(
+        `${squad.name} must already be inactive before it can be permanently deleted.`,
+        'SQUAD_DELETE_REQUIRES_INACTIVE',
+      );
+    }
+    // Then its contests' row locks, before any entry is touched, the order a random draw takes them
+    // in, so a delete racing a draw waits for it instead of deadlocking (#646).
+    await this.contestDeletes.lockEnteredBySquad(squadId);
     // A place in a finished contest is a cup's and a championship year's input (#841): the team
     // that earned it stays, inactive, so no past standing loses a finisher. So does a team any
     // closed year or crowned cup names, one that only entered a contest there included (#4017).
@@ -424,19 +444,8 @@ export class SquadService {
         'SQUAD_DELETE_HAS_RESULTS',
       );
     }
-    // Read again behind the team's row lock: an owner seated since the check above keeps it (#3024).
-    if (!(await this.squadRepo.deleteSquadCascade(squadId))) {
-      this.logger?.warn({
-        action: 'squad.delete.activatedMeanwhile',
-        data: { leagueId, squadId, userId },
-      }, 'Rejected squad delete because an owner was seated on the team meanwhile');
-      throw new SquadOperationError(
-        `${squad.name} must already be inactive before it can be permanently deleted.`,
-        'SQUAD_DELETE_REQUIRES_INACTIVE',
-      );
-    }
-    forgetReads(ReadMemoKey.squad);
-    forgetReads(ReadMemoKey.squadMembership);
+    await this.contestDeletes.deleteEntriesOfSquad(squadId);
+    await this.squadRepo.deleteHeld(squadId);
 
     this.logger?.info({
       action: 'squad.delete.success',
@@ -444,9 +453,9 @@ export class SquadService {
     }, 'Deleted inactive squad');
   }
 
-  /** The squad with its owners, in one read (#1165), or 404 when it is not this league's. */
+  /** The squad with its owners (#1165), or 404 when it is not this league's. */
   private async getSquadDetails(leagueId: string, squadId: string): Promise<SquadDto> {
-    const squad = await this.squadRepo.findDetailsById(squadId);
+    const squad = await this.squadRepo.findWithSeatsById(squadId);
     if (!squad || squad.leagueId !== leagueId) {
       this.logger?.warn({
         action: 'squad.details.notFound',
@@ -454,7 +463,9 @@ export class SquadService {
       }, 'Requested squad was not found in league scope');
       throw new SquadNotFoundError(`Squad not found: ${squadId}`);
     }
-    return toSquadDetailsDto(squad);
+    const [details] = await squadDetailsOf(leagueId, [squad], this.detailsReads);
+    if (details === undefined) throw new Error(`Squad ${squadId} was read and answered no details.`);
+    return toSquadDetailsDto(details);
   }
 
   private async loadSquadMembershipDto(membership: {

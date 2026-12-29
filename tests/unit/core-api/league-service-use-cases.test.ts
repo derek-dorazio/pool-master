@@ -13,7 +13,9 @@ import {
   LeagueNotFoundError,
   LeagueService,
   type UpdateLeagueCupSettingsInput,
+  type LeagueServiceDeps,
 } from '../../../packages/core-api/src/modules/leagues/service';
+import { unexercised } from '../../support/unexercised';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, InMemoryChampionshipProfiles, InMemoryPointsProfiles, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { expectDefined } from '../../support/expect-defined';
@@ -34,6 +36,9 @@ function profileDeps(pointsProfiles: InMemoryPointsProfiles) {
   return { pointsProfiles, championshipProfiles: new InMemoryChampionshipProfiles() };
 }
 
+/** No test here deletes a league: `league-delete.test.ts` does. */
+const NO_LEAGUE_DELETE: LeagueServiceDeps['leagueDelete'] = { deleteInactive: unexercised('LeagueDelete.deleteInactive') };
+
 function serviceFor(world: InMemoryLeagueWorld) {
   return new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
     leagues: world.leagues,
@@ -41,6 +46,7 @@ function serviceFor(world: InMemoryLeagueWorld) {
     squads: world.squads, squadMemberships: world.squadMemberships,
     users: world.users,
     ...profileDeps(new InMemoryPointsProfiles(() => world.tables.leagues.rows.values())),
+    leagueDelete: NO_LEAGUE_DELETE,
   });
 }
 
@@ -327,7 +333,7 @@ describe('LeagueService — championship settings', () => {
     const world = inMemoryLeagueWorld();
     const league = world.addLeague();
     const pointsProfiles = new InMemoryPointsProfiles(() => world.tables.leagues.rows.values());
-    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles) });
+    const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache, leagues: world.leagues, memberships: world.memberships, squads: world.squads, squadMemberships: world.squadMemberships, users: world.users, ...profileDeps(pointsProfiles), leagueDelete: NO_LEAGUE_DELETE });
 
     await service.updateCupSettings(league.id, settings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 5 }] }), ALL_FEATURES);
     const own = world.tables.leagues.get(league.id)?.platformPointsProfileId;

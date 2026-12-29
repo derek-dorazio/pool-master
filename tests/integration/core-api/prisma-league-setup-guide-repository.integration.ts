@@ -6,8 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { InviteType, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { PrismaLeagueSetupGuideRepository } from '../../../packages/core-api/src/adapters/prisma-league-setup-guide-repository';
-import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -27,7 +26,7 @@ async function seedLeague() {
   return { league, commissioner };
 }
 
-const repository = () => eachCallAsWriteRoute(new PrismaLeagueSetupGuideRepository(getAppPrisma()), ['markSettingsReviewed', 'markDismissed']);
+const repository = () => eachCallAsWriteRoute(integrationAdapters().leagueSetupGuides, ['markSettingsReviewed', 'markDismissed']);
 
 describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
   it('sees the league\'s own email invitations and join link, and leaves out another league\'s invitations', async () => {
@@ -55,7 +54,7 @@ describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
     const joined = await getPrisma().leagueMembership.create({ data: { leagueId: league.id, userId: joiner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE } });
     await getPrisma().leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id } });
 
-    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: true, hasFavorite: true, hasContest: false, hasEmailInvitation: false, hasJoinLink: false });
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: true, hasFavorite: true, hasEmailInvitation: false, hasJoinLink: false });
     await expect(repository().readFacts(other.league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: false, hasFavorite: false });
 
     await getPrisma().leagueMembership.update({ where: { id: joined.id }, data: { status: LeagueMembershipStatus.INACTIVE } });

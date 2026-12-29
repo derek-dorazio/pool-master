@@ -3,8 +3,8 @@
  * payer read them from.
  */
 import { formatPersonName } from '@poolmaster/shared/domain';
-import type { LeaguePaymentRecord, PayerPaymentRecord } from '@poolmaster/shared/db';
 import type { LeaguePaymentListResponse, UserPaymentListResponse } from '@poolmaster/shared/dto';
+import type { LeaguePaymentRecord, PayerPaymentRecord } from '../modules/billing/payment-history-service';
 
 export function toLeaguePaymentListResponse(payments: readonly LeaguePaymentRecord[]): LeaguePaymentListResponse {
   return {

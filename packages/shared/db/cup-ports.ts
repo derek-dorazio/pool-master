@@ -130,6 +130,12 @@ export interface CupRepository {
    * refused. One count.
    */
   countSavedStandingsOfSquad(squadId: string): Promise<number>;
+  /**
+   * Deletes every cup of a league under delete, with what a crowned one saved, before the league's
+   * squads: a saved standing keeps its squad (#4017). The caller holds the league
+   * (`LeagueRepository.holdForDelete`).
+   */
+  deleteAllOfLeague(leagueId: string): Promise<void>;
 }
 
 /** One squad's finish and points in a contest a crowned cup counted, as the crowning writes it (#3971). */

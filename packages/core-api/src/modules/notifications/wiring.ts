@@ -65,9 +65,9 @@ export interface NotificationPorts {
   readonly contestEntryStandings: ContestEntryStandingRepository;
   readonly contests: ContestRepository;
   readonly emailMessages: Pick<EmailMessageRepository, 'findLastToldLockOfContest' | 'findLastToldStartOfContest'>;
-  readonly leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository;
-  readonly leagueMemberships: LeagueMembershipRepository;
-  readonly leagues: LeagueRepository;
+  readonly leagueFavoriteSportLeagues: Pick<LeagueFavoriteSportLeagueRepository, 'findByLeagues'>;
+  readonly leagueMemberships: Pick<LeagueMembershipRepository, 'lockLeague' | 'countActiveByLeagues' | 'findByLeagueAndUser' | 'findMembersJoinedBetween' | 'findLeagueMembersJoinedBetween' | 'countMemberJoinsBefore'>;
+  readonly leagues: Pick<LeagueRepository, 'findById' | 'findByIds' | 'findPage' | 'findPlansEndingBetween' | 'findWithPlanEndingBetween' | 'hasEndedPlans'>;
   readonly slotTiebreakers: SlotTiebreakerRepository;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatches: SportEventRoundMatchRepository;
@@ -77,10 +77,10 @@ export interface NotificationPorts {
   readonly sportEvents: SportEventRepository;
   readonly sportLeagueSeasons: SportLeagueSeasonRepository;
   readonly sportLeagues: SportLeagueRepository;
-  readonly squadMemberships: SquadMembershipRepository;
+  readonly squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueUsersWithSquadName'>;
   readonly squares: ContestSquaresRepository;
   readonly standingsEmailPositions: StandingsEmailPositionRepository;
-  readonly users: UserRepository;
+  readonly users: Pick<UserRepository, 'findById' | 'findByIds' | 'findActiveRootAdmins' | 'findActiveByLeague' | 'findActiveCommissioners' | 'findActiveCommissionersAnd' | 'findActiveMembersAmong'>;
 }
 
 export function createEntryReminders(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'squares' | 'users'>, options: {

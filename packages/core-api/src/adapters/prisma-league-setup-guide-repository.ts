@@ -1,19 +1,19 @@
 /**
  * Prisma adapter for the LeagueSetupGuideRepository port (#2705): the league's two setup guide
- * timestamps and whether the rows (members, contests, favorites, invitations) its other steps ask about exist.
+ * timestamps and whether the rows (members, favorites, invitations) its other steps ask about exist.
  */
 
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
 import { InviteType, LeagueMembershipStatus } from '@poolmaster/shared/domain';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import { updateLeaguesWhere } from './prisma-league-repository';
 
 export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'leagues'>) {}
 
   /**
-   * Two reads: the league with enough rows to know a member joined, a contest and a favorite exist
-   * (two, one and one, never all), then which kinds of invitation it has.
+   * Two reads: the league with enough rows to know a member joined and a favorite exists
+   * (two and one, never all), then which kinds of invitation it has.
    */
   async readFacts(leagueId: string): Promise<LeagueSetupFacts | null> {
     const league = await this.prisma.league.findUnique({
@@ -25,7 +25,6 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
         setupGuideDismissedAt: true,
         setupGuideChampionshipsChosenAt: true,
         memberships: { where: { status: LeagueMembershipStatus.ACTIVE }, select: { id: true }, take: 2 },
-        contests: { select: { id: true }, take: 1 },
         favoriteSportLeagues: { select: { sportLeagueId: true }, take: 1 },
       },
     });
@@ -37,7 +36,6 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
       hasMemberBeyondFirst: league.memberships.length > 1,
       hasEmailInvitation: hasInvitation(InviteType.EMAIL),
       hasJoinLink: hasInvitation(InviteType.LINK),
-      hasContest: league.contests.length > 0,
       hasFavorite: league.favoriteSportLeagues.length > 0,
       settingsReviewedAt: league.setupGuideReviewedAt,
       dismissedAt: league.setupGuideDismissedAt,

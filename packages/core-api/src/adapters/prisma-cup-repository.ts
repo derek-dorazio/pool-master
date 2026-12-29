@@ -136,6 +136,10 @@ export class PrismaCupRepository implements CupRepository {
     return this.prisma.cupStanding.count({ where: { squadId } });
   }
 
+  async deleteAllOfLeague(leagueId: string): Promise<void> {
+    await this.prisma.cup.deleteMany({ where: { leagueId } });
+  }
+
   async crown(cupId: string, crowning: CupCrowningRecord): Promise<CupCrownResult> {
     return this.prisma.$transaction(async (tx): Promise<CupCrownResult> => {
       // The league and the teams its standings name first, by key share, before the cup (#3572):

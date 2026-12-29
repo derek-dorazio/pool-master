@@ -9,12 +9,15 @@ import type {
   ChampionshipSeasonReader,
   ChampionshipYearRepository,
   ClosedYearReader,
+  ContestDeletes,
   ContestEntryReminderSendRepository,
+  ContestExpansionRepository,
   ContestFinishRepository,
   ContestYearReader,
   CrownedCupReader,
   CupContestReader,
   CupRepository,
+  EmailChangeUndoTokenRepository,
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
@@ -22,6 +25,14 @@ import type {
   EventPageRepository,
   FinalContestReader,
   LeagueChampionshipYearRepository,
+  LeagueFavoriteSportLeagueRepository,
+  LeagueFeatureSwitchRepository,
+  LeagueInvitationRepository,
+  LeagueMembershipRepository,
+  LeaguePaymentRepository,
+  LeagueRepository,
+  LeagueSetupGuideRepository,
+  PasswordResetTokenRepository,
   PlatformLockProfileRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
@@ -34,11 +45,17 @@ import type {
   ProviderSettingsRepository,
   ProviderSyncFindingRepository,
   ProviderSyncRunRepository,
+  RefreshTokenRepository,
   ScopeLocks,
   Owner,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
   SportLeagueRosterRepository,
+  SquadMembershipRepository,
+  SquadOwnerInvitationRepository,
+  SquadRepository,
+  UserCredentialsRepository,
+  UserRepository,
   WeekPollReader,
   WeekPollWriter,
 } from '@poolmaster/shared/db';
@@ -49,12 +66,15 @@ import { PrismaChampionshipEventReader } from '../adapters/prisma-championship-e
 import { PrismaChampionshipSeasonReader } from '../adapters/prisma-championship-season-reader';
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
+import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
 import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
+import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
 import { PrismaCrownedCupReader } from '../adapters/prisma-crowned-cup-reader';
 import { PrismaCupContestReader } from '../adapters/prisma-cup-contest-reader';
 import { PrismaCupRepository } from '../adapters/prisma-cup-repository';
+import { PrismaEmailChangeUndoTokenRepository } from '../adapters/prisma-email-change-undo-token-repository';
 import { PrismaEmailMessageRepository } from '../adapters/prisma-email-message-repository';
 import { PrismaEmailOptOutRepository } from '../adapters/prisma-email-opt-out-repository';
 import { PrismaEmailSuppressionRepository } from '../adapters/prisma-email-suppression-repository';
@@ -62,6 +82,14 @@ import { PrismaEventNameReader } from '../adapters/prisma-event-name-reader';
 import { PrismaEventPageRepository } from '../adapters/prisma-event-page-repository';
 import { PrismaFinalContestReader } from '../adapters/prisma-final-contest-reader';
 import { PrismaLeagueChampionshipYearRepository } from '../adapters/prisma-league-championship-year-repository';
+import { PrismaLeagueFavoriteSportLeagueRepository } from '../adapters/prisma-league-favorite-sport-league-repository';
+import { PrismaLeagueFeatureSwitchRepository } from '../adapters/prisma-league-feature-switch-repository';
+import { PrismaLeagueInvitationRepository } from '../adapters/prisma-league-invitation-repository';
+import { PrismaLeagueMembershipRepository } from '../adapters/prisma-league-membership-repository';
+import { PrismaLeaguePaymentRepository } from '../adapters/prisma-league-payment-repository';
+import { PrismaLeagueRepository } from '../adapters/prisma-league-repository';
+import { PrismaLeagueSetupGuideRepository } from '../adapters/prisma-league-setup-guide-repository';
+import { PrismaPasswordResetTokenRepository } from '../adapters/prisma-password-reset-token-repository';
 import { PrismaPlatformLockProfileRepository } from '../adapters/prisma-platform-lock-profile-repository';
 import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platform-rating-profile-repository';
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
@@ -73,13 +101,20 @@ import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-do
 import { PrismaProviderSettingsRepository } from '../adapters/prisma-provider-settings-repository';
 import { PrismaProviderSyncFindingRepository, type ProviderSyncFindingRepositoryDeps } from '../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderSyncRunRepository } from '../adapters/prisma-provider-sync-run-repository';
+import { PrismaRefreshTokenRepository } from '../adapters/prisma-refresh-token-repository';
 import { PrismaScopeLocks } from '../adapters/prisma-scope-locks';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
 import { PrismaSportLeagueParticipantRepository, type ParticipantWriterDeps } from '../adapters/prisma-sport-league-participant-repository';
 import { PrismaSportLeagueRosterRepository } from '../adapters/prisma-sport-league-roster-repository';
+import { PrismaSquadMembershipRepository } from '../adapters/prisma-squad-membership-repository';
+import { PrismaSquadOwnerInvitationRepository } from '../adapters/prisma-squad-owner-invitation-repository';
+import { PrismaSquadRepository } from '../adapters/prisma-squad-repository';
+import { PrismaUserCredentialsRepository } from '../adapters/prisma-user-credentials-repository';
+import { PrismaUserRepository } from '../adapters/prisma-user-repository';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
+import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import type { RepositoryClient } from '../core/repository-client';
 import type { AppDatabase } from '../core/unit-of-work';
 import type { ClientFor } from './model-owners';
@@ -246,15 +281,80 @@ function buildCupsOwner(client: ClientFor<'cups'>, locks: Pick<RowLocks, 'league
 }
 
 /**
- * The contests owner: so far, a league's contests as its championship, history and cups ask about
- * them (#3998), and the entry reminders commissioners send by hand (#4109). Every other contest table's port moves here by its own ticket (#3975).
+ * The accounts owner (#3997): each person's account, and the password hash, which its own port alone
+ * serves. The leagues and squads that name an account are their owners'.
  */
-function buildContestsOwner(client: ClientFor<'contests'>, deps: { readonly locks: Pick<RowLocks, 'contest'>; readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
+function buildUsersOwner(client: ClientFor<'users'>, locks: RowLocks) {
+  const users: UserRepository = new PrismaUserRepository(client, locks);
+  const userCredentials: UserCredentialsRepository = new PrismaUserCredentialsRepository(client);
+  return { users, userCredentials };
+}
+
+/** The sign-in owner (#3997): the sessions and the mailed links of an account, which `UserRepository` answers. */
+function buildAuthOwner(client: ClientFor<'auth'>) {
+  const refreshTokens: RefreshTokenRepository = new PrismaRefreshTokenRepository(client);
+  const passwordResetTokens: PasswordResetTokenRepository = new PrismaPasswordResetTokenRepository(client);
+  const emailChangeUndoTokens: EmailChangeUndoTokenRepository = new PrismaEmailChangeUndoTokenRepository(client);
+  return { refreshTokens, passwordResetTokens, emailChangeUndoTokens };
+}
+
+/** What the leagues owner is handed besides its client. */
+export interface LeaguesOwnerDeps {
+  readonly locks: RowLocks;
+  /** The task's one league membership cache, which every read and change of a membership shares. */
+  readonly leagueMembershipCache: LeagueMembershipCache;
+  /** The job queue owner's write of the jobs a join starts. */
+  readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
+}
+
+/**
+ * The leagues owner (#3997): each pool league, who is in it, its invitations, favorites, switches
+ * and setup guide. Who a member is, and a league's squads, contests and payments, are their owners'.
+ */
+function buildLeaguesOwner(client: ClientFor<'leagues'>, { locks, leagueMembershipCache, jobQueue }: LeaguesOwnerDeps) {
+  const leagues: LeagueRepository = new PrismaLeagueRepository(client, locks);
+  const leagueMemberships: LeagueMembershipRepository = new PrismaLeagueMembershipRepository(client, leagueMembershipCache, locks, jobQueue);
+  const leagueInvitations: LeagueInvitationRepository = new PrismaLeagueInvitationRepository(client);
+  const leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository = new PrismaLeagueFavoriteSportLeagueRepository(client);
+  const leagueFeatureSwitches: LeagueFeatureSwitchRepository = new PrismaLeagueFeatureSwitchRepository(client);
+  const leagueSetupGuides: LeagueSetupGuideRepository = new PrismaLeagueSetupGuideRepository(client);
+  return { leagues, leagueMemberships, leagueInvitations, leagueFavoriteSportLeagues, leagueFeatureSwitches, leagueSetupGuides };
+}
+
+/**
+ * The squads owner (#3997): each league's squads, their seats and the invitations to share one. Who
+ * sits in a seat, and their role in the league, are the accounts' and the leagues' owners'
+ * (`squadDetailsOf` joins them).
+ */
+function buildSquadsOwner(client: ClientFor<'squads'>, locks: RowLocks) {
+  const squads: SquadRepository = new PrismaSquadRepository(client, locks);
+  const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(client, locks);
+  const squadOwnerInvitations: SquadOwnerInvitationRepository = new PrismaSquadOwnerInvitationRepository(client);
+  return { squads, squadMemberships, squadOwnerInvitations };
+}
+
+/**
+ * The billing owner (#3997): the contest expansions and the payment history lines. The contest,
+ * payer and league a line names are their owners' (`PaymentHistoryService` joins them).
+ */
+function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, 'league' | 'contest'>) {
+  const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(client, locks);
+  const leaguePayments: LeaguePaymentRepository = new PrismaLeaguePaymentRepository(client);
+  return { contestExpansions, leaguePayments };
+}
+
+/**
+ * The contests owner: so far, a league's contests as its championship, history and cups ask about
+ * them (#3998), what a league's or a squad's delete does to them (#3997), and the entry reminders
+ * commissioners send by hand (#4109). Every other contest table's port moves here by its own ticket (#3975).
+ */
+function buildContestsOwner(client: ClientFor<'contests'>, deps: { readonly locks: Pick<RowLocks, 'contest' | 'contests'>; readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'> }) {
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
+  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, deps.locks);
   const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, deps.locks, deps.jobQueue);
-  return { finalContests, contestYears, cupContestRows, contestEntryReminderSends };
+  return { finalContests, contestYears, cupContestRows, contestDeletes, contestEntryReminderSends };
 }
 
 /**
@@ -266,12 +366,15 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>) {
   return { championshipSeasons };
 }
 
+/** What the caller hands every owner's builder. */
+export type BuildOwnersDeps = Pick<LeaguesOwnerDeps, 'leagueMembershipCache'>;
+
 /**
  * Builds every owner once, in dependency order: an owner is given the already-built owners (or,
  * until they have a builder, their named reads and writes) it asks, so two owners cannot need
  * each other.
  */
-export function buildOwners(fullClient: AppDatabase) {
+export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: BuildOwnersDeps) {
   const repositoryClient: RepositoryClient = fullClient;
   // The two that run raw locking statements, which only they may (#3154).
   const locks = new RowLocks(fullClient);
@@ -285,12 +388,17 @@ export function buildOwners(fullClient: AppDatabase) {
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
   const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient));
+  const users = buildUsersOwner(clientFor<'users'>(repositoryClient), locks);
+  const auth = buildAuthOwner(clientFor<'auth'>(repositoryClient));
+  const leagues = buildLeaguesOwner(clientFor<'leagues'>(repositoryClient), { locks, leagueMembershipCache, jobQueue: jobQueue.backgroundJobs });
+  const squads = buildSquadsOwner(clientFor<'squads'>(repositoryClient), locks);
+  const billing = buildBillingOwner(clientFor<'billing'>(repositoryClient), locks);
   const profiles = buildProfilesOwner(clientFor<'profiles'>(repositoryClient));
   const eventPages = buildEventPagesOwner(clientFor<'eventPages'>(repositoryClient));
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
-  return { adminOverrides, events, participants, championship, cups, contests, sportCatalog, profiles, eventPages, email, platform, jobQueue, ingestion };
+  return { adminOverrides, events, participants, championship, cups, contests, sportCatalog, users, auth, leagues, squads, billing, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
 /**

@@ -21,7 +21,7 @@ import { AccessRole } from '../../plugins/route-access';
 
 export interface InvitationsModuleOptions {
   invitationService: InvitationService;
-  users: UserRepository;
+  users: Pick<UserRepository, 'findById'>;
 }
 
 export function invitationsModule(fastify: FastifyInstance, opts: InvitationsModuleOptions): void {
