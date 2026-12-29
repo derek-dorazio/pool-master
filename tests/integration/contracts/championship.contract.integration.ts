@@ -402,7 +402,7 @@ describeRepositoryContract<ChampionshipWorld>(
     });
 
     describe('TrophyContests.readSquadTrophyRuns', () => {
-      it('answers each trophy\'s runs in the order they settled with the one squad\'s finish and the entries ranked, none in a run it missed or nobody placed in, and no run of a closed year, a live contest, one that earns no trophy or another league', async () => {
+      it('answers each trophy\'s runs in the order they settled with who won it, the one squad\'s finish and the entries ranked, no finish in a run it missed or nobody placed in, and no run of a closed year, a live contest, one that earns no trophy or another league', async () => {
         const w = world();
         const [ann, bo, cy] = [await w.squad(), await w.squad(), await w.squad()];
         const second = await w.contest({ championshipYear: 2026, settledAt: at('2026-08-01'), trophyPlaces: [[bo, 1], [ann, 2], [cy, 3]] });
@@ -413,10 +413,10 @@ describeRepositoryContract<ChampionshipWorld>(
         await w.contest({ championshipYear: 2026, status: ContestStatus.ACTIVE, endsAt: null, trophyPlaces: [] });
         await w.contest({ championshipYear: 2026, settledAt: at('2026-06-01'), inOtherLeague: true, trophyPlaces: [] });
         const runs = async (closedYears: number[]) => (await w.trophies.readSquadTrophyRuns(w.leagueId, ann, closedYears))
-          .map((run) => [run.id, run.contestId, run.season.championshipYear, run.rankedEntryCount, run.squadFinish]);
+          .map((run) => [run.id, run.contestId, run.season.championshipYear, run.winnerSquadIds, run.rankedEntryCount, run.squadFinish]);
 
-        expect(await runs([2024])).toEqual([[missed, missed, 2025, 3, null], [unplaced, unplaced, 2026, 0, null], [second, second, 2026, 3, { place: 2, tiedCount: 1 }]]);
-        expect((await runs([])).at(0)).toEqual([closed, closed, 2024, 3, { place: 1, tiedCount: 1 }]);
+        expect(await runs([2024])).toEqual([[missed, missed, 2025, [bo], 3, null], [unplaced, unplaced, 2026, [], 0, null], [second, second, 2026, [bo], 3, { place: 2, tiedCount: 1 }]]);
+        expect((await runs([])).at(0)).toEqual([closed, closed, 2024, [ann], 3, { place: 1, tiedCount: 1 }]);
       });
     });
 

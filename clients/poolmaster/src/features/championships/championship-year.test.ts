@@ -85,6 +85,7 @@ describe('championship year', () => {
       championship: '/league/BIGDAWGS/championships/2025',
       trophies: '/league/BIGDAWGS/championships/2025/trophies',
       race: '/league/BIGDAWGS/championships/2025/race',
+      teams: '/league/BIGDAWGS/championships/2025/teams',
     });
   });
 

@@ -210,15 +210,16 @@ export class PrismaClosedYearReader implements ClosedYearReader {
     if (championshipYears.length === 0) return [];
     const rows = await this.prisma.leagueChampionshipYearContest.findMany({
       ...trophyRunsOf(leagueId, championshipYears),
-      select: { ...TROPHY_RUN_SELECT, contestId: true, rankedEntryCount: true, finishes: { where: { squadId, outcome: ClosedYearFinishOutcome.PLACED }, select: { place: true, tiedCount: true } } },
+      select: { ...TROPHY_RUN_SELECT, contestId: true, rankedEntryCount: true, finishes: { where: { outcome: ClosedYearFinishOutcome.PLACED, OR: [WON, { squadId }] }, orderBy: { squadId: 'asc' }, select: { squadId: true, place: true, tiedCount: true } } },
     });
     return rows.flatMap((row): SquadTrophyRun[] => {
       const trophy = trophyOf(row);
-      const own = row.finishes.at(0);
+      const own = row.finishes.find((finish) => finish.squadId === squadId);
       return trophy === null ? [] : [{
         ...trophyRunFactsOf(row),
         contestId: row.contestId,
         trophy,
+        winnerSquadIds: row.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId),
         rankedEntryCount: row.rankedEntryCount,
         squadFinish: own === undefined ? null : { place: placed(own.place), tiedCount: placed(own.tiedCount) },
       }];

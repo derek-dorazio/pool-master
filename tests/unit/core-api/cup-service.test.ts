@@ -520,6 +520,7 @@ describe('CupService (#841)', () => {
 
       const projection = await service.getProjection(LEAGUE, cups.cups[0]?.id ?? '');
 
+      expect(projection.asOf).toEqual(CROWNED_AT);
       expect(projection.contests.map((row) => row.id)).toEqual(['open']);
       expect(projection.standings.map((row) => [row.squad.name, row.displayPosition, row.points, row.movement])).toEqual([
         ['Eagles', '1', 1800, 0],
@@ -542,6 +543,27 @@ describe('CupService (#841)', () => {
         ['Birdies', '2', 800, 0],
         ['Bogeys', '3', 0, 0],
       ]);
+    });
+
+    it('is offered while a contest the cup counts is live, not while its contests are open or final', async () => {
+      const { cups, service, contest, ensure } = build();
+      const { id: cupId } = await ensure(KEY);
+      const offered = async () => (await cupViewOf(service, cups, cupId)).isProjectionOffered;
+      contest('masters', [['eagles', 1]]);
+      contest('open', [], { status: ContestStatus.OPEN });
+      expect(await offered()).toBe(false);
+
+      contest('pga', [], { status: ContestStatus.ACTIVE });
+      expect(await offered()).toBe(true);
+    });
+
+    it('is not offered for a crowned cup', async () => {
+      const { service, contest, ensure, crown } = build();
+      const { id: cupId } = await ensure(KEY);
+      contest('masters', [['eagles', 1]]);
+
+      expect((await crown(cupId)).isProjectionOffered).toBe(false);
+      await expect(service.getProjection(LEAGUE, cupId)).rejects.toMatchObject({ code: 'CUP_CROWNED' });
     });
 
     it('refuses a crowned cup with CUP_CROWNED, its standings being final, and another league\'s cup with CUP_NOT_FOUND', async () => {

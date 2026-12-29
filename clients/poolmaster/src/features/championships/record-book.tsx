@@ -1,7 +1,7 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { RecordDto } from '@/lib/api';
 import { ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
-import { describeHeldRecord, describeRecordStand, recordsHeldBy } from './record-book-view';
+import { describeRecordStand } from './record-book-view';
 import { useRecordsQuery } from './use-championship-query';
 
 /**
@@ -40,38 +40,6 @@ function RecordList({ records, testId, title }: { records: RecordDto[]; testId: 
             name={enumLabel('RecordType', record.type)}
             testId={`record-${record.type}`}
             value={describeRecordStand(record.type, record.best)}
-          />
-        ))}
-      </SectionRows>
-    </SectionCard>
-  );
-}
-
-/**
- * The records a squad holds, on its squad page (#872): the record book's rows where it has the
- * best value, read from the same record book so the two always agree. Nothing shows until it
- * holds one.
- */
-export function SquadRecords({ leagueId, squadId }: { leagueId: string; squadId: string }) {
-  const recordsQuery = useRecordsQuery(leagueId);
-
-  if (recordsQuery.isError) {
-    return <ErrorState body={displayString('page.championships.recordBookWeCouldnT2')} onRetry={() => void recordsQuery.refetch()} testId="squad-records-error" />;
-  }
-  const held = recordsHeldBy(recordsQuery.data ?? [], squadId);
-  if (!held.length) {
-    return null;
-  }
-
-  return (
-    <SectionCard testId="squad-records" title={displayString('page.championships.recordBookRecords')}>
-      <SectionRows>
-        {held.map((record) => (
-          <SectionRow
-            key={record.type}
-            name={enumLabel('RecordType', record.type)}
-            testId={`squad-record-${record.type}`}
-            value={describeHeldRecord(record)}
           />
         ))}
       </SectionRows>

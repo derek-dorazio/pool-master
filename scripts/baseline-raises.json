@@ -3,6 +3,12 @@
   "raises": [
     {
       "file": "scripts/retired-names.json",
+      "key": "hasLiveContest",
+      "now": 0,
+      "reason": "retired by #4112"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "listSeasonYears",
       "now": 0,
       "reason": "retired by #2516"
@@ -4121,6 +4127,54 @@
       "key": "ListContestsQuery",
       "now": 0,
       "reason": "retired by #4066"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getSquadYear",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getSquadHistory",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "getSquadRecurringContests",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquadYearDto",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquadHistoryDto",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "recordsHeldBy",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquadHistorySection",
+      "now": 0,
+      "reason": "retired by #4122"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "squadHistoryInPlan",
+      "now": 0,
+      "reason": "retired by #4122"
     },
     {
       "file": "scripts/retired-names.json",

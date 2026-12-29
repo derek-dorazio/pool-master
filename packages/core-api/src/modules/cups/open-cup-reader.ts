@@ -26,6 +26,7 @@ import {
   squadContestFinishes,
   trophyForPlace,
 } from '@poolmaster/shared/domain';
+import type { Clock } from '../../core/clock';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CupContests } from './cup-contests';
 import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
@@ -65,6 +66,7 @@ export interface OpenCupReaderDeps {
   /** The points profile an open cup scores on (#2035): the league's. */
   pointsProfiles: Pick<PointsProfileRepository, 'findByIds'>;
   liveContests: CupLivePositions;
+  now: Clock;
 }
 
 /** A final contest of a cup with each squad's finish in it. */
@@ -144,6 +146,7 @@ export class OpenCupReader {
         isOver: isCupSeasonFinished(covered, contests),
         expectedCrowning: expectedCrowningOf(covered, eventNames),
         isRecentlyCrowned: false,
+        isProjectionOffered: liveContestsOf(contests).length > 0,
       };
     });
   }
@@ -210,11 +213,13 @@ export class OpenCupReader {
    * An open cup's standings if every live contest it counts ended now: each live contest scores
    * from its leaderboard's places as they stand, on top of the contests already counted. Nothing
    * is stored; the page greys it as "if it ended now". A crowned cup's standings are frozen, so it
-   * has no projection.
+   * has no projection. It builds every live contest's leaderboard, so a viewer asks for it.
+   * Don't use for: a cup's standings (`readCups`), or whether a projection is offered (`CupView.isProjectionOffered`).
    */
   async readProjection(cup: Cup, leagueSquads: readonly Squad[]): Promise<CupProjectionView> {
+    const asOf = this.deps.now();
     const season = await this.loadSeason(await this.listedCup(cup, this.deps.contests.findListed(cup.leagueId, [cup.sportLeagueSeasonId])));
-    const live = season.contests.filter((contest) => contest.status === ContestStatus.ACTIVE);
+    const live = liveContestsOf(season.contests);
     const positions = await this.deps.liveContests.livePositionsOfMany(live.map((contest) => contest.id));
     const projected = live.map((contest): SettledContest => ({
       contest,
@@ -234,7 +239,7 @@ export class OpenCupReader {
         movement: (current?.position ?? row.position) - row.position,
       };
     });
-    return { cup, contests: live, standings };
+    return { cup, asOf, contests: live, standings };
   }
 
   /**
@@ -424,6 +429,11 @@ function lastSlotOf(covered: CoveredSlots): EndedCupSeasonSlot | null {
 function expectedCrowningOf(covered: CoveredSlots, eventNames: ReadonlyMap<string, SlotEventName>): CupExpectedCrowning | null {
   const last = lastSlotOf(covered);
   return last === null ? null : { at: last.endsAt, lastDay: last.lastDay, event: eventNames.get(last.id)?.name ?? null };
+}
+
+/** The live contests of those an open cup counts: what a projection scores, and what offers one. */
+function liveContestsOf(contests: readonly OpenCupContest[]): OpenCupContest[] {
+  return contests.filter((contest) => contest.status === ContestStatus.ACTIVE);
 }
 
 function finalContestIds(contests: readonly CountableCupContest[]): string[] {

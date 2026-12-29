@@ -10,7 +10,6 @@ import {
   describeMovement,
   describeProjection,
   formatProjectedStanding,
-  hasLiveContest,
   nextContestToCount,
   recentlyCrownedCups,
 } from './cup-view';
@@ -123,13 +122,6 @@ describe('cup view', () => {
       { squadId: 'team-2', squadName: 'Birdie Bandits', points: [0, 800, 1800] },
       { squadId: 'team-1', squadName: 'Casey Crushers', points: [0, 1000, 1650] },
     ]);
-  });
-
-  it('has a projection only for an open cup with a contest live, not one whose contests are all final or a crowned one', () => {
-    const allFinal = buildCup({ contests: [buildCupContest()] });
-    const crowned = buildCup({ ...buildRunningCup(), status: 'CROWNED', crownedAt: '2026-09-01T00:00:00.000Z' });
-
-    expect([hasLiveContest(buildRunningCup()), hasLiveContest(allFinal), hasLiveContest(crowned)]).toEqual([true, false, false]);
   });
 
   it('shows a projected place with its points, and names every live contest the projection counts', () => {

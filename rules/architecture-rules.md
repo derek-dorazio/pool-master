@@ -219,7 +219,7 @@ opened, and at most once when the viewer comes back to the tab. Where an open pa
   board.
 
 The fixed intervals still in the web app are not a pattern to copy, and no new one is added: the
-contest page's goes with #4095, the live boards' with #4097, the Points race's with #4112. The root
+contest page's goes with #4095, the live boards' with #4097. The root
 admin counts (findings, starts, activity) keep theirs until those reads are next changed.
 
 ### OpenAPI Rules

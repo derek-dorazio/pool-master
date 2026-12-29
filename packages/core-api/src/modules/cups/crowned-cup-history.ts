@@ -144,6 +144,7 @@ function crownedCupViews(leagueId: string, records: readonly CrownedCupRecord[],
       isOver: true,
       expectedCrowning: null,
       isRecentlyCrowned: isCupRecentlyCrowned(record.crownedAt, now),
+      isProjectionOffered: false,
     };
   });
 }

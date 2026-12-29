@@ -71,9 +71,9 @@ export class TrophyContests {
 
   /**
    * The league's final contests of its open years that are a run of a perpetual trophy, each with
-   * who won it, in the order they settled: the trophies page and a team's plates.
+   * who won it, in the order they settled: the trophies page.
    * Don't use for: the record book, which reads every finish (`readHistoryContests`), or one
-   * squad's place in each run (`readSquadTrophyRuns`).
+   * squad's plates and places (`readSquadTrophyRuns`).
    */
   async readTrophyRuns(leagueId: string, closedYears: readonly number[]): Promise<TrophyRun[]> {
     const runs = await this.readOpenRuns(leagueId, closedYears);
@@ -83,9 +83,9 @@ export class TrophyContests {
 
   /**
    * The league's final contests of its open years that are a run of a perpetual trophy, each with
-   * the squad's finish in it and how many entries it ranked, in the order they settled: a squad's
-   * recurring contests.
-   * Don't use for: who won each trophy (`readTrophyRuns`), or every squad's finish (`readHistoryContests`).
+   * who won it, the squad's finish in it and how many entries it ranked, in the order they settled:
+   * a squad's plates and recurring contests.
+   * Don't use for: the trophies page (`readTrophyRuns`), or every squad's finish (`readHistoryContests`).
    */
   async readSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
     const runs = await this.readOpenRuns(leagueId, closedYears);
@@ -97,6 +97,7 @@ export class TrophyContests {
       return {
         ...run,
         contestId: run.id,
+        winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId),
         rankedEntryCount: finishes.at(0)?.rankedEntryCount ?? 0,
         squadFinish: own === undefined ? null : { place: own.place, tiedCount: own.tiedCount },
       };

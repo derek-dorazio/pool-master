@@ -13,10 +13,9 @@ import {
   HistorySummaryResponseSchema,
   PerpetualTrophyListResponseSchema,
   RecordListResponseSchema,
-  SquadHistoryResponseSchema,
+  SquadAllTimeHistoryResponseSchema,
   SquadLatestContestsResponseSchema,
-  SquadRecurringContestsResponseSchema,
-  SquadYearResponseSchema,
+  SquadYearHistoryResponseSchema,
 } from '@poolmaster/shared/dto';
 import { BackgroundJobType, ContestStatus, ContestType, CupContestCount, CupTrophy, RecordType, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
@@ -96,9 +95,11 @@ function finishesOf(leagueId: string, contestId: string, placed: readonly string
   return placed.map((squadId, index) => ({ leagueId, championshipYear: YEAR, squadId, contestId, place: index + 1, tiedCount: 1, rankedEntryCount: placed.length }));
 }
 
-/** Every page that shows the year: the championship, the years its contest lists offer and the lists, the cups, a team's points in the cup, the summary, the records, the trophies, and a team's year, latest contests, history and recurring contests. */
+/** Every page that shows the year: the championship, the years its contest lists offer and the lists, the cups, a team's points in the cup, the summary, the records, the trophies, a team's latest contests, and its history of the year and of all time. */
 async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnType<typeof playedYear>>) {
   const read = (path: string) => get(`/api/v1/leagues/${league.id}/${path}`, commissioner);
+  const squadYear = okBody(await read(`history/squads/${squadIds.bo}/year?year=${String(YEAR)}`), SquadYearHistoryResponseSchema).squadYearHistory;
+  const squadAllTime = okBody(await read(`history/squads/${squadIds.bo}/all-time`), SquadAllTimeHistoryResponseSchema).squadAllTimeHistory;
   return {
     championship: okBody(await read(`championship/${String(YEAR)}`), ChampionshipResponseSchema).championship,
     cups: okBody(await read(`cups/?championshipYear=${String(YEAR)}`), CupListResponseSchema).cups,
@@ -111,10 +112,9 @@ async function pagesOf({ league, commissioner, cup, squadIds }: Awaited<ReturnTy
     latestContests: okBody(await read(`history/squads/${squadIds.ann}/latest-contests`), SquadLatestContestsResponseSchema),
     records: okBody(await read('history/records'), RecordListResponseSchema).records,
     trophies: okBody(await read('history/trophies'), PerpetualTrophyListResponseSchema).trophies,
-    recurring: okBody(await read(`history/squads/${squadIds.bo}/recurring-contests`), SquadRecurringContestsResponseSchema).sportLeagues,
     summary: okBody(await read('history/summary'), HistorySummaryResponseSchema).summary,
-    squadYear: okBody(await read(`history/squads/${squadIds.bo}?year=${String(YEAR)}`), SquadYearResponseSchema).squadYear,
-    squadHistory: okBody(await read(`history/squads/${squadIds.bo}/years`), SquadHistoryResponseSchema).squadHistory,
+    squadYear,
+    squadAllTime,
   };
 }
 
@@ -139,13 +139,13 @@ describe('the pages of a year that is over (#3971)', () => {
       cup: pages.cups.map((cup) => [cup.id, cup.sportLeagueName, cup.standings.map((row) => [row.squadName, row.displayPosition, row.points, row.pointsAfter])]),
       cupContests: pages.cups.flatMap((cup) => cup.contests.map((row) => [row.contestId, row.name, row.count, row.winners.map((winner) => winner.squadName)])),
       cupPoints: pages.cupPoints.contests.map((row) => [row.contestId, row.name, row.displayPlace, row.points]),
-      medals: pages.squadHistory.medals,
+      medals: pages.squadAllTime.trophyCase.medals,
       lists: [pages.yearContests, pages.finishedContests, pages.countedContests, pages.enteredContests, pages.latestContests.contests].map((rows) => rows.map(({ id: _id, ...row }) => row)),
       // Championships are counted once a year is over, so that record is new with the close.
       records: pages.records.filter((record) => record.type !== RecordType.MOST_CHAMPIONSHIPS),
       trophies: pages.trophies,
-      recurring: pages.recurring.map((sportLeague) => sportLeague.recurringContests.map((contest) => [contest.name, contest.seasons.map((season) => season.finishes.map((row) => [row.contestId, row.place]))])),
-      squadPlaces: pages.squadYear.championship?.standing.displayPosition,
+      recurring: pages.squadAllTime.recurringContests.sportLeagues.map((sportLeague) => sportLeague.recurringContests.map((contest) => [contest.name, contest.seasons.map((season) => season.finishes.map((row) => [row.contestId, row.place]))])),
+      squadPlaces: pages.squadYear.championship.place?.standing.displayPosition,
     });
     expect(before.championship.isOver).toBe(false);
     expect(after.championship.isOver).toBe(true);
@@ -156,10 +156,16 @@ describe('the pages of a year that is over (#3971)', () => {
     // Both contests on the year's two lists, both the second team counted in, the one the last team entered, and the first team's newest.
     expect([after.yearContests, after.finishedContests, after.countedContests, after.enteredContests, after.latestContests.contests].map((rows) => rows.map((row) => row.name))).toEqual([['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Open pool', 'Masters pool'], ['Masters pool'], ['Open pool', 'Masters pool']]);
     expect(after.trophies.map((trophy) => trophy.plates.map((plate) => plate.winners.length))).toEqual([[1], [1]]);
-    expect(after.recurring.flatMap((sportLeague) => sportLeague.recurringContests)).toHaveLength(2);
+    expect(after.squadAllTime.recurringContests.sportLeagues.flatMap((sportLeague) => sportLeague.recurringContests)).toHaveLength(2);
     expect(after.records.length).toBeGreaterThan(0);
-    expect(after.squadHistory.trophies).toHaveLength(2);
-    expect(after.squadYear.cups.map((cup) => cup.standing.trophy)).toEqual([CupTrophy.CHAMPION]);
+    expect(after.squadAllTime.trophyCase.trophies).toHaveLength(2);
+    expect(after.squadYear.cups.places.map((cup) => cup.standing.trophy)).toEqual([CupTrophy.CHAMPION]);
+    // A team's page of the year lists the contests its counted list does.
+    expect(after.squadYear.contests).toEqual({ areCounted: true, results: after.countedContests });
+    expect([before, after].map((pages) => pages.squadAllTime.years.placed.map((line) => [line.year, line.isOver, line.championship?.place, line.championship?.squadCount]))).toEqual([
+      [[YEAR, false, { position: 1, tied: true }, null]],
+      [[YEAR, true, { position: 1, tied: true }, 3]],
+    ]);
   });
 
   it('stay exactly as the close saved them when a contest\'s finishes are rewritten, its name, the championship\'s and the sports league\'s change, the league moves to another points profile and a team joins', async () => {
@@ -202,14 +208,19 @@ describe('the pages of a year that is over (#3971)', () => {
 /** What a page of the open years is worked out from, which it hands to each of its parts rather than have them read it again. */
 const PAGE_INPUTS = ['leagues', 'league_championship_years', 'platform_championship_profiles', 'platform_points_profiles', 'platform_points_profile_places'];
 
+/** What a trophy run or a record is named from, beside the contest: read for each of the questions asked about contests on a page. */
+const CONTEST_RUN_TABLES = ['contest_config_templates', 'contest_configurations', 'contest_season_slots', 'sport_event_slots', 'sport_events', 'sport_league_competition_slots', 'sport_league_competitions', 'sport_league_phases', 'sport_league_season_competition_slots', 'sport_league_seasons', 'sport_leagues'];
+
 describe('the pages of a league\'s open years (#3983)', () => {
   it.each([
     ['the All years summary', () => 'summary', []],
-    // The cups' places and the trophies' runs are two questions about contests, so where both
-    // answer the same ones their slot links, setups, Season and sports league are read for each.
-    ['a team\'s whole history', (squadId: string) => `squads/${squadId}/years`, ['contest_configurations', 'contest_season_slots', 'sport_league_seasons', 'sport_leagues']],
-    ['a team\'s year', (squadId: string) => `squads/${squadId}?year=${String(YEAR)}`, []],
-  ])('%s reads the league\'s teams, years and profiles once, and no whole sports league', async (_page, pathOf, readForTwoQuestions) => {
+    // The cups' places, the team's trophies and the record book are three questions about contests,
+    // a read each, so what names the contests is read for each, and the open years' contests
+    // themselves for the trophies and the record book.
+    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, ['contests', ...CONTEST_RUN_TABLES]],
+    // Its cups and its contests each name their sports league, by their Season.
+    ['a team\'s year', (squadId: string) => `squads/${squadId}/year?year=${String(YEAR)}`, ['sport_league_seasons', 'sport_leagues']],
+  ])('%s reads the league\'s teams, years and profiles once, and no whole sports league', async (_page, pathOf, readForEachQuestion) => {
     const { league, commissioner, squadIds } = await playedYear();
     const path = `/api/v1/leagues/${league.id}/history/${pathOf(squadIds.bo)}`;
 
@@ -220,49 +231,49 @@ describe('the pages of a league\'s open years (#3983)', () => {
     const askedOf = ({ sql, params }: RecordedStatement) => `${sql} ${params.replace(/[[\]]/g, '').split(',').sort().join(',')}`;
     const asked = statements.map(askedOf);
     const readTwice = statements.filter((_statement, index) => asked.indexOf(asked[index] ?? '') !== index);
-    expect(new Set(readTwice.map((statement) => statementTarget(statement)))).toEqual(new Set(readForTwoQuestions.map((table) => `SELECT ${table}`)));
+    expect(new Set(readTwice.map((statement) => statementTarget(statement)))).toEqual(new Set(readForEachQuestion.map((table) => `SELECT ${table}`)));
     expect(statementsOn(statements, StatementVerb.SELECT, 'squads').filter(({ sql }) => sql.includes('"squads"."league_id" = '))).toHaveLength(1);
     for (const table of PAGE_INPUTS) expect([table, statementsOn(statements, StatementVerb.SELECT, table).filter(({ sql }, index, all) => all.findIndex((other) => other.sql === sql) !== index)]).toEqual([table, []]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'sport_league_sync_providers')).toEqual([]);
   });
 
-  it('read every finish once for the places, and for a team\'s plates and the trophies page only who came 1st', async () => {
+  it('read every finish once for the places, only who came 1st for the trophies page, the team\'s own place beside them on its All time page, and every place of the contests for the record book', async () => {
     const { league, commissioner, squadIds, masters, open } = await playedYear();
     const finishReads = async (page: string) => {
       const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/history/${page}`, commissioner));
       expect(result.statusCode).toBe(200);
-      return statementsOn(statements, StatementVerb.SELECT, 'contest_squad_finishes').map(({ sql, params }) => ({
-        winnersOnly: sql.includes('"contest_squad_finishes"."place" = '),
-        ofTheseContests: [masters.id, open.id].every((id) => params.includes(id)),
-      }));
+      return statementsOn(statements, StatementVerb.SELECT, 'contest_squad_finishes').map(({ sql, params }) => {
+        if (![masters.id, open.id].every((id) => params.includes(id))) return 'every finish of the year';
+        const [winners, own] = ['place', 'squad_id'].map((column) => sql.includes(`"contest_squad_finishes"."${column}" = `));
+        return winners ? `who came 1st${own ? ' and the team' : ''}` : 'every place';
+      }).sort();
     };
-    const everyFinish = { winnersOnly: false, ofTheseContests: false };
-    const winners = { winnersOnly: true, ofTheseContests: true };
 
-    await expect(finishReads('summary')).resolves.toEqual([everyFinish]);
-    await expect(finishReads(`squads/${squadIds.bo}?year=${String(YEAR)}`)).resolves.toEqual([everyFinish]);
-    await expect(finishReads(`squads/${squadIds.bo}/years`)).resolves.toEqual([everyFinish, winners]);
-    await expect(finishReads('trophies')).resolves.toEqual([winners]);
+    await expect(finishReads('summary')).resolves.toEqual(['every finish of the year']);
+    await expect(finishReads(`squads/${squadIds.bo}/year?year=${String(YEAR)}`)).resolves.toEqual(['every finish of the year']);
+    await expect(finishReads(`squads/${squadIds.bo}/all-time`)).resolves.toEqual(['every finish of the year', 'every place', 'who came 1st and the team']);
+    await expect(finishReads('trophies')).resolves.toEqual(['who came 1st']);
   });
 
   it('read, for a team\'s recurring contests, its own finishes and the 1st places that say how many were ranked, and in a closed year its own alone', async () => {
     const world = await playedYear();
     const { league, commissioner, squadIds, masters, open } = world;
-    const page = `/api/v1/leagues/${league.id}/history/squads/${squadIds.cy}/recurring-contests`;
+    const page = `/api/v1/leagues/${league.id}/history/squads/${squadIds.cy}/all-time`;
     const read = async (table: string) => {
       const { result, statements } = await recordStatements(() => get(page, commissioner));
-      const contests = okBody(result, SquadRecurringContestsResponseSchema).sportLeagues.flatMap((sportLeague) => sportLeague.recurringContests);
+      const contests = okBody(result, SquadAllTimeHistoryResponseSchema).squadAllTimeHistory.recurringContests.sportLeagues.flatMap((sportLeague) => sportLeague.recurringContests);
       return {
         finishes: contests.map((contest) => contest.seasons.map((season) => season.finishes.map((finish) => [finish.place, finish.rankedEntryCount]))),
-        reads: statementsOn(statements, StatementVerb.SELECT, table).map(({ sql, params }) => [sql.includes(`"${table}"."squad_id" = `), params.includes(squadIds.cy)]),
+        ownReads: statementsOn(statements, StatementVerb.SELECT, table).filter(({ sql, params }) => sql.includes(`"${table}"."squad_id" = `) && params.includes(squadIds.cy)).length,
       };
     };
     // Third of three in the Masters pool, and not in the Open pool.
     const finishes = [[[[3, 3]]], [[]]];
 
-    await expect(read('contest_squad_finishes')).resolves.toEqual({ finishes, reads: [[true, true]] });
+    await expect(read('contest_squad_finishes')).resolves.toEqual({ finishes, ownReads: 1 });
     await endTheYear(world);
-    await expect(read('league_championship_year_contest_finishes')).resolves.toEqual({ finishes, reads: [[true, true]] });
+    // In a closed year its places for its medals are saved beside them, a second question.
+    await expect(read('league_championship_year_contest_finishes')).resolves.toEqual({ finishes, ownReads: 2 });
     const { statements } = await recordStatements(() => get(page, commissioner));
     expect(statements.filter(({ params }) => params.includes(masters.id) || params.includes(open.id))).toEqual([]);
   });
@@ -270,7 +281,7 @@ describe('the pages of a league\'s open years (#3983)', () => {
   it('read no contest or finish of a year that has closed', async () => {
     const world = await playedYear();
     await endTheYear(world);
-    for (const page of ['summary', `squads/${world.squadIds.bo}/years`, `squads/${world.squadIds.bo}?year=${String(YEAR)}`]) {
+    for (const page of ['summary', `squads/${world.squadIds.bo}/all-time`, `squads/${world.squadIds.bo}/year?year=${String(YEAR)}`]) {
       const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${world.league.id}/history/${page}`, world.commissioner));
       expect(result.statusCode).toBe(200);
       expect(statements.filter(({ params }) => params.includes(world.masters.id) || params.includes(world.open.id))).toEqual([]);

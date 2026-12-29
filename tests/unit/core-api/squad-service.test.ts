@@ -286,6 +286,19 @@ describe('SquadService', () => {
       });
     }
 
+    it('names every squad of the league by id and name, an inactive one too, without reading any owner', async () => {
+      const squadRepo = createSquadRepo({
+        findAllOfLeague: jest.fn().mockResolvedValue([squadRow('squad-1'), { ...squadRow('squad-2'), status: SquadStatus.INACTIVE }]),
+        findDetailsByLeague: jest.fn(),
+      });
+
+      await expect(buildService(squadRepo).listSquadNames('league-1')).resolves.toEqual([
+        { id: 'squad-1', name: 'Team squad-1' },
+        { id: 'squad-2', name: 'Team squad-2' },
+      ]);
+      expect(squadRepo.findDetailsByLeague).not.toHaveBeenCalled();
+    });
+
     it('lists every team with its owners from one repository read, however many teams there are', async () => {
       const squadRepo = createSquadRepo({
         findDetailsByLeague: jest.fn().mockResolvedValue([

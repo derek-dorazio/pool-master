@@ -11,6 +11,7 @@ import {
   CupName,
   CupStatus,
   CupTrophy,
+  PlanFeature,
   RecordType,
   ContestType,
   SummaryTile,
@@ -33,13 +34,13 @@ import {
   toHistorySummaryDto,
   toPerpetualTrophyDto,
   toRecordDto,
-  toSquadHistoryDto,
-  toSquadYearDto,
+  toSquadAllTimeHistoryDto,
+  toSquadYearHistoryDto,
 } from '../../../packages/core-api/src/mappers/history.mapper';
 import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/championship-views';
 import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { buildCup, buildCupContest } from '../../factories';
-import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/history-views';
+import type { ContestResultView, SquadAllTimeHistoryView, SquadYearHistoryView } from '../../../packages/core-api/src/modules/history/history-views';
 
 function squad(id: string, name: string): Squad {
   return { id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, status: SquadStatus.ACTIVE, leagueId: 'league-1', createdBy: 'user-1', createdAt: new Date(0), updatedAt: new Date(0) };
@@ -73,6 +74,7 @@ const pgaCupView: CupView = {
   isOver: true,
   expectedCrowning: null,
   isRecentlyCrowned: true,
+  isProjectionOffered: false,
   standings: [eaglesCupRow],
   contests: [
     {
@@ -196,6 +198,7 @@ describe('cup mappers', () => {
       expectedCrowningDay: null,
       expectedCrowningEvent: null,
       isRecentlyCrowned: true,
+      isProjectionOffered: false,
       standings: [{ squadId: 'squad-eagles', pointsAfter: [100, 250], trophy: CupTrophy.CHAMPION, movement: 1 }],
     });
     expect(dto.contests).toEqual([
@@ -227,10 +230,11 @@ describe('cup mappers', () => {
       crownedAt: null,
       isOver: false,
       isRecentlyCrowned: false,
+      isProjectionOffered: true,
       expectedCrowning: { at: new Date('2026-08-24T23:00:00.000Z'), lastDay: '2026-08-24', event: { name: 'Tour Championship', weekName: null } },
     };
 
-    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningDay: '2026-08-24', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
+    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, isProjectionOffered: true, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningDay: '2026-08-24', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
   });
 
   it('names a listed cup by its kind, and a named cup by its proper part (#2036)', () => {
@@ -269,12 +273,14 @@ describe('cup mappers', () => {
   it('projects a cup with the live contests it counts and each squad\'s projected place, points and movement', () => {
     const view: CupProjectionView = {
       cup: buildCup({ id: 'cup-pga' }),
+      asOf: new Date('2026-08-29T18:00:00.000Z'),
       contests: [buildCupContest({ id: 'open', name: 'Open Pool', status: ContestStatus.ACTIVE, completedAt: null })],
       standings: [{ squad: birdies, position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     };
 
     expect(toCupProjectionDto(view)).toEqual({
       cupId: 'cup-pga',
+      asOf: '2026-08-29T18:00:00.000Z',
       contests: [{ contestId: 'open', name: 'Open Pool' }],
       standings: [{ squadId: 'squad-birdies', position: 1, tied: false, displayPosition: '1', points: 300, movement: 2 }],
     });
@@ -339,11 +345,11 @@ describe('history mappers', () => {
     });
   });
 
-  const yearWithChampionship: SquadYearView = {
+  const yearWithChampionship: SquadYearHistoryView = {
     squad: eagles,
     year: 2026,
     isOver: false,
-    championship: {
+    championship: { lockedBy: null, place: {
       cupName: "Derek's Pool Cup",
       isOver: false,
       standing: eaglesChampionshipRow,
@@ -351,65 +357,104 @@ describe('history mappers', () => {
       pointsBehindLeader: 0,
       contestsCounted: 6,
       contestsToGo: 2,
-    },
-    cups: [{ cup: pgaCup, contestsCounted: 4, squadCount: 1, standing: eaglesCupPlace }],
+    } },
+    cups: { lockedBy: null, places: [{ cup: pgaCup, contestsCounted: 4, squadCount: 1, standing: eaglesCupPlace }] },
+    contests: { areCounted: true, results: [] },
   };
 
-  it('shows a squad\'s year: its championship row with how far behind 1st it is, and each cup\'s row with the field size', () => {
-    expect(toSquadYearDto(yearWithChampionship)).toMatchObject({
+  it('shows a team\'s year: its championship row with how far behind 1st it is, and each cup\'s row, with how many teams each places only once the year is over', () => {
+    const running = toSquadYearHistoryDto(yearWithChampionship);
+
+    expect(running).toMatchObject({
       squadId: 'squad-eagles',
+      squadName: 'Eagles',
       year: 2026,
       isOver: false,
-      championship: {
+      championship: { lockedBy: null, place: {
         name: "2026 Derek's Pool Cup",
         isOver: false,
-        squadCount: 8,
+        squadCount: null,
         pointsBehindLeader: 0,
         contestsCounted: 6,
         contestsToGo: 2,
         standing: { squadId: 'squad-eagles', displayPosition: 'T1' },
-      },
-      cups: [{
+      } },
+      cups: { lockedBy: null, places: [{
         cupId: 'cup-pga',
         sportLeagueId: 'pga',
         name: '2026 PGA Tour Season Cup',
         status: CupStatus.CROWNED,
         contestsCounted: 4,
-        squadCount: 1,
+        squadCount: null,
         standing: { squadId: 'squad-eagles', trophy: CupTrophy.CHAMPION },
-      }],
+      }] },
+      contests: { areCounted: true, results: [] },
+    });
+    const over = toSquadYearHistoryDto({ ...yearWithChampionship, isOver: true });
+    expect([over.championship.place?.squadCount, over.cups.places.map((cup) => cup.squadCount)]).toEqual([8, [1]]);
+  });
+
+  it('gives a team\'s year with no championship row a null place, and each locked section the feature that locks it', () => {
+    expect(toSquadYearHistoryDto({
+      ...yearWithChampionship,
+      championship: { lockedBy: PlanFeature.CHAMPIONSHIP, place: null },
+      cups: { lockedBy: PlanFeature.CUP_STANDINGS, places: [] },
+      contests: { areCounted: false, results: [] },
+    })).toMatchObject({
+      championship: { lockedBy: PlanFeature.CHAMPIONSHIP, place: null },
+      cups: { lockedBy: PlanFeature.CUP_STANDINGS, places: [] },
+      contests: { areCounted: false, results: [] },
     });
   });
 
-  it('gives a squad\'s year with no championship season a null championship', () => {
-    expect(toSquadYearDto({ ...yearWithChampionship, isOver: true, championship: null, cups: [] })).toMatchObject({ isOver: true, championship: null, cups: [] });
-  });
-
-  it('shelves a championship trophy by its championship name with no cup, a cup trophy by its cup name and ids, and each plate with its trophy', () => {
+  it('shelves a championship trophy by its championship name with no cup, a cup trophy by its cup name and ids, each plate with its trophy, a record with what it was set in, and a line per year with only the cups it placed in', () => {
     const trophy = { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED };
-    const view: SquadHistoryView = {
+    const placeIn = (cup: CupIdentityView, contestsCounted: number) => ({ cup, contestsCounted: 4, squadCount: 9, standing: { ...eaglesCupPlace, contestsCounted } });
+    const championship = { cupName: "Derek's Pool Cup", isOver: true, standing: eaglesChampionshipRow, squadCount: 8, pointsBehindLeader: 0, contestsCounted: 6, contestsToGo: 0 };
+    const view: SquadAllTimeHistoryView = {
       squad: eagles,
-      medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
-      trophies: [
-        { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, cupName: "Derek's Pool Cup" },
-        { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, cup: pgaCup },
-      ],
-      years: [],
-      plates: [{ trophy, plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [eagles] } }],
+      trophyCase: {
+        lockedBy: null,
+        medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
+        trophies: [
+          { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, cupName: "Derek's Pool Cup" },
+          { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, cup: pgaCup },
+        ],
+        plates: [{ trophy, plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [eagles] } }],
+      },
+      recurringContests: { lockedBy: null, sportLeagues: [] },
+      records: { lockedBy: null, held: [{ type: RecordType.REPEAT_WINNER, value: 2, holdings: [{ year: 2026, contest: { contestId: null, name: 'Masters Tiered' } }, { year: 2024, contest: null }] }] },
+      years: { lockedBy: null, placed: [
+        { squad: eagles, year: 2026, isOver: false, championship: { ...championship, isOver: false }, cups: [placeIn(pgaCup, 4), placeIn({ ...pgaCup, id: 'cup-nfl' }, 0)] },
+        { squad: eagles, year: 2025, isOver: true, championship, cups: [] },
+        { squad: eagles, year: 2024, isOver: true, championship: { ...championship, standing: { ...eaglesChampionshipRow, played: 0 } }, cups: [placeIn(pgaCup, 1)] },
+      ] },
     };
+    const { position, tied } = eaglesChampionshipRow;
+    const cupLine = { cupId: 'cup-pga', name: '2026 PGA Tour Season Cup', place: { position: 1, tied: false }, trophy: CupTrophy.CHAMPION };
 
-    expect(toSquadHistoryDto(view)).toEqual({
+    expect(toSquadAllTimeHistoryDto(view)).toEqual({
       squadId: 'squad-eagles',
-      medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
-      trophies: [
-        { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, name: "2025 Derek's Pool Cup", cupId: null, sportLeagueId: null },
-        { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, name: '2026 PGA Tour Season Cup', cupId: 'cup-pga', sportLeagueId: 'pga' },
-      ],
-      years: [],
-      plates: [{
-        trophy: { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED },
-        plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
-      }],
+      squadName: 'Eagles',
+      trophyCase: {
+        lockedBy: null,
+        medals: { firsts: 3, seconds: 1, thirds: 0, topTens: 6 },
+        trophies: [
+          { kind: TrophyKind.CHAMPIONSHIP, year: 2025, trophy: CupTrophy.RUNNER_UP, name: "2025 Derek's Pool Cup", cupId: null, sportLeagueId: null },
+          { kind: TrophyKind.CUP, year: 2026, trophy: CupTrophy.CHAMPION, name: '2026 PGA Tour Season Cup', cupId: 'cup-pga', sportLeagueId: 'pga' },
+        ],
+        plates: [{
+          trophy: { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED },
+          plate: { seasonId: 's-2026', seasonName: '2026', year: 2026, winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
+        }],
+      },
+      recurringContests: { lockedBy: null, sportLeagues: [] },
+      records: { lockedBy: null, held: [{ type: RecordType.REPEAT_WINNER, value: 2, holdings: [{ year: 2026, contestName: 'Masters Tiered' }, { year: 2024, contestName: null }] }] },
+      years: { lockedBy: null, placed: [
+        { year: 2026, isOver: false, championship: { place: { position, tied }, squadCount: null }, cups: [cupLine] },
+        { year: 2025, isOver: true, championship: { place: { position, tied }, squadCount: 8 }, cups: [] },
+        { year: 2024, isOver: true, championship: null, cups: [cupLine] },
+      ] },
     });
   });
 

@@ -387,7 +387,7 @@ describeRepositoryContract<ClosedYearsWorld>(
     });
 
     describe('ClosedYearReader.findSquadTrophyRuns', () => {
-      it('answers the runs of trophies in the closed years named in the order they settled with the one squad\'s finish and the entries ranked, none in a run it missed or only entered, and no contest that earned no trophy', async () => {
+      it('answers the runs of trophies in the closed years named in the order they settled with who won it, the one squad\'s finish and the entries ranked, no finish in a run it missed or only entered, and no contest that earned no trophy', async () => {
         const w = world();
         const [ann, bo] = await w.squads(2) as [string, string];
         const day = (year: number, month: number) => new Date(Date.UTC(year, month, 1));
@@ -402,14 +402,14 @@ describeRepositoryContract<ClosedYearsWorld>(
           ],
         });
         const runs = async (years: number[]) => (await w.closedYears.findSquadTrophyRuns(w.leagueId, ann, years))
-          .map((run) => [run.name, run.contestId !== null, run.season.championshipYear, run.trophy.setupName, run.rankedEntryCount, run.squadFinish]);
+          .map((run) => [run.name, run.contestId !== null, run.season.championshipYear, run.trophy.setupName, run.winnerSquadIds, run.rankedEntryCount, run.squadFinish]);
 
         expect(await runs([2025])).toEqual([
-          ['Missed', true, 2025, 'Tiered', 1, null],
-          ['Unplaced', true, 2025, 'Tiered', 0, null],
-          ['Second', true, 2025, 'Tiered', 2, { place: 2, tiedCount: 1 }],
+          ['Missed', true, 2025, 'Tiered', [bo], 1, null],
+          ['Unplaced', true, 2025, 'Tiered', [], 0, null],
+          ['Second', true, 2025, 'Tiered', [bo], 2, { place: 2, tiedCount: 1 }],
         ]);
-        expect((await runs([2024, 2025])).at(0)).toEqual(['Earlier year', true, 2024, 'Tiered', 1, { place: 1, tiedCount: 1 }]);
+        expect((await runs([2024, 2025])).at(0)).toEqual(['Earlier year', true, 2024, 'Tiered', [ann], 1, { place: 1, tiedCount: 1 }]);
         expect(await runs([])).toEqual([]);
         expect(await w.closedYears.findSquadTrophyRuns(w.otherLeagueId, ann, [2025])).toEqual([]);
       });

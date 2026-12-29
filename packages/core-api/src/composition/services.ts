@@ -198,7 +198,7 @@ type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Pick<OpenCupReaderD
 };
 
 /** A league's cups, read by one reader once crowned and another while open (#4016). */
-export function buildCupService(ports: CupPorts, deps: Pick<CrownedCupHistoryDeps, 'now'> & Pick<OpenCupReaderDeps, 'liveContests'> & Pick<CupServiceDeps, 'logger'>): CupService {
+export function buildCupService(ports: CupPorts, deps: Pick<OpenCupReaderDeps, 'liveContests' | 'now'> & Pick<CupServiceDeps, 'logger'>): CupService {
   return new CupService({
     logger: deps.logger,
     crowned: new CrownedCupHistory({ crownedCups: ports.crownedCups, now: deps.now }),
@@ -211,6 +211,7 @@ export function buildCupService(ports: CupPorts, deps: Pick<CrownedCupHistoryDep
       leagues: ports.leagues,
       pointsProfiles: ports.pointsProfiles,
       liveContests: deps.liveContests,
+      now: deps.now,
     }),
     cups: ports.cups,
     contests: ports.cupContests,
