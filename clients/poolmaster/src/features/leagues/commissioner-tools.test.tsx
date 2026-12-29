@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
@@ -13,6 +13,7 @@ import { championshipReads } from '@/features/championships/use-championship-que
 import { cupReads } from '@/features/championships/use-cups-query';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { EditChampionshipSettingsPage } from '@/features/championships/edit-championship-settings-page';
+import { OPENED_FROM_SETUP_GUIDE_STATE } from './league-routing';
 import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-plan-page';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
@@ -98,7 +99,7 @@ function HistoryProbe() {
   );
 }
 
-function renderCommissionerTools(path: string | string[] = '/league/BIGDAWGS/admin') {
+function renderCommissionerTools(path: InitialEntry | InitialEntry[] = '/league/BIGDAWGS/admin') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const entries = Array.isArray(path) ? path : [path];
   const view = render(
@@ -781,6 +782,22 @@ describe('Championship settings', () => {
     for (const queryKey of [...cupReads('league-1'), ...championshipReads('league-1'), ...setupGuideReads('league-1')]) {
       expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey }));
     }
+  });
+
+  it('returns to League Home, where the setup guide is, on save and on cancel when the guide opened the page', async () => {
+    primeMocks();
+    updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl' }))));
+    const fromGuide = { pathname: '/league/BIGDAWGS/admin/championships/edit', state: OPENED_FROM_SETUP_GUIDE_STATE };
+    const view = renderCommissionerTools(fromGuide);
+
+    fireEvent.change(await screen.findByLabelText('Championship name'), { target: { value: 'Dawg Bowl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
+    view.unmount();
+
+    renderCommissionerTools(fromGuide);
+    fireEvent.click(await screen.findByRole('link', { name: 'Cancel' }));
+    expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
   });
 
   it('starts on the league\'s own custom points, sends none when switched to Top ten, and previews the profile\'s points the API sent', async () => {

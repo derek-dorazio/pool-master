@@ -5,13 +5,13 @@ import { LeagueFeatureSwitch, PointsProfileKind, PlanFeature } from '@poolmaster
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { updateLeagueChampionshipSettings, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
-import { buildLeagueAdminPath } from '@/features/leagues/league-routing';
+import { buildLeagueAdminPath, buildLeaguePath, isOpenedFromSetupGuide } from '@/features/leagues/league-routing';
 import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { setupGuideReads } from '@/features/leagues/use-league-setup-guide';
 import { isFeatureInPlan } from '@/features/plans/plan-features';
@@ -133,7 +133,9 @@ function OnOffSetting({ description, feature, isChecked, isPending, league, name
 function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYear: number | null; league: LeagueDto; profiles: ChampionshipProfilesResponse }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const settingsPath = buildLeagueAdminPath(league.leagueCode);
+  const location = useLocation();
+  // Save and Cancel go back to where the page was opened: League Home's setup guide, or League settings.
+  const returnPath = isOpenedFromSetupGuide(location.state) ? buildLeaguePath(league.leagueCode) : buildLeagueAdminPath(league.leagueCode);
   // The platform profiles are offered by name; the league's own custom points are the Custom choice.
   const platformProfiles = profiles.pointsProfiles.filter((profile) => profile.code !== null);
   const current = profileById(profiles.pointsProfiles, league.platformPointsProfileId);
@@ -187,7 +189,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
     },
     onSuccess: (updated) => {
       syncLeagueCaches(queryClient, updated);
-      void navigate(settingsPath);
+      void navigate(returnPath);
     },
     // Open cups and the open year score on the profiles as they stand, and the championship is named by the cup name.
     // The first save does the setup guide's step.
@@ -196,7 +198,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
 
   return (
     <FormPage
-      cancelTo={settingsPath}
+      cancelTo={returnPath}
       {...formPageSave(form, saveMutation, displayString('page.championships.championshipSettingsWeCouldNot2'))}
       pendingLabel={displayString('page.championships.championshipSettingsSaving')}
       submitLabel={displayString('page.championships.championshipSettingsSaveSettings')}

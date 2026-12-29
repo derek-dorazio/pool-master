@@ -1,13 +1,14 @@
 import { coverageOfEvents } from '@/features/contests/test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanFeature, Sport, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { LeagueHomePage } from './league-home-page';
+import { isOpenedFromSetupGuide } from './league-routing';
 import {
   apiSuccess,
   buildCurrentUser,
@@ -60,6 +61,12 @@ bindApiMocks({
 const NOW = new Date('2026-04-10T12:00:00.000Z');
 
 
+/** Stands in for Championship settings, and says where it was told to return to. */
+function ChampionshipSettingsDestination() {
+  const location = useLocation();
+  return <div data-testid="championship-settings-destination">{isOpenedFromSetupGuide(location.state) ? 'returns to the guide' : 'returns to League settings'}</div>;
+}
+
 function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -71,6 +78,7 @@ function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
               element={<LeagueHomePage />}
               path="/league/:leagueCode"
             />
+            <Route element={<ChampionshipSettingsDestination />} path="/league/:leagueCode/admin/championships/edit" />
           </Routes>
         </MemoryRouter>
       </AuthProvider>
@@ -735,6 +743,15 @@ describe('League Home setup guide (issue 2705)', () => {
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
     expect(screen.queryByTestId('league-home-more-contests')).not.toBeInTheDocument();
+  });
+
+  it('opens Championship settings from the championships step, telling that page to come back here', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
+
+    renderLeagueHome();
+    fireEvent.click(await screen.findByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go'));
+
+    expect(await screen.findByTestId('championship-settings-destination')).toHaveTextContent('returns to the guide');
   });
 
   it('never reads or shows the guide for a member, whose empty contests line stays', async () => {

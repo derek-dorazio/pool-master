@@ -675,6 +675,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, owners: Own
     leagues: adapters.leagues,
     favorites: adapters.leagueFavoriteSportLeagues,
     sportLeagues: adapters.sportLeagues,
+    planEntitlements,
     logger: app.log,
   });
   const leagueFeatureSwitchService = new LeagueFeatureSwitchService({ now: now,

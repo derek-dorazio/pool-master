@@ -2585,7 +2585,7 @@ export const enUS = {
       favoritesAction: 'Pick',
       championshipsBody: 'A year-long championship and a cup for each season come with your league. Keep them, or turn either off.',
       championshipsAction: 'Choose',
-      settingsBody: 'Check your league\'s name, championship and email settings.',
+      settingsBody: 'Check your league\'s name and email settings.',
       settingsAction: 'Review',
       contestBody: 'Pick a contest type and an event, then open it for entries.',
       contestAction: 'Set up',

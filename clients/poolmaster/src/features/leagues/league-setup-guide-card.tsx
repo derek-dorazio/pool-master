@@ -21,18 +21,19 @@ import {
   buildLeagueAdminEventEmailsEditPath,
   buildLeagueAdminInvitesPath,
   buildLeagueAdminPath,
+  OPENED_FROM_SETUP_GUIDE_STATE,
 } from './league-routing';
 import { useDismissLeagueSetupGuide, useLeagueSetupGuideQuery } from './use-league-setup-guide';
 
 /** Where a step is done, and what its row says while it is not: navigation and words only. */
-function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): { to: string; body: string; action: string } {
+function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): { to: string; state?: typeof OPENED_FROM_SETUP_GUIDE_STATE; body: string; action: string } {
   switch (step) {
     case LeagueSetupStep.INVITE_MEMBERS:
       return { to: buildLeagueAdminInvitesPath(leagueCode), body: displayString('page.setupGuide.inviteBody'), action: displayString('page.setupGuide.inviteAction') };
     case LeagueSetupStep.CHOOSE_FAVORITES:
       return { to: buildLeagueAdminEventEmailsEditPath(leagueCode), body: displayString('page.setupGuide.favoritesBody'), action: displayString('page.setupGuide.favoritesAction') };
     case LeagueSetupStep.CHOOSE_CHAMPIONSHIPS:
-      return { to: buildLeagueAdminChampionshipsEditPath(leagueCode), body: displayString('page.setupGuide.championshipsBody'), action: displayString('page.setupGuide.championshipsAction') };
+      return { to: buildLeagueAdminChampionshipsEditPath(leagueCode), state: OPENED_FROM_SETUP_GUIDE_STATE, body: displayString('page.setupGuide.championshipsBody'), action: displayString('page.setupGuide.championshipsAction') };
     case LeagueSetupStep.REVIEW_SETTINGS:
       return { to: buildLeagueAdminPath(leagueCode), body: displayString('page.setupGuide.settingsBody'), action: displayString('page.setupGuide.settingsAction') };
     case LeagueSetupStep.CREATE_CONTEST:
@@ -75,7 +76,7 @@ export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: str
                 aside={step.isDone ? (
                   <StatusBadge data-testid={`league-setup-step-${step.step}-done`} tone="success">{displayString('page.setupGuide.done')}</StatusBadge>
                 ) : (
-                  <LinkButton data-testid={`league-setup-step-${step.step}-go`} size="sm" to={screen.to} variant="secondary">{screen.action}</LinkButton>
+                  <LinkButton data-testid={`league-setup-step-${step.step}-go`} size="sm" state={screen.state} to={screen.to} variant="secondary">{screen.action}</LinkButton>
                 )}
                 key={step.step}
                 layout="action"

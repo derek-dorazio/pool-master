@@ -112,6 +112,9 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await expect(page.getByTestId('edit-championships-cups')).toBeChecked();
     await page.getByTestId('edit-championships-cups').uncheck();
     await save();
+    // Opened from the guide, the page comes back to it.
+    await expect(page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-done')).toBeVisible();
+    await page.goto(`/league/${run.leagueCode}/admin`);
     await page.getByTestId('league-settings-championships-edit').click();
     await expect(page.getByTestId('edit-championships-cups')).not.toBeChecked();
     await page.getByTestId('edit-championships-cups').check();
