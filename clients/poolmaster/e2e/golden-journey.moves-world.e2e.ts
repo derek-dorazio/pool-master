@@ -623,7 +623,7 @@ test.describe('the member journey, acts 1-3', () => {
 // Act 4 writes round scores and moves the event to IN_PROGRESS: the least reversible step in the
 // journey, and one that activates the contest and mails its members.
 test('act 4: the feed reports round 1, which starts the tournament, and the root admin reads every role\'s writes back', async ({ page }) => {
-  // The leaderboard page left open across the start waits out one of its own polls.
+  // The contest page left open across the start waits until the start's jobs have run.
   test.setTimeout(240_000);
   const state = requireJourney();
   const { run } = state;
@@ -650,10 +650,14 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
 
   await test.step('the contest page opened before the start turns into the leaderboard without a reload', async () => {
     // The browser reproduction of #362: before the fix this page kept the contest status it
-    // loaded with and never fetched the leaderboard again.
+    // loaded with and never fetched the leaderboard again. The play moves the start here from days
+    // off, so the page learns of it as a member returning to the tab does (#4095). A headless tab
+    // counts as looked at all along, so the return is told to it, until the start's jobs have run.
     await leaderboardTab.bringToFront();
-    await expect(leaderboardTab.getByTestId(`contest-leaderboard-entry-${state.entryId}`))
-      .toBeVisible({ timeout: LIVE_PAGE_TIMEOUT_MS });
+    await expect(async () => {
+      await leaderboardTab.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+      await expect(leaderboardTab.getByTestId(`contest-leaderboard-entry-${state.entryId}`)).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: LIVE_PAGE_TIMEOUT_MS });
     await expect(leaderboardTab.getByTestId('contest-board-entries')).toHaveCount(0);
     await leaderboardTab.close();
   });
@@ -1013,9 +1017,9 @@ test('act 6: completing the event settles the contest and freezes its standing a
 });
 
 /**
- * #362 — how long a leaderboard page left open gets to catch up on its own: one 30-second poll,
- * of the contest to see a status change (which reads the leaderboard straight away) or of the
- * leaderboard to see a new round, with room to spare. Comfortably over one interval rather than
+ * #362 — how long a leaderboard page left open gets to catch up on its own: one 30-second poll of
+ * the leaderboard, to see a new round or that the contest is final (which reads the contest
+ * straight away, #4095), with room to spare. Comfortably over one interval rather than
  * a sleep.
  */
 const LIVE_PAGE_TIMEOUT_MS = 75_000;
