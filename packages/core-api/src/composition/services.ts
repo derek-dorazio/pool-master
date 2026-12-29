@@ -346,8 +346,8 @@ export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents:
   return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }), domainEvents, now });
 }
 
-export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'schedule' | 'locks'>): LockTimeService {
-  return new LockTimeService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
+export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'sportEvents' | 'schedule' | 'locks'>): LockTimeService {
+  return new LockTimeService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
 }
 
 export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {

@@ -15,7 +15,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AutoWriteDecision, AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
-import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { fedSlotStarts, SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
@@ -94,14 +93,15 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
 }
 
 describe('SeasonSlotStartService', () => {
-  it('writes the entered start as a time of day over a day-only one, keeps the end, opens a FILL on the slot, and moves its event\'s locks in the same write', async () => {
+  it('writes the entered start as a time of day over a day-only one, keeps the end, opens a FILL on the slot, and moves that slot\'s lock in the same write', async () => {
     const { service, writes, opened, derivations } = entry();
 
     const entered = await service.enter(SLOT_ID, TEE_TIME, ADMIN);
 
     expect(writes).toEqual([{ seasonSlotId: SLOT_ID, start: timed(TEE_TIME), end: target().end }]);
     expect(opened).toEqual([{ subject: { fact: AdminOverrideFact.SEASON_SLOT_START, subjectId: SLOT_ID }, kind: AdminOverrideKind.FILL, note: ADMIN.note }]);
-    expect(derivations.calls).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.SLOTS_RESCHEDULED] }]);
+    // The slot whose start moved, never the event's others (#4124).
+    expect([derivations.startsEntered, derivations.calls]).toEqual([[{ sportEventId: EVENT_ID, seasonSlotId: SLOT_ID }], []]);
     expect([entered.start, entered.adminOverrideId, entered.consequence.contestCount]).toEqual([timed(TEE_TIME), 'opened', 3]);
   });
 
@@ -154,7 +154,7 @@ describe('SeasonSlotStartService', () => {
     const entered = await service.enter(SLOT_ID, TEE_TIME, ADMIN);
 
     expect(entered.consequence).toEqual({ contestCount: 0, locksAt: null, locksAtOnce: false });
-    expect([locked.map(({ scope }) => scope.kind), derivations.calls, countContests.mock.calls]).toEqual([[AdminOverrideLockScope.SEASON], [], []]);
+    expect([locked.map(({ scope }) => scope.kind), derivations.startsEntered, countContests.mock.calls]).toEqual([[AdminOverrideLockScope.SEASON], [], []]);
   });
 
   it('replaces the admin\'s own standing start: the old override closes as superseded with the start it held, and a new one opens', async () => {
