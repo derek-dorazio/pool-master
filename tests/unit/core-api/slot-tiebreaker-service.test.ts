@@ -57,6 +57,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   const reads: Array<{ sportEventSlotId: string; read: unknown }> = [];
   const repository: SlotTiebreakerRepository = {
     findBySportEvents: jest.fn(async (sportEventIds: readonly string[]) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId))),
+    findRuleSlot: jest.fn(async (sportEventId: string, seasonSlotId: string) => slots.find((slot) => slot.sportEventId === sportEventId && slot.seasonSlotId === seasonSlotId) ?? null),
     findTiebreakerGameIds: jest.fn(async () => []),
     findTiebreakerGame: jest.fn(async () => { throw new Error('The tiebreaker service reads no slot\'s game alone'); }),
     findChoicesByEvent: jest.fn(async (sportEventId: string) => slots.filter((slot) => slot.sportEventId === sportEventId)),
@@ -89,6 +90,16 @@ describe('SlotTiebreakerService.refresh', () => {
     expect(saved[0]?.jobs).toEqual([]);
     expect(resultJobs()).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
     expect(raise).toHaveBeenCalledWith([]);
+  });
+
+  it('[leaves-others] chooses one slot\'s game alone when only that slot\'s Games moved, leaving the event\'s other slots and the event\'s results to its caller, and nothing for a slot the event does not play', async () => {
+    const { service, saved, resultJobs } = setup([slot(), slot({ sportEventSlotId: 'event-slot-2', seasonSlotId: 'season-slot-2' })]);
+
+    expect(await service.refreshHeldSlot(EVENT_ID, 'season-slot-2')).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [EVENT_ID] });
+    expect(await service.refreshHeldSlot(EVENT_ID, 'season-slot-9')).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+
+    expect(saved.map(({ writes }) => writes)).toEqual([[{ sportEventSlotId: 'event-slot-2', tiebreakerGameId: 'g-2', chosen: null }]]);
+    expect(resultJobs()).toEqual([]);
   });
 
   it('writes nothing when the rule\'s game is already the slot\'s, when the slot\'s game has started, or when a root admin chose it', async () => {

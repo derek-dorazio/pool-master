@@ -812,6 +812,8 @@ export class InMemorySportEvents {
       ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
+      countSyncedByProvider: unexercised('SportLeagueRepository.countSyncedByProvider'),
+      findEventsProviderCodes: unexercised('SportLeagueRepository.findEventsProviderCodes'),
       edit: unexercised('SportLeagueRepository.edit'),
       setActive: unexercised('SportLeagueRepository.setActive'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },

@@ -12,7 +12,7 @@ import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { fakeLogger } from '../../support/fake-logger';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
-import { buildEventSyncedLeague, buildProviderMapping, buildSportEvent } from '../../factories';
+import { buildSportEvent } from '../../factories';
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -45,7 +45,7 @@ function service(
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     sportEvents: fakeSportEventRepo(),
-    sportLeagues: { findEventSynced: () => Promise.resolve([]) },
+    sportLeagues: { countSyncedByProvider: () => Promise.resolve(new Map()), findEventsProviderCodes: () => Promise.resolve(new Map()) },
     providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
@@ -135,20 +135,16 @@ describe('IngestionService.listProviders', () => {
 
   it('shows each provider\'s request rate, whether its webhooks are on, and how many active sport leagues its sync creates', async () => {
     const registry = registryWith(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
-    const nba = buildEventSyncedLeague({ name: 'NBA', eventsMapping: buildProviderMapping() });
-    const findEventSynced = jest.fn().mockResolvedValue([
-      buildEventSyncedLeague({ name: 'PGA TOUR', eventsMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }) }),
-      nba,
-    ]);
+    const countSyncedByProvider = jest.fn().mockResolvedValue(new Map([[ProviderCode.BALLDONTLIE, 2]]));
 
     const providers = await service({
       registry,
-      sportLeagues: { findEventSynced },
+      sportLeagues: { countSyncedByProvider, findEventsProviderCodes: async () => new Map() },
       providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 600 }), poolmasterTestProvider()),
       webhooks: { isOn: (row) => row.code === ProviderCode.BALLDONTLIE, isSecretSet: () => true },
     }).listProviders();
 
-    expect(findEventSynced).toHaveBeenCalledTimes(1);
+    expect(countSyncedByProvider).toHaveBeenCalledTimes(1);
     expect(providers).toEqual([
       expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE, requestsPerMinute: 600, webhooksEnabled: true, syncedSportLeagueCount: 2 }),
       expect.objectContaining({ providerCode: ProviderCode.POOLMASTER, requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0 }),
@@ -182,10 +178,11 @@ describe('IngestionService.listProviders', () => {
 
   it('counts each provider\'s rate-limited jobs of the last 24 hours: league jobs by the league\'s sync provider, event jobs by the event\'s provider', async () => {
     const registry = registryWith(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
-    const nba = buildEventSyncedLeague({ name: 'NBA', eventsMapping: buildProviderMapping() });
+    const findEventsProviderCodes = jest.fn().mockResolvedValue(new Map([['nba', ProviderCode.BALLDONTLIE]]));
     const countByScope = jest.fn().mockResolvedValue([
-      { sportLeagueId: nba.id, sportEventId: null, count: 2 },
-      { sportLeagueId: null, sportEventId: 'event-bdl', count: 3 },
+      { sportLeagueId: 'nba', sportEventId: null, count: 2 },
+      // An event's job names its league too; it counts for the event's provider, so its league is not asked about.
+      { sportLeagueId: 'pga', sportEventId: 'event-bdl', count: 3 },
       { sportLeagueId: null, sportEventId: 'event-mock', count: 1 },
       // Neither scope, an unsynced league and an event no longer there count for no provider.
       { sportLeagueId: null, sportEventId: null, count: 7 },
@@ -201,13 +198,14 @@ describe('IngestionService.listProviders', () => {
       registry,
       providerSettings: settingsOf(balldontlieTestProvider(), poolmasterTestProvider()),
       sportEvents: fakeSportEventRepo({ findLinks }),
-      sportLeagues: { findEventSynced: () => Promise.resolve([nba]) },
+      sportLeagues: { countSyncedByProvider: async () => new Map(), findEventsProviderCodes },
       jobHistory: { countByScope },
       now: () => new Date('2026-11-19T12:00:00.000Z'),
     }).listProviders();
 
     expect(countByScope).toHaveBeenCalledWith({ errorType: 'RATE_LIMITED', since: new Date('2026-11-18T12:00:00.000Z') });
     expect(findLinks).toHaveBeenCalledWith(['event-bdl', 'event-mock', 'event-deleted']);
+    expect(findEventsProviderCodes).toHaveBeenCalledWith(['nba', 'unsynced-league']);
     expect(providers).toEqual([
       expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE, rateLimitedJobsLast24h: 5 }),
       expect.objectContaining({ providerCode: ProviderCode.POOLMASTER, rateLimitedJobsLast24h: 1 }),

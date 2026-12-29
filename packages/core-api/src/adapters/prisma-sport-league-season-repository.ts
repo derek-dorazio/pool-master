@@ -23,6 +23,7 @@ import type {
   EventSlotKickoffs,
   EventLockRule,
   EventLocks,
+  EventLockSlot,
   LockWrites,
   SyncableSportLeagueSeason,
   FirstGameCompetition,
@@ -106,6 +107,36 @@ const CONFIRM_WINDOW: SlotWindowStatusMove<typeof SlotWindowStatus.CONFIRMED> = 
 /** A Season read with its ids at one provider mapping, which holds one at most for it. */
 function toSyncableSeason({ providerMappings, ...season }: SportLeagueSeason & { providerMappings: ReadonlyArray<{ providerSeasonId: string }> }): SyncableSportLeagueSeason {
   return { ...season, providerSeasonId: providerMappings.at(0)?.providerSeasonId ?? null };
+}
+
+/** The sport league facts a lock is worked out by (`EventLockRule`). */
+const LOCK_RULE_SELECT = { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } as const satisfies Prisma.SportLeagueSelect;
+
+/** What one event slot's lock and its Games' are worked out from. */
+const SLOT_LOCKS_SELECT = {
+  seasonSlot: { select: { id: true, status: true, startsAt: true, startsAtPrecision: true, windowStartsAt: true, locksAt: true, lockSource: true } },
+  games: {
+    select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, scheduledDatePrecision: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true, scheduledDatePrecision: true } } },
+    orderBy: { id: 'asc' },
+  },
+} as const satisfies Prisma.SportEventSlotSelect;
+
+function toEventLockSlot({ seasonSlot, games }: Prisma.SportEventSlotGetPayload<{ select: typeof SLOT_LOCKS_SELECT }>): EventLockSlot {
+  return {
+    seasonSlotId: seasonSlot.id,
+    status: seasonSlot.status,
+    startsAt: seasonSlot.startsAt,
+    startsAtPrecision: seasonSlot.startsAtPrecision,
+    windowStartsAt: seasonSlot.windowStartsAt,
+    lock: lockOf(seasonSlot),
+    games: games.map((game) => ({
+      gameId: game.id,
+      status: game.status,
+      moved: game.movedToGameId !== null,
+      kickoff: gameKickoffWithPrecisionOf(game, game.match),
+      lock: lockOf(game),
+    })),
+  };
 }
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
@@ -964,7 +995,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async findEventLockRule(sportEventId: string): Promise<EventLockRule> {
     const { sportLeague } = await this.prisma.sportEvent.findUniqueOrThrow({
       where: { id: sportEventId },
-      select: { sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } } },
+      select: { sportLeague: { select: LOCK_RULE_SELECT } },
       // The event, its league and the league's profile in one joined statement.
       relationLoadStrategy: 'join',
     });
@@ -976,6 +1007,16 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     return this.eventLocksWhere({ id: { in: [...sportEventIds] } });
   }
 
+  async findSlotLocks(sportEventId: string, seasonSlotId: string): Promise<EventLocks | null> {
+    const slot = await this.prisma.sportEventSlot.findFirst({
+      where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId },
+      select: { ...SLOT_LOCKS_SELECT, sportEvent: { select: { sportLeague: { select: LOCK_RULE_SELECT } } } },
+    });
+    if (slot === null) return null;
+    const { timeZone, platformLockProfile } = slot.sportEvent.sportLeague;
+    return { sportEventId, timeZone, profile: platformLockProfile, slots: [toEventLockSlot(slot)] };
+  }
+
   async findUnfinishedEventLocks(sportLeagueId: string): Promise<EventLocks[]> {
     return this.eventLocksWhere({ sportLeagueId, status: { in: [...NOT_OVER_SPORT_EVENT_STATUSES] } });
   }
@@ -985,15 +1026,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       where,
       select: {
         id: true,
-        sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } },
+        sportLeague: { select: LOCK_RULE_SELECT },
         slots: {
-          select: {
-            seasonSlot: { select: { id: true, status: true, startsAt: true, startsAtPrecision: true, windowStartsAt: true, locksAt: true, lockSource: true } },
-            games: {
-              select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, scheduledDatePrecision: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true, scheduledDatePrecision: true } } },
-              orderBy: { id: 'asc' },
-            },
-          },
+          select: SLOT_LOCKS_SELECT,
           orderBy: { id: 'asc' },
         },
       },
@@ -1002,21 +1037,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportEventId: event.id,
       timeZone: event.sportLeague.timeZone,
       profile: event.sportLeague.platformLockProfile,
-      slots: event.slots.map(({ seasonSlot, games }) => ({
-        seasonSlotId: seasonSlot.id,
-        status: seasonSlot.status,
-        startsAt: seasonSlot.startsAt,
-        startsAtPrecision: seasonSlot.startsAtPrecision,
-        windowStartsAt: seasonSlot.windowStartsAt,
-        lock: lockOf(seasonSlot),
-        games: games.map((game) => ({
-          gameId: game.id,
-          status: game.status,
-          moved: game.movedToGameId !== null,
-          kickoff: gameKickoffWithPrecisionOf(game, game.match),
-          lock: lockOf(game),
-        })),
-      })),
+      slots: event.slots.map(toEventLockSlot),
     }));
   }
 

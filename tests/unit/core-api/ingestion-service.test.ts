@@ -27,7 +27,7 @@ function ports(overrides: Partial<Omit<IngestionPorts, 'syncRuns'>> & { syncRuns
   return {
     sportEvents: fakeSportEventRepo(),
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
-    sportLeagues: { findEventSynced: () => Promise.resolve([]) },
+    sportLeagues: { countSyncedByProvider: () => Promise.resolve(new Map()), findEventsProviderCodes: () => Promise.resolve(new Map()) },
     providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },

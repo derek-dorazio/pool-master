@@ -13,7 +13,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { SlotStatusRepository, SlotStatusState, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
+import type { EventSlotState, SlotStatusRepository, SportEventRepository, UnitOfWork, SportEventPlay } from '@poolmaster/shared/db';
 import {
   declaredStatusMove,
   SEASON_SLOT_STATUS_MOVES,
@@ -72,8 +72,8 @@ export interface SlotRefreshResult extends StatusRefreshResult {
 export interface SlotSetByAdmin {
   sportEventId: string;
   seasonSlotId: string;
-  /** Every slot of the event, the set one at the status the admin set. */
-  slots: readonly SlotStatusState[];
+  /** Every slot of the event, the set one at the status the admin set. No Matches: the admin's move recomputes none. */
+  slots: readonly EventSlotState[];
 }
 
 /**
@@ -110,14 +110,16 @@ export class SlotStatusService {
     // The events whose own status follows their slots: the system's, and those a root admin moved.
     const followed = events.filter((event) => event.autoLifecycleEnabled || adminEventIds.has(event.id));
     const unread = followed.filter((event) => !adminEventIds.has(event.id)).map((event) => event.id);
-    const slots = [
+    const computed = unread.length === 0 ? [] : await this.deps.slots.findBySportEvents(unread);
+    const slots: EventSlotState[] = [
       ...setByAdmin.filter((set) => followed.some((event) => event.id === set.sportEventId)).flatMap((set) => set.slots),
-      ...(unread.length === 0 ? [] : await this.deps.slots.findBySportEvents(unread)),
+      ...computed,
     ];
     const slotsOf = new Map(followed.map((event) => [event.id, slots.filter((slot) => slot.sportEventId === event.id)]));
-    // An event a root admin just moved by hand keeps every slot as it stands: the admin's request
-    // moves one slot, and its other slots follow their Matches on the event's next derivation.
-    const ruled = (event: SportEventPlay) => (adminEventIds.has(event.id) ? [] : (slotsOf.get(event.id) ?? []));
+    // An event a root admin just moved by hand keeps every slot as it stands, so none of its slots is
+    // among these: the admin's request moves one slot, and its other slots follow their Matches on
+    // the event's next derivation.
+    const ruled = (event: SportEventPlay) => computed.filter((slot) => slot.sportEventId === event.id);
     const changedAfterCompleted = auto.flatMap((event) => ruled(event).filter((slot) => (
       isSlotChangedAfterCompleted(event.scoringFamily, { current: slot.status, matchStatuses: slot.matchStatuses, feedFinal: slot.feedFinal })
     )).map((slot) => ({ event, slot })));

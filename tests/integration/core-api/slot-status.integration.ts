@@ -24,14 +24,14 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, asWriteRoute, viaJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, asWriteRoute, viaJobUnit } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
 import { expectSameStatementCount } from '../query-scaling';
-import { recordStatements, statementCounts } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb, type RecordedStatement } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { cancelMatches, createMatchRow, decideMatches, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { feedWrite } from '../../support/feed-bracket-load';
@@ -360,6 +360,34 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await expect(slots.findSlotWithMatchStatuses({ sportEventId: mine.event.id, seasonSlotId: mine.seasonSlotId })).resolves
       .toMatchObject({ sportEventId: mine.event.id, seasonSlotId: mine.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchStatuses: [MatchStatus.SCHEDULED, MatchStatus.SCHEDULED] });
     await expect(slots.findSlotWithMatchStatuses({ sportEventId: mine.event.id, seasonSlotId: other.seasonSlotId })).resolves.toBeNull();
+  });
+
+  it('PrismaSlotStatusRepository.findEventSlots answers every slot of one event as it stands, leaving out another event\'s, and none for an unknown event', async () => {
+    const [mine, other] = [await week(1), await week(1)];
+    const secondSlotId = await linkTestSlot(getPrisma(), mine.event);
+    const slots = new PrismaSlotStatusRepository(getAppPrisma());
+
+    const found = await slots.findEventSlots(mine.event.id);
+
+    expect(found.map((slot) => slot.seasonSlotId).sort()).toEqual([mine.seasonSlotId, secondSlotId].sort());
+    expect(found).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sportEventId: mine.event.id, seasonSlotId: mine.seasonSlotId, status: SeasonSlotStatus.SCHEDULED, isTestData: false }),
+      expect.objectContaining({ sportEventId: mine.event.id, seasonSlotId: secondSlotId, status: SeasonSlotStatus.SCHEDULED, isTestData: true }),
+    ]));
+    expect(found.map((slot) => slot.seasonSlotId)).not.toContain(other.seasonSlotId);
+    await expect(slots.findEventSlots(randomUUID())).resolves.toEqual([]);
+  });
+
+  it('PrismaSlotStatusRepository.findMatchStatuses answers the status of each Match of one slot, and none for a slot with no Match or one the event does not play', async () => {
+    const [mine, other] = [await week(2), await week(1)];
+    const emptySlotId = await linkTestSlot(getPrisma(), mine.event);
+    await setMatches([{ id: expectDefined(mine.matchIds[0], 'match'), status: MatchStatus.IN_PROGRESS }]);
+    const slots = new PrismaSlotStatusRepository(getAppPrisma());
+    const statusesOf = (seasonSlotId: string) => slots.findMatchStatuses({ sportEventId: mine.event.id, seasonSlotId });
+
+    expect((await statusesOf(mine.seasonSlotId)).sort()).toEqual([MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]);
+    await expect(statusesOf(emptySlotId)).resolves.toEqual([]);
+    await expect(statusesOf(other.seasonSlotId)).resolves.toEqual([]);
   });
 
   it('PrismaSlotStatusRepository.findSlots sends the same statements for 2 slots as for 20', async () => {
@@ -742,6 +770,65 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     for (const game of started.games) expect(game.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
     expect((await getPrisma().sportEventRoundMatch.findUniqueOrThrow({ where: { id: laterMatchId }, select: { scheduledDate: true } })).scheduledDate).toEqual(LATER);
     expect(await starts(real.seasonSlotId, expectDefined(real.matchIds[0], 'match'))).toEqual(realBefore);
+  });
+
+  /** A test event of two test slots: one game in the first, and one a week later in the second, whose lock and tiebreaker game are not worked out yet. */
+  async function twoTestSlots() {
+    const { event, matchIds, seasonSlotId } = await week(1, 'SCHEDULED', { testSlot: true });
+    const nextWeek = afterKickoff(7 * 24 * 60);
+    const otherSeasonSlotId = await linkTestSlot(getPrisma(), { ...event, startDate: nextWeek });
+    const otherSlot = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id, sportLeagueSeasonCompetitionSlotId: otherSeasonSlotId }, select: { id: true } });
+    const round = await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: otherSlot.id, roundNumber: 2, scheduledDate: nextWeek } });
+    const played = await readMatchRow(getPrisma(), expectDefined(matchIds[0], 'match'));
+    await createMatchRow(getPrisma(), {
+      sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: otherSlot.id, matchNumber: 1, isNeutralSite: false, scheduledDate: nextWeek, locks: 'queued',
+      teams: [rowSideTeam(played, 1), rowSideTeam(played, 2)],
+    });
+    return { event, seasonSlotId, otherSeasonSlotId };
+  }
+
+  it('[leaves-others] starting one test slot by hand works out that slot\'s lock and tiebreaker game, and leaves the event\'s other slot\'s lock, tiebreaker game and Games as they were', async () => {
+    const admin = await createTestUser({ displayName: 'One Slot Start Admin', isRootAdmin: true });
+    const { event, seasonSlotId, otherSeasonSlotId } = await twoTestSlots();
+    const slotRow = (id: string) => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, startsAt: true, locksAt: true, eventSlot: { select: { tiebreakerGameId: true, games: { select: { id: true, scheduledDate: true, locksAt: true, updatedAt: true } } } } },
+    });
+    const otherBefore = await slotRow(otherSeasonSlotId);
+
+    expect((await setStatus(event.id, seasonSlotId, SeasonSlotStatus.IN_PROGRESS, admin.headers)).statusCode).toBe(200);
+
+    const after = new Date();
+    const started = await slotRow(seasonSlotId);
+    const [game] = expectDefined(started.eventSlot, 'event slot').games;
+    expect(started.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect(game.locksAt?.getTime()).toBeLessThanOrEqual(after.getTime());
+    expect(started.eventSlot?.tiebreakerGameId).toBe(game.id);
+    // The other slot's Game has no lock and it names no tiebreaker game, which working the whole event out would give it.
+    expect(otherBefore.eventSlot).toMatchObject({ tiebreakerGameId: null, games: [{ locksAt: null }] });
+    expect(await slotRow(otherSeasonSlotId)).toEqual(otherBefore);
+  });
+
+  it('setting one slot\'s status reads the event once and the event\'s slots as they stand once, and reads Matches\' statuses only to complete the slot, that slot\'s alone', async () => {
+    const admin = await createTestUser({ displayName: 'Read Once Slot Admin', isRootAdmin: true });
+    const { event, seasonSlotId, otherSeasonSlotId } = await twoTestSlots();
+    const statementsOf = async (slotId: string, status: SeasonSlotStatus) => {
+      const { result, statements } = await holdingBackgroundJobs(() => recordStatements(() => setStatus(event.id, slotId, status, admin.headers)));
+      expect(result.statusCode).toBe(200);
+      return statements;
+    };
+    // The event as its play is judged names its lifecycle switch; the lock and year reads take its ids alone.
+    const eventReads = (statements: readonly RecordedStatement[]) => statementsOn(statements, StatementVerb.SELECT, 'sport_events').filter(({ sql }) => sql.includes('auto_lifecycle_enabled'));
+    const matchStatusReads = (statements: readonly RecordedStatement[]) => statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches').filter(({ sql }) => !sql.includes('scheduled_date'));
+
+    const started = await statementsOf(seasonSlotId, SeasonSlotStatus.IN_PROGRESS);
+    const completed = await statementsOf(seasonSlotId, SeasonSlotStatus.COMPLETED);
+    const cancelled = await statementsOf(otherSeasonSlotId, SeasonSlotStatus.CANCELLED);
+
+    expect([started, completed, cancelled].map((statements) => eventReads(statements).length)).toEqual([1, 1, 1]);
+    expect([started, completed, cancelled].map((statements) => matchStatusReads(statements).length)).toEqual([0, 1, 0]);
+    const slotRounds = await getPrisma().sportEventRound.findMany({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
+    expect(statementParams(expectDefined(matchStatusReads(completed).at(0), 'the Match statuses read')).filter((param) => typeof param === 'string')).toEqual(slotRounds.map((round) => round.id));
   });
 
   it('tells a root admin that starting a real slot takes no contest live, though an open contest covers it, and the start answers the same', async () => {

@@ -514,7 +514,8 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   audited with `statusSetAt` and `statusSetByUserId`) moves a slot then. It derives through
   the one derivation (`EventDerivations.afterAdminSlotSet`, which takes the move and the slot it set together): the slot step
   leaves the event's slots as they stand, the set one as set, the event follows its slots at once through the same lifecycle writer
-  with the `ROOT_ADMIN` actor, and its competition with it. A later derivation recomputes the slot
+  with the `ROOT_ADMIN` actor, and its competition with it. A test slot started by hand kicks off at that
+  moment, so its own lock and tiebreaker game are worked out again, and no other slot's. A later derivation recomputes the slot
   from its Matches as usual (`ADMIN_SLOT_STATUS_MOVES`). Switching it back on derives
   the event's statuses in the edit's own unit of work, so it catches up at once. There is no
   other way to set an event's status: `/transition` is gone, and an event follows its slots.

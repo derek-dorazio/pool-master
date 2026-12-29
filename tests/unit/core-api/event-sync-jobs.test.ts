@@ -129,7 +129,7 @@ function setup(options: {
     registry,
     sportEvents,
     syncRuns: runs,
-    sportLeagues: { findEventSynced: () => Promise.resolve([]) },
+    sportLeagues: { countSyncedByProvider: () => Promise.resolve(new Map()), findEventsProviderCodes: () => Promise.resolve(new Map()) },
     providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },

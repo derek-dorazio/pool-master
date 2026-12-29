@@ -69,7 +69,7 @@ export interface SeasonSlotStartEntry {
 export interface SeasonSlotStartServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets' | 'writeSlotStart' | 'findEventLocks'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets' | 'writeSlotStart' | 'findSlotLocks'>;
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
@@ -168,11 +168,11 @@ export class SeasonSlotStartService {
   private async consequenceOf(target: SeasonSlotStartTarget, start: StartWithPrecision): Promise<SeasonSlotStartConsequence> {
     if (target.sportEventId === null) return { contestCount: 0, locksAt: null, locksAtOnce: false };
     const now = this.deps.now();
-    const [[event], contests] = await Promise.all([
-      this.deps.seasons.findEventLocks([target.sportEventId]),
+    const [event, contests] = await Promise.all([
+      this.deps.seasons.findSlotLocks(target.sportEventId, target.seasonSlotId),
       this.deps.sportEvents.countContests([target.sportEventId]),
     ]);
-    const lock = event === undefined ? null : slotLockWithStart(event, target.seasonSlotId, start, now);
+    const lock = event === null ? null : slotLockWithStart(event, target.seasonSlotId, start, now);
     return {
       contestCount: contests.get(target.sportEventId) ?? 0,
       locksAt: lock?.locksAt ?? null,
