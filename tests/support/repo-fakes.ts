@@ -865,8 +865,6 @@ export function fakeContestEntrySlotStandingRepo(
     findSettledGameSlots: many(),
     findSettledSurvivorWeeks: many(),
     findSettledSurvivorOutcomeOfEntry: one(),
-    findSettledPicks: many(),
-    findSettledSeasonTeamPicks: many(),
     findOfEntryInSlot: one(),
     findSettledPicksOfEntry: many(),
     findSettledSeasonTeamPicksOfEntry: many(),

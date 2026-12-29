@@ -312,11 +312,12 @@ describe('a board of several weeks keeps what its settled weeks saved apart from
 describe('a week that settles while a board is being computed is counted once (#4098)', () => {
   const boards = [
     {
-      board: 'pick\'em', rules: storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
+      board: 'pick\'em', afterTwoWeeks: ['2', '1'], rules: storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
       read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getPickEmLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
     },
     {
-      board: 'survivor', rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
+      // The entry that lost week 1 is out, so week 2 adds nothing to it.
+      board: 'survivor', afterTwoWeeks: ['2', '0'], rules: storedContestRules({ contestType: ContestType.SURVIVOR }),
       read: async (service: ReturnType<typeof freshService>, contestId: string, viewerId: string) => (await service.getSurvivorLeaderboard(contestId, viewerId)).board.entries.map((entry) => entry.totalText),
     },
   ];
@@ -346,7 +347,7 @@ describe('a week that settles while a board is being computed is counted once (#
     const contests = new Proxy(adapters.contests, {
       get: (target, property, receiver): unknown => (property === 'findWithDrawById' ? findWithDrawById : Reflect.get(target, property, receiver)),
     });
-    return { ...seeded, event, week1Slot, service: freshService({ ...adapters, contests }), racing };
+    return { ...seeded, event, week1Slot, week2, service: freshService({ ...adapters, contests }), racing };
   }
 
   it.each(boards)('shows a $board board\'s week once when its settle commits after the contest was read and before the saved rows are', async ({ rules, read }) => {
@@ -369,6 +370,24 @@ describe('a week that settles while a board is being computed is counted once (#
     const racingRead = await read(service, contest.id, viewerId);
 
     expect([before, racingRead]).toEqual([['1', '0'], ['1', '0']]);
+    expect(racingRead).toEqual(await read(freshService(), contest.id, viewerId));
+  });
+  it.each(boards)('shows a $board board\'s second week once when its settle commits before the contest is read, with the first week\'s part already kept', async ({ rules, read, afterTwoWeeks }) => {
+    const { contest, viewerId, settle, event, week1Slot, week2, service, racing } = await playedWeekWithRacingService(rules, 'before');
+    const week2Slot = expectDefined(contest.coveredSlots[1]).seasonSlotId;
+    await settle([week1Slot]);
+    await passSlotKickoffs(getPrisma(), event.id, week2Slot);
+    await drainBackgroundJobs();
+    await playGames(event.id, week2.games.map((game) => game.id));
+    await asJobUnit(() => integrationAdapters(getAppPrisma()).sportEvents.markResultsChanged([event.id], []));
+    // Week 1's part is kept by this read, under the settled version the next read's key still carries.
+    const before = await read(service, contest.id, viewerId);
+    await asJobUnit(() => integrationAdapters(getAppPrisma()).sportEvents.markResultsChanged([event.id], []));
+    racing.whileReading = () => settle([week2Slot]);
+
+    const racingRead = await read(service, contest.id, viewerId);
+
+    expect([before, racingRead]).toEqual([afterTwoWeeks, afterTwoWeeks]);
     expect(racingRead).toEqual(await read(freshService(), contest.id, viewerId));
   });
 });
