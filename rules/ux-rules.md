@@ -811,17 +811,15 @@ administration area (root admin included), reusing the same shared components.
       Championship settings page it opens, and the setup guide's step that opens
       the same page;
     - the names of these features in a plan's feature list;
-    - the Year in review email.
+    - the Year in review email;
+    - for commissioners, the line naming the championship year a contest counts
+      toward, on Create contest's Set up page alone (item 19).
 
     A contest's own places, winners and picks are that contest's result and not
     one of these: the medals for 1st to 3rd or for a week's best, the trophy
     beside a winner or a bracket's champion pick, the final results email's
-    trophy band. The line naming the year a contest counts toward, in a
-    contest's header and on Set up (item 19), stays until the owner decides on
-    it. Any
-    other place needs the owner's yes, asked for by naming the page and what it
-    would show, before it is built. What still breaks this goes with #4121
-    (League Home) and #4123 (League settings).
+    trophy band. Any other place needs the owner's yes, asked for by naming the
+    page and what it would show, before it is built.
 
 ## 13. Event Pages
 
