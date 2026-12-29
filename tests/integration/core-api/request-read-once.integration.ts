@@ -80,6 +80,8 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // event pages' clear each one queues (#3884), under its one key. Boards read the event's results
   // version, so the status writes no rebuild of its own (#3114).
   ['INSERT background_jobs', 2],
+  // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
+  ['SELECT championship_years', 1],
   // The answer's consequence (#3300): the contests the slot settles and those that finish with it,
   // and the leagues of each, four bounded counts whatever the slot covers.
   ['SELECT contests', 2],
@@ -94,8 +96,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // The event read, the derivation's, and the event's row lock the slot move takes before it reads
   // the slot (#3080). Each event read joins its provider ids, slots, slot definitions and their
   // places in play, Season, league, its sync providers and sport into its own statement (#3290).
-  // One is whether the event's championship year still takes a change (#4017).
-  ['SELECT sport_events', 4],
+  ['SELECT sport_events', 3],
   ['SELECT sport_league_competition_slots', 1], // the slot route's read of the slot's definition (#2006)
   ['SELECT sport_league_season_competition_slots', 2], // the event reads' (#2006); the event plays no FINAL, so none is looked for (#3111)
   // The slot's competition: its lock, as its slot moved (#3888), its read by the competition step,
@@ -718,6 +719,8 @@ const cancel: EventChangeRequest = ({ admin, eventId }) => slotStatusRequest(adm
 const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The slot's follow-ups, written with it, then the event's, written with its status.
   ['INSERT background_jobs', 2],
+  // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
+  ['SELECT championship_years', 1],
   // The contests' own read of the Season slots they cover (#2014).
   ['SELECT contest_season_slots', 1],
   // The contests told, and the answer's consequence (#3300): the contests the slot settles and
@@ -735,9 +738,9 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The slot route's, and the slots its contests cover (#2014).
   ['SELECT sport_event_slots', 3],
   // The event reads, and the event's row lock the slot move takes before it reads the slot (#3080).
-  // One is whether the event's championship year still takes a change (#4017). The event's own
-  // status move reads it no second time after writing: the write says where it left it (#3981).
-  ['SELECT sport_events', 4],
+  // The event's own status move reads it no second time after writing: the write says where it
+  // left it (#3981).
+  ['SELECT sport_events', 3],
   // The slot route's slot definition (#2006), and the contests' covered slots', read together for
   // every contest (#2014 part B).
   ['SELECT sport_league_competition_slots', 2],

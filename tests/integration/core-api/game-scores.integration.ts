@@ -1161,6 +1161,8 @@ describe('game scores from a provider', () => {
       ['INSERT background_jobs', 1],
       // The standing overrides of the event's side scores and periods and of its Games' statuses (#3284), under its lock (#3501): one indexed read per subject, a Game side's and a Game's.
       ['SELECT admin_overrides', 2],
+      // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
+      ['SELECT championship_years', 1],
       ['SELECT sport_league_participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
       // the derivation's reads of the event names its provider ids' providers (#2004). The batch's
@@ -1183,9 +1185,8 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_slots', 2],
       // The event's lock, taken first, before the event's status is read (#3005), and the event's read;
       // the batch's read of its standing overrides (#3501) asks for the lock again, which the unit
-      // already holds, so that sends nothing (#3731). And whether the event's championship year still
-      // takes a change (#4017), one joined statement.
-      ['SELECT sport_events', 4],
+      // already holds, so that sends nothing (#3731).
+      ['SELECT sport_events', 3],
       ['SELECT sport_league_competition_slots', 2],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
       ['SELECT sport_league_competitions', 1],
@@ -1349,6 +1350,8 @@ describe('game scores from a provider', () => {
       ['INSERT sport_event_participant_standings', 2],
       // The standing overrides of the event's side scores and periods and of its Games' statuses (#3284), under its lock (#3501): one indexed read per subject, a Game side's and a Game's.
       ['SELECT admin_overrides', 2],
+      // Whether the event's championship year still takes a change (#4017), read from the year itself (#3998).
+      ['SELECT championship_years', 1],
       // Contests past cutoff go live in the job each result queues (#2914). The one read of contests is
       // the batch's settled-slot ask (#3766): the COMPLETED squares contests on the finals' Games, once for every final.
       ['SELECT contests', 1],
@@ -1381,7 +1384,7 @@ describe('game scores from a provider', () => {
       // batch's read of its standing overrides (#3501) and each result (#3113) ask for the lock again:
       // the unit already holds it, so that sends nothing (#3731). The tiebreaker step takes none:
       // the batch's writer of results holds it (#3113).
-      ['SELECT sport_events', 5],
+      ['SELECT sport_events', 4],
       ['SELECT sport_league_competition_slots', 5],
       ['SELECT sport_league_competitions', 1],
       // The field read looks for the event's Season seats, whose seeds a seated field reads (10h.2c.5); it has none.
