@@ -3,7 +3,7 @@
  * definitions of the Season slots it covers in play order, its one event's name, its sports league
  * and Season. One select and one assembly, shared by the reads that need them: the open years'
  * history contests and trophy runs (`ChampionshipRepository.findOpenHistoryContests`,
- * `findOpenTrophyRuns`) and the year close's contests (`LeagueChampionshipYearRepository.readCloseContests`), so the trophy key
+ * `findOpenTrophyRuns`, `findOpenSquadTrophyRuns`) and the year close's contests (`LeagueChampionshipYearRepository.readCloseContests`), so the trophy key
  * the close stores is built from the same parts the open year shows.
  * Don't use for: a closed year's trophies. Those read the ids and names the close stored.
  */

@@ -1225,17 +1225,25 @@ describe('My team › on a plan without trophies or past years', () => {
     expect(listPerpetualTrophiesMock).not.toHaveBeenCalled();
   });
 
-  it('offers only the years the API offers without past years, marked open, and no All years strip', async () => {
+  it('lists every year without past years, and picking a closed one shows the plan notice in its place, reading nothing of it, with no All years strip', async () => {
     primeTeam({ league: without(PlanFeature.PAST_YEARS) });
-    // The calendar answers the years for the league's plan (#3135): its open year only.
-    getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar({ offeredYears: [YEAR ?? 0] })));
     getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory() }));
 
     renderTeamRoutes();
 
+    expect(await screen.findByTestId('squad-year')).toBeInTheDocument();
+    const picker = screen.getByTestId('squad-history-year');
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([`${YEAR} · Open`, '2025', '2024']);
     expect(await screen.findByTestId('squad-history-medal-firsts')).toBeInTheDocument();
-    expect(within(screen.getByTestId('squad-history-year')).getAllByRole('option').map((option) => option.textContent)).toEqual([`${YEAR} · Open`]);
     expect(screen.queryByTestId('squad-history-years')).not.toBeInTheDocument();
+
+    fireEvent.change(picker, { target: { value: '2025' } });
+
+    expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Past years');
+    expect(screen.getByTestId('squad-history-year')).toHaveValue('2025');
+    expect(screen.queryByTestId('squad-year')).not.toBeInTheDocument();
+    expect(getSquadYearMock).toHaveBeenCalled();
+    expect(getSquadYearMock).not.toHaveBeenCalledWith(expect.objectContaining({ query: { year: 2025 } }));
   });
 
   it('asks for no records without the record book', async () => {

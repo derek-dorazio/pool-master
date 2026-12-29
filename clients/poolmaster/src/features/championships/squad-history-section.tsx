@@ -12,7 +12,7 @@ import { historyYearTitle } from './championship-view';
 import { SquadPerpetualPlates } from './perpetual-trophies';
 import { RecurringContestHistory } from './recurring-contest-history';
 import { SquadRecords } from './record-book';
-import { isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
+import { championshipYears, isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
 import { SquadYearSection } from './squad-year-section';
 import { describeSquadTrophy, describeSquadYearLine, isChampionshipTrophy, squadYearsPlaced } from './squad-year-view';
 import { useChampionshipCalendarQuery, useSquadHistoryQuery, useSquadYearQuery } from './use-championship-query';
@@ -22,8 +22,8 @@ import { useChampionshipCalendarQuery, useSquadHistoryQuery, useSquadYearQuery }
  * league's current championship year from the API, #2021) with its championship, cups and contests; then its trophy case, with its contest
  * medals all time, every trophy it has won and its perpetual trophy plates; then its place in each contest the league runs every Season (#1996); then the records it holds; then an All years
  * strip, one line per year it placed in, each opening that year here. On the league's plan
- * (#948): without the trophy shelf its trophy case is the locked note, without past years only
- * the open years show, and without the record book no records.
+ * (#948): without the trophy shelf its trophy case is the locked note, without past years a closed
+ * year is the locked note and there is no All years strip, and without the record book no records.
  */
 export function SquadHistorySection({
   leagueCode,
@@ -43,13 +43,12 @@ export function SquadHistorySection({
   const calendar = calendarQuery.data;
   const currentYear = calendar?.currentYear ?? null;
   const asked = parseChampionshipYearParam(searchParams.get('year') ?? undefined);
-  // Without past years a closed year is not shown, so a link to one opens the current year.
-  const year = asked !== null && (hasPastYears || (calendar !== undefined && !isChampionshipYearClosed(calendar, asked))) ? asked : currentYear;
+  // Without past years, whether the asked year is closed decides if it is read at all, so it waits for the calendar.
+  const year = hasPastYears || calendar !== undefined ? asked ?? currentYear : null;
+  const isYearLocked = year !== null && !hasPastYears && isChampionshipYearClosed(calendar, year);
   const historyQuery = useSquadHistoryQuery(hasShelf ? leagueId : '', squad.id);
   // The year's own read (the section below shares it) says whether it is over; until it answers, the year alone.
-  const squadYear = useSquadYearQuery(leagueId, squad.id, year).data;
-  // The years to offer, for the league's plan, are the calendar's answer (#3135).
-  const years = calendar?.offeredYears ?? [];
+  const squadYear = useSquadYearQuery(leagueId, squad.id, isYearLocked ? null : year).data;
   const chooseYear = (next: number) => {
     setSearchParams(next === currentYear ? {} : { year: String(next) }, { replace: true });
   };
@@ -67,9 +66,11 @@ export function SquadHistorySection({
         <SectionCard
           bare
           title={squadYear ? historyYearTitle(squadYear) : String(year)}
-          trailing={<YearPicker onChange={chooseYear} openYears={openChampionshipYears(calendar)} testId="squad-history-year" value={year} years={years} />}
+          trailing={<YearPicker onChange={chooseYear} openYears={openChampionshipYears(calendar)} testId="squad-history-year" value={year} years={championshipYears(calendar)} />}
         >
-          <SquadYearSection key={year} leagueCode={leagueCode} leagueId={leagueId} mySquadId={viewer.mySquadId} squad={squad} year={year} />
+          {isYearLocked
+            ? <PlanLockedNotice feature={PlanFeature.PAST_YEARS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
+            : <SquadYearSection key={year} leagueCode={leagueCode} leagueId={leagueId} mySquadId={viewer.mySquadId} squad={squad} year={year} />}
         </SectionCard>
       )}
 

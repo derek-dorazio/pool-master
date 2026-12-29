@@ -146,16 +146,6 @@ export class PrismaCrownedCupReader implements CrownedCupReader {
     };
   }
 
-  async findYears(leagueId: string): Promise<number[]> {
-    const rows = await this.prisma.cup.findMany({
-      where: crownedCupsOf(leagueId),
-      distinct: ['crownedChampionshipYear'],
-      orderBy: { crownedChampionshipYear: 'desc' },
-      select: { crownedChampionshipYear: true },
-    });
-    return rows.flatMap((row) => row.crownedChampionshipYear ?? []);
-  }
-
   async findYearOf(cupId: string): Promise<number | null> {
     const row = await this.prisma.cup.findUnique({ where: { id: cupId }, select: { crownedChampionshipYear: true } });
     return row?.crownedChampionshipYear ?? null;

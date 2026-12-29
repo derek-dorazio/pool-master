@@ -1166,9 +1166,8 @@ describe('Championships › on a plan without them', () => {
     expect(listCupsMock).not.toHaveBeenCalled();
   });
 
-  it('offers only the years the API offers on a plan without past years, shows a closed year opened from a link as the picker\'s value without offering it, and locks it', async () => {
+  it('lists every year on a plan without past years, and shows the plan notice in place of a closed one, reading nothing of it', async () => {
     primeViewer(undefined, undefined, 'MEMBER', featuresWithout(PlanFeature.PAST_YEARS));
-    getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar({ offeredYears: [2026] })));
 
     renderChampionships('/league/BIGDAWGS/championships/2025');
 
@@ -1176,7 +1175,7 @@ describe('Championships › on a plan without them', () => {
     expect(getChampionshipMock).not.toHaveBeenCalled();
     const picker = screen.getByTestId('championships-year');
     expect(picker).toHaveValue('2025');
-    expect(within(picker).getAllByRole('option').filter((option) => !(option as HTMLOptionElement).hidden).map((option) => option.textContent)).toEqual(['2026 · Open']);
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026 · Open', '2025', '2024']);
   });
 
   it('locks the Trophy case\'s cups and perpetual trophies each on its own', async () => {

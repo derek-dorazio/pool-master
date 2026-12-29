@@ -189,14 +189,6 @@ export class InMemoryCups implements CupRepository {
     return this.cups.filter((cup) => cup.leagueId === leagueId && cup.status === CupStatus.OPEN);
   }
 
-  async findOpenCupYears(leagueId: string): Promise<number[]> {
-    const years = this.contests
-      .filter((contest) => contest.leagueId === leagueId && contest.status !== ContestStatus.DRAFT
-        && this.cups.some((cup) => cup.leagueId === leagueId && cup.status === CupStatus.OPEN && cup.sportLeagueId === contest.sportLeagueId && cup.championshipYear === contest.championshipYear))
-      .map((contest) => contest.championshipYear);
-    return [...new Set(years)].sort((left, right) => right - left);
-  }
-
   async findContestsOfSeasons(leagueId: string, seasons: ReadonlyArray<Pick<CupKey, 'championshipYear' | 'sportLeagueId'>>): Promise<LeagueCupContest[]> {
     return this.contests
       .filter((contest) => contest.leagueId === leagueId && contest.status !== ContestStatus.DRAFT
