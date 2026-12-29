@@ -1,3 +1,4 @@
+import { ContestResultCount } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestResultSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
@@ -16,6 +17,7 @@ export function ChampionshipContestList({
   contests,
   emptyBody,
   focusContestId = null,
+  isInChampionship = true,
   leagueCode,
   testIdPrefix = 'championship-contest',
   withPoints = true,
@@ -24,6 +26,8 @@ export function ChampionshipContestList({
   emptyBody: string;
   /** The contest the viewer came from, from the page's `?focus=`. */
   focusContestId?: string | null;
+  /** False where the league has no championship (#4122): no row says whether it counted, or its championship points. */
+  isInChampionship?: boolean;
   leagueCode: string;
   testIdPrefix?: string;
   /** A row's finish shows its points beside its place (the Championship page), or the place alone (the Past tab, #1570). */
@@ -38,6 +42,7 @@ export function ChampionshipContestList({
     <SectionRows testId={`${testIdPrefix}s`}>
       {contests.map((contest) => {
         const state = describeContestResult(contest);
+        const badge = isInChampionship || contest.count === ContestResultCount.NO_RESULT ? state.badge : null;
         return (
           <ContestRow
             completedAt={contest.completedAt}
@@ -47,10 +52,10 @@ export function ChampionshipContestList({
             name={contest.name}
             note={state.note}
             startsAt={null}
-            status={state.badge ? <StatusBadge tone="neutral">{state.badge}</StatusBadge> : null}
+            status={badge ? <StatusBadge tone="neutral">{badge}</StatusBadge> : null}
             testId={`${testIdPrefix}-${contest.id}`}
             to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
-            trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, withPoints, locale) : null}
+            trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, withPoints && isInChampionship, locale) : null}
           />
         );
       })}

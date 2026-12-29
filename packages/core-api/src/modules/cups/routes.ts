@@ -67,7 +67,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
     schema: {
       tags: ['Cups'],
       summary: 'Project a cup from its live contests',
-      description: `An open cup's standings if every live contest it counts ended now: each scores from its leaderboard's places as they stand, on top of the contests already counted. A live contest whose picks are not revealed yet, or a squares contest, ranks nobody. Nothing is stored. 409 CUP_CROWNED for a crowned cup, whose standings are final; 404 CUP_NOT_FOUND for a cup that is not the league's. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
+      description: `An open cup's standings if every live contest it counts ended now: each scores from its leaderboard's places as they stand, on top of the contests already counted. A live contest whose picks are not revealed yet, or a squares contest, ranks nobody. Nothing is stored. Purpose: a viewer asks for it with a click, while the cup's \`isProjectionOffered\` says so; \`asOf\` states when it was worked out. Don't use for: a cup's standings (listCups), loading a page, or anything on a timer, because each answer builds every live contest's leaderboard. 409 CUP_CROWNED for a crowned cup, whose standings are final; 404 CUP_NOT_FOUND for a cup that is not the league's. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
       operationId: 'getCupProjection',
       response: {
         200: schemaRef('CupProjectionResponse'),

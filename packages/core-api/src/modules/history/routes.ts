@@ -4,7 +4,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { PlanFeature } from '@poolmaster/shared/domain';
-import type { GetSquadYearQuery } from '@poolmaster/shared/dto';
+import type { GetSquadYearHistoryQuery } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
@@ -67,7 +67,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     schema: {
       tags: ['History'],
       summary: 'List the record book',
-      description: `The league's record book, worked out on read from its final contests' finishes, a closed year's as its close saved them, and its championships of years over: most championships, the longest run of championships in consecutive years, most contest wins in a year and of all time, the longest run of contests on the podium, and the biggest field won; then the Hall of Lame (most 2nds, 4ths and last places, the longest drought), unless the league hides it. Each names every holder on a tie and the next best. A contest counts whether or not it counted in the championship; a cancelled one is left out. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.RECORD_BOOK])}`,
+      description: `The league's record book, worked out on read from its final contests' finishes, a closed year's as its close saved them, and its championships of years over: most championships, the longest run of championships in consecutive years, most contest wins in a year and of all time, the longest run of contests on the podium, and the biggest field won; then the Hall of Lame (most 2nds, 4ths and last places, the longest drought), unless the league hides it. Each names every holder on a tie and the next best. A contest counts whether or not it counted in the championship; a cancelled one is left out. Don't use for one team's records (\`getSquadAllTimeHistory\`). ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.RECORD_BOOK])}`,
       operationId: 'listRecords',
       response: {
         200: schemaRef('RecordListResponse'),
@@ -80,51 +80,32 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     handler: handlers.listRecords,
   });
 
-  fastify.get('/squads/:squadId/years', {
+  fastify.get('/squads/:squadId/all-time', {
     schema: {
       tags: ['History'],
-      summary: 'Get a squad\'s history',
-      description: `A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as \`listPerpetualTrophies\` names the plates), and its year, as \`getSquadYear\` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.TROPHY_SHELF])}`,
-      operationId: 'getSquadHistory',
+      summary: 'Get a squad\'s history over every year',
+      description: `Purpose: a team's All time page (#4122). Returns its trophy case (contest medals all time, championship podiums in years that are over, crowned cups' trophies, perpetual trophy plates), its place in each recurring contest by sport league, the league records it holds, and a line for each year it placed in. Each section names in \`lockedBy\` the feature the league lacks, and is then empty: TROPHY_SHELF for the trophy case and the recurring contests, RECORD_BOOK for the records, PAST_YEARS for the years. The same for the viewer's own team and any other: the plan is the league's. Don't use for one year of a team (\`getSquadYearHistory\`), the whole record book (\`listRecords\`) or the league's trophies (\`listPerpetualTrophies\`). A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY}`,
+      operationId: 'getSquadAllTimeHistory',
       response: {
-        200: schemaRef('SquadHistoryResponse'),
+        200: schemaRef('SquadAllTimeHistoryResponse'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
-    handler: handlers.getSquadHistory,
+    handler: handlers.getSquadAllTimeHistory,
   });
 
-  fastify.get('/squads/:squadId/recurring-contests', {
-    schema: {
-      tags: ['History'],
-      summary: 'Get a squad\'s history in each recurring contest',
-      description: `A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.TROPHY_SHELF])}`,
-      operationId: 'getSquadRecurringContests',
-      response: {
-        200: schemaRef('SquadRecurringContestsResponse'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: inPlan(PlanFeature.TROPHY_SHELF),
-    handler: handlers.getSquadRecurringContests,
-  });
-
-  fastify.get('/squads/:squadId', {
+  fastify.get('/squads/:squadId/year', {
     schema: {
       tags: ['History'],
       summary: 'Get a squad\'s year',
-      description: `One squad's year for its squad page: its row of the league championship (place, points, gap to 1st, movement, finish matrix row) and its row of each cup of the season with that year, read through the same services as the Championship and Points race tabs. Its contests are \`listSquadCountedContests\`. The championship row is null while the league's plan lacks CHAMPIONSHIP, and the cup rows empty while it lacks CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([], true)}`,
-      operationId: 'getSquadYear',
-      querystring: schemaRef('GetSquadYearQuery'),
+      description: `Purpose: a team's Team history page for one championship year (#4122). Returns its row of the league championship (place, points, gap to 1st, movement, finish matrix row), its row of each cup of the season with that year, and its contests of the year. The championship and cup sections each name in \`lockedBy\` the feature the league lacks (CHAMPIONSHIP, CUP_STANDINGS), and are then empty. The contests are open to every member: the counted ones it placed in, or without CHAMPIONSHIP every final contest it entered. A closed year answers what its close saved. The same for the viewer's own team and any other. Don't use for one cell of its finish matrix (\`listSquadCountedContests\`) or for every year (\`getSquadAllTimeHistory\`). A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([], true)}`,
+      operationId: 'getSquadYearHistory',
+      querystring: schemaRef('GetSquadYearHistoryQuery'),
       response: {
-        200: schemaRef('SquadYearResponse'),
+        200: schemaRef('SquadYearHistoryResponse'),
         400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
@@ -133,9 +114,9 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
     preHandler: requirePlanFeatures(opts.planEntitlements, [], {
-      year: { yearOf: (request) => (request.query as GetSquadYearQuery).year, closedYears: opts.closedYears },
+      year: { yearOf: (request) => (request.query as GetSquadYearHistoryQuery).year, closedYears: opts.closedYears },
     }),
-    handler: handlers.getSquadYear,
+    handler: handlers.getSquadYearHistory,
   });
 
   fastify.get('/contest-years', {
@@ -196,7 +177,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     schema: {
       tags: ['History'],
       summary: 'List a squad\'s counted contests of a year',
-      description: `The contests of the championship year that counted in the championship and the squad placed in, newest first, each with its finish; with place, only those it finished in that place, so each list matches the finish matrix. A closed year answers what its close saved. Don't use for a team's Past contests, which list the ones it entered without placing too (\`listSquadEnteredContests\`). A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY}`,
+      description: `The contests of the championship year that counted in the championship and the squad placed in, newest first, each with its finish; with place, only those it finished in that place, so each list matches the finish matrix: one cell of a team's year or of the Championship page. A closed year answers what its close saved. Don't use for a team's Past contests, which list the ones it entered without placing too (\`listSquadEnteredContests\`), or to open a team's year (\`getSquadYearHistory\` carries them). A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY}`,
       operationId: 'listSquadCountedContests',
       querystring: schemaRef('ListSquadCountedContestsQuery'),
       response: {
