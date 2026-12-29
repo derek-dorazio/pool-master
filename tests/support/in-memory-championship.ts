@@ -118,7 +118,11 @@ export class InMemoryChampionship implements ContestFinishRepository {
       for (const entry of this.entrySquads.filter((row) => contestIds.includes(row.contestId))) counts.set(entry.contestId, (counts.get(entry.contestId) ?? 0) + 1);
       return counts;
     },
-    findSettledTimes: async (contestIds) => new Map([...this.contestSettledAt].filter(([contestId]) => contestIds.includes(contestId))),
+    findSettledTimes: async (contestIds) => {
+      const broken = this.finalContests.find((row) => contestIds.includes(row.contest.id) && !this.contestSettledAt.has(row.contest.id));
+      if (broken !== undefined) throw new Error(`Contest ${broken.contest.id} has squad finishes but no settled time.`);
+      return new Map([...this.contestSettledAt].filter(([contestId]) => contestIds.includes(contestId)));
+    },
   };
 
   /** The league's completed contests, of one year when it is named, each dated by its end or else when it settled. */

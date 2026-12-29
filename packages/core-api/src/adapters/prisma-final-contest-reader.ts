@@ -95,7 +95,10 @@ export class PrismaFinalContestReader implements FinalContestReader {
       where: { id: { in: [...new Set(contestIds)] } },
       select: { id: true, settledAt: true },
     });
-    return new Map(rows.flatMap(({ id, settledAt }) => (settledAt === null ? [] : [[id, settledAt] as const])));
+    return new Map(rows.map(({ id, settledAt }) => {
+      if (settledAt === null) throw new Error(`Contest ${id} has squad finishes but no settled time.`);
+      return [id, settledAt] as const;
+    }));
   }
 
   async findSetupsOfOpenYears(leagueId: string, closedYears: readonly number[]): Promise<FinalContestSetup[]> {

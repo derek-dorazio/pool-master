@@ -445,12 +445,13 @@ describeRepositoryContract<ChampionshipWorld>(
     });
 
     describe('FinalContestReader.findSettledTimes', () => {
-      it('answers when each contest named settled, leaving out one not settled and one not named', async () => {
+      it('answers when each contest named settled, leaving out one deleted since and one not named, and throws for one with no settled time', async () => {
         const w = world();
         const settled = await w.contest({ championshipYear: 2026, settledAt: at('2026-04-01') });
         const live = await w.contest({ championshipYear: 2026, status: ContestStatus.ACTIVE, endsAt: null });
         await w.contest({ championshipYear: 2026, settledAt: at('2026-05-01') });
-        expect(await w.contests.findSettledTimes([settled, live])).toEqual(new Map([[settled, at('2026-04-01')]]));
+        expect(await w.contests.findSettledTimes([settled, randomUUID()])).toEqual(new Map([[settled, at('2026-04-01')]]));
+        await expect(w.contests.findSettledTimes([settled, live])).rejects.toThrow(`Contest ${live} has squad finishes but no settled time.`);
       });
     });
 

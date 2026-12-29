@@ -32,7 +32,7 @@ export class CupContests {
 
   /**
    * The league's contests of the Seasons named as a cup counts them, drafts left out, in no order:
-   * what the places of an open cup are worked out from.
+   * what the places of an open cup, one squad's points in it and what holds its crowning are worked out from.
    * Don't use for: a list that shows or orders them by when they start (`findListed`).
    */
   async findCountable(leagueId: string, sportLeagueSeasonIds: readonly string[]): Promise<CountableCupContest[]> {

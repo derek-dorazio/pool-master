@@ -69,7 +69,7 @@ async function eventOn(edition: EventEdition, name: string, startsAt: Date, slot
 }
 
 describe('the championship\'s and the history\'s reads (#863)', () => {
-  it('writes a contest\'s squad finishes and findByLeagueYear reads the whole year back, leaving out another year, and FinalContestReader.findSettledTimes dates them by their contest', async () => {
+  it('writes a contest\'s squad finishes and findByLeagueYear reads the whole year back, leaving out another year, and FinalContestReader.findSettledTimes dates them by their contest, throwing for one with no settled time', async () => {
     const repo = integrationOwners().championship.contestFinishes;
     const { league, squads, contest } = await seedLeague();
     const settledAt = new Date('2026-04-12T23:00:00.000Z');
@@ -89,7 +89,9 @@ describe('the championship\'s and the history\'s reads (#863)', () => {
     const rows = await repo.findByLeagueYear(league.id, 2026);
     expect(rows.map((row) => [row.squadId, row.place] as const).sort((left, right) => left[1] - right[1])).toEqual([[squads.eagles.id, 1], [squads.birdies.id, 2]]);
     const unsettled = await contest('Unsettled');
-    await expect(integrationOwners().contests.finalContests.findSettledTimes([masters.id, unsettled.id])).resolves.toEqual(new Map([[masters.id, settledAt]]));
+    const { finalContests } = integrationOwners().contests;
+    await expect(finalContests.findSettledTimes([masters.id])).resolves.toEqual(new Map([[masters.id, settledAt]]));
+    await expect(finalContests.findSettledTimes([masters.id, unsettled.id])).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
     await expect(repo.findByLeagueYear(league.id, 2025)).resolves.toEqual([]);
   });
 

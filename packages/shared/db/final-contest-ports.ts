@@ -126,8 +126,9 @@ export interface FinalContestReader {
    */
   countEntries(contestIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /**
-   * When each contest named settled, keyed by contest id; one not settled is left out: the order the
-   * championship's finishes of the open years run in, since a finish's time is its contest's.
+   * When each contest named settled, keyed by contest id: the order the championship's finishes of the open
+   * years run in, since a finish's time is its contest's. One deleted since its finishes were read is
+   * left out; one with no settled time is a broken row, and throws.
    * Called by: `OpenChampionshipReader`.
    * Returns: one time a contest.
    * Don't use for: contests a list already read, which carry their own time (`FinalContest.completedAt`).

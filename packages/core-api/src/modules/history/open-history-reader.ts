@@ -138,6 +138,7 @@ export class OpenHistoryReader {
       }];
     });
   }
+
   private async readSeasons(contests: readonly FinalContest[]): Promise<ReadonlyMap<string, SeasonIdentity>> {
     return this.deps.seasons.findIdentities([...new Set(contests.map((contest) => contest.sportLeagueSeasonId))]);
   }

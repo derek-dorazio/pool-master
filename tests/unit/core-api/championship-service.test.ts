@@ -395,6 +395,24 @@ describe('ChampionshipService (#863)', () => {
     await expect(service.loadOpenYears('league-2', [], [EAGLES])).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
+  it('leaves a contest deleted since its finishes were read out of an open year\'s standings', async () => {
+    const { finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    await settle('open', [['birdies', 1]], new Date('2026-07-20T22:00:00.000Z'));
+    finishes.contestSettledAt.delete('open');
+
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual([['Eagles', 1000], ['Birdies', 0], ['Bogeys', 0]]);
+  });
+
+  it('fails an open year\'s standings on a finish whose contest has no settled time, never dropping its points unsaid', async () => {
+    const { finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1]], new Date('2026-04-13T22:00:00.000Z'));
+    finishes.finalContests.push({ leagueId: LEAGUE, contest: { id: 'masters', name: 'masters', contestType: ContestType.TIERED, sportLeagueName: 'PGA Tour', completedAt: NOW, championshipYear: 2026 } });
+    finishes.contestSettledAt.delete('masters');
+
+    await expect(service.getYear(LEAGUE, 2026)).rejects.toThrow('Contest masters has squad finishes but no settled time.');
+  });
+
   it('refuses a league that does not exist with LEAGUE_NOT_FOUND', async () => {
     const { service } = build();
 

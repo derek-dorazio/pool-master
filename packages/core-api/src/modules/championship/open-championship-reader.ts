@@ -135,8 +135,8 @@ export class OpenChampionshipReader {
     return finishes
       .flatMap((finish) => {
         const settledAt = settledTimes.get(finish.contestId);
-        // Settlement writes a contest's finishes and its settled time together, so one with no time
-        // here was deleted, its finishes with it, between the two reads.
+        // A contest with no settled time throws in the read, so one missing here was deleted, its
+        // finishes with it, between the two reads.
         return settledAt === undefined ? [] : [{ ...finish, settledAt }];
       })
       .sort((left, right) => left.settledAt.getTime() - right.settledAt.getTime() || left.contestId.localeCompare(right.contestId));
