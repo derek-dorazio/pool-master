@@ -4,7 +4,7 @@
  * score's feed ids name.
  */
 
-import type { EnterableFactsWrite, ProviderCode, ProviderSyncStart, SportStat } from '../domain';
+import type { EnterableFactsWrite, ProviderCode, SportStat } from '../domain';
 
 /** One side of a Game's Match: the participant playing it (a team, or a golfer), null while it is not known. */
 export interface StatGameSide {
@@ -24,11 +24,6 @@ export interface StatGame {
   sides: readonly StatGameSide[];
   /** The Season slot the Game is played in: the slot a stats finding names, which Re-settle corrects (18.B). */
   seasonSlotId: string;
-  /**
-   * Whether a settled (COMPLETED) contest picking players covers the Game's slot: a change to its
-   * stats raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin, and re-scores no contest.
-   */
-  coveredBySettledPlayerPickContest: boolean;
   /** When the Game was last written COMPLETED; null while it is not. */
   completedAt: Date | null;
   /** Whether a box score read begun after the Game was final has already been written and scored (#2670). */
@@ -37,7 +32,8 @@ export interface StatGame {
 
 /**
  * A final Game a contest picking players waits on (#2670): no box score read begun after its
- * final has been written and scored yet. With what its wait is measured by and its finding names.
+ * final has been written and scored yet. The provider
+ * that reads its box score, and how long that is waited for, are their owners'.
  */
 export interface FinalBoxScoreAwaitedGame {
   sportEventRoundMatchGameId: string;
@@ -45,23 +41,8 @@ export interface FinalBoxScoreAwaitedGame {
   sportLeagueId: string;
   seasonSlotId: string;
   completedAt: Date;
-  /** The league's selected provider, which reads the box score; null when no provider syncs it. */
-  provider: {
-    /** The Provider row (`providers.id`). */
-    providerId: string;
-    providerCode: ProviderCode;
-    /** Its provider league's `finalBoxScoreWaitMinutes`. */
-    waitMinutes: number;
-    /** What starts the provider's syncs (#3393): a box score read is asked for only when the clock does. */
-    syncStart: ProviderSyncStart;
-    /** The provider's own id for the Game; null when it has none. */
-    providerGameId: string | null;
-  } | null;
-}
-
-/** A player a box score's feed id names. */
-export interface StatPlayer {
-  participantId: string;
+  /** Each provider mapping's own id for the Game; none when no provider has one. */
+  providerIds: ReadonlyArray<{ sportLeagueProviderMappingId: string; externalId: string }>;
 }
 
 /** One stat row of a Game. */
@@ -94,15 +75,6 @@ export interface GamePlayerStatRepository {
    * with its sides in side number order (#3841).
    */
   findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode | null; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
-  /** Which of these participants are the league's own (#2031). One read, however many. */
-  findLeagueParticipantIds(input: { sportLeagueId: string; participantIds: readonly string[] }): Promise<Set<string>>;
-  /** The league's players these feed ids are mapped from, at the Provider. One read, however many players. */
-  findStatPlayers(input: { sportLeagueId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>>;
-  /**
-   * The league's teams these feed ids are mapped from, at the Provider: each feed id's team
-   * participant (#2340). One read, however many teams.
-   */
-  findStatTeams(input: { sportLeagueId: string; providerCode: ProviderCode; teamExternalIds: readonly string[] }): Promise<Map<string, string>>;
   /**
    * The Games' stated stat rows, with their ids. One read. A kept row with no value (a removed
    * fill, #3284) is a stat not stated, as no row is, so it is not answered. For a caller that reads

@@ -12,7 +12,7 @@
  * places the line by its one rule and scores the Game's players with it, once per request.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueRepository, StatGame } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantRepository, SportLeagueRepository, StatGame } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -46,7 +46,8 @@ function lineOf(rows: ReadonlyArray<{ stat: SportStat; value: number }>): Player
 
 export interface BoxScoreStatEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findRowById'>;
-  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats' | 'findLeagueParticipantIds'>;
+  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findIdsInLeague'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
   sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
   writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
@@ -145,7 +146,7 @@ export class BoxScoreStatEntry {
     if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const [games, inLeague] = await Promise.all([
       this.deps.stats.findStatGames({ sportLeagueId: event.sportLeagueId, providerCode: null, sportEventRoundMatchGameIds: [gameId] }),
-      this.deps.stats.findLeagueParticipantIds({ sportLeagueId: event.sportLeagueId, participantIds: [participantId] }),
+      this.deps.participants.findIdsInLeague(event.sportLeagueId, [participantId]),
     ]);
     const game = games.find((each) => each.sportEventId === sportEventId);
     if (game === undefined) throw new SportEventError(`Game ${gameId} is not in event ${sportEventId}.`, 'BOX_SCORE_GAME_NOT_FOUND', 404);

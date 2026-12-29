@@ -37,6 +37,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
     findPlayoffSeedSource: () => { throw new Error('The provider settings service reads no playoff seeds'); },
     holdProviderOfLeague: () => { throw new Error('The provider settings service holds no provider by itself'); },
     holdForStatsEdit: () => { throw new Error('The provider settings service holds no provider by itself'); },
+    findBoxScoreWaits: () => { throw new Error('The provider settings service reads no box score wait by itself'); },
     findStatCorrectionHours: () => { throw new Error('The provider settings service reads no correction window by itself'); },
     edit: (id, updates) => {
       const row = rows.find((each) => each.id === id);

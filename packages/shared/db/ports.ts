@@ -1169,6 +1169,16 @@ export interface SportLeagueParticipantProviderMappingRepository {
    */
   findByParticipant(participantId: string): Promise<SportLeagueParticipantProviderMapping[]>;
   /**
+   * Which participants of one kind these ids of a provider name in the sport league, by the
+   * provider's id: a team league's rostered players as well as its teams (#2025). An id nothing of
+   * the kind is mapped from is left out. One read however many ids, and no ids read nothing.
+   * Returns: one participant id a feed id.
+   * Called by: `GamePlayerStatWriter`, for the players and the teams a box score's lines name.
+   * Don't use for: a league's own competitors alone (`findByExternalIdsInLeague`,
+   * `findByExternalIdsOnEvent`).
+   */
+  findOfKindInLeague(asked: { sportLeagueId: string; providerCode: ProviderCode; participantType: ParticipantType; externalIds: readonly string[] }): Promise<ReadonlyMap<string, string>>;
+  /**
    * Which participants these identifiers of a provider name in the sport league of the event being
    * synced (#1853): a feed id names one participant per sport league. The provider is named by its
    * Provider code, as a sync knows it from the adapter (#2040). Only the league's own competitors, of

@@ -19,7 +19,6 @@ import { type ContestResponse, type ContestEntryResponse, type LeagueContextResp
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -40,7 +39,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { scoreOfText } from '../../support/score-text';
-import {
+import { integrationOwners,
   buildCreateLeaguePayload,
   cleanupTestData,
   createTestUser,
@@ -201,12 +200,13 @@ async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, St
   const appPrisma = getAppPrisma();
   const lines: ProviderPlayerGameStats[] = boxScores.flatMap(([game, gameLines]) => gameLines.map((line) => ({ ...line, providerGameId: game.providerGameId })));
   const sync = calledVia(readingThenWriting(new GameBoxScoreSync({
+    mappings: integrationAdapters().participantProviderMappings, playerPickContests: integrationAdapters().playerPickContests,
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
     sportEvents: eventsReadBy(playoff.feedTag),
     boxScoreSource: { listBoxScores: async () => lines },
-    stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),
+    stats: integrationOwners(appPrisma).events.gamePlayerStats,
     overrides: integrationAdapters(appPrisma).adminOverrides,
     findings: integrationSyncFindings(appPrisma),
     ...integrationBoxScoreScoring(appPrisma),

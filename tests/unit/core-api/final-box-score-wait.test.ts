@@ -1,5 +1,5 @@
-import type { FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSyncFindingRaise, ProviderSyncStart } from '@poolmaster/shared/domain';
+import type { BoxScoreWaitSettings, FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
+import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type ProviderSyncFindingRaise, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -19,7 +19,16 @@ const GAME_1 = '00000000-0000-4000-8000-000000000021';
 const GAME_2 = '00000000-0000-4000-8000-000000000022';
 const GAME_3 = '00000000-0000-4000-8000-000000000023';
 
-function awaited(id: string, overrides: Partial<FinalBoxScoreAwaitedGame> = {}): FinalBoxScoreAwaitedGame {
+/** A waiting Game as the tests state it: with its league's box score provider and that provider's id for it. */
+type WaitingGame = Omit<FinalBoxScoreAwaitedGame, 'providerIds'> & { provider: (BoxScoreWaitSettings & { providerGameId: string | null }) | null };
+
+/** The Game as the events owner answers it, with another provider's id for it first. */
+function stored({ provider, ...game }: WaitingGame): FinalBoxScoreAwaitedGame {
+  const own = provider === null || provider.providerGameId === null ? [] : [{ sportLeagueProviderMappingId: mappingIdOf(provider), externalId: provider.providerGameId }];
+  return { ...game, providerIds: [{ sportLeagueProviderMappingId: 'mapping-other', externalId: 'other-id' }, ...own] };
+}
+
+function awaited(id: string, overrides: Partial<WaitingGame> = {}): WaitingGame {
   return {
     sportEventRoundMatchGameId: id,
     sportEventId: EVENT_1,
@@ -31,14 +40,29 @@ function awaited(id: string, overrides: Partial<FinalBoxScoreAwaitedGame> = {}):
   };
 }
 
-function harness(games: FinalBoxScoreAwaitedGame[]) {
+/** The provider mapping each league's box score sync reads, by its provider. */
+const mappingIdOf = (provider: NonNullable<WaitingGame['provider']>) => `mapping-${provider.providerId}`;
+
+function harness(games: WaitingGame[]) {
+  const providerOf = new Map(games.flatMap((game) => (game.provider === null ? [] : [[game.sportLeagueId, game.provider] as const])));
+  const mappingsAsked: Array<{ sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }> = [];
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }> = [];
   const asked: Array<readonly string[]> = [];
   // Settling waits on box scores in the settlement jobs (#3414).
   const wait = calledVia(new FinalBoxScoreWait({
-    stats: { findFinalBoxScoreAwaitedGames: async (seasonSlotIds) => { asked.push(seasonSlotIds); return games; } },
+    stats: { findFinalBoxScoreAwaitedGames: async (seasonSlotIds) => { asked.push(seasonSlotIds); return games.map(stored); } },
+    sportLeagues: {
+      findMappingsSyncing: async (sportLeagueIds, syncKind) => {
+        mappingsAsked.push({ sportLeagueIds, syncKind });
+        return new Map([...providerOf].map(([sportLeagueId, provider]) => [sportLeagueId, { sportLeagueProviderMappingId: mappingIdOf(provider), providerLeagueId: `league-of-${provider.providerId}` }]));
+      },
+    },
+    providers: {
+      findBoxScoreWaits: async (providerLeagueIds) => new Map([...providerOf.values()].filter((provider) => providerLeagueIds.includes(`league-of-${provider.providerId}`))
+        .map(({ providerGameId: _game, ...wait }) => [`league-of-${wait.providerId}`, wait])),
+    },
     jobs: queue,
     findings: {
       raise: async (raises) => { raised.push(...raises); },
@@ -46,21 +70,22 @@ function harness(games: FinalBoxScoreAwaitedGame[]) {
     },
     now: () => NOW,
   }), viaJobHandler);
-  return { wait, raised, resolved, asked };
+  return { wait, raised, resolved, asked, mappingsAsked };
 }
 
 describe('FinalBoxScoreWait', () => {
   it('waits on nothing when every final Game of the slots has its final box score, and resolves the slots\' findings', async () => {
-    const { wait, resolved, asked } = harness([]);
+    const { wait, resolved, asked, mappingsAsked } = harness([]);
 
     await expect(wait.waitingOn(['slot-a', 'slot-b'])).resolves.toBeNull();
 
     expect(asked).toEqual([['slot-a', 'slot-b']]);
+    expect(mappingsAsked).toEqual([]);
     expect(resolved).toEqual([{ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds: ['slot-a', 'slot-b'] }]);
   });
 
   it('answers one box score read per event of its waiting Games and looks again in two minutes, telling no root admin while within the wait', async () => {
-    const { wait, raised, resolved } = harness([
+    const { wait, raised, resolved, mappingsAsked } = harness([
       awaited(GAME_1),
       awaited(GAME_2),
       awaited(GAME_3, { sportEventId: EVENT_2 }),
@@ -75,6 +100,8 @@ describe('FinalBoxScoreWait', () => {
       ],
     });
 
+    // One call, for the league the Games share.
+    expect(mappingsAsked).toEqual([{ sportLeagueIds: [LEAGUE], syncKind: ProviderSyncKind.BOX_SCORES }]);
     expect(raised).toEqual([]);
     expect(resolved).toEqual([]);
   });

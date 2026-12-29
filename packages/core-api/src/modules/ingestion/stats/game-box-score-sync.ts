@@ -12,7 +12,7 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueParticipantProviderMappingRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
 import { AdminOverrideLockScope, SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -27,7 +27,9 @@ export interface GameBoxScoreSyncOptions {
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findFeedReference' | 'findFeedScope'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
-  stats: GamePlayerStatRepository;
+  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findPlayerLine' | 'findGameStats' | 'emptyStatValue' | 'replaceGameStats'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findOfKindInLeague'>;
+  playerPickContests: GamePlayerStatWriterOptions['playerPickContests'];
   /** The event's lock, taken by the write before it reads the Games it decides on: score writers and an admin's corrections write those Game facts under it. */
   scopeLocks: Pick<ScopeLocks, 'lock'>;
   /** Whether the event's championship year takes no change any more (#4017), read under that lock. */
@@ -96,7 +98,7 @@ export class GameBoxScoreSync {
   private readonly writer: GamePlayerStatWriter;
 
   constructor(private readonly options: GameBoxScoreSyncOptions) {
-    this.writer = new GamePlayerStatWriter({ stats: options.stats, findings: options.findings, scores: options.scores, unitOfWork: options.unitOfWork, overrides: options.overrides });
+    this.writer = new GamePlayerStatWriter({ stats: options.stats, mappings: options.mappings, playerPickContests: options.playerPickContests, findings: options.findings, scores: options.scores, unitOfWork: options.unitOfWork, overrides: options.overrides });
   }
 
   /** Reads the box scores of these Games of the league's event from its provider; a Game its provider has no id for is not read. Writes nothing. */

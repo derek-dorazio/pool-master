@@ -1,5 +1,5 @@
 import { compareSlotDefinitions } from '@poolmaster/shared/domain';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOwners } from '../helpers';
 import {
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -7,7 +7,6 @@ import {
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventRoundRepository,
   PrismaSportEventSlotParticipantValuationRepository,
-  PrismaPlayerTierSetRepository,
   PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
@@ -35,7 +34,7 @@ function reader() {
     field: new PrismaSportEventParticipantRepository(prisma),
     tiers: new PrismaSportEventSlotTierRepository(prisma),
     valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
-    playerSets: new PrismaPlayerTierSetRepository(prisma),
+    playerSets: integrationOwners(prisma).events.playerTierSets,
     eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
     rounds: new PrismaSportEventRoundRepository(prisma),
     seats: integrationAdapters(prisma).eventBracketSeats,

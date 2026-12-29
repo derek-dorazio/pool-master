@@ -382,6 +382,16 @@ export interface SportLeagueRepository {
    * answers an id and nothing of the provider.
    */
   findEventsProviderLeagueIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
+  /**
+   * The provider mapping each of these sport leagues' sync of one kind reads (#3288), by sport
+   * league id; a league not synced for that kind is left out. One read however many leagues, and
+   * no ids read nothing.
+   * Called by: `FinalBoxScoreWait`, for the box score sync's mapping, whose Game ids it names and
+   * whose provider league's wait it asks the providers' owner for.
+   * Don't use for: the provider a sync will call, with its connection (`findFeedSource`), or a
+   * league's poll size (`LeaguePollSizes`).
+   */
+  findMappingsSyncing(sportLeagueIds: readonly string[], syncKind: ProviderSyncKind): Promise<ReadonlyMap<string, SyncingMapping>>;
   /*
    * How many sport leagues name each of these profiles, by profile id; a profile none names is
    * absent. One grouped read each, one per kind of profile, for the profile lists and for what a
@@ -2734,6 +2744,24 @@ export interface SportLeagueSeasonRepository {
    */
   findSlotNames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotName>>;
   /**
+   * When each of these Season slots locks, its kind and its sport league, by slot id, in one read;
+   * an unknown id is left out, and no ids read nothing.
+   * Called by: `SlotTiebreakerReader`, for the tiebreaker rule, which fixes a slot's game at its lock
+   * and asks for a poll only for a week of a league whose feed sends one.
+   * Don't use for: the lock alone (`findSlotLockTimes`), a slot's name (`findSlotNames`), or one
+   * Game's or slot's lock with its event's (`findSlotLocks`, `findGameSlotLocks`).
+   */
+  findSlotLockKinds(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonSlotLockKind>>;
+  /**
+   * When each of these Season slots locks, by slot id, null while it has no lock yet; an unknown id
+   * is left out. One read, no joins, and no ids read nothing.
+   * Returns: one time a slot.
+   * Called by: `SlotTiebreakerReader`, for the tiebreaker games a root admin chooses among.
+   * Don't use for: a slot's kind or league (`findSlotLockKinds`), or how its lock is worked out
+   * (`findSlotLocks`).
+   */
+  findSlotLockTimes(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, Date | null>>;
+  /**
    * Each of these Seasons' names, by Season id, in one read; an unknown id is left out, and no ids
    * read nothing.
    * Called by: `AdminOverridePlaces`, which names the Season a standing override is in.
@@ -3180,12 +3208,26 @@ export interface SeasonSlotWithEvent {
   sportEventId: string | null;
 }
 
+/** The provider mapping a sport league's sync of one kind reads (`SportLeagueRepository.findMappingsSyncing`). */
+export interface SyncingMapping {
+  sportLeagueProviderMappingId: string;
+  providerLeagueId: string;
+}
+
 /** What a Season slot is called (`SportLeagueSeasonRepository.findSlotNames`). */
 export interface SeasonSlotName {
   /** A test slot's label, or the league's proper name for it; null: screens use the word for its kind. */
   name: string | null;
   slotKind: SlotKind;
   weekNumber: number | null;
+}
+
+/** When a Season slot locks, its kind and its league (`SportLeagueSeasonRepository.findSlotLockKinds`). */
+export interface SeasonSlotLockKind {
+  /** The Season slot's lock (#3078); null while none is set. */
+  lockTime: Date | null;
+  slotKind: SlotKind;
+  sportLeagueId: string;
 }
 
 /** A labelled test slot to add to a Season (#2004). */

@@ -9,6 +9,7 @@ import { ScoringFamily, type ProviderCode } from '@poolmaster/shared/domain';
 import type { EventBracketSeatsReads } from './event-bracket-seats-reader';
 import type { SeasonSlotSeatsReads } from './season-slot-seats-reader';
 import { systemClock, type Clock } from '../../core/clock';
+import { SlotTiebreakerReader } from './slot-tiebreaker-reader';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -77,6 +78,7 @@ import type {
   PlatformScoringProfileRepository,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
+  PlayerPickContestReader,
   PlayerTierSetRepository,
   WeekPollReader,
   WeekPollWriter,
@@ -130,6 +132,7 @@ export interface EventPorts {
   readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
+  readonly playerPickContests: PlayerPickContestReader;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
   readonly participants: SportLeagueParticipantRepository;
   readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'exists' | 'findById' | 'findBySportLeague'>;
@@ -145,7 +148,7 @@ export interface EventPorts {
   readonly weekPolls: WeekPollReader;
   readonly weekPollWriter: WeekPollWriter;
   /** The providers' owner's answer of how many teams a provider league's poll ranks, for the provider switch gate. */
-  readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts'>;
+  readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts' | 'findBoxScoreWaits'>;
   readonly providerRemap: ProviderRemapRepository;
   readonly providerSyncFindings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   readonly slotStatuses: SlotStatusRepository;
@@ -172,7 +175,7 @@ interface ResultWriteOverrides {
 }
 
 export function createPlayerTierSetService(
-  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues'>,
+  ports: Pick<EventPorts, 'gamePlayerStats' | 'participants' | 'platformTierProfiles' | 'providerSettings' | 'playerRatings' | 'playerTierSets' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues'>,
   options: {
     /** The box score reads a build waiting on its rated slot's final box scores asks for (#2688). */
     jobs: FinalBoxScoreWaitDeps['jobs'];
@@ -185,7 +188,7 @@ export function createPlayerTierSetService(
 ): PlayerTierSetService {
   const stats = ports.gamePlayerStats;
   return new PlayerTierSetService({
-    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings }),
     stats,
     sportLeagues: ports.sportLeagues,
     platformTierProfiles: ports.platformTierProfiles,
@@ -258,6 +261,11 @@ export function createRaceResultService(
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
     logger,
   });
+}
+
+/** What a slot's tiebreaker game is decided on (#2048), joined over the owners of its facts. */
+export function createSlotTiebreakerReader(ports: Pick<EventPorts, 'leaguePollSizes' | 'slotTiebreakers' | 'sportLeagueSeasons' | 'weekPolls'>): SlotTiebreakerReader {
+  return new SlotTiebreakerReader({ slots: ports.slotTiebreakers, seasons: ports.sportLeagueSeasons, leaguePollSizes: ports.leaguePollSizes, weekPolls: ports.weekPolls });
 }
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
@@ -441,7 +449,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'scopeLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports' | 'playerPickContests'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -539,7 +547,7 @@ export function createSportEventServices(
   // The one step every result entry route takes for a settled slot (#3284): answered with the Re-settle it is followed by. The entry's lock refuses a closed year's first (`AdminOverrideEntries.lockFor`).
   const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles, events: ports.sportEvents, findings });
   // The feed's one box score writer, over the same repository: a root admin's stats (#3284) go through it.
-  const boxScoreWriter = new GamePlayerStatWriter({ stats: ports.gamePlayerStats, ...boxScoreScoring, overrides: ports.adminOverrides, findings });
+  const boxScoreWriter = new GamePlayerStatWriter({ stats: ports.gamePlayerStats, mappings: ports.participantProviderMappings, playerPickContests: ports.playerPickContests, ...boxScoreScoring, overrides: ports.adminOverrides, findings });
   const strokePlayResults = createStrokePlayResultService(ports, findings, derivations, logger);
   // Each family's owner of a called-off round: a family whose feed path has none declares null (#3700).
   const roundCallOffOwners: RoundCallOffOwners = {
@@ -612,6 +620,7 @@ export function createSportEventServices(
     boxScoreStatEntries: new BoxScoreStatEntry({
       sportEvents: events,
       stats: ports.gamePlayerStats,
+      participants: ports.participants,
       sportLeagues,
       writer: boxScoreWriter,
       overrides: ports.adminOverrides,

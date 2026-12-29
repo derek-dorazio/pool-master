@@ -1,8 +1,8 @@
-/** Prisma adapter for PlayerPickContestReader: the unfinished contests that pick players, on a sport league's Seasons. */
+/** Prisma adapter for PlayerPickContestReader: the unfinished contests that pick players, on a sport league's Seasons, and the slots a settled one covers. */
 
 import type { Prisma } from '@prisma/client';
 import type { PlayerPickContestReader, UnfinishedPlayerPickContestRows } from '@poolmaster/shared/db';
-import { PLAYER_PICK_CONTEST_TYPES, STRANDED_CLUTCH_CARDS_NAMED, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, PLAYER_PICK_CONTEST_TYPES, STRANDED_CLUTCH_CARDS_NAMED, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
 function unfinishedOn(sportLeagueIds: readonly string[]) {
@@ -35,5 +35,16 @@ export class PrismaPlayerPickContestReader implements PlayerPickContestReader {
       orderBy: { sportLeagueSeasonId: 'asc' },
     });
     return new Map(rows.map((row) => [row.sportLeagueSeasonId, row._count._all]));
+  }
+
+  async findSettledSlotIds(seasonSlotIds: readonly string[]): Promise<ReadonlySet<string>> {
+    if (seasonSlotIds.length === 0) return new Set();
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      // Through the Season slot, whose key gives the Season its foreign key's index leads on.
+      where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } }, contest: { contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, status: ContestStatus.COMPLETED } },
+      select: { sportLeagueSeasonCompetitionSlotId: true },
+      distinct: ['sportLeagueSeasonCompetitionSlotId'],
+    });
+    return new Set(rows.map((row) => row.sportLeagueSeasonCompetitionSlotId));
   }
 }

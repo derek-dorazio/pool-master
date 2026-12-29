@@ -3,7 +3,7 @@
  * and the Providers page's edits.
  */
 import { Prisma, PrismaProviderPlayoffSeeds, PrismaProviderWebhookEventSet } from '@prisma/client';
-import type { PlayoffSeedSource, ProviderLeaguePlayerData, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { PlayoffSeedSource, ProviderLeaguePlayerData, ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository, BoxScoreWaitSettings } from '@poolmaster/shared/db';
 import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueSettingsUpdate, ProviderRow, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
@@ -224,5 +224,16 @@ export class PrismaProviderSettingsRepository implements ProviderSettingsReposit
       select: { id: true, statCorrectionHours: true },
     });
     return new Map(leagues.map((league) => [league.id, league.statCorrectionHours] as const));
+  }
+
+  async findBoxScoreWaits(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, BoxScoreWaitSettings>> {
+    if (providerLeagueIds.length === 0) return new Map();
+    const leagues = await this.prisma.providerLeague.findMany({
+      where: { id: { in: [...new Set(providerLeagueIds)] } },
+      select: { id: true, finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true, syncStart: true } } },
+    });
+    return new Map(leagues.map(({ id, finalBoxScoreWaitMinutes, provider }) => [id, {
+      providerId: provider.id, providerCode: provider.code, waitMinutes: finalBoxScoreWaitMinutes, syncStart: provider.syncStart,
+    }] as const));
   }
 }
