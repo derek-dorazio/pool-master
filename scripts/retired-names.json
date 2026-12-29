@@ -782,11 +782,7 @@
     "ContestEntryPlaceDtoSchema": "epic #4085: #4166: no list row carries a live place; the contest's own leaderboard does",
     "isContestBest": "epic #4085: #4166: no list row carries a live place; the contest's own leaderboard does",
     "placesOfEntries": "epic #4085: #4166: ContestService.listMyLeagueEntries works out no leaderboard",
-    "survivorRunWithNoWeekSubmitted": "epic #4085: #4166: survivorRunOf over loadSurvivorRecordsByContests",
-    "getEventBracket": "epic #3964: #4177: getEventSchedule, and getGameResult for one game's score",
-    "SportEventBracketResponse": "epic #3964: #4177: SportEventScheduleResponse",
-    "SportEventBracketResponseSchema": "epic #3964: #4177: SportEventScheduleResponseSchema",
-    "tiersInPlay": "epic #3964: #4176: countTiersOfSet, the count of the set the contest picks from"
+    "survivorRunWithNoWeekSubmitted": "epic #4085: #4166: survivorRunOf over loadSurvivorRecordsByContests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1568,9 +1564,5 @@
   "ContestEntryPlaceDtoSchema": 0,
   "isContestBest": 0,
   "placesOfEntries": 0,
-  "survivorRunWithNoWeekSubmitted": 0,
-  "getEventBracket": 0,
-  "SportEventBracketResponse": 0,
-  "SportEventBracketResponseSchema": 0,
-  "tiersInPlay": 0
+  "survivorRunWithNoWeekSubmitted": 0
 }
