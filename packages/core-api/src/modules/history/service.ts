@@ -19,9 +19,9 @@ import type { CupService } from '../cups/service';
 import type { ClosedHistoryReader } from './closed-history-reader';
 import { byName, type ContestResultView, namedSquads, type FinishedContestView, type HeldRecordView, type HistorySummaryTileView, type HistorySummaryView, type HistoryYearView, type PerpetualTrophyView, type RecordHolderView, type RecordStandView, type RecordView, type RecurringSportLeagueView, type SquadAllTimeHistoryView, type SquadCupView, type SquadLatestContestsView, type SquadPlateView, type SquadTrophyView, type SquadYearHistoryView, type SquadYearView } from './history-views';
 import type { OpenHistoryReader } from './open-history-reader';
-import { buildPerpetualTrophies, plateWinnersOf } from './perpetual-trophies';
+import { buildPerpetualTrophies, plateWinnersOf, squadTrophyRunsOf } from './perpetual-trophies';
 import { lockedBy, squadYearInPlan, yearLinesLockedBy } from './plan-visibility';
-import { type RankedRecord, rankRecords, type RecordStand } from './records';
+import { type ChampionshipYearChampions, type RankedRecord, rankRecords, type RecordStand } from './records';
 
 type HistoryLogger = Pick<FastifyBaseLogger, 'debug' | 'warn'>;
 
@@ -56,6 +56,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How many of a team's newest past contests My team shows before All (#1763). */
 const LATEST_PAST_CONTESTS = 3;
+
+/** What the league's records are ranked from. */
+interface RecordBookFacts {
+  contests: readonly HistoryContest[];
+  championships: readonly ChampionshipYearChampions[];
+  /** Whether the league shows its Hall of Lame. */
+  hallOfLame: boolean;
+}
 
 /** Reads a league's history from the championship's stored finishes; it stores nothing. */
 export class HistoryService {
@@ -102,7 +110,7 @@ export class HistoryService {
    */
   async getRecords(leagueId: string): Promise<RecordView[]> {
     const squads = await this.deps.squads.findAllOfLeague(leagueId);
-    const ranked = await this.rankLeagueRecords(leagueId, squads);
+    const ranked = rankedRecordsOf(await this.readRecordBookFacts(leagueId, squads));
     const squadsById = byId(squads);
     const standView = (stand: RecordStand): RecordStandView => ({
       value: stand.value,
@@ -118,26 +126,20 @@ export class HistoryService {
   }
 
   /**
-   * The records one squad holds, outright or shared, in the record book's order: its All time page.
-   * Don't use for: the record book, which names every holder and the next best (`getRecords`).
+   * What the league's records are worked out from: every year's contests with every squad's finish,
+   * and the championships of the years over. A team's All time page works its trophies out from the
+   * same contests, so it reads them once.
+   * Don't use for: a page without the record book (`readTrophyRuns`, `readSquadTrophyRuns`).
    */
-  private async readSquadRecords(leagueId: string, leagueSquads: readonly Squad[], squadId: string): Promise<HeldRecordView[]> {
-    return (await this.rankLeagueRecords(leagueId, leagueSquads)).flatMap(({ type, best }): HeldRecordView[] => {
-      const holdings = best.holders
-        .filter((holder) => holder.squadId === squadId)
-        .map(({ year, contest }) => ({ year, contest }))
-        .sort(newestHoldingFirst);
-      return holdings.length === 0 ? [] : [{ type, value: best.value, holdings }];
-    });
-  }
-
-  /** The league's records ranked, with the Hall of Lame's unless the league hides them. */
-  private async rankLeagueRecords(leagueId: string, leagueSquads: readonly Squad[]): Promise<RankedRecord[]> {
+  private async readRecordBookFacts(leagueId: string, leagueSquads: readonly Squad[]): Promise<RecordBookFacts> {
     const league = await this.deps.leagues.findById(leagueId);
     const { closedYears, years: championships } = await this.deps.championship.listClosedYears(leagueId, leagueSquads);
-    const contests = await this.readHistoryContests(leagueId, closedYears);
-    // The route has checked membership, so the league is there; were it gone, the Hall of Lame stays hidden.
-    return rankRecords(contests, championships.map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })), buildPerpetualTrophies(contests), { hallOfLame: league?.hallOfLameVisible ?? false });
+    return {
+      contests: await this.readHistoryContests(leagueId, closedYears),
+      championships: championships.map((row) => ({ year: row.year, championSquadIds: row.leaders.map((squad) => squad.id) })),
+      // The route has checked membership, so the league is there; were it gone, the Hall of Lame stays hidden.
+      hallOfLame: league?.hallOfLameVisible ?? false,
+    };
   }
 
   /**
@@ -224,10 +226,12 @@ export class HistoryService {
       records: lockedBy(features, PlanFeature.RECORD_BOOK),
       years: yearLinesLockedBy(features),
     };
-    const [byYear, held] = await Promise.all([
-      locks.shelf === null || locks.years === null ? this.readSquadYears(leagueId, squad, leagueSquads, locks.shelf === null) : null,
-      locks.records === null ? this.readSquadRecords(leagueId, leagueSquads, squadId) : [],
+    const recordBookRead = locks.records === null ? this.readRecordBookFacts(leagueId, leagueSquads) : Promise.resolve(null);
+    const [byYear, recordBook] = await Promise.all([
+      locks.shelf === null || locks.years === null ? this.readSquadYears(leagueId, squad, leagueSquads, { withShelf: locks.shelf === null, recordBookRead }) : null,
+      recordBookRead,
     ]);
+    const held = recordBook === null ? [] : squadRecordsOf(recordBook, squadId);
     const { shelf, years } = byYear ?? { shelf: null, years: [] };
     this.deps.logger?.debug({ action: 'history.squadAllTime', data: { leagueId, squadId, yearCount: years.length, recordCount: held.length } }, 'Read a squad\'s history over every year');
     return {
@@ -242,17 +246,18 @@ export class HistoryService {
   /**
    * A squad's rows of every year the league has a championship or a cup season in, newest first,
    * and with `withShelf` its medals, plates and recurring contests. Every read is split on one
-   * list of closed years, so a year closing meanwhile is in one part.
+   * list of closed years, so a year closing meanwhile is in one part; the plates and recurring
+   * contests come from the page's record book where it has one, which is split on its own.
    */
-  private async readSquadYears(leagueId: string, squad: Squad, leagueSquads: readonly Squad[], withShelf: boolean) {
+  private async readSquadYears(leagueId: string, squad: Squad, leagueSquads: readonly Squad[], { withShelf, recordBookRead }: { withShelf: boolean; recordBookRead: Promise<RecordBookFacts | null> }) {
     const closed = await this.deps.championship.listClosedSquadYears(leagueId, squad);
     const closedYears = closed.years.map((row) => row.year);
     const openYears = await this.deps.championship.loadOpenYears(leagueId, closedYears, leagueSquads);
     const [cups, shelf] = await Promise.all([
       this.deps.cups.listSquadCups(openYears, squad),
-      withShelf ? this.readShelf(leagueId, squad, leagueSquads, closedYears, openYears) : null,
+      withShelf ? this.readShelf(squad, leagueSquads, closedYears, openYears, recordBookRead) : null,
     ]);
-    const championships = await this.deps.championship.getSquadYears(closed, openYears, squad, new Set(cups.map((row) => row.cup.championshipYear)));
+    const championships = this.deps.championship.getSquadYears(closed, openYears, squad, new Set(cups.map((row) => row.cup.championshipYear)));
     const years = championships.map((championship): SquadYearView => ({
       squad,
       ...championship,
@@ -262,10 +267,12 @@ export class HistoryService {
   }
 
   /** What a squad's trophy shelf holds beside its yearly trophies: medals, perpetual plates and recurring contests. */
-  private async readShelf(leagueId: string, squad: Squad, leagueSquads: readonly Squad[], closedYears: readonly number[], openYears: OpenYears) {
+  private async readShelf(squad: Squad, leagueSquads: readonly Squad[], closedYears: readonly number[], openYears: OpenYears, recordBookRead: Promise<RecordBookFacts | null>) {
+    const recordBook = await recordBookRead;
     const [trophyRuns, closedPlaces] = await Promise.all([
-      this.readSquadTrophyRuns(leagueId, squad.id, closedYears),
-      this.deps.closed.readSquadPlaces(leagueId, squad.id, closedYears),
+      // The record book's contests hold every squad's place, so a page that read them reads no runs.
+      recordBook === null ? this.readSquadTrophyRuns(squad.leagueId, squad.id, closedYears) : squadTrophyRunsOf(recordBook.contests, squad.id),
+      this.deps.closed.readSquadPlaces(squad.leagueId, squad.id, closedYears),
     ]);
     const openPlaces = openYears.finishes.filter((finish) => finish.squadId === squad.id).map((finish) => finish.place);
     return {
@@ -292,7 +299,8 @@ export class HistoryService {
   /**
    * Who won each run of the league's perpetual trophies in every year and the squad's place in it,
    * closed and open split on one list of closed years: its plates and recurring contests.
-   * Don't use for: the trophies page (`readTrophyRuns`).
+   * Don't use for: the trophies page (`readTrophyRuns`), or a page that has read the record book's
+   * contests (`squadTrophyRunsOf`).
    */
   private async readSquadTrophyRuns(leagueId: string, squadId: string, closedYears: readonly number[]): Promise<SquadTrophyRun[]> {
     const [closed, open] = await Promise.all([
@@ -571,4 +579,23 @@ function squadPlatesOf(trophies: readonly PerpetualTrophyView[], squadId: string
       .filter((plate) => plate.winners.some((winner) => winner.id === squadId))
       .map((plate) => ({ trophy, plate })))
     .sort((left, right) => right.plate.year - left.plate.year);
+}
+
+/** The league's records ranked, with the Hall of Lame's unless the league hides them. */
+function rankedRecordsOf({ contests, championships, hallOfLame }: RecordBookFacts): RankedRecord[] {
+  return rankRecords(contests, championships, buildPerpetualTrophies(contests), { hallOfLame });
+}
+
+/**
+ * The records one squad holds, outright or shared, in the record book's order: its All time page.
+ * Don't use for: the record book, which names every holder and the next best (`getRecords`).
+ */
+function squadRecordsOf(facts: RecordBookFacts, squadId: string): HeldRecordView[] {
+  return rankedRecordsOf(facts).flatMap(({ type, best }): HeldRecordView[] => {
+    const holdings = best.holders
+      .filter((holder) => holder.squadId === squadId)
+      .map(({ year, contest }) => ({ year, contest }))
+      .sort(newestHoldingFirst);
+    return holdings.length === 0 ? [] : [{ type, value: best.value, holdings }];
+  });
 }

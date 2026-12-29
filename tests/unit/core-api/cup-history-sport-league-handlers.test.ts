@@ -262,7 +262,7 @@ describe('sport league handlers', () => {
   } satisfies SportLeagueSeasonSlot;
   const service = {
     listSportLeagues: jest.fn((..._args: unknown[]) => Promise.resolve([sportLeague])),
-    getSportLeague: jest.fn((id: string) => Promise.resolve(id === 'sl1' ? sportLeague : null)),
+    getSportLeagueSettings: jest.fn((id: string) => Promise.resolve(id === 'sl1' ? sportLeague : null)),
     updateSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve({ sportLeague, lockProfileChange: { events: 3, adminLocksMovedEarlier: 1 } })),
     deleteSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
@@ -388,9 +388,9 @@ describe('sport league handlers', () => {
     expect(service.listSportLeagues.mock.calls.length).toBe(readsAfterFirst);
   });
 
-  it('answers a sport league, and one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
-    const found = await callHandler(handlers.getSportLeague, stubRequest({ params }));
-    const missing = await callHandler(handlers.getSportLeague, stubRequest({ params: { sportLeagueId: 'nope' } }));
+  it('answers a sport league\'s settings, and one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
+    const found = await callHandler(handlers.getSportLeagueSettings, stubRequest({ params }));
+    const missing = await callHandler(handlers.getSportLeagueSettings, stubRequest({ params: { sportLeagueId: 'nope' } }));
 
     expect(found.body).toMatchObject({ sportLeague: { id: 'sl1' } });
     expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'SPORT_LEAGUE_NOT_FOUND' } } });

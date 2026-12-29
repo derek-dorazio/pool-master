@@ -1,6 +1,6 @@
-import { getSportLeague, listPlatformRatingProfiles, listProviderSyncFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/contract/sdk';
+import { getSportLeagueSettings, listPlatformRatingProfiles, listProviderSyncFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/contract/sdk';
 import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
-import { PlatformRatingProfileListResponseSchema, ProviderSyncFindingListResponseSchema, ProviderSyncFindingResponseSchema, SportLeagueResponseSchema } from '@poolmaster/shared/dto';
+import { PlatformRatingProfileListResponseSchema, ProviderSyncFindingListResponseSchema, ProviderSyncFindingResponseSchema, SportLeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { deleteTestSportLeagues } from '../support/test-slots';
@@ -49,11 +49,11 @@ describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re
     sportLeagueIds.push(sportLeagueId);
 
     await updateSportLeague({ client: c, path: { sportLeagueId }, body: { platformRatingProfileId: standard.id } });
-    const readBack = await getSportLeague({ client: c, path: { sportLeagueId } });
+    const readBack = await getSportLeagueSettings({ client: c, path: { sportLeagueId } });
     const cleared = await updateSportLeague({ client: c, path: { sportLeagueId }, body: { platformRatingProfileId: null } });
 
-    expect(expectMatchesSchema(SportLeagueResponseSchema, readBack.data).sportLeague.platformRatingProfileId).toBe(standard.id);
-    expect(expectMatchesSchema(SportLeagueResponseSchema, cleared.data).sportLeague.platformRatingProfileId).toBeNull();
+    expect(expectMatchesSchema(SportLeagueSettingsResponseSchema, readBack.data).sportLeague.platformRatingProfileId).toBe(standard.id);
+    expect(expectMatchesSchema(SportLeagueSettingsResponseSchema, cleared.data).sportLeague.platformRatingProfileId).toBeNull();
   });
 
   it('Re-run on a missing rating history finding queues one rating of its league and answers the finding naming its team, the Findings list names it too, and Re-run is refused with 409 on a finding of another kind', async () => {

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
-import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueListResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -198,7 +198,7 @@ describe('createProviderLeague (#3282)', () => {
 });
 
 describe('a provider league another task added (#3366)', () => {
-  it('getSportLeague names the sync provider league of a sport league mapped to a provider league written after this app read its provider rows', async () => {
+  it('listSportLeagues names the sync provider league of a sport league mapped to a provider league written after this app read its provider rows', async () => {
     const member = await createTestUser();
     const code = newCode();
     // Written to the database directly, as another task's createProviderLeague would: this app's provider rows never took it.
@@ -211,12 +211,12 @@ describe('a provider league another task added (#3366)', () => {
     providerLeagueIds.push(added.id);
     const { sportLeagueId } = await mappedLeague(added);
 
-    const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}`, headers: member.headers });
+    const res = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues?sport=${Sport.GOLF}`, headers: member.headers });
 
     expect(res.statusCode).toBe(200);
     // The Provider row id stays on the server (#3380).
     expect(res.body).not.toContain('providerRowId');
-    expect(SportLeagueResponseSchema.parse(res.json()).sportLeague.syncProviders.find((row) => row.syncKind === ProviderSyncKind.EVENTS)?.mapping).toMatchObject({
+    expect(SportLeagueListResponseSchema.parse(res.json()).sportLeagues.find((league) => league.id === sportLeagueId)?.syncProviders.find((row) => row.syncKind === ProviderSyncKind.EVENTS)?.mapping).toMatchObject({
       providerLeagueId: added.id, providerLeagueCode: code, providerLeagueName: `Documents ${code}`, providerCode: ProviderCode.POOLMASTER,
     });
   });

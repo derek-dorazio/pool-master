@@ -463,8 +463,8 @@ export function buildCup(overrides: Partial<Cup> = {}): Cup {
   return {
     id: nextId(),
     leagueId: 'league-1',
-    championshipYear: 2026,
     sportLeagueId: 'sport-league-1',
+    sportLeagueSeasonId: 'season-1',
     cupDefinitionId: 'cup-definition-1',
     status: CupStatus.OPEN,
     crownedAt: null,
@@ -477,6 +477,7 @@ export function buildCup(overrides: Partial<Cup> = {}): Cup {
 export function buildCupContest(overrides: Partial<OpenCupContest> = {}): OpenCupContest {
   return {
     id: nextId(),
+    sportLeagueSeasonId: 'season-1',
     name: 'Masters Pool',
     status: ContestStatus.COMPLETED,
     contestType: ContestType.TIERED,

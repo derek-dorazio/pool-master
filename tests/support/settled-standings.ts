@@ -8,7 +8,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { RosterPickPool, type ContestEntrySlotStandingWrite, type ContestEntryStandingWrite, type SettledRosterPicks } from '@poolmaster/shared/db';
 import { RosterPickResult, type ContestSquadFinish } from '@poolmaster/shared/domain';
-import { adaptersOver, seedUnit } from './adapters-over';
+import { adaptersOver, ownersOver, seedUnit } from './adapters-over';
 
 /** An entry's settled place; the rest of its frozen standing defaults to a settled board's. */
 export type SettledPlace = Pick<ContestEntryStandingWrite, 'contestEntryId' | 'position'> & Partial<Omit<ContestEntryStandingWrite, 'contestId' | 'contestEntryId' | 'position' | 'survivor' | 'bracket'>>;
@@ -55,7 +55,7 @@ export async function writeSettledSlotStandings(prisma: PrismaClient, contestId:
   await seedUnit(prisma, async () => adaptersOver(prisma).contestEntrySlotStandings.upsertMany(contestId, [contestSeasonSlotId], writes, []));
 }
 
-/** Writes the squads' finishes of a settled contest, as settlement writes them (`ChampionshipRepository.replaceContestFinishes`). */
+/** Writes the squads' finishes of a settled contest, as settlement writes them (`ContestFinishRepository.replaceContestFinishes`). */
 export async function writeSquadFinishes(prisma: PrismaClient, contestId: string, finishes: readonly ContestSquadFinish[]): Promise<void> {
-  await seedUnit(prisma, async () => adaptersOver(prisma).championships.replaceContestFinishes(contestId, finishes));
+  await seedUnit(prisma, async () => ownersOver(prisma).championship.contestFinishes.replaceContestFinishes(contestId, finishes));
 }

@@ -26,7 +26,6 @@ const {
   getGamePicksMock,
   getLeagueMock,
   getSelectionStateMock,
-  getSportLeagueMock,
   getContestEntryMock,
   mockLogger,
   saveGamePicksMock,
@@ -41,7 +40,6 @@ const {
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
     getSelectionStateMock: vi.fn(),
-    getSportLeagueMock: vi.fn(),
     getContestEntryMock: vi.fn(),
     mockLogger: logger,
     saveGamePicksMock: vi.fn(),
@@ -56,7 +54,6 @@ bindApiMocks({
   getGamePicks: getGamePicksMock,
   getLeague: getLeagueMock,
   getSelectionState: getSelectionStateMock,
-  getSportLeague: getSportLeagueMock,
   getContestEntry: getContestEntryMock,
   saveGamePicks: saveGamePicksMock,
   submitGamePicks: submitGamePicksMock,
@@ -112,7 +109,6 @@ function primeMocks({ contest = bracketContestFixture(), gamePicks = gamePicksFi
   getContestEntryMock.mockImplementation(({ path }: { path: { entryId: string } }) => Promise.resolve({ data: bracketEntryFixture(path.entryId) }));
   getLeagueMock.mockResolvedValue({ data: bracketLeagueContextFixture() });
   getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', sport: 'BASKETBALL', sportLeagueId: 'sport-league-1', startDate: '2099-03-19T16:00:00.000Z' } } });
-  getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'sport-league-1', name: 'NCAA Men' } } });
 }
 
 const team = (roundNumber: number, matchNumber: number, sportEventParticipantId: string) =>
@@ -122,7 +118,7 @@ describe('Bracket contest entry page', () => {
   afterEach(() => {
     for (const mock of [
       getContestMock, getEventMock, getGamePicksMock, getLeagueMock, getSelectionStateMock,
-      getSportLeagueMock, getContestEntryMock, saveGamePicksMock, submitGamePicksMock, updateContestEntryMock,
+      getContestEntryMock, saveGamePicksMock, submitGamePicksMock, updateContestEntryMock,
     ]) {
       mock.mockReset();
     }
@@ -376,7 +372,7 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
   afterEach(() => {
     for (const mock of [
       getContestMock, getEventMock, getGamePicksMock, getLeagueMock, getSelectionStateMock,
-      getSportLeagueMock, getContestEntryMock, saveGamePicksMock, submitGamePicksMock, updateContestEntryMock,
+      getContestEntryMock, saveGamePicksMock, submitGamePicksMock, updateContestEntryMock,
     ]) {
       mock.mockReset();
     }

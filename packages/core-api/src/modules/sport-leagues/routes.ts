@@ -95,12 +95,12 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
   });
 
   fastify.get('/', {
-    // Platform reference data, identical for every viewer; one sport league needs a session.
+    // Platform reference data, identical for every viewer; one sport league's settings are the root admin's.
     access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
     schema: {
       tags: TAGS,
       summary: 'List sport leagues',
-      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: it is platform reference data, read by the root admin screens that pick a sport league. Don\'t use for: the contest types pages\' sports and leagues (getHowToPlayCatalog, getContestTypesCatalog), one sport league\'s settings (getSportLeague), or the root admin\'s Sports page (listSportLeagueOverviews).',
+      description: 'Every sport league, or one sport\'s, each with its participant and event counts. The one list that takes a sport: a sport league is where the sport is chosen. Anyone may read it, signed in or not: it is platform reference data, read by the root admin screens that pick a sport league. Don\'t use for: the contest types pages\' sports and leagues (getHowToPlayCatalog, getContestTypesCatalog), one sport league\'s settings (getSportLeagueSettings), or the root admin\'s Sports page (listSportLeagueOverviews).',
       operationId: 'listSportLeagues',
       querystring: schemaRef('SportLeagueListQuery'),
       response: { 200: schemaRef('SportLeagueListResponse'), ...errors(404) },
@@ -116,24 +116,24 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'The root admin\'s Sports page (#1847): every sport league, on or off, never paged, by sport (most popular first) then name. '
         + 'Each row carries its provider, sync health from the latest run of each of its syncs, '
         + 'its issues (failed syncs, draft events held by the automatic release), its season, its next event and its event count. '
-        + 'No contest counts. Read from a fixed number of grouped queries, however many leagues. Root admin only. Don\'t use for: the public list of sport leagues (listSportLeagues), or one sport league\'s settings (getSportLeague).',
+        + 'No contest counts. Read from a fixed number of grouped queries, however many leagues. Root admin only. Don\'t use for: the public list of sport leagues (listSportLeagues), or one sport league\'s settings (getSportLeagueSettings).',
       operationId: 'listSportLeagueOverviews',
       response: { 200: schemaRef('SportLeagueOverviewListResponse'), ...errors(401, 403) },
     },
     handler: handler.listSportLeagueOverviews,
   });
 
-  fastify.get('/:sportLeagueId', {
-    access: { roles: [AccessRole.SIGNED_IN] },
+  fastify.get('/:sportLeagueId/settings', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: TAGS,
-      summary: 'Get a sport league',
-      description: 'One sport league by id, on or off: its settings, for the root admin dialogs that open on one league (its settings, the price auto-assign and the upcoming start). Also carries its participant and event counts and contest types, which no screen reads from here and which leave this read (#4022). Any signed-in user may read it. 404 SPORT_LEAGUE_NOT_FOUND. Don\'t use for: several sport leagues. Use listSportLeagues.',
-      operationId: 'getSportLeague',
+      summary: 'Get a sport league\'s settings',
+      description: 'One sport league\'s settings, on or off, as a root admin reads and edits them in its settings dialog: whether it is on, its automatic release window and its tier, pricing, scoring and rating profiles; its lock and player tier profiles are on listSportLeagues. No counts, no sport and no contest types. 404 SPORT_LEAGUE_NOT_FOUND. Root admin only. Don\'t use for: several sport leagues (listSportLeagues), the provider its syncs read (listSportLeagueSyncs), or one fact a page\'s own read can carry, as listUpcomingStarts carries each slot\'s league time zone.',
+      operationId: 'getSportLeagueSettings',
       params: SPORT_LEAGUE_PARAMS,
-      response: { 200: schemaRef('SportLeagueResponse'), ...errors(404) },
+      response: { 200: schemaRef('SportLeagueSettingsResponse'), ...errors(401, 403, 404) },
     },
-    handler: handler.getSportLeague,
+    handler: handler.getSportLeagueSettings,
   });
 
   fastify.post('/:sportLeagueId/test-slots', {

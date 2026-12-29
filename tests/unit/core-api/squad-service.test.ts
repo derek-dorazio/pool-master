@@ -25,7 +25,7 @@ import { commissionerActor, ownerActor } from '../../support/squad-actors';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { SquadStatus } from '@poolmaster/shared/domain';
-import { NO_CLOSED_YEARS } from '../../support/open-championship-years';
+import { NO_SAVED_HISTORY } from '../../support/open-championship-years';
 
 /**
  * #202 step 3.4 — members come off `UserRepository` now, not a raw `prisma.user` select of
@@ -149,7 +149,7 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -168,7 +168,7 @@ describe('SquadService', () => {
   });
 
   it('rejects creating a second active squad in the same league', async () => {
-    const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
       squads: createSquadRepo(),
       squadMemberships: createSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue({
@@ -225,7 +225,7 @@ describe('SquadService', () => {
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
 
-    const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -274,7 +274,7 @@ describe('SquadService', () => {
     });
 
     function buildService(squadRepo: SquadRepository, squadMembershipRepo = createSquadMembershipRepo()) {
-      return new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+      return new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: createLeagueMembershipRepo({
@@ -447,7 +447,7 @@ describe('SquadService', () => {
     });
     userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-    const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -542,7 +542,7 @@ describe('SquadService', () => {
         squadRepo,
         squadMembershipRepo,
         leagueMembershipRepo,
-        service: new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+        service: new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
           squads: squadRepo,
           squadMemberships: squadMembershipRepo,
           leagueMemberships: leagueMembershipRepo,
@@ -638,7 +638,7 @@ describe('SquadService', () => {
       }),
     });
 
-    const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,
@@ -682,7 +682,7 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -726,7 +726,7 @@ describe('SquadService', () => {
       });
       userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
 
-      const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -752,7 +752,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -780,7 +780,7 @@ describe('SquadService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue({ ...baseMembership, role: 'COMMISSIONER' }),
       });
 
-      const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+      const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
         leagueMemberships: leagueMembershipRepo,
@@ -897,7 +897,7 @@ describe('SquadService', () => {
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
     });
-    const service = new SquadService({ closedYears: NO_CLOSED_YEARS, now: () => new Date(),
+    const service = new SquadService({ ...NO_SAVED_HISTORY, now: () => new Date(),
       squads: squadRepo,
       squadMemberships: squadMembershipRepo,
       leagueMemberships: leagueMembershipRepo,

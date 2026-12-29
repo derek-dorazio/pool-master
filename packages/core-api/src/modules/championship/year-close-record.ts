@@ -8,7 +8,7 @@
  * Don't use for: reading a closed year. Its pages read the rows this record became.
  */
 
-import type { ClosedYearContestFinishRecord, ClosedYearContestRecord, LeagueChampionshipYearRecord, LeagueChampionshipYearStandingRecord, YearCloseContest, YearCloseSquad } from '@poolmaster/shared/db';
+import type { ClosedYearContestFinishRecord, ClosedYearContestRecord, LeagueChampionshipYearRecord, LeagueChampionshipYearStandingRecord, YearCloseContest } from '@poolmaster/shared/db';
 import {
   ClosedYearFinishOutcome,
   contestResultCountOf,
@@ -17,27 +17,34 @@ import {
   pointsOf,
   rankChampionshipYear,
   soleItem,
+  type Squad,
   trophyKeyOf,
   type ChampionshipYearProfiles,
 } from '@poolmaster/shared/domain';
+
+/** What the year's ranking reads of a squad: an inactive one with nothing counted has no row, and level ones go by name. */
+type RankedSquad = Pick<Squad, 'id' | 'name' | 'status'>;
 
 /** What the record is built from: the year as it stands at the close, under the league's profiles. */
 export interface YearCloseInput {
   /** The profiles the league has at the close, which the close freezes. */
   profiles: ChampionshipYearProfiles;
+  /** What the league calls its championship. */
+  cupName: string;
   /** The league's contests one of its cups counts (`ChampionshipScoring.cupContestIds`). */
   cupContestIds: ReadonlySet<string>;
-  /** The league's squads (`LeagueChampionshipYearRepository.readCloseSquads`). */
-  squads: readonly YearCloseSquad[];
-  /** The year's final contests (`LeagueChampionshipYearRepository.readCloseContests`). */
+  /** The league's squads, inactive ones too. */
+  squads: readonly RankedSquad[];
+  /** The year's final contests (`TrophyContests.readCloseContests`). */
   contests: readonly YearCloseContest[];
 }
 
 /** The whole record of a closing year. */
-export function yearCloseRecordOf({ profiles, cupContestIds, squads, contests }: YearCloseInput): LeagueChampionshipYearRecord {
+export function yearCloseRecordOf({ profiles, cupName, cupContestIds, squads, contests }: YearCloseInput): LeagueChampionshipYearRecord {
   return {
     platformPointsProfileId: profiles.points.id,
     platformChampionshipProfileId: profiles.championship.id,
+    cupName,
     standings: standingsOf(profiles, cupContestIds, squads, contests),
     contests: contests.map((contest) => contestRecordOf(profiles, cupContestIds, contest)),
   };
@@ -47,7 +54,7 @@ export function yearCloseRecordOf({ profiles, cupContestIds, squads, contests }:
 function standingsOf(
   profiles: ChampionshipYearProfiles,
   cupContestIds: ReadonlySet<string>,
-  squads: readonly YearCloseSquad[],
+  squads: readonly RankedSquad[],
   contests: readonly YearCloseContest[],
 ): LeagueChampionshipYearStandingRecord[] {
   const counted = countedChampionshipFinishes(

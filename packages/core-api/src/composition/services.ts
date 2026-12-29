@@ -44,9 +44,13 @@ import { SelectionService, type SelectionServiceDeps } from '../modules/selectio
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../modules/selections/entry-pick-change-service';
 import { ClosedChampionshipReader, type ClosedChampionshipReaderDeps } from '../modules/championship/closed-championship-reader';
 import { OpenChampionshipReader, type OpenChampionshipReaderDeps } from '../modules/championship/open-championship-reader';
+import { FrozenPlaces } from '../modules/championship/frozen-places';
+import { SettleSeasons } from '../modules/championship/settle-seasons';
+import { TrophyContests } from '../modules/championship/trophy-contests';
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
 import { CrownedCupHistory, type CrownedCupHistoryDeps } from '../modules/cups/crowned-cup-history';
 import { OpenCupReader, type OpenCupReaderDeps } from '../modules/cups/open-cup-reader';
+import { CupContests } from '../modules/cups/cup-contests';
 import { CupService, type CupServiceDeps } from '../modules/cups/service';
 import { ClosedHistoryReader, type ClosedHistoryReaderDeps } from '../modules/history/closed-history-reader';
 import { OpenHistoryReader, type OpenHistoryReaderDeps } from '../modules/history/open-history-reader';
@@ -152,12 +156,11 @@ export function buildEntryPickChangeService(adapters: Adapters, deps: Omit<Entry
   });
 }
 
+/** What the open years are worked out from (`OpenChampionshipReader`), by the ports' own names. */
+type OpenYearPorts = Omit<OpenChampionshipReaderDeps, 'finishes'> & { contestFinishes: OpenChampionshipReaderDeps['finishes'] };
+
 /** What reading and writing a league's championship takes, whichever year it is (#863). */
-type ChampionshipPorts = ClosedChampionshipReaderDeps & Pick<ChampionshipServiceDeps, 'leagues' | 'squads'> & {
-  championships: ChampionshipServiceDeps['finishes'] & OpenChampionshipReaderDeps['finishes'];
-  pointsProfiles: ChampionshipServiceDeps['pointsProfiles'] & OpenChampionshipReaderDeps['pointsProfiles'];
-  championshipProfiles: ChampionshipServiceDeps['championshipProfiles'] & OpenChampionshipReaderDeps['championshipProfiles'];
-};
+type ChampionshipPorts = ClosedChampionshipReaderDeps & OpenYearPorts & Omit<ChampionshipServiceDeps, 'closed' | 'open' | 'finishes' | 'logger'> & { contestFinishes: ChampionshipServiceDeps['finishes'] };
 
 /** A league's championship, read by one reader for its closed years and another for its open ones (#4016). */
 export function buildChampionshipService(ports: ChampionshipPorts, deps: Pick<ChampionshipServiceDeps, 'logger'>): ChampionshipService {
@@ -165,7 +168,9 @@ export function buildChampionshipService(ports: ChampionshipPorts, deps: Pick<Ch
     ...deps,
     closed: new ClosedChampionshipReader({ closedYears: ports.closedYears }),
     open: buildOpenChampionshipReader(ports),
-    finishes: ports.championships,
+    finishes: ports.contestFinishes,
+    finalContests: ports.finalContests,
+    cupContests: ports.cupContests,
     leagues: ports.leagues,
     squads: ports.squads,
     pointsProfiles: ports.pointsProfiles,
@@ -173,13 +178,23 @@ export function buildChampionshipService(ports: ChampionshipPorts, deps: Pick<Ch
   });
 }
 
-function buildOpenChampionshipReader(ports: Omit<OpenChampionshipReaderDeps, 'finishes'> & { championships: OpenChampionshipReaderDeps['finishes'] }): OpenChampionshipReader {
-  return new OpenChampionshipReader({ finishes: ports.championships, pointsProfiles: ports.pointsProfiles, championshipProfiles: ports.championshipProfiles });
+function buildOpenChampionshipReader(ports: OpenYearPorts): OpenChampionshipReader {
+  return new OpenChampionshipReader({
+    finishes: ports.contestFinishes,
+    finalContests: ports.finalContests,
+    contestYears: ports.contestYears,
+    cupContests: ports.cupContests,
+    pointsProfiles: ports.pointsProfiles,
+    championshipProfiles: ports.championshipProfiles,
+  });
 }
 
 /** What reading and making a league's cups takes, open or crowned (#841). */
-type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Omit<OpenCupReaderDeps, 'cups' | 'liveContests' | 'now'> & Pick<CupServiceDeps, 'squads'> & {
-  cups: CupServiceDeps['cups'] & OpenCupReaderDeps['cups'];
+type CupPorts = Pick<CrownedCupHistoryDeps, 'crownedCups'> & Pick<OpenCupReaderDeps, 'cups' | 'leagues' | 'pointsProfiles'> & Pick<CupServiceDeps, 'cups' | 'squads'> & {
+  cupContests: OpenCupReaderDeps['contests'] & CupServiceDeps['contests'];
+  contestFinishes: OpenCupReaderDeps['finishes'];
+  championshipSeasons: OpenCupReaderDeps['seasons'];
+  championshipEvents: OpenCupReaderDeps['events'];
 };
 
 /** A league's cups, read by one reader once crowned and another while open (#4016). */
@@ -187,15 +202,29 @@ export function buildCupService(ports: CupPorts, deps: Pick<OpenCupReaderDeps, '
   return new CupService({
     logger: deps.logger,
     crowned: new CrownedCupHistory({ crownedCups: ports.crownedCups, now: deps.now }),
-    open: new OpenCupReader({ cups: ports.cups, leagues: ports.leagues, pointsProfiles: ports.pointsProfiles, liveContests: deps.liveContests, sportLeagues: ports.sportLeagues, now: deps.now }),
+    open: new OpenCupReader({
+      cups: ports.cups,
+      contests: ports.cupContests,
+      finishes: ports.contestFinishes,
+      seasons: ports.championshipSeasons,
+      events: ports.championshipEvents,
+      leagues: ports.leagues,
+      pointsProfiles: ports.pointsProfiles,
+      liveContests: deps.liveContests,
+      now: deps.now,
+    }),
     cups: ports.cups,
+    contests: ports.cupContests,
     squads: ports.squads,
   });
 }
 
 /** What reading a league's history takes, whichever year it is (#837). */
-type HistoryPorts = ClosedHistoryReaderDeps & Pick<HistoryServiceDeps, 'leagues' | 'squads'> & Omit<OpenChampionshipReaderDeps, 'finishes'> & {
-  championships: OpenHistoryReaderDeps['finishes'] & OpenChampionshipReaderDeps['finishes'];
+type HistoryPorts = ClosedHistoryReaderDeps & OpenYearPorts & Pick<HistoryServiceDeps, 'leagues' | 'squads'> & {
+  contestFinishes: OpenHistoryReaderDeps['finishes'];
+  finalContests: OpenHistoryReaderDeps['contests'];
+  championshipSeasons: OpenHistoryReaderDeps['seasons'];
+  trophyContests: OpenHistoryReaderDeps['trophies'];
 };
 
 /** A league's history, read by one reader for its closed years and another for its open ones (#4016). */
@@ -203,7 +232,14 @@ export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServi
   return new HistoryService({
     ...deps,
     closed: new ClosedHistoryReader({ closedYears: ports.closedYears }),
-    open: new OpenHistoryReader({ finishes: ports.championships, leagues: ports.leagues, championship: buildOpenChampionshipReader(ports) }),
+    open: new OpenHistoryReader({
+      contests: ports.finalContests,
+      finishes: ports.contestFinishes,
+      seasons: ports.championshipSeasons,
+      trophies: ports.trophyContests,
+      leagues: ports.leagues,
+      championship: buildOpenChampionshipReader(ports),
+    }),
     squads: ports.squads,
     leagues: ports.leagues,
   });
@@ -228,7 +264,7 @@ export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatus
   });
 }
 
-export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'years' | 'slots' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
+export function buildAdminSlotStatusService(adapters: ModulePorts, deps: Omit<AdminSlotStatusServiceDeps, 'years' | 'slots' | 'sportEvents' | 'contests' | 'scopeLocks'>): AdminSlotStatusService {
   return new AdminSlotStatusService({
     ...deps,
     years: adapters.championshipYears,
@@ -312,7 +348,7 @@ export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents:
   return new ParticipantFactEntries({ participants: adapters.participants, mappings: adapters.participantProviderMappings, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks, years: adapters.championshipYears }), domainEvents, now });
 }
 
-export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'sportEvents' | 'schedule' | 'locks'>): LockTimeService {
+export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeServiceDeps, 'years' | 'seasons' | 'sportEvents' | 'schedule' | 'locks'>): LockTimeService {
   return new LockTimeService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
 }
 
@@ -339,7 +375,7 @@ export function buildAdminOverrideOffers(adapters: ModulePorts, now: Clock): Adm
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
     facts: storedFactReads(createAdminOverrideFactReads({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
-    years: adapters.championshipYears,
+    years: adapters.frozenPlaces,
     startGames: adapters.upcomingStarts,
     slots: adapters.sportLeagueSeasons,
     now,
@@ -361,7 +397,7 @@ export function buildUnplacedGamesRead(adapters: Adapters, deps: Pick<UnplacedGa
   });
 }
 
-export function buildSeasonSlotWindowService(adapters: Adapters, deps: Omit<SeasonSlotWindowServiceDeps, 'years' | 'seasons'>): SeasonSlotWindowService {
+export function buildSeasonSlotWindowService(adapters: ModulePorts, deps: Omit<SeasonSlotWindowServiceDeps, 'years' | 'seasons'>): SeasonSlotWindowService {
   return new SeasonSlotWindowService({ ...deps, years: adapters.championshipYears, seasons: adapters.sportLeagueSeasons });
 }
 
@@ -412,6 +448,16 @@ function buildEventPageReader(adapters: Adapters, owners: Owners): EventPageRead
   return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: adapters.sportLeagues, templates: adapters.contestConfigTemplates });
 }
 
+/** Which contests a league's cups count (#3998): joined from the contests', the sport catalog's, the events' and the cups' owners. */
+function buildCupContests(owners: Owners): CupContests {
+  return new CupContests({ contests: owners.contests.cupContestRows, seasons: owners.sportCatalog.championshipSeasons, events: owners.events.championshipEvents, cups: owners.cups.cups });
+}
+
+/** A league's final contests with their perpetual trophies (#3998): joined from the contests', the sport catalog's, the events' and the championship's owners. */
+function buildTrophyContests(owners: Owners): TrophyContests {
+  return new TrophyContests({ contests: owners.contests.finalContests, seasons: owners.sportCatalog.championshipSeasons, events: owners.events.championshipEvents, finishes: owners.championship.contestFinishes });
+}
+
 /**
  * What a module factory that reads its ports by name is handed (`createContestService(ports, ...)`):
  * the ports with no owner builder yet, and beside them the named readers and writers of the data
@@ -424,6 +470,8 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     ...owners.events,
     ...owners.championship,
     ...owners.cups,
+    ...owners.contests,
+    ...owners.sportCatalog,
     ...owners.profiles,
     ...owners.email,
     ...owners.platform,
@@ -434,6 +482,10 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     adminOverridePlaces: buildAdminOverridePlaces(adapters, owners),
     leaguePollSizes: buildLeaguePollSizes(adapters, owners),
     eventPageReader: buildEventPageReader(adapters, owners),
+    cupContests: buildCupContests(owners),
+    trophyContests: buildTrophyContests(owners),
+    settleSeasons: new SettleSeasons({ seasons: owners.sportCatalog.championshipSeasons, providers: owners.ingestion.providerSettings }),
+    frozenPlaces: new FrozenPlaces({ seasons: owners.sportCatalog.championshipSeasons, events: owners.events.championshipEvents }),
   };
 }
 

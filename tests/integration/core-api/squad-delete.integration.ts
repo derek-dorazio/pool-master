@@ -238,7 +238,7 @@ describe('Permanently deleting an inactive team', () => {
 describe('SquadService.deleteInactiveSquad', () => {
   function squadService() {
     const prisma = getAppPrisma();
-    return new SquadService({ closedYears: integrationAdapters().leagueChampionshipYears, now: () => new Date(),
+    return new SquadService({ closedYears: integrationAdapters().leagueChampionshipYears, cups: integrationAdapters().cups, now: () => new Date(),
       squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
       squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
       leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
@@ -402,7 +402,7 @@ describe('Deleting a team lands whole or not at all', () => {
     const prisma = getPrisma();
     const seeded = await seedLeagueWithContestHistory();
     await inactivateOwnerTeam(seeded);
-    const squads = asWriteRouteCalls(new SquadService({ closedYears: integrationAdapters().leagueChampionshipYears, now: () => new Date(),
+    const squads = asWriteRouteCalls(new SquadService({ closedYears: integrationAdapters().leagueChampionshipYears, cups: integrationAdapters().cups, now: () => new Date(),
       squads: integrationAdapters().squads,
       squadMemberships: integrationAdapters().squadMemberships,
       leagueMemberships: integrationAdapters().leagueMemberships,

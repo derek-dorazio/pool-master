@@ -18,8 +18,8 @@ export interface WeekPollReader {
    * by its row in the slot's event's field: a ranked team not in that field plays no game of the
    * week and is left out. A slot with no poll yet has no entry. One read of the poll rows and one
    * of the field rows they name, however many events.
-   * Called by: a ranked pick'em's pick sheet, standings and settlement, which set the week's slate
-   * from it (`rankedSlate`).
+   * Called by: a ranked pick'em's pick sheet, standings and settlement, and whether its weeks still
+   * take picks (`slotsTakingPicks`), all of which set the week's slate from it (`rankedSlate`).
    * Don't use for: a poll by our participants, as a root admin's fill or the feed comparison holds
    * it (`findWeekPolls`); or whether a week has a poll at all (`findPolledSeasonSlotIds`).
    */

@@ -9,7 +9,7 @@
  * which answers for open years only.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ChampionshipProfileRepository, ChampionshipRepository, LeagueRepository, PointsProfileRepository, SquadRepository } from '@poolmaster/shared/db';
+import type { ChampionshipProfileRepository, ContestFinishRepository, FinalContestReader, LeagueRepository, PointsProfileRepository, SquadRepository } from '@poolmaster/shared/db';
 import {
   type ChampionshipProfile,
   type Contest,
@@ -22,9 +22,10 @@ import {
   type Squad,
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
-import { ChampionshipLeagueNotFoundError, type ChampionshipYearSummaryView, type ChampionshipYearView, squadChampionshipYearOf, type SquadChampionshipYearView } from './championship-views';
+import type { CupContests } from '../cups/cup-contests';
+import { ChampionshipLeagueNotFoundError, type ChampionshipYearSummaryView, type ChampionshipYearView, type SquadChampionshipYearPlaceView, type SquadChampionshipYearView, squadPlaceInYear } from './championship-views';
 import type { ClosedChampionshipReader, ClosedSquadYears, ClosedYearSummaries } from './closed-championship-reader';
-import { openYearLeaders, type OpenChampionshipReader, type OpenYears, playedYearsOf } from './open-championship-reader';
+import { type OpenChampionshipReader, openYearLeaders, type OpenYears, openYearsStandings, playedYearsOf } from './open-championship-reader';
 
 type ChampionshipLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
 
@@ -33,8 +34,11 @@ export interface ChampionshipServiceDeps {
   closed: ClosedChampionshipReader;
   /** The years still running, from their settled finishes. */
   open: OpenChampionshipReader;
-  /** Settlement's write of a contest's finishes, and what the settings page counts of a year. */
-  finishes: Pick<ChampionshipRepository, 'replaceContestFinishes' | 'findFinalContestsOfYear' | 'findCupContestIds'>;
+  /** Settlement's write of a contest's finishes. */
+  finishes: Pick<ContestFinishRepository, 'replaceContestFinishes'>;
+  /** A year's final contests, and which of them count in cups: what the settings page counts. */
+  finalContests: Pick<FinalContestReader, 'findOfYear'>;
+  cupContests: Pick<CupContests, 'findIdsCountedInCups'>;
   /** The league's profiles and championship name come from its row, read once per request (#1176). */
   leagues: Pick<LeagueRepository, 'findById'>;
   squads: Pick<SquadRepository, 'findAllOfLeague'>;
@@ -145,15 +149,16 @@ export class ChampionshipService {
 
   /**
    * One squad's row of every year with a counted contest, and of each of `cupYears`, newest first:
-   * a squad's whole history, from its closed years and the open ones already read.
+   * a squad's whole history, from its closed years and the open ones already read. It reads nothing.
+   * Don't use for: one year's page (`getClosedSquadYear`, `getOpenYear`), which says what is still to go.
    */
-  async getSquadYears(closed: ClosedSquadYears, openYears: OpenYears, squad: Squad, cupYears: ReadonlySet<number>): Promise<SquadChampionshipYearView[]> {
+  getSquadYears(closed: ClosedSquadYears, openYears: OpenYears, squad: Squad, cupYears: ReadonlySet<number>): SquadChampionshipYearPlaceView[] {
     const closedYears = new Set(closed.years.map((row) => row.year));
-    const open = await this.deps.open.readYears(openYears, [...new Set([...playedYearsOf(openYears), ...cupYears])].filter((year) => !closedYears.has(year)));
+    const open = openYearsStandings(openYears, [...new Set([...playedYearsOf(openYears), ...cupYears])].filter((year) => !closedYears.has(year)));
     this.deps.logger?.debug({ action: 'championship.squadYears', data: { leagueId: openYears.leagueId, squadId: squad.id, closedYearCount: closed.years.length, openYearCount: open.length } }, 'Read a squad\'s championship years');
     return [
       ...closed.years.filter((row) => closed.playedYears.has(row.year) || cupYears.has(row.year)),
-      ...open.map((year) => squadChampionshipYearOf(year, squad.id)),
+      ...open.map((year) => squadPlaceInYear(year, squad.id)),
     ].sort(newestYearFirst);
   }
 
@@ -176,8 +181,8 @@ export class ChampionshipService {
     const [pointsProfiles, championshipProfiles, finalContests, cupContestIds] = await Promise.all([
       this.deps.pointsProfiles.findForLeague(leagueId),
       this.deps.championshipProfiles.findAll(),
-      this.deps.finishes.findFinalContestsOfYear(leagueId, year),
-      this.deps.finishes.findCupContestIds(leagueId, [year]),
+      this.deps.finalContests.findOfYear(leagueId, year),
+      this.deps.cupContests.findIdsCountedInCups(leagueId, [year]),
     ]);
     // A squares contest writes no finishes, so it never counts (#2022).
     const countable = finalContests.filter((contest) => contest.contestType !== ContestType.SQUARES);

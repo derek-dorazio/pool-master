@@ -27,8 +27,6 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { rowLocksOver } from '../../support/lock-code';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
-import { PrismaCupRepository } from '../../../packages/core-api/src/adapters/prisma-cup-repository';
-import { PrismaChampionshipYearRepository } from '../../../packages/core-api/src/adapters/prisma-championship-year-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../../support/override-held-deletes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -40,7 +38,7 @@ import {
   withoutJsonBodyHeaders,
   teardownIntegrationTests,
   eachCallAsWriteRoute,
-  integrationOwners, sportIdOf,
+  integrationAdapters, integrationOwners, sportIdOf,
 } from '../helpers';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
@@ -386,9 +384,9 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     await expect(new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findAsOfSeasonSlotId(fromDocuments.sportLeagueId)).resolves.toBeNull();
     const { championshipYear } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: fromDocuments.sportLeagueSeasonId }, select: { championshipYear: true } });
     const realSlots = await prisma.sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueSeasonId: fromDocuments.sportLeagueSeasonId, isTestData: false } });
-    const cupSeasons = await new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findSeasons([{ sportLeagueId: fromDocuments.sportLeagueId, championshipYear }]);
+    const cupSeasons = await integrationOwners().sportCatalog.championshipSeasons.findCupSeasons([fromDocuments.sportLeagueSeasonId]);
     expect(cupSeasons.map((season) => season.slots.length)).toEqual([realSlots]);
-    const settling = (await new PrismaChampionshipYearRepository(getAppPrisma()).readSettleSeasons([championshipYear])).get(championshipYear) ?? [];
+    const settling = (await integrationAdapters().settleSeasons.readSettleSeasons([championshipYear])).get(championshipYear) ?? [];
     expect(settling.find((season) => season.sportLeagueId === fromDocuments.sportLeagueId)?.slotCount).toBe(realSlots);
 
     const fromVendor = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
