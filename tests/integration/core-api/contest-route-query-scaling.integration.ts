@@ -1009,6 +1009,26 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(datedEventReads(page.statements)).toHaveLength(1);
   });
 
+  it("GET a league's current contests: the same statements for an open contest covering 1 slot as for one covering 18, each row's close and start the ones GET that contest answers (#3980)", async () => {
+    const read = async (events: number) => {
+      const { league, viewer } = await seedMyEntries({ contests: 1, events });
+      const list = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, viewer));
+      const row = expectDefined(okBody(list.result, ContestListResponseSchema).contests.at(0));
+      const whole = okBody(await get(`/api/v1/contests/${row.id}`, viewer), ContestResponseSchema).contest;
+      return { row, whole, statements: list.statements.map(({ sql }) => sql) };
+    };
+
+    const [one, eighteen] = [await read(1), await read(18)];
+
+    expect(eighteen.whole.coveredSlots).toHaveLength(18);
+    expect(eighteen.statements).toHaveLength(one.statements.length);
+    for (const { row, whole } of [one, eighteen]) {
+      expect(row.locksAt).not.toBeNull();
+      expect({ locksAt: row.locksAt, startsAt: row.startsAt, entriesOpen: row.entriesOpen, eventName: row.eventName })
+        .toEqual({ locksAt: whole.locksAt, startsAt: whole.startsAt, entriesOpen: whole.entriesOpen, eventName: whole.eventName });
+    }
+  });
+
   it("GET a league's plan usage: the same statements for 2 open contests in 2 sports leagues as for 20 in 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contests/plan-usage',

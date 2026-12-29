@@ -129,7 +129,7 @@ describe('ManageContestsPage', () => {
     }
   });
 
-  it('shows each contest with its format, readable status, sport and the date its status turns on, no count of entries, and no per-row Manage button', async () => {
+  it('shows each contest with its format, readable status, event and the date its status turns on, no count of entries, and no per-row Manage button', async () => {
     primeCommonMocks();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({
       contests: [
@@ -143,9 +143,8 @@ describe('ManageContestsPage', () => {
     const notOpen = within(await screen.findByTestId('manage-contests-row-contest-1'));
     expect(notOpen.getByText('Tiered')).toBeInTheDocument();
     expect(notOpen.getByText('Set up')).toBeInTheDocument();
-    expect(await notOpen.findAllByText('Golf')).toHaveLength(2);
+    expect(await notOpen.findAllByText('The Masters')).toHaveLength(2);
     expect(notOpen.getAllByText(/^Starts/)).toHaveLength(2);
-    expect(notOpen.queryByText('The Masters')).not.toBeInTheDocument();
     expect(notOpen.getByRole('link', { name: /Masters One-and-Done/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
     expect(notOpen.queryByRole('link', { name: 'Finish setup' })).not.toBeInTheDocument();
 
@@ -161,7 +160,7 @@ describe('ManageContestsPage', () => {
     expect(screen.queryByText(/TIERED|STROKE_PLAY/)).not.toBeInTheDocument();
   });
 
-  it('puts each contest\'s sport and date under its name on a phone and leaves the On column for wider screens, so neither is cut mid-word', async () => {
+  it('puts each contest\'s event and date under its name on a phone and leaves the Event column for wider screens, so neither is cut mid-word', async () => {
     primeCommonMocks();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })] }));
 
@@ -169,8 +168,8 @@ describe('ManageContestsPage', () => {
 
     const underName = await screen.findByTestId('manage-contests-row-contest-1-event-phone');
     expect(underName).toHaveClass('sm:hidden');
-    expect(within(underName).getByText('Golf')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'On' })).toHaveClass('max-sm:hidden');
+    expect(within(underName).getByText('The Masters')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Event' })).toHaveClass('max-sm:hidden');
   });
 
   it('lists the contests in the order the API sends them, without re-sorting the rows', async () => {
@@ -205,7 +204,7 @@ describe('ManageContestsPage', () => {
 
     renderManageContestsPage();
 
-    expect(await within(await screen.findByTestId('manage-contests-row-draft-heritage')).findAllByText('Golf')).toHaveLength(2);
+    expect(await within(await screen.findByTestId('manage-contests-row-draft-heritage')).findAllByText('RBC Heritage')).toHaveLength(2);
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
     const finished = within(await screen.findByTestId('manage-contests-row-final-players'));
     expect(finished.getAllByText('PGA Tour')).toHaveLength(2);
@@ -214,7 +213,7 @@ describe('ManageContestsPage', () => {
     expect(getEventMock).not.toHaveBeenCalled();
   });
 
-  it('shows a contest\'s sport alone when its row gives no start, and still lists the contest', async () => {
+  it('says a contest with no event yet has none, with no date, and still lists the contest', async () => {
     primeCommonMocks();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({
       contests: [buildContest({ id: 'contest-bare', name: 'Bare Pool', sportEvents: [] })],
@@ -223,7 +222,7 @@ describe('ManageContestsPage', () => {
     renderManageContestsPage();
 
     const row = within(await screen.findByTestId('manage-contests-row-contest-bare'));
-    expect(row.getAllByText('Golf')).toHaveLength(2);
+    expect(row.getAllByText('No event')).toHaveLength(2);
     expect(row.queryByText(/^Starts/)).not.toBeInTheDocument();
     expect(row.getByText('Bare Pool')).toBeInTheDocument();
   });
@@ -341,22 +340,28 @@ describe('ManageContestsPage', () => {
     expect(screen.getByTestId('manage-contests-search')).toHaveValue('Players');
   });
 
-  it('finds a contest by its sport as well as its own name', async () => {
+  it('finds a contest by the name of what it is played on as well as its own name, a Season\'s name for a contest across several events', async () => {
     primeCommonMocks();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({
       contests: [
         buildContest({ id: 'contest-1', name: 'Spring Major', ...onEvent(masters) }),
-        buildContest({ id: 'contest-2', name: 'Week 1 Pick\'em', sport: 'FOOTBALL', ...onEvent(heritage) }),
+        buildContest({ id: 'contest-2', name: 'Week 1 Pick\'em', ...onEvent(heritage) }),
+        buildContest({ id: 'contest-3', name: 'Season Survivor', eventName: { name: '2099-00', weekName: null } }),
       ],
     }));
 
     renderManageContestsPage();
 
-    expect(await within(await screen.findByTestId('manage-contests-row-contest-1')).findAllByText('Golf')).toHaveLength(2);
-    fireEvent.change(screen.getByTestId('manage-contests-search'), { target: { value: 'golf' } });
+    expect(await within(await screen.findByTestId('manage-contests-row-contest-1')).findAllByText('The Masters')).toHaveLength(2);
+    fireEvent.change(screen.getByTestId('manage-contests-search'), { target: { value: 'masters' } });
 
     expect(screen.getByTestId('manage-contests-row-contest-1')).toBeInTheDocument();
     expect(screen.queryByTestId('manage-contests-row-contest-2')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('manage-contests-search'), { target: { value: '2099-00' } });
+
+    expect(screen.getByTestId('manage-contests-row-contest-3')).toBeInTheDocument();
+    expect(screen.queryByTestId('manage-contests-row-contest-1')).not.toBeInTheDocument();
   });
 
   it('shows every contest, with no pages', async () => {
@@ -379,14 +384,14 @@ describe('ManageContestsPage', () => {
     }));
 
     renderManageContestsPage();
-    await userEvent.click(within(await screen.findByTestId('manage-contests-row-contest-1')).getAllByText('Golf')[0]);
+    await userEvent.click(within(await screen.findByTestId('manage-contests-row-contest-1')).getAllByText('The Masters')[0]);
 
     expect(await screen.findByTestId('manage-contest-destination')).toBeInTheDocument();
   });
 
   it('opens a contest in setup to the league from its "⋯" once the commissioner confirms, showing its readiness checks first, and says so', async () => {
     primeCommonMocks();
-    // The row names no event, so the dialog reads the contest whole for it.
+    // The row carries no event id, so the dialog reads the contest whole for it.
     getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) }) }));
     getEventMock.mockResolvedValue(apiSuccess({ event: masters }));
     getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));

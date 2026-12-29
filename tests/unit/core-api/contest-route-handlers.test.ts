@@ -52,12 +52,16 @@ const read = <Board>(board: Board) => ({ etag, board });
 const CONTEST_START = new Date('2026-04-09T11:40:00.000Z');
 const CONTEST_LOCK = new Date('2026-04-09T11:35:00.000Z');
 
+/** What contest-1 is played on, as the service names it. */
+const MASTERS_NAME = { name: 'The Masters', weekName: null } as const;
+
 /** Contest-1 as the service answers it whole: one covered slot open for picks, entries open, and this viewer free to enter. */
 function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
   return {
     contest,
     eventsById: new Map([['event-1', masters]]),
     tierSetSeasonSlots: new Map([['event-1', 'season-slot-1']]),
+    eventName: MASTERS_NAME,
     currentSlotId: 'slot-1',
     times: { locksAt: CONTEST_LOCK, startsAt: CONTEST_START },
     pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
@@ -77,7 +81,7 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
 
 function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
-    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, entriesOpen: true }])),
+    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true }])),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
@@ -118,12 +122,12 @@ describe('contest read handlers', () => {
     const later = buildContest({ id: 'contest-2', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const fake = contestService({
       listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([
-        { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, entriesOpen: true },
-        { contest: later, locksAt: null, startsAt: null, entriesOpen: false },
+        { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true },
+        { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false },
       ])),
     });
 
-    const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
+    const reply = await callHandler(handlersOver(fake).listCurrentContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
     expect(fake.listCurrentContests).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false });
     const { contests } = ContestListResponseSchema.parse(reply.body);
@@ -133,7 +137,7 @@ describe('contest read handlers', () => {
     ]);
     // A contest list row carries no covered slots, events, counts or viewer answers (#3980).
     expect(Object.keys(expectDefined(contests.at(0))).sort()).toEqual([
-      'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
     expect(fake.getContestDetail).not.toHaveBeenCalled();
   });

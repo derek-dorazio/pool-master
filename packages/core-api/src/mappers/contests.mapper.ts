@@ -246,7 +246,7 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
  * starts and whether it takes entries now.
  * Don't use for: one contest whole. Use `toContestDetail`, which calls this.
  */
-function toContestSummary({ contest, locksAt, startsAt, entriesOpen }: Pick<CurrentContest, 'contest' | 'locksAt' | 'startsAt' | 'entriesOpen'>): ContestSummaryDto {
+function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }: CurrentContest): ContestSummaryDto {
   return {
     id: contest.id,
     name: contest.name,
@@ -261,6 +261,7 @@ function toContestSummary({ contest, locksAt, startsAt, entriesOpen }: Pick<Curr
     sportUrlSegment: contest.sportUrlSegment,
     locksAt: locksAt?.toISOString() ?? null,
     startsAt: startsAt?.toISOString() ?? null,
+    eventName,
     entriesOpen,
   };
 }
@@ -274,14 +275,15 @@ function toContestSummary({ contest, locksAt, startsAt, entriesOpen }: Pick<Curr
 function toContestDetail(detail: ContestDetail): ContestDetailDto {
   const { contest } = detail;
   return {
-    ...toContestSummary({ contest, ...detail.times, entriesOpen: detail.entriesOpen }),
+    ...toContestSummary({ contest, ...detail.times, eventName: detail.eventName, entriesOpen: detail.entriesOpen }),
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
       const event = detail.eventsById.get(sportEventId);
       return event ? [toContestSportEventDto(event, detail.tierSetSeasonSlots)] : [];
     }),
-    coveredSlots: contest.coveredSlots.flatMap((slot) => {
+    coveredSlots: contest.coveredSlots.map((slot) => {
       const pickWindow = detail.pickWindows.get(slot.contestSeasonSlotId);
-      return pickWindow === undefined ? [] : [toContestCoveredSlotDto(contest, slot, pickWindow)];
+      if (pickWindow === undefined) throw new Error(`Contest ${contest.id} has no pick window for its covered slot ${slot.contestSeasonSlotId}.`);
+      return toContestCoveredSlotDto(contest, slot, pickWindow);
     }),
     currentSlotId: detail.currentSlotId,
     entryCount: detail.totals.submittedEntryCount,

@@ -29,7 +29,7 @@ const PGA = { ...MASTERS, id: 'event-2', name: 'PGA Championship', startDate: ne
 
 /** A current contest as the service lists it: no close or start, and taking no entries, unless told. */
 function listed(contest: ContestWithSport, overrides: Partial<Omit<CurrentContest, 'contest'>> = {}): CurrentContest {
-  return { contest, locksAt: null, startsAt: null, entriesOpen: false, ...overrides };
+  return { contest, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, ...overrides };
 }
 
 /** One contest whole as the service answers it: every covered slot open, nobody entered, the viewer free to enter, unless told. */
@@ -40,6 +40,7 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     tierSetSeasonSlots: new Map(),
     currentSlotId: null,
     times: { locksAt: null, startsAt: null },
+    eventName: null,
     pickWindows: new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, { closesAt: null, isOpen: true, isRevealed: false, hasClosed: false }])),
     isPickingOver: false,
     totals: { submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 },
@@ -68,7 +69,7 @@ describe('toContestListResponse', () => {
     ]);
     // A contest list row carries no covered slots, events, entry counts, cap or viewer answer.
     expect(Object.keys(expectDefined(response.contests.at(0))).sort()).toEqual([
-      'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
   });
 

@@ -15,6 +15,7 @@ import {
 import { LeagueStatus, PlanCap,
   ContestEntryStatus,
   ContestStatus,
+  SeasonSlotStatus,
   type Contest,
   LeagueMembershipStatus,
   LeagueRole,
@@ -841,7 +842,6 @@ describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entr
 describe('ContestService.listCurrentContests — the league\'s contest rows (#3980)', () => {
   it('lists Open contests soonest closing first, then Live, then Set up for a commissioner, each with its close and start and whether it takes entries, counting no entries', async () => {
     const { world, league, commissioner, owner, contest, service } = setup();
-    const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
     const [soonEvent, liveEvent, setUpEvent] = [world.addSportEvent({ startDate: inDays(1) }), world.addSportEvent({ startDate: inDays(5) }), world.addSportEvent({ startDate: inDays(9) })];
     const soon = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([soonEvent.id]) });
     const live = world.addContest(league.id, { status: ContestStatus.ACTIVE, ...world.coverageOfEvents([liveEvent.id]) });
@@ -856,7 +856,54 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     expect(forCommissioner.every((row) => row.locksAt !== null)).toBe(true);
     expect(forMember.map((row) => row.contest.id)).toEqual([soon.id, contest.id, live.id]);
     // The row holds the contest, its two times and the one answer: no count, cap or viewer fact.
-    expect(Object.keys(expectDefined(forCommissioner.at(0))).sort()).toEqual(['contest', 'entriesOpen', 'locksAt', 'startsAt']);
+    expect(Object.keys(expectDefined(forCommissioner.at(0))).sort()).toEqual(['contest', 'entriesOpen', 'eventName', 'locksAt', 'startsAt']);
+  });
+
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  type World = ReturnType<typeof setup>['world'];
+
+  it.each<[string, ContestStatus, (world: World) => string[]]>([
+    ['whose first slot was cancelled', ContestStatus.OPEN, (world) => {
+      const event = world.addSportEvent({ startDate: inDays(2) });
+      world.addSeasonSlot(event.id, { startsAt: inDays(1), status: SeasonSlotStatus.CANCELLED });
+      world.addSeasonSlot(event.id, { startsAt: inDays(3), status: SeasonSlotStatus.SCHEDULED });
+      return [event.id];
+    }],
+    ['covering several slots of one event', ContestStatus.OPEN, (world) => {
+      const event = world.addSportEvent({ startDate: inDays(2) });
+      [4, 3, 6].forEach((days) => world.addSeasonSlot(event.id, { startsAt: inDays(days), status: SeasonSlotStatus.SCHEDULED }));
+      return [event.id];
+    }],
+    ['open across several events', ContestStatus.OPEN, (world) => [5, 3, 8].map((days) => world.addSportEvent({ startDate: inDays(days) }).id)],
+    ['live across several events', ContestStatus.ACTIVE, (world) => [-2, 3, 8].map((days) => world.addSportEvent({ startDate: inDays(days) }).id)],
+    ['covering eighteen slots', ContestStatus.OPEN, (world) => Array.from({ length: 18 }, (_, week) => world.addSportEvent({ startDate: inDays(week + 2) }).id)],
+  ])('gives a contest %s the same lock and first start on its list row as on its own read (#3980)', async (_name, status, eventsOf) => {
+    const { world, league, commissioner, service } = setup();
+    const viewer = { userId: commissioner.id, isRootAdmin: false };
+    const contest = world.addContest(league.id, { status, ...world.coverageOfEvents(eventsOf(world)) });
+
+    const row = expectDefined((await service.listCurrentContests(league.id, viewer)).find((listed) => listed.contest.id === contest.id), 'row');
+    const whole = expectDefined(await service.getContestDetail(contest.id, viewer), 'contest');
+
+    expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(whole.times);
+    expect(row.locksAt).not.toBeNull();
+    expect(row.entriesOpen).toBe(whole.entriesOpen);
+    expect(row.eventName).toEqual(whole.eventName);
+  });
+
+  it('names a contest on one event by that event, a contest across several by its Season, and a contest on no event by nothing (#3980)', async () => {
+    const { world, league, commissioner, service } = setup();
+    const [first, second] = [world.addSportEvent({ startDate: inDays(1), name: 'The Open' }), world.addSportEvent({ startDate: inDays(8) })];
+    const one = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([first.id]) });
+    const several = world.addContest(league.id, { status: ContestStatus.OPEN, seasonName: '2026-27', ...world.coverageOfEvents([first.id, second.id]) });
+    const none = world.addContest(league.id, { status: ContestStatus.DRAFT, ...world.coverageOfEvents([]) });
+
+    const rows = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+
+    const nameOf = (contestId: string) => expectDefined(rows.find((row) => row.contest.id === contestId), 'row').eventName;
+    expect(nameOf(one.id)).toEqual({ name: 'The Open', weekName: null });
+    expect(nameOf(several.id)).toEqual({ name: '2026-27', weekName: null });
+    expect(nameOf(none.id)).toBeNull();
   });
 });
 

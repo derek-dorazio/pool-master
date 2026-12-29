@@ -57,7 +57,7 @@ function readContestViewer(request: FastifyRequest): ContestViewer {
 /** The contest route handlers; each calls `ContestService` and holds no rule of its own. */
 export function createContestHandlers(contestService: ContestService) {
   return {
-    listContests,
+    listCurrentContests,
     listMyEntries,
     getContest,
     getContestStatus,
@@ -73,7 +73,7 @@ export function createContestHandlers(contestService: ContestService) {
     deleteContest,
   };
 
-  async function listContests(
+  async function listCurrentContests(
     request: FastifyRequest<{ Params: { id: string } }>,
     _reply: FastifyReply,
   ): Promise<ContestListResponse> {

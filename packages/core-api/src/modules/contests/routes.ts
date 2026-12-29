@@ -64,7 +64,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    handler: handlers.listContests,
+    handler: handlers.listCurrentContests,
   });
 
   routes.get('/my-entries', {
@@ -120,7 +120,7 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
       tags: ['Contests'],
       summary: 'Show what a league uses of its plan\'s caps',
       description:
-        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Loads: each open contest\'s name, its covered slots and events for whether it still takes entries, and its entries as a count; no entry, pick, game or round. Don\'t use for listing contests (`listContests`) or one contest\'s cap and expansions (`getContestExpansion`). Commissioners of the league only (root admins bypass).',
+        'What the league uses of its plan\'s caps now (#972), for the commissioner Plan page: the different sports leagues of each championship year not yet closed, drafts included, and every contest still taking entries with its entries, drafts included, as the entry cap counts them; the fullest open contest and the most it uses of each cap; and, for each other plan, what moving there would stop and hide and whether this viewer may pick it (#3134): a root admin any plan, a commissioner one offered now. The page shows these answers and works none of them out. Loads: each open contest\'s name, its covered slots and events for whether it still takes entries, and its entries as a count; no entry, pick, game or round. Don\'t use for listing contests (`listCurrentContests`) or one contest\'s cap and expansions (`getContestExpansion`). Commissioners of the league only (root admins bypass).',
       operationId: 'getLeaguePlanUsage',
       response: {
         200: schemaRef('LeaguePlanUsageResponse'),

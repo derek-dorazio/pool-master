@@ -12,6 +12,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   EventSeasonSlot,
   GameLock,
+  GameTimes,
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestEntryPickRepository,
@@ -100,8 +101,9 @@ import {
   squadHasEntryRoom,
   soleItem,
   PickWindowScope,
+  eventNameOf,
 } from '@poolmaster/shared/domain';
-import { type ApiErrorCode } from '@poolmaster/contract';
+import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type ContestEntryPlaceDto, type ContestEntryRefusal, type MyContestEntrySummaryDto, type ContestEntrySummaryDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import {
   toContestEntryDetail,
@@ -261,7 +263,7 @@ export interface ContestServiceDeps {
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
-  /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), and how far a slot's games have got (#4064). */
+  /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), and which slots have their matchups known (#4103). */
   eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotsWithMatchupsKnown' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
@@ -459,6 +461,7 @@ export class ContestService {
       tierSetSeasonSlots,
       currentSlotId: this.findCurrentSlotIds([contest]).get(contest.id) ?? null,
       times: times.get(contest.id) ?? { locksAt: null, startsAt: null },
+      eventName: contestEventName(contest, eventsById),
       pickWindows: picking.pickWindows,
       isPickingOver: picking.isPickingOver,
       totals,
@@ -491,13 +494,16 @@ export class ContestService {
    * whether it takes entries now, judged by `areContestEntriesOpen` as the one-contest read judges it.
    * Returns: the contest's own row with its sport, its two times and that one answer. No entry is
    * counted and no cap, progress, pick window or viewer fact is read.
-   * Loads: the listed contests' events' own rows, a squares contest's rules and its Game's times:
-   * three reads however many contests, and none of them is added by `entriesOpen`.
+   * Loads: the first event's own row of every listed contest and every event's of an OPEN one (which
+   * `areContestEntriesOpen` judges), a squares contest's rules and its Game's times: three reads
+   * however many contests, and none of them is added by `entriesOpen`.
    * Don't use for: one contest whole (`getContestDetail`), or the viewer's entries (`listMyLeagueEntries`).
    */
   async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContest[]> {
     const contests = await this.listByLeague(leagueId, viewer);
-    const eventIds = [...new Set(contests.flatMap((contest) => contest.sportEventIds))];
+    // Its two times read a contest's first event; whether it takes entries reads every event of an
+    // OPEN one, and is no on status alone for any other, so their later events are not read.
+    const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : contest.sportEventIds.slice(0, 1))))];
     const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const cutoffs = await this.findCutoffs(contests);
@@ -507,11 +513,10 @@ export class ContestService {
     const listed = contests.map((contest): CurrentContest => {
       const ofContest = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []);
       const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
-      const first = ofContest.at(0);
       return {
         contest,
-        locksAt: first === undefined ? null : cutoffTiming(cutoff, first, gameTimes).startDate,
-        startsAt: first === undefined ? null : cutoffFirstStart(cutoff, contest.coveredSlots, first, gameTimes),
+        ...contestTimesOf(contest, cutoff, eventsById, gameTimes),
+        eventName: contestEventName(contest, eventsById),
         entriesOpen: areContestEntriesOpen(contest, eventWindows(ofContest, cutoff, gameTimes).map(({ window }) => window), now),
       };
     });
@@ -661,14 +666,7 @@ export class ContestService {
     const cutoffs = await this.findCutoffs(contests);
     const gameIds = cutoffGameIds([...cutoffs.values()]);
     const gameTimes = gameIds.length === 0 ? [] : await this.deps.eventGames.gameTimes(gameIds);
-    return new Map(contests.map((contest) => {
-      const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
-      const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
-      return [contest.id, first === undefined ? { locksAt: null, startsAt: null } : {
-        locksAt: cutoffLock(cutoff, first, gameTimes),
-        startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, first, gameTimes),
-      }];
-    }));
+    return new Map(contests.map((contest) => [contest.id, contestTimesOf(contest, cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), eventsById, gameTimes)]));
   }
 
   /**
@@ -2388,6 +2386,38 @@ function leaderboardScoringRefusal(contestId: string, reason: ContestScoringReso
   );
 }
 
+/**
+ * What a contest is played on, as one name (#3980), for a list row and the one-contest read alike:
+ * its event's shown name (`eventNameOf`) when it covers one event, and its Season's name when it
+ * covers several, so no row counts or lists a contest's events. Null for a contest with no event
+ * yet, or whose first event was not given.
+ */
+function contestEventName(
+  contest: Pick<ContestWithSport, 'sportEventIds' | 'coveredSlots' | 'seasonName' | 'sportLeagueName'>,
+  eventsById: ReadonlyMap<string, { id: string; name: string | null }>,
+): EventName | null {
+  const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
+  if (first === undefined) return null;
+  if (contest.sportEventIds.length > 1) return { name: contest.seasonName, weekName: null };
+  return eventNameOf(first, { leagueName: contest.sportLeagueName, slots: contest.coveredSlots.filter((slot) => slot.sportEventId === first.id) });
+}
+
+/**
+ * A contest's lock and first start on its first event (`ContestTimes`), the one computation behind
+ * both a list row and the one-contest read (#3980): `cutoffLock` and `cutoffFirstStart` over the
+ * contest's cutoff. Both null for a contest with no event, or whose first event was not given.
+ */
+function contestTimesOf(
+  contest: Pick<ContestWithCoverage, 'sportEventIds' | 'coveredSlots'>,
+  cutoff: ContestCutoff,
+  eventsById: ReadonlyMap<string, Pick<EventTiming, 'startDate'> & { id: string }>,
+  gameTimes: readonly GameTimes[],
+): ContestTimes {
+  const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
+  if (first === undefined) return { locksAt: null, startsAt: null };
+  return { locksAt: cutoffLock(cutoff, first, gameTimes), startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, first, gameTimes) };
+}
+
 /** Each event's timing as a contest's window runs on it: its cutoff's, over the event's covered slots or its Game (`window`, whose start is the lock until the event finishes). */
 function eventWindows<Event extends EventTiming & { id: string }>(
   events: readonly Event[],
@@ -2571,13 +2601,14 @@ function positionsOn(board: LiveBoard): RankedContestEntry[] {
   return board.rows.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
 }
 
-
 /** One of the viewer's entries as `listMyLeagueEntries` answers it: `MyContestEntrySummaryDto`'s row. */
 export type MyLeagueEntry = MyContestEntrySummaryDto;
 
 /** A current contest as the league's lists show it (`ContestService.listCurrentContests`): `ContestSummaryDto`'s inputs. */
 export interface CurrentContest extends ContestTimes {
   contest: ContestWithSport;
+  /** What it is played on, as one name (`contestEventName`). */
+  eventName: EventName | null;
   /** Whether it takes entries now (`areContestEntriesOpen`). */
   entriesOpen: boolean;
 }
@@ -2591,6 +2622,8 @@ export interface ContestDetail {
   tierSetSeasonSlots: ReadonlyMap<string, string>;
   currentSlotId: string | null;
   times: ContestTimes;
+  /** What it is played on, as one name (`contestEventName`). */
+  eventName: EventName | null;
   /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */
   pickWindows: ReadonlyMap<string, SlotPickWindow>;
   isPickingOver: boolean;

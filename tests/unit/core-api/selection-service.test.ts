@@ -123,6 +123,8 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     contestType: ContestType.TIERED,
     sport: Sport.GOLF,
     sportUrlSegment: 'golf',
+    seasonName: '2026',
+    sportLeagueName: 'PGA Tour',
     drawnAt: undefined,
     squaresGame: undefined,
     ...TIMESTAMPS,

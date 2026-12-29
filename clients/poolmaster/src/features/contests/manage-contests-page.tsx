@@ -1,4 +1,4 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
 import { ContestStatus, formatContestTypeName, LeagueStatus } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
@@ -54,9 +54,14 @@ function contestIdOf(row: ContestRow): string | null {
   return row.view === 'history' ? row.contest.contestId : row.contest.id;
 }
 
-/** What the On column shows and searches by: a current contest's sport, a finished one's sports league. */
-function onOf(row: ContestRow): string {
-  return row.view === 'history' ? row.contest.sportLeagueName : enumLabel('Sport', row.contest.sport);
+/**
+ * What the Event column shows and searches by: what a current contest is played on, as the API
+ * names it (`eventName`: its event, or its Season when it covers several), and a finished one's
+ * sports league.
+ */
+function eventOf(row: ContestRow): string {
+  if (row.view === 'history') return row.contest.sportLeagueName;
+  return row.contest.eventName === null ? displayString('page.contests.contestsNoEvent') : eventNameLabel(row.contest.eventName);
 }
 
 /** What a contest is on, over what its date is and the date. */
@@ -72,9 +77,9 @@ function OnAndWhen({ on, when, date }: { on: string; when: string; date: string 
 }
 
 /**
- * A current contest's sport with when its entries close (Open) or when it starts (Set up, Live), as
- * its row answers them; a finished one's sports league and when it went final. A current contest's
- * events are on its own page (#3980).
+ * What a current contest is played on with when its entries close (Open) or when it starts (Set up,
+ * Live), as its row answers them; a finished one's sports league and when it went final. Each of a
+ * current contest's events is on its own page (#3980).
  */
 function OnCell({ row }: { row: ContestRow }) {
   if (row.view === 'history') {
@@ -84,12 +89,12 @@ function OnCell({ row }: { row: ContestRow }) {
   const isOpen = contest.status === ContestStatus.OPEN;
   const date = isOpen ? contest.locksAt : contest.startsAt;
   if (date === null) {
-    return <span>{onOf(row)}</span>;
+    return <span>{eventOf(row)}</span>;
   }
   const when = isOpen
     ? displayString('page.contests.contestsEntriesClose')
     : contest.status === ContestStatus.DRAFT ? displayString('page.contests.contestsStarts') : displayString('page.contests.contestsStarted');
-  return <OnAndWhen date={date} on={onOf(row)} when={when} />;
+  return <OnAndWhen date={date} on={eventOf(row)} when={when} />;
 }
 
 /** How many entries a finished contest ranked. A current contest's entries are counted on its own page, which lists them (#3980). */
@@ -140,7 +145,7 @@ export function ManageContestsPage() {
           <div>
             <div className="font-semibold">{row.original.contest.name}</div>
             <div className="text-xs text-muted-foreground">{formatContestTypeName(row.original.contest.contestType)}</div>
-            {/* A phone has no room for the On column: it goes under the name (#2699). */}
+            {/* A phone has no room for the Event column: the event goes under the name (#2699). */}
             <div className="mt-1 sm:hidden" data-testid={`manage-contests-row-${row.original.contest.id}-event-phone`}>
               <OnCell row={row.original} />
             </div>
@@ -156,8 +161,8 @@ export function ManageContestsPage() {
       },
       {
         id: 'event',
-        header: displayString('page.contests.contestsOn'),
-        accessorFn: onOf,
+        header: displayString('page.contests.contestsEvent'),
+        accessorFn: eventOf,
         enableSorting: false,
         meta: { screen: 'wide' },
         cell: ({ row }) => <OnCell row={row.original} />,

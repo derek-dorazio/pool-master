@@ -211,7 +211,7 @@ const OPEN_CONTEST_WINDOW_SELECT = {
 /** The contest with its draw, and its Season's sport (#2014) (`ContestWithSport`). */
 const CONTEST_WITH_SPORT_SELECT = {
   ...CONTEST_WITH_DRAW_SELECT,
-  sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
+  sportLeagueSeason: { select: { name: true, sportLeague: { select: { name: true, ...SPORT_LEAGUE_SPORT_SELECT } } } },
 } as const satisfies Prisma.ContestSelect;
 
 /**
@@ -1098,8 +1098,8 @@ function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CO
 }
 
 function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>): ContestWithSport {
-  const { sport } = row.sportLeagueSeason.sportLeague;
-  return { ...toContestWithDraw(row), sport: sport.sport, sportUrlSegment: sport.urlSegment };
+  const { name: seasonName, sportLeague } = row.sportLeagueSeason;
+  return { ...toContestWithDraw(row), sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment, seasonName, sportLeagueName: sportLeague.name };
 }
 
 /** The different sports leagues of the league's contests in one season (#947), drafts included. */

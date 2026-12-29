@@ -297,6 +297,9 @@ export interface Contest extends DomainEntity {
   /** The sport of its Season's league, and that sport's URL segment (#2042). */
   sport: Sport;
   sportUrlSegment: string;
+  /** Its Season's name ("2025-26") and its sport league's ("NFL"): what names what it is played on (`contestEventName`, #3980). */
+  seasonName: string;
+  sportLeagueName: string;
 
   // Timing
   /**
@@ -369,11 +372,12 @@ export type ContestWithCoverage = ContestRow & Pick<Contest, 'sportEventIds' | '
 export type ContestWithDraw = ContestWithCoverage & Pick<Contest, 'leagueStatus' | 'drawnAt' | 'squaresGame'>;
 
 /**
- * A contest as the contest pages show it (#3986): with its draw, and its Season's sport and that
- * sport's URL segment, which a page names it by.
+ * A contest as the contest pages show it (#3986): with its draw, its Season's sport and that
+ * sport's URL segment, which a page names it by, and its Season's and sport league's names, which
+ * name what it is played on (#3980).
  * Don't use for: a rule or a job, which reads its events' sport (`ContestWithDraw`).
  */
-export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment'>;
+export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName'>;
 
 /**
  * What the contest status check works out and keeps a contest's times from (#4095): its draw, its

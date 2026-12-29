@@ -292,6 +292,8 @@ export function buildContest(overrides: Partial<Contest> = {}): Contest {
     contestType: ContestType.TIERED,
     sport: Sport.GOLF,
     sportUrlSegment: sportRowKeys(Sport.GOLF).urlSegment,
+    seasonName: '2026',
+    sportLeagueName: 'PGA Tour',
     drawnAt: undefined,
     squaresGame: undefined,
     createdAt: new Date('2026-01-01'),

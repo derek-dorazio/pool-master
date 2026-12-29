@@ -1267,8 +1267,17 @@ export interface ContestRepository {
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
    * slot whose lock has passed by `now` (#3078). A DRAFT with no events stays, and so does a
-   * squares draft with its game, which closes later. Each as its page shows it, for the league's
-   * contest list. Don't use for: what already runs on a set of slots (`findRunningShapesByLeague`).
+   * squares draft with its game, which closes later. Called by the league's contest list
+   * (`ContestService.listCurrentContests`).
+   * Returns: the contest's own row with its sport, its Season's and sport league's names, its
+   * league's status, its draw and a squares contest's Game.
+   * Loads: every covered slot of each contest with its status, lock, start and event, because a
+   * row's lock is the earliest of the slots on its first event (a cancelled one left out) and an
+   * OPEN contest takes entries only while every event's slots have their lock. A live or set-up
+   * contest's slots past its first event are loaded and not used: a narrower reader is the follow-up
+   * to #3980.
+   * Don't use for: what already runs on a set of slots (`findRunningShapesByLeague`), or one
+   * contest (`findWithSportById`).
    *
    * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */

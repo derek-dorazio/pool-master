@@ -3087,6 +3087,47 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     expect(times.get('finished')).toEqual({ locksAt: lock, startsAt: KICKOFF });
   });
 
+  it('gives a live contest whose first event is final the same lock and first start on its list row as on its own read, reading only the first event of a contest that is not open (#3980)', async () => {
+    const lock = new Date(KICKOFF.getTime() - 5 * 60_000);
+    const live = buildContest({
+      id: 'live', status: ContestStatus.ACTIVE, sportEventIds: [STARTED_EVENT.id, 'event-later'],
+      coveredSlots: [buildCoveredSlot({ seasonSlotId: 'slot-1', sportEventId: STARTED_EVENT.id, status: SharedDomainEnums.SeasonSlotStatus.COMPLETED, startsAt: KICKOFF, locksAt: lock })],
+    });
+    const finished = { ...sportEventRowOf(STARTED_EVENT), status: SportEventStatus.COMPLETED };
+    const findRowsByIds = jest.fn().mockImplementation(async (ids: readonly string[]) => (ids.includes(STARTED_EVENT.id) ? [finished] : []));
+    const service = buildService({
+      contests: createMockContestRepo({ findCurrentByLeague: jest.fn().mockResolvedValue([live]) }),
+      sportEvents: fakeSportEventRepo({ findRowsByIds }),
+    });
+
+    const [row] = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
+    const times = await service.findContestTimes([live], new Map([[STARTED_EVENT.id, { ...STARTED_EVENT, status: SportEventStatus.COMPLETED }]]));
+
+    expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(times.get('live'));
+    expect(row.locksAt).toEqual(lock);
+    expect(findRowsByIds.mock.calls).toEqual([[[STARTED_EVENT.id]]]);
+  });
+
+  it('gives a squares contest its game\'s lock and kickoff on its list row, the same as on its own read (#3980)', async () => {
+    const { readers } = watchedGames([
+      legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),
+    ]);
+    const service = buildService({
+      contests: createMockContestRepo({ findCurrentByLeague: jest.fn().mockResolvedValue([squares]) }),
+      sportEvents: fakeSportEventRepo({ findRowsByIds: jest.fn().mockResolvedValue([sportEventRowOf(STARTED_EVENT)]) }),
+      configurations: createMockContestConfigurationRepo({ findRulesByContest: jest.fn().mockResolvedValue({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }) }),
+      ...readers,
+      now: () => new Date(KICKOFF.getTime() - 60 * 60_000),
+    });
+
+    const [row] = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
+    const times = await service.findContestTimes([squares], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
+
+    expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(times.get(squares.id));
+    expect(row.startsAt).toEqual(KICKOFF);
+    expect(row.locksAt).not.toBeNull();
+  });
+
   it('leaves a cancelled covered slot out of a contest\'s lock and first start, reading them from the slots still played (#3079)', async () => {
     const service = buildService();
     const early = new Date(KICKOFF.getTime() + 24 * 60 * 60_000);

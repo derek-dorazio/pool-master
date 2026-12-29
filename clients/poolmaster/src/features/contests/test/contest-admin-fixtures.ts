@@ -191,6 +191,11 @@ function fiveMinutesBefore(start: string | null | undefined): string | null {
   return start ? new Date(Date.parse(start) - 5 * 60_000).toISOString() : null;
 }
 
+/** An event's name as its two contract fields. */
+function eventNameFieldsOf({ name, weekName }: ContestDetailDto['sportEvents'][number]): NonNullable<ContestDetailDto['eventName']> {
+  return { name, weekName };
+}
+
 export function buildContest(overrides: Partial<ContestDetailDto> = {}): ContestDetailDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
@@ -201,6 +206,8 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     membersPick: true,
     startsAt: 'startsAt' in overrides ? overrides.startsAt ?? null : sportEvents.at(0)?.startDate ?? null,
     locksAt: 'locksAt' in overrides ? overrides.locksAt ?? null : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
+    // As the API names what a contest is played on: its one event, or its Season across several.
+    eventName: 'eventName' in overrides ? overrides.eventName ?? null : sportEvents.length === 0 ? null : sportEvents.length > 1 ? { name: '2026', weekName: null } : eventNameFieldsOf(sportEvents[0]),
     id: 'contest-1',
     name: 'Masters One-and-Done',
     status: 'DRAFT',
