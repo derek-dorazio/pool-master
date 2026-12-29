@@ -474,7 +474,7 @@ describeRepositoryContract<PicksWorld>(
     });
 
     describe('ContestEntryRoundMatchPredictionRepository.lockForChange and writeChange, by GamePicks.save', () => {
-      it('[leaves-others] replaces the entry\'s pick on a game saved again, clears the games named and sets the week\'s status, leaving another entry\'s picks', async () => {
+      it('[leaves-others] ContestEntryRoundMatchPredictionRepository.writeChange replaces the entry\'s pick on a game saved again, clears the games named and sets the week\'s status, leaving another entry\'s picks', async () => {
         const w = world();
         const week = await w.week(AT);
         const entry = await w.entry([week.sportEventId]);

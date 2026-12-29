@@ -233,7 +233,7 @@ describe('RosterPicks over a roster of several Season teams (#3075)', () => {
     ].sort((a, b) => a.join().localeCompare(b.join())));
   });
 
-  it('[season-teams] countByEntriesInEvent counts a held Season team in an event only where the event\'s field holds the team, as the one-event pick read lists it (#3973)', async () => {
+  it('[season-teams] ContestEntryPickRepository.countByEntriesInEvent counts a held Season team in an event only where the event\'s field holds the team, as the one-event pick read lists it (#3973)', async () => {
     const fixture = await seedSeasonRoster();
     const [matchday, knockout] = fixture.eventIds;
     for (const [index, seasonTeamId] of fixture.seasonTeamIds.entries()) await addSeasonPick(fixture.entryIds[0], fixture.fieldRowOf(matchday, seasonTeamId), index + 1);

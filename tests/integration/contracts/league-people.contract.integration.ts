@@ -647,6 +647,34 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('SquadRepository.findNames', () => {
+      it('answers the named squads\' names by id, an inactive one too, and leaves out the league\'s others and an unknown id', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const mine = await squad(w, home, owner);
+        const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
+        await squad(w, home, owner);
+        expect(await w.squads.findNames([mine.id, retired.id, randomUUID()])).toEqual(new Map([[mine.id, mine.name], [retired.id, retired.name]]));
+      });
+    });
+
+    describe('SquadRepository.findNameWithOwners', () => {
+      it('answers the squad\'s name with its active seats, earliest joiner first, without a left seat or another squad\'s, and null for an unknown squad', async () => {
+        const w = world();
+        const home = await league(w);
+        const [boss, partner] = [await user(w), await user(w)];
+        const mine = await squad(w, home, boss);
+        await seat(w, mine, partner, { joinedAt: day(2) });
+        await seat(w, mine, boss, { joinedAt: day(1) });
+        await seat(w, mine, await user(w), { joinedAt: day(3), status: SquadMembershipStatus.INACTIVE });
+        await seat(w, await squad(w, home, boss), await user(w));
+        const found = expectDefined(await w.squads.findNameWithOwners(mine.id));
+        expect([found.name, found.owners.map((row) => row.userId)]).toEqual([mine.name, [boss.id, partner.id]]);
+        expect(await w.squads.findNameWithOwners(randomUUID())).toBeNull();
+      });
+    });
+
     describe('SquadRepository.findAllOfLeague', () => {
       it('answers the league\'s every squad oldest first, its inactive ones too, none of another league', async () => {
         const w = world();

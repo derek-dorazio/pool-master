@@ -125,7 +125,7 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
       .toEqual([[first, 0, 9, fixture.userId], [second, 3, 1, fixture.userId]]);
   });
 
-  it('[with-squad] EntriesWithSquads.findSummariesOnGrid lists an entry holding a box as entered, once however many it holds, with the viewer\'s own entry without one as not entered', async () => {
+  it('[with-squad] ContestEntryRepository.findListedOnGrid, through EntriesWithSquads.findSummariesOnGrid, lists an entry holding a box as entered, once however many it holds, with the viewer\'s own entry without one as not entered', async () => {
     const fixture = await seedSquaresContest();
     const squares = integrationOwners(getAppPrisma()).contests.squares;
     const [mine, theirs] = fixture.entryIds;
@@ -139,7 +139,7 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
     expect(rows).toHaveLength(2);
   });
 
-  it('[no-squad] EntriesWithSquads.findSummariesOnGrid lists only the entries holding a box to a viewer with no team, counting this contest\'s boxes inside the entries\' statement', async () => {
+  it('[no-squad] ContestEntryRepository.findListedOnGrid, through EntriesWithSquads.findSummariesOnGrid, lists only the entries holding a box to a viewer with no team, counting this contest\'s boxes inside the entries\' statement', async () => {
     const fixture = await seedSquaresContest();
     const other = await seedSquaresContest();
     const squares = integrationOwners(getAppPrisma()).contests.squares;
