@@ -117,6 +117,15 @@ export function buildUnplayedRoundContext(
       highestStartedRound = Math.max(highestStartedRound, round.roundNumber);
     }
   }
+  return unplayedRoundContextOf(highestStartedRound, event, unplayedRoundToPar);
+}
+
+/** `buildUnplayedRoundContext` from the highest round the whole field has started, for scoring some of its golfers alone (#4096). */
+export function unplayedRoundContextOf(
+  highestStartedRound: number,
+  event: UnplayedRoundScoringEvent,
+  unplayedRoundToPar: number,
+): UnplayedRoundContext {
   // An event with no Round rows scores only the rounds the field has played. Otherwise its rounds
   // are its Round rows (#3523) but for those the feed called off (#3359): their FIELD Match is
   // CANCELLED, whether the call came before anyone teed off or part way through the round. A

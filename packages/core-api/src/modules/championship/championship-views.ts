@@ -89,9 +89,6 @@ export interface SquadChampionshipYearPlaceView {
 
 /** A championship year as one squad's page of it shows it. */
 export interface SquadChampionshipYearView extends SquadChampionshipYearPlaceView {
-  year: number;
-  /** True once the league's year is closed (#2021), whether or not the squad has a row in it. */
-  isOver: boolean;
   /** Null for a squad with no row in the year's standings. */
   championship: SquadChampionshipView | null;
 }

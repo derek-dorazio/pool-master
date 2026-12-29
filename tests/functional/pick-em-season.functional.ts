@@ -6,6 +6,7 @@ import {
   enterContest,
   generateInviteLink,
   getContest,
+  getContestEntryStanding,
   getContestLeaderboard,
   getEventBracket,
   getGamePicks,
@@ -19,6 +20,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import type { HeadToHeadEvent } from '@poolmaster/test-data-documents';
 import {
+  LeaderboardKind,
   ContestEntryStatus,
   ContestStatus,
   isAtPlace,
@@ -43,6 +45,7 @@ import {
 import { entrySlotIdOf } from '../support/entry-slots';
 import { standingSlotOfEventRow } from '../support/contest-rows';
 import { expectDefined } from '../support/expect-defined';
+import { expectEntryStanding } from '../support/expect-entry-standing';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -352,6 +355,16 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       // Cara's week is still a draft, which counts for nothing, so none of its picks show.
       [entries.cara]: [],
     });
+    // Alice's row opened on each week: the settled one from what its settle saved, the live one off the board.
+    const aliceRow = async (week: { eventId: string }) => {
+      const { contestSeasonSlotId, ...rowPath } = path(week, entries.alice);
+      const opened = expectEntryStanding((await getContestEntryStanding({ client: bob.client, path: rowPath, query: { contestSeasonSlotId } })).data);
+      if (opened.picks.kind !== LeaderboardKind.PICK_EM) throw new Error("expected a pick'em week");
+      return [opened.standing, opened.slotResult?.totalText, opened.picks.picks.map((pick) => pick.outcome)];
+    };
+    const correctSoFar = { kind: LeaderboardKind.PICK_EM, correctPickCount: 4 };
+    expect(await aliceRow(week1)).toEqual([correctSoFar, '7', ['CORRECT', 'CORRECT', 'BUSTED', 'BUSTED']]);
+    expect(await aliceRow(week2)).toEqual([correctSoFar, '4', ['CORRECT', 'BUSTED', 'CORRECT', 'BUSTED']]);
 
     // --- Week 2 completes: the last week, so the season settles and the contest completes ------
     expect((await setEventSlotsStatus(a, week2.eventId, 'COMPLETED')).data.event.status).toBe('COMPLETED');

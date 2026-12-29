@@ -2,12 +2,11 @@
  * The user repository against Postgres: each read with a row it must return and one it must
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
+import { asOwnerClient } from '../../support/prisma-double';
 import { randomUUID } from 'node:crypto';
 import { UserStatus } from '@poolmaster/shared/domain';
-import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { updateUser, updateUsersWhere } from '../../../packages/core-api/src/adapters/prisma-user-repository';
-import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { rowLocksOver } from '../../support/lock-code';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
@@ -21,7 +20,7 @@ beforeEach(async () => {
 
 describe('PrismaUserRepository create and findByEmail', () => {
   it('creates a user with the fields and password hash given, and finds them by email, null for an email no one has', async () => {
-    const users = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']);
+    const users = eachCallAsWriteRoute(integrationAdapters().users, ['create', 'moveStatus']);
     const email = `created-${randomUUID()}@integration.test`;
 
     const created = await users.create(
@@ -38,7 +37,7 @@ describe('PrismaUserRepository create and findByEmail', () => {
 
 describe('PrismaUserRepository.findByIds', () => {
   it('reads every user named in one call, leaving out an id with no user, and reads nothing for no ids', async () => {
-    const users = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']);
+    const users = eachCallAsWriteRoute(integrationAdapters().users, ['create', 'moveStatus']);
     const [first, second] = await Promise.all([
       createTestUser({ displayName: `Receipt Owner ${randomUUID().slice(0, 8)}` }),
       createTestUser({ displayName: `Receipt Co-owner ${randomUUID().slice(0, 8)}` }),
@@ -53,7 +52,7 @@ describe('PrismaUserRepository.findByIds', () => {
 
 describe('PrismaUserRepository reads leave the password hash out (#3992)', () => {
   it('reads an account by id, by ids and by email without selecting its password hash, and answers it without one', async () => {
-    const users = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']);
+    const users = eachCallAsWriteRoute(integrationAdapters().users, ['create', 'moveStatus']);
     const email = `hashed-${randomUUID()}@integration.test`;
     const created = await users.create({ email, username: email, firstName: 'Hana', lastName: 'Hashed' }, { passwordHash: 'stored-hash' });
 
@@ -74,7 +73,7 @@ describe('PrismaUserRepository reads leave the password hash out (#3992)', () =>
 
 describe('PrismaUserRepository.recordSignIn', () => {
   it('stamps the account\'s last sign-in time, leaves another account\'s alone, and is no error for an account that is gone', async () => {
-    const users = eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus', 'recordSignIn']);
+    const users = eachCallAsWriteRoute(integrationAdapters().users, ['create', 'moveStatus', 'recordSignIn']);
     const [signedIn, other] = await Promise.all([createTestUser(), createTestUser()]);
     const at = new Date('2026-12-26T18:00:00Z');
 
@@ -91,7 +90,7 @@ describe('PrismaUserRepository.moveStatus, through moveUserStatus', () => {
     const member = await createTestUser();
     const other = await createTestUser();
 
-    const moved = await eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).moveStatus(member.user.id, { from: [UserStatus.ACTIVE], to: UserStatus.SUSPENDED });
+    const moved = await eachCallAsWriteRoute(integrationAdapters().users, ['create', 'moveStatus']).moveStatus(member.user.id, { from: [UserStatus.ACTIVE], to: UserStatus.SUSPENDED });
 
     expect(moved).toMatchObject({ id: member.user.id, status: UserStatus.SUSPENDED });
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: other.user.id } })).resolves.toMatchObject({ status: UserStatus.ACTIVE });
@@ -101,7 +100,7 @@ describe('PrismaUserRepository.moveStatus, through moveUserStatus', () => {
     const member = await createTestUser();
     await getPrisma().user.update({ where: { id: member.user.id }, data: { status: UserStatus.SUSPENDED } });
 
-    await expect(eachCallAsWriteRoute(new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'moveStatus']).moveStatus(member.user.id, { from: [UserStatus.INACTIVE], to: UserStatus.ACTIVE })).resolves.toBeNull();
+    await expect(eachCallAsWriteRoute(integrationAdapters().users, ['create', 'moveStatus']).moveStatus(member.user.id, { from: [UserStatus.INACTIVE], to: UserStatus.ACTIVE })).resolves.toBeNull();
 
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ status: UserStatus.SUSPENDED });
   });
@@ -112,7 +111,7 @@ describe('the account column writers (#3223)', () => {
     const member = await createTestUser();
     const other = await createTestUser();
 
-    const written = await getAppPrisma().$transaction((tx) => updateUsersWhere(tx, { id: member.user.id, lastName: member.user.lastName }, { lastName: 'After' }));
+    const written = await getAppPrisma().$transaction((tx) => updateUsersWhere(asOwnerClient<'users'>(tx), { id: member.user.id, lastName: member.user.lastName }, { lastName: 'After' }));
 
     expect(written).toBe(1);
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ lastName: 'After', status: UserStatus.ACTIVE });
@@ -122,7 +121,7 @@ describe('the account column writers (#3223)', () => {
   it('updateUser writes one account\'s other columns and leaves its status', async () => {
     const member = await createTestUser();
 
-    await getAppPrisma().$transaction((tx) => updateUser(tx, member.user.id, { lastName: 'After' }));
+    await getAppPrisma().$transaction((tx) => updateUser(asOwnerClient<'users'>(tx), member.user.id, { lastName: 'After' }));
 
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).resolves.toMatchObject({ lastName: 'After', status: UserStatus.ACTIVE });
   });

@@ -13,7 +13,7 @@ import type { UserRepository } from '@poolmaster/shared/db';
 import type { User } from '@poolmaster/shared/domain';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { UserOperationError } from '../../../packages/core-api/src/modules/users/user-errors';
-import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
+import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserDependents, fakeUserRepo } from '../../support/repo-fakes';
 import { expectDefined } from '../../support/expect-defined';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
@@ -68,10 +68,10 @@ function createUserWorld(seed: User[]) {
     // The hold answers STATUS_CHANGED once the account has left the statuses it may be deleted from (#3048), and GONE once it is deleted.
     holdForDelete: async (id, whileStatusIn) => {
       const row = rows.get(id);
-      if (row === undefined) return { outcome: 'GONE' };
-      return whileStatusIn.includes(row.status) ? { outcome: 'HELD', counts: { leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 } } : { outcome: 'STATUS_CHANGED' };
+      if (row === undefined) return 'GONE';
+      return whileStatusIn.includes(row.status) ? 'HELD' : 'STATUS_CHANGED';
     },
-    deleteUserCascade: async (id) => {
+    deleteHeld: async (id) => {
       rows.delete(id);
     },
     /** The root admins' row lock answers the active ones' ids; its ordering is proven against Postgres. */
@@ -81,7 +81,7 @@ function createUserWorld(seed: User[]) {
   });
 
   return {
-    service: new UserService(users, fakeUserCredentialsRepo(), fakeRefreshTokenRepo(), fakePasswordResetTokenRepo(), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date()),
+    service: new UserService(users, fakeUserCredentialsRepo(), fakeRefreshTokenRepo(), fakePasswordResetTokenRepo(), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date(), fakeUserDependents()),
     row: (id: string) => rows.get(id),
   };
 }

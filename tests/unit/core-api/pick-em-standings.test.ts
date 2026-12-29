@@ -32,7 +32,8 @@ import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRule
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestOperationError, ContestService, type ComputedLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
 import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
-import { DEFAULT_BOARD, LeaderboardKind } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
+import { LeaderboardKind } from '@poolmaster/contract';
+import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';

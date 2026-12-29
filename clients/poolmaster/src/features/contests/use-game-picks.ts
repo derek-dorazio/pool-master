@@ -24,8 +24,8 @@ const PICKS_NAMES = {
 /**
  * One entry's picks on one entry slot's games (#2016): a bracket, or a pick'em or survivor week,
  * its own covered slot (18.A0). Polled while the contest is live, since once the games are under
- * way each pick's mark moves with the results. The pick pages and the leaderboard's bracket
- * dialog (#1753) share it. An empty slot id reads nothing.
+ * way each pick's mark moves with the results. An empty slot
+ * id reads nothing.
  */
 export function gamePicksQueryOptions(contest: Pick<ContestDetailDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
   const contestId = contest.id;

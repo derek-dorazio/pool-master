@@ -3,10 +3,8 @@
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
 import { LeagueRole, SquadMembershipStatus, SquadStatus } from '@poolmaster/shared/domain';
-import { PrismaSquadMembershipRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
-import { rowLocksOver } from '../../support/lock-code';
 import { addMember, createLeague } from '../league-fixture';
 
 beforeAll(() => setupIntegrationTests());
@@ -41,7 +39,7 @@ describe('PrismaSquadMembershipRepository', () => {
   it('findBySquad reads the squad\'s active memberships in join order, leaving out an inactive one and another squad\'s', async () => {
     const { first, owner, co } = await seedOwners();
 
-    const rows = await new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findBySquad(first.id);
+    const rows = await integrationAdapters().squadMemberships.findBySquad(first.id);
 
     expect(rows.map((row) => row.id)).toEqual([owner.id, co.id]);
   });
@@ -49,14 +47,14 @@ describe('PrismaSquadMembershipRepository', () => {
   it('findBySquads reads the named squads\' active memberships, leaving out an inactive one and a squad not named', async () => {
     const { first, second, owner, co, secondOwner } = await seedOwners();
 
-    const rows = await new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findBySquads([first.id, second.id]);
+    const rows = await integrationAdapters().squadMemberships.findBySquads([first.id, second.id]);
 
     expect(rows.map((row) => row.id)).toEqual([owner.id, co.id, secondOwner.id]);
   });
 
   it('findBySquadAndUser reads one owner\'s membership of the squad, and null for an owner of another squad', async () => {
     const { first, co, otherOwner } = await seedOwners();
-    const repo = new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const repo = integrationAdapters().squadMemberships;
 
     await expect(repo.findBySquadAndUser(first.id, co.userId)).resolves.toMatchObject({ id: co.id, squadId: first.id });
     await expect(repo.findBySquadAndUser(first.id, otherOwner.user.id)).resolves.toBeNull();
@@ -77,7 +75,7 @@ describe('PrismaSquadMembershipRepository named changes', () => {
   }
   const JOINED = new Date('2026-12-01T00:00:00Z');
   /** The repository with each seat writer run in a unit of work of its own, where the team's row lock holds (#3024). */
-  const seats = () => eachCallAsWriteRoute(new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), ['create', 'reactivate', 'reseat', 'inactivate']);
+  const seats = () => eachCallAsWriteRoute(integrationAdapters().squadMemberships, ['create', 'reactivate', 'reseat', 'inactivate']);
 
   it('reactivates an inactive seat on its own squad from the date given, answering the squad\'s status, and a null seat for an active one', async () => {
     const { first, seat } = await seedSeat(SquadMembershipStatus.INACTIVE);
@@ -125,7 +123,7 @@ describe('PrismaSquadMembershipRepository named changes', () => {
   it('refuses to take a team\'s row lock outside a unit of work, where it would be released at once', async () => {
     const { first, seat } = await seedSeat(SquadMembershipStatus.ACTIVE);
 
-    await expect(new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivate({ id: seat.id, squadId: first.id }))
+    await expect(integrationAdapters().squadMemberships.inactivate({ id: seat.id, squadId: first.id }))
       .rejects.toThrow('outside a unit of work');
   });
 

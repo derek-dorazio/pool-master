@@ -4,20 +4,19 @@ import type {
   ContestExpansionWrite,
   ContestExpansionWriteResult,
 } from '@poolmaster/shared/db';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /** Contest expansions and their payment history lines (#980, #987). */
 export class PrismaContestExpansionRepository implements ContestExpansionRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
+  constructor(private readonly prisma: ClientFor<'billing'>, private readonly locks: Pick<RowLocks, 'league' | 'contest'>) {}
 
   async findState(contestId: string): Promise<ContestExpansionState> {
-    const [expansion, entryCount, paid] = await Promise.all([
+    const [expansion, paid] = await Promise.all([
       this.prisma.contestExpansion.aggregate({ where: { contestId }, _max: { entriesPerContest: true } }),
-      this.prisma.contestEntry.count({ where: { contestId } }),
       this.prisma.leaguePayment.aggregate({ where: { expansion: { contestId } }, _sum: { amountCents: true } }),
     ]);
-    return { expandedTo: expansion._max.entriesPerContest, entryCount, paidCents: paid._sum.amountCents ?? 0 };
+    return { expandedTo: expansion._max.entriesPerContest, paidCents: paid._sum.amountCents ?? 0 };
   }
 
   async findHighestBands(contestIds: readonly string[]): Promise<Map<string, number>> {

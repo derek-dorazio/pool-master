@@ -4,7 +4,7 @@
  * built with this alone. The events module's own screens read through `SportEventParticipantService`.
  */
 
-import type { BracketTeam, FieldReadEvent, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventWithMatchFormats } from '@poolmaster/shared/db';
+import type { BracketTeam, FieldReadEvent, PickedFieldRow, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventWithMatchFormats } from '@poolmaster/shared/db';
 import { eventPlaysField } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByKey } from '../../core/batched-read';
 import { SportEventError } from './errors';
@@ -70,12 +70,31 @@ export interface LeaderboardFieldReads extends SettlementFieldReads {
   batchedForLeaderboards(): LeaderboardFieldReads;
 }
 
-export interface EventFieldReaderDeps {
-  sportEvents: Pick<SportEventRepository, 'findWithMatchFormats' | 'findAllWithMatchFormats'>;
-  field: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldForEvent' | 'findFieldsForEvents' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
+/** What an entry's opened leaderboard row reads of an event's field once the shown slot has settled (#4096): its own picks' rows, and what explaining their scores needs of the rest. */
+export interface PickedRowReads extends Pick<SettlementFieldReads, 'bracketTeams'> {
+  /**
+   * The named rows of the event, an entry's picks there, each with its place and its own result
+   * lines: a golfer's rounds, a runner's race. 404 EVENT_NOT_FOUND for an unknown event.
+   *
+   * Don't use for: a leaderboard or a settle, which read the whole field (use `leaderboardField`,
+   * `scoringField`), or the picks' scores, which a settlement saved.
+   */
+  pickedRows(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<PickedFieldRow[]>;
+  /**
+   * The highest round any of the event's field has started, 0 before the first: what tells which
+   * rounds a picked golfer did not play.
+   *
+   * Don't use for: the last finished round (use `EventFieldReader.roundProgress`).
+   */
+  highestStartedRound(sportEventId: string): Promise<number>;
 }
 
-export class EventFieldReader implements LeaderboardFieldReads {
+export interface EventFieldReaderDeps {
+  sportEvents: Pick<SportEventRepository, 'findWithMatchFormats' | 'findAllWithMatchFormats'>;
+  field: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldForEvent' | 'findFieldsForEvents' | 'findHighestStartedRound' | 'findPickedRows' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
+}
+
+export class EventFieldReader implements LeaderboardFieldReads, PickedRowReads {
   constructor(private readonly deps: EventFieldReaderDeps) {}
 
   async leaderboardField(sportEventId: string): Promise<SportEventParticipantView[]> {
@@ -96,6 +115,14 @@ export class EventFieldReader implements LeaderboardFieldReads {
 
   bracketTeams(sportEventId: string): Promise<BracketTeam[]> {
     return this.deps.field.findBracketTeams([sportEventId]);
+  }
+
+  async pickedRows(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<PickedFieldRow[]> {
+    return this.deps.field.findPickedRows(await this.eventToRead(sportEventId), sportEventParticipantIds);
+  }
+
+  highestStartedRound(sportEventId: string): Promise<number> {
+    return this.deps.field.findHighestStartedRound(sportEventId);
   }
 
   /**

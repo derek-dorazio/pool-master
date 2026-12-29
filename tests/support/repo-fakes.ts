@@ -82,6 +82,8 @@ import type {
 } from '@poolmaster/shared/db';
 import type { ContestConfiguration, ContestEntry, ContestRow, ContestStatusSource, ContestWithCoverage, ContestWithDraw, OpenContestWindow, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
 import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import type { UserDeleteDependencyCounts } from '../../packages/core-api/src/modules/users/user-lifecycle';
+import type { UserDependents } from '../../packages/core-api/src/modules/users/user-service';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -185,9 +187,19 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     lockForSessionChange: nothing(),
     holdActor: jest.fn().mockResolvedValue(true),
     lockActiveRootAdmins: many(),
-    holdForDelete: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
-    deleteUserCascade: jest.fn().mockResolvedValue(undefined),
+    holdForDelete: jest.fn().mockResolvedValue('HELD'),
+    deleteHeld: nothing(),
+    findAllForCustomers: many(),
     ...overrides,
+  };
+}
+
+/** What still names an account under delete (`UserDependents`): nothing, until a test says how many. */
+export function fakeUserDependents({ leagueCount = 0, squadMembershipCount = 0, createdSquadCount = 0 }: Partial<UserDeleteDependencyCounts> = {}): UserDependents {
+  return {
+    leagueMemberships: { countOfUser: async () => leagueCount },
+    squadMemberships: { countOfUser: async () => squadMembershipCount },
+    squads: { countCreatedBy: async () => createdSquadCount },
   };
 }
 
@@ -200,6 +212,7 @@ export function fakeRefreshTokenRepo(overrides: Partial<RefreshTokenRepository> 
     revokeByTokenHash: jest.fn().mockResolvedValue(0),
     revokeSession: jest.fn().mockResolvedValue(0),
     revokeAllOfUser: jest.fn().mockResolvedValue(0),
+    deleteAllOfUser: nothing(),
     deleteBatchExpiredBefore: jest.fn().mockResolvedValue(0),
     ...overrides,
   };
@@ -212,6 +225,7 @@ export function fakePasswordResetTokenRepo(overrides: Partial<PasswordResetToken
     deleteIssuedBefore: nothing(),
     cancelOpen: jest.fn().mockResolvedValue(0),
     issue: jest.fn().mockResolvedValue({ id: 'reset-token-1' }),
+    deleteAllOfUser: nothing(),
     isLive: jest.fn().mockResolvedValue(false),
     claim: one(),
     ...overrides,
@@ -248,7 +262,9 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findByUser: many(),
     create: echoCreate('league'),
     lockForYearClose: jest.fn().mockResolvedValue(true),
-    deleteLeagueCascade: jest.fn().mockResolvedValue(true),
+    holdForDelete: jest.fn().mockResolvedValue(true),
+    deleteHeld: nothing(),
+    findAllForCustomers: many(),
     replaceDetails: echoUpdate(),
     replaceCupSettings: echoUpdate(),
     inactivate: echoChange(() => ({ status: LeagueStatus.INACTIVE })),
@@ -269,7 +285,11 @@ export function fakeLeagueMembershipRepo(
 ): LeagueMembershipRepository {
   return {
     findByLeague: many(),
+    findByLeagueAndUsers: many(),
     findCommissioners: many(),
+    findCommissionersOfLeagues: many(),
+    findLeaguesOfActiveMembers: many(),
+    countOfUser: jest.fn().mockResolvedValue(0),
     lockLeague: nothing(),
     findByUser: many(),
     countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
@@ -290,16 +310,19 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findById: one(),
     findByIds: many(),
     findAllOfLeague: many(),
-    findDetailsById: one(),
-    findDetailsByLeague: many(),
+    findWithSeatsById: one(),
+    findAllWithSeatsOfLeague: many(),
+    countCreatedBy: jest.fn().mockResolvedValue(0),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
     create: echoCreateIn('squad', { status: SquadStatus.ACTIVE }),
     editDetails: echoUpdate(),
     // The guarded moves answer whether the team moved; the fake's team always does.
     activate: jest.fn().mockResolvedValue(true),
     inactivateIfOwnerless: jest.fn().mockResolvedValue(true),
-    lockEnteredContests: nothing(),
-    deleteSquadCascade: jest.fn().mockResolvedValue(true),
+    holdForDelete: jest.fn().mockResolvedValue(true),
+    deleteHeld: nothing(),
+    lockAllOfLeagueForDelete: nothing(),
+    deleteAllOfLeague: nothing(),
     ...overrides,
   };
 }
@@ -310,6 +333,7 @@ export function fakeSquadMembershipRepo(
   return {
     findBySquad: many(),
     findBySquads: many(),
+    countOfUser: jest.fn().mockResolvedValue(0),
     findBySquadAndUser: one(),
     findByLeagueAndUser: one(),
     findByLeagueAndUserWithSquadName: one(),
@@ -529,6 +553,8 @@ export function fakeSportEventParticipantRepo(
 ): SportEventParticipantRepository {
   return {
     findById: one(),
+    findPickedRows: many(),
+    findHighestStartedRound: jest.fn().mockResolvedValue(null),
     findSportEventIdOf: one(),
     countByParticipant: jest.fn().mockResolvedValue(0),
     findOnField: one(),
@@ -613,6 +639,8 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
   const repo: Omit<ContestRepository, 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findRowsByIds' | 'findWithDrawByIds'> & Partial<ContestRepository> = {
     // The deepest read: every shallower one answers from it, below.
     findWithSportById: one(),
+    countActiveByLeagues: jest.fn().mockResolvedValue(new Map()),
+    hasAnyInLeague: jest.fn().mockResolvedValue(false),
     findSquadsYetToEnter: many(),
     // Each contest asked about, with results newer on every read: a fake service computes every
     // board it reads, as the in-memory world's does (#3114).
@@ -742,6 +770,7 @@ export function fakeContestEntryRepo(
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),
     countForContest: jest.fn().mockResolvedValue({ submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 }),
+    countAllOfContest: jest.fn().mockResolvedValue(0),
     countByContests: jest.fn().mockResolvedValue(new Map()),
     lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(true),
     create: createdEntry(echoCreate('contest-entry')),
@@ -796,6 +825,9 @@ export function fakeContestEntryStandingRepo(
     findByContest: many(),
     findWinnersByContests: many(),
     findSettledChampions: many(),
+    findOfEntry: one(),
+    findSettledChampionOfEntry: one(),
+    findSettledSurvivorSeasonOfEntry: one(),
     countFinishedPlacesOfSquad: jest.fn().mockResolvedValue(0),
     upsertMany: nothing(),
     ...overrides,
@@ -811,8 +843,12 @@ export function fakeContestEntrySlotStandingRepo(
     findSlotsSettled: jest.fn().mockResolvedValue(new Set<string>()),
     findSettledGameSlots: many(),
     findSettledSurvivorWeeks: many(),
+    findSettledSurvivorOutcomeOfEntry: one(),
     findSettledPicks: many(),
     findSettledSeasonTeamPicks: many(),
+    findOfEntryInSlot: one(),
+    findSettledPicksOfEntry: many(),
+    findSettledSeasonTeamPicksOfEntry: many(),
     upsertMany: nothing(),
     saveSettledSlots: nothing(),
     ...overrides,

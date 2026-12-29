@@ -21,7 +21,7 @@
 import type { Clock } from '../../core/clock';
 import bcrypt from 'bcryptjs';
 import type { FastifyBaseLogger } from 'fastify';
-import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
+import type { LeagueMembershipRepository, PasswordResetTokenRepository, RefreshTokenRepository, SquadMembershipRepository, SquadRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import {
   declaredStatusMove,
   isActiveAccount,
@@ -43,7 +43,7 @@ import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
 import { EmailChangedBy } from '../email';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
-import { hasUserDeleteDependencies, requireRootAdminLeft } from './user-lifecycle';
+import { hasUserDeleteDependencies, requireRootAdminLeft, type UserDeleteDependencyCounts } from './user-lifecycle';
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
 
 /** 409: the email or username is another account's. */
@@ -86,17 +86,25 @@ export interface PasswordChangeRequest {
   currentRefreshToken?: string | null;
 }
 
+/** The leagues' and the squads' owners' counts of what still names an account, which block its delete. */
+export interface UserDependents {
+  leagueMemberships: Pick<LeagueMembershipRepository, 'countOfUser'>;
+  squadMemberships: Pick<SquadMembershipRepository, 'countOfUser'>;
+  squads: Pick<SquadRepository, 'countCreatedBy'>;
+}
+
 /** The one implementation of each `User` operation, for every caller. */
 export class UserService {
   constructor(
-    private readonly users: UserRepository,
+    private readonly users: Pick<UserRepository, 'findById' | 'findHolderOtherThan' | 'editProfile' | 'setPreferences' | 'setRootAdmin' | 'moveStatus' | 'lockForSessionChange' | 'lockActiveRootAdmins' | 'holdForDelete' | 'deleteHeld'>,
     private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId' | 'setPasswordHash'>,
-    private readonly refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>,
-    private readonly passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen'>,
+    private readonly refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser' | 'deleteAllOfUser'>,
+    private readonly passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen' | 'deleteAllOfUser'>,
     private readonly passwordChanged: PasswordChangedNotifier,
     private readonly emailChanged: Pick<EmailChangeUndoService, 'changeEmail'>,
     private readonly resetLinks: Pick<PasswordResetService, 'sendResetLink'>,
     private readonly now: Clock,
+    private readonly dependents: UserDependents,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -383,6 +391,17 @@ export class UserService {
     return updated;
   }
 
+  /** What still names an account under delete, counted behind its row lock (`UserRepository.holdForDelete`). */
+  private async countDeleteDependencies(userId: string): Promise<UserDeleteDependencyCounts> {
+    const { leagueMemberships, squadMemberships, squads } = this.dependents;
+    const [leagueCount, squadMembershipCount, createdSquadCount] = await Promise.all([
+      leagueMemberships.countOfUser(userId),
+      squadMemberships.countOfUser(userId),
+      squads.countCreatedBy(userId),
+    ]);
+    return { leagueCount, squadMembershipCount, createdSquadCount };
+  }
+
   /**
    * Permanent delete — `self` or `rootAdmin`, and the ONE place the account's status gates a
    * write rather than filtering a read (access rule A9, "the one exception"): an ACTIVE account
@@ -431,11 +450,12 @@ export class UserService {
       // Counted behind the account's row lock, which a join or a seat for the account waits for
       // (#3561): one that inserted first is counted, so the delete is refused, not failed.
       const hold = await this.users.holdForDelete(user.id, DELETABLE_USER_STATUSES);
-      if (hold.outcome !== 'HELD') return hold.outcome;
-      if (hasUserDeleteDependencies(hold.counts)) {
+      if (hold !== 'HELD') return hold;
+      const counts = await this.countDeleteDependencies(user.id);
+      if (hasUserDeleteDependencies(counts)) {
         this.logger?.warn({
           action: 'userService.delete.dependenciesExist',
-          data: { userId: user.id, ...hold.counts },
+          data: { userId: user.id, ...counts },
         }, 'Rejected delete due to remaining dependencies');
         throw new UserOperationError(
           'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.',
@@ -443,7 +463,11 @@ export class UserService {
           409,
         );
       }
-      await this.users.deleteUserCascade(user.id, DELETABLE_USER_STATUSES);
+      // The account's row is held first, then its sessions and links go, in the order a refresh
+      // takes them (#1264): the other order deadlocks with a refresh under way.
+      await this.refreshTokens.deleteAllOfUser(user.id);
+      await this.passwordResetTokens.deleteAllOfUser(user.id);
+      await this.users.deleteHeld(user.id, DELETABLE_USER_STATUSES);
       return 'DELETED' as const;
     });
 

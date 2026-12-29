@@ -1,0 +1,48 @@
+import type { LeagueMembershipRepository, SquadWithSeats, UserRepository } from '@poolmaster/shared/db';
+import type { LeagueMembershipStatus, LeagueRole, Squad, SquadMembership, User } from '@poolmaster/shared/domain';
+
+/**
+ * One owner of a squad: the membership, any status, with the member's user and their role in the
+ * squad's league (#1202), null only if they hold no membership there.
+ */
+export interface SquadMemberDetails {
+  membership: SquadMembership;
+  user: User;
+  leagueRole: LeagueRole | null;
+  /** The status of the owner's membership in the squad's league; null when they hold none. */
+  leagueMembershipStatus: LeagueMembershipStatus | null;
+}
+
+/** A squad with its owners (#1165): what a team page and the team list show. */
+export interface SquadDetails extends Squad {
+  members: SquadMemberDetails[];
+}
+
+export interface SquadDetailsReads {
+  users: Pick<UserRepository, 'findByIds'>;
+  leagueMemberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUsers'>;
+}
+
+/**
+ * The league's squads with who sits in them and the role each holds in the league (#3997): the
+ * accounts and the league memberships read once each, however many squads there are.
+ */
+export async function squadDetailsOf(leagueId: string, squads: readonly SquadWithSeats[], reads: SquadDetailsReads): Promise<SquadDetails[]> {
+  const userIds = [...new Set(squads.flatMap((squad) => squad.seats.map((seat) => seat.userId)))];
+  const [users, leagueMemberships] = await Promise.all([
+    reads.users.findByIds(userIds),
+    reads.leagueMemberships.findByLeagueAndUsers(leagueId, userIds),
+  ]);
+  const usersById = new Map(users.map((user) => [user.id, user]));
+  const membershipByUser = new Map(leagueMemberships.map((membership) => [membership.userId, membership]));
+  return squads.map(({ seats, ...squad }) => ({
+    ...squad,
+    members: seats.map((membership) => {
+      const user = usersById.get(membership.userId);
+      // A seat keeps its account: an account any seat names is not deleted.
+      if (user === undefined) throw new Error(`Squad membership ${membership.id} names user ${membership.userId}, who is not there.`);
+      const inLeague = membershipByUser.get(membership.userId);
+      return { membership, user, leagueRole: inLeague?.role ?? null, leagueMembershipStatus: inLeague?.status ?? null };
+    }),
+  }));
+}

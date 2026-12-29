@@ -17,7 +17,7 @@ import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
+import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserDependents, fakeUserRepo } from '../../support/repo-fakes';
 import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, type UserStatusMove } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
@@ -81,16 +81,16 @@ function createPorts(passwordHash: string | null = null) {
   };
 }
 
-function userServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts>, emailChanged = quietEmailChanged(), resetLinks = recordingResetLinks()): UserService {
-  return new UserService(users, ports.userCredentials, ports.refreshTokens, ports.passwordResetTokens, quietNotifier(), emailChanged, resetLinks, () => new Date());
+function userServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts>, emailChanged = quietEmailChanged(), resetLinks = recordingResetLinks(), dependents = fakeUserDependents()): UserService {
+  return new UserService(users, ports.userCredentials, ports.refreshTokens, ports.passwordResetTokens, quietNotifier(), emailChanged, resetLinks, () => new Date(), dependents);
 }
 
 /** `activeRootAdminIds` are the active root admins the root admins' lock answers. */
-function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = []) {
+function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = [], dependents = fakeUserDependents()) {
   const lockActiveRootAdmins = jest.fn().mockResolvedValue([...activeRootAdminIds]);
   // A status write matches while the account still has the status read (#3020): the user as moved.
   const moveStatus = jest.fn().mockImplementation(async (_id: string, move: UserStatusMove) => ({ ...(user ?? buildUser()), status: move.to }));
-  const holdForDelete = jest.fn().mockResolvedValue({ outcome: 'HELD', counts: { leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 } });
+  const holdForDelete = jest.fn().mockResolvedValue('HELD');
   const users = fakeUserRepo({
     findById: jest.fn().mockResolvedValue(user),
     editProfile: jest.fn().mockImplementation(async (id: string, profile: Record<string, unknown>) => ({ ...(user ?? buildUser()), ...profile, id })),
@@ -104,7 +104,7 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
   const ports = createPorts();
   const emailChanged = quietEmailChanged();
   const resetLinks = recordingResetLinks();
-  return { users, ports, lockActiveRootAdmins, holdForDelete, emailChanged, service: userServiceOver(users, ports, emailChanged, resetLinks), resetLinks };
+  return { users, ports, lockActiveRootAdmins, holdForDelete, emailChanged, service: userServiceOver(users, ports, emailChanged, resetLinks, dependents), resetLinks };
 }
 
 beforeEach(() => {
@@ -576,30 +576,46 @@ describe('permanent delete — one operation, either caller', () => {
       .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH', statusCode: 400 });
   });
 
-  it('rejects an account that still holds league-scoped data, counted behind the account\'s row lock', async () => {
-    const { holdForDelete, users, service } = serviceFor(inactive());
-    holdForDelete.mockResolvedValue({ outcome: 'HELD', counts: { leagueCount: 0, squadMembershipCount: 1, createdSquadCount: 0 } });
+  it.each([
+    ['a league membership', { leagueCount: 1 }],
+    ['a squad membership', { squadMembershipCount: 1 }],
+    ['a squad they created', { createdSquadCount: 1 }],
+  ])('rejects an account that %s still names, counted behind the account\'s row lock, and deletes nothing', async (_dependent, counts) => {
+    const { holdForDelete, users, ports, service } = serviceFor(inactive(), {}, [], fakeUserDependents(counts));
 
     await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
       .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', statusCode: 409 });
-    expect(users.deleteUserCascade).not.toHaveBeenCalled();
+    expect(holdForDelete).toHaveBeenCalled();
+    expect(ports.refreshTokens.deleteAllOfUser).not.toHaveBeenCalled();
+    expect(ports.passwordResetTokens.deleteAllOfUser).not.toHaveBeenCalled();
+    expect(users.deleteHeld).not.toHaveBeenCalled();
+  });
+
+  it('deletes an account nothing names with its sessions and its reset links', async () => {
+    const { users, ports, service } = serviceFor(inactive());
+
+    await service.deleteUser(self, 'user-1', 'user@example.com');
+
+    expect(ports.refreshTokens.deleteAllOfUser).toHaveBeenCalledWith('user-1');
+    expect(ports.passwordResetTokens.deleteAllOfUser).toHaveBeenCalledWith('user-1');
+    expect(users.deleteHeld).toHaveBeenCalledWith('user-1', ['INACTIVE', 'SUSPENDED']);
   });
 
   it('refuses with 409 ACCOUNT_STATUS_CHANGED when the delete finds the account ACTIVE again behind its lock, asking only for the deletable statuses', async () => {
-    const { service, users } = serviceFor(inactive(), { holdForDelete: jest.fn().mockResolvedValue({ outcome: 'STATUS_CHANGED' }) });
+    const { service, users } = serviceFor(inactive(), { holdForDelete: jest.fn().mockResolvedValue('STATUS_CHANGED') });
 
     await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
       .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
     expect(users.holdForDelete).toHaveBeenCalledWith('user-1', ['INACTIVE', 'SUSPENDED']);
-    expect(users.deleteUserCascade).not.toHaveBeenCalled();
+    expect(users.deleteHeld).not.toHaveBeenCalled();
   });
 
   it('refuses with 404 USER_NOT_FOUND when another delete removed the account first, behind the same lock', async () => {
-    const { service, users } = serviceFor(inactive(), { holdForDelete: jest.fn().mockResolvedValue({ outcome: 'GONE' }) });
+    const { service, users } = serviceFor(inactive(), { holdForDelete: jest.fn().mockResolvedValue('GONE') });
 
     await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
       .rejects.toMatchObject({ code: 'USER_NOT_FOUND', statusCode: 404 });
-    expect(users.deleteUserCascade).not.toHaveBeenCalled();
+    expect(users.deleteHeld).not.toHaveBeenCalled();
   });
 
   it('refuses the last root admin, even though they are already inactive', async () => {

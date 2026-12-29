@@ -5,6 +5,7 @@ import {
   loadLeaderboardField,
   loadScoringField,
   loadScoredMatches,
+  pickedRowScores,
   scoreContestField,
   toParticipantScores,
 } from '../../../packages/core-api/src/modules/contests/contest-leaderboard-reads';
@@ -223,6 +224,44 @@ describe('composite total scoring', () => {
 // #478: every round a golfer does not play scores a fixed 80 strokes in contest scoring, as
 // 80 minus that round's par against par.
 // Team scores come from an event's games; nothing else a contest scores does (#3985).
+describe('how one entry\'s settled picks scored (#4096)', () => {
+  const leader = golfer('sep-leader', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 70, -2], [3, 'COMPLETED', 70, -2]]);
+  const cut = golfer('sep-cut', 'ELIMINATED', [[1, 'COMPLETED', 72, 0], [2, 'MISSED_CUT', 74, 2]]);
+  /** The row as a read by id answers it. */
+  const picked = (row: SportEventParticipantView) => ({ ...row, entry: { ...row.entry, seedNumber: undefined } });
+  const of = (row: SportEventParticipantView, scoring: ContestScoringSettings) => ({
+    contestId: 'contest-1', sportEventId: 'event-1', rows: [picked(row)], teams: [], matches: [], event: scoringEventRead({ status: SportEventStatus.COMPLETED }), scoring, coverage: { slotDefinitionIds: ['def-tournament'] },
+  });
+  const findFieldRounds = async () => [1, 2, 3, 4].map((roundNumber) => ({ sportEventId: 'event-1', roundNumber, calledOff: roundNumber === 4 }));
+
+  it('explains a cut golfer by the rounds the field went on to play, read as one number, as the whole field\'s scoring does, and works out no score', async () => {
+    const deps = { compositeTotals: { findCompositeTotals: jest.fn() }, fieldGames: { findFieldRounds }, eventField: { highestStartedRound: async () => 3 } };
+    const [, wholeField] = await scoreContestField(deps, { ...of(cut, GOLF_SCORING), field: field(leader, cut) });
+
+    const [alone] = await pickedRowScores(deps, of(cut, GOLF_SCORING));
+
+    expect(alone).toEqual({ ...wholeField, score: null });
+    expect(alone.detail).toEqual({ scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [3] });
+  });
+
+  it('explains a golfer in a contest that charges for no unplayed round with none', async () => {
+    const deps = { compositeTotals: { findCompositeTotals: jest.fn() }, fieldGames: { findFieldRounds }, eventField: { highestStartedRound: async () => 3 } };
+    const [alone] = await pickedRowScores(deps, of(cut, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } }));
+    expect(alone.detail).toEqual({ scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] });
+  });
+
+  it('explains a player summed over their Games by their stat line, with no score, and reads nothing for an entry with no picks', async () => {
+    const findCompositeTotals = jest.fn().mockResolvedValue([{ participantId: cut.participant.id, total: 31, gameCount: 1, asOf: null, stats: [] }]);
+    const deps = { compositeTotals: { findCompositeTotals }, fieldGames: { findFieldRounds: jest.fn() }, eventField: { highestStartedRound: jest.fn() } };
+    const composite = of(cut, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} });
+
+    expect(await pickedRowScores(deps, composite)).toMatchObject([{ sportEventParticipantId: 'sep-cut', score: null, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1, stats: [] } }]);
+    expect(await pickedRowScores(deps, { ...composite, rows: [] })).toEqual([]);
+    expect(findCompositeTotals).toHaveBeenCalledTimes(1);
+    expect(deps.eventField.highestStartedRound).not.toHaveBeenCalled();
+  });
+});
+
 describe('the games a contest\'s scoring reads', () => {
   const eventOf = (sport: Sport) => ({ id: 'event-1', ...scoringEventRead(), sport, ...sportPlay(sport) });
   const teamGames = [legacyMatch({ id: 'match-1', sportEventId: 'event-1', roundNumber: 1, matchNumber: 1 })];

@@ -118,6 +118,11 @@ export function buildLeagueContestPath(leagueCode: string, contestId: string) {
   return `/league/${leagueCode}/contests/${contestId}`;
 }
 
+/** One entry's bracket opened from the leaderboard, on its own page (#4096). */
+export function buildLeagueContestBracketPath(leagueCode: string, contestId: string, entryId: string) {
+  return `${buildLeagueContestPath(leagueCode, contestId)}/leaderboard/${encodeURIComponent(entryId)}`;
+}
+
 /** One entry opened on its contest's page (`?entry=`, #1762), as emails and shared links name it. */
 export function buildLeagueContestEntryLinkPath(leagueCode: string, contestId: string, entryId: string) {
   return `${buildLeagueContestPath(leagueCode, contestId)}?entry=${encodeURIComponent(entryId)}`;

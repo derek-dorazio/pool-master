@@ -2,6 +2,7 @@ import { buildContest } from './contest-admin-fixtures';
 import type {
   BracketLeaderboardResponse,
   ContestDetailDto,
+  ContestEntryStandingDetailDto,
   ContestEntryDetailResponse,
   GamePicksResponse,
   LeagueContextResponse,
@@ -201,6 +202,32 @@ export function bracketContestFixture(overrides: Partial<ContestDetailDto> = {})
     sportEvents: [{ tierSetSeasonSlotId: null, sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: BRACKET_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,
   });
+}
+
+/** entry-2's opened leaderboard row (#4096): its place and its filled bracket, as `getContestEntryStanding` answers. */
+export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDetailDto> = {}): ContestEntryStandingDetailDto {
+  return {
+    id: 'entry-2',
+    name: 'Chalk All The Way',
+    squad: { id: 'squad-2', name: 'Derek’s Great Golf Guys' },
+    position: 1,
+    tied: false,
+    displayPosition: '1',
+    totalText: '12',
+    standing: { kind: 'BRACKET', maxPossiblePoints: 20, champion: { sportEventParticipantId: TEAMS.duke.sportEventParticipantId, name: 'Duke', seedNumber: 1, outcome: 'PENDING' } },
+    contestSeasonSlotId: 'contest-slot-event-1',
+    slotResult: null,
+    picks: {
+      kind: 'BRACKET',
+      games: filledBracketGames().map(({ sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status, sides, pick }) => ({
+        sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status,
+        sides: sides.map(({ sideNumber, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, team, predictedTeam, predictedFedSeat })),
+        pick: pick && { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome ?? 'PENDING', points: pick.points },
+      })),
+      tiebreakerValue: 141,
+    },
+    ...overrides,
+  };
 }
 
 export function bracketLeaderboardFixture(overrides: Partial<BracketLeaderboardResponse> = {}): BracketLeaderboardResponse {

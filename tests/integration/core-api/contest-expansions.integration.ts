@@ -6,15 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { LeaguePaymentKind, LeagueStatus } from '@poolmaster/shared/domain';
 import type { ContestExpansionWrite } from '@poolmaster/shared/db';
-import { PrismaContestExpansionRepository } from '../../../packages/core-api/src/adapters';
-import {
-  cleanupTestData,
-  createTestUser,
-  getAppPrisma,
-  getPrisma,
-  setupIntegrationTests,
-  teardownIntegrationTests,
-} from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { anySeason } from '../../support/contest-rows';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -138,7 +130,7 @@ describe('contest_expansions and league_payments', () => {
 });
 
 describe('PrismaContestExpansionRepository (#987)', () => {
-  const repo = () => new PrismaContestExpansionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const repo = () => integrationAdapters().contestExpansions;
   const write = (leagueId: string, contestId: string, payerId: string, entriesPerContest: number, amountCents = 0): ContestExpansionWrite => ({
     contestId,
     leagueId,
@@ -151,10 +143,10 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     whileLeagueStatusIn: [LeagueStatus.ACTIVE],
   });
 
-  it('reads a contest with no expansion and no entries as such', async () => {
+  it('reads a contest with no expansion as such, with nothing paid', async () => {
     const { contest } = await createLeagueAndContest();
 
-    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: null, entryCount: 0, paidCents: 0 });
+    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: null, paidCents: 0 });
   });
 
   it('writes the expansion with its payment line, described from the band it had, and reads the highest band back', async () => {
@@ -163,7 +155,7 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     await expect(repo().expand(write(league.id, contest.id, payer.id, 100))).resolves.toEqual({ status: 'expanded', expandedTo: 100 });
     await expect(repo().expand(write(league.id, contest.id, payer.id, 200))).resolves.toEqual({ status: 'expanded', expandedTo: 200 });
 
-    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, entryCount: 0, paidCents: 0 });
+    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, paidCents: 0 });
     const lines = await getPrisma().leaguePayment.findMany({ where: { leagueId: league.id }, orderBy: { paidAt: 'asc' } });
     expect(lines.map((line) => line.description)).toEqual(['none to 100', '100 to 200']);
   });
@@ -175,7 +167,7 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     await repo().expand(write(league.id, contest.id, payer.id, 200, 1000));
     await repo().expand(write(other.league.id, other.contest.id, other.payer.id, 500, 9900));
 
-    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, entryCount: 0, paidCents: 2500 });
+    await expect(repo().findState(contest.id)).resolves.toEqual({ expandedTo: 200, paidCents: 2500 });
   });
 
   it('writes nothing for a band at or below the contest\'s highest, answering notAbove with that band', async () => {

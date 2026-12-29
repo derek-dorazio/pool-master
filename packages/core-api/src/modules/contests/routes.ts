@@ -18,10 +18,12 @@ import {
   requireWritableLeague,
   type LeagueScopedModuleOptions,
 } from '../leagues/permissions';
+import type { ContestEntryStandingService } from './entry-standing';
 import type { ContestService } from './service';
 import {
   createContestHandlers,
   createCreateContestHandler,
+  createGetContestEntryStandingHandler,
   createGetLeaguePlanUsageHandler,
 } from './handler';
 import type { ContestManagementService } from '../contest-management/service';
@@ -139,6 +141,8 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
  */
 export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
   contestService: ContestService;
+  /** One entry's row opened on a leaderboard. */
+  entryStandings: ContestEntryStandingService;
   /** The contest a route's path names: its league is the route's access scope. */
   contests: ContestRepository;
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -255,6 +259,32 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getLeaderboard,
+  });
+
+  routes.get('/:contestId/leaderboard/entries/:entryId', {
+    schema: {
+      tags: ['Contests'],
+      summary: 'Open one entry\'s row on a contest\'s leaderboard',
+      description:
+        'Purpose: one entry\'s row opened on a leaderboard, whatever the contest type, in the covered slot on screen. Returns: `ContestEntryStandingDetailDto`: the entry\'s place and total in the contest, its place and total in the slot, and its scored picks there. Don\'t use for: a leaderboard\'s rows (use `getContestLeaderboard`, `getBracketLeaderboard`, `getPickEmLeaderboard` or `getSurvivorLeaderboard`), or picks on a pick screen (use `getContestEntry`, `getGamePicks`). Loads: while the slot is in play, nothing beyond the leaderboard the server already keeps; once it has settled, this entry\'s saved results and no other entry\'s, with the result lines of its own picks\' participants as a child join, because the expanded row shows how each pick scored, and in a tiered or budget contest those picks\' tiers or prices. A settled lineup of a knockout event also reads who played and won each of the event\'s matches, and its teams\' names and seeds, with no score: a bye, a team that is out, an upset\'s bonus and an opponent\'s name follow from them. The row\'s place and total are always the contest\'s: saved once the contest has completed, off the kept leaderboard until then. Who sees what: a lineup or a bracket is opened by anyone once the picks are revealed; a pick\'em or survivor pick is its own team\'s until its game has kicked off, and left out of the answer for anyone else. A squares contest has no rows to open: its grid is its leaderboard. Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+      operationId: 'getContestEntryStanding',
+      querystring: schemaRef('ContestEntryStandingQuery'),
+      response: {
+        200: schemaRef('ContestEntryStandingDetailDto'),
+        400: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_FORMAT_MISMATCH (a squares contest: its grid is its leaderboard), CONTEST_LEADERBOARD_PICKS_HIDDEN (the slot\'s picks are not revealed yet, or no event plays it) or CONTEST_LEADERBOARD_SCORING_MISMATCH (the contest\'s scoring definition scores no participant).',
+        },
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_NOT_FOUND, CONTEST_ENTRY_NOT_FOUND (no such entry in the contest, or it has no row because it never submitted) or CONTEST_SLOT_NOT_IN_CONTEST (the slot is not one the contest covers).',
+        },
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    handler: createGetContestEntryStandingHandler(opts.entryStandings),
   });
 
   routes.get('/:contestId/bracket-leaderboard', {

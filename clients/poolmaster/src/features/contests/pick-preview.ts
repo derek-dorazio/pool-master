@@ -176,7 +176,7 @@ export function previewTeamPick(week: PickEmWeek, game: PickEmGame, team: PickEm
 }
 
 /** The trial picks after a tap on a bracket line: its team, or the play-in-fed seat it holds (10h.2f.2). */
-export function previewBracketPick(week: PickEmWeek, game: PickEmGame, line: BracketTeam): GamePickWrite[] {
+export function previewBracketPick(week: PickEmWeek, game: Pick<PickEmGame, 'sportEventRoundMatchId'>, line: BracketTeam): GamePickWrite[] {
   return withWrites(week, [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write }]);
 }
 

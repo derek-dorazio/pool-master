@@ -3,6 +3,8 @@ import type { ContestStatus } from '@poolmaster/contract';
 import {
   getBracketLeaderboardOptions,
   getBracketLeaderboardQueryKey,
+  getContestEntryStandingOptions,
+  getContestEntryStandingQueryKey,
   getContestLeaderboardOptions,
   getContestLeaderboardQueryKey,
   getPickEmLeaderboardOptions,
@@ -18,7 +20,7 @@ import { useContestStatusOfBoard } from './use-contest-query';
 /**
  * A contest's standings reads, whichever board its type has (the roster board on every event, a
  * bracket's, a pick'em's, a survivor's, a squares board): what a status change or a write that
- * moves places makes stale.
+ * moves places makes stale, with the entries opened from them.
  */
 export function leaderboardReads(contestId: string) {
   const path = { path: { contestId } };
@@ -28,7 +30,25 @@ export function leaderboardReads(contestId: string) {
     readsOf(getPickEmLeaderboardQueryKey, path),
     readsOf(getSurvivorLeaderboardQueryKey, path),
     readsOf(getSquaresBoardQueryKey, path),
+    readsOf(getContestEntryStandingQueryKey, path),
   ];
+}
+
+/**
+ * One entry's opened leaderboard row (#4096): its place and total in the contest, and its picks in
+ * one covered slot as the viewer may see them, on its board's cadence. Reads nothing until the
+ * slot is known.
+ */
+export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, entryId, status }: {
+  contestId: string;
+  contestSeasonSlotId: string | null;
+  entryId: string;
+  status: ContestStatus | null | undefined;
+}) {
+  return useQuery({
+    ...getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId: contestSeasonSlotId ?? '' } }),
+    ...leaderboardCadence(contestId, status, contestSeasonSlotId !== null),
+  });
 }
 
 /**

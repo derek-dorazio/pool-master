@@ -7,7 +7,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
+import type { ContestEntryRepository, ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
 import { isActiveLeague, ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
@@ -26,7 +26,8 @@ export class ContestExpansionError extends Error {
 export interface ContestExpansionServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
-  expansions: ContestExpansionRepository;
+  expansions: Pick<ContestExpansionRepository, 'findState' | 'expand'>;
+  entries: Pick<ContestEntryRepository, 'countAllOfContest'>;
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   entryWindow: Pick<ContestService, 'areEntriesOpen'>;
   /** BILLING_CONFIG as it stands now. */
@@ -171,9 +172,11 @@ export class ContestExpansionService {
   }
 
   private async describe(contest: ContestWithDraw): Promise<ContestExpansionResponse> {
-    const [entitlements, state, expandable] = await Promise.all([
+    const [entitlements, state, entryCount, expandable] = await Promise.all([
       this.deps.planEntitlements.forLeague(contest.leagueId),
       this.deps.expansions.findState(contest.id),
+      // Drafts included: what the cap counts.
+      this.deps.entries.countAllOfContest(contest.id),
       // Until it stops taking entries: a draft has not started taking them (the #931 plan Q6).
       contest.status === ContestStatus.DRAFT ? true : this.deps.entryWindow.areEntriesOpen(contest),
     ]);
@@ -181,7 +184,7 @@ export class ContestExpansionService {
     const entriesPerContest = contestEntriesCap(entitlements, state.expandedTo);
     return {
       entriesPerContest,
-      entryCount: state.entryCount,
+      entryCount,
       expandedTo: state.expandedTo,
       expandable,
       paymentsEnabled: config.paymentsEnabled,

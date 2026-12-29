@@ -116,8 +116,9 @@ export type {
   FedParticipantsAdd,
   FedParticipantMapping,
   SportLeagueParticipantRepository,
-  SquadDetails,
-  SquadMemberDetails,
+  CustomerAccount,
+  MemberLeague,
+  SquadWithSeats,
   LeagueUser,
   SquadMembershipWithSquadName,
   SquadMembershipRepository,
@@ -128,7 +129,6 @@ export type {
   SquadRepository,
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
-  UserDeleteDependencyCounts,
   UserDeleteHold,
   UserRepository,
   ActorHold,
@@ -256,6 +256,7 @@ export type {
   PlayerSetDueSlot,
   ValuedSlot,
   SportEventParticipantView,
+  PickedFieldRow,
   ScoringFieldRow,
   RoundProgressRow,
   BracketTeam,
@@ -370,6 +371,7 @@ export type {
   SportRepository,
   TierAssignment,
   HandTierPlacement,
+  PickedRowValue,
   RowValuation,
   ValuationTierKeyAndPrice,
   PlatformTierProfileRepository,
@@ -377,12 +379,7 @@ export type {
   LeagueMappingDefinitions,
   LeagueSyncMapping,
 } from './sport-catalog-ports';
-export type {
-  CustomerLeagueCommissioner,
-  CustomerLeagueFacts,
-  CustomerLeagueRecord,
-  CustomerReader,
-} from './customer-ports';
+export type { ContestDeletes } from './contest-delete-ports';
 export type {
   ContestEntrySquareClaim,
   ContestEntrySquareClaimResult,
@@ -425,10 +422,9 @@ export type {
   ContestExpansionState,
   ContestExpansionWrite,
   ContestExpansionWriteResult,
-  LeaguePaymentRecord,
+  LeaguePaymentLine,
   LeaguePaymentRepository,
-  PayerPaymentRecord,
-  PaymentPayer,
+  PayerPaymentLine,
 } from './billing-ports';
 export type { ProviderLeagueRowCreate, ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from './provider-ports';
 export type { LatestRemap, ProviderRemapRepository, RemapKickoffOverride, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';

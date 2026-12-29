@@ -12,6 +12,7 @@ export * from './contest-scoring.dto';
 export * from './contests.dto';
 export * from './selections.dto';
 export * from './predictions.dto';
+export * from './contest-entry-standing.dto';
 export * from './pick-preview.dto';
 export * from './participants.dto';
 export * from './config.dto';

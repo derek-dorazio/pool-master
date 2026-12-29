@@ -71,4 +71,8 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     ]);
     return standings + finishes;
   }
+
+  async deleteAllOfLeague(leagueId: string): Promise<void> {
+    await this.prisma.leagueChampionshipYear.deleteMany({ where: { leagueId } });
+  }
 }

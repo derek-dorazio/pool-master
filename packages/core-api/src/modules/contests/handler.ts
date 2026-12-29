@@ -8,6 +8,7 @@ import {
   CreateContestRequestSchema,
   UpdateContestEntryRequestSchema,
   type ContestListResponse,
+  type ContestEntryStandingQuery,
   type ContestLeaderboardQuery,
   type PredictionLeaderboardQuery,
   type MyContestEntryListResponse,
@@ -34,6 +35,7 @@ import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
 import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import type { ContestEntryStandingService } from './entry-standing';
 import type { ContestService, ContestViewer } from './service';
 import {
   type ContestManagementService,
@@ -51,6 +53,32 @@ function readContestViewer(request: FastifyRequest): ContestViewer {
   return {
     userId: request.authUser?.userId as string,
     isRootAdmin: request.authUser?.isRootAdmin === true,
+  };
+}
+
+/** The handler of an entry's row opened on its contest's leaderboard (#4096). */
+export function createGetContestEntryStandingHandler(entryStandings: ContestEntryStandingService) {
+  return async function getContestEntryStanding(
+    request: FastifyRequest<{ Params: { contestId: string; entryId: string }; Querystring: ContestEntryStandingQuery }>,
+    reply: FastifyReply,
+  ) {
+    const logger = createRequestContextLogger(request);
+    const { contestId, entryId } = request.params;
+    const { contestSeasonSlotId } = request.query;
+    const viewerUserId = request.authUser?.userId as string;
+    try {
+      const standing = await entryStandings.getEntryStanding({ contestId, entryId, contestSeasonSlotId, viewerUserId });
+      logger.info({ contestId, entryId, contestSeasonSlotId, viewerUserId }, 'contest entry standing route completed');
+      return standing;
+    } catch (err) {
+      if (err instanceof ContestNotFoundError) return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+      if (err instanceof ContestEntryNotFoundError) return sendError(reply, 404, 'CONTEST_ENTRY_NOT_FOUND', err.message);
+      if (err instanceof ContestOperationError) {
+        logger.warn({ contestId, entryId, contestSeasonSlotId, viewerUserId, code: err.code }, 'contest entry standing route rejected');
+        return sendError(reply, err.code === 'CONTEST_SLOT_NOT_IN_CONTEST' ? 404 : 400, err.code, err.message);
+      }
+      throw err;
+    }
   };
 }
 

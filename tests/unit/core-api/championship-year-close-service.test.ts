@@ -10,6 +10,7 @@ import { ChampionshipYearCloseService, type ChampionshipYearCloseServiceDeps } f
 import { BackgroundJobType, ClosedYearFinishOutcome, ContestResultCount, ContestType, pointsOf, TemplateCoverageMode, type BackgroundJobRequest, type Squad } from '@poolmaster/shared/domain';
 import { testDomainEvents } from '../../support/domain-events';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
+import { unexercised } from '../../support/unexercised';
 import { buildLeague, buildSquad } from '../../factories';
 
 const NOW = new Date('2026-02-10T12:00:00.000Z');
@@ -66,6 +67,9 @@ class InMemoryChampionshipYears implements LeagueChampionshipYearRepository {
   async countSavedHistoryOfSquad(): Promise<number> {
     return 0;
   }
+
+  /** Not asked by a close: the league delete's write. */
+  deleteAllOfLeague = unexercised('LeagueChampionshipYearRepository.deleteAllOfLeague');
 
   async close(key: LeagueChampionshipYearKey, closedAt: Date, record: LeagueChampionshipYearRecord, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
     if (this.closed.has(this.keyOf(key))) return false;

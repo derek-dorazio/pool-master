@@ -27,6 +27,7 @@ import {
 import type { CupContests } from '../../packages/core-api/src/modules/cups/cup-contests';
 import { buildLeague } from '../factories';
 import { InMemoryCrownedCups } from './in-memory-crowned-cups';
+import { unexercised } from './unexercised';
 import { ALL_CONTESTS_PROFILE, InMemoryPointsProfiles, STANDARD_PROFILE } from './points-profiles';
 
 /** A Season by its sports league and year, which the tests name it by; `inMemorySeasonId` is its id. */
@@ -270,6 +271,9 @@ export class InMemoryCups implements CupRepository {
   async findOpenByLeague(leagueId: string): Promise<Cup[]> {
     return this.cups.filter((cup) => cup.leagueId === leagueId && cup.status === CupStatus.OPEN);
   }
+
+  /** A league delete's write, which no test makes through this world. */
+  deleteAllOfLeague = unexercised('CupRepository.deleteAllOfLeague');
 
   /** Writes a contest's finishes as settlement does: from its ranked entries. */
   settle(contestId: string): void {

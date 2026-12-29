@@ -22,13 +22,13 @@ import type {
   LeaguePlan,
   LeagueInvitation,
   LeagueMembership,
-  LeagueMembershipStatus,
   LeagueRole,
   SportLeagueParticipant,
   SportLeagueParticipantProviderMapping,
   ParticipantStatus,
   ParticipantType,
-  Sport,
+  CustomerUser,
+  CustomerUserLeague,
   Squad,
   SquadStatus,
   LeagueStatus,
@@ -233,42 +233,40 @@ export interface UserRepository {
   lockActiveRootAdmins(): Promise<string[]>;
 
   /**
-   * Takes the account's row `FOR UPDATE` for the rest of the unit of work, then answers how many
-   * league memberships, team memberships and created teams still name it (HELD), read behind the
-   * lock (#3048, #3561); GONE when a delete that ran first already removed the account, and
-   * STATUS_CHANGED when it no longer has one of `whileStatusIn`. A join or a
-   * seat inserts its row under a key-share lock on the account, which this lock waits for and
-   * then blocks: an insert that ran first is counted here, and one that comes after waits for the
-   * delete and then finds the account gone. Taken after the active root admins' lock, in the
-   * order every account write takes them.
+   * Takes the account's row `FOR UPDATE` for the rest of the unit of work, before its delete
+   * (#3048, #3561): HELD, or GONE when a delete that ran first already removed the account, or
+   * STATUS_CHANGED when behind the lock it no longer has one of `whileStatusIn`. A join or a seat
+   * inserts its row under a key-share lock on the account, which this lock waits for and then
+   * blocks: what the leagues' and the squads' owners count for the account afterwards
+   * (`countOfUser`, `countCreatedBy`) includes an insert that ran first, and one that comes after
+   * waits for the delete and then finds the account gone. Taken after the active root admins' lock,
+   * in the order every account write takes them.
+   * Returns: the outcome, and nothing of the account.
    */
   holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteHold>;
 
   /**
-   * Deletes the user with their refresh tokens and password reset links. The caller holds the
-   * account first with `holdForDelete`, which answered its status and counts behind the lock, and
-   * refuses while any league or team row still names it: the rows a league or a team holds for the
-   * user are not deleted here. Guarded on `whileStatusIn` as well, and throws, writing nothing,
-   * should the account have left them.
+   * Deletes the account's own row, the last step of an account delete. The caller holds it first
+   * with `holdForDelete`, refuses while any league or team row names it, and deletes its sessions
+   * and reset links with their owner's `deleteAllOfUser`. Guarded on `whileStatusIn` as well, and
+   * throws, writing nothing, should the account have left them.
    */
-  deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void>;
+  deleteHeld(id: string, whileStatusIn: readonly UserStatus[]): Promise<void>;
+  /**
+   * Every account on the platform, by last name, first name and then email, for the root admin's
+   * Customers grid of users, which loads every row and filters in the browser.
+   * Returns: the columns the grid shows, with when it last signed in; the leagues it is in are the
+   * leagues owner's (`LeagueMembershipRepository.findLeaguesOfActiveMembers`).
+   * Don't use for: anything but that grid. A page names its accounts by id (`findByIds`).
+   */
+  findAllForCustomers(): Promise<CustomerAccount[]>;
 }
 
 /** What holding an account for its delete found behind the lock (`holdForDelete`). */
-export type UserDeleteHold =
-  | { outcome: 'HELD'; counts: UserDeleteDependencyCounts }
-  | { outcome: 'GONE' }
-  | { outcome: 'STATUS_CHANGED' };
+export type UserDeleteHold = 'HELD' | 'GONE' | 'STATUS_CHANGED';
 
-/**
- * The league-scoped rows that block a hard delete of a user. There is no count of leagues
- * created: every league creator holds a COMMISSIONER membership, which `leagueCount` counts.
- */
-export interface UserDeleteDependencyCounts {
-  leagueCount: number;
-  squadMembershipCount: number;
-  createdSquadCount: number;
-}
+/** One account as the root admin's Customers grid lists it, before the leagues it is in. */
+export type CustomerAccount = Omit<CustomerUser, 'leagues'>;
 
 // --- League ---
 
@@ -291,8 +289,6 @@ export interface LeagueSetupFacts {
   hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
-  /** Whether the league has any contest, a Set up draft included. */
-  hasContest: boolean;
   /** Whether the league has a favorite sport league (#2709). */
   hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
@@ -303,7 +299,12 @@ export interface LeagueSetupFacts {
 
 /** Reads and writes a league's setup guide (#2705). Each timestamp is written once. */
 export interface LeagueSetupGuideRepository {
-  /** The league's setup facts, or null for a missing league. */
+  /**
+   * The league's setup facts, or null for a missing league. Whether it has a contest yet is the
+   * contests owner's (`ContestRepository.hasAnyInLeague`).
+   * Returns: the league's status and guide times, and whether it has a second member, an email
+   * invitation, a join link and a favorite; no counts.
+   */
   readFacts(leagueId: string): Promise<LeagueSetupFacts | null>;
   /** Records that a commissioner confirmed the settings; a league already confirmed keeps its first time. */
   markSettingsReviewed(leagueId: string, at: Date): Promise<void>;
@@ -328,8 +329,12 @@ export interface LeagueFeatureSwitchRepository {
  * emails' targets. A league with none favors nothing and hears about every sport league.
  */
 export interface LeagueFavoriteSportLeagueRepository {
-  /** The league's favorites, in the platform's sport league order (its sport's place, then name). */
-  findByLeague(leagueId: string): Promise<{ sportLeagueId: string; sport: Sport }[]>;
+  /**
+   * The league's favorites, in the platform's sport league order (its sport's place, then name).
+   * Returns: the sport leagues' ids.
+   * Don't use for: several leagues' favorites (`findByLeagues`).
+   */
+  findByLeague(leagueId: string): Promise<string[]>;
   /** Each league's favorite sport league ids, in one read; a league with none is left out. */
   findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>>;
   /** Replaces the league's favorites whole and sets how its commissioners hear about events, in one transaction. */
@@ -405,15 +410,27 @@ export interface LeagueRepository {
    */
   inactivate(id: string): Promise<League | null>;
   /**
-   * Deletes the league and everything it holds (#3004): its contests with their entries, picks and
-   * configurations, its invitations, team and league memberships, its closed championship years and
-   * cups with every row saved under them (#4017), and then its teams. One change of one
-   * aggregate. The league's contests' row locks come first, in id order, the order a random draw
-   * takes them in (#646). The league's own row lock comes before them (league, then contest,
-   * `architecture-rules.md` §5), and the status read behind it: false, deleting nothing, unless the
-   * league is INACTIVE, so an activation that commits first is never deleted under.
+   * Takes the league's row lock, `FOR UPDATE`, for the rest of the unit of work, before its delete
+   * (`LeagueDelete`): false, and nothing may be deleted, unless the league is INACTIVE behind the
+   * lock, so an activation that commits first is never deleted under (#3024). The first lock of the
+   * delete: league, then teams, then contests (`architecture-rules.md` §5).
+   * Don't use for: the close of one of its years (`lockForYearClose`).
    */
-  deleteLeagueCascade(id: string): Promise<boolean>;
+  holdForDelete(id: string): Promise<boolean>;
+  /**
+   * Deletes the league's own rows, its invitations, its memberships and then itself: the last step
+   * of its delete (`LeagueDelete`), once every other owner has deleted what it holds for the
+   * league. The caller holds the league (`holdForDelete`). Throws, writing nothing, should it not
+   * be INACTIVE.
+   */
+  deleteHeld(id: string): Promise<void>;
+  /**
+   * Every league on the platform, active or not, by name and then code, for the root admin's
+   * Customers grid of leagues, which loads every row and filters in the browser.
+   * Returns: each league's own columns.
+   * Don't use for: a job that walks every league. Use `findPage`.
+   */
+  findAllForCustomers(): Promise<League[]>;
   /**
    * Takes the league's row lock, `FOR UPDATE`, until the unit of work it runs in ends, for the close
    * of one of its championship years (`ChampionshipYearCloseService.closeYear`, #4017), before the
@@ -535,10 +552,11 @@ export interface LeagueMembershipRepository {
 
   /**
    * Active member counts for several leagues at once, keyed by league id. Leagues with no
-   * active members are absent from the map rather than present with 0. Called by the member
-   * joined email, which says how many the league now has.
-   * Don't use for: a number on a league list or page; a page shows no count of a list it does not
-   * show (#4106).
+   * active members are absent from the map rather than present with 0.
+   * Called by: the member joined email, which says how many the league now has, and the root
+   * admin's Customers grid (`CustomerService.listLeagues`).
+   * Don't use for: a number on any other league list or page; a page shows no count of a list it
+   * does not show (#4106), and the Customers grid is the one exception.
    */
   countActiveByLeagues(leagueIds: string[]): Promise<Map<string, number>>;
   /**
@@ -550,6 +568,34 @@ export interface LeagueMembershipRepository {
    * (`findByUser`).
    */
   findByLeagueAndUser(leagueId: string, userId: string, options?: MembershipReadOptions): Promise<LeagueMembership | null>;
+  /**
+   * The memberships the listed users hold in one league, of any status, in no order, in one read:
+   * the role a squad's owners hold in its league, on a team page and the team list. A user with
+   * none is absent. Always read from the database, never the task's cache.
+   * Don't use for: an access check, or one user's membership (`findByLeagueAndUser`).
+   */
+  findByLeagueAndUsers(leagueId: string, userIds: readonly string[]): Promise<LeagueMembership[]>;
+  /**
+   * How many league memberships name the user, whatever their status: a user with any is not
+   * deleted. Counted behind the account's row lock (`UserRepository.holdForDelete`).
+   * Don't use for: the user's leagues (`findByUser`).
+   */
+  countOfUser(userId: string): Promise<number>;
+  /**
+   * The ACTIVE commissioners of the listed leagues, by last name, first name and then user id, for
+   * the root admin's Customers grid of leagues.
+   * Returns: the league's and the user's id; the users' names are their owner's
+   * (`UserRepository.findByIds`).
+   * Don't use for: whether one league keeps a commissioner (`findCommissioners`).
+   */
+  findCommissionersOfLeagues(leagueIds: readonly string[]): Promise<LeagueUser[]>;
+  /**
+   * The leagues each of the listed users is an ACTIVE member of, by league name, for the root
+   * admin's Customers grid of users.
+   * Returns: one row for each membership: the user's id, and its league's id, code and name.
+   * Don't use for: one user's own leagues (`LeagueRepository.findByUser`).
+   */
+  findLeaguesOfActiveMembers(userIds: readonly string[]): Promise<MemberLeague[]>;
   /**
    * Every league's ACTIVE MEMBER memberships that joined from `from` up to but not at `to`, in the
    * order they joined, then by id: the sweep finds each league with joins on a day (#903). A
@@ -596,24 +642,18 @@ export interface LeagueMembershipRepository {
 }
 
 /**
- * One owner of a squad: the membership, any status, with the member's user and their role in the
- * squad's league (#1202), null only if they hold no membership there.
+ * A squad with its seats (#1165): every membership, any status, in join order. Who sits in them,
+ * and the role each holds in the league, are the users' and the leagues' owners'
+ * (`squadDetailsOf`, `modules/squads/squad-details.ts`).
  */
-export interface SquadMemberDetails {
-  membership: SquadMembership;
-  user: User;
-  leagueRole: LeagueRole | null;
-  /** The status of the owner's membership in the squad's league; null when they hold none. */
-  leagueMembershipStatus: LeagueMembershipStatus | null;
+export interface SquadWithSeats extends Squad {
+  seats: SquadMembership[];
 }
 
-/**
- * A squad with its owners (#1165): every membership, any status, in join order, each with its
- * user. What a team page and the team list show, read in one go rather than squad, then
- * memberships, then every user in the league.
- */
-export interface SquadDetails extends Squad {
-  members: SquadMemberDetails[];
+/** One league a user is an active member of, as the root admin's Customers grid of users names it. */
+export interface MemberLeague {
+  userId: string;
+  league: CustomerUserLeague;
 }
 
 /** A person in a league. */
@@ -632,7 +672,7 @@ export interface SquadRepository {
    * One squad's own row, flat: no relation, no computed field. For its league (a scope check), its
    * status, or its name and icon for an invitation. It must never grow: a caller that needs more than
    * the squad's own columns gets a named read.
-   * Don't use for: the squad with its owners (`findDetailsById`), or the league's squads
+   * Don't use for: the squad with its owners (`findWithSeatsById`), or the league's squads
    * (`findAllOfLeague`).
    */
   findById(id: string): Promise<Squad | null>;
@@ -647,22 +687,24 @@ export interface SquadRepository {
    * and the history name a stored squad id by, and what a team picker offers, since a squad that has
    * gone inactive keeps its places.
    * Don't use for: how many squads are active (`countActiveByLeague`), the squads with their owners
-   * (`findDetailsByLeague`), one squad (`findById`), or the few squads a list
+   * (`findAllWithSeatsOfLeague`), one squad (`findById`), or the few squads a list
    * names (`findByIds`).
    */
   findAllOfLeague(leagueId: string): Promise<Squad[]>;
   /**
-   * One squad with its owners, for the squad's page.
+   * One squad with every seat on it, for the squad's page.
+   * Returns: the squad's own columns and its seats, any status, in join order.
    * Don't use for: a check on the squad alone, its league or name (`findById`), or the Teams page
-   * (`findDetailsByLeague`).
+   * (`findAllWithSeatsOfLeague`).
    */
-  findDetailsById(id: string): Promise<SquadDetails | null>;
+  findWithSeatsById(id: string): Promise<SquadWithSeats | null>;
   /**
-   * Every squad in the league, active and inactive, oldest first, with its owners.
-   * Don't use for: the squads alone, without owners (`findAllOfLeague`), or one squad's page
-   * (`findDetailsById`).
+   * Every squad in the league, active and inactive, oldest first, each with every seat on it.
+   * Returns: each squad's own columns and its seats, any status, in join order.
+   * Don't use for: the squads alone, without seats (`findAllOfLeague`), or one squad's page
+   * (`findWithSeatsById`).
    */
-  findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
+  findAllWithSeatsOfLeague(leagueId: string): Promise<SquadWithSeats[]>;
   /**
    * How many active squads the league has, one count, for the league page's team count.
    * Don't use for: the squads themselves (`findAllOfLeague`).
@@ -685,19 +727,38 @@ export interface SquadRepository {
    */
   inactivateIfOwnerless(id: string): Promise<boolean>;
   /**
-   * Takes the team's row lock, then the row locks of the contests the squad's entries are in, in
-   * id order (#646, #3024): the one lock order, and the order a random draw takes contests in, so
-   * a squad delete racing a draw or a seat write waits for it instead of deadlocking. Holds only
-   * inside a unit of work.
+   * How many squads the user created, active or not: a user who created any is not deleted. Counted
+   * behind the account's row lock (`UserRepository.holdForDelete`).
+   * Don't use for: the squads the user sits on (`SquadMembershipRepository.countOfUser`).
    */
-  lockEnteredContests(squadId: string): Promise<void>;
+  countCreatedBy(userId: string): Promise<number>;
   /**
-   * Deletes an INACTIVE squad with its entries and their picks, its owner invitations and its
-   * memberships (#3004): one change of one aggregate. It takes the team's row lock first and
-   * deletes nothing, answering false, when the team is not INACTIVE behind it (#3024): an owner
-   * seated meanwhile keeps it. The caller takes `lockEnteredContests` first and checks the rest.
+   * Takes the squad's row lock, `FOR UPDATE`, for the rest of the unit of work, before its delete:
+   * false, and nothing may be deleted, unless the squad is INACTIVE behind the lock, so one an
+   * owner was seated on meanwhile is kept (#3024). It comes before the locks of the contests it
+   * entered (`ContestDeletes.lockEnteredBySquad`), the one lock order (`architecture-rules.md` §5).
+   * Don't use for: a league's delete (`lockAllOfLeagueForDelete`).
    */
-  deleteSquadCascade(squadId: string): Promise<boolean>;
+  holdForDelete(id: string): Promise<boolean>;
+  /**
+   * Deletes the squad with its owner invitations and its seats, the last step of its delete, once
+   * the contests owner has deleted its entries. The caller holds the squad (`holdForDelete`).
+   * Throws, writing nothing, should it not be INACTIVE.
+   */
+  deleteHeld(id: string): Promise<void>;
+  /**
+   * Takes the row lock, `FOR UPDATE`, of every squad of a league under delete, in id order, after
+   * the league's and before its contests' (#3556): a settlement holds its squads' key shares before
+   * its contest, so taking the squads after the contests could deadlock with one.
+   * Don't use for: one squad's delete (`holdForDelete`).
+   */
+  lockAllOfLeagueForDelete(leagueId: string): Promise<void>;
+  /**
+   * Deletes every squad of a league under delete with their owner invitations and seats, once the
+   * saved history that names them is gone: a saved standing or finish keeps its squad (#4017). The
+   * caller holds them (`lockAllOfLeagueForDelete`).
+   */
+  deleteAllOfLeague(leagueId: string): Promise<void>;
 }
 
 /** What a squad's details edit may change. */
@@ -742,6 +803,12 @@ export interface SquadMembershipRepository {
    * Don't use for: one person (`findByLeagueAndUserWithSquadName`).
    */
   findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]>;
+  /**
+   * How many squad memberships name the user, whatever their status: a user with any is not
+   * deleted. Counted behind the account's row lock (`UserRepository.holdForDelete`).
+   * Don't use for: the squads the user created (`SquadRepository.countCreatedBy`).
+   */
+  countOfUser(userId: string): Promise<number>;
   /**
    * Every seat writer below takes the row lock of the team the seat is on afterwards first, and
    * answers the team's status as that lock read it (#3024): a team's seats and its status take
@@ -1255,7 +1322,8 @@ export interface ContestRepository {
   findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /**
    * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for a
-   * cup's projection, which picks each contest's board by its type.
+   * cup's projection, which picks each contest's board by its type, and for the payment history,
+   * which names the contest each expansion was for.
    * Don't use for: computing their boards (`findWithDrawByIds`).
    */
   findRowsByIds(ids: readonly string[]): Promise<ContestRow[]>;
@@ -1295,6 +1363,19 @@ export interface ContestRepository {
    * Don't use for: the contests a league runs, entered or not (`findCurrentByLeague`).
    */
   findCurrentEnteredBySquad(squadId: string): Promise<ContestWithDraw[]>;
+  /**
+   * How many of each league's contests are in a status a league counts as active
+   * (`ACTIVE_LEAGUE_CONTEST_STATUSES`), in one read, for the root admin's Customers grid.
+   * Returns: a count per league id; a league with none is absent from the map.
+   * Called by: `CustomerService.listLeagues`.
+   * Don't use for: whether a league has any contest (`hasAnyInLeague`).
+   */
+  countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * Whether the league has any contest at all, a Set up draft included: its setup guide's last step.
+   * Don't use for: how many are active (`countActiveByLeagues`).
+   */
+  hasAnyInLeague(leagueId: string): Promise<boolean>;
   /**
    * The league's current contests (#1161), newest first: DRAFT, OPEN and ACTIVE, less any DRAFT
    * that can never open (#1217): one with an event COMPLETED or CANCELLED, and one with a covered
@@ -1920,11 +2001,23 @@ export interface ContestEntryRepository {
    * (`findByIdWithSquad`).
    */
   findBySquadAndContests(squadId: string, contestIds: readonly string[]): Promise<ContestEntryWithSquad[]>;
-  /** One contest's entry totals (#1197): what a single-contest read reports. */
+  /**
+   * One contest's entry totals (#1197): what a single-contest read reports.
+   * Don't use for: how many entries it holds alone (`countAllOfContest`).
+   */
   countForContest(contestId: string): Promise<ContestEntryTotals>;
   /**
+   * How many entries one contest holds, drafts included, which is what its entry cap counts (#3997).
+   * Returns: the number alone; 0 for a contest with none or that is gone.
+   * Called by: `ContestExpansionService`, for the contest's expansion page.
+   * Don't use for: the number of entries shown for a contest, which leaves drafts out, or its
+   * entered teams (`countForContest`); several contests (`countByContests`).
+   */
+  countAllOfContest(contestId: string): Promise<number>;
+  /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
-   * Don't use for: one contest's totals, which leave drafts out of the entries shown (`countForContest`).
+   * Don't use for: one contest's own number (`countAllOfContest`), or one contest's totals, which
+   * leave drafts out of the entries shown (`countForContest`).
    */
   countByContests(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**

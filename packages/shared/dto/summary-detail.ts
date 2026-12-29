@@ -33,7 +33,7 @@ import { z } from 'zod';
 import type { ModelName } from '../db/model-owners';
 import { registerSchema } from './schema-registry';
 
-/** How a row's field is loaded when it is not the row's own. Exported with its first use in a DTO module. */
+/** How a row's field is loaded when it is not the row's own. */
 export const LoadedKind = {
   /** A join to the row's child rows. Needs its reason. */
   CHILD_JOIN: 'CHILD_JOIN',

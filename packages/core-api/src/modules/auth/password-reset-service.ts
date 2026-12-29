@@ -53,9 +53,9 @@ class PasswordResetError extends Error {
 }
 
 export interface PasswordResetServiceDeps {
-  users: UserRepository;
+  users: Pick<UserRepository, 'findById' | 'findByIdentifier'>;
   userCredentials: Pick<UserCredentialsRepository, 'findByUserId' | 'setPasswordHash'>;
-  passwordResetTokens: PasswordResetTokenRepository;
+  passwordResetTokens: Pick<PasswordResetTokenRepository, 'countIssuedSince' | 'deleteIssuedBefore' | 'cancelOpen' | 'issue' | 'isLive' | 'claim'>;
   refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>;
   email: EmailService;
   appBaseUrl: string;

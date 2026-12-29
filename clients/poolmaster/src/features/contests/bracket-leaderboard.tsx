@@ -1,10 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ContestType, PickOutcome } from '@poolmaster/contract';
-import { useState } from 'react';
-import type { ContestDetailDto } from '@/lib/api';
-import { Button, TeamLine } from '@/features/shared/ui';
-import { BracketEntryDialog, type BracketBoardRow } from './bracket-entry-dialog';
+import { Navigate } from 'react-router';
+import type { BracketLeaderboardResponse, ContestDetailDto } from '@/lib/api';
+import { buildLeagueContestBracketPath } from '@/features/leagues/league-routing';
+import { LinkButton, TeamLine } from '@/features/shared/ui';
 import { formatPoints } from './bracket-layout';
 import { contestScoreUnit } from './contest-sport';
 import { settledNote, entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
@@ -13,8 +13,10 @@ import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { bothReads, useLeaderboardFallback } from './use-leaderboard-fallback';
 import { useContestLeague } from './use-contest-league';
 import { useBracketLeaderboardQuery } from './use-contest-leaderboard';
-import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
+import { useLinkedEntry } from './use-linked-entry';
 import { useMyEntriesFilter } from './use-my-entries-filter';
+
+type BracketBoardRow = BracketLeaderboardResponse['entries'][number];
 
 /** The prefix of the board's test ids. */
 const TEST_ID = 'bracket-leaderboard';
@@ -32,7 +34,7 @@ function figureColumn(id: string, header: string, value: (row: BracketBoardRow) 
 }
 
 /**
- * The bracket board's columns (#1753): the entry, with the bracket icon that opens its bracket
+ * The bracket board's columns (#1753): the entry, with the bracket icon that opens its bracket's page
  * and pinned while the rest scroll sideways on a phone; its champion, struck through once out;
  * points, right picks and the most it can still reach.
  */
@@ -41,30 +43,27 @@ function bracketColumns({
   leagueCode,
   leagueId,
   mySquadId,
-  onOpen,
 }: {
   contestId: string;
   leagueCode: string;
   leagueId: string;
   mySquadId: string | null;
-  onOpen: (row: BracketBoardRow) => void;
 }): ColumnDef<BracketBoardRow>[] {
   const entry = entryColumn<BracketBoardRow>(TEST_ID, {
     contestId,
     isMine: isMySquadsEntry(mySquadId),
     leading: (row) => (
-      <Button
+      <LinkButton
         aria-label={displayString('page.contests.boardViewBracketFor', { entry: row.entryName })}
         placement={{ inLine: "md" }}
         data-testid={`${TEST_ID}-open-${row.entryId}`}
-        onClick={() => onOpen(row)}
         size="xs"
         title={displayString('page.contests.boardViewBracket')}
-        type="button"
+        to={buildLeagueContestBracketPath(leagueCode, contestId, row.entryId)}
         variant="icon"
       >
         <BracketIcon aria-hidden size={16} />
-      </Button>
+      </LinkButton>
     ),
     leagueCode,
     leagueId,
@@ -104,8 +103,8 @@ function bracketColumns({
 
 /**
  * A bracket contest's leaderboard (#721, #1753): place, the entry, its champion, points, right
- * picks and the most it can still reach. Each entry's bracket icon opens its whole bracket in a
- * dialog; the tiebreaker is there too, and a link naming an entry (`?entry=`) opens it there. It opens when the event starts, like every contest board;
+ * picks and the most it can still reach. Each entry's bracket icon opens its whole bracket on
+ * its own page (#4096), the tiebreaker with it, and a link naming an entry (`?entry=`) goes on to that page. It opens when the event starts, like every contest board;
  * before then the server refuses it and the page says picks are not revealed yet. Polled while
  * the contest is live, so places move with the results; once the contest settles the same read
  * serves the frozen standings.
@@ -118,9 +117,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const shownQuery = useBracketLeaderboardQuery(contestId, contest.status, { mine: myEntriesFilter.isOn });
   const { leagueCode, viewer } = useContestLeague(contest.leagueId);
   const fallback = useLeaderboardFallback(bothReads(leaderboardQuery, shownQuery), { action: 'bracketLeaderboard.load.failed', contestId });
-  const [openEntryId, setOpenEntryId] = useState<string | null>(null);
   const linkedEntry = useLinkedEntry();
-  const landOn = useLandOnEntry();
 
   if (fallback || !leaderboardQuery.data || !shownQuery.data) {
     return fallback;
@@ -128,12 +125,12 @@ export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
 
   const board = leaderboardQuery.data;
   const mySquadId = viewer.mySquadId;
-  // The row is read from the board each poll, so the dialog's line moves with the results.
-  const openRow = board.entries.find((entry) => entry.entryId === openEntryId) ?? null;
-  // #1762 — an entry a link names opens in the dialog, once, when the board shows it.
+  // #1762: an entry a link names opens on its page, once the board shows it.
   const shownEntries = shownQuery.data.entries;
   const linkedRow = shownEntries.find((entry) => entry.entryId === linkedEntry.entryId);
-  landOn(linkedRow?.entryId ?? null, () => setOpenEntryId(linkedRow?.entryId ?? null));
+  if (linkedRow) {
+    return <Navigate replace to={buildLeagueContestBracketPath(leagueCode, contestId, linkedRow.entryId)} />;
+  }
 
   return (
     <LeaderboardFrame
@@ -162,22 +159,12 @@ export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
     >
       <ScoreboardGrid
         trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.points} testId="bracket-leaderboard-my-best" />}
-        columns={bracketColumns({ contestId, leagueCode, leagueId: contest.leagueId, mySquadId, onOpen: (row) => setOpenEntryId(row.entryId) })}
+        columns={bracketColumns({ contestId, leagueCode, leagueId: contest.leagueId, mySquadId })}
         data={shownEntries}
         hasMine={board.entries.some(isMySquadsEntry(mySquadId))}
         emptyMessage={displayString('page.contests.boardNoBrackets')}
         rowTestIdPrefix="bracket-leaderboard-row"
         tableTestId="bracket-leaderboard-table"
-      />
-      <BracketEntryDialog
-        contest={contest}
-        isMine={openRow !== null && isMySquadsEntry(mySquadId)(openRow)}
-        onClose={() => {
-          setOpenEntryId(null);
-          linkedEntry.clear();
-        }}
-        row={openRow}
-        sportEventId={board.sportEventId}
       />
     </LeaderboardFrame>
   );

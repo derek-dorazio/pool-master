@@ -9,12 +9,14 @@ import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stat
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { createEventFieldReader, createEventGamesReader, createGameResultsReader } from '../events/wiring';
 import type { EventGamesReader } from '../events/event-games-reader';
 import type { GameResultsReader } from '../events/game-results-reader';
 import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { ContestSettlementService, type ContestSettlementDeps } from './contest-settlement-service';
 import type { BracketStandingsReadDeps } from './bracket-standings';
+import { ContestEntryStandingService } from './entry-standing';
 import { ContestService, type ComputedLeaderboard, type ContestServiceDeps } from './service';
 import { readContestStatusCacheTtlMs } from './contest-status-check';
 import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards, readLeaderboardCacheMaxStaleMs } from './leaderboard-cache';
@@ -58,13 +60,13 @@ export interface ContestPorts {
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
   readonly contestEntryStandings: ContestEntryStandingRepository;
-  readonly contestExpansions: ContestExpansionRepository;
+  readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
   readonly fieldGames: FieldGameRepository;
   readonly contests: ContestRepository;
   readonly gamePlayerScores: GamePlayerScoreRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
-  readonly leagueMemberships: LeagueMembershipRepository;
-  readonly leagues: LeagueRepository;
+  readonly leagueMemberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
+  readonly leagues: Pick<LeagueRepository, 'findById'>;
   readonly participants: SportLeagueParticipantRepository;
   /** The events owner's stored week polls (#3975), as a ranked pick'em reads them. */
   readonly weekPolls: Pick<WeekPollReader, 'findForEvents'>;
@@ -75,10 +77,10 @@ export interface ContestPorts {
   /** The Games' provider ids, held only to build the event games reader. */
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
   readonly sportEvents: SportEventRepository;
-  readonly squadMemberships: SquadMembershipRepository;
-  readonly squads: SquadRepository;
+  readonly squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
+  readonly squads: Pick<SquadRepository, 'findById'>;
   readonly squares: ContestSquaresRepository;
-  readonly users: UserRepository;
+  readonly users: Pick<UserRepository, 'findByIds'>;
 }
 
 /** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, all through the events owner's two games readers (#4052). */
@@ -147,6 +149,30 @@ export function createContestService(
     leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(leaderboardCacheMaxBoards),
     leaderboardCacheMaxStaleMs,
     contestStatusCache: new ReadCache(contestStatusCacheTtlMs),
+  });
+}
+
+/** One entry's row opened on its contest's leaderboard (#4096), off the boards the one contest service keeps. */
+export function createContestEntryStandingService(
+  ports: Pick<ContestPorts, 'bracketSeats' | 'contestConfigurations' | 'contestEntries' | 'contestEntryPicks' | 'contestEntryRoundMatchPredictions' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'gamePlayerScores' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships'>,
+  logger: FastifyBaseLogger,
+  options: { boards: Pick<ContestService, 'keptBoardOf'>; tiers: Pick<SportEventTierService, 'pickValuesOfRows'> },
+): ContestEntryStandingService {
+  return new ContestEntryStandingService({
+    now: systemClock,
+    ...createContestLeaderboardReadDeps(ports),
+    eventField: createEventFieldReader(ports),
+    boards: options.boards,
+    contests: ports.contests,
+    entries: ports.contestEntries,
+    squadMemberships: ports.squadMemberships,
+    standings: ports.contestEntryStandings,
+    slotStandings: ports.contestEntrySlotStandings,
+    sportEvents: ports.sportEvents,
+    fieldRows: ports.sportEventParticipants,
+    participants: ports.participants,
+    tiers: options.tiers,
+    logger,
   });
 }
 

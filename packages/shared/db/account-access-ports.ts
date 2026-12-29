@@ -1,5 +1,3 @@
-import type { UserStatus } from '../domain';
-
 /**
  * The ports behind sign-in sessions, password recovery and the email-change undo link (#3004):
  * refresh tokens, password reset links, undo links and the password hash. Each method is one
@@ -11,7 +9,7 @@ import type { UserStatus } from '../domain';
 
 // --- Refresh tokens ---
 
-/** A stored refresh token, with the facts of its account a refresh decides on. */
+/** A stored refresh token. The account it is for is the users owner's (`UserRepository.findById`). */
 export interface StoredRefreshToken {
   id: string;
   userId: string;
@@ -21,7 +19,6 @@ export interface StoredRefreshToken {
   revokedAt: Date | null;
   /** Set only when a refresh replaced the token (#1229). */
   rotatedAt: Date | null;
-  user: { id: string; email: string; isRootAdmin: boolean; status: UserStatus };
 }
 
 /** A refresh token as it is issued. */
@@ -59,6 +56,12 @@ export interface RefreshTokenRepository {
    * - keep-one: every live refresh token but the one stored under `keepTokenHash`
    */
   revokeAllOfUser(userId: string, at: Date, keepTokenHash: string | null): Promise<number>;
+
+  /**
+   * Deletes every token of a user whose account is being deleted, dead ones too.
+   * Don't use for: signing them out (`revokeAllOfUser`).
+   */
+  deleteAllOfUser(userId: string): Promise<void>;
 
   /**
    * Deletes up to `limit` tokens that expired before `expiredBefore`; how many it deleted.
@@ -109,6 +112,9 @@ export interface PasswordResetTokenRepository {
    * Due: a link's expiry has not come.
    */
   claim(tokenHash: string, now: Date): Promise<string | null>;
+
+  /** Deletes every link of a user whose account is being deleted, used and cancelled ones too. */
+  deleteAllOfUser(userId: string): Promise<void>;
 }
 
 // --- Email-change undo links ---
