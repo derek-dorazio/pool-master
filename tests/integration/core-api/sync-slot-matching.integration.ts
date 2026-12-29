@@ -857,7 +857,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(new Set(raised.map((finding) => finding.providerId))).toEqual(new Set([PROVIDER_ROW_ID]));
     // The run's own reads of the league's selected mapping join its provider league and Provider
     // (#3366): those are its only reads of providers, and its event reads join theirs (#3290), as
-    // its reads of how the league's syncs are fed do (#3981).
+    // its read of how the league's syncs are fed does; its Season import reads no mapping (#3981).
     // Before #3406 each findings call read its Provider again by the feed's code, 13 more here.
     expect(Object.fromEntries(statementCounts(run.statements))['SELECT providers']).toBe(3);
   });

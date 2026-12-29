@@ -40,6 +40,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
+import { noGames } from '../../support/in-memory-match-reads';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
@@ -135,7 +136,7 @@ describe('CommissionerNotices', () => {
       sportEvents: { ...events, findNoticeEvents: (ids) => { noticeEventReads += 1; return events.findNoticeEvents(ids); } },
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
-      matches: { findBySportEvents: async () => [] },
+      eventGames: noGames().eventGames,
       offerings: {
         readStartingBy: () => Promise.resolve(offeringsRead()),
         readSportLeaguesStartingBy: ({ sportLeagueIds }) => {

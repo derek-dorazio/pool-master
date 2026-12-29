@@ -116,7 +116,6 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
-    matches: week.matchRepo(),
     ...week.gameReaders(),
     slotStandings: world.slotStandingRepo(),
     field: week.fieldRepo(),

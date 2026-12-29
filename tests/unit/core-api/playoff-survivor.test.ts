@@ -131,7 +131,6 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
   let now = later(ROUND_1, -2);
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(),
-    matches: games.matchRepo(),
     ...games.gameReaders(),
     participants: games.participantRepo(),
     eventField: games.fieldService(),
@@ -148,7 +147,6 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
     entries: world.entryRepo(),
     squadMemberships: world.squadMembershipRepo(),
     sportEvents: world.sportEventRepo(),
-    matches: games.matchRepo(),
     ...games.gameReaders(),
     slotStandings: world.slotStandingRepo(),
     field: games.fieldRepo(),

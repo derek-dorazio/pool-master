@@ -233,7 +233,8 @@ export interface SportLeagueRepository {
   /**
    * The provider mapping each of these sport leagues' syncs read, by kind (#3981), in no particular
    * order; an unknown id is left out. One statement.
-   * Called by: `SportLeagueService`, for the root admin's league list and settings.
+   * Called by: `SportLeagueService`, for the list of sport leagues a signed-in user reads and the
+   * root admin's league settings.
    * Don't use for: a league's name (`findNames`); the leagues the sync tick runs
    * (`findEventSynced`); calling the provider (`findFeedSource`).
    */
@@ -787,7 +788,8 @@ export interface SportEventRepository {
    * These events' own rows, as `findRowById` reads one, in no particular order; an unknown id is
    * left out. One statement.
    * Called by: the Overrides list, for the event facts overridden; the commissioner notices' check
-   * of what is due; the contest notices' check that an event is still to be played.
+   * of what is due; the contest notices' check that an event is still to be played; the league each
+   * event's open failed jobs count under (`ActivityService.countOpenFailuresByLeague`).
    * Don't use for: shown names (`findNoticeEvents`, `findNames`).
    */
   findRowsByIds(ids: readonly string[]): Promise<SportEventRow[]>;

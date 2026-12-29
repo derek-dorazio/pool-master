@@ -247,7 +247,7 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     expect(await picksOf(moved)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_MOVED }]);
     expect((await service.getGamePicks(viewOf(week2))).survivor?.usedTeams).toEqual([]);
     // The voided pick names the week its game now plays in, as every screen names that slot.
-    const week2Slot = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(week2.event.id)).at(0)).slot;
+    const week2Slot = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(week2.event.id)).at(0)).slot;
     expect((await service.getGamePicks(viewOf(week1))).voidedPicks).toEqual([
       expect.objectContaining({ sportEventRoundMatchId: moved.id, reason: PredictionVoidReason.GAME_MOVED, movedToSlotName: slotLabel(week2Slot) }),
     ]);
@@ -271,7 +271,7 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
     await prisma.sportEventRoundMatchGame.create({ data: { ...later, gameNumber: 2, movedToGameId: (await gameOf(second.event.id)).id } });
     // Another match of the week, moved too, and not asked for.
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: other.id }, data: { movedToGameId: (await gameOf(third.event.id)).id } });
-    const secondWeekSlot = expectDefined((await matches.findBySportEvent(second.event.id)).at(0)).slot;
+    const secondWeekSlot = expectDefined((await matches.findResultsBySportEvent(second.event.id)).at(0)).slot;
 
     const slots = await matches.findMovedToSlots([series.id]);
 

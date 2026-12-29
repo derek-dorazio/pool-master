@@ -300,11 +300,9 @@ describe('cutoffTiming — a contest\'s window closes at its covered slots\' sto
 
 describe('cutoffTiming — a squares contest closes at its one Game\'s stored lock (#711, #3078)', () => {
   const playoffs = event('playoffs', -24 * 14, SportEventStatus.IN_PROGRESS);
-  const match = (id: string, ...games: Array<{ gameNumber: number; lockOffsetHours: number | null }>) => ({
-    games: games.map(({ gameNumber, lockOffsetHours }) => ({
-      id: `${id}-g${String(gameNumber)}`, gameNumber, locksAt: lockOffsetHours === null ? null : new Date(NOW.getTime() + lockOffsetHours * HOUR),
-    })),
-  });
+  const locksOf = (id: string, ...games: Array<{ gameNumber: number; lockOffsetHours: number | null }>) => games.map(({ gameNumber, lockOffsetHours }) => ({
+    id: `${id}-g${String(gameNumber)}`, sportEventId: playoffs.id, locksAt: lockOffsetHours === null ? null : new Date(NOW.getTime() + lockOffsetHours * HOUR),
+  }));
   const SUPER_BOWL = { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'super-bowl-g1' } as const;
 
   it('closes a squares contest at its Game\'s lock, and every other contest at its covered slots\'', () => {
@@ -313,7 +311,7 @@ describe('cutoffTiming — a squares contest closes at its one Game\'s stored lo
   });
 
   it('is not yet started while the playoffs are under way and the Game\'s lock is ahead, and closes at it', () => {
-    const timing = cutoffTiming(SUPER_BOWL, playoffs, [match('conference', { gameNumber: 1, lockOffsetHours: -24 }), match('super-bowl', { gameNumber: 1, lockOffsetHours: 6 })]);
+    const timing = cutoffTiming(SUPER_BOWL, playoffs, [...locksOf('conference', { gameNumber: 1, lockOffsetHours: -24 }), ...locksOf('super-bowl', { gameNumber: 1, lockOffsetHours: 6 })]);
 
     expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 6 * HOUR) });
     expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], NOW)).toBe(true);
@@ -321,21 +319,21 @@ describe('cutoffTiming — a squares contest closes at its one Game\'s stored lo
   });
 
   it('takes no claims on a Game with no lock yet', () => {
-    const timing = cutoffTiming(SUPER_BOWL, playoffs, [match('super-bowl', { gameNumber: 1, lockOffsetHours: null })]);
+    const timing = cutoffTiming(SUPER_BOWL, playoffs, locksOf('super-bowl', { gameNumber: 1, lockOffsetHours: null }));
 
     expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: null });
     expect(areContestEntriesOpen({ leagueStatus: LeagueStatus.ACTIVE, status: ContestStatus.OPEN, drawnAt: undefined }, [timing], NOW)).toBe(false);
   });
 
   it('closes a squares contest on a series\' Game 2 at Game 2\'s own lock, though Game 1 has locked', () => {
-    const timing = cutoffTiming({ kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'finals-g2' }, playoffs, [match('finals', { gameNumber: 1, lockOffsetHours: -48 }, { gameNumber: 2, lockOffsetHours: 6 })]);
+    const timing = cutoffTiming({ kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'finals-g2' }, playoffs, locksOf('finals', { gameNumber: 1, lockOffsetHours: -48 }, { gameNumber: 2, lockOffsetHours: 6 }));
 
     expect(timing).toEqual({ status: SportEventStatus.SCHEDULED, startDate: new Date(NOW.getTime() + 6 * HOUR) });
   });
 
   it('keeps a finished event finished, whatever its Game says', () => {
     const finished = event('playoffs', -48, SportEventStatus.COMPLETED);
-    expect(cutoffTiming(SUPER_BOWL, finished, [match('super-bowl', { gameNumber: 1, lockOffsetHours: 6 })])).toBe(finished);
+    expect(cutoffTiming(SUPER_BOWL, finished, locksOf('super-bowl', { gameNumber: 1, lockOffsetHours: 6 }))).toBe(finished);
   });
 });
 
