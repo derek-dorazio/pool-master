@@ -778,16 +778,20 @@ administration area (root admin included), reusing the same shared components.
     lists, and the entry pages show no cup, trophy, medal, record or
     championship standing, and make no read for one. Outside those pages only
     these stay:
-    - the menu item itself, and one row on a team's page that opens that team's
-      history;
+    - the menu item itself, and one row on My team and on a team's page that
+      opens that team's history;
     - for commissioners, the one Championships row in League settings with the
       Championship settings page it opens, and the setup guide's step that opens
       the same page;
     - the names of these features in a plan's feature list;
     - the Year in review email.
 
-    A contest's own winner (the final results email's trophy band, the winner
-    on its leaderboard) is that contest's result and is not one of these. Any
+    A contest's own places, winners and picks are that contest's result and not
+    one of these: the medals for 1st to 3rd or for a week's best, the trophy
+    beside a winner or a bracket's champion pick, the final results email's
+    trophy band. The line naming the year a contest counts toward, in a
+    contest's header and on Set up (item 19), stays until the owner decides on
+    it. Any
     other place needs the owner's yes, asked for by naming the page and what it
     would show, before it is built. What still breaks this goes with #4121
     (League Home), #4122 (team pages) and #4123 (League settings).
@@ -957,9 +961,11 @@ extra text answers:
    each entry's running total and the current week or slot; an earlier one is loaded by the click
    that opens it (a tab, a switcher, an expand), one at a time. The API holds the same line: the
    answer carries the totals and the one slot asked for by id, never an array of weeks on each
-   entry, and its read touches no other slot's picks or games (`architecture-rules.md` §2 *A list
-   answers summaries; an id answers the detail*). It is one rule for every contest type and every
-   league. The boards that still send every week move with #4098; nothing new is built that way.
+   entry (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*). A
+   board's read loads no earlier settled slot's picks or games: the total comes from the results
+   saved for settled slots, plus any slot still being played. A pick screen reads what its rules
+   need from earlier slots, such as the teams a survivor entry has used. It is one rule for every
+   contest type and every league. The boards that still send every week move with #4098; nothing new is built that way.
 
 The `poolmaster/no-ad-hoc-more-info` ESLint rule fails feature code that imports
 `InfoPopover` or sets a `title=` attribute on a DOM element.

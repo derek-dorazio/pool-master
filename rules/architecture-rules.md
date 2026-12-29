@@ -175,8 +175,8 @@ There is no lint rule, check script or list of excused routes for this, and none
 
 ### The server says when to check again
 
-Most reads have no timer: a page reads on load, after the viewer's own write, and when something is
-opened. Where an open page must notice a change by itself, the API decides when it asks again
+Most reads have no timer: a page reads on load, after the viewer's own write, when something is
+opened, and at most once when the viewer comes back to the tab. Where an open page must notice a change by itself, the API decides when it asks again
 (the owner, 2026-12-28).
 
 - **The answer carries the time.** A read that is repeated answers `checkAgainAt`, and null when
