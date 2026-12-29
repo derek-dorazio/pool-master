@@ -244,6 +244,18 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     return rows.map(({ divisions, ...conference }) => ({ ...conference, divisionIds: divisions.map((division) => division.id) }));
   }
 
+  async findSeasonTeamParticipantIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string[]>> {
+    if (sportLeagueSeasonIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId: { in: [...new Set(sportLeagueSeasonIds)] } }, select: { sportLeagueSeasonId: true, participantId: true } });
+    const teamsBySeason = new Map<string, string[]>();
+    for (const { sportLeagueSeasonId, participantId } of rows) {
+      const teams = teamsBySeason.get(sportLeagueSeasonId) ?? [];
+      teams.push(participantId);
+      teamsBySeason.set(sportLeagueSeasonId, teams);
+    }
+    return teamsBySeason;
+  }
+
   async findSeasonTeamIds(sportLeagueSeasonId: string): Promise<string[]> {
     const rows = await this.prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId }, select: { id: true }, orderBy: { id: 'asc' } });
     return rows.map((row) => row.id);

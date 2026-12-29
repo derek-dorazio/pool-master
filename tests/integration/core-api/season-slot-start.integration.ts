@@ -501,6 +501,30 @@ describe('PrismaSportLeagueSeasonRepository.findSlotLockKinds and findSlotLockTi
   });
 });
 
+describe('PrismaSportLeagueSeasonRepository.findSetChoiceSlots (#3993)', () => {
+  it('answers each Season slot\'s definition, status, lock and place in play, in one read however many are asked, leaving out an id with no row and reading nothing for none', async () => {
+    const [locked, open] = [await dayOnlySlot(), await dayOnlySlot()];
+    const prisma = getPrisma();
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: locked.seasonSlotId }, data: { locksAt: DAY, lockSource: 'WINDOW' } });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { locksAt: null, lockSource: null } });
+    const rows = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: [locked.seasonSlotId, open.seasonSlotId] } }, include: { definition: { include: { competition: { include: { phase: true } } } } } });
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
+
+    const found = await recordStatements(() => seasons.findSetChoiceSlots([locked.seasonSlotId, open.seasonSlotId, locked.seasonSlotId, randomUUID()]));
+    const none = await recordStatements(() => seasons.findSetChoiceSlots([]));
+
+    expect(found.result).toEqual(new Map(rows.map((row) => [row.id, {
+      slotDefinitionId: row.sportLeagueCompetitionSlotId, status: row.status, locksAt: row.id === locked.seasonSlotId ? DAY : null,
+      place: {
+        id: row.id, startsAt: row.startsAt, label: row.label, isTestData: row.isTestData, key: row.definition.key, slotKind: row.definition.slotKind, weekNumber: row.definition.weekNumber,
+        phase: row.definition.competition.phase.phase, competitionOrderIndex: row.definition.competition.orderIndex,
+      },
+    }])));
+    expect(found.statements).toHaveLength(1);
+    expect(none).toMatchObject({ result: new Map(), statements: [] });
+  });
+});
+
 describe('PrismaAdminOverrideRepository with a Season slot\'s start fill (#3498)', () => {
   it('lists the fill among every standing override and the league\'s own, named by its Season and its slot, and reads it on its slot, leaving out another league\'s', async () => {
     const { url, admin, seasonSlotId, sportLeagueId, sportLeagueSeasonId } = await dayOnlySlot();

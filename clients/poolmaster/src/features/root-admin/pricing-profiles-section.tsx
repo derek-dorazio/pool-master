@@ -93,6 +93,7 @@ export function PlatformPricingProfilesSection() {
             columns={columns}
             data={profiles}
             emptyMessage="No pricing profiles yet."
+            rowNoun="page.shared.gridRowProfile"
             filterTestIdPrefix="root-admin-pricing-profiles-filter"
             getRowId={(profile) => profile.id}
             openRowDialog={(profile) => setDialog({ mode: 'view', profile })}

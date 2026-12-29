@@ -1,98 +1,106 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, contestTierSetSlot, eventSlotSets, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
 const fromSlot = { templateId: 'budget-from-slot', coverageMode: TemplateCoverageMode.FROM_SLOT };
 const DRAFT = { status: SportEventStatus.DRAFT };
-const slot = (key: string, tierSetTemplates: readonly TierSetTemplateListing[] = [], storesSet = false) => ({ key, tierSetTemplates, storesSet });
+/** An event slot listed by these tiered templates. */
+const slot = (key: string, tieredTemplates: readonly TierSetTemplateListing[] = [], storesSet = false) => ({
+  key,
+  templates: tieredTemplates.map((template) => ({ ...template, contestType: ContestType.TIERED })),
+  storesSet,
+});
+type TestSlot = ReturnType<typeof slot>;
+const tierSetSlotAmong = (slots: readonly TestSlot[], event: { status: SportEventStatus }) => eventSlotSets(slots, event).find((each) => each.isTierSetSlot)?.slot;
+const slotsHoldingTierSet = (slots: readonly TestSlot[], event: { status: SportEventStatus }) => eventSlotSets(slots, event).filter((each) => each.holdsTierSet).map((each) => each.slot);
 
 
 const NOW = new Date('2027-01-10T18:00:00.000Z');
 
-describe('chooseTierSetSlot', () => {
+describe('eventSlotSets: the tier-set slot', () => {
   it('picks the first slot in play order that a tiered or budget template lists, past a play-in no such template covers', () => {
     const [playIn, roundOf64, roundOf32] = [slot('PLAY_IN'), slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot])];
 
-    expect(chooseTierSetSlot([playIn, roundOf64, roundOf32], DRAFT)).toBe(roundOf64);
+    expect(tierSetSlotAmong([playIn, roundOf64, roundOf32], DRAFT)).toBe(roundOf64);
   });
 
   it('picks the first slot in play order when no tiered or budget template lists any of them', () => {
     const [semifinal, final] = [slot('SEMIFINAL'), slot('FINAL')];
 
-    expect(chooseTierSetSlot([semifinal, final], DRAFT)).toBe(semifinal);
+    expect(tierSetSlotAmong([semifinal, final], DRAFT)).toBe(semifinal);
   });
 
   it('picks no slot for an event covering none', () => {
-    expect(chooseTierSetSlot<ReturnType<typeof slot>>([], DRAFT)).toBeUndefined();
+    expect(tierSetSlotAmong([], DRAFT)).toBeUndefined();
   });
 
   it('keeps the slot whose set was built when no template chooses it any longer: its template switched off, or the slot taken off its list', () => {
     const switchedOff = [slot('PLAY_IN'), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32')];
     const takenOff = [slot('PLAY_IN'), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32', [oneSlot])];
 
-    expect([chooseTierSetSlot(switchedOff, DRAFT), chooseTierSetSlot(takenOff, DRAFT)]).toEqual([switchedOff[1], takenOff[1]]);
+    expect([tierSetSlotAmong(switchedOff, DRAFT), tierSetSlotAmong(takenOff, DRAFT)]).toEqual([switchedOff[1], takenOff[1]]);
   });
 
   it('moves to the slot the templates choose first when a built later slot is still chosen: that slot keeps its own set', () => {
     const slots = [slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot], true)];
 
-    expect([chooseTierSetSlot(slots, DRAFT), chooseTierSetSlots(slots, DRAFT)]).toEqual([slots[0], slots]);
+    expect([tierSetSlotAmong(slots, DRAFT), slotsHoldingTierSet(slots, DRAFT)]).toEqual([slots[0], slots]);
   });
 
   it('keeps a released event\'s built tier-set slot when a template newly lists an earlier slot, which holds no set, while a draft moves to the earlier one', () => {
     const slots = [slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot], true), slot('SWEET_16', [oneSlot], true)];
 
     for (const status of [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED]) {
-      expect([chooseTierSetSlot(slots, { status }), chooseTierSetSlots(slots, { status })]).toEqual([slots[1], [slots[1], slots[2]]]);
+      expect([tierSetSlotAmong(slots, { status }), slotsHoldingTierSet(slots, { status })]).toEqual([slots[1], [slots[1], slots[2]]]);
     }
-    expect([chooseTierSetSlot(slots, DRAFT), chooseTierSetSlots(slots, DRAFT)]).toEqual([slots[0], slots]);
+    expect([tierSetSlotAmong(slots, DRAFT), slotsHoldingTierSet(slots, DRAFT)]).toEqual([slots[0], slots]);
   });
 
   it('moves a released event that never built a set to the slot the templates choose first', () => {
     const slots = [slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32', [oneSlot])];
 
-    expect(chooseTierSetSlot(slots, { status: SportEventStatus.SCHEDULED })).toBe(slots[0]);
+    expect(tierSetSlotAmong(slots, { status: SportEventStatus.SCHEDULED })).toBe(slots[0]);
   });
 
   it('stays on the slot the templates choose while it stores a set, whatever an earlier slot stores', () => {
     const slots = [slot('PLAY_IN', [], true), slot('ROUND_OF_64', [oneSlot], true)];
 
-    expect([chooseTierSetSlot(slots, DRAFT), chooseTierSetSlots(slots, DRAFT)]).toEqual([slots[1], [slots[1]]]);
+    expect([tierSetSlotAmong(slots, DRAFT), slotsHoldingTierSet(slots, DRAFT)]).toEqual([slots[1], [slots[1]]]);
   });
 });
 
-describe('chooseTierSetSlots', () => {
+describe('eventSlotSets: the slots holding a tier set', () => {
   it('gives a set to every slot a one-slot or from-slot tiered or budget template lists, in play order, since a contest may start at each, and none to a play-in no such template covers', () => {
     const [playIn, roundOf64, roundOf32, sweet16] = [slot('PLAY_IN'), slot('ROUND_OF_64', [oneSlot]), slot('ROUND_OF_32'), slot('SWEET_16', [fromSlot])];
 
-    expect(chooseTierSetSlots([playIn, roundOf64, roundOf32, sweet16], DRAFT)).toEqual([roundOf64, sweet16]);
+    expect(slotsHoldingTierSet([playIn, roundOf64, roundOf32, sweet16], DRAFT)).toEqual([roundOf64, sweet16]);
   });
 
   it('gives a set only to the first slot a whole-playoffs tiered template lists, since its one contest covers every listed slot from there', () => {
     const rounds = ['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'].map((key) => slot(key, [allListed]));
 
-    expect(chooseTierSetSlots(rounds, DRAFT)).toEqual([rounds[0]]);
+    expect(slotsHoldingTierSet(rounds, DRAFT)).toEqual([rounds[0]]);
   });
 
   it('gives a later slot a set when a one-slot template lists it beside a whole-playoffs template that starts earlier', () => {
     const [quarterfinal, semifinal, final] = [slot('QUARTERFINAL', [allListed]), slot('SEMIFINAL', [allListed]), slot('FINAL', [allListed, oneSlot])];
 
-    expect(chooseTierSetSlots([quarterfinal, semifinal, final], DRAFT)).toEqual([quarterfinal, final]);
+    expect(slotsHoldingTierSet([quarterfinal, semifinal, final], DRAFT)).toEqual([quarterfinal, final]);
   });
 
   it('gives a set to the first slot alone when no tiered or budget template lists any, and to none for an event covering no slot', () => {
     const [semifinal, final] = [slot('SEMIFINAL'), slot('FINAL')];
 
-    expect([chooseTierSetSlots([semifinal, final], DRAFT), chooseTierSetSlots<typeof final>([], DRAFT)]).toEqual([[semifinal], []]);
+    expect([slotsHoldingTierSet([semifinal, final], DRAFT), slotsHoldingTierSet([], DRAFT)]).toEqual([[semifinal], []]);
   });
 
   it('gives a kept tier-set slot the set alone before it, so a sync never builds an earlier slot that would take over, and keeps the listed slots after it', () => {
     const switchedOff = [slot('PLAY_IN'), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32')];
     const listedAround = [slot('PLAY_IN', [oneSlot]), slot('ROUND_OF_64', [], true), slot('ROUND_OF_32', [oneSlot])];
 
-    expect([chooseTierSetSlots(switchedOff, DRAFT), chooseTierSetSlots(listedAround, DRAFT)]).toEqual([[switchedOff[1]], [listedAround[1], listedAround[2]]]);
-    expect(chooseTierSetSlot(listedAround, DRAFT)).toBe(listedAround[1]);
+    expect([slotsHoldingTierSet(switchedOff, DRAFT), slotsHoldingTierSet(listedAround, DRAFT)]).toEqual([[switchedOff[1]], [listedAround[1], listedAround[2]]]);
+    expect(tierSetSlotAmong(listedAround, DRAFT)).toBe(listedAround[1]);
   });
 });
 
@@ -152,6 +160,18 @@ describe('contestTierSetSlot', () => {
 
   it('falls back to the event\'s tier-set slot for a contest that covers no slot holding a set, and to none for an event with no slot', () => {
     expect([contestTierSetSlot(slots, ['def-r32']), contestTierSetSlot<typeof sweet16>([], ['def-s16'])]).toEqual([roundOf64, undefined]);
+  });
+});
+
+describe('eventSlotSets: kinds of set', () => {
+  it('keeps the slots\' play order, and reads a tiered listing for the tier set and a player-pick listing for the player set alone', () => {
+    const [first, second] = [slot('WILD_CARD'), slot('DIVISIONAL', [oneSlot])];
+    const card = { ...first, templates: [{ ...oneSlot, templateId: 'clutch-card', contestType: ContestType.CLUTCH_CARD }] };
+
+    expect(eventSlotSets([card, second], DRAFT)).toEqual([
+      { slot: card, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true },
+      { slot: second, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false },
+    ]);
   });
 });
 
@@ -251,31 +271,32 @@ describe('seasonPoolOf (#3075)', () => {
     { participantId: 'team-priced-only', tiered: false, priced: true },
     { participantId: 'team-no-row', tiered: false, priced: false },
   ];
+  const idsOf = (teams: typeof seasonTeams) => teams.map((team) => team.participantId);
   const rowsOf = (teams: typeof seasonTeams) => teams.filter((team) => team.tiered || team.priced);
 
   it('names the Season teams holding no tier for a tiered contest, a price alone not counting, and is not valued', () => {
-    expect(seasonPoolOf({ seasonTeams, rows: rowsOf(seasonTeams) }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: ['team-priced-only', 'team-no-row'], outsideSeasonParticipantIds: [] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(seasonTeams), rows: rowsOf(seasonTeams) }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: ['team-priced-only', 'team-no-row'], outsideSeasonParticipantIds: [] });
   });
 
   it('names the Season teams holding no price for a budget contest, a tier alone not counting', () => {
-    expect(seasonPoolOf({ seasonTeams, rows: rowsOf(seasonTeams) }, ContestType.BUDGET_PICK).unvaluedParticipantIds).toEqual(['team-tiered-only', 'team-no-row']);
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(seasonTeams), rows: rowsOf(seasonTeams) }, ContestType.BUDGET_PICK).unvaluedParticipantIds).toEqual(['team-tiered-only', 'team-no-row']);
   });
 
   it('is valued when every Season team holds the value its contest picks by and every valued row is a Season team\'s', () => {
     const valued = seasonTeams.slice(0, 1);
-    expect(seasonPoolOf({ seasonTeams: valued, rows: rowsOf(valued) }, ContestType.TIERED)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows: rowsOf(valued) }, ContestType.TIERED)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
   });
 
   it('is not valued when the set values a team that is not one of the Season\'s, naming it, and ignores such a row holding no value its contest picks by', () => {
     const valued = seasonTeams.slice(0, 1);
     const rows = [...rowsOf(valued), { participantId: 'team-unplaced-conference', tiered: true, priced: false }, { participantId: 'team-unpriced-stranger', tiered: false, priced: false }];
-    expect(seasonPoolOf({ seasonTeams: valued, rows }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['team-unplaced-conference'] });
-    expect(seasonPoolOf({ seasonTeams: valued, rows }, ContestType.BUDGET_PICK)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['team-unplaced-conference'] });
+    expect(seasonPoolOf({ seasonTeamIds: idsOf(valued), rows }, ContestType.BUDGET_PICK)).toEqual({ valued: true, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] });
   });
 
   it('is not valued for a Season holding no teams, a league of players, whose pool would be empty', () => {
-    expect(seasonPoolOf({ seasonTeams: [], rows: [{ participantId: 'golfer', tiered: true, priced: true }] }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['golfer'] });
-    expect(seasonPoolOf({ seasonTeams: [], rows: [] }, ContestType.TIERED).valued).toBe(false);
+    expect(seasonPoolOf({ seasonTeamIds: [], rows: [{ participantId: 'golfer', tiered: true, priced: true }] }, ContestType.TIERED)).toEqual({ valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: ['golfer'] });
+    expect(seasonPoolOf({ seasonTeamIds: [], rows: [] }, ContestType.TIERED).valued).toBe(false);
   });
 });
 

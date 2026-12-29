@@ -5,7 +5,8 @@
  * its own tier number; its tier number and price are its own.
  */
 import { isInField, TierSetKind, type SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import type { ContestSetChoice, PickSheet, PickSheetRow, SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
+import type { ContestSetChoice } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
+import type { PickSheet, PickSheetRow, SportEventTierService } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 
 /** One row of the fixture field, with its value on the set. */
 export interface PickSheetFixtureRow {

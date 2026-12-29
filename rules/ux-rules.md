@@ -421,7 +421,8 @@ administration area (root admin included), reusing the same shared components.
    (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). `?entry=<id>` is the
    leaderboard's own state for the entry it has open: the page opens on it (a lineup row expands,
    a squares entry's boxes light up as the viewer's own do, a standings row is highlighted) and
-   scrolls to it, and closing it drops `?entry=` from the address by replace. A bracket is too
+   scrolls to it, and closing it drops `?entry=` from the address by replace. An opened row ends in
+   a link to the entry's own page, on every board whose rows open. A bracket is too
    large for a row, so its icon and its `?entry=` go on to the entry's page. Nothing outside the
    board builds `?entry=`: a link to an entry is the entry's own page (the entry page, below in this item). An entry the board doesn't show (unknown, or hidden by `?mine=1`) is ignored;
    before the contest locks only the viewer's own entries open. Any other long ranked list offers a
@@ -436,8 +437,9 @@ administration area (root admin included), reusing the same shared components.
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
    reaches it without scrolling sideways; a destructive one confirms with `ConfirmDialog` and
    ends with a toast. A row with no quick actions shows no "⋯". A manage list's
-   views (Active / History, Pending / Expired), each with its count, sit with its
-   search in one header inside the grid's card (`DataGrid`'s `views`), a filter of
+   views (Active / History, Pending / Expired) sit with its
+   search in one header inside the grid's card (`DataGrid`'s `views`), with no counts of
+   their own, since the grid prints how many rows the chosen view holds; a filter of
    one view (History's season) beside it (`views.end`); the page's
    main action stays in its `PageHeader`, and the views are never a second row of
    `PageTabs` under the area's own. A `DataGrid` sorts and filters from its column headers,
@@ -982,7 +984,8 @@ extra text answers:
    never sent ahead for every row (`architecture-rules.md` §2 *A list answers summaries; an id
    answers the detail*).
 8. **A count shows where its list shows.** "14 entries" is printed above the entries, by the grid
-   or the list's heading, and not on a card, row or menu that leads there
+   itself ("5 of 14 entries" while a filter or its search narrows it) or, for a list not on a
+   grid, by the list's heading, and not on a card, row or menu that leads there
    (`architecture-rules.md` §5 *Every data call says what it is for*, **A list's count belongs to
    the page that lists it**). A place in a contest or championship still running follows it: a page
    that does not list the entries says "3rd", never "3rd of 12".

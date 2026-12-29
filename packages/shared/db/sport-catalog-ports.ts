@@ -66,8 +66,7 @@ import type {
   SportEventRound,
   SportEventStatus,
   SportEventSlotTier,
-  SportEventPickSetSlot,
-  SportEventPickSetTierCount,
+  PlayOrderSlot,
   SportEventTierSlot,
   SlotPricing,
   SlotTierSettings,
@@ -75,6 +74,7 @@ import type {
   SportLeagueSyncProviders,
   TierProfileValues,
   PlatformTierProfile,
+  TierProfileLayout,
   ValuationSource,
   SportLeagueSyncProvider,
   SportLeagueSyncKindProvider,
@@ -87,7 +87,7 @@ import type {
   CurrentSeasonCandidate,
   ProviderDateSpan,
   ProviderSettings,
-  SeasonPoolSet,
+  TeamSetValue,
   ClutchCardProfiles,
 } from '../domain';
 
@@ -1200,9 +1200,9 @@ export interface SportEventRepository {
   /**
    * Tiers in each event slot's set of each kind asked (#2044, #2054): by set kind, then slot id,
    * for every kind and slot asked about (0 where none), in one grouped read however many. For an
-   * event's summary.
-   * Don't use for: the tiers of the set a contest picks from
-   * (`SportEventSlotTierRepository.findPickSetTierCounts`), or how many are placed in each tier (`SportEventSlotTierRepository.countValuations`).
+   * event's summary, and the tier count of a contest's rules sentence and reminders
+   * (`SportEventTierService.countTiersOfSet`).
+   * Don't use for: how many are placed in each tier (`SportEventSlotTierRepository.countValuations`).
    */
   countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>>;
   /**
@@ -1936,37 +1936,34 @@ export interface PlayerRowsWrite {
   withdrawn: readonly string[];
 }
 
+/** An event slot's own columns that say how its set was tiered and priced (`SportEventSlotTierRepository.findSetSlots`). */
+export interface SportEventSetSlot {
+  id: string;
+  sportEventId: string;
+  seasonSlotId: string;
+  /** Its event's status, which the rule for the slot an event's set is kept on reads (#2248). */
+  eventStatus: SportEventStatus;
+  /** What its set was last tiered with; null until it first is. */
+  tierSettings: SlotTierSettings | null;
+  /** What its set was last priced with; null until it is priced. */
+  pricing: SlotPricing | null;
+}
+
 export interface SportEventSlotTierRepository {
   /**
-   * Each event's slots as their team tier sets read them (#2044), in play order
-   * (`compareSeasonSlots`) with the first marked, for each id asked about (empty where none), in a
-   * fixed number of reads however many events. For tiering, pricing and locking a set, and the
-   * event's summary, which show or change the layout it was tiered with.
-   * Don't use for: choosing the set a contest picks from (`findPickSetSlots`), one Season slot's
-   * event slot (`findSlotId`), or finding the slots due a player set
-   * (`SportEventRepository.findPlayerSetDue`).
+   * Each event's slots with what each slot's set was last tiered and priced with, for each id asked
+   * about (empty where none), in no order, in one read however many events.
+   * Returns: the slots' own columns and their event's status; the Season slot by id.
+   * Called by: `EventSetSlotReader`, which adds what the Season slots and the templates that list
+   * them say.
+   * Don't use for: which sets a slot holds, or the slots in play order (`EventSetSlotReader`); one
+   * Season slot's event slot (`findSlotId`).
    */
-  findTierSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>>;
-  /**
-   * Each event's slots as the choice of the set a contest picks from reads them (#3988): which sets
-   * each holds and its pricing, in play order, for each id asked about (empty where none), in a
-   * fixed number of reads however many events. The tier profile is not read.
-   * Don't use for: a write to a set, its lock, or the layout it was tiered with (`findTierSlots`).
-   */
-  findPickSetSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetSlot[]>>;
-  /**
-   * How many tiers each set of the events' slots has (#4176), with which sets each slot holds, in
-   * play order, for each id asked about (empty where none), in one read however many events.
-   * Called by: `SportEventTierService.countTiersOfSets`, the "best N of M" of a leaderboard and a
-   * contest's rules sentence and reminders.
-   * Don't use for: a set's pricing (`findPickSetSlots`), or slots already in hand
-   * (`SportEventRepository.countTiers`).
-   */
-  findPickSetTierCounts(sportEventIds: readonly string[]): Promise<Map<string, SportEventPickSetTierCount[]>>;
+  findSetSlots(sportEventIds: readonly string[]): Promise<ReadonlyMap<string, SportEventSetSlot[]>>;
   /**
    * The event slot the event has in one Season slot (#3988), by the two ids that name it; null when
    * the event is not played in that Season slot. What a slot route checks its Season slot with.
-   * Don't use for: which sets the slot holds (`findTierSlots`, `findPickSetSlots`).
+   * Don't use for: which sets the slot holds (`EventSetSlotReader`).
    */
   findSlotId(sportEventId: string, seasonSlotId: string): Promise<string | null>;
   /**
@@ -2060,6 +2057,12 @@ export interface PlayerSetDueSlot extends ValuedSlot {
   earlierSeasonSlotIds: string[];
 }
 
+/** A slot's team set as a whole-Season pool reads it (`findSeasonPoolRows`). */
+export interface SeasonPoolRows {
+  sportLeagueSeasonId: string;
+  rows: TeamSetValue[];
+}
+
 export interface SportEventSlotParticipantValuationRepository {
   /**
    * How many event slots record the pricing profile as the one their prices were made with (#2044).
@@ -2082,11 +2085,13 @@ export interface SportEventSlotParticipantValuationRepository {
   findLastPlaces(sportEventSlotTierIds: readonly string[], exceptRowIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /**
    * Each slot's team set as a whole-Season pool reads it (#3075), by slot, in one read however many
-   * slots: every team of the slot's Season with its value there (a team whose field row holds no
-   * tier, no price or no row at all is answered too, holding neither), and every field row of the
-   * event that holds a value in the set, by its team. A slot id with no row is left out.
+   * slots: which of its field rows hold a tier and which a price. A slot id with no row is left out.
+   * Returns: each row's team by participant id, and the Season the slot's event is in, whose teams
+   * the pool is checked against.
+   * Called by: `seasonPoolValues`, which asks the sport catalog for those Seasons' teams.
+   * Don't use for: the tiers or prices themselves (`findBySlots`).
    */
-  findSeasonPoolSets(sportEventSlotIds: readonly string[]): Promise<Map<string, SeasonPoolSet>>;
+  findSeasonPoolRows(sportEventSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonPoolRows>>;
   /**
    * Each valuation's tier, by its key, and its price, in one read (#3287): what a root admin
    * override of either holds now. A valuation id with no row is left out.
@@ -2513,6 +2518,14 @@ export interface ProfileRepository<TProfile, TWrite> {
 
 export interface PlatformTierProfileRepository extends ProfileRepository<PlatformTierProfile, PlatformTierProfileWrite> {
   /**
+   * These tier profiles' layouts, in no order, in one read however many; an unknown id is left out,
+   * and no ids read nothing. Remembered for the request.
+   * Returns: each profile's id, its type, its sizes or ranges; not its name or what it orders a field by.
+   * Called by: `EventSetSlotReader.findShownTierSlots`, for the profiles its slots were tiered with.
+   * Don't use for: one profile (`findById`), or a league's own (`findBySportLeague`).
+   */
+  findLayoutsByIds(ids: readonly string[]): Promise<TierProfileLayout[]>;
+  /**
    * The values this tier profile orders a field by, first deciding (#2160). Null for no such profile.
    * Called by: `SportLeaguePageReader`, for the Event page's tier order.
    * Don't use for: the profile's tiers or settings (`findById`).
@@ -2822,6 +2835,16 @@ export interface SportLeagueSeasonRepository {
    * (`EventLocksReader`).
    */
   findSlotLockTimes(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, Date | null>>;
+  /**
+   * These Season slots as the choice of the slots that hold a tier set reads them (#2044): where
+   * each is in play, its definition, which templates list, and its status and lock, by slot id. An
+   * unknown id is left out, and no ids read nothing. One read, remembered for the request.
+   * Returns: the slot's own columns and its definition's place in play; no template.
+   * Called by: `EventSetSlotReader`.
+   * Don't use for: a slot's lock alone (`findSlotLockTimes`), its name (`findSlotNames`), or the
+   * templates that list it (`SetTemplateReader.findListings`).
+   */
+  findSetChoiceSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, SetChoiceSeasonSlot>>;
   /**
    * Each sport league's earliest start of each precision among its Season slots still to come at
    * `now` (#2977, #3537): a synced slot neither cancelled nor due, and those of `testSlotIds`,
@@ -3335,6 +3358,16 @@ export interface SeasonSlotName {
   name: string | null;
   slotKind: SlotKind;
   weekNumber: number | null;
+}
+
+/** A Season slot as the choice of the slots that hold a tier set reads it (`SportLeagueSeasonRepository.findSetChoiceSlots`). */
+export interface SetChoiceSeasonSlot {
+  /** Where it is in play (`compareInPlayOrder`). */
+  place: PlayOrderSlot;
+  slotDefinitionId: string;
+  status: SeasonSlotStatus;
+  /** Its lock (#3078); null while none is set. */
+  locksAt: Date | null;
 }
 
 /** When a Season slot locks, its kind and its league (`SportLeagueSeasonRepository.findSlotLockKinds`). */

@@ -94,6 +94,7 @@ function CapsSection({ group }: { group: PlanSettingsGroup }) {
         columns={columns}
         data={rows}
         emptyMessage="No caps."
+        rowNoun="page.shared.gridRowCap"
         filterTestIdPrefix="root-admin-plans-caps-filter"
         getRowId={(row) => row.cap}
         openRowDialog={(row) => setOpenCap(row.cap)}
@@ -141,6 +142,7 @@ function FeaturesGrid({ featureGroups, group }: { featureGroups: readonly PlanFe
         columns={planFeatureColumns}
         data={rows}
         emptyMessage="No features."
+        rowNoun="page.shared.gridRowFeature"
         filterTestIdPrefix="root-admin-plans-features-filter"
         getRowId={(row) => row.feature}
         openRowDialog={(row) => setOpenFeature(row.feature)}

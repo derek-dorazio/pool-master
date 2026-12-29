@@ -47,6 +47,7 @@ export function EventRoundsTab() {
                   columns={columns}
                   data={loaded}
                   emptyMessage="No rounds yet."
+                  rowNoun="page.shared.gridRowRound"
                   filterTestIdPrefix="root-admin-event-rounds-filter"
                   getRowId={(round) => round.id}
                   openRowDialog={(round) => setOpenRoundId(round.id)}

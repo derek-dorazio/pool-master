@@ -52,6 +52,7 @@ export function LeagueStructureConferencesSection({ conferences }: { conferences
         columns={conferenceColumns}
         data={[...conferences]}
         emptyMessage="No conferences for this league."
+        rowNoun="page.shared.gridRowConference"
         filterTestIdPrefix="root-admin-league-structure-conferences-filter"
         getRowId={(conference) => conference.id}
         openRowDialog={(conference) => setOpenConferenceId(conference.id)}

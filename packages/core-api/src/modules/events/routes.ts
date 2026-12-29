@@ -427,7 +427,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   });
 
   // --- A slot's tiers and valuations (#2044): every slot a tiered or budget contest may start at
-  // holds its own set (chooseTierSetSlots), keyed by the Season slot the event is played in; the
+  // holds its own set (eventSlotSets), keyed by the Season slot the event is played in; the
   // event's tier-set slot is the first of them. Each answers 404 SPORT_EVENT_SLOT_NOT_FOUND for a
   // Season slot the event is not played in.
 

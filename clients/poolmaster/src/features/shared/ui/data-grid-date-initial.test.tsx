@@ -33,6 +33,7 @@ function renderGrid(onFiltersChange?: (filters: ColumnFiltersState) => void) {
       columns={COLUMNS}
       data={JOBS}
       emptyMessage="No jobs."
+      rowNoun="page.shared.gridRowUser"
       filterTestIdPrefix="jobs-filter"
       getRowId={(job) => job.id}
       onFiltersChange={onFiltersChange}
@@ -82,7 +83,7 @@ describe("DataGrid date column that opens on a span", () => {
         { id: "old", queuedAt: new Date(opened - 3 * 24 * HOUR_MS).toISOString() },
       ];
       const grid = (data: Job[]) => (
-        <DataGrid columns={COLUMNS} data={data} emptyMessage="No jobs." getRowId={(job) => job.id} rowTestId={(job) => `row-${job.id}`} />
+        <DataGrid columns={COLUMNS} data={data} emptyMessage="No jobs." rowNoun="page.shared.gridRowUser" getRowId={(job) => job.id} rowTestId={(job) => `row-${job.id}`} />
       );
       const { rerender } = render(grid(jobs));
 
@@ -112,7 +113,7 @@ describe("DataGrid date column that opens on a span", () => {
         { id: "forty-minutes", queuedAt: new Date(opened - 40 * 60_000).toISOString() },
         { id: "ten-minutes", queuedAt: new Date(opened - 10 * 60_000).toISOString() },
       ];
-      render(<DataGrid columns={pastHour} data={jobs} emptyMessage="No jobs." getRowId={(job) => job.id} rowTestId={(job) => `row-${job.id}`} />);
+      render(<DataGrid columns={pastHour} data={jobs} emptyMessage="No jobs." rowNoun="page.shared.gridRowUser" getRowId={(job) => job.id} rowTestId={(job) => `row-${job.id}`} />);
       expect(screen.getByTestId("row-forty-minutes")).toBeInTheDocument();
 
       // Thirty minutes on, the first row is seventy minutes old: outside "Past 1 hour".

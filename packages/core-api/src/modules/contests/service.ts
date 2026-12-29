@@ -1436,15 +1436,10 @@ export class ContestService {
    * squares, whose grid has no places until the contest settles. An entry with nothing scored has
    * no place and is left out. In the same statements however many contests (#1315): their keys
    * are read together, and the boards not kept are built side by side on reads batched across them
-   * (#3114).
+   * (#3114). Takes contests the caller has read, so none is read again.
    */
-  async livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>> {
-    const contests = new Map((await this.deps.contests.findRowsByIds(contestIds)).map((contest) => [contest.id, contest]));
-    const boards = await this.liveBoardsOf(contestIds.map((contestId) => {
-      const contest = contests.get(contestId);
-      if (contest === undefined) throw new ContestNotFoundError(contestId);
-      return contest;
-    }), { picksHidden: 'debug' });
+  async livePositionsOfMany(contests: readonly Pick<Contest, 'id' | 'contestType'>[]): Promise<Map<string, RankedContestEntry[]>> {
+    const boards = await this.liveBoardsOf(contests, { picksHidden: 'debug' });
     return new Map(boards.map((board) => [board.contestId, positionsOn(board)]));
   }
 

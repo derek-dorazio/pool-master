@@ -46,6 +46,7 @@ function renderGrid(columns: DataGridColumns<Row> = COLUMNS) {
         columns={columns}
         data={ROWS}
         emptyMessage="No rows."
+        rowNoun="page.shared.gridRowUser"
         getRowId={(row) => row.id}
         rowTestId={(row) => `row-${row.id}`}
       />

@@ -10,13 +10,13 @@ import { ManagePageHeader } from './manage-page-header';
  */
 export function RootAdminActivityPage() {
   const activity = useActivity(null);
-  const jobs = activity.query.data?.jobs;
+  const countLine = activityCountLine(activity.query.data?.jobs ?? []);
   return (
     <section className="space-y-6" data-testid="root-admin-activity-page">
       <ManagePageHeader
         help="Every background job in the Started window, newest first: syncs, settling and emails. A failed job shows its error in its dialog, and one that can run again has Retry there."
         helpLabel="About activity"
-        meta={jobs ? <span data-testid="root-admin-activity-counts">{activityCountLine(jobs)}</span> : undefined}
+        meta={countLine ? <span data-testid="root-admin-activity-counts">{countLine}</span> : undefined}
         testId="root-admin-activity-header"
         title="Activity"
       />

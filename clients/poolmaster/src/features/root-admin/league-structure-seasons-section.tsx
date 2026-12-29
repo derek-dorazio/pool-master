@@ -66,6 +66,7 @@ export function LeagueStructureSeasonsSection({ seasons, sportLeagueId, timeZone
         columns={seasonColumns}
         data={[...seasons]}
         emptyMessage="No Seasons for this league."
+        rowNoun="page.shared.gridRowSeason"
         filterTestIdPrefix="root-admin-league-structure-seasons-filter"
         getRowId={(season) => season.id}
         openRowDialog={(season) => setOpenSeasonId(season.id)}
@@ -228,6 +229,7 @@ export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId, time
         columns={seasonSlotColumns(seasons)}
         data={rows}
         emptyMessage="No Season slots for this league."
+        rowNoun="page.shared.gridRowSlot"
         filterTestIdPrefix="root-admin-league-structure-season-slots-filter"
         getRowId={(slot) => slot.id}
         openRowDialog={(slot) => setOpenSlotId(slot.id)}

@@ -40,6 +40,7 @@ export function RootAdminCustomerUsersPage() {
               columns={customerUserColumns}
               data={users}
               emptyMessage="No users."
+              rowNoun="page.shared.gridRowUser"
               filterTestIdPrefix="root-admin-customer-users-filter"
               getRowId={(user) => user.id}
               openRowDialog={(user) => setOpenId(user.id)}

@@ -161,11 +161,12 @@ describe('Activity grid', () => {
     await waitFor(() => expect(screen.getByTestId('activity-grid-view')).toHaveValue('ALL'));
   });
 
-  it('counts the jobs read, the failed and the running ones, in the page header', async () => {
+  it('says how many jobs failed and are running in the page header, and how many were read over the grid', async () => {
     seed();
     renderWithClient(<RootAdminActivityPage />);
 
-    expect(await screen.findByTestId('root-admin-activity-counts')).toHaveTextContent('3 jobs · 1 failed · 1 running');
+    expect(await screen.findByTestId('root-admin-activity-counts')).toHaveTextContent(/^1 failed · 1 running$/);
+    expect(screen.getByTestId('activity-grid-table-row-count')).toHaveTextContent(/3 jobs$/);
   });
 
   it('reads one sport league\'s jobs on its tab, leaving out the Sport league column but keeping Event', async () => {
@@ -496,8 +497,8 @@ describe('activityReading window', () => {
 });
 
 describe('activityCountLine', () => {
-  it('says how many jobs, leaving out failed and running when there are none', () => {
-    expect(activityCountLine([job()])).toBe('1 job');
-    expect(activityCountLine([])).toBe('0 jobs');
+  it('says nothing when no job failed or is running', () => {
+    expect(activityCountLine([job()])).toBe('');
+    expect(activityCountLine([])).toBe('');
   });
 });

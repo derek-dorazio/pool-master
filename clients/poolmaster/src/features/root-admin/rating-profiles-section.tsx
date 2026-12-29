@@ -59,6 +59,7 @@ export function PlatformRatingProfilesSection() {
                 columns={columns}
                 data={platformRatingProfiles}
                 emptyMessage="No rating profiles yet."
+                rowNoun="page.shared.gridRowProfile"
                 filterTestIdPrefix="root-admin-rating-profiles-filter"
                 getRowId={(profile) => profile.id}
                 openRowDialog={(profile) => setViewingId(profile.id)}

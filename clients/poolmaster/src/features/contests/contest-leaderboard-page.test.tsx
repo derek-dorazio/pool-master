@@ -322,6 +322,16 @@ describe('ContestLeaderboardPage', () => {
     expect(screen.getByTestId('contest-leaderboard-total-entry-2')).toHaveTextContent('-8');
   });
 
+  it('links an opened entry to its own page, whose address names the entry, and a closed one to nothing', async () => {
+    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
+
+    renderLeaderboard();
+    fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2'));
+
+    expect(screen.getByTestId('contest-leaderboard-entry-page-entry-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-2');
+    expect(screen.queryByTestId('contest-leaderboard-entry-page-entry-1')).not.toBeInTheDocument();
+  });
+
   it('says so in the row alone when its picks cannot be read, and reads them again from Try again', async () => {
     primeMocks();
     // The read and the three times it is asked again by itself.

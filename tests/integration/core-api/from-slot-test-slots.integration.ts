@@ -16,7 +16,7 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ContestManagementResponse, ContestResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import { expectSameStatementCount } from '../query-scaling';
 import { freshEventEdition } from '../../support/event-edition';
-import { LEVEL_TEST_DEFINITION_KEY, testSlotIdIn, withTestDefinition } from '../../support/test-slots';
+import { LEVEL_TEST_DEFINITION_KEY, linkTestSlot, testSlotIdIn, withTestDefinition } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
@@ -112,8 +112,9 @@ async function knockoutTieredLeague() {
  * one (`createTestSlot`). Postgres hands back rows of one definition in id order (or the order they
  * were written), so with `idAbove` the slot is made again (deleted as a root admin deletes an unused
  * test slot) until its id sorts after that slot's: a test of a tie-break must not pass by luck.
+ * With `secondSlot` the event also covers a test slot three days later.
  */
-async function testWeek(sportLeagueId: string, days: number, idAbove?: string, { game = true }: { game?: boolean } = {}) {
+async function testWeek(sportLeagueId: string, days: number, idAbove?: string, { game = true, secondSlot = false }: { game?: boolean; secondSlot?: boolean } = {}) {
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: YEAR });
   const startDate = new Date(Date.now() + days * DAY);
@@ -125,6 +126,7 @@ async function testWeek(sportLeagueId: string, days: number, idAbove?: string, {
     seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
   }
   const event = await createEventOnSlots(prisma, { ...edition, name: `Test week ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });
+  if (secondSlot) await linkTestSlot(prisma, { ...event, startDate: new Date(startDate.getTime() + 3 * DAY) });
   const teams = await prisma.sportLeagueParticipant.createManyAndReturn({
     data: ['Home', 'Away'].map((name) => ({ sportLeagueId, name: `${name} ${randomUUID().slice(0, 8)}`, participantType: ParticipantType.TEAM })),
     select: { id: true },
@@ -210,13 +212,14 @@ describe('Contest create and open over many events (#3738)', () => {
     });
   });
 
-  it('creates a tiered contest scored by knockout round points over 20 knockout events with the same statements as over 2: each event\'s games and rounds are read together', async () => {
+  it('creates a tiered contest scored by knockout round points over 20 knockout events of two slots with the same statements as over 2: each event\'s games, rounds and set slot are read together', async () => {
     await expectSameStatementCount({
+      route: 'POST /api/v1/leagues/{id}/contests/',
       seed: async (events) => {
         const { sportLeagueId, templateId } = await knockoutTieredLeague();
         const sportEventIds: string[] = [];
         // No knockout game placed yet, so whether each plays a knockout is read from its rounds.
-        for (let index = 1; index <= events; index += 1) sportEventIds.push((await testWeek(sportLeagueId, 7 * index, undefined, { game: false })).eventId);
+        for (let index = 1; index <= events; index += 1) sportEventIds.push((await testWeek(sportLeagueId, 7 * index, undefined, { game: false, secondSlot: true })).eventId);
         const commissioner = await createTestUser({ displayName: 'Knockout Commissioner' });
         const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Knockout ${randomUUID().slice(0, 8)}`) });
         expect(league.statusCode).toBe(201);

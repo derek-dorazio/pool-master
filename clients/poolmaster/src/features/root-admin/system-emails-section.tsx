@@ -30,6 +30,7 @@ export function SystemEmailsSection({ group }: { group: EmailSettingsGroup }) {
             columns={systemEmailColumns}
             data={emails}
             emptyMessage="No system emails."
+            rowNoun="page.shared.gridRowEmail"
             filterTestIdPrefix="root-admin-system-emails-filter"
             getRowId={(email) => email.templateKey}
             openRowDialog={(email) => setOpenKey(email.templateKey)}

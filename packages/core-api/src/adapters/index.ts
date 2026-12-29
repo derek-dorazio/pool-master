@@ -28,10 +28,8 @@ export {
 } from './prisma-contest-management-repositories';
 export {
   PrismaSportEventParticipantRepository,
-  PrismaSportEventSlotParticipantValuationRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundRepository,
-  PrismaSportEventSlotTierRepository,
   PrismaSportLeagueRepository,
   PrismaSportRepository,
 } from './prisma-sport-catalog-repositories';
@@ -47,6 +45,9 @@ export { PrismaPlatformLockProfileRepository } from './prisma-platform-lock-prof
 export { PrismaPlayerRatingRepository } from './prisma-player-rating-repository';
 export { PrismaPlayerTierSetRepository } from './prisma-player-tier-set-repository';
 export { PrismaClutchCardLeagueRepository } from './prisma-clutch-card-league-repository';
+export { PrismaSetTemplateReader } from './prisma-set-template-reader';
+export { PrismaSportEventSlotParticipantValuationRepository } from './prisma-sport-event-slot-participant-valuation-repository';
+export { PrismaSportEventSlotTierRepository } from './prisma-sport-event-slot-tier-repository';
 export { PrismaPlayerPickContestReader } from './prisma-player-pick-contest-reader';
 export { PrismaSeatPickVoidWriter } from './prisma-seat-pick-void-writer';
 export { PrismaSlotDefinitionReader } from './prisma-slot-definition-reader';

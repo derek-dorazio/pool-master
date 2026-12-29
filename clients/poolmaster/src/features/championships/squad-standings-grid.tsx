@@ -30,6 +30,7 @@ export function SquadStandingsGrid<Row extends SquadStandingRow>({
       columns={columns}
       data={rows}
       emptyMessage={rows.length ? displayString('page.championships.standingsGridNoTeamMatches') : displayString('page.championships.standingsGridNoTeamsIn')}
+      rowNoun="page.shared.gridRowTeam"
       getRowId={(row) => row.squadId}
       jumpToRow={focusRow ? { rowId: focusRow.squadId, label: displayString('page.championships.standingsJumpTo', { team: focusRow.squadName }), testId: `${testIdPrefix}-standings-jump` } : undefined}
       rowTestId={(row) => `${testIdPrefix}-standing-${row.squadId}`}

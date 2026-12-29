@@ -1393,9 +1393,8 @@ export interface ContestRepository {
    */
   findSquadsYetToEnter(contest: Pick<ContestRow, 'id' | 'contestType'>): Promise<ContestSquadYetToEnter[]>;
   /**
-   * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for a
-   * cup's projection, which picks each contest's board by its type, and for the payment history,
-   * which names the contest each expansion was for.
+   * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for the
+   * payment history, which names the contest each expansion was for.
    * Don't use for: computing their boards (`findWithDrawByIds`).
    */
   findRowsByIds(ids: readonly string[]): Promise<ContestRow[]>;

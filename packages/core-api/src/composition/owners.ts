@@ -63,12 +63,15 @@ import type {
   Owner,
   SeasonCompetitionStatusRepository,
   SeatPickVoidWriter,
+  SetTemplateReader,
   SlotDefinitionReader,
   SlotPlayReader,
   SlotPlayWriter,
   SlotStatusRepository,
   SlotTiebreakerRepository,
   SportEventContestReader,
+  SportEventSlotParticipantValuationRepository,
+  SportEventSlotTierRepository,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
   SportLeagueRepository,
@@ -151,6 +154,9 @@ import { PrismaSlotDefinitionReader } from '../adapters/prisma-slot-definition-r
 import { PrismaSlotPlayReader, PrismaSlotPlayWriter } from '../adapters/prisma-slot-play-reader';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSportLeagueRepository, PrismaSportRepository } from '../adapters/prisma-sport-catalog-repositories';
+import { PrismaSetTemplateReader } from '../adapters/prisma-set-template-reader';
+import { PrismaSportEventSlotParticipantValuationRepository } from '../adapters/prisma-sport-event-slot-participant-valuation-repository';
+import { PrismaSportEventSlotTierRepository } from '../adapters/prisma-sport-event-slot-tier-repository';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
 import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueParticipantProviderMappingRepository } from '../adapters/prisma-sport-league-participant-provider-mapping-repository';
@@ -178,7 +184,7 @@ import type { ClientFor } from './model-owners';
 
 /** What the events owner is handed of other owners: their named writes its own writers call. */
 export interface EventsOwnerDeps {
-  /** The admin overrides owner's write of what a feed's poll or box score does to the root admins' overrides it met. */
+  /** The admin overrides owner's write of what a feed's poll or box score, or a tiering or pricing, does to the root admins' overrides it met. */
   readonly overrideSyncEffects: AdminOverrideSyncEffectWriter;
   /** The job queue owner's write of the jobs a tier set or a tiebreaker game starts. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
@@ -198,8 +204,8 @@ export interface EventsOwnerDeps {
  *
  * So far it holds the week's stored poll, the names of events other owners' rows are about, the
  * events on the slots a championship, a cup and a trophy cover (#3998), what an event has
- * played in the Season slots it covers (#3994), and a slot's player tier set, its tiebreaker game
- * and a Game's box score (#3993).
+ * played in the Season slots it covers (#3994), and a slot's tiers and prices, its player tier set,
+ * its tiebreaker game and a Game's box score (#3993).
  * Every other events table moves here by its own ticket (#3975), each move taking its keys off the
  * flat `Adapters` type.
  */
@@ -217,7 +223,9 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const playerTierSets: PlayerTierSetRepository = new PrismaPlayerTierSetRepository(client, deps.jobQueue);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(client, deps.jobQueue);
   const gamePlayerStats: GamePlayerStatRepository = new PrismaGamePlayerStatRepository(client, deps.locks, deps.overrideSyncEffects);
-  return { weekPolls, weekPollWriter, eventNames, championshipEvents, slotPlays, startWatchGames, syncDueEvents, remapEvents, sportLeagueEvents, slotPlayWriter, playerTierSets, slotTiebreakers, gamePlayerStats };
+  const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(client);
+  const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(client, deps.overrideSyncEffects);
+  return { weekPolls, weekPollWriter, eventNames, championshipEvents, slotPlays, startWatchGames, syncDueEvents, remapEvents, sportLeagueEvents, slotPlayWriter, sportEventSlotTiers, sportEventSlotParticipantValuations, playerTierSets, slotTiebreakers, gamePlayerStats };
 }
 
 /**
@@ -427,7 +435,8 @@ export interface ContestsOwnerDeps {
 /**
  * The contests owner: so far, a league's contests as its championship, history and cups ask about
  * them (#3998), the unfinished player-pick contests of a league and the picks a play-in link's
- * correction voids (#3994), what a league's or a squad's delete does to them (#3997), a
+ * correction voids (#3994), the setups that list a slot and pick from its
+ * tier set (#3993), what a league's or a squad's delete does to them (#3997), a
  * contest's saved results, squares and Re-settle with the contests on an event (#3995), and
  * the entry reminders commissioners send by hand (#4109). A league or
  * a competitor these name is asked of its owner by id. Every other contest table's port moves here
@@ -438,6 +447,7 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue }: 
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client);
+  const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(client);
   const seatPickVoids: SeatPickVoidWriter = new PrismaSeatPickVoidWriter(client);
   const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, locks);
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);
@@ -447,7 +457,7 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue }: 
   const squares: ContestSquaresRepository = new PrismaSquaresRepository(client, locks);
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(client);
   const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, locks, jobQueue);
-  return { finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { finalContests, contestYears, cupContestRows, playerPickContests, setTemplates, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */

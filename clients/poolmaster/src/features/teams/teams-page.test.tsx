@@ -149,7 +149,7 @@ describe('Members directory', () => {
     renderTeamsPage();
 
     await screen.findByTestId('league-team-team-2');
-    expect(screen.getByTestId('teams-page-counts')).toHaveTextContent(/^2 teams$/);
+    expect(screen.getAllByText('2 teams')).toEqual([screen.getByTestId('teams-table-row-count')]);
     expect(screen.queryByText(/and its owners/)).not.toBeInTheDocument();
     const titleRow = within(screen.getByTestId('teams-page-header-title-row'));
     expect(titleRow.getByRole('searchbox', { name: 'Find a member or owner' })).toBeInTheDocument();

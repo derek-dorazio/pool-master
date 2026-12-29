@@ -11,8 +11,9 @@ import type {
   PlayerTierSetRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
+import { OWN_TEAM_SET, type EventSetSlotReads } from '../events/event-set-slot-reader';
 import { reseededRounds } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { fedSeatsOf, findBracketProblem, findKnockoutProblem, isPlayInGame, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
@@ -32,10 +33,12 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState } from
  * slot's set's (#2044). Composed
  * from the slice-2 ports (#247) — it was a raw Prisma read inlined here.
  */
-export function createContestSportEventReader({ sportEvents, field, tiers, valuations, playerSets, rounds, seats, eventGames }: {
+export function createContestSportEventReader({ sportEvents, field, tiers, setSlots, valuations, playerSets, rounds, seats, eventGames }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
-  tiers: Pick<SportEventSlotTierRepository, 'findPickSetSlots' | 'findSlotId'>;
+  tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
+  /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
+  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   /** Which slots hold a player tier set (#2030). */
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
@@ -126,11 +129,8 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
     findSlots: (sportEventIds) => sportEvents.findSlots(sportEventIds),
     findActiveFieldPrices: async (sportEventIds) => {
       // Each event's first slot's set (#2044), its field and that set's prices: one read of each, however many events (#3738).
-      const [tierSlots, entries] = await Promise.all([tiers.findPickSetSlots(sportEventIds), field.findBySportEvents(sportEventIds)]);
-      const eventOfSlot = new Map(sportEventIds.flatMap((sportEventId) => {
-        const firstSlot = tierSetSlotOf(tierSlots.get(sportEventId) ?? []);
-        return firstSlot === undefined ? [] : [[firstSlot.id, sportEventId] as const];
-      }));
+      const [tierSlots, entries] = await Promise.all([setSlots.findContestSetSlots(sportEventIds, OWN_TEAM_SET), field.findBySportEvents(sportEventIds)]);
+      const eventOfSlot = new Map([...tierSlots].map(([sportEventId, slot]) => [slot.id, sportEventId]));
       const eventValuations = eventOfSlot.size === 0 ? [] : await valuations.findBySlots([...eventOfSlot.keys()], TierSetKind.FIELD);
       const activeEntryIds = new Set(entries.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE).map((entry) => entry.id));
       const prices = new Map<string, number[]>(sportEventIds.map((sportEventId) => [sportEventId, []]));
@@ -171,10 +171,12 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
 }
 
 /** The opening reader over its repositories, with the batching described on `createContestOpeningReader`. */
-export function createBatchedContestOpeningReader({ sportEvents, field, tiers, valuations, playerSets, rounds, seats, eventGames }: {
+export function createBatchedContestOpeningReader({ sportEvents, field, tiers, setSlots, valuations, playerSets, rounds, seats, eventGames }: {
   sportEvents: SportEventRepository;
   field: SportEventParticipantRepository;
-  tiers: Pick<SportEventSlotTierRepository, 'findPickSetSlots' | 'findSlotId'>;
+  tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
+  /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
+  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
@@ -200,6 +202,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     }),
     field: withReads(field, { findBySportEvent: (sportEventId) => fieldOf.load(sportEventId) }),
     tiers,
+    setSlots,
     valuations,
     playerSets,
     rounds,

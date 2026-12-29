@@ -9,8 +9,8 @@ function InvitesViews() {
       aria-label="Invites to show"
       onChange={setValue}
       options={[
-        { count: 4, label: "Pending", value: "pending" },
-        { count: 1, label: "Expired", value: "expired" },
+        { label: "Pending", value: "pending" },
+        { label: "Expired", value: "expired" },
       ]}
       value={value}
     />
@@ -25,5 +25,5 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Which rows a list shows, with a count each. In a `DataGrid` it sits in the card's header through `views`. */
-export const WithCounts: Story = {};
+/** Which rows a list shows, one choice at a time. In a `DataGrid` it sits in the card's header through `views`. */
+export const InvitesToShow: Story = {};

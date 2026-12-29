@@ -98,11 +98,11 @@ describe('RootAdminProvidersPage', () => {
     vi.clearAllMocks();
   });
 
-  it('counts the providers and how many are up in the header', async () => {
+  it('says how many providers are up in the header', async () => {
     seed();
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-providers-counts')).toHaveTextContent('2 providers · 1 up');
+    expect(await screen.findByTestId('root-admin-providers-counts')).toHaveTextContent(/^1 up$/);
   });
 
   it('links Load a document from the header, to its page under Providers, and no longer Findings, which is its own menu item', async () => {

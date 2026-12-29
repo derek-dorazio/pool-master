@@ -66,7 +66,6 @@ export function InvitesPageWaitingInvitesSection({
       }),
     [invitations, membersByUserId],
   );
-  const expiredCount = rows.filter((row) => row.isExpired).length;
   const visibleRows = useMemo(
     () => rows.filter((row) => (filter === 'expired' ? row.isExpired : !row.isExpired)),
     [filter, rows],
@@ -156,6 +155,7 @@ export function InvitesPageWaitingInvitesSection({
           emptyMessage={rows.length
             ? (filter === 'expired' ? displayString('page.teams.waitingInvitesNoExpiredInvites') : displayString('page.teams.waitingInvitesNoPendingInvites'))
             : displayString('page.teams.waitingInvitesNoInvitesAre')}
+          rowNoun="page.shared.gridRowInvite"
           getRowId={(row) => row.invitation.id}
           rowActions={(row) => (
             <InvitesPageRowActions
@@ -176,8 +176,8 @@ export function InvitesPageWaitingInvitesSection({
               }
             },
             options: [
-              { count: rows.length - expiredCount, label: displayString('page.teams.waitingInvitesPending'), testId: 'league-invites-pending', value: 'pending' },
-              { count: expiredCount, label: displayString('page.teams.waitingInvitesExpired'), testId: 'league-invites-expired', value: 'expired' },
+              { label: displayString('page.teams.waitingInvitesPending'), testId: 'league-invites-pending', value: 'pending' },
+              { label: displayString('page.teams.waitingInvitesExpired'), testId: 'league-invites-expired', value: 'expired' },
             ],
             value: filter,
           }}
