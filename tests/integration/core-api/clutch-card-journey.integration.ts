@@ -19,14 +19,12 @@ import { type ContestResponse, type ContestEntryResponse, type LeagueContextResp
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { readingThenWriting } from '../../support/fetch-then-write';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { eventsReadBy } from '../../support/event-read-id';
-import { rowLocksOver } from '../../support/lock-code';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -203,7 +201,7 @@ async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, St
     mappings: integrationAdapters().participantProviderMappings, playerPickContests: integrationAdapters().playerPickContests,
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
+    sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
     sportEvents: eventsReadBy(playoff.feedTag),
     boxScoreSource: { listBoxScores: async () => lines },
     stats: integrationOwners(appPrisma).events.gamePlayerStats,

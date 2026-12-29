@@ -12,7 +12,7 @@
  * places the line by its one rule and scores the Game's players with it, once per request.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantRepository, SportLeagueRepository, StatGame } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantRepository, StatGame } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -22,6 +22,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 import { handFactSourceOf } from './admin-entry-source';
 import { SportEventError } from './errors';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 const GAME_PLAYER_STAT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PLAYER_STAT];
 
@@ -49,7 +50,7 @@ export interface BoxScoreStatEntryDeps {
   stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findStats'>;
   participants: Pick<SportLeagueParticipantRepository, 'findIdsInLeague'>;
   /** Which provider the event's league reads box scores from: whose value the feed's next write of a stat is. */
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   writer: Pick<GamePlayerStatWriter, 'writeAdminStats' | 'emptyAdminStat'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   entries: Pick<AdminOverrideEntries, 'recordMany' | 'lockFor'>;

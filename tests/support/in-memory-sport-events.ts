@@ -35,6 +35,7 @@ import type {
   SportEventRoundMatchWrite,
   FeedBracketWrite,
   SportEventRepository,
+  ProviderDefinitionMappingRepository,
   SportLeagueSeasonRepository,
   SportEventRoundRepository,
   SportEventRoundSchedule,
@@ -57,6 +58,7 @@ import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
 import { sportLeagueReadsOf, type WholeSportLeague } from './sport-league-reads';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { SportEventServiceDeps } from '../../packages/core-api/src/modules/events/service';
+import type { SyncSlotsReads } from '../../packages/core-api/src/modules/events/sync-slots-reader';
 import { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
 import { EventFactEntries } from '../../packages/core-api/src/modules/events/event-fact-entries';
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -395,13 +397,16 @@ export class InMemorySportEvents {
   /** Provider mappings whose provider names our own keys (`Provider.namesOurKeys`): the only ones whose sync reaches test slots (#3290). */
   readonly mappingsNamingOurKeys = new Set<string>();
 
-  /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findTestSyncSlots' | 'findSlotNamePatterns' | 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStartTargets'> {
+  /** The provider data owner's read of the name patterns (#2011). */
+  slotNamePatternRepo(): Pick<ProviderDefinitionMappingRepository, 'findSlotNamePatterns'> {
+    return { findSlotNamePatterns: async () => [...this.slotNamePatterns] };
+  }
+
+  /** The Season's slots as the events sync places games in them. */
+  syncSlots(): SyncSlotsReads {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
-      findPlayedSessions: unexercised('SportLeagueSeasonRepository.findPlayedSessions'),
-      findScoredFormats: async (sportLeagueProviderMappingId) => [...(this.scoredFormatsByMapping.get(sportLeagueProviderMappingId) ?? [])],
-      // As the adapter: placed by their own id alone, each an event of its own, and only for a provider naming our keys.
+      // As the reader: placed by their own id alone, each an event of its own, and only for a provider naming our keys.
       findTestSyncSlots: async (sportLeagueSeasonId, sportLeagueProviderMappingId) => (this.mappingsNamingOurKeys.has(sportLeagueProviderMappingId) ? this.seasonSlots : [])
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && slot.isTestData)
         .sort((left, right) => compareText(left.id, right.id))
@@ -435,7 +440,7 @@ export class InMemorySportEvents {
         })),
       findSyncSlots: async (sportLeagueSeasonId) => this.seasonSlots
         .filter((slot) => slot.sportLeagueSeasonId === sportLeagueSeasonId && !slot.isTestData)
-        // By id, as the adapter reads them.
+        // By id, as the reader answers them.
         .sort((left, right) => compareText(left.id, right.id))
         .map((slot) => ({
           seasonSlotId: slot.id,
@@ -466,7 +471,15 @@ export class InMemorySportEvents {
           confirmedGameIds: new Set(this.placedGameIds.get(slot.id) ?? []),
           calendarWeek: this.slotCalendarWeeks.get(slot.id) ?? null,
         })),
-      findSlotNamePatterns: async () => [...this.slotNamePatterns],
+    };
+  }
+
+  /** The Season slot reads an event create makes, and the events sync's slot writes. */
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findPlayedSessions' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStarts'> {
+    const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
+    return {
+      findPlayedSessions: unexercised('SportLeagueSeasonRepository.findPlayedSessions'),
+      findScoredFormats: async (sportLeagueProviderMappingId) => [...(this.scoredFormatsByMapping.get(sportLeagueProviderMappingId) ?? [])],
       linkNameMatchedSlots: async ({ sportLeagueId, sportLeagueSeasonId, links, creates }) => {
         const taken = new Set(this.slotLinks.values());
         const link = (seasonSlotId: string, code: string) => {
@@ -490,7 +503,7 @@ export class InMemorySportEvents {
       },
       setSlotGames: unexercised('SportLeagueSeasonRepository.setSlotGames'),
       // Read only where a root admin's start fill stands (#3498), which these tests stand none.
-      findSlotStartTargets: unexercised('SportLeagueSeasonRepository.findSlotStartTargets'),
+      findSlotStarts: unexercised('SportLeagueSeasonRepository.findSlotStarts'),
       recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows, jobs }) => {
         // The moved dates' follow-ups are written with them, as the adapter writes them (#3884).
         this.backgroundJobs.push(...jobs);
@@ -516,11 +529,6 @@ export class InMemorySportEvents {
         }
         return { skippedSeasonSlotIds };
       },
-      findSlot: unexercised('SportLeagueSeasonRepository.findSlot'),
-      findSlotsByIds: async (ids) => ids.flatMap((id) => {
-        const found = this.slotWithEvent(id);
-        return found === null ? [] : [found];
-      }),
     };
   }
   picksByEntry = new Map<string, number>();
@@ -667,15 +675,6 @@ export class InMemorySportEvents {
       .find((mapping) => mapping.providerCode === providerId)?.externalId;
   }
 
-  /** A Season slot with its Season and the event on it, as `findSlot` answers. */
-  private slotWithEvent(id: string) {
-    const slot = this.seasonSlots.find((candidate) => candidate.id === id);
-    if (!slot) return null;
-    const owner = [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === id));
-    const { sportLeagueId, sportLeagueSeasonId, ...seasonSlot } = slot;
-    return { slot: seasonSlot, sportLeagueId, sportLeagueSeasonId, sportEventId: owner?.[0] ?? null };
-  }
-
   /**
    * An event that covers its one slot (#2044), as every synced event does: tiers and prices live on
    * an event slot, so an event with none has no set to write.
@@ -811,18 +810,19 @@ export class InMemorySportEvents {
     return {
       ...sportLeagueReadsOf(() => this.sportLeagues),
       findAll: unexercised('SportLeagueRepository.findAll'),
-      findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
-      findScoredFromProviderLeague: unexercised('SportLeagueRepository.findScoredFromProviderLeague'),
-      countSyncedByProvider: unexercised('SportLeagueRepository.countSyncedByProvider'),
-      findEventsProviderCodes: unexercised('SportLeagueRepository.findEventsProviderCodes'),
+      findSyncRows: unexercised('SportLeagueRepository.findSyncRows'),
+      findSyncedRows: unexercised('SportLeagueRepository.findSyncedRows'),
+      findSyncedReading: unexercised('SportLeagueRepository.findSyncedReading'),
+      findSyncedEventsProviderLeagueIds: unexercised('SportLeagueRepository.findSyncedEventsProviderLeagueIds'),
+      findSyncedProviderLeagueIds: unexercised('SportLeagueRepository.findSyncedProviderLeagueIds'),
+      findFeedLeague: unexercised('SportLeagueRepository.findFeedLeague'),
+      findDefinitions: unexercised('SportLeagueRepository.findDefinitions'),
       edit: unexercised('SportLeagueRepository.edit'),
       setActive: unexercised('SportLeagueRepository.setActive'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },
-      findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
       findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
       setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
       ensureMapping: unexercised('SportLeagueRepository.ensureMapping'),
-      findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
       findMappingsSyncing: unexercised('SportLeagueRepository.findMappingsSyncing'),
       findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
       countNamingTierProfiles: unexercised('SportLeagueRepository.countNamingTierProfiles'),
@@ -831,9 +831,7 @@ export class InMemorySportEvents {
       countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
       countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
       findAddresses: unexercised('SportLeagueRepository.findAddresses'),
-      findOurKeysProviderIds: unexercised('SportLeagueRepository.findOurKeysProviderIds'),
       findMappingIdsSyncing: unexercised('SportLeagueRepository.findMappingIdsSyncing'),
-      findMappingDefinitions: unexercised('SportLeagueRepository.findMappingDefinitions'),
     };
   }
 
@@ -880,6 +878,7 @@ export class InMemorySportEvents {
       findByProviderAndSportLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findByProviderAndSportLeague'),
       hasMapping: unexercised('SportLeagueParticipantProviderMappingRepository.hasMapping'),
       findTeamFeedIds: unexercised('SportLeagueParticipantProviderMappingRepository.findTeamFeedIds'),
+      findEveryTeamFeedId: unexercised('SportLeagueParticipantProviderMappingRepository.findEveryTeamFeedId'),
       bind: async (mapping) => {
         const provider = Object.values(TEST_PROVIDER_ROWS).find((candidate) => candidate.id === mapping.providerId);
         if (!provider) return null;

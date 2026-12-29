@@ -7,18 +7,15 @@ import {
   PrismaSportEventRepository,
 } from '../../../packages/core-api/src/adapters';
 import {
-  ProviderSeasonScheduleReader,
-} from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
-import {
   cleanupTestData,
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationAdapters,
   eachCallAsWriteRoute,
   asWriteRoute,
   integrationOwners,
+  integrationSeasonSchedule,
 } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
@@ -164,7 +161,7 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
   const provider = fakeSportDataProvider({ providerCode: SYNCED_PROVIDER_CODE, getUpcomingEvents });
 
   function service() {
-    return new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registryWith(provider));
+    return integrationSeasonSchedule(getAppPrisma(), registryWith(provider));
   }
 
   async function createTourLeague(providerLeagueCode: string | null) {

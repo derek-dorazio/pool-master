@@ -23,7 +23,7 @@
  */
 
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, SportLeagueRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
 import {
   syncProviderOf,
   ProviderSyncKind,
@@ -41,6 +41,7 @@ import { syncChangedRows } from '../ingestion/core/sync-write-diagnostics';
 import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
 import type { PlayerRatingService } from './player-rating-service';
 import { backfillRatingBoxScoresRequest, type BackfillRatingBoxScoresJobPayload } from './rating-box-score-backfill-job';
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /** A provider sync is due: the backfill runs again later, and the try does not count. */
 class RatingBackfillGaveWayError extends Error implements DeferredJobError {
@@ -53,7 +54,7 @@ class RatingBackfillGaveWayError extends Error implements DeferredJobError {
 }
 
 export interface RatingBoxScoreBackfillDeps {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };

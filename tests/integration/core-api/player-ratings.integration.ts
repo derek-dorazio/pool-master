@@ -23,7 +23,7 @@ import {
   Sport,
   SportStat,
 } from '@poolmaster/shared/domain';
-import { PrismaPlayerRatingRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters';
 import { syncLeagueTo } from '../../support/league-sync';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { jobDeferredUntilOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
@@ -412,7 +412,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart });
   const deps: RatingBoxScoreBackfillDeps = {
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     ratings: service(),
     dueWork: {
       findPlayerPickLeagueIds: async () => new Set([fixture.league.id]),
@@ -514,7 +514,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
     years: integrationAdapters().championshipYears,
     overrides: integrationAdapters(getAppPrisma()).adminOverrides,
     now: () => new Date(),
-    sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     sportEvents: eventsReadBy('2026'),
     boxScoreSource: { listBoxScores: async (_sportLeagueId, _eventReadId, providerGameIds) => lines(providerGameIds) },
     stats: integrationOwners().events.gamePlayerStats,

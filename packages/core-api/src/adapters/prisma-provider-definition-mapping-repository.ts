@@ -4,8 +4,10 @@
  * never reads before it inserts, and writing the same rows again adds none.
  */
 import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
-import type { ConferenceCodeRows, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, RosterPositionCode, SeedGroupValueRow, SlotNamePatternRow } from '@poolmaster/shared/db';
-import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderCode, type ProviderPlace } from '@poolmaster/shared/domain';
+import type { ConferenceCodeRows, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, RosterPositionCode, SeedGroupValueRow, SlotPlacement } from '@poolmaster/shared/db';
+import { PositionProviderCodeMeaning, SlotProviderMatchType, type ProviderCode, type ProviderPlace, type SlotNamePattern } from '@poolmaster/shared/domain';
+import { PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 
@@ -59,6 +61,14 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
     });
   }
 
+  async namesPosition(sportLeagueId: string, providerLeagueId: string): Promise<boolean> {
+    const row = await this.prisma.sportLeaguePositionProviderMapping.findFirst({
+      where: { sportLeagueId, sportLeagueProviderMapping: { providerLeagueId }, meaning: PositionProviderCodeMeaning.NAMES_POSITION },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async findConferenceCodes(sportLeagueId: string, providerCode: ProviderCode): Promise<ConferenceCodeRows> {
     const atProvider = { sportLeagueId, sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } };
     const [conferences, divisions] = await Promise.all([
@@ -72,7 +82,21 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
     return this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueProviderMappingId }, select: { providerValue: true, seedGroupId: true, sportLeagueCompetitionId: true } });
   }
 
-  async findSlotNamePatterns(sportLeagueProviderMappingId: string): Promise<SlotNamePatternRow[]> {
+  async findSlotPlacements(sportLeagueProviderMappingId: string): Promise<ReadonlyMap<string, SlotPlacement>> {
+    const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
+      where: { sportLeagueProviderMappingId, matchType: { in: [...PLACE_MATCH_TYPES, ...WINDOW_PLACED_MATCH_TYPES, ...CONFIRMED_GAMES_MATCH_TYPES, PrismaSlotProviderMatchType.CALENDAR_WEEK] } },
+      select: { sportLeagueCompetitionSlotId: true, ...SLOT_PROVIDER_PLACE_SELECT },
+    });
+    // A slot has one row other than NAME_PATTERN per provider mapping (the mappings' partial unique key).
+    return new Map(rows.map((row) => [row.sportLeagueCompetitionSlotId, {
+      place: placeOfMappingRow(row),
+      byWindow: placesByWindow(row.matchType),
+      byConfirmedGames: placesByConfirmedGames(row.matchType),
+      byCalendarWeek: row.matchType === PrismaSlotProviderMatchType.CALENDAR_WEEK,
+    }] as const));
+  }
+
+  async findSlotNamePatterns(sportLeagueProviderMappingId: string): Promise<SlotNamePattern[]> {
     const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
       where: { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.NAME_PATTERN, providerValue: { not: null } },
       select: { sportLeagueCompetitionSlotId: true, providerValue: true },

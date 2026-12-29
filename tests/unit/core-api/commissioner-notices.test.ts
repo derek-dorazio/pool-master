@@ -5,7 +5,7 @@
  * the emails recorded.
  */
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
-import type { CurrentSeasonSlot } from '@poolmaster/shared/db';
+import type { CurrentSeasonSlot } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
 import { LeagueStatus,
   BackgroundJobStatus,
   BackgroundJobType,

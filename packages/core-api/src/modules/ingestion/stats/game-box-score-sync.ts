@@ -12,7 +12,7 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueParticipantProviderMappingRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
 import { AdminOverrideLockScope, SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -21,9 +21,10 @@ import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import { summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWrite, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
+import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 
 export interface GameBoxScoreSyncOptions {
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findFeedReference' | 'findFeedScope'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;

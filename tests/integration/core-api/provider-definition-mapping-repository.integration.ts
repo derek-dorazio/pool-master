@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import { ParticipantType, ProviderCode, ProviderSyncKind, SlotProviderMatchType, Sport, PositionProviderCodeMeaning } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
@@ -111,13 +112,13 @@ async function addOwnIds(made: Definitions) {
   }));
 }
 
-describe('PrismaSportLeagueRepository.findMappingDefinitions', () => {
+describe('SportLeagueSyncReader.findMappingDefinitions', () => {
   it('[league-syncing] answers the league\'s definitions of each kind and its Seasons with the provider mapping it syncs from, its provider\'s name and whether it names our keys, as its row reads now', async () => {
     const made = await leagueWithDefinitions();
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true, name: true, namesOurKeys: true } });
     const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'pga', providerId: provider.id }, select: { id: true } });
 
-    expect(await integrationAdapters().sportLeagues.findMappingDefinitions(made.league.id)).toEqual({
+    expect(await integrationAdapters().sportLeagueSyncs.findMappingDefinitions(made.league.id)).toEqual({
       sportLeagueId: made.league.id,
       sportLeagueName: made.league.name,
       syncMappings: [{ id: made.sportLeagueProviderMappingId, providerLeagueId: providerLeague.id, provider }],
@@ -134,7 +135,7 @@ describe('PrismaSportLeagueRepository.findMappingDefinitions', () => {
   it('[league-not-syncing] answers a null provider mapping and empty lists for a league that syncs from none and has no definitions', async () => {
     const league = await golfLeague();
 
-    expect(await integrationAdapters().sportLeagues.findMappingDefinitions(league.id)).toEqual({
+    expect(await integrationAdapters().sportLeagueSyncs.findMappingDefinitions(league.id)).toEqual({
       sportLeagueId: league.id, sportLeagueName: league.name, syncMappings: [], seasonIds: [], slots: [], positions: [], conferences: [], divisions: [], seedGroups: [],
     });
   });
@@ -149,7 +150,7 @@ describe('PrismaSportLeagueRepository.findMappingDefinitions', () => {
     const scores = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: made.league.id, providerLeagueId: documents.id }, select: { id: true } });
     await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId: made.league.id, syncKind: 'SCORES' } }, data: { sportLeagueProviderMappingId: scores.id } });
 
-    const found = await integrationAdapters().sportLeagues.findMappingDefinitions(made.league.id);
+    const found = await integrationAdapters().sportLeagueSyncs.findMappingDefinitions(made.league.id);
 
     expect(found?.syncMappings.map((mapping) => [mapping.id, mapping.provider.code, mapping.provider.namesOurKeys])).toEqual([
       [made.sportLeagueProviderMappingId, ProviderCode.BALLDONTLIE, false],
@@ -161,7 +162,7 @@ describe('PrismaSportLeagueRepository.findMappingDefinitions', () => {
   });
 
   it('[league-unknown] answers null for a league that does not exist', async () => {
-    expect(await integrationAdapters().sportLeagues.findMappingDefinitions(randomUUID())).toBeNull();
+    expect(await integrationAdapters().sportLeagueSyncs.findMappingDefinitions(randomUUID())).toBeNull();
   });
 });
 
@@ -293,6 +294,42 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
     });
     await expect(repository().findConferenceCodes(mine.league.id, ProviderCode.POOLMASTER)).resolves.toEqual({ conferences: [], divisions: [] });
     await expect(repository().findSeedGroupValues(mine.sportLeagueProviderMappingId)).resolves.toEqual([{ sportLeagueCompetitionId: mine.seedGroup.sportLeagueCompetitionId, seedGroupId: mine.seedGroup.id, providerValue: 'EAST' }]);
+  });
+
+  it('PrismaProviderDefinitionMappingRepository.namesPosition is yes where the league\'s mapping to the provider league holds a code naming a position, and no for a mapping whose codes only state none, another provider league and another league', async () => {
+    const prisma = getPrisma();
+    const [mine, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
+    const { providerLeagueId } = await prisma.sportLeagueProviderMapping.findUniqueOrThrow({ where: { id: mine.sportLeagueProviderMappingId }, select: { providerLeagueId: true } });
+    await prisma.sportLeaguePositionProviderMapping.deleteMany({ where: { sportLeagueId: { in: [mine.league.id, other.league.id] } } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: mine.league.id, sportLeagueProviderMappingId: mine.sportLeagueProviderMappingId, meaning: 'STATES_NO_POSITION', providerCode: 'NONE' } });
+    await expect(repository().namesPosition(mine.league.id, providerLeagueId)).resolves.toBe(false);
+
+    await repository().addMissing(mine.league.id, [mine.sportLeagueProviderMappingId], ownKeyRows(mine));
+
+    await expect(repository().namesPosition(mine.league.id, providerLeagueId)).resolves.toBe(true);
+    await expect(repository().namesPosition(mine.league.id, randomUUID())).resolves.toBe(false);
+    await expect(repository().namesPosition(other.league.id, providerLeagueId)).resolves.toBe(false);
+  });
+
+  it('PrismaProviderDefinitionMappingRepository.findSlotPlacements says how the mapping places each slot definition, by place, window, confirmed games or calendar week, leaving out one placed by name alone and another mapping\'s', async () => {
+    const prisma = getPrisma();
+    const made = await leagueWithDefinitions();
+    const at = { sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, sportLeagueCompetitionSlotId: made.slot.id };
+    const named = repository().findSlotPlacements(made.sportLeagueProviderMappingId);
+    await expect(named).resolves.toEqual(new Map());
+
+    const placedAs = async (row: Pick<Prisma.SportLeagueCompetitionSlotProviderMappingUncheckedCreateInput, 'matchType' | 'providerSeasonType' | 'providerPlace' | 'providerValue'>) => {
+      const { id } = await prisma.sportLeagueCompetitionSlotProviderMapping.create({ data: { sportLeagueId: made.league.id, ...at, ...row }, select: { id: true } });
+      const answer = await repository().findSlotPlacements(made.sportLeagueProviderMappingId);
+      await prisma.sportLeagueCompetitionSlotProviderMapping.delete({ where: { id } });
+      return [...answer];
+    };
+    const nothing = { place: null, byWindow: false, byConfirmedGames: false, byCalendarWeek: false };
+    expect(await placedAs({ matchType: 'SEASON_PLACE', providerSeasonType: 'REGULAR_SEASON', providerPlace: 3 })).toEqual([[made.slot.id, { ...nothing, place: reg(3) }]]);
+    expect(await placedAs({ matchType: 'DATE_WINDOW' })).toEqual([[made.slot.id, { ...nothing, byWindow: true }]]);
+    expect(await placedAs({ matchType: 'REST_OF_PHASE' })).toEqual([[made.slot.id, { ...nothing, byConfirmedGames: true }]]);
+    expect(await placedAs({ matchType: 'CALENDAR_WEEK' })).toEqual([[made.slot.id, { ...nothing, byCalendarWeek: true }]]);
+    await expect(repository().findSlotPlacements(randomUUID())).resolves.toEqual(new Map());
   });
 
   describe('addMissing', () => {

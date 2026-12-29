@@ -386,6 +386,37 @@ describe('PrismaSportLeagueSeasonRepository.findSlotNames and findSeasonNames (#
   });
 });
 
+describe('PrismaSportLeagueSeasonRepository.findSlotStarts (#3994)', () => {
+  it('answers each slot\'s start with its precision, null for one with none, in one read however many, leaving out an unknown id and reading nothing for none', async () => {
+    const [dated, undated] = [await dayOnlySlot(), await dayOnlySlot()];
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: undated.seasonSlotId }, data: { startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null } });
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const { result, statements } = await recordStatements(() => seasons.findSlotStarts([dated.seasonSlotId, undated.seasonSlotId, dated.seasonSlotId, randomUUID()]));
+    const none = await recordStatements(() => seasons.findSlotStarts([]));
+
+    expect(result).toEqual(new Map([[dated.seasonSlotId, { at: DAY, precision: StartPrecision.DATE }], [undated.seasonSlotId, null]]));
+    expect([statements.length, none.statements.length]).toEqual([1, 0]);
+  });
+});
+
+describe('PrismaSportLeagueSeasonRepository.findSlotAlone and findDefinitionIdsOfSlots (#3994)', () => {
+  it('answers one slot with its definition\'s name in one read, and the definitions several slots play, each once, leaving out ids with no row and reading nothing for none', async () => {
+    const [slot, other] = [await dayOnlySlot(), await dayOnlySlot()];
+    const definitionIdOf = async (id: string) => (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId;
+    const seasons = new PrismaSportLeagueSeasonRepository(getAppPrisma());
+
+    const one = await recordStatements(() => seasons.findSlotAlone(slot.seasonSlotId));
+    const played = await recordStatements(() => seasons.findDefinitionIdsOfSlots([slot.seasonSlotId, slot.seasonSlotId, other.seasonSlotId, randomUUID()]));
+    const none = await recordStatements(() => seasons.findDefinitionIdsOfSlots([]));
+
+    expect(one.result).toMatchObject({ id: slot.seasonSlotId, slotDefinitionId: await definitionIdOf(slot.seasonSlotId) });
+    await expect(seasons.findSlotAlone(randomUUID())).resolves.toBeNull();
+    expect(new Set(played.result)).toEqual(new Set([await definitionIdOf(slot.seasonSlotId), await definitionIdOf(other.seasonSlotId)]));
+    expect([one.statements.length, played.statements.length, none.statements.length]).toEqual([1, 1, 0]);
+  });
+});
+
 describe('PrismaSportLeagueSeasonRepository.findSlotLockKinds and findSlotLockTimes (#3975)', () => {
   it('answers each Season slot\'s lock, kind and league, and its lock alone, in one read each however many are asked, leaving out an id with no row and reading nothing for none', async () => {
     const [locked, open] = [await dayOnlySlot(), await dayOnlySlot()];

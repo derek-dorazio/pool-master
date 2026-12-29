@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderLeagueSettings, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit, ProviderSyncStart } from '../domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderLeagueWithProvider, MappedProviderLeague, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderPlayoffSeeds, ProviderRowRef, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit, ProviderSyncStart } from '../domain';
 
 /** A provider league whole, load expectations included, with its provider's row. */
 export interface ProviderLeagueSettingsWithProvider {
@@ -33,6 +33,23 @@ export interface BoxScoreWaitSettings {
   /** What starts the provider's syncs (#3393): a box score read is asked for only when the clock does. */
   syncStart: ProviderSyncStart;
 }
+
+/**
+ * What paces a synced league's syncs and findings (#3384): its selected provider league's own
+ * settings (`ProviderLeagueSettings`) and its provider's (`ProviderSettings`), each a column of
+ * those rows, never a default for a row the task has not seen.
+ */
+export type ProviderLeaguePace = Pick<ProviderLeagueSettings, 'isEnabled' | 'webhookEventSet' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations'>
+  & { provider: Pick<ProviderSettings, 'syncStart' | 'hasPlayerStats'> };
+
+/** A mapped provider league, and what paces a league whose events it sends. */
+export interface PacedProviderLeague {
+  mapped: MappedProviderLeague;
+  pace: ProviderLeaguePace;
+}
+
+/** A provider league's provider, and whether it names things by our own keys (`Provider.namesOurKeys`). */
+export type ProviderOfLeague = Pick<ProviderRow, 'id' | 'code' | 'name' | 'namesOurKeys'>;
 
 /** The Provider and ProviderLeague tables (#1997). */
 export interface ProviderSettingsRepository {
@@ -126,6 +143,39 @@ export interface ProviderSettingsRepository {
    * Don't use for: any other setting of a provider league (`findLeagueById`).
    */
   findPlayerDataOfLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderLeaguePlayerData>>;
+  /**
+   * Each of these provider leagues as a sport league's mapping to it is read (#3994), by its id: its
+   * code and name, and its provider's row, code, name and switches. One read, remembered for the request.
+   * Called by: `SportLeagueSyncReader`.
+   * Don't use for: a call to the provider (`findLeaguesToCall`); what paces a sync
+   * (`findPacedLeagues`); the provider alone (`findProvidersOfLeagues`).
+   */
+  findMappedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, MappedProviderLeague>>;
+  /**
+   * `findMappedLeagues`, each with what paces its syncs and findings (#3384): its own settings and
+   * the gap it expects between two loads of each kind. Called by: `SportLeagueSyncReader`, for the
+   * sync tick's leagues.
+   * Don't use for: anything but a synced league's pace (`findMappedLeagues`).
+   */
+  findPacedLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, PacedProviderLeague>>;
+  /**
+   * Each of these provider leagues with its provider, whole, by its id: what a call to the provider
+   * works for (#3383). Called by: `SportLeagueSyncReader`, for a Season's schedule read.
+   * Don't use for: which provider a league reads (`findMappedLeagues`).
+   */
+  findLeaguesToCall(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderLeagueWithProvider>>;
+  /**
+   * The provider each of these provider leagues belongs to, by the provider league's id. One read.
+   * Called by: `SportLeagueSyncReader`.
+   * Don't use for: a setting of the provider league itself (`findMappedLeagues`).
+   */
+  findProvidersOfLeagues(providerLeagueIds: readonly string[]): Promise<ReadonlyMap<string, ProviderOfLeague>>;
+  /**
+   * The id of a provider's league by its code there, with its Provider row's; null for no such
+   * league. One read. Called by: `SportLeagueSyncReader`, for a notification naming no known Game.
+   * Don't use for: its settings (`findLeagueByCode`).
+   */
+  findLeagueRef(providerCode: ProviderCode, providerLeagueCode: string): Promise<{ id: string; providerId: string } | null>;
   /**
    * Whether a provider league sends its playoff seeds, and the provider that sends them (10h.2c.4);
    * null when there is no such league. One read. Called by: `SeasonSlotSeatsReader`.

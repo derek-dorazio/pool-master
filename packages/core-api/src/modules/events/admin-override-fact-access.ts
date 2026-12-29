@@ -10,8 +10,8 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice, SportEventRow } from '@poolmaster/shared/db';
-import { AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice, SportEventRow } from '@poolmaster/shared/db';
+import { AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
@@ -35,11 +35,7 @@ import type { BackgroundJobQueue } from '../background-jobs/background-job-queue
 import type { BoxScoreStatEntry } from './box-score-stat-entry';
 import type { EventGamesReads } from './event-games-reader';
 import type { GameResultsReads } from './game-results-reader';
-
-/** Each Season slot's start with its precision, by slot id, in one read (#3498); a slot not found is left out. */
-async function slotStartsOf(deps: Pick<AdminOverrideFactReadDeps, 'seasons'>, seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, StartWithPrecision | null>> {
-  return new Map((await deps.seasons.findSlotStartTargets(seasonSlotIds)).map((target) => [target.seasonSlotId, target.start] as const));
-}
+import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /** What the facts' reads need: the Games, the field rows, and the slots and squares contests a change leaves settled. Repositories and the event reads over them. */
 export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
@@ -52,7 +48,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** A golfer's round is read from its side result in the round's FIELD Game, and a field row's place from its standing, many in one read. */
   fieldGames: Pick<FieldGameRepository, 'findSideResults' | 'findStandingsOfRows' | 'findRoundGamesInSlots'>;
   /** A Season's own facts (whether its schedule is complete, #2644) are read from its row, many in one read. */
-  seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates' | 'findSlotStartTargets'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates' | 'findSlotStarts'>;
   /** A participant's own facts (its name, nationality and status, #3285) are read from its row, many in one read. */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A tier's and a price's are read from the row's valuation, many in one read (#3287). */
@@ -93,7 +89,7 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   /** A player's box score stat is written through the box score writer, as a root admin's entry is (#3284). */
   boxScoreStats: Pick<BoxScoreStatEntry, 'writeStat' | 'boxScoreProviderOf'>;
   /** Which provider a participant's league reads for each sync that writes its facts: whose value the feed's next write is (#3285). */
-  sportLeagues: Pick<SportLeagueRepository, 'findSyncProvidersOf'>;
+  sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   /** A tier and a price are written through the tier set's owner, and calculated again by it (#3287). */
   tiering: Pick<SportEventTierService, 'writeValuationByHand' | 'recalculateValuation'>;
   /** An event's own name, venue and location are written through their one writer (#3285, #3710). */
@@ -494,7 +490,7 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     },
     [AdminOverrideFact.SEASON_SLOT_START]: {
       readValues: async (overrides) => {
-        const starts = await slotStartsOf(deps, overrides.map(({ where }) => where.seasonSlotId));
+        const starts = await deps.seasons.findSlotStarts(overrides.map(({ where }) => where.seasonSlotId));
         return new Map(overrides.map(({ id, where }) => [id, starts.get(where.seasonSlotId) ?? null] as const));
       },
       // A slot's start settles nothing: contests settle on results.
@@ -827,7 +823,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.SEASON_SLOT_START]: {
       ...reads[AdminOverrideFact.SEASON_SLOT_START],
       read: async (override) => {
-        const starts = await slotStartsOf(deps, [override.where.seasonSlotId]);
+        const starts = await deps.seasons.findSlotStarts([override.where.seasonSlotId]);
         return { value: starts.get(override.where.seasonSlotId) ?? null, settledSlot: () => Promise.resolve(null) };
       },
       write: (override, value, source, at) => deps.seasonSlotStarts.writeByAdmin(override.where, value, source, at),

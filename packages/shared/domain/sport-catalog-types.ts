@@ -46,12 +46,32 @@ export interface SportLeagueProviderMapping {
   providerLeagueStatCorrectionHours: number;
 }
 
+/** A provider league as a sport league's mapping to it is read (`SportLeagueProviderMapping`), with its provider's columns: all of the mapping but its own id. */
+export type MappedProviderLeague = Omit<SportLeagueProviderMapping, 'id'>;
+
 /**
  * A sport league's provider mapping as a read of its provider needs it (#3383): with the provider
  * league and provider rows the mapping's own read joined, which every provider call is handed.
  */
 export interface SportLeagueFeedMapping extends SportLeagueProviderMapping {
   providerLeague: ProviderLeagueWithProvider;
+}
+
+/** A provider league read whole with its provider, as a mapping to it is read. */
+export function mappedProviderLeagueOf({ provider, league }: ProviderLeagueWithProvider): MappedProviderLeague {
+  return {
+    providerLeagueId: league.id,
+    providerLeagueCode: league.code,
+    providerLeagueName: league.name,
+    providerCode: provider.code,
+    providerName: provider.name,
+    providerRowId: provider.id,
+    providerIsEnabled: provider.isEnabled,
+    providerSyncStart: provider.syncStart,
+    providerHasPlayerStats: provider.hasPlayerStats,
+    providerLeagueListsPlayers: league.listsPlayers,
+    providerLeagueStatCorrectionHours: league.statCorrectionHours,
+  };
 }
 
 /**

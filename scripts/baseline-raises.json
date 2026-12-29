@@ -4526,6 +4526,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "findSyncKindOffer",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSlotsByIds",
+      "now": 0,
+      "reason": "retired by #3994"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "findLeagueParticipantIds",
       "now": 0,
       "reason": "retired by #3993"

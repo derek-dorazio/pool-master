@@ -77,10 +77,12 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     .filter(picks)
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestConfigTemplateRepository = {
+    findListedSlotDefinitionIds: () => { throw new Error('The template service asks nothing about the sync\'s slots'); },
     findById: async (id) => store.get(id) ?? null,
     findByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
     hasContests: async (id) => templatesWithContests.has(id),
     findOfferedContestTypes: async () => new Map(),
+    offersPlayerPicks: async () => false,
     findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
     findCatalogEntries: async () => listed((row) => row.active).map(catalogEntryOf),
     findActiveOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
