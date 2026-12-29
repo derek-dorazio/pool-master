@@ -28,9 +28,6 @@ import { BracketLeaderboardChampionDtoSchema, PickEmBoardGameDtoSchema, Survivor
 
 const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
   z.object({
-    kind: z.literal(LeaderboardKind.ROSTER),
-  }).describe('A contest that picks a lineup (tiered, budget, random draw, Clutch Card): nothing beside the total.'),
-  z.object({
     kind: z.literal(LeaderboardKind.BRACKET),
     maxPossiblePoints: z.number().int().describe('Points so far plus the round value of every pick whose team is still in: the most the entry can still reach. The total once the contest has settled.'),
     champion: BracketLeaderboardChampionDtoSchema.nullable().describe('The team the entry picks to win the final; null with no final pick standing.'),
@@ -43,6 +40,10 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
     kind: z.literal(LeaderboardKind.SURVIVOR),
     alive: z.boolean().describe('Whether the entry is still in.'),
   }).describe('A survivor contest.'),
+  // Last: a validator tries the arms in order, and this one asks for nothing but `kind` (rules/service-rules.md §4).
+  z.object({
+    kind: z.literal(LeaderboardKind.ROSTER),
+  }).describe('A contest that picks a lineup (tiered, budget, random draw, Clutch Card): nothing beside the total.'),
 ]).describe('What only the contest\'s type of leaderboard shows of an entry, by `kind`.');
 
 const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryStandingSummaryDto', {
