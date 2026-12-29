@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
+import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
-import { EmptyState, ExpandableRow, Input, Text, Tile, cn } from '@/features/shared/ui';
+import { EmptyState, ExpandableRow, Input, LinkButton, Text, Tile, cn } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from './contest-events';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { isMySquadsEntry, toBoardRow } from './leaderboard-columns';
@@ -82,7 +83,22 @@ function EntryBlock({
         toggleTestId={`contest-leaderboard-entry-toggle-${entry.id}`}
       >
         {/* Mounted only while open, so a closed row reads nothing. */}
-        {isOpen && slot ? <OpenedLeaderboardRow contest={contest} entryId={entry.id} isMine={isMine} slot={slot} /> : null}
+        {isOpen ? (
+          <>
+            {slot ? <OpenedLeaderboardRow contest={contest} entryId={entry.id} isMine={isMine} slot={slot} /> : null}
+            <div className="px-4 py-2">
+              <LinkButton
+                aria-label={displayString('page.contests.boardOpenEntryPageFor', { entry: entry.name })}
+                data-testid={`contest-leaderboard-entry-page-${entry.id}`}
+                size="xs"
+                to={buildLeagueContestEntryPath(leagueCode, contest.id, entry.id)}
+                variant="subtle"
+              >
+                {displayString('page.contests.boardOpenEntryPage')}
+              </LinkButton>
+            </div>
+          </>
+        ) : null}
       </ExpandableRow>
     </Tile>
   );
@@ -92,7 +108,8 @@ function EntryBlock({
  * The Standings of a board whose entries open in place (#4097): a lineup's, a pick'em's or a survivor's. A row
  * is an entry's place and total, with a line of its own where the board gives it one (`note`), and
  * every row starts closed, the viewer's own too: opening one reads that entry's picks in the slot
- * shown, and no closed row reads anything. The search and My entries are the API's to answer, each
+ * shown, and no closed row reads anything. An opened row ends in a link to the entry's own page
+ * (#4105). The search and My entries are the API's to answer, each
  * entry at its real place (#3173).
  */
 export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCode, mySquadId, note = () => null, onSearch, search, shownEntries, slot, totalCaption }: {

@@ -4444,6 +4444,8 @@ export const enUS = {
       // Leaderboards.
       boardViewBracketFor: 'View bracket: {{entry}}',
       boardViewBracket: 'View bracket',
+      boardOpenEntryPageFor: 'Open entry page: {{entry}}',
+      boardOpenEntryPage: 'Open entry page',
       boardFinalTotal: 'The final scored {{points}} total {{unit}}: tiebreakers are measured against it.',
       boardNoBrackets: 'No brackets were submitted in this contest.',
       lbSettledNote: 'Final result: these standings are frozen at settlement.',

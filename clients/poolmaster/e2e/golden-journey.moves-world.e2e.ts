@@ -690,8 +690,9 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
       await expect(page.getByTestId(`contest-leaderboard-pick-${state.entryId}-${pick.pickId}`)).toBeVisible();
     }
 
-    // The entry's own page (#4105) shows the same picks to anyone in the league, and where it stands.
-    await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}/entries/${state.entryId}`);
+    // The opened row links to the entry's own page (#4105), which shows the same picks to anyone in the league, and where it stands.
+    await page.getByTestId(`contest-leaderboard-entry-page-${state.entryId}`).click();
+    await expect(page).toHaveURL(new RegExp(`/contests/${state.contestId}/entries/${state.entryId}$`));
     await expect(page.getByTestId('entry-result-place')).toHaveText(/^T?\d/);
     for (const pick of picks) {
       await expect(page.getByTestId(`contest-leaderboard-pick-${state.entryId}-${pick.pickId}`)).toBeVisible();

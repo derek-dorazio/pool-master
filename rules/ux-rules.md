@@ -421,7 +421,8 @@ administration area (root admin included), reusing the same shared components.
    (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). `?entry=<id>` is the
    leaderboard's own state for the entry it has open: the page opens on it (a lineup row expands,
    a squares entry's boxes light up as the viewer's own do, a standings row is highlighted) and
-   scrolls to it, and closing it drops `?entry=` from the address by replace. A bracket is too
+   scrolls to it, and closing it drops `?entry=` from the address by replace. An opened row ends in
+   a link to the entry's own page, on every board whose rows open. A bracket is too
    large for a row, so its icon and its `?entry=` go on to the entry's page. Nothing outside the
    board builds `?entry=`: a link to an entry is the entry's own page (the entry page, below in this item). An entry the board doesn't show (unknown, or hidden by `?mine=1`) is ignored;
    before the contest locks only the viewer's own entries open. Any other long ranked list offers a
