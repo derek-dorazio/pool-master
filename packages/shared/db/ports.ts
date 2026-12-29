@@ -1001,9 +1001,9 @@ export interface SportLeagueParticipantRepository {
    */
   findByIds(ids: readonly string[]): Promise<SportLeagueParticipant[]>;
   /**
-   * Which of these participants are the sport league's: what a list of teams sent for one league
-   * is checked by.
-   * Called by: `WeekPollFillService`.
+   * Which of these participants are the sport league's: what a list of teams sent for one league,
+   * or a player whose stats are entered on one of its events, is checked by.
+   * Called by: `WeekPollFillService`, `BoxScoreStatEntry`.
    * Don't use for: what the participants are called or hold (`findByIds`).
    */
   findIdsInLeague(sportLeagueId: string, ids: readonly string[]): Promise<Set<string>>;

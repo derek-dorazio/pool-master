@@ -1,7 +1,6 @@
 /**
  * Prisma adapter for the box score writer's port (#2026): a Game's player stat rows
- * (`sport_event_round_match_game_player_stats`), its Match's sides, and the players and teams a
- * box score's feed ids name.
+ * (`sport_event_round_match_game_player_stats`) and its Match's sides.
  */
 
 import type { Prisma } from '@prisma/client';

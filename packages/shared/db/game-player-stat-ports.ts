@@ -1,7 +1,8 @@
 /**
  * What the box score writer reads and writes (#2026): a Game's player stat rows
- * (`SportEventRoundMatchGamePlayerStat`), the Games' sides, and the players and teams a box
- * score's feed ids name.
+ * (`SportEventRoundMatchGamePlayerStat`) and the Games' sides. Which players and teams a box
+ * score's feed ids name is the participants owner's answer
+ * (`SportLeagueParticipantProviderMappingRepository.findOfKindInLeague`).
  */
 
 import type { EnterableFactsWrite, ProviderCode, SportStat } from '../domain';
@@ -32,8 +33,8 @@ export interface StatGame {
 
 /**
  * A final Game a contest picking players waits on (#2670): no box score read begun after its
- * final has been written and scored yet. The provider
- * that reads its box score, and how long that is waited for, are their owners'.
+ * final has been written and scored yet. The provider that reads its box score, and how long that
+ * is waited for, are their owners'.
  */
 export interface FinalBoxScoreAwaitedGame {
   sportEventRoundMatchGameId: string;

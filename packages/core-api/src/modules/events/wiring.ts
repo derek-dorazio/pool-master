@@ -132,7 +132,7 @@ export interface EventPorts {
   readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
   readonly fieldGames: FieldGameRepository;
   readonly gamePlayerStats: GamePlayerStatRepository;
-  readonly playerPickContests: PlayerPickContestReader;
+  readonly playerPickContests: Pick<PlayerPickContestReader, 'findSettledSlotIds'>;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
   readonly participants: SportLeagueParticipantRepository;
   readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'exists' | 'findById' | 'findBySportLeague'>;
