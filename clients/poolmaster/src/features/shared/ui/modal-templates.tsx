@@ -9,6 +9,7 @@ import { DialogActions } from "./dialog-actions";
 import { Eyebrow } from "./eyebrow";
 import { FactList, type Fact } from "./fact-list";
 import { FormField, Input } from "./form-field";
+import { CloseButton } from "./frame-buttons";
 import { Heading } from "./heading";
 import { Notice } from "./notice";
 import { SectionRow, SectionRows } from "./section-card";
@@ -403,9 +404,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
       description={description}
       footer={props.mode === "view" ? (
         <>
-          <Button onClick={onCancel} type="button" variant="secondary">
-            {displayString('page.shared.modalTemplatesClose')}
-          </Button>
+          <CloseButton onClick={onCancel} type="button" />
           {viewActions}
           {onEdit ? (
             <Button data-testid={editTestId ?? (testId ? `${testId}-edit` : undefined)} onClick={onEdit} type="button" variant="primary">

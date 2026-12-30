@@ -238,7 +238,12 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   answer is part of a read invalidates that read instead. `rereadsWhenRefused` names what to ask
   again when the write is refused. `log` names it in the log; the helper writes the started,
   succeeded and failed lines, so a screen writes none.
-- **`saved` is required: the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
+- **Every save confirms and every refusal has words** (#4236): a definition that names no
+  `saved` gets the shared "Saved" toast, and one that names no `refused` sentence gets the shared
+  "That did not go through. Try again."; neither can be set to nothing, and the API's own words
+  for a refusal code always win. A write that destroys, removes or cannot be undone states its
+  question in `asks`, so every piece that runs it asks the same way.
+- **`saved` is the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
   Where its words need what neither the request nor the answer carries, the definition types a
   third parameter and the press hands it over. Display values only.
 - **A screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler

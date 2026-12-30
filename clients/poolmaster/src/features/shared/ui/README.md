@@ -607,9 +607,23 @@ Every button and every link drawn as a button.
   option row), `size` (`sm`, `smIconOnPhone`, `md`, `lg`, `icon`, `iconSm`), `layout="row"` for a
   button drawn as a line of content (a list row, a card toggle, a pick), and `placement` for where
   it sits (`width`, `spaceAbove`, `spaceAfter`, `atRowEnd`, `noShrink`, `inLine`).
+- **What it does for you:** give it `action={{ write, request }}` and it runs the write itself
+  (#4236). It holds itself busy (a spinner before the same words) so it cannot be pressed twice,
+  asks first when the write's definition has `asks`, shows the write's confirmation, and shows a
+  refusal in words under itself, or inside the question while that is open. `then` is where the
+  screen goes once it has saved. `unavailable="…"` turns it off and says why in a line under it.
+- **Use when:** one action saves at once (Start entry, Send reminder, Activate league), or the
+  button does something on the page (`onClick`).
+- **Don't use when:** it is a form's or dialog's Save or Cancel: the frame places those
+  (`frame-buttons.tsx`, not exported). A link to another page is `LinkButton`. A setting that is
+  on or off is `Switch`. One of several choices is `ChoiceChips`.
 - **Don't:** look for `className`: it has none. A new look is a variant here, a new placement a
   `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
-- **Story:** [button.stories.tsx](./button.stories.tsx)
+  Don't call `useWrite` beside a button, swap its words while it works, or draw its refusal or
+  its confirm dialog on the page. `isLoading` and `disabled` are in transition and take no new
+  caller (`rules/architecture-principles.md` §5 row J).
+- **Story:** [action-button.stories.tsx](./action-button.stories.tsx),
+  [button.stories.tsx](./button.stories.tsx), [frame-buttons.stories.tsx](./frame-buttons.stories.tsx)
 
 ## Product pieces
 

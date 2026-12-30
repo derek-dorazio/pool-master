@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { Button, LinkButton } from "./button";
@@ -11,6 +11,17 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
 
     expect(button).toHaveAttribute("type", "button");
     expect(button).toHaveClass("text-destructive");
+  });
+
+  it("while busy shows a spinner before the same words, says so to a screen reader, and takes no press", () => {
+    render(<Button busy>Save</Button>);
+
+    const button = screen.getByRole("button", { name: "Save" });
+
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent("Save");
+    expect(within(button).getByTestId("button-busy-spinner")).toHaveClass("motion-safe:animate-spin");
   });
 
   it("sets button text in uppercase with the theme button spacing, and the row layout turns it back to normal case", () => {

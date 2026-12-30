@@ -1,22 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useNavigate } from 'react-router';
 import { enterContestMutation, type ContestDetailDto } from '@/lib/api';
-import { apiWrite, useWrite } from '@/lib/api-writes';
-import { extractErrorMessage } from '@/lib/errors';
+import { apiWrite } from '@/lib/api-writes';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
-import { Button, Notice } from '@/features/shared/ui';
+import { Button } from '@/features/shared/ui';
 import type { StartEntryAction } from './start-entry-action';
 import { contestEntryWriteReads } from './use-contest-entries';
 
 const startEntryWrite = apiWrite(enterContestMutation, {
   invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
   saved: () => ({ title: displayString('page.contests.startEntryDone'), tone: 'success' }),
+  refused: { fallback: displayString('page.contests.startEntryFailed') },
   log: { feature: 'start-entry-button', action: 'contestEntry.start' },
 });
-
-function refusal(error: Error | null) {
-  return extractErrorMessage(error, { fallback: displayString('page.contests.startEntryFailed') });
-}
 
 /**
  * Make your picks / Create another entry (#1739): starts a new entry for the viewer's team and
@@ -43,29 +39,20 @@ export function StartEntryButton({
   variant?: 'inverse' | 'secondary';
 }) {
   const navigate = useNavigate();
-  const startEntry = useWrite(startEntryWrite);
-  const start = async () => {
-    const outcome = await startEntry.run({ path: { contestId: contest.id } });
-    if (outcome.saved) void navigate(buildLeagueContestEntryPath(leagueCode, contest.id, outcome.answer.entry.id));
-  };
 
   return (
-    <div className="flex flex-col items-start gap-2">
-      <Button
-        data-action={action}
-        data-testid={testId}
-        isLoading={startEntry.isPending}
-        onClick={() => void start()}
-        size={size}
-        variant={variant}
-      >
-        {label}
-      </Button>
-      {startEntry.error === null ? null : (
-        <Notice data-testid={`${testId}-error`} tone="danger">
-          {refusal(startEntry.error)}
-        </Notice>
-      )}
-    </div>
+    <Button
+      action={{
+        write: startEntryWrite,
+        request: { path: { contestId: contest.id } },
+        then: (answer) => void navigate(buildLeagueContestEntryPath(leagueCode, contest.id, answer.entry.id)),
+      }}
+      data-action={action}
+      data-testid={testId}
+      size={size}
+      variant={variant}
+    >
+      {label}
+    </Button>
   );
 }

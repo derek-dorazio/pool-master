@@ -48,11 +48,30 @@ type ButtonLook = Omit<VariantProps<typeof buttonVariants>, "className"> & {
 export type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> &
   ButtonLook & {
     asChild?: boolean;
+    /**
+     * A write this button started is running: a spinner before the same words, `aria-busy`, and
+     * presses ignored. Set only by the shared pieces that run a write, never by a page, so the
+     * `Button` that `index.ts` exports does not take it (#4236).
+     */
+    busy?: boolean;
+    /** In transition (#4236): the old way to say busy. It leaves with its last caller; new code gives the button its `action`. */
     isLoading?: boolean;
   };
 
+/** The one busy mark: it takes the label's colour, and stands still for a person who asked for less motion. */
+function BusySpinner() {
+  return (
+    <span
+      aria-hidden="true"
+      className="size-3.5 flex-none rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+      data-testid="button-busy-spinner"
+    />
+  );
+}
+
 export function Button({
   asChild = false,
+  busy = false,
   children,
   disabled,
   isLoading = false,
@@ -65,16 +84,19 @@ export function Button({
   ...props
 }: ButtonProps) {
   const Component = asChild ? Slot : "button";
+  const isBusy = busy || isLoading;
 
   return (
     <Component
       className={cn(buttonVariants({ layout, size, variant }), placementClassName(placement))}
       data-selected={isSelected || undefined}
-      disabled={disabled || isLoading}
+      aria-busy={isBusy || undefined}
+      disabled={disabled || isBusy}
       type={asChild ? undefined : type}
       {...props}
     >
-      {children}
+      {/* A slotted child is the one element Slot takes, so it is handed over alone. */}
+      {asChild ? children : <>{isBusy ? <BusySpinner /> : null}{children}</>}
     </Component>
   );
 }
