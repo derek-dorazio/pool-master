@@ -232,7 +232,7 @@ function YourLeagueNow({
                   label: displayString('page.plans.leaguePlanBiggestOpenContest'),
                   testId: 'league-plan-now-entries',
                   value: fullest
-                    ? displayString('page.plans.leaguePlanBiggestContestEntries', { count: fullest.entryCount, use: formatUse(fullest.entryCount, current.caps[PlanCap.ENTRIES_PER_CONTEST], locale) })
+                    ? displayString('page.plans.leaguePlanBiggestContestEntries', { count: current.caps[PlanCap.ENTRIES_PER_CONTEST] ?? fullest.entryCount, use: formatUse(fullest.entryCount, current.caps[PlanCap.ENTRIES_PER_CONTEST], locale) })
                     : displayString('page.plans.leaguePlanNoContestTakingEntries'),
                   detail: fullest?.name,
                 },

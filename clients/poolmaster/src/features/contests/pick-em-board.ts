@@ -31,7 +31,17 @@ function teamLabel(team: Pick<WeekGameTeam, 'name' | 'shortName'>): string {
 
 /** A side's team as a game row names it, or that it is still to be decided. */
 function sideLabel(side: WeekGameSide | undefined): string {
-  return side?.team ? teamLabel(side.team) : displayString('page.contests.pickEmBoardToBeDecided');
+  return side?.team ? teamLabel(side.team) : displayString('word.sideToBeDecided');
+}
+
+/**
+ * The line that names a game by its teams, "BUF at KC", or "BUF vs KC" where neither side is home
+ * or away (a neutral site): the one the pick screen and the contest page both print (#3459).
+ */
+export function matchupLine(game: { sides: readonly WeekGameSide[] }): string {
+  const { first, second, isNeutralSite } = billedPickSides(game);
+  const joiner = isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAt');
+  return `${sideLabel(first)} ${joiner} ${sideLabel(second)}`;
 }
 
 /**
@@ -39,11 +49,7 @@ function sideLabel(side: WeekGameSide | undefined): string {
  * kickoff), each named by its teams, with its result once played, else when it kicks off.
  */
 export function pickEmBoardGames(games: readonly WeekGame[], formatKickoff: (startsAt: string) => string): PickEmBoardGame[] {
-  return games.map((game) => {
-    const { first, second, isNeutralSite } = billedPickSides(game);
-    const joiner = isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAt');
-    return { id: game.sportEventRoundMatchId, matchup: `${sideLabel(first)} ${joiner} ${sideLabel(second)}`, progress: gameProgress(game, formatKickoff), status: game.status };
-  });
+  return games.map((game) => ({ id: game.sportEventRoundMatchId, matchup: matchupLine(game), progress: gameProgress(game, formatKickoff), status: game.status }));
 }
 
 function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => string): string {
@@ -86,7 +92,7 @@ const UNKNOWN_TEAM = '—';
 export function teamNameIn(names: ReadonlyMap<string, string>, onMissing?: (fieldRowId: string) => void) {
   return (fieldRowId: string | null): string => {
     if (fieldRowId === null) {
-      return displayString('page.contests.pickEmBoardToBeDecided');
+      return displayString('word.sideToBeDecided');
     }
     const name = names.get(fieldRowId);
     if (name === undefined) {

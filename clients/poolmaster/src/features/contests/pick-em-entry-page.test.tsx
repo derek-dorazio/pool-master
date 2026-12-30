@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
+import { pickEmBoardGames } from './pick-em-board';
 import { bracketLeagueContextFixture } from './test/bracket-fixtures';
 import {
   NFL_TEAMS,
@@ -193,12 +194,15 @@ describe('Pick\'em contest entry page', () => {
   });
 
   it.each([
-    ['the away team "at" the home team', false, 'Bills at Chiefs'],
-    ['the two teams "vs" at a neutral site', true, 'Bills vs Chiefs'],
-  ])('says who is at home above a game\'s pick buttons: %s, as the contest page does', async (_, isNeutralSite, line) => {
-    primeMocks({ week: pickEmWeekFixture({ games: week1Games(isNeutralSite ? { 2: { isNeutralSite, sides: neutralSides(NFL_TEAMS.bills, NFL_TEAMS.chiefs) } } : {}) }) });
+    ['the away team "at" the home team', false, 'BUF at KC'],
+    ['the two teams "vs" at a neutral site', true, 'BUF vs KC'],
+  ])('says who is at home above a game\'s pick buttons: %s, in the contest page\'s line for the game', async (_, isNeutralSite, line) => {
+    const week = pickEmWeekFixture({ games: week1Games(isNeutralSite ? { 2: { isNeutralSite, sides: neutralSides(NFL_TEAMS.bills, NFL_TEAMS.chiefs) } } : {}) });
+    primeMocks({ week });
     renderPickEmEntry();
 
+    const contestPageLine = pickEmBoardGames(week.games, () => '').find((game) => game.id === 'match-2')?.matchup;
+    expect(contestPageLine).toBe(line);
     expect(await screen.findByTestId('pick-em-game-1-2-matchup')).toHaveTextContent(line);
   });
 

@@ -3530,6 +3530,7 @@ export const enUS = {
       howItWorksPickContest: 'Pick a contest',
       howItWorksFollowLive: 'Follow it live',
       howToPlayOnSports: 'On {{sports}}',
+      howToPlayMore: '+ {{more}} more',
       howToPlayMoreLeagues: '{{names}} + {{more}} more',
       howToPlayWays_one: '{{n}} way to play',
       howToPlayWays_other: '{{n}} ways to play',
@@ -4615,7 +4616,6 @@ export const enUS = {
       pickEmBoardWon: '{{team}} won',
       pickEmBoardPlayingNow: 'Playing now',
       pickEmBoardTimeToBeSet: 'Time to be set',
-      pickEmBoardToBeDecided: 'To be decided',
       // An entry's status line.
       statusChangeUntil: 'change until {{closes}}',
       statusSubmittedLocks: 'Submitted · {{locks}}',

@@ -1272,6 +1272,16 @@ describe('League plan', () => {
     expect(screen.getByTestId('league-plan-card-FREE-move')).toHaveTextContent('Move to Free');
   });
 
+  it('counts one entry against a plan\'s limit in the plural, "1 of 50 entries"', async () => {
+    primeMocks({ league: { planEntitlements: PRO_PLAN } });
+    primePlanList();
+    primeUsage({ fullestOpenContest: { contestId: 'c-2', name: 'Masters Tiers Pool', entryCount: 1 } });
+
+    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+
+    expect(await screen.findByTestId('league-plan-now-entries')).toHaveTextContent('1 of 50 entries');
+  });
+
   it('marks under a lower plan\'s limit what the league already uses past it', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
