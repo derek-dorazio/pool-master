@@ -217,6 +217,54 @@ describe("Switches given the same write", () => {
   });
 });
 
+describe("Switches given the same write, when a save is already on its way", () => {
+  it("go back and release the others when the save is refused", async () => {
+    const { next, send } = heldSend();
+    const shared = writeOf(send);
+    inApp(<><Setting label="Results" write={() => shared} /><Setting label="Receipts" write={() => shared} /></>);
+
+    fireEvent.click(theSwitch("Results"));
+    await waitFor(() => expect(theSwitch("Receipts")).toHaveAttribute("aria-disabled", "true"));
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(theSwitch("Receipts")).not.toHaveAttribute("aria-disabled"));
+    expect(theSwitch("Results")).toBeChecked();
+    fireEvent.click(theSwitch("Receipts"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land();
+  });
+
+  it("start held when they appear while another is saving", async () => {
+    const { next, send } = heldSend();
+    const shared = writeOf(send);
+    const client = new QueryClient();
+    const page = (more: ReactNode) => <QueryClientProvider client={client}><Setting label="Results" write={() => shared} />{more}</QueryClientProvider>;
+    const { rerender } = render(page(null));
+    fireEvent.click(theSwitch("Results"));
+    await waitFor(() => expect(theSwitch("Results")).toHaveAttribute("aria-busy", "true"));
+
+    rerender(page(<Setting label="Receipts" write={() => shared} />));
+
+    expect(theSwitch("Receipts")).toHaveAttribute("aria-disabled", "true");
+    next().land();
+    await waitFor(() => expect(theSwitch("Receipts")).not.toHaveAttribute("aria-disabled"));
+  });
+
+  it("refuse a write defined while rendering, which could hold nothing", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const client = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <Switch action={{ write: writeOf(() => Promise.resolve({ enabled: true })), request: (next) => ({ path: { settingId: "x" }, body: { enabled: next } }) }} checked label="Results" />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+
+    expect(() => rerender(page())).toThrow("setting.update is defined while rendering");
+    errors.mockRestore();
+  });
+});
+
 describe("Switch that saves nothing", () => {
   it("is a named switch that asks for the other value when pressed", () => {
     const onCheckedChange = vi.fn();

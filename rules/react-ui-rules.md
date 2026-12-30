@@ -297,7 +297,8 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a
   review trigger: it shows the member something the API has not decided.
 - **`lib/api-writes.ts` exports `apiWrite`, `apiStep`, `apiSaveOnPress` and `useWrite`** (with
-  the types of their results). Another export is a new cross-cutting pattern and gets an architecture review first.
+  the types of their results), and `useSharedSaveOnPress` for `shared/ui` alone: the pieces that
+  stand several to a page on one save-on-press write wait for each other through it (#4254). Another export is a new cross-cutting pattern and gets an architecture review first.
 - **In transition** (`architecture-principles.md` §5 row I): files not yet moved still use
   `useInvalidatingMutation` or `useMutationActionWorkflow`. A file is one style at any commit.
 

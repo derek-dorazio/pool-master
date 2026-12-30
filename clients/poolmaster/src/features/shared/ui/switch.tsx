@@ -1,6 +1,5 @@
-import { useMutationState, useQueryClient, type Mutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useWrite, type ApiSaveOnPress, type WriteRequest } from "@/lib/api-writes";
+import { useSharedSaveOnPress, type ApiSaveOnPress, type WriteRequest } from "@/lib/api-writes";
 import { BusySpinner } from "./button";
 import { cn } from "./class-names";
 import { SavedLine } from "./saved-line";
@@ -55,41 +54,32 @@ export function Switch<TAnswer = never, TRequest extends WriteRequest = never>(p
 }
 
 function SavingSwitch<TAnswer, TRequest extends WriteRequest>({ action, checked, label, testId }: SwitchLook & { action: SwitchAction<TAnswer, TRequest> }) {
-  const queryClient = useQueryClient();
-  const write = useWrite(action.write);
+  const write = useSharedSaveOnPress(action.write);
   const refusalMessage = useRefusalMessage();
-  // This switch's last flip: the value it went to, and which of the group's saves it was.
-  const [flip, setFlip] = useState<{ to: boolean; saveId: number | undefined } | null>(null);
+  // Where this switch's last flip was going; shown only while it saves.
+  const [flippedTo, setFlippedTo] = useState<boolean | null>(null);
 
-  // The saves of this write's definition, from every switch given it, oldest first.
-  const ofThisWrite = { predicate: (mutation: Mutation) => mutation.meta?.["write"] === action.write };
-  const groupSaves = useMutationState({ filters: ofThisWrite, select: ({ mutationId, state }) => ({ mutationId, isPending: state.status === "pending" }) });
-  const isHeld = !write.isPending && groupSaves.some((save) => save.isPending);
-  // Once a neighbour is flipped, what this one last said is over: one "Saved" shows in a group.
-  const isLatestFlip = flip !== null && flip.saveId === groupSaves.at(-1)?.mutationId;
-
-  const press = async () => {
-    // Asked of the cache itself, since a second press can come before the first has rendered.
-    if (queryClient.isMutating(ofThisWrite) > 0) return;
+  const flip = async () => {
+    if (write.isAnyRunning()) return;
     const next = !checked;
     refusalMessage.clear();
-    const saving = write.run(action.request(next));
-    setFlip({ to: next, saveId: queryClient.getMutationCache().findAll(ofThisWrite).at(-1)?.mutationId });
-    const outcome = await saving;
+    setFlippedTo(next);
+    const outcome = await write.run(action.request(next));
     if (outcome.saved) return;
-    setFlip(null);
+    // Back at once, though the write may still be reading again what the refusal made stale.
+    setFlippedTo(null);
     refusalMessage.show(outcome.refusal);
   };
 
   return (
     <span className="inline-flex items-center gap-2">
-      {!isLatestFlip ? null : <SavedLine savedInPlace={write.savedInPlace} testId={testId ? `${testId}-saved` : undefined} />}
+      {!write.isLatest ? null : <SavedLine savedInPlace={write.savedInPlace} testId={testId ? `${testId}-saved` : undefined} />}
       <SwitchTrack
-        checked={write.isPending && flip !== null ? flip.to : checked}
+        checked={write.isPending && flippedTo !== null ? flippedTo : checked}
         isBusy={write.isPending}
-        isHeld={isHeld}
+        isHeld={write.isHeld}
         label={label}
-        onPress={() => void press()}
+        onPress={() => void flip()}
         testId={testId}
       />
     </span>
