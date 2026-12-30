@@ -14,6 +14,7 @@ import {
   areMatchPicksOpen,
   areMatchPicksRevealed,
   contestCutoff,
+  contestOpeningGames,
   cutoffTiming,
   isContestPickingOver,
   hasGameToLock,
@@ -493,5 +494,36 @@ describe('slotPicksRefusal — why an entry\'s picks on a slot cannot change (#4
     expect(lockedOnlyPick(contest, teedOffLate, games, [pick('locked')], NOW)).toEqual(pick('locked'));
     expect(lockedOnlyPick(contest, teedOffLate, games, [pick('later')], NOW)).toBeNull();
     expect(lockedOnlyPick(contest, teedOffLate, games, [pick('cancelled')], NOW)).toBeNull();
+  });
+});
+
+describe('contestOpeningGames — the games a contest closed at, whose feed status its page shows (#3440)', () => {
+  const LOCKED = new Date(NOW.getTime() - HOUR);
+  const slot = (seasonSlotId: string, locksAt: Date | null, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED, sportEventId = 'week-1') => ({ seasonSlotId, sportEventId, status, locksAt });
+  const openingOf = (coveredSlots: ReturnType<typeof slot>[], locksAt: Date | null = LOCKED) =>
+    contestOpeningGames({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots }, coveredSlots, 'week-1', locksAt, NOW);
+
+  it('names that lock and the slots of the event asked about that hold it, leaving out one locking later and another event\'s', () => {
+    const slots = [slot('east', LOCKED), slot('west', LOCKED), slot('final', new Date(NOW.getTime() + HOUR)), slot('elsewhere', LOCKED, SeasonSlotStatus.SCHEDULED, 'week-2')];
+
+    expect(openingOf(slots)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, sportEventId: 'week-1', seasonSlotIds: ['east', 'west'], locksAt: LOCKED });
+  });
+
+  it('names nothing before the lock, at a contest with no lock, or once the slot it closed at is over or called off, so a later week never brings the first week\'s game back', () => {
+    const upcomingLock = new Date(NOW.getTime() + HOUR);
+
+    expect(openingOf([slot('week', upcomingLock)], upcomingLock)).toBeNull();
+    expect(openingOf([slot('week', null)], null)).toBeNull();
+    for (const status of [SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED]) {
+      expect(openingOf([slot('week', LOCKED, status), slot('next-week', new Date(NOW.getTime() - 1))])).toBeNull();
+    }
+  });
+
+  it('names a squares contest\'s own Game, whatever lock its slot holds, until that slot is over', () => {
+    const squares = { kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: 'title-g1' } as const;
+    const earlier = new Date(LOCKED.getTime() - HOUR);
+
+    expect(contestOpeningGames(squares, [slot('title', earlier)], 'week-1', LOCKED, NOW)).toEqual(squares);
+    expect(contestOpeningGames(squares, [slot('title', earlier, SeasonSlotStatus.COMPLETED)], 'week-1', LOCKED, NOW)).toBeNull();
   });
 });

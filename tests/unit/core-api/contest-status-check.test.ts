@@ -8,7 +8,7 @@ const beforeLock = (minutes: number, seconds = 0) => new Date(LOCK.getTime() - m
 
 /** When a contest of that status and lock, asked at `now`, says to be asked again. */
 function contestCheckAgainAt({ status, locksAt }: { status: ContestStatus; locksAt: Date | null }, now: Date): Date | null {
-  return contestStatusCheckOf({ id: 'contest-1', status, updatedAt: beforeLock(60) }, { locksAt, startsAt: START, drawnAt: null }, now).checkAgainAt;
+  return contestStatusCheckOf({ id: 'contest-1', status, updatedAt: beforeLock(60) }, { locksAt, startsAt: START, drawnAt: null, openingGameOff: null }, now).checkAgainAt;
 }
 
 describe('contestStatusCheckOf: when a page should check a contest again', () => {

@@ -3,7 +3,7 @@ import { fireEvent, render, renderHook, screen, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import type { ColumnDef } from '@tanstack/react-table';
 import { MemoryRouter } from 'react-router';
-import { ContestFormat, ContestStatus } from '@poolmaster/contract';
+import { ContestFormat, ContestStatus, PredictionVoidReason } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { buildContest } from './test/contest-admin-fixtures';
 import { ApiError } from '@/lib/errors';
@@ -217,6 +217,34 @@ describe('LeaderboardFrame', () => {
     renderFrame({ contest: { ...scheduled, status: ContestStatus.COMPLETED }, isUnscored: true });
 
     expect(screen.queryByTestId('contest-leaderboard-first-start')).not.toBeInTheDocument();
+  });
+
+  const closed = { ...scheduled, locksAt: '2026-11-20T01:10:00.000Z', openingGameOff: null };
+
+  it('says when entries closed while the contest is live, with no word on its game while that is on', () => {
+    renderFrame({ contest: closed });
+
+    expect(screen.getByTestId('contest-entries-closed')).toHaveTextContent(/^Entries closed 11\/20\/2026/);
+    expect(screen.queryByTestId('contest-opening-game-off')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [PredictionVoidReason.GAME_POSTPONED, 'Game postponed'],
+    [PredictionVoidReason.GAME_MOVED, 'Game moved to another week'],
+  ])('says beside it that the game entries closed at is off (%s), and no longer gives that game\'s old start', (openingGameOff, words) => {
+    renderFrame({ contest: { ...closed, openingGameOff }, isUnscored: true });
+
+    expect(within(screen.getByTestId('contest-entries-closed')).getByTestId('contest-opening-game-off')).toHaveTextContent(words);
+    expect(screen.queryByTestId('contest-leaderboard-first-start')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a final contest', { status: ContestStatus.COMPLETED }],
+    ['a contest with no lock', { locksAt: null }],
+  ])('says nothing about when entries closed on %s', (_which, changes) => {
+    renderFrame({ contest: { ...closed, ...changes } });
+
+    expect(screen.queryByTestId('contest-entries-closed')).not.toBeInTheDocument();
   });
 
   it('says nothing about settlement while the contest is live', () => {

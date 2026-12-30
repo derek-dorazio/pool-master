@@ -154,7 +154,7 @@ function contestStatusResponse(status: ContestStatusFixture, againInMs: number |
   return {
     data: {
       contestStatus: {
-        contestId: contest.id, status, locksAt: null, startsAt: null, drawnAt: null, updatedAt: contest.updatedAt,
+        contestId: contest.id, status, locksAt: null, startsAt: null, drawnAt: null, openingGameOff: null, updatedAt: contest.updatedAt,
         answeredAt: new Date(answeredAt).toISOString(),
         checkAgainAt: againInMs === null ? null : new Date(answeredAt + againInMs).toISOString(),
       },

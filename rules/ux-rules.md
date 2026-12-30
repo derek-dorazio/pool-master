@@ -517,7 +517,9 @@ administration area (root admin included), reusing the same shared components.
    returns to the contest page. An entry's name changes on its pick screen,
    never by a Rename on the contest page. A contest page shows its way to play
    in words in its fact line with a (?) linking to How to Play opened on it,
-   never the raw format codes. A contest page under a league that is not
+   never the raw format codes. While it is live its fact line says "Entries closed" with the
+   contest's lock, and beside it a chip when the feed has postponed or moved the game it closed
+   at. A contest page under a league that is not
    the contest's own is replaced with the same page under its own league. A contest leaderboard is built from the leaderboard
    kit in `features/contests` (`LeaderboardFrame`, `ScoreboardGrid`, the Place,
    Entry and total columns, and `YourBestNote` for the viewer's best entry) and

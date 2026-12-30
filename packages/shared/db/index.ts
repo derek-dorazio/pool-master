@@ -187,6 +187,7 @@ export type {
   GameTimes,
   SlotGameCounts,
   PostponedOrMovedMatch,
+  GameInSlot,
   NextSquaresLock,
   GamePeriodScoresWrite,
   GameSideScoreWrite,

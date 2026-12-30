@@ -37,7 +37,7 @@ export function nextCheckIn(check: CheckTimes | undefined): number | false {
 }
 
 /** What the status check answers of a contest that the contest read answers too: one of these differing is a change. */
-const CHECKED_FIELDS = ['status', 'updatedAt', 'locksAt', 'startsAt', 'drawnAt'] as const satisfies ReadonlyArray<keyof ContestStatusDto & keyof ContestDetailDto>;
+const CHECKED_FIELDS = ['status', 'updatedAt', 'locksAt', 'startsAt', 'drawnAt', 'openingGameOff'] as const satisfies ReadonlyArray<keyof ContestStatusDto & keyof ContestDetailDto>;
 
 /**
  * Reads the contest again when `isChanged` says an answer (`receivedAt`, when this client got it)

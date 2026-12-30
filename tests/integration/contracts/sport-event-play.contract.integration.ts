@@ -322,6 +322,50 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SportEventRoundMatchRepository.findGamesLockingAt', () => {
+      it('answers the Games of the named slots on the event whose lock is the one given, with each one\'s status and where it moved, and no Game locking earlier or later, with no lock, or of another event or slot', async () => {
+        const w = world();
+        const league = await w.sportLeague({ sport: Sport.FOOTBALL });
+        const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D', 'E', 'F', 'I', 'J']);
+        const theirs = await h2hEvent(w, league, ['G', 'H'], { startsInDays: 30 });
+        const lock = (day: number) => ({ scheduledDate: at(day), gameOneLock: { locksAt: at(day), lockSource: LockSource.START_TIME } });
+        const [opener, beside, later, noLock] = [
+          matchWrite(1, 1, [mine.rowOf('A'), mine.rowOf('B')], lock(7)),
+          matchWrite(1, 2, [mine.rowOf('C'), mine.rowOf('D')], lock(7)),
+          matchWrite(1, 3, [mine.rowOf('E'), mine.rowOf('F')], lock(8)),
+          matchWrite(1, 4, [mine.rowOf('I'), mine.rowOf('J')], { scheduledDate: null, scheduledDatePrecision: null }),
+        ];
+        await w.matches.replaceBracket(mine.event, feedWrite([opener, beside, later, noLock]));
+        await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('G'), theirs.rowOf('H')], lock(6))]));
+        const [first, second, third] = await Promise.all([opener, beside, later].map((match) => matchOf(w, mine.event, match.id)));
+        const [mySlot, theirSlot] = [first.slot.seasonSlotId, (await w.matches.findResultsBySportEvent(theirs.event))[0].slot.seasonSlotId];
+        await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [{ id: first.games[0].id, movedToGameId: third.games[0].id }], rescheduled: [], scores: [], periods: [] });
+
+        expect(await w.matches.findGamesLockingAt(mine.event, [mySlot, theirSlot], at(7))).toEqual([
+          { id: first.games[0].id, status: MatchStatus.SCHEDULED, movedToGameId: third.games[0].id },
+          { id: second.games[0].id, status: MatchStatus.SCHEDULED, movedToGameId: null },
+        ].sort((left, right) => (left.id < right.id ? -1 : 1)));
+        // The slot closing at the later Game: the one that moved out keeps its earlier lock and is not answered.
+        expect(await w.matches.findGamesLockingAt(mine.event, [mySlot], at(8))).toEqual([{ id: third.games[0].id, status: MatchStatus.SCHEDULED, movedToGameId: null }]);
+        expect(await w.matches.findGamesLockingAt(mine.event, [mySlot], at(7.5))).toEqual([]);
+        expect(await w.matches.findGamesLockingAt(mine.event, [theirSlot], at(7))).toEqual([]);
+        expect(await w.matches.findGamesLockingAt(mine.event, [], at(7))).toEqual([]);
+      });
+    });
+
+    describe('SportEventRoundMatchRepository.findGamesInSlot', () => {
+      it('answers each named Game once in id order with its status and where it moved, and nothing for an id with no Game or for no ids', async () => {
+        const { w, mine, semiTwo, final } = await playedWorld();
+        const [moved, to] = [(await matchOf(w, mine.event, semiTwo)).games[0].id, (await matchOf(w, mine.event, final)).games[0].id];
+        await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [{ id: moved, movedToGameId: to }], rescheduled: [], scores: [], periods: [] });
+
+        expect(await w.matches.findGamesInSlot([to, moved, moved, randomUUID()])).toEqual([
+          { id: moved, status: MatchStatus.SCHEDULED, movedToGameId: to }, { id: to, status: MatchStatus.SCHEDULED, movedToGameId: null },
+        ].sort((left, right) => (left.id < right.id ? -1 : 1)));
+        expect(await w.matches.findGamesInSlot([])).toEqual([]);
+      });
+    });
+
     /** An event with its first semifinal played, its second and its final still to lock, at their kickoffs, and one of another event's. */
     async function squaresWorld() {
       const w = world();

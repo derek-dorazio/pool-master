@@ -1,4 +1,4 @@
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { ContestFormat, ContestStatus } from '@poolmaster/contract';
@@ -99,6 +99,23 @@ export function ScoreboardGrid<Row extends BoardRow>({
 }
 
 /**
+ * When a live contest's entries closed, its lock as the API answers it, and beside it why the games
+ * it closed at are not being played, when the feed has put them off (#3440): the contest stays
+ * locked, so the page says why nothing has started.
+ */
+function EntriesClosedFact({ locksAt, openingGameOff }: { locksAt: string; openingGameOff: ContestDetailDto['openingGameOff'] }) {
+  const displayPreferences = useDisplayPreferences();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="contest-entries-closed">
+      {displayString('page.contests.lbEntriesClosed', { when: formatDateTimeDisplay(locksAt, displayPreferences) })}
+      {openingGameOff ? (
+        <Chip data-testid="contest-opening-game-off" tone="warning">{enumLabel('PredictionVoidReason', openingGameOff)}</Chip>
+      ) : null}
+    </span>
+  );
+}
+
+/**
  * A contest's page once it is live or final (#1739): the contest's frame, the board's own notes
  * under the title, and the board underneath. Once the contest is final its settled note sits in an
  * (i) beside the Final chip, and a board that names its standings (`finalRows`) opens on the
@@ -134,7 +151,8 @@ export function LeaderboardFrame({
   const isFinal = contest.status === ContestStatus.COMPLETED;
   const winners = isFinal && finalRows ? describeFinalStandings(finalRows, displayPreferences.locale) : null;
   // #1768 — live before the first score, the board says when scoring starts rather than look broken.
-  const firstStart = contest.status === ContestStatus.ACTIVE && isUnscored ? contestSchedule(contest)?.startsAt : undefined;
+  // A postponed first game keeps its old kickoff in the feed, so that time is not shown (#3440).
+  const firstStart = contest.status === ContestStatus.ACTIVE && isUnscored && contest.openingGameOff === null ? contestSchedule(contest)?.startsAt : undefined;
   const firstStartChip = firstStart ? (
     <Chip data-testid="contest-leaderboard-first-start" tone="info">
       {contest.contestFormat === ContestFormat.PREDICTION
@@ -142,6 +160,10 @@ export function LeaderboardFrame({
         : displayString('page.contests.lbScoringStarts', { when: formatDateTimeDisplay(firstStart, displayPreferences) })}
     </Chip>
   ) : null;
+  // A final contest's page says when it was settled instead.
+  const entriesClosed = contest.status === ContestStatus.ACTIVE && contest.locksAt
+    ? <EntriesClosedFact locksAt={contest.locksAt} openingGameOff={contest.openingGameOff} />
+    : null;
   return (
     <ContestPageFrame
       contest={contest}
@@ -157,7 +179,7 @@ export function LeaderboardFrame({
           </DetailsPeek>
         </span>
       ) : undefined}
-      summary={summary}
+      summary={entriesClosed ? <>{summary}{entriesClosed}</> : summary}
       testId="contest-leaderboard"
     >
       {winners ? <WinnersBanner {...winners} testId="contest-winners" /> : null}

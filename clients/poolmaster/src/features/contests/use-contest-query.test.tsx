@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { ContestStatus } from '@poolmaster/contract';
+import { ContestStatus, PredictionVoidReason } from '@poolmaster/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import type { ContestStatusDto } from '@/lib/api';
@@ -33,6 +33,7 @@ function statusOf(contest: typeof CONTEST, againInMs: number | null, changes: Pa
     locksAt: contest.locksAt ?? null,
     startsAt: contest.startsAt ?? null,
     drawnAt: contest.drawnAt ?? null,
+    openingGameOff: contest.openingGameOff,
     updatedAt: contest.updatedAt,
     answeredAt: ANSWERED_AT,
     checkAgainAt: againInMs === null ? null : new Date(Date.parse(ANSWERED_AT) + againInMs).toISOString(),
@@ -88,6 +89,7 @@ describe('useLiveContestQuery', () => {
   it.each([
     ['its last change', { updatedAt: '2026-03-02T09:00:00.000Z' }],
     ['its lock', { locksAt: '2099-03-19T15:00:00.000Z' }],
+    ['why the game it closed at is off', { openingGameOff: PredictionVoidReason.GAME_POSTPONED }],
     ['its first start', { startsAt: '2099-03-19T15:30:00.000Z' }],
     ['its draw', { drawnAt: '2026-03-02T09:00:00.000Z' }],
   ])('reads the contest again once when a check answers that %s moved', async (_what, changes) => {

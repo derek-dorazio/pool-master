@@ -38,6 +38,7 @@ import type {
   GameProviderIdRow,
   GameLock,
   GameTimes,
+  GameInSlot,
   NextSquaresLock,
   PostponedOrMovedMatch,
   AdminOverrideRepository,
@@ -68,6 +69,9 @@ export const GAME_SIDE_RESULTS_INCLUDE = {
     orderBy: { side: { sideNumber: 'asc' } },
   },
 } satisfies Prisma.SportEventRoundMatchGameInclude;
+
+/** What says whether a Game is still played in its slot (#3440). */
+const GAME_IN_SLOT_SELECT = { id: true, status: true, movedToGameId: true } satisfies Prisma.SportEventRoundMatchGameSelect;
 
 /** What a match's own rows are read with at every depth: its round's number and slot, and its sides. Its seed group's names are asked of the sport catalog (`shapesOf`). */
 const MATCH_SHAPE_INCLUDE = {
@@ -309,6 +313,20 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     return rows.map(({ id, status, games, sportEventRound }) => ({ id, status, games, seasonSlotId: sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId }));
+  }
+
+  async findGamesLockingAt(sportEventId: string, seasonSlotIds: readonly string[], locksAt: Date): Promise<GameInSlot[]> {
+    if (seasonSlotIds.length === 0) return [];
+    return this.prisma.sportEventRoundMatchGame.findMany({
+      where: { sportEventId, locksAt, eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } }, match: { NOT: FIELD_MATCH_WHERE } },
+      select: GAME_IN_SLOT_SELECT,
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async findGamesInSlot(gameIds: readonly string[]): Promise<GameInSlot[]> {
+    if (gameIds.length === 0) return [];
+    return this.prisma.sportEventRoundMatchGame.findMany({ where: { id: { in: [...new Set(gameIds)] } }, select: GAME_IN_SLOT_SELECT, orderBy: { id: 'asc' } });
   }
 
   async findSquaresGames(sportEventId: string, now: Date): Promise<SquaresGameChoice[]> {

@@ -32,6 +32,7 @@ import { SquadStatus,
   LeaguePlan,
   LeagueRole,
   MatchStatus,
+  PredictionVoidReason,
   ContestType,
   Sport,
   SeasonSlotStatus,
@@ -599,6 +600,23 @@ describe('ContestService', () => {
 
       expect(before).toMatchObject({ status: ContestStatus.OPEN, checkAgainAt: beforeLock(570) });
       expect(after).toMatchObject({ status: ContestStatus.ACTIVE, updatedAt, checkAgainAt: null });
+    });
+
+    it('says why the game the contest closed at is not played once its lock has passed, on the status check and the contest read alike, reading no game before then (#3440)', async () => {
+      const slot = expectDefined(open.coveredSlots.at(0));
+      const { eventGames } = gameReadersOver(inMemoryMatchReads(async () => [
+        legacyMatch({ id: 'opener', sportEventId: 'event-1', slot: { ...slotOfRound(1), seasonSlotId: slot.seasonSlotId }, status: MatchStatus.POSTPONED, scheduledDate: LOCK }),
+      ]));
+      const openingGamesOff = jest.spyOn(eventGames, 'openingGamesOff');
+      const askedAt = (now: Date) => {
+        const service = buildService({ contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(open) }), eventGames, now: () => now });
+        return Promise.all([service.getContestStatus('c-1', member), service.getContestDetail('c-1', member)]);
+      };
+
+      expect((await askedAt(beforeLock(1))).map((answer) => answer?.openingGameOff)).toEqual([null, null]);
+      expect(openingGamesOff).not.toHaveBeenCalled();
+      expect((await askedAt(beforeLock(0))).map((answer) => answer?.openingGameOff)).toEqual([PredictionVoidReason.GAME_POSTPONED, PredictionVoidReason.GAME_POSTPONED]);
+      expect(openingGamesOff.mock.calls).toEqual([['event-1', [slot.seasonSlotId], LOCK], ['event-1', [slot.seasonSlotId], LOCK]]);
     });
 
     it('answers a member a draft as missing even after its commissioner\'s check was kept', async () => {
@@ -2997,6 +3015,22 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     const times = (await service.findContestTimes([squares], new Map([[STARTED_EVENT.id, STARTED_EVENT]]))).get(squares.id);
     expect(check).toMatchObject({ locksAt: expectDefined(times?.locksAt), startsAt: KICKOFF });
     expect(check?.checkAgainAt).toEqual(new Date(expectDefined(times?.locksAt).getTime() - 30 * 60_000));
+  });
+
+  it('says on a squares contest\'s status check that its own game is postponed, not another game of the same slot (#3440)', async () => {
+    const gameOf = (id: string, matchNumber: number, status: MatchStatus) => legacyMatch({ id, sportEventId: STARTED_EVENT.id, roundNumber: 1, matchNumber, slot: slotOfRound(1), status, scheduledDate: KICKOFF });
+    const offWhen = async (own: MatchStatus, other: MatchStatus) => {
+      const contest = { ...squares, coveredSlots: [buildCoveredSlot({ seasonSlotId: slotOfRound(1).seasonSlotId, sportEventId: STARTED_EVENT.id, startsAt: KICKOFF })] };
+      const service = buildService({
+        contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),
+        eventGames: gameReadersOver(inMemoryMatchReads(async () => [gameOf('game-1', 1, own), gameOf('game-2', 2, other)])).eventGames,
+        now: () => KICKOFF,
+      });
+      return (await service.getContestStatus(squares.id, { userId: 'user-1', isRootAdmin: false }))?.openingGameOff;
+    };
+
+    expect(await offWhen(MatchStatus.POSTPONED, MatchStatus.SCHEDULED)).toBe(PredictionVoidReason.GAME_POSTPONED);
+    expect(await offWhen(MatchStatus.SCHEDULED, MatchStatus.POSTPONED)).toBeNull();
   });
 
   it('keeps a contest\'s real lock once its event has finished, on its page as on its status check (#4095)', async () => {

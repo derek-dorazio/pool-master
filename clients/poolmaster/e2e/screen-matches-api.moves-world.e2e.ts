@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestListResponse, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, GamePicksResponse, MyContestEntryListResponse, SaveGamePicksRequest, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestListResponse, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, GamePicksResponse, MyContestEntryListResponse, SaveGamePicksRequest, SelectionStateResponse, SquaresBoardResponse, UserDto } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import {
@@ -16,6 +16,7 @@ import {
   type Offering,
   type WorldEvent,
 } from './helpers/contest-type-world';
+import { expectClosedTime, expectClosingTime, type ClockOf } from './helpers/closing-time';
 import { removeLeague, removeUser } from './helpers/journey-teardown';
 import { allowedActions, offeredActions, openHealthyScreen, type Surface, type ViewerReads } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
@@ -28,7 +29,9 @@ import { generatePassword } from './helpers/user-session';
  * contest page and (the commissioner) the contest's manage page, and each screen must:
  * - show no error card, raw display key or enum code, and make no API call that answers 4xx or 5xx;
  * - offer exactly the actions the API's answers allow that viewer now, no more and none missing
- *   (`helpers/screen-actions.ts` holds each action's rule).
+ *   (`helpers/screen-actions.ts` holds each action's rule);
+ * - while the contest is open, print the closing time the contest read answers (`locksAt`), and on
+ *   its live page the same time as when entries closed (#3440, `helpers/closing-time.ts`).
  *
  * Lower layers test the API's answer and each component alone; only a browser sees a screen call
  * the wrong route or offer an action the API refuses (`rules/testing-rules.md` §6 *Browser E2E
@@ -80,6 +83,8 @@ type Viewer = {
   role: 'commissioner' | 'member';
   identifier: string;
   password: string;
+  /** The zone and locale the API answers for them, which their screens write a time in. */
+  clock: ClockOf;
   call: Call;
   page: Page;
 };
@@ -129,8 +134,8 @@ async function registerViewer(api: APIRequestContext, runId: string, role: Viewe
   const tag = role === 'commissioner' ? 'xc' : 'xm';
   const user = { username: e2eUsername(tag, runId), email: e2eEmail(tag, runId), password: generatePassword(), firstName: 'E2E', lastName: `Screens ${role} ${runId}` };
   created.users.push(user);
-  await signedCalls(api, {})('post', '/api/v1/auth/register', user);
-  return { role, identifier: user.username, password: user.password, call: signedCalls(api, await bearerHeaders(api, user.username, user.password)) };
+  const { user: clock } = await signedCalls(api, {})<{ user: UserDto }>('post', '/api/v1/auth/register', user);
+  return { role, identifier: user.username, password: user.password, clock, call: signedCalls(api, await bearerHeaders(api, user.username, user.password)) };
 }
 
 /** A browser of the viewer's own, signed in through the sign-in form. */
@@ -294,6 +299,9 @@ async function screenAsTheApiStands(viewer: Viewer, row: Row, screen: { path: st
   }
 }
 
+/** The open contests before the member enters them, when their page counts down to the close. */
+const NOBODY_ENTERED = 'open, nobody entered';
+
 /** Every row's screens, for every viewer, against what the API answers that viewer. */
 async function checkEveryRow(state: World, when: string) {
   for (const row of state.rows) {
@@ -306,6 +314,10 @@ async function checkEveryRow(state: World, when: string) {
             offered,
             `${row.contestType} ${screen.surface} as the ${viewer.role} ${when}: the actions offered are the ones the API allows (${describeReads(settled)})`,
           ).toEqual(allowedActions(screen.surface, settled));
+          const { contest } = settled;
+          const closing = { viewer: viewer.clock, on: `${row.contestType} ${screen.surface} as the ${viewer.role} ${when}` };
+          if (contest?.status === ContestStatus.OPEN) await expectClosingTime(viewer.page, { ...closing, surface: screen.surface, contest, nobodyEntered: when === NOBODY_ENTERED });
+          if (contest?.status === ContestStatus.ACTIVE && screen.surface === 'contestPage') await expectClosedTime(viewer.page, { ...closing, contest });
         }
       });
     }
@@ -396,7 +408,7 @@ test('every contest type the API serves, in every status it reaches: each screen
       await test.step(`${status}: every row's screens`, async () => {
         await MOVE_TO[status](state);
         await waitForStatus(state, status);
-        await checkEveryRow(state, status === 'OPEN' ? 'open, nobody entered' : status.toLowerCase());
+        await checkEveryRow(state, status === 'OPEN' ? NOBODY_ENTERED : status.toLowerCase());
         if (status === 'OPEN') {
           // A team at its entry limit is offered no new entry, which only the API knows (#2633).
           for (const row of state.rows) await member?.call('post', `/api/v1/contests/${row.contestId}/entries/me`, {});

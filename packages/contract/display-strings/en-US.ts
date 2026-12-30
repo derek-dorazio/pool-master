@@ -4729,6 +4729,7 @@ export const enUS = {
       manageRowDelete: 'Delete',
       manageRowView: 'View as members see it',
       squaresKickoffTba: 'Kickoff to be announced',
+      lbEntriesClosed: 'Entries closed {{when}}',
       lbFirstGame: 'First game {{when}}',
       lbScoringStarts: 'Scoring starts {{when}}',
       rosterBuild: 'Build your lineup',

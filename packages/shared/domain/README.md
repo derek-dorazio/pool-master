@@ -81,6 +81,7 @@ are covered by the `sports/` row, not one row each.
 | A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf`; each takes the depth of match it reads (shape, schedule or results, #3964), so a score helper compiles only for `SportEventRoundMatchResults` |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
 | Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
+| Why the games a contest closed at are not played, shown beside "Entries closed" (#3440) | `match-status.ts` | `gamesOffReasonOf`; which games those are is `contestOpeningGames` (`contests/entry-window.ts`), and both contest reads answer it as `openingGameOff` |
 | A called-off round (counts for nobody): a field round's FIELD Match, any round by its Matches | `match-status.ts` | `isRoundCalledOff`, `isRoundOfMatchesCalledOff` (#3679) |
 | A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
 | A start that is missing or late (slot with no start, Game with no kickoff, slot started with no games) | `start-watch.ts` | `slotStartDueAt`, `isNextGameToPlay`, `slotGamesNotPlacedHolds` |

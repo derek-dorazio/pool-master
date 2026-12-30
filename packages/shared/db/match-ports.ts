@@ -302,6 +302,9 @@ export interface PostponedOrMovedMatch {
   games: readonly Pick<SportEventRoundMatchScheduledGame, 'movedToGameId'>[];
 }
 
+/** What says whether a Game is still played in its slot (#3440), read by `gamesOffReasonOf`: its status, and the Game it was moved to. */
+export type GameInSlot = Pick<SportEventRoundMatchScheduledGame, 'id' | 'status' | 'movedToGameId'>;
+
 /** The soonest lock of an event's Games a squares contest can still be played on (#4064). */
 export interface NextSquaresLock {
   sportEventId: string;
@@ -335,9 +338,30 @@ export interface SportEventRoundMatchRepository {
    * games reader's `gamesOutOfSlot`, which says why each one's picks are void. One statement.
    *
    * Don't use for: which slot a game moved to (use `findMovedToSlots`); a slot's games (use
-   * `findSchedulesInSeasonSlots`).
+   * `findSchedulesInSeasonSlots`); the Games a contest closed at (use `findGamesLockingAt`).
    */
   findPostponedOrMoved(sportEventId: string): Promise<PostponedOrMovedMatch[]>;
+  /**
+   * The Games of the event's named Season slots whose lock is exactly `locksAt` (#3440), in id order,
+   * each with its status and where it moved. The caller gives the lock the slots closed at, never
+   * worked out here: a Game cancelled or moved before then keeps an older lock the slots no longer
+   * follow. None when no Game holds it, as when a root admin set the slot's lock or its window gave
+   * it, and none for a slot played as a field. One statement. For the event games reader's
+   * `openingGamesOff`.
+   *
+   * Don't use for: when the slot locks (its own `locksAt`); every postponed game of the event (use
+   * `findPostponedOrMoved`); a named Game (use `findGamesInSlot`).
+   */
+  findGamesLockingAt(sportEventId: string, seasonSlotIds: readonly string[], locksAt: Date): Promise<GameInSlot[]>;
+  /**
+   * The named Games' statuses and where each moved (#3440), in id order; an id with no Game leaves
+   * nothing. The ids come from the caller's own rows (the Game a squares contest is on). For the
+   * event games reader's `namedGamesOff`. One statement however many ids.
+   *
+   * Don't use for: a Game's times (use `findGameLocks` or `findGameTimes`); its sides (use
+   * `findScheduledGames`); the Games a slot closed at (use `findGamesLockingAt`).
+   */
+  findGamesInSlot(gameIds: readonly string[]): Promise<GameInSlot[]>;
   /**
    * The event's Games a squares contest can be played on now (#711, #2050, #4064), with the match
    * each is a Game of as its shape, in id order: a Game of a head-to-head match in a slot that takes squares
