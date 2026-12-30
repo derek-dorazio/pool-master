@@ -49,6 +49,7 @@ import {
   entrySlotOfCoveredSlot,
   coversMatchRound,
   type EntrySlotScope,
+  hasEntered,
   isPredictionContestType,
   type BracketContestRules,
   type Contest,
@@ -1201,7 +1202,8 @@ export class PredictionService {
   }
 
   /**
-   * The week as its pick screen shows it, to any member of its league: for `getGamePicks`.
+   * The week as its pick screen shows it, to any member of its league: for `getGamePicks`. Another
+   * team's entry that has not entered is refused as unknown, as the entry list leaves it out (#4263).
    * Don't use for: a change to it (`weekForSave`, `weekForSubmit`), or a week no screen shows
    * (`weekForReopen`).
    */
@@ -1209,6 +1211,8 @@ export class PredictionService {
     const week = await this.addressedWeekOf(input);
     const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
     const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week, entry), this.ownsEntry(entry, input.actorUserId)]);
+    // A squares contest has no game picks, so no entry here enters by a box.
+    if (!ownEntry && !hasEntered(week.contest.contestType, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
     return { ...shown, entry, ownEntry };
   }
 

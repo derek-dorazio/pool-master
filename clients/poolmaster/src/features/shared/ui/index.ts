@@ -140,6 +140,7 @@ export { FaqList, type FaqItem } from "./faq-list";
 export { NumberedSteps, type NumberedStep, type NumberedStepsDensity } from "./numbered-steps";
 export { OneLineRow } from "./one-line-row";
 export { StepStrip, type StripStep } from "./step-strip";
+export { Grid, InlinePair, Row, Stack } from "./layout";
 export { StickyActionBar } from "./sticky-action-bar";
 export { SectionBody, SectionCard, SectionEmpty, SectionFooterLink, SectionNote, SectionRow, SectionRows, SectionStack, SectionTitle } from "./section-card";
 export { LockedSection } from "./locked-section";

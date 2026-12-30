@@ -807,6 +807,7 @@ export function fakeContestEntryRepo(
     findEntrantsOfSlot: many(),
     findWithTiebreakerGuessOnSlot: many(),
     isEntryOfSquad: jest.fn().mockResolvedValue(false),
+    holdsABox: jest.fn().mockResolvedValue(false),
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),
     countAllOfContest: jest.fn().mockResolvedValue(0),

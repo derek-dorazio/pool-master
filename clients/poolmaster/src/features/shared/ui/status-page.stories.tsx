@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { MemoryRouter } from "react-router";
 import { Button, LinkButton } from "./button";
 import { Notice } from "./notice";
 import { StatusPage } from "./status-page";
@@ -7,7 +6,6 @@ import { StatusPage } from "./status-page";
 const meta = {
   title: "Page templates/StatusPage",
   component: StatusPage,
-  decorators: [(Story) => <MemoryRouter><Story /></MemoryRouter>],
   args: {
     kind: "notFound",
     title: "Page not found",

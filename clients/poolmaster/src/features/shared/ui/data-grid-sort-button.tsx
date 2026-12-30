@@ -3,6 +3,7 @@ import type { SortDirection } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn, PHONE_TAP_TARGET } from "./class-names";
+import { InlinePair } from "./layout";
 
 function sortedWords(direction: SortDirection): string {
   return direction === "asc" ? displayString('page.shared.sortedAscending') : displayString('page.shared.sortedDescending');
@@ -63,7 +64,7 @@ export function DataGridSortButton({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <InlinePair>
       <button className={look} data-sorted={direction || undefined} data-testid={testId} onClick={onClick} type="button">
         {name}
       </button>
@@ -71,6 +72,6 @@ export function DataGridSortButton({
       <button aria-hidden="true" className={look} onClick={onClick} tabIndex={-1} type="button">
         {arrow}
       </button>
-    </span>
+    </InlinePair>
   );
 }

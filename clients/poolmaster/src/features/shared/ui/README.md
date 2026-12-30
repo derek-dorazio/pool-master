@@ -4,7 +4,8 @@ This file is the one catalog of the web app's shared pieces: what each one is fo
 it, when to reach for something else, and the props that matter. `rules/ux-rules.md` says which
 pattern a situation calls for and links here; `rules/react-ui-rules.md` holds the rules that
 enforce them. Each entry links to its gallery story, which shows every variant in light and dark
-at phone and desktop widths: run `npm run gallery` in `clients/poolmaster`.
+at phone and desktop widths: run `npm run gallery` in `clients/poolmaster`, or open the copy
+published from `main` on the repository's GitHub Pages site (`.github/workflows/gallery.yml`).
 
 The shared layer has three levels:
 
@@ -48,6 +49,10 @@ lives in its feature folder (*Product pieces*, near the end).
 | A small table | `SimpleTable` |
 | Labels beside values | `FactList` |
 | A status the API sent | `EnumBadge`; a yes or no is `OnOffBadge` |
+| Space between things one under another | `Stack` |
+| Chips or buttons side by side that wrap | `Row` |
+| Tiles or cards in equal columns | `Grid` |
+| An icon or marker beside its words | `InlinePair` |
 | Any text that is not a title | `Text` |
 | Any number, date or count on screen | the `format.ts` formatters |
 
@@ -285,7 +290,7 @@ Copy to clipboard. It says Copied, shows an inline error when the browser refuse
 - **Story:** [copy-button.stories.tsx](./copy-button.stories.tsx)
 
 ### `SavedLine`
-The quiet "Saved" beside choices that save on a press, such as a game pick.
+The quiet "Saved" beside choices that save on a press, such as a game pick. A `Switch` shows its own.
 - **Use when:** the write is an `apiSaveOnPress` (`rules/react-ui-rules.md` §4 *Writes*); put it in the section's `trailing` slot.
 - **Props that matter:** `savedInPlace`, which only `useWrite` gives, for that kind of write alone.
 - **Don't:** show a toast for each press, or build the value from a page's own state.
@@ -466,9 +471,22 @@ A labelled drop-down filter. `YearPicker` is the one season picker, the `FilterP
   [year-picker.stories.tsx](./year-picker.stories.tsx)
 
 ### `Switch`
-An on/off setting that takes effect the moment it is flipped, such as an email notification.
-- **Don't use when:** the choice is saved with a form; that is a `Checkbox`.
-- **Props that matter:** `checked`, `onCheckedChange`, `label` for a screen reader.
+The switch (a toggle): one setting that is on or off and takes effect the moment it is flipped.
+- **Use when:** the setting applies at once and has no Save, such as an email notification. It is
+  the `aside` of a `SectionRow` with `layout="setting"`.
+- **What it does for you:** give it `action={{ write, request }}` and it saves the flip itself
+  (#4254). It shows where it is going at once, with a spinner in its knob, and takes no second
+  press until the save lands. Then it says a quiet "Saved" beside itself. Refused, it goes back
+  and says its name and why in the app-level message, which stays until dismissed. Switches given the same
+  write are one group: the others wait while one saves, and "Saved" shows beside the latest.
+- **Don't use when:** the choice is saved with a form (`Checkbox`); it filters or changes the view
+  of what is on the page (`ViewFilter`); it is one of several choices (`ChoiceChips`); it is an
+  action, or should ask first (`Button`).
+- **Props that matter:** `checked` (what the API last said), `label` for a screen reader, and
+  `action`: an `apiSaveOnPress` write and the request for the value flipped to.
+- **Don't:** call `useWrite` beside it, hold the flipped value on the page, or draw its "Saved" or
+  its refusal. `onCheckedChange`, a switch that saves nothing, is in transition and takes no new
+  caller.
 - **Story:** [switch.stories.tsx](./switch.stories.tsx)
 
 ### `DateTimeField` and `TimeZoneSelect`
@@ -616,6 +634,48 @@ A save that went through closes its dialog and confirms with a toast.
 - **Story:** [toast.stories.tsx](./toast.stories.tsx), [toaster.stories.tsx](./toaster.stories.tsx)
 
 ## Layout
+
+Four pieces own the space between things, so a page names a gap and never types a `space-y-`,
+`gap-`, flex or grid class. None takes `className` or `style`: a gap or column count they don't
+offer is raised as a change to the piece, not typed on the page.
+
+### `Stack`
+Things one under another with an even gap.
+- **Use when:** spacing a page's sections, or the blocks inside a dialog or a tile.
+- **Don't use when:** you are inside a `SectionCard` (`SectionRows` or `SectionStack`, whose
+  blocks are divided by a line), or spacing a form's fields (the form lays them out).
+- **Props that matter:** `gap` (`tight` 8px, `normal` 16px and the default, `section` 24px);
+  `as` (`section`, or `ul` / `ol` when the children are list items).
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
+
+### `Row`
+Things side by side that wrap when they run out of room.
+- **Use when:** a line of chips, or a card's actions.
+- **Don't use when:** it is a dialog's or form's Save and Cancel (the frame places them), a field
+  beside its button (a field is full width, so the button drops under it: inside a form the form
+  lays them out, and anywhere else raise it as a piece of its own), or a label beside its value
+  (`FactList`, `SectionRow`).
+- **Props that matter:** `gap` (`tight` 8px and the default, `normal` 12px); `align`; `justify`
+  (`between` pushes the two ends apart); `onPhone="stack"` puts each child on its own full-width
+  line on a phone.
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
+
+### `Grid`
+Equal columns that collapse on a phone.
+- **Use when:** tiles or cards of equal weight.
+- **Don't use when:** they are headline numbers (`MetricGrid`, which keeps its own columns) or a table of data (`SimpleTable`,
+  `DataGrid`). Unequal columns, such as a side panel, are the page frame's: raise it.
+- **Props that matter:** `columns` (`2`, or `3`, which passes through two); `gap` (`tight` 8px,
+  `normal` 16px and the default).
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
+
+### `InlinePair`
+A small thing beside the words it belongs to, never parted by a line break.
+- **Use when:** an icon and its words, a value and its marker, or a name and its (?), inside a
+  line, a cell or a title.
+- **Don't use when:** the things may wrap apart (`Row`), or the badge belongs to a row, a header or
+  a section title, which have a place for it (`nameAddon`, `status`, `trailing`).
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
 
 ### `StickyActionBar`
 The slim bar a phone keeps at the bottom while `watch`, the block it stands in for, is out of

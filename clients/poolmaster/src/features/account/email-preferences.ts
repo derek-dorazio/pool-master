@@ -40,14 +40,6 @@ export const EMAIL_CATEGORY_COPY: Record<OptionalEmailCategory, { description: s
 
 const OWN_EMAIL_PREFERENCES = { path: { userId: SELF_USER_ID } };
 
-/**
- * The signed-in member's switches: their one cache entry, holding the API's whole answer. Built
- * when asked, since the generated key carries the client's base URL.
- */
-export function ownEmailPreferencesQueryKey() {
-  return getUserEmailPreferencesQueryKey(OWN_EMAIL_PREFERENCES);
-}
-
 /** The signed-in user's email preferences read: what a profile write or an unsubscribe makes stale. */
 export function ownEmailPreferenceReads() {
   return [readsOf(getUserEmailPreferencesQueryKey, OWN_EMAIL_PREFERENCES)];

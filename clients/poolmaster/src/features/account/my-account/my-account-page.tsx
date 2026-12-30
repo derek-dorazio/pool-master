@@ -11,6 +11,7 @@ import {
   Notice,
   PageHeader,
   PendingPage,
+  Stack,
   Text,
   useDisplayPreferences,
 } from '@/features/shared/ui';
@@ -58,7 +59,7 @@ export function MyAccountPage() {
 
   const isInactive = user.status !== UserStatus.ACTIVE;
   return (
-    <section className="space-y-6" data-testid="my-account-page">
+    <Stack as="section" gap="section" testId="my-account-page">
       <PageHeader
         meta={(
           <>
@@ -85,6 +86,6 @@ export function MyAccountPage() {
         <MyPaymentsSection />
         <MyAccountAccountSection user={user} />
       </div>
-    </section>
+    </Stack>
   );
 }

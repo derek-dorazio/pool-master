@@ -1,7 +1,7 @@
 /**
  * What a caller may not see yet, over HTTP against Postgres: another team's roster tiebreaker
  * guess before its event's picks are revealed (#4226), another team's draft entry in the selection
- * room (#4227), and a draft event through any read that names one (#4228).
+ * room (#4227) or by its id (#4263), and a draft event through any read that names one (#4228).
  */
 import { ContestEntryStatus, ContestStatus, ContestType, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestEntryDetailResponseSchema, ContestEntryListResponseSchema, SelectionStateResponseSchema } from '@poolmaster/shared/dto';
@@ -10,6 +10,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { authHeaders, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
+import { seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
+import { seedSquaresContest } from '../squares-fixture';
 import { DAY, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 
 // No mocks.
@@ -30,18 +32,22 @@ const RULES = {
 } as const;
 
 /** A roster contest of two teams, each with one entry: `mine` of the team that reads, `theirs` of the other. */
-async function twoTeamContest({ contestType = ContestType.TIERED, started = false, theirStatus = ContestEntryStatus.DRAFT }: {
+async function twoTeamContest({ contestType = ContestType.TIERED, started = false, withLaterEvent = false, theirStatus = ContestEntryStatus.DRAFT }: {
   contestType?: keyof typeof RULES;
   /** Whether the contest is live and its event under way, which reveals every pick. */
   started?: boolean;
+  /** Whether the contest covers a second event too, a month off, whose picks stay hidden. */
+  withLaterEvent?: boolean;
   theirStatus?: ContestEntryStatus;
 } = {}) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(2);
   const { event, field } = await seedEventWithField(4, { startsInDays: started ? -1 : 30, status: started ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED });
   await seedTiers(event.id, field, 2);
+  const later = withLaterEvent ? await seedEventWithField(4) : undefined;
+  if (later !== undefined) await seedTiers(later.event.id, later.field, 2);
   const contest = await prisma.contest.create({
-    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Hidden ${seeded.suffix}`, status: started ? ContestStatus.ACTIVE : ContestStatus.OPEN, contestType },
+    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [event.id, ...(later === undefined ? [] : [later.event.id])])), name: `Hidden ${seeded.suffix}`, status: started ? ContestStatus.ACTIVE : ContestStatus.OPEN, contestType },
   });
   const templateId = await contestTemplateId(prisma, contest.id);
   await prisma.contestConfiguration.create({
@@ -63,7 +69,7 @@ async function twoTeamContest({ contestType = ContestType.TIERED, started = fals
     return authHeaders(user.id, user.email);
   };
   return {
-    contestId: contest.id, mine, theirs,
+    contestId: contest.id, mine, theirs, field, laterField: later?.field ?? [],
     myHeaders: await headersOf(expectDefined(mySquad).createdBy),
     commissionerHeaders: seeded.commissioner.headers,
   };
@@ -74,7 +80,7 @@ describe('GET /contests/:contestId/entries/:entryId hides another team\'s tiebre
     okBody(await get(`/contests/${contestId}/entries/${entryId}`, headers), ContestEntryDetailResponseSchema).entry.tiebreakerValue);
 
   it('answers null for another team\'s guess before the event locks, while the reader\'s own guess shows', async () => {
-    const { contestId, mine, theirs, myHeaders } = await twoTeamContest();
+    const { contestId, mine, theirs, myHeaders } = await twoTeamContest({ theirStatus: ContestEntryStatus.SUBMITTED });
 
     expect(await guessOf(contestId, theirs.id, myHeaders)).toBeNull();
     expect(await guessOf(contestId, mine.id, myHeaders)).toBe(-7);
@@ -84,6 +90,80 @@ describe('GET /contests/:contestId/entries/:entryId hides another team\'s tiebre
     const { contestId, theirs, myHeaders } = await twoTeamContest({ started: true });
 
     expect(await guessOf(contestId, theirs.id, myHeaders)).toBe(-11);
+  });
+});
+
+describe('another team\'s entry that has not entered is a 404 by its id, as its entry list leaves it out (#1739)', () => {
+  const entryUrl = (contestId: string, entryId: string) => `/contests/${contestId}/entries/${entryId}`;
+  const expectHidden = async (url: string, headers: Headers) => {
+    const response = await get(url, headers);
+    expect({ status: response.statusCode, body: response.json<unknown>() }).toMatchObject({ status: 404, body: { error: { code: 'CONTEST_ENTRY_NOT_FOUND' } } });
+  };
+  const statusOf = async (url: string, headers: Headers) => (await get(url, headers)).statusCode;
+
+  it('getContestEntry hides a submitted entry again once it goes back to draft, from the other team and the commissioner, and never from its own', async () => {
+    const { contestId, mine, theirs, myHeaders, commissionerHeaders } = await twoTeamContest({ theirStatus: ContestEntryStatus.SUBMITTED });
+    expect(await statusOf(entryUrl(contestId, theirs.id), myHeaders)).toBe(200);
+
+    await getPrisma().contestEntrySlot.updateMany({ where: { contestEntryId: theirs.id }, data: { status: ContestEntryStatus.DRAFT, submittedAt: null } });
+
+    await expectHidden(entryUrl(contestId, theirs.id), myHeaders);
+    await expectHidden(entryUrl(contestId, theirs.id), commissionerHeaders);
+    expect(await statusOf(entryUrl(contestId, mine.id), myHeaders)).toBe(200);
+  });
+
+  it('getContestEntry answers a random draw\'s entry, which nobody submits', async () => {
+    const { contestId, theirs, myHeaders } = await twoTeamContest({ contestType: ContestType.RANDOM_DRAW });
+
+    expect(await statusOf(entryUrl(contestId, theirs.id), myHeaders)).toBe(200);
+  });
+
+  it('getContestEntry answers a draft lineup once an event\'s picks are revealed, as the selection room then lists it', async () => {
+    const { contestId, theirs, myHeaders } = await twoTeamContest({ started: true });
+
+    expect(await statusOf(entryUrl(contestId, theirs.id), myHeaders)).toBe(200);
+  });
+
+  it('getContestEntry answers another team\'s draft lineup with its pick in the event that has started and not the one in an event still to come', async () => {
+    const { contestId, theirs, field, laterField, myHeaders } = await twoTeamContest({ started: true, withLaterEvent: true });
+    const [started, toCome] = [expectDefined(field[0]), expectDefined(laterField[0])];
+    await getPrisma().contestEntryPick.createMany({ data: [started, toCome].map((row) => ({ entryId: theirs.id, sportEventParticipantId: row.id, isAutoPicked: false })) });
+
+    const { entry } = okBody(await get(entryUrl(contestId, theirs.id), myHeaders), ContestEntryDetailResponseSchema);
+
+    expect(entry.participants.map(({ participantId }) => participantId)).toEqual([started.participantId]);
+  });
+
+  it('getContestEntry answers a squares entry to someone else only once it holds a box', async () => {
+    const { contestId, userId, entryIds: [entryId] } = await seedSquaresContest();
+    const admin = await createTestUser({ displayName: 'Squares Reader', isRootAdmin: true });
+    await expectHidden(entryUrl(contestId, entryId), admin.headers);
+
+    await getPrisma().contestEntrySquare.create({ data: { contestId, contestEntryId: entryId, rowIndex: 0, columnIndex: 0, claimedByUserId: userId } });
+
+    expect(await statusOf(entryUrl(contestId, entryId), admin.headers)).toBe(200);
+  });
+
+  it('getContestEntry and getGamePicks hide a pick\'em entry with no week submitted, and answer every week of it once one is', async () => {
+    const { week1, week2, rivalOf } = await seedSeasonOfTwoWeeks({ teams: 2 });
+    const theirs = expectDefined(rivalOf(week1.input) ?? undefined);
+    const headersOf = async (id: string) => authHeaders(id, (await getPrisma().user.findUniqueOrThrow({ where: { id } })).email);
+    const [myHeaders, theirHeaders] = [await headersOf(week1.input.actorUserId), await headersOf(theirs.actorUserId)];
+    const urls = [
+      entryUrl(theirs.contestId, theirs.entryId),
+      ...[week1, week2].map((week) => `/selections/${theirs.contestId}/entries/${theirs.entryId}/slots/${week.input.contestSeasonSlotId}/game-picks`),
+    ];
+    for (const url of urls) {
+      await expectHidden(url, myHeaders);
+      expect(await statusOf(url, theirHeaders)).toBe(200);
+    }
+
+    await getPrisma().contestEntrySlot.updateMany({
+      where: { contestEntryId: theirs.entryId, contestSeasonSlotId: theirs.contestSeasonSlotId },
+      data: { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() },
+    });
+
+    expect(await Promise.all(urls.map((url) => statusOf(url, myHeaders)))).toEqual([200, 200, 200]);
   });
 });
 

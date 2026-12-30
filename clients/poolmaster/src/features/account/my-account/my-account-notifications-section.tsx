@@ -1,40 +1,27 @@
-import { useQueryClient } from '@tanstack/react-query';
-import type { OptionalEmailCategory } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { updateUserEmailPreference } from '@/lib/api';
+import { getUserEmailPreferencesOptions, updateUserEmailPreferenceMutation } from '@/lib/api';
+import { apiSaveOnPress } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { HelpTip, Notice, QueryState, SectionBody, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
-import { EMAIL_CATEGORY_COPY, ownEmailPreferencesQueryKey, useOwnEmailPreferences } from '../email-preferences';
+import { HelpTip, QueryState, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
+import { EMAIL_CATEGORY_COPY, useOwnEmailPreferences } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
 
-type EmailPreferenceChange = { category: OptionalEmailCategory; enabled: boolean };
+/** Turns one category on or off. Its answer is the whole set of switches, which replaces the read. */
+const updateEmailPreferenceWrite = apiSaveOnPress(updateUserEmailPreferenceMutation, {
+  log: { feature: 'my-account-notifications', action: 'emailPreferences.update' },
+  caches: (answer, request, fill) => [fill(getUserEmailPreferencesOptions({ path: request.path }), answer)],
+  invalidates: () => [],
+  refused: { fallback: displayString('page.account.notificationsWeCouldNot') },
+  // A flip changes nothing but its own switch, which says "Saved" beside itself.
+  toastWhen: () => null,
+});
 
 /**
- * My account › Email notifications: one switch per category, the same for every league. A flip
- * shows at once and saves straight away; the answer is the whole set of switches, written into
- * the cache. A refused save puts the switch back and says why.
+ * My account › Email notifications: one switch per category, the same for every league. Each
+ * `Switch` saves its own flip.
  */
 export function MyAccountNotificationsSection() {
-  const logger = getLogger().child({ feature: 'my-account-notifications' });
-  const queryClient = useQueryClient();
   const preferencesQuery = useOwnEmailPreferences();
-  const mutation = useInvalidatingMutation({
-    mutationFn: async (change: EmailPreferenceChange) => {
-      const response = await updateUserEmailPreference({ path: { userId: SELF_USER_ID }, body: change });
-      return response.data;
-    },
-    onSuccess: (preferences) => {
-      queryClient.setQueryData(ownEmailPreferencesQueryKey(), preferences);
-    },
-    onError: (error) => {
-      logger.warn({ action: 'emailPreferences.update.failed', err: error }, 'Email preference update failed');
-    },
-    // The answer is the whole set of switches, written into the cache above.
-    invalidates: [],
-  });
-  const pending = mutation.isPending ? mutation.variables : undefined;
 
   return (
     <SectionCard
@@ -42,13 +29,6 @@ export function MyAccountNotificationsSection() {
       testId="my-account-notifications"
       title={displayString('page.account.emailUnsubscribeEmailNotifications')}
     >
-      {mutation.isError ? (
-        <SectionBody>
-          <Notice data-testid="my-account-notifications-save-error" tone="danger">
-            {extractErrorMessage(mutation.error, { fallback: displayString('page.account.notificationsWeCouldNot') })}
-          </Notice>
-        </SectionBody>
-      ) : null}
       <QueryState
         error={extractErrorMessage(preferencesQuery.error, { fallback: displayString('page.account.notificationsWeCouldNot2') })}
         loading={displayString('page.account.notificationsLoadingYourEmail')}
@@ -59,16 +39,17 @@ export function MyAccountNotificationsSection() {
         {(data) => <SectionRows>{data.preferences.map(({ category, enabled }) => {
           const { description } = EMAIL_CATEGORY_COPY[category];
           const label = enumLabel('OptionalEmailCategory', category);
-          const checked = pending?.category === category ? pending.enabled : enabled;
           return (
             <SectionRow
               layout="setting"
               aside={(
                 <Switch
-                  checked={checked}
-                  disabled={mutation.isPending}
+                  action={{
+                    write: updateEmailPreferenceWrite,
+                    request: (next) => ({ path: { userId: SELF_USER_ID }, body: { category, enabled: next } }),
+                  }}
+                  checked={enabled}
                   label={label}
-                  onCheckedChange={(next) => mutation.mutate({ category, enabled: next })}
                   testId={`my-account-notifications-${category}`}
                 />
               )}
