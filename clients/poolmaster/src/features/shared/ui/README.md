@@ -4,7 +4,8 @@ This file is the one catalog of the web app's shared pieces: what each one is fo
 it, when to reach for something else, and the props that matter. `rules/ux-rules.md` says which
 pattern a situation calls for and links here; `rules/react-ui-rules.md` holds the rules that
 enforce them. Each entry links to its gallery story, which shows every variant in light and dark
-at phone and desktop widths: run `npm run gallery` in `clients/poolmaster`.
+at phone and desktop widths: run `npm run gallery` in `clients/poolmaster`, or open the copy
+published from `main` on the repository's GitHub Pages site (`.github/workflows/gallery.yml`).
 
 The shared layer has three levels:
 
