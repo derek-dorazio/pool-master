@@ -351,7 +351,7 @@ describe('what "can these picks change" costs a read: the same statements for a 
     expect(statements).toHaveLength(7);
   });
 
-  it('the contest page asks whether a slot still takes picks in two statements, its games\' locks and the contest\'s rules, and only while a slot has locked and is not finished', async () => {
+  it('the contest page asks whether a slot still takes picks in two statements, its games\' locks and the contest\'s rules, and whether the games it closed at are off in two (#3440), and only while a slot has locked and is not finished', async () => {
     const counts = [];
     for (const weeks of [seasonOf(2), seasonOf(18), [{ startsIn: AHEAD }, { startsIn: 2 * AHEAD }]]) {
       const { contestUrl, headers } = await seedGamePicks({ contestType: PICK_EM, weeks });
@@ -360,6 +360,6 @@ describe('what "can these picks change" costs a read: the same statements for a 
       expect(okBody(result, ContestResponseSchema).contest.isPickingOver).toBe(false);
       counts.push(statements.length);
     }
-    expect(counts).toEqual([11, 11, 9]);
+    expect(counts).toEqual([13, 13, 9]);
   });
 });
