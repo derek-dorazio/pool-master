@@ -22,9 +22,9 @@ export function leagueContestReads(leagueId: string) {
 }
 
 /**
- * The contest list reads of every league, for a write whose request names its contest alone (the
- * delete). It is wide because neither that request nor its answer names the league; only the
- * league on screen reads again.
+ * The contest list reads of every league, for a write whose request names its contest alone:
+ * deleting a contest and running its draw. It is wide because neither request nor its answer names
+ * the league; only the league on screen reads again.
  */
 export function leagueContestReadsOfEveryLeague() {
   return [readsOf(listCurrentContestsQueryKey), readsOf(listContestFinishedYearsQueryKey), readsOf(listYearFinishedContestsQueryKey)];

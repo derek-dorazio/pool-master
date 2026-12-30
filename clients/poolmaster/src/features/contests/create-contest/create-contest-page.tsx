@@ -212,6 +212,7 @@ export function CreateContestPage() {
         || (values.contestType === ContestType.BUDGET_PICK && draft.isBudgetUnavailable)}
       onSubmit={(submitEvent) => {
         create.reset();
+        setFormRefusal(null);
         void form.handleSubmit(createNow)(submitEvent);
       }}
       pendingLabel={displayString('page.contests.createCreating')}
