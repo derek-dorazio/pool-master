@@ -41,7 +41,7 @@ jobs:
     env:
       AWS_REGION: us-east-2
       EMAIL_PROVIDER: ses
-      SES_FROM_EMAIL: noreply@qa.ultimateofficepoolmanager.com
+      SES_FROM_EMAIL: noreply@qa.primetimecommissioner.com
       SES_CONFIGURATION_SET: poolmaster-qa
       # Inputs go through the environment, never into the script text.
       PREVIEW_CATEGORY: ${{ inputs.category }}

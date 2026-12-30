@@ -28,6 +28,7 @@ import { isActiveLeague,
   type EmailSlotSet,
   itemAt,
   onlyOne,
+  startingSlotOf,
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
@@ -466,12 +467,12 @@ export class CommissionerNoticesDue {
       : await this.deps.contests.findLeagueDraftsLockingBy(run.leagueId, query);
     if (drafts.length === 0) return [];
     const sportEvents = new Map((await this.deps.sportEvents.findRowsByIds(
-      [...new Set(drafts.flatMap((contest) => contest.sportEventIds.slice(0, 1)))],
+      [...new Set(drafts.flatMap((contest) => startingSlotOf(contest)?.sportEventId ?? []))],
     )).map((sportEvent) => [sportEvent.id, sportEvent]));
-    // The draft closes on its first covered slot (#2694), whose event is its first; the close
-    // below is the contest's own, so the event's start and status are not asked here.
+    // The draft closes on its starting slot (#2694), on that slot's event; the close below is the
+    // contest's own, so the event's start and status are not asked here.
     const starting = drafts.flatMap((contest) => {
-      const first = sportEvents.get(contest.sportEventIds[0] ?? '');
+      const first = sportEvents.get(startingSlotOf(contest)?.sportEventId ?? '');
       return first ? [{ contest, first }] : [];
     });
     if (starting.length === 0) return [];

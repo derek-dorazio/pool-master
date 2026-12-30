@@ -507,13 +507,13 @@ describe('pool-master-98i system email templates', () => {
       expect(message.text).toContain('T2. Azalea, -9, down 1');
       expect(message.html).toContain('▲2');
       expect(message.html).toContain('▼1');
-      expect(message.text).toContain('Full leaderboard: https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1');
+      expect(message.text).toContain('Full leaderboard: https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1');
     });
 
     it('links each of the reader\'s entries it names, in the standings and in their own news, to that entry opened on the contest page', () => {
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', standings, UTC);
-      const green = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-green';
-      const long = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-long';
+      const green = 'https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1/entries/entry-green';
+      const long = 'https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1/entries/entry-long';
 
       expect(message.html).toContain(`<a href="${green}"`);
       expect(message.html.split(`<a href="${long}"`)).toHaveLength(3);
@@ -615,7 +615,7 @@ describe('pool-master-98i system email templates', () => {
         yours: [],
         entryCount: 9,
         cut: [],
-        picksUrl: 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1',
+        picksUrl: 'https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1',
       }, { timeZone: 'America/New_York' });
 
       expect(message.subject).toBe('After Week 3: NFL Pick\'em');
@@ -623,7 +623,7 @@ describe('pool-master-98i system email templates', () => {
       expect(message.text).toContain('Week 3, top 2 of 9:\nT1. Upset City, 13\nT1. Chalk, 13');
       expect(message.text).toContain('Season top 1 of 9, by points:\n1. Chalk, 38, up 1');
       expect(message.text).toContain('Next week: Week 4, first kickoff Thu, Sep 24, 2026');
-      expect(message.text).toContain('Make picks for next week: https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1');
+      expect(message.text).toContain('Make picks for next week: https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1');
       expect(message.html).toContain('Make picks for next week');
     });
 
@@ -864,7 +864,7 @@ describe('the year in review', () => {
     expect(message.text).toContain('1sts: 4\n2nds: 2\n3rds: 1\nTop 10s: 11\nContests played: 18');
     expect(message.text).toContain('2026 NFL Cup: 1st of 12, 240 points · Champion');
     expect(message.text).toContain('2026 PGA Tour Cup: T5 of 12, 180 points');
-    expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/championships/2026/teams/team-casey"');
+    expect(message.html).toContain('href="https://qa.primetimecommissioner.com/league/OFFICE24/championships/2026/teams/team-casey"');
   });
 
   it('says no championship contest counted for a squad that placed only in a cup, leaves out the Cups section for one in none, and gives a name not ending in s the usual possessive', () => {
@@ -913,8 +913,8 @@ describe('new member joined', () => {
     expect(message.subject).toBe('Morgan Member joined Office League');
     expect(message.text).toContain("Morgan Member joined Office League as Morgan's Squad.");
     expect(message.text).toContain('The league has 9 members now.');
-    expect(message.text).toContain('Members and owners: https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/teams');
-    expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/teams"');
+    expect(message.text).toContain('Members and owners: https://qa.primetimecommissioner.com/league/OFFICE24/admin/teams');
+    expect(message.html).toContain('href="https://qa.primetimecommissioner.com/league/OFFICE24/admin/teams"');
   });
 
   it('lists a busy day\'s later joins the next day, each with their squad when they have one, and escapes their names', () => {
@@ -953,8 +953,8 @@ describe('contest expanded', () => {
 
     expect(message.subject).toBe('Masters Pool now takes 50 entries');
     expect(message.text).toContain("Masters Pool was expanded to 50 entries by Sam Commissioner. It's in Office League's payment history.");
-    expect(message.text).toContain('Manage contest: https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/contests/contest-1');
-    expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/contests/contest-1"');
+    expect(message.text).toContain('Manage contest: https://qa.primetimecommissioner.com/league/OFFICE24/admin/contests/contest-1');
+    expect(message.html).toContain('href="https://qa.primetimecommissioner.com/league/OFFICE24/admin/contests/contest-1"');
   });
 
   it('names Primetime Commissioner for a grant, and escapes the contest\'s name', () => {
@@ -999,8 +999,8 @@ describe('Premium preview period ending', () => {
     expect(message.text).toContain('Office League was gifted Premium for its preview period. The preview period ends in 7 days, on Sat, Apr 24, 2027.');
     expect(message.text).toContain('After that, Office League moves to the Free plan: up to 20 entries per contest and 5 sports leagues a year.');
     expect(message.text).toContain('Nothing is deleted: contests keep the entries they have, and Premium features are locked, not removed.');
-    expect(message.text).toContain('See your plan: https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/plan');
-    expect(message.html).toContain('href="https://qa.ultimateofficepoolmanager.com/league/OFFICE24/admin/plan"');
+    expect(message.text).toContain('See your plan: https://qa.primetimecommissioner.com/league/OFFICE24/admin/plan');
+    expect(message.html).toContain('href="https://qa.primetimecommissioner.com/league/OFFICE24/admin/plan"');
     expect(`${message.subject} ${message.text}`.toLowerCase()).not.toContain('expire');
   });
 
@@ -1255,7 +1255,7 @@ describe('the member contest emails\' header, contest card and places', () => {
   it('links the entry named in the reader\'s place callout to that entry opened on the contest page, in HTML and text', () => {
     const message = renderSystemEmailTemplate('CONTEST_STANDINGS', standings, UTC);
     const final = renderSystemEmailTemplate('CONTEST_RESULTS', results, UTC);
-    const greenUrl = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-green';
+    const greenUrl = 'https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1/entries/entry-green';
 
     expect(message.text).toContain(`Your place: T2, Green Jackets, -9. Same place as the last update. <${greenUrl}>`);
     const callout = message.html.slice(message.html.indexOf(`<a href="${greenUrl}"`));
@@ -1307,7 +1307,7 @@ describe('the member contest emails\' header, contest card and places', () => {
 
   it('links the reader\'s entries in the final results, the congratulations and their place callout included, to each entry opened on the contest page', () => {
     const message = renderSystemEmailTemplate('CONTEST_RESULTS', results, UTC);
-    const green = 'https://qa.ultimateofficepoolmanager.com/league/OFFICE24/contests/contest-1/entries/entry-green';
+    const green = 'https://qa.primetimecommissioner.com/league/OFFICE24/contests/contest-1/entries/entry-green';
 
     expect(message.html.split(`<a href="${green}"`)).toHaveLength(4);
     expect(message.html).toContain('/entries/entry-long');
@@ -1389,7 +1389,7 @@ describe('the email preview examples', () => {
       const hrefs = [...message.html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
       const textUrls = message.text.match(/https?:\/\/\S+/g) ?? [];
       return [...hrefs, ...textUrls]
-        .filter((url) => !url.startsWith('https://qa.ultimateofficepoolmanager.com/') && !url.startsWith('mailto:'))
+        .filter((url) => !url.startsWith('https://qa.primetimecommissioner.com/') && !url.startsWith('mailto:'))
         .map((url) => `${templateKey}: ${url}`);
     });
 

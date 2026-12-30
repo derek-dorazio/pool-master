@@ -71,10 +71,10 @@ describe('the residue sweep\'s age cutoff and target', () => {
   });
 
   it('runs against QA or a local stack and refuses every other site', () => {
-    expect(() => assertSweepableBaseUrl('https://qa.ultimateofficepoolmanager.com')).not.toThrow();
+    expect(() => assertSweepableBaseUrl('https://qa.primetimecommissioner.com')).not.toThrow();
     expect(() => assertSweepableBaseUrl('http://localhost:4175')).not.toThrow();
     expect(() => assertSweepableBaseUrl('http://127.0.0.1:4175')).not.toThrow();
     expect(() => assertSweepableBaseUrl('https://primetimecommissioner.com')).toThrow(/only against QA/);
-    expect(() => assertSweepableBaseUrl('https://stage.ultimateofficepoolmanager.com')).toThrow(/only against QA/);
+    expect(() => assertSweepableBaseUrl('https://stage.primetimecommissioner.com')).toThrow(/only against QA/);
   });
 });

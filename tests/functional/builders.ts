@@ -387,7 +387,7 @@ export async function attachContestEvent(contestId: string, sportEventId: string
     where: { id: contestId },
     select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
   });
-  const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot) => ({ contestSeasonSlotId: slot.id })) });
+  const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
   const entries = await prisma.contestEntry.findMany({ where: { contestId }, select: { id: true } });
   await prisma.contestEntrySlot.createMany({
     data: entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId, contestSeasonSlotId }))),

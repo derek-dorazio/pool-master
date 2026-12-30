@@ -42,6 +42,7 @@ import {
   declaredStatusMove,
   SPORT_EVENT_STATUS_MOVES,
   hasSportEventStarted,
+  startingSlotOf,
 } from '@poolmaster/shared/domain';
 import { type ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import { readCutoffLocks } from '../contests/cutoff-locks';
@@ -546,8 +547,8 @@ export class EventLifecycleService {
     now: Date,
   ): Promise<void> {
     const started = drafts.flatMap((contest) => {
-      // Only a contest whose first event is this one: covered slots are in play order (#2287), so its first is where it starts.
-      const first = contest.coveredSlots.at(0);
+      // Only a contest that starts on this event.
+      const first = startingSlotOf(contest);
       if (!isRosterContestType(contest.contestType) || first?.sportEventId !== sportEvent.id) return [];
       return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [first] : [];
     });

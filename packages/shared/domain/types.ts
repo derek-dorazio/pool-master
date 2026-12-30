@@ -391,14 +391,15 @@ export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportU
  * (`ContestRow`), read for each request.
  * Don't use for: showing a contest or one of its slots (`ContestWithSport`), or any other rule.
  */
-export type ContestStatusSource = Pick<Contest, 'contestType' | 'sportEventIds' | 'drawnAt' | 'squaresGame'> & {
-  coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt'>[];
+export type ContestStatusSource = Pick<Contest, 'contestType' | 'drawnAt' | 'squaresGame'> & {
+  coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'playOrder'>[];
 };
 
 /**
  * What decides whether a contest takes entries now, and nothing more (#3978): its status, its
  * league's, its draw, its events, and what its window closes on, its covered slots' locks or a
  * squares grid's Game. Every deeper read holds it, so `ContestService.filterEntriesOpen` takes any.
+ * Its slots come in no order and say none, so nothing here answers where the contest starts.
  * Don't use for: its picks or its pages (`ContestWithDraw`).
  */
 export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' | 'leagueStatus' | 'drawnAt' | 'squaresGame' | 'sportEventIds'>
@@ -413,7 +414,7 @@ export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' |
  */
 export type ListedContest = Omit<ContestEntryWindow, 'coveredSlots'>
   & Pick<Contest, 'name' | 'leagueId' | 'championshipYear' | 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>
-  & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'slotKind' | 'weekNumber'>[] };
+  & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'slotKind' | 'weekNumber' | 'playOrder'>[] };
 
 /** An open contest as the plan usage names it (#3978): its entry window and its name. */
 export type OpenContestWindow = ContestEntryWindow & Pick<Contest, 'name'>;
@@ -456,7 +457,11 @@ export interface ContestCoveredSlot {
   /** The competition the slot is in, such as REGULAR or CFP, and its name when it has one. */
   competitionCode: string;
   competitionName: string | null;
-  /** Its place in the contest's play order, 0 first: the order the adapter reads the slots in (`inPlayOrder`). */
+  /**
+   * Its place in the contest's play order, 0 first, given by the contests adapter as it puts the
+   * slots in that order (`coveredSlotsInPlayOrder`). What says which slot the contest starts on
+   * (`startingSlotOf`), never a slot's index in a list.
+   */
   playOrder: number;
 }
 

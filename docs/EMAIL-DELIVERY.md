@@ -255,7 +255,7 @@ credentials: the "Send system email" switch and "Only send to" don't apply, and 
 into QA's outbox. While the account is in the SES sandbox, the address must be verified in SES.
 The credentials' IAM user (`poolmaster-github-deploy`, created by hand, not in Terraform) needs
 `ses:SendEmail` on `identity/*` with the condition `ses:FromAddress` like
-`*@qa.ultimateofficepoolmanager.com`, plus on the `poolmaster-qa` configuration set. `identity/*`
+`*@qa.primetimecommissioner.com`, plus on the `poolmaster-qa` configuration set. `identity/*`
 matters while in the sandbox: SES also checks the send against the recipient's identity, so a
 grant on the sending domain alone fails with AccessDenied on `identity/<recipient>`. It is the
 same grant the ECS task role gets in `infrastructure/terraform/main.tf`.
@@ -265,7 +265,7 @@ same grant the ECS task role gets in `infrastructure/terraform/main.tf`.
 There is no Reply-To (#844, Q6.2): a reply to the sender bounces.
 
 - **League emails** (every email about one league, which is every email today) come from that
-  league's address in its name: `Office League <office24@qa.ultimateofficepoolmanager.com>`, the
+  league's address in its name: `Office League <office24@qa.primetimecommissioner.com>`, the
   league code lowercased at the sending domain (the domain of `SES_FROM_EMAIL` or
   `SMTP_FROM`). It is presentation only; nothing receives mail there, and SES needs nothing per
   league. A league can't take a code that is a role address (`NOREPLY`, `POSTMASTER`, `ABUSE`,

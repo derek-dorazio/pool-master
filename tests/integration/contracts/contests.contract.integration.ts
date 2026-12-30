@@ -202,7 +202,7 @@ describeRepositoryContract<ContestsWorld>(
           name: whole.name,
           status: whole.status,
           sportEventIds: whole.sportEventIds,
-          coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, slotKind, weekNumber }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, slotKind, weekNumber })),
+          coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, slotKind, weekNumber, playOrder }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, slotKind, weekNumber, playOrder })),
         })));
         expect(listed.map(({ coveredSlots }) => coveredSlots.length)).toEqual([1, 2]);
         expect(Object.keys(expectDefined(listed[0])).sort()).toEqual([
@@ -359,9 +359,9 @@ describeRepositoryContract<ContestsWorld>(
         const source = await w.contests.findStatusSourceById(contestId);
         const contest = await w.contests.findWithDrawById(contestId);
 
-        expect(source && Object.keys(source).sort()).toEqual(['contestType', 'drawnAt', 'squaresGame', 'sportEventIds', 'coveredSlots'].sort());
-        expect(source).toMatchObject({ contestType: contest?.contestType, sportEventIds: contest?.sportEventIds });
-        expect(source?.coveredSlots).toEqual(contest?.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })));
+        expect(source && Object.keys(source).sort()).toEqual(['contestType', 'drawnAt', 'squaresGame', 'coveredSlots'].sort());
+        expect(source).toMatchObject({ contestType: contest?.contestType });
+        expect(source?.coveredSlots).toEqual(contest?.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder })));
         expect(await w.contests.findStatusSourceById(randomUUID())).toBeNull();
       });
     });

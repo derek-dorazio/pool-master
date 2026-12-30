@@ -100,6 +100,7 @@ export interface ChampionshipSeasonReader {
    * championship year, so a skipped Season is no gap, and no entry for a league's first. What a
    * recurring contest's run of wins goes on from.
    * Returns: one Season id a Season.
+   * Don't use for: which sports league a Season is one of (`findSportLeagueIds`).
    */
   findPreviousIds(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**

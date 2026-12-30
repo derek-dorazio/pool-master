@@ -14,7 +14,7 @@ import {
  * Links and pictures point at QA, where every merge to main deploys, so a preview sent to a real
  * inbox shows its pictures and every link opens; localhost means nothing to a mail client.
  */
-const QA_HOST = 'https://qa.ultimateofficepoolmanager.com';
+const QA_HOST = 'https://qa.primetimecommissioner.com';
 const GOLF_IMAGE_URL = `${QA_HOST}/email/sports/golf.jpg`;
 const MASTERS_PAGE_URL = `${QA_HOST}/play/golf/the-masters`;
 const MASTERS_HEADER = {

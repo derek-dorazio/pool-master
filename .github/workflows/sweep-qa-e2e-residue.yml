@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      POOLMASTER_E2E_BASE_URL: https://qa.ultimateofficepoolmanager.com
+      POOLMASTER_E2E_BASE_URL: https://qa.primetimecommissioner.com
       POOLMASTER_E2E_ADMIN_IDENTIFIER: ${{ secrets.POOLMASTER_E2E_ADMIN_IDENTIFIER }}
       POOLMASTER_E2E_ADMIN_PASSWORD: ${{ secrets.POOLMASTER_E2E_ADMIN_PASSWORD }}
       # A scheduled run has no inputs; the script's own default (2 hours) applies.

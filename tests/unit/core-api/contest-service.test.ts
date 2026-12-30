@@ -1130,6 +1130,7 @@ describe('ContestService', () => {
         id: 'contest-1',
         leagueId: 'league-1',
         sportEventIds: ['sport-event-1'],
+        coveredSlots: [buildCoveredSlot({ sportEventId: 'sport-event-1' })],
         status: ContestStatus.OPEN,
       });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
@@ -2940,6 +2941,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     sportEventIds: [STARTED_EVENT.id],
     status: ContestStatus.OPEN,
     contestType: ContestType.SQUARES,
+    coveredSlots: [buildCoveredSlot({ sportEventId: STARTED_EVENT.id })],
     squaresGame: squaresGameOf('game-1'),
   });
 
@@ -2956,15 +2958,15 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     return { findRulesByContest, gameLocks, gameTimes, service };
   }
 
-  it('gives a squares contest its game\'s lock and its kickoff, and a field contest covering no slot its event\'s start for both, computed rather than stored (#2015, #3079)', async () => {
+  it('gives a squares contest its game\'s lock and its kickoff, and a field contest covering no slot neither, computed rather than stored (#2015, #3079)', async () => {
     const { gameLocks, gameTimes, service } = squaresService(new Date(KICKOFF.getTime() - 60_000));
-    const field = buildContest({ ...squares, id: 'contest-field', contestType: ContestType.TIERED, squaresGame: undefined });
+    const field = buildContest({ ...squares, id: 'contest-field', contestType: ContestType.TIERED, sportEventIds: [], coveredSlots: [], squaresGame: undefined });
 
     const times = await service.findContestTimes([squares, field], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 
     expect(times.get(squares.id)?.startsAt).toEqual(KICKOFF);
     expect(times.get(squares.id)?.locksAt).not.toBeNull();
-    expect(times.get(field.id)).toEqual({ locksAt: STARTED_EVENT.startDate, startsAt: STARTED_EVENT.startDate });
+    expect(times.get(field.id)).toEqual({ locksAt: null, startsAt: null });
     expect(gameTimes.mock.calls).toEqual([[['game-1-g1']]]);
     expect(gameLocks).not.toHaveBeenCalled();
   });
