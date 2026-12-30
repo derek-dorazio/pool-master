@@ -23,6 +23,13 @@ describe("PlainList", () => {
     expect(screen.getByRole("list")).toHaveClass(className);
   });
 
+  it("writes out the list role on an unmarked list only, since Safari's VoiceOver drops it there", () => {
+    render(<><PlainList items={RULES} marker="none" testId="none" /><PlainList items={RULES} testId="bullet" /></>);
+
+    expect(screen.getByTestId("none")).toHaveAttribute("role", "list");
+    expect(screen.getByTestId("bullet")).not.toHaveAttribute("role");
+  });
+
   it("sets its lines 8px apart, and 4px apart when dense", () => {
     render(<><PlainList items={RULES} testId="normal" /><PlainList dense items={RULES} testId="dense" /></>);
 

@@ -35,7 +35,8 @@ export function PlainList({ dense = false, items, marker = "bullet", testId }: P
   }
   const Tag = marker === "number" ? "ol" : "ul";
   return (
-    <Tag className={plainListVariants({ dense, marker })} data-testid={testId}>
+    // Safari's VoiceOver stops calling an unmarked list a list unless its role is written out.
+    <Tag className={plainListVariants({ dense, marker })} data-testid={testId} role={marker === "none" ? "list" : undefined}>
       {items.map((item, index) => <li key={index}>{item}</li>)}
     </Tag>
   );
