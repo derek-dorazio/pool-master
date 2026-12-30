@@ -21,6 +21,7 @@ import type {
   SettledSlot,
   SettledSlotPick,
   SurvivorSettledSeason,
+  SurvivorSettledStanding,
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import type { ClientFor } from '../composition/model-owners';
@@ -54,6 +55,16 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       where: { standing: { contestEntryId } },
       select: { weeksSurvived: true, outContestSeasonSlotId: true },
     });
+  }
+
+  async findSettledSurvivorStandings(contestId: string): Promise<SurvivorSettledStanding[]> {
+    const rows = await this.prisma.contestEntrySurvivorStanding.findMany({
+      relationLoadStrategy: 'join',
+      where: { contestId },
+      select: { weeksSurvived: true, outContestSeasonSlotId: true, standing: { select: { contestEntryId: true, position: true, displayPosition: true } } },
+      orderBy: { standing: { contestEntryId: 'asc' } },
+    });
+    return rows.map(({ standing, ...season }) => ({ ...standing, ...season }));
   }
 
   countFinishedPlacesOfSquad(squadId: string): Promise<number> {

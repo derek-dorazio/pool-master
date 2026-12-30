@@ -4,6 +4,7 @@
  * two things: nothing counted there, which shows unscored, or a saved row that is missing, which is
  * refused here.
  */
+import type { SurvivorSettledStanding } from '@poolmaster/shared/db';
 import type { Contest } from '@poolmaster/shared/domain';
 import { isSlotCounted } from '@poolmaster/shared/domain';
 
@@ -26,13 +27,19 @@ export function requireSavedStandings(contestId: string, rankedEntryIds: Iterabl
   if (missing !== undefined) throw new Error(`Completed contest ${contestId} saved no standing for entry ${missing}.`);
 }
 
-/** Each entry's place in a completed contest, as its settle saved it; refuses an entry with none. Called by the survivor board, whose settle places every entry in the season. */
-export function savedPlaces(contestId: string, standings: readonly { contestEntryId: string; position: number | null; displayPosition: string | null }[]): (entryId: string) => { position: number; displayPosition: string } {
-  const placeOf = new Map(standings.map((standing) => [standing.contestEntryId, standing]));
+/**
+ * Each entry's season in a completed survivor contest, as its settle saved it: its place, the weeks
+ * it survived and the week that put it out. Refuses an entry with no saved season or no place.
+ * Called by the survivor board, whose settle places every entry in the season.
+ */
+export function savedSurvivorSeasons(contestId: string, standings: readonly SurvivorSettledStanding[]): (entryId: string) => { position: number; displayPosition: string; weeksSurvived: number; eliminatedInSlotId: string | null; alive: boolean } {
+  const seasonOf = new Map(standings.map((standing) => [standing.contestEntryId, standing]));
   return (entryId) => {
-    const { position = null, displayPosition = null } = placeOf.get(entryId) ?? {};
+    const season = seasonOf.get(entryId);
+    if (season === undefined) throw new Error(`Completed contest ${contestId} saved no survivor season for entry ${entryId}.`);
+    const { position, displayPosition, weeksSurvived, outContestSeasonSlotId } = season;
     if (position === null || displayPosition === null) throw new Error(`Completed contest ${contestId} saved no place for entry ${entryId}.`);
-    return { position, displayPosition };
+    return { position, displayPosition, weeksSurvived, eliminatedInSlotId: outContestSeasonSlotId, alive: outContestSeasonSlotId === null };
   };
 }
 

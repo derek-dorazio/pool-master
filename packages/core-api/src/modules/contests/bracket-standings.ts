@@ -46,8 +46,8 @@ import { countedForContest, requireSavedStandings } from './settled-contest-chec
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;
   eventGames: Pick<EventGamesReads, 'eventShapes'>;
-  /** The final's slot with its results, for the tiebreaker, once the final is played. */
-  gameResults: Pick<LeaderboardResultsReads, 'slotResults'>;
+  /** The final with its results, for the tiebreaker, once it is played. */
+  gameResults: Pick<LeaderboardResultsReads, 'matchResults'>;
   /** The event's seats and play-in links: the sides a play-in feeds, each picked as its seat (10h.2f.2). */
   seats: Pick<EventBracketSeatsReads, 'findForEvent'>;
 }
@@ -120,12 +120,11 @@ export class BracketScoringUnavailableError extends Error {
   }
 }
 
-/** The combined score of the bracket's tiebreaker game: read from its slot's results once the game is played, and null, with nothing read, before then. */
+/** The combined score of the bracket's tiebreaker match: read from its own results once it is played, and null, with nothing read, before then. */
 async function finalTotalOf(deps: Pick<BracketStandingsReadDeps, 'gameResults'>, games: readonly SportEventRoundMatchStructure[]): Promise<number | null> {
   const tiebreakerGame = bracketTiebreakerGame(games);
   if (tiebreakerGame?.status !== MatchStatus.COMPLETED) return null;
-  const { id, sportEventId, slot } = tiebreakerGame;
-  return gameTotalPoints((await deps.gameResults.slotResults(sportEventId, slot.seasonSlotId)).find((match) => match.id === id));
+  return gameTotalPoints(await deps.gameResults.matchResults(tiebreakerGame.id));
 }
 
 /** What a settled bracket's board shows (#4052): all of it saved by its settle. */

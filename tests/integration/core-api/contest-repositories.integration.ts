@@ -2254,7 +2254,7 @@ describe('ContestEntryRepository', () => {
     await expect(repos().entriesWithSquads.findOnRosterBoards([])).resolves.toEqual([]);
   });
 
-  it("finds a squad's entries in one contest only, drafts included, by entry number, leaving out its entries in other contests and other squads' (#1167)", async () => {
+  it("finds the ids of a squad's entries in one contest only, drafts included, by entry number, leaving out its entries in other contests and other squads' (#1197)", async () => {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Squad Entries');
     const otherContest = await createContest(league.id, event.id, 'Other Contest');
@@ -2264,14 +2264,21 @@ describe('ContestEntryRepository', () => {
     await createEntry(otherContest.id, squads[0].id, 2, 'Elsewhere');
     await createEntry(contest.id, squads[1].id, 2, 'Other Squad');
 
-    const found = await repos().entries.findByContestAndSquad(contest.id, squads[0].id);
-
-    expect(found.map((entry) => [entry.id, entry.entryNumber])).toEqual([[first.id, 1], [third.id, 3]]);
-    expect(expectDefined(found.find((entry) => entry.id === first.id)).slots).toEqual([expect.objectContaining({ contestSeasonSlotId: await entrySlotOf(contest.id, event.id), status: 'DRAFT' })]);
-    await expect(repos().entries.findByContestAndSquad(otherContest.id, squads[1].id)).resolves.toEqual([]);
-    // The ids-alone read a contest page uses for the viewer's entries finds the same, in the same order (#1197).
     await expect(repos().entries.findIdsByContestAndSquad(contest.id, squads[0].id)).resolves.toEqual([first.id, third.id]);
     await expect(repos().entries.findIdsByContestAndSquad(otherContest.id, squads[1].id)).resolves.toEqual([]);
+  });
+
+  it('answers whether an entry is a squad\'s own in a contest from that entry\'s row alone, no slot row (#4195)', async () => {
+    const { league, squads, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Own Entry');
+    const own = await createEntry(contest.id, squads[0].id, 1, 'Own');
+    const theirs = await createEntry(contest.id, squads[1].id, 1, 'Theirs');
+
+    const { result, statements } = await recordStatements(() => repos().entries.isEntryOfSquad(own.id, contest.id, squads[0].id));
+
+    expect(result).toBe(true);
+    expect(statementCounts(statements)).toEqual([['SELECT contest_entries', 1]]);
+    await expect(repos().entries.isEntryOfSquad(theirs.id, contest.id, squads[0].id)).resolves.toBe(false);
   });
 
   it("finds a squad's entries, drafts included and with its name, in the contests asked for only (#1197)", async () => {

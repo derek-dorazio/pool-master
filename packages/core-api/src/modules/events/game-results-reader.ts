@@ -1,6 +1,6 @@
 /**
  * A Game's score as the rest of the app asks about it (#3964, #4052): the results of one slot of
- * one event, or of the Games a row or a route names. The scores are facts of the event, so this reader
+ * one event, of one match, or of the Games a row or a route names. The scores are facts of the event, so this reader
  * owns the questions about them, beside the event games reader, which answers everything about the
  * games that needs no score.
  *
@@ -14,18 +14,26 @@ import type { SlotResultsBatchRepository, SportEventRoundMatchRepository } from 
 import { atMostOne, type GameResult, type SportEventRoundMatchGame, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { BatchedRead } from '../../core/batched-read';
 
-/** What a contest's leaderboard asks of the scores: one slot's, while it is played. */
+/** What a contest's leaderboard asks of the scores: one slot's while it is played, and one match's. */
 export interface LeaderboardResultsReads {
   /**
    * One event's matches in one Season slot with their results, in round and match-number order.
-   * Called by the pick'em and survivor boards for a week being played, by settlement for the
-   * pick'em week it settles, and by a bracket, live and at settlement, for its final's combined
-   * score once the final is played.
+   * Called by the pick'em and survivor boards for a week being played, and by settlement for the
+   * pick'em week it settles.
    *
    * Don't use for: a settled week (its board reads what settlement saved); who won, or who is out
    * (`EventGamesReads.slotShapes`, `eventShapes`); kickoffs (`slotSchedules`); a whole event.
    */
   slotResults(sportEventId: string, seasonSlotId: string): Promise<SportEventRoundMatchResults[]>;
+  /**
+   * One match with every Game of it and their results (#4195); null when there is no such match.
+   * Called by a bracket, live and at settlement, for the combined score of its tiebreaker match
+   * once it is played.
+   *
+   * Don't use for: a named Game (`gameResult`); a slot's matches (`slotResults`); a match found by
+   * walking an event.
+   */
+  matchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null>;
 }
 
 export interface GameResultsReads extends LeaderboardResultsReads {
@@ -62,18 +70,18 @@ export interface GameResultsReads extends LeaderboardResultsReads {
    */
   roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean>;
   /**
-   * `slotResults` for one fan-out over many contests' leaderboards (#1315): the slots asked for
-   * together are read in one statement, each asker given its own. Build one for a fan-out and let
+   * `slotResults` and `matchResults` for one fan-out over many contests' leaderboards (#1315): the
+   * slots, or the matches, asked for together are read in one statement, each asker given its own. Build one for a fan-out and let
    * it go with it.
    *
-   * Don't use for: one contest's leaderboard, or settling one (use `slotResults`).
+   * Don't use for: one contest's leaderboard, or settling one (use `slotResults` or `matchResults`).
    */
   batchedForLeaderboards(): LeaderboardResultsReads;
 }
 
 export interface GameResultsReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent' | 'roundHoldsPeriodScore'>;
-  /** The one statement over several slots, for `batchedForLeaderboards` alone. */
+  matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findMatchResults' | 'findResultsByGameIds' | 'findGameInEvent' | 'roundHoldsPeriodScore'>;
+  /** The one statement over several slots, or several matches, for `batchedForLeaderboards` alone. */
   slotsBatch: SlotResultsBatchRepository;
 }
 
@@ -82,6 +90,10 @@ export class GameResultsReader implements GameResultsReads {
 
   async slotResults(sportEventId: string, seasonSlotId: string): Promise<SportEventRoundMatchResults[]> {
     return this.deps.matches.findResultsInSeasonSlot(sportEventId, seasonSlotId);
+  }
+
+  async matchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null> {
+    return this.deps.matches.findMatchResults(sportEventRoundMatchId);
   }
 
   async gameResult(gameId: string): Promise<GameResult | null> {
@@ -105,6 +117,13 @@ export class GameResultsReader implements GameResultsReads {
       const matches = await this.deps.slotsBatch.findResultsOfSlots(asks);
       return asks.map((ask) => matches.filter((match) => match.sportEventId === ask.sportEventId && match.slot.seasonSlotId === ask.seasonSlotId));
     });
-    return { slotResults: (sportEventId, seasonSlotId) => slots.load({ sportEventId, seasonSlotId }) };
+    const byMatch = new BatchedRead(async (matchIds: readonly string[]) => {
+      const matches = new Map((await this.deps.slotsBatch.findResultsOfMatches(matchIds)).map((match) => [match.id, match]));
+      return matchIds.map((matchId) => matches.get(matchId) ?? null);
+    });
+    return {
+      slotResults: (sportEventId, seasonSlotId) => slots.load({ sportEventId, seasonSlotId }),
+      matchResults: (sportEventRoundMatchId) => byMatch.load(sportEventRoundMatchId),
+    };
   }
 }

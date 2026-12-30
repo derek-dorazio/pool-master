@@ -38,6 +38,10 @@ function reader() {
         reads.push(`game:${sportEventId}:${gameId}`);
         return STORED.filter((match) => match.sportEventId === sportEventId).flatMap((match) => match.games).find((each) => each.id === gameId) ?? null;
       },
+      findMatchResults: async (matchId) => {
+        reads.push(`match:${matchId}`);
+        return STORED.find((match) => match.id === matchId) ?? null;
+      },
       roundHoldsPeriodScore: async (sportEventId, roundNumber) => {
         reads.push(`roundScored:${sportEventId}:${String(roundNumber)}`);
         return sportEventId === 'event-1' && roundNumber === 1;
@@ -47,6 +51,10 @@ function reader() {
       findResultsOfSlots: async (slots) => {
         reads.push(`slots:${slots.map((slot) => `${slot.sportEventId}/${slot.seasonSlotId}`).join(',')}`);
         return STORED;
+      },
+      findResultsOfMatches: async (matchIds) => {
+        reads.push(`matches:${matchIds.join(',')}`);
+        return STORED.filter((match) => matchIds.includes(match.id));
       },
     },
   });
@@ -92,6 +100,24 @@ describe('GameResultsReader', () => {
 
     expect(found.map(({ match }) => match.id)).toEqual(['bills-jets', 'chiefs-raiders']);
     expect(reads).toEqual([`games:${ids.join(',')}`]);
+  });
+
+  it('answers one match with its games\' scores, asking for that match alone, and null for a match that is gone (#4195)', async () => {
+    const { results, reads } = reader();
+
+    await expect(results.matchResults('chiefs-raiders')).resolves.toEqual(STORED[1]);
+    await expect(results.matchResults('no-such-match')).resolves.toBeNull();
+    expect(reads).toEqual(['match:chiefs-raiders', 'match:no-such-match']);
+  });
+
+  it('reads the matches of brackets built side by side in one read, giving each board only its own match', async () => {
+    const { results, reads } = reader();
+    const boards = results.batchedForLeaderboards();
+
+    const answers = await Promise.all([boards.matchResults('chiefs-raiders'), boards.matchResults('bills-jets'), boards.matchResults('no-such-match')]);
+
+    expect(answers.map((match) => match?.id ?? null)).toEqual(['chiefs-raiders', 'bills-jets', null]);
+    expect(reads).toEqual(['matches:chiefs-raiders,bills-jets,no-such-match']);
   });
 
   it('answers whether a round holds a period score, asking for that round alone', async () => {
