@@ -7,13 +7,13 @@
 import { RosterPickPool, type ContestEntryPickRepository, type SeasonTeamPick } from '@poolmaster/shared/db';
 import type { ContestEntryPick } from '@poolmaster/shared/domain';
 import { mapContestEntryPickRowToDomain, mapSeasonTeamPickRowToDomain } from '../mappers/contest-entry-picks.mapper';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 /** By when they were made, then id. */
 const IN_PICK_ORDER = [{ pickedAt: 'asc' as const }, { id: 'asc' as const }];
 
 export class PrismaContestEntryPickRepository implements ContestEntryPickRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findFieldPicksInEvents(entryIds: readonly string[], sportEventIds: readonly string[]): Promise<ContestEntryPick[]> {
     if (entryIds.length === 0 || sportEventIds.length === 0) return [];

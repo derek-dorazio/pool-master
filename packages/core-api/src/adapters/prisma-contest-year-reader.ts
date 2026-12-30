@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import type { ChampionshipYearUnfinishedContest, ContestYearCounts, ContestYearReader, ContestYearSeason, ContestYearStatus, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestStatus, type UnfinishedContest } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 import { neverOpeningDraft } from './never-opening-draft';
 
 /** Oldest first. */
@@ -15,7 +15,7 @@ function countedOfOpenYears(leagueId: string, closedYears: readonly number[], no
 }
 
 export class PrismaContestYearReader implements ContestYearReader {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async countToGo(leagueId: string, championshipYears: readonly number[]): Promise<ReadonlyMap<number, number>> {
     if (championshipYears.length === 0) return new Map();

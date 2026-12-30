@@ -51,12 +51,12 @@ describe('contest scoring rows (#2018)', () => {
     ['a survivor\'s correct pick no settings row', { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: null }, {}],
     ['squares no settings row', { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN }, {}],
   ])('writes for %s, with no tiebreaker when it has none', (_name, scoring, settings) => {
-    expect(scoringConfigurationCreate(scoring, null)).toEqual({ scoringDefinition: scoring.scoringDefinition, ...settings });
+    expect(scoringConfigurationCreate('CONTEST', scoring, null)).toEqual({ kind: 'CONTEST', scoringDefinition: scoring.scoringDefinition, ...settings });
   });
 
   it('writes a tiebreaker beside the settings when the scoring has one', () => {
-    expect(scoringConfigurationCreate({ scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN }, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 99 }))
-      .toEqual({ scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN, tiebreaker: { create: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 99 } } });
+    expect(scoringConfigurationCreate('CONTEST', { scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN }, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 99 }))
+      .toEqual({ kind: 'CONTEST', scoringDefinition: ScoringDefinition.SQUARES_PERIOD_WIN, tiebreaker: { create: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 99 } } });
   });
 
   it('replaces scoring by deleting every settings row, then writing the definition and its new row, leaving the tiebreaker alone', async () => {
@@ -70,9 +70,9 @@ describe('contest scoring rows (#2018)', () => {
       contestScoringConfiguration: { update },
     });
 
-    await replaceScoring(tx, 'scoring-1', { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } });
+    await replaceScoring(tx, 'CONTEST', 'scoring-1', { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } });
 
     expect(calls).toEqual(['delete strokesToPar', 'delete finishPoints', 'delete gamePoints', 'update configuration']);
-    expect(update).toHaveBeenCalledWith({ where: { id: 'scoring-1' }, data: { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, strokesToPar: { create: { unplayedRoundToPar: 8 } } } });
+    expect(update).toHaveBeenCalledWith({ where: { id_kind: { id: 'scoring-1', kind: 'CONTEST' } }, data: { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, strokesToPar: { create: { unplayedRoundToPar: 8 } } } });
   });
 });

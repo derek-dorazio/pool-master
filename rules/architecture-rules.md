@@ -987,11 +987,15 @@ holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select
 `_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write
 that must change another owner's table in the same unit of work is handed that owner's named writer
 by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
-abilities away; the root makes it with the one cast of the hold (`clientFor` in
-`composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
+abilities away; the root makes it with the casts of the hold (`clientFor` and, for
+the split below, `contestsClientsOf` in `composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
 after it, so two owners cannot need each other. The move is per kind of data: each ticket takes its
 ports' keys off the flat `Adapters` type, whose remaining keys are the work left, and there is no
-list of exceptions. Until that type is empty the block is one-sided for a moved table: its owner's
+list of exceptions. One owner may split its own client further where one part must never write
+another's rows: the contests owner's contest adapters hold `ContestClient` and its template
+adapters `TemplateClient`, neither of which has the other's tables, and the rules and scoring
+tables both use are written only through `ContestConfigurationRows` or `TemplateConfigurationRows`
+(`adapters/configuration-rows.ts`), each fixed to its own kind. Until that type is empty the block is one-sided for a moved table: its owner's
 adapters cannot reach out and nobody else can hold its port, but an adapter still built on the whole
 `RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the
 events owner's `weekPolls` and `weekPollWriter`) is the built example.

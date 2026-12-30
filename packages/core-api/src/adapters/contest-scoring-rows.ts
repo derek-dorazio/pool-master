@@ -3,7 +3,7 @@
  * its tiebreaker, read with the template or contest that owns it, and written as one nested create
  * or a replacement of its settings. The only place that knows how scoring is stored.
  */
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaContestConfigurationKind } from '@prisma/client';
 import {
   GamePickBasis,
   ScoringDefinition,
@@ -11,7 +11,7 @@ import {
   type ContestTiebreaker,
   type TiebreakerKind,
 } from '@poolmaster/shared/domain';
-import type { TransactionClientFor } from '../composition/model-owners';
+import type { ConfigurationRowTransactionClient } from '../composition/model-owners';
 
 /** The settings rows `mapScoring` reads, and no tiebreaker. */
 export const SCORING_SETTINGS_INCLUDE = {
@@ -115,9 +115,10 @@ function settingsCreate(scoring: ContestScoring): ScoringSettingsCreate {
   }
 }
 
-/** A new scoring configuration holding this scoring and tiebreaker, as one nested create. */
-export function scoringConfigurationCreate(scoring: ContestScoring, tiebreaker: ContestTiebreaker | null): ScoringSettingsCreate & Pick<Prisma.ContestScoringConfigurationCreateInput, 'scoringDefinition' | 'tiebreaker'> {
+/** A new scoring configuration of a template or a contest (`kind`) holding this scoring and tiebreaker, as one nested create. */
+export function scoringConfigurationCreate(kind: PrismaContestConfigurationKind, scoring: ContestScoring, tiebreaker: ContestTiebreaker | null): ScoringSettingsCreate & Pick<Prisma.ContestScoringConfigurationCreateInput, 'kind' | 'scoringDefinition' | 'tiebreaker'> {
   return {
+    kind,
     scoringDefinition: scoring.scoringDefinition,
     ...settingsCreate(scoring),
     ...(tiebreaker !== null && { tiebreaker: { create: { kind: tiebreaker.kind, min: tiebreaker.min, max: tiebreaker.max } } }),
@@ -126,14 +127,15 @@ export function scoringConfigurationCreate(scoring: ContestScoring, tiebreaker: 
 
 /**
  * Replaces a configuration's scoring in place (#2018): its settings rows go and the new ones are
- * written; its tiebreaker stays. Run inside the caller's transaction.
+ * written; its tiebreaker stays. A configuration of the other `kind` is not found and the write
+ * fails (#4044). Run inside the caller's transaction.
  */
-export async function replaceScoring(tx: TransactionClientFor<'contests'>, configurationId: string, scoring: ContestScoring): Promise<void> {
+export async function replaceScoring(tx: ConfigurationRowTransactionClient, kind: PrismaContestConfigurationKind, configurationId: string, scoring: ContestScoring): Promise<void> {
   await tx.contestScoringStrokesToPar.deleteMany({ where: { configurationId } });
   await tx.contestScoringFinishPoints.deleteMany({ where: { configurationId } });
   await tx.contestScoringGamePoints.deleteMany({ where: { configurationId } });
   await tx.contestScoringConfiguration.update({
-    where: { id: configurationId },
+    where: { id_kind: { id: configurationId, kind } },
     data: { scoringDefinition: scoring.scoringDefinition, ...settingsCreate(scoring) },
   });
 }

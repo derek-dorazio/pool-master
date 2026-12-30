@@ -16,8 +16,8 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { sportPlay } from '../../support/sport-play';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -81,7 +81,7 @@ async function syncedLeague() {
     select: { id: true },
     data: {
       sportLeagueId: league.id, templateKey: `auto-release-${randomUUID()}`, contestType: ContestType.TIERED, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1,
-      scoringConfigurationId: await newScoringConfigurationId(prisma), rulesConfigurationId: await newRulesConfigurationId(prisma, testRules('TIERED')),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma), rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules('TIERED')),
     },
   });
   return { ...league, templateId: template.id };

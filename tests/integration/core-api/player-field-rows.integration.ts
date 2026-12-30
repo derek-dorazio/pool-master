@@ -23,8 +23,8 @@ import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, ge
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { playerRowOfAnotherEventsTeam } from '../../support/unreachable-states';
 
@@ -48,9 +48,9 @@ async function playerLeague({ template = true, active = true }: { template?: boo
     // The covering key, so the template goes with its league at cleanup.
     await prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
         sportLeagueId: league.id, contestType: ContestType.CLUTCH_CARD, templateKey: COVERING_TEMPLATE_KEY, name: 'Clutch Card',
-        description: 'A test Clutch Card setup.', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(prisma, testRules('CLUTCH_CARD')), coverageMode: 'ONE_SLOT', active,
+        description: 'A test Clutch Card setup.', sortOrder: 1, rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules('CLUTCH_CARD')), coverageMode: 'ONE_SLOT', active,
       },
     });
   }

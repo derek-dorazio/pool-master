@@ -17,8 +17,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { providerRowsReading } from '../../support/provider-rows-reading';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 /** A root admin's hand value as its save records it (#3287). */
 const HAND_ENTRY = { kind: AdminOverrideKind.CORRECTION, enteredAt: new Date('2026-12-01T12:00:00.000Z'), note: 'The league published its seeding.' };
 
@@ -252,8 +252,8 @@ describe('a synced field valuation and another writer of the event at once (#350
     const setup = await getPrisma().contestConfigTemplate.create({
       select: { id: true },
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED')),
         sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, active: true,
         templateKey: `valuation-release-${event.id}`,
         slots: { create: { sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId } },

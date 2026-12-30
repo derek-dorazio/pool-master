@@ -35,8 +35,8 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { dateSyncedSlot, oneEventSlotId } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventOnSlots, createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
@@ -738,8 +738,8 @@ describe('PrismaSportLeagueRepository.findAll', () => {
     for (const sportLeagueId of ids) {
       await prisma.contestConfigTemplate.create({
         data: {
-          scoringConfigurationId: await newScoringConfigurationId(prisma),
-          rulesConfigurationId: await newRulesConfigurationId(prisma, testRules('TIERED')),
+          scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
+          rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules('TIERED')),
           sportLeagueId, contestType: 'TIERED', coverageMode: 'FROM_SLOT', active: true, name: 'Order', description: 'Order', sortOrder: 1, templateKey: `order-${randomUUID()}`,
         },
       });
@@ -1389,7 +1389,7 @@ describe('SportEvent core repositories', () => {
     const templateIds: string[] = [];
     for (const [contestType, active, definitionId] of [['TIERED', true, roundOf64Definition], ['BRACKET', true, playInDefinition], ['TIERED', false, playInDefinition]] as const) {
       templateIds.push((await getPrisma().contestConfigTemplate.create({
-        data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules(contestType)), ...template, contestType, active, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitionId } } },
+        data: { scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()), rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules(contestType)), ...template, contestType, active, templateKey: `play-in-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: definitionId } } },
         select: { id: true },
       })).id);
     }
@@ -1429,8 +1429,8 @@ describe('SportEvent core repositories', () => {
     });
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
-        sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()),
+        sportLeagueId: event.sportLeagueId, coverageMode: 'FROM_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED')),
         contestType: 'TIERED', active: true, templateKey: `template-off-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf64Definition } },
       },
       select: { id: true },
@@ -1475,8 +1475,8 @@ describe('SportEvent core repositories', () => {
     // The one-slot tiered template listed the round of 32 when the event was released, and its set was built there.
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
-        sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()),
+        sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', name: 'Setup', description: 'Setup', sortOrder: 1, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED')),
         contestType: 'TIERED', active: true, templateKey: `earlier-listed-${randomUUID()}`, slots: { create: { sportLeagueCompetitionSlotId: roundOf32Definition } },
       },
       select: { id: true },

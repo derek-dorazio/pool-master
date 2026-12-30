@@ -80,8 +80,8 @@ import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { newScoringConfigurationId, newScoringConfigurationIds, PICK_EM_SCORING, templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { newScoringConfigurationId, newTemplateScoringConfigurationId, newTemplateScoringConfigurationIds, PICK_EM_SCORING, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, newTemplateRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { scoreOfText } from '../../support/score-text';
 import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
@@ -189,8 +189,8 @@ async function wholeSeasonTemplateId(sportLeagueId: string): Promise<string> {
   const prisma = getPrisma();
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
       sportLeagueId,
       coverageMode: 'SEASON',
       contestType: ContestType.TIERED,
@@ -457,8 +457,8 @@ async function seedTemplates(templates: number) {
   const prisma = getPrisma();
   const { event } = await seedEventWithField(0, { ownSportLeague: true });
   const { sportLeagueId } = event;
-  const scoringConfigurationIds = await newScoringConfigurationIds(prisma, templates);
-  const rulesConfigurationIds = await Promise.all(scoringConfigurationIds.map(() => newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 })));
+  const scoringConfigurationIds = await newTemplateScoringConfigurationIds(prisma, templates);
+  const rulesConfigurationIds = await Promise.all(scoringConfigurationIds.map(() => newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 })));
   await prisma.contestConfigTemplate.createMany({
     data: scoringConfigurationIds.map((scoringConfigurationId, index) => ({
       scoringConfigurationId,
@@ -506,7 +506,7 @@ async function seedOfferings({ templates, events, startsInDays, startsInDaysOf }
   for (const eventId of eventIds) eventSlotIds.push(await oneEventSlotId(prisma, eventId));
   const definitionIds = [...new Set((await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, sportLeagueSeasonId: true } } } }))
     .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId))];
-  const scoringConfigurationIds = await newScoringConfigurationIds(prisma, templates);
+  const scoringConfigurationIds = await newTemplateScoringConfigurationIds(prisma, templates);
   for (const [index, scoringConfigurationId] of scoringConfigurationIds.entries()) {
     await prisma.contestConfigTemplate.create({
       data: {
@@ -518,7 +518,7 @@ async function seedOfferings({ templates, events, startsInDays, startsInDaysOf }
         name: `Scaling Template ${String(index)}`,
         description: 'A query-scaling fixture.',
         sortOrder: index,
-        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
         slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
       },
     });
@@ -1303,7 +1303,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     for (let index = 0; index < 20; index += 1) {
       await prisma.contestConfigTemplate.create({
         data: {
-          scoringConfigurationId: await newScoringConfigurationId(prisma),
+          scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
           sportLeagueId: seeded.sportLeagueId,
           coverageMode: 'ONE_SLOT' as const,
           contestType: ContestType.TIERED,
@@ -1311,7 +1311,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
           name: `Other Preset ${String(index)}`,
           description: 'A query-scaling fixture.',
           sortOrder: 100 + index,
-          rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+          rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
           slots: { create: seeded.slotDefinitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
         },
       });
@@ -1341,7 +1341,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     const rules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null } as const;
     const template = await prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma, PICK_EM_SCORING),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, PICK_EM_SCORING),
         sportLeagueId: first.sportLeagueId,
         coverageMode: 'ONE_SLOT' as const,
         contestType: ContestType.PICK_EM,
@@ -1349,7 +1349,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
         name: 'Scaling Weekly Pick\'em',
         description: 'A query-scaling fixture.',
         sortOrder: 0,
-        rulesConfigurationId: await newRulesConfigurationId(prisma, rules),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, rules),
         slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
       },
       select: { id: true },
@@ -1939,8 +1939,8 @@ describe("A league's offerings read their events' games once, without results (#
     for (const [index, setup] of setups.entries()) {
       await prisma.contestConfigTemplate.create({
         data: {
-          scoringConfigurationId: await newScoringConfigurationId(prisma, setup.scoring),
-          rulesConfigurationId: await newRulesConfigurationId(prisma, setup.rules),
+          scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, setup.scoring),
+          rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, setup.rules),
           sportLeagueId: event.sportLeagueId,
           coverageMode: setup.coverageMode,
           contestType: setup.contestType,
@@ -2036,8 +2036,8 @@ describe("Create contest's event list (#3960)", () => {
       .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId);
     await prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
-        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.BRACKET }),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.BRACKET }),
         sportLeagueId: event.sportLeagueId,
         coverageMode: 'ALL_LISTED',
         contestType: ContestType.BRACKET,

@@ -30,8 +30,8 @@ import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { writeGolfRounds } from '../golf-rounds';
 import { expectDefined } from '../../support/expect-defined';
 import { contestOnEvents } from '../../support/contest-rows';
-import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds } from '../../support/slotted-events';
 
 // No mocks.
@@ -58,7 +58,7 @@ async function templateFor(sportEventId: string) {
   const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      scoringConfigurationId: await newScoringConfigurationId(prisma),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
       sportLeagueId: event.sportLeagueId,
       coverageMode: 'ONE_SLOT',
       contestType: ContestType.TIERED,
@@ -66,7 +66,7 @@ async function templateFor(sportEventId: string) {
       name: 'Pick 6',
       description: 'Six golfers, one from each tier.',
       sortOrder: 1,
-      rulesConfigurationId: await newRulesConfigurationId(prisma, testRules('TIERED')),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules('TIERED')),
     },
   });
   madeTemplateIds.add(template.id);

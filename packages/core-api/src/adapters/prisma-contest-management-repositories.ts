@@ -35,23 +35,22 @@ import { compareCoveredSlots } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
-  replaceScoring,
   SCORING_CONFIGURATION_INCLUDE,
   SCORING_SETTINGS_INCLUDE,
   type ScoringConfigurationRow,
 } from './contest-scoring-rows';
 import {
-  replaceRules,
   RULES_CONFIGURATION_INCLUDE,
   toContestRules,
   type RulesConfigurationRow,
 } from './contest-rules-rows';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestConfigurationRows, TemplateConfigurationRows } from './configuration-rows';
+import type { ContestClient, TemplateClient } from '../composition/model-owners';
 
 export class PrismaContestConfigurationRepository
   implements ContestConfigurationRepository
 {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient, private readonly configurationRows: ContestConfigurationRows) {}
 
   async findRulesByContest(contestId: string): Promise<ContestRules | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationRules}${contestId}`, async () => {
@@ -220,8 +219,8 @@ export class PrismaContestConfigurationRepository
       // The contest's own row is written by its owner (#3223), before the configuration is read back with it.
       // Written with no new name too, so an edit of the rules alone moves its `updatedAt`, which an open contest page watches (#4095).
       await updateContest(tx, contestId, edit.contestName === undefined ? {} : { name: edit.contestName });
-      if (edit.scoring !== undefined) await replaceScoring(tx, scoringConfigurationId, edit.scoring);
-      await replaceRules(tx, rulesConfigurationId, edit.rules);
+      if (edit.scoring !== undefined) await this.configurationRows.replaceScoring(scoringConfigurationId, edit.scoring);
+      await this.configurationRows.replaceRules(rulesConfigurationId, edit.rules);
       return tx.contestConfiguration.update({
         where: { id },
         data: { maxEntriesPerSquad: edit.maxEntriesPerSquad },
@@ -236,7 +235,7 @@ export class PrismaContestConfigurationRepository
 export class PrismaContestSetupRepository
   implements ContestSetupRepository
 {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: TemplateClient, private readonly configurationRows: TemplateConfigurationRows) {}
 
   async countSetupsOfSportLeague(sportLeagueId: string): Promise<number> {
     return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
@@ -397,11 +396,11 @@ export class PrismaContestSetupRepository
       }
       if (updates.scoring !== undefined) {
         const { scoringConfigurationId } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
-        await replaceScoring(tx, scoringConfigurationId, updates.scoring);
+        await this.configurationRows.replaceScoring(scoringConfigurationId, updates.scoring);
       }
       if (updates.rules !== undefined) {
         const { rulesConfigurationId } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { rulesConfigurationId: true } });
-        await replaceRules(tx, rulesConfigurationId, updates.rules);
+        await this.configurationRows.replaceRules(rulesConfigurationId, updates.rules);
       }
       if (updates.slotDefinitionIds !== undefined) {
         // The composite key keeps every definition in the template's own league.
@@ -429,7 +428,7 @@ export class PrismaContestSetupRepository
   }
 
   async setupHasContests(id: string): Promise<boolean> {
-    return (await this.prisma.contestConfiguration.findFirst({ where: { templateId: id }, select: { id: true } })) !== null;
+    return (await this.prisma.contestConfigTemplate.findUnique({ where: { id, configurations: { some: {} } }, select: { id: true } })) !== null;
   }
 }
 

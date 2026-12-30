@@ -3,14 +3,14 @@
  * one settings row of its contest type, read with its owner and written as one nested create or a
  * replacement of its settings. The only place that knows how contest rules are stored.
  */
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PrismaContestConfigurationKind } from '@prisma/client';
 import {
   ContestType,
   SurvivorTeamReuse,
   type ContestRules,
   type PickEmMode,
 } from '@poolmaster/shared/domain';
-import type { TransactionClientFor } from '../composition/model-owners';
+import type { ConfigurationRowTransactionClient } from '../composition/model-owners';
 
 /** What every rules configuration read joins: the settings row of each shape (only its type's is present). */
 export const RULES_CONFIGURATION_INCLUDE = {
@@ -113,16 +113,17 @@ function settingsCreate(rules: ContestRules): RulesSettingsCreate {
   }
 }
 
-/** A new rules configuration holding these rules, as one nested create. */
-export function rulesConfigurationCreate(rules: ContestRules): RulesSettingsCreate & Pick<Prisma.ContestRulesConfigurationCreateInput, 'contestType'> {
-  return { contestType: rules.contestType, ...settingsCreate(rules) };
+/** A new rules configuration of a template or a contest (`kind`) holding these rules, as one nested create. */
+export function rulesConfigurationCreate(kind: PrismaContestConfigurationKind, rules: ContestRules): RulesSettingsCreate & Pick<Prisma.ContestRulesConfigurationCreateInput, 'kind' | 'contestType'> {
+  return { kind, contestType: rules.contestType, ...settingsCreate(rules) };
 }
 
 /**
  * Replaces a configuration's rules in place (#2120): its settings row goes and the new one is
- * written. The rules keep their contest type, which the owner fixes. Run inside the caller's transaction.
+ * written. The rules keep their contest type and `kind`, which the owner fixes: a configuration of
+ * the other kind is not found and the write fails (#4044). Run inside the caller's transaction.
  */
-export async function replaceRules(tx: TransactionClientFor<'contests'>, configurationId: string, rules: ContestRules): Promise<void> {
+export async function replaceRules(tx: ConfigurationRowTransactionClient, kind: PrismaContestConfigurationKind, configurationId: string, rules: ContestRules): Promise<void> {
   // The type never changes, so only that type's settings row can be there.
   const where = { configurationId };
   switch (rules.contestType) {
@@ -148,6 +149,6 @@ export async function replaceRules(tx: TransactionClientFor<'contests'>, configu
     case ContestType.BRACKET:
       break;
   }
-  // Keyed by id and type: rules of another type than the owner's find no row and fail.
-  await tx.contestRulesConfiguration.update({ where: { id_contestType: { id: configurationId, contestType: rules.contestType } }, data: settingsCreate(rules) });
+  // Keyed by id, kind and type: another kind's row, or rules of another type than the owner's, find no row and fail.
+  await tx.contestRulesConfiguration.update({ where: { id_kind_contestType: { id: configurationId, kind, contestType: rules.contestType } }, data: settingsCreate(rules) });
 }

@@ -27,8 +27,8 @@ import { participantLeagueIdForSport } from '../../support/participant-league';
 import { expectSameStatementCount } from '../query-scaling';
 import { gameLocksAt } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { copiedRulesConfigurationId } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { copiedTemplateRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent, createEventRounds, createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel, dateSyncedSlot } from '../../support/test-slots';
 
@@ -138,7 +138,7 @@ describe('Event page offers', () => {
     const template = seeded.template;
     const copy = await prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
         sportLeagueId: template.sportLeagueId,
         contestType: template.contestType,
         templateKey: `event-page-${randomUUID()}`,
@@ -147,7 +147,7 @@ describe('Event page offers', () => {
         sortOrder: template.sortOrder,
         coverageMode: template.coverageMode,
         active: templateActive,
-        rulesConfigurationId: await copiedRulesConfigurationId(prisma, template.rulesConfigurationId),
+        rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, template.rulesConfigurationId),
       },
     });
     const page = await prisma.eventPage.create({

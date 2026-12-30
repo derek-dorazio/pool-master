@@ -320,6 +320,12 @@ enum PrismaBackgroundJobSubjectKind {
   SPORT_LEAGUE_SEASON
 }
 
+/// Whether a rules or scoring row is a contest template's or a contest's (#4044).
+enum PrismaContestConfigurationKind {
+  TEMPLATE
+  CONTEST
+}
+
 /// What one system email is about (#2418): EmailSubjectKind.
 enum PrismaEmailSubjectKind {
   NONE
@@ -4196,34 +4202,41 @@ model ContestSeasonSlot {
 /// A contest's settings, taken from its template at creation and editable while Set up.
 /// Definitive for: a contest's rules (its configuration).
 model ContestConfiguration {
-  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                     String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
-  contestId              String   @unique @map("contest_id") @db.Uuid
+  contestId              String                         @unique @map("contest_id") @db.Uuid
   /// Source: FK (ContestConfigTemplate). Write: ONCE.
-  templateId             String   @map("template_id") @db.Uuid
+  templateId             String                         @map("template_id") @db.Uuid
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  minimumEntries         Int?     @map("minimum_entries")
+  minimumEntries         Int?                           @map("minimum_entries")
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  maxEntriesPerSquad     Int?     @map("max_entries_per_squad")
+  maxEntriesPerSquad     Int?                           @map("max_entries_per_squad")
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  totalPrizePoolAmount   Float?   @map("total_prize_pool_amount")
+  totalPrizePoolAmount   Float?                         @map("total_prize_pool_amount")
   /// The contest's own scoring (#2018), a copy of its template's made at creation; never shared
   /// with the template or another contest.
   /// Source: FK (ContestScoringConfiguration; COPY of the template's, at creation). Write: ONCE.
-  scoringConfigurationId String   @unique @map("scoring_configuration_id") @db.Uuid
+  scoringConfigurationId String                         @unique @map("scoring_configuration_id") @db.Uuid
   /// The contest's own rules (#2120), a copy of its template's (or the commissioner's choice) made
   /// at creation; never shared with the template or another contest. Its contest type is the
   /// contest's (service-checked).
   /// Source: FK (ContestRulesConfiguration; COPY of the template's, at creation). Write: ONCE.
-  rulesConfigurationId   String   @unique @map("rules_configuration_id") @db.Uuid
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  rulesConfigurationId   String                         @unique @map("rules_configuration_id") @db.Uuid
+  /// Always CONTEST (a check holds it): the part of the two keys above that lets a contest point only
+  /// at a contest's rules and scoring, never at a template's (#4044).
+  /// Source: SYSTEM (its default, the one value it may hold). Write: ONCE.
+  configurationKind      PrismaContestConfigurationKind @default(CONTEST) @map("configuration_kind")
+  createdAt              DateTime                       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
   contest              Contest                     @relation(fields: [contestId], references: [id])
   template             ContestConfigTemplate       @relation(fields: [templateId], references: [id])
-  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
-  rulesConfiguration   ContestRulesConfiguration   @relation("ContestConfigurationRules", fields: [rulesConfigurationId], references: [id], onDelete: Restrict)
+  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigurationScoring", fields: [scoringConfigurationId, configurationKind], references: [id, kind], onDelete: Restrict)
+  rulesConfiguration   ContestRulesConfiguration   @relation("ContestConfigurationRules", fields: [rulesConfigurationId, configurationKind], references: [id, kind], onDelete: Restrict)
 
+  /// The sources of the scoped keys to its scoring and rules, which keep them a contest's own.
+  @@unique([scoringConfigurationId, configurationKind])
+  @@unique([rulesConfigurationId, configurationKind])
   @@index([templateId])
   @@map("contest_configurations")
 }
@@ -4232,54 +4245,58 @@ model ContestConfiguration {
 /// Definitive for: a contest setup (template) and the rules it starts a contest with.
 /// Bounded: the contest types each league offers, set by migration (a few hundred at most).
 model ContestConfigTemplate {
-  id                     String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                     String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The sport league whose events this template is offered for. Every setup belongs to one
   /// league (#1825): golf's PGA TOUR and LPGA Tour each have their own copy of the same setups,
   /// seeded by migration, so a league's setups can change without touching another's.
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId          String                     @map("sport_league_id") @db.Uuid
+  sportLeagueId          String                         @map("sport_league_id") @db.Uuid
   /// A `ContestType` value: how an entry in a contest created from this template picks.
   /// Source: MIGRATION. Write: ONCE.
-  contestType            PrismaContestType          @map("contest_type")
+  contestType            PrismaContestType              @map("contest_type")
   /// Source: MIGRATION. Write: ONCE.
-  templateKey            String                     @map("template_key") @db.VarChar(100)
+  templateKey            String                         @map("template_key") @db.VarChar(100)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  name                   String                     @db.VarChar(120)
+  name                   String                         @db.VarChar(120)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  description            String                     @db.VarChar(500)
+  description            String                         @db.VarChar(500)
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  sortOrder              Int                        @map("sort_order")
+  sortOrder              Int                            @map("sort_order")
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  isDefault              Boolean                    @default(false) @map("is_default")
+  isDefault              Boolean                        @default(false) @map("is_default")
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  active                 Boolean                    @default(true)
+  active                 Boolean                        @default(true)
   /// How many entries one team may enter in a contest made from it, copied onto the contest; null,
   /// no limit (#2120).
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  maxEntriesPerSquad     Int?                       @map("max_entries_per_squad")
+  maxEntriesPerSquad     Int?                           @map("max_entries_per_squad")
   /// How a contest made from the template covers its slot definitions (#2010). A contest reads its
   /// own coverage mode here, through its configuration (`ContestConfiguration.coverageMode`), so
   /// the mode cannot change once a contest was made from the template (422, #2971).
   /// Source: MIGRATION | ADMIN (contest setups screen, until a contest is made from it). Write: UPDATED.
-  coverageMode           PrismaTemplateCoverageMode @map("coverage_mode")
+  coverageMode           PrismaTemplateCoverageMode     @map("coverage_mode")
   /// The template's scoring (#2018): a contest made from it copies the row.
   /// Source: FK (ContestScoringConfiguration; MIGRATION). Write: ONCE.
-  scoringConfigurationId String                     @unique @map("scoring_configuration_id") @db.Uuid
+  scoringConfigurationId String                         @unique @map("scoring_configuration_id") @db.Uuid
   /// The template's rules (#2120): a contest made from it copies the row. Scoped by the template's
   /// contest type, so the rules are always of that type.
   /// Source: FK (ContestRulesConfiguration; MIGRATION). Write: ONCE.
-  rulesConfigurationId   String                     @unique @map("rules_configuration_id") @db.Uuid
+  rulesConfigurationId   String                         @unique @map("rules_configuration_id") @db.Uuid
+  /// Always TEMPLATE (a check holds it): the part of the two keys above that lets a template point
+  /// only at a template's rules and scoring, never at a contest's (#4044).
+  /// Source: SYSTEM (its default, the one value it may hold). Write: ONCE.
+  configurationKind      PrismaContestConfigurationKind @default(TEMPLATE) @map("configuration_kind")
   /// Whether a contest made from it can count in a cup (#2036): true only on ONE_SLOT ranked setups
   /// (tiered, budget, a single-round Clutch Card). A contest reads it through its configuration's
   /// template; the cup's definition then says which contest types and slots it counts.
   /// Source: MIGRATION. Write: ONCE.
-  countsInCups           Boolean                    @default(false) @map("counts_in_cups")
-  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz
+  countsInCups           Boolean                        @default(false) @map("counts_in_cups")
+  createdAt              DateTime                       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
   sportLeague          SportLeague                 @relation(fields: [sportLeagueId], references: [id], onDelete: Restrict)
-  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigTemplateScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
-  rulesConfiguration   ContestRulesConfiguration   @relation("ContestConfigTemplateRules", fields: [rulesConfigurationId, contestType], references: [id, contestType], onDelete: Restrict)
+  scoringConfiguration ContestScoringConfiguration @relation("ContestConfigTemplateScoring", fields: [scoringConfigurationId, configurationKind], references: [id, kind], onDelete: Restrict)
+  rulesConfiguration   ContestRulesConfiguration   @relation("ContestConfigTemplateRules", fields: [rulesConfigurationId, configurationKind, contestType], references: [id, kind, contestType], onDelete: Restrict)
   configurations       ContestConfiguration[]
   eventPageOffers      EventPageOffer[]
   slots                ContestConfigTemplateSlot[]
@@ -4292,8 +4309,10 @@ model ContestConfigTemplate {
   @@unique([sportLeagueId, contestType, templateKey])
   /// The target of a template slot's composite key, which keeps the slot in the template's league.
   @@unique([sportLeagueId, id])
-  /// The source of the scoped key to its rules, which keeps them of the template's contest type.
-  @@unique([rulesConfigurationId, contestType])
+  /// The sources of the scoped keys to its scoring and rules, which keep them a template's own and
+  /// the rules of the template's contest type.
+  @@unique([scoringConfigurationId, configurationKind])
+  @@unique([rulesConfigurationId, configurationKind, contestType])
   @@map("contest_config_templates")
 }
 
@@ -4403,19 +4422,22 @@ model EventPageOffer {
 
 /// The rules of one contest setup or one contest (#2120): how an entry picks, by contest type. A
 /// template points at one and each contest at its own, copied from its template's at creation; the
-/// two owner columns are each unique and nothing else points here, so a template and a contest never
-/// share one. Each contest type's settings are one child row, held to its types by a scoped key and
+/// two owner columns are each unique, and `kind` says which of the two a row is for, so a template and
+/// a contest never share one (#4044). Nothing in the database refuses a row neither points at: every
+/// delete of a contest takes its rows with it. Each contest type's settings are one child row, held to its types by a scoped key and
 /// a check; a bracket has none.
 /// Definitive for: the rules of one template or one contest.
-/// PENDING REFACTOR #4044: a row has two optional parents (a template or a contest's configuration)
-/// and no database hold that exactly one points at it; the model should make that a stored fact.
 model ContestRulesConfiguration {
-  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id          String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Whether these are a template's rules or a contest's (#4044). The template's or contest's key
+  /// here includes it, so neither can point at the other's row.
+  /// Source: MIGRATION (template) | SYSTEM (contest, at creation). Write: ONCE.
+  kind        PrismaContestConfigurationKind
   /// The owner's contest type: a template's by its scoped key, a contest's checked by the service.
   /// Source: COPY (the owner's contestType). Write: ONCE.
-  contestType PrismaContestType @map("contest_type")
-  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  contestType PrismaContestType              @map("contest_type")
+  createdAt   DateTime                       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
   template             ContestConfigTemplate?  @relation("ContestConfigTemplateRules")
   contestConfiguration ContestConfiguration?   @relation("ContestConfigurationRules")
@@ -4427,6 +4449,9 @@ model ContestRulesConfiguration {
   squares              ContestRulesSquares?
 
   @@unique([id, contestType], map: "contest_rules_configurations_id_contest_type_key")
+  /// The targets of a contest's key, and of a template's, whose rules are also of its contest type.
+  @@unique([id, kind], map: "contest_rules_configurations_id_kind_key")
+  @@unique([id, kind, contestType], map: "contest_rules_configurations_id_kind_contest_type_key")
   @@map("contest_rules_configurations")
 }
 
@@ -4570,19 +4595,22 @@ model ContestRulesSquares {
 
 /// The scoring of one contest setup or one contest (#2018, plan 18b). A template points at one
 /// and each contest at its own, copied from its template's at creation (rows and children); the
-/// two owner columns are each unique and nothing else points here, so a template and a contest
-/// never share one. Scoring settings join it in 18b.2.
+/// two owner columns are each unique, and `kind` says which of the two a row is for, so a template
+/// and a contest never share one (#4044). Nothing in the database refuses a row neither points at:
+/// every delete of a contest takes its rows with it.
 /// Definitive for: the scoring of one template or one contest.
-/// PENDING REFACTOR #4044: a row has two optional parents (a template or a contest's configuration)
-/// and no database hold that exactly one points at it; the model should make that a stored fact.
 model ContestScoringConfiguration {
-  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Whether this is a template's scoring or a contest's (#4044). The template's or contest's key
+  /// here includes it, so neither can point at the other's row.
+  /// Source: MIGRATION (template) | SYSTEM (contest, at creation). Write: ONCE.
+  kind              PrismaContestConfigurationKind
   /// How the contest scores its picks. A definition with settings has its own settings row,
   /// held to this definition by its scoped key (configuration id and definition).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  scoringDefinition PrismaScoringDefinition @map("scoring_definition")
-  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+  scoringDefinition PrismaScoringDefinition        @map("scoring_definition")
+  createdAt         DateTime                       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime                       @updatedAt @map("updated_at") @db.Timestamptz
 
   template             ContestConfigTemplate?      @relation("ContestConfigTemplateScoring")
   contestConfiguration ContestConfiguration?       @relation("ContestConfigurationScoring")
@@ -4592,6 +4620,8 @@ model ContestScoringConfiguration {
   gamePoints           ContestScoringGamePoints?
 
   @@unique([id, scoringDefinition], map: "contest_scoring_configurations_id_definition_key")
+  /// The target of a template's and a contest's key.
+  @@unique([id, kind], map: "contest_scoring_configurations_id_kind_key")
   @@map("contest_scoring_configurations")
 }
 

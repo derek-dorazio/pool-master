@@ -123,8 +123,8 @@ import { SampleProviderDocumentReader } from '../../../packages/core-api/src/mod
 import { LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildTestFastify } from '../../support/test-fastify';
 import { createEventOnSlots, createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
@@ -1462,7 +1462,7 @@ describe('Contract verification (root admin)', () => {
       // A tiered setup over the event's slot: its tiers and prices are what such a contest picks from.
       const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
       const tieredSetup = await getPrisma().contestConfigTemplate.create({
-        data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), sportLeagueId: leagueId, templateKey: `z3l-tiered-${stamp}`, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED'))},
+        data: { scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()), sportLeagueId: leagueId, templateKey: `z3l-tiered-${stamp}`, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED'))},
       });
       await getPrisma().contestConfigTemplateSlot.create({ data: { sportLeagueId: leagueId, templateId: tieredSetup.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId } });
       const releaseRefusedRes = await getApp().inject({

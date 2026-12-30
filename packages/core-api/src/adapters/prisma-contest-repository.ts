@@ -32,15 +32,14 @@ import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
 import { SEASON_SLOT_NOT_OVER_WHERE, seasonSlotStartedBeforeWhere } from './prisma-season-slot-started';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { deleteContestConfigurations } from './contest-configuration-delete';
-import { rulesConfigurationCreate } from './contest-rules-rows';
-import { scoringConfigurationCreate } from './contest-scoring-rows';
+import type { ContestConfigurationRows } from './configuration-rows';
 import { SEASON_WITH_SPORT_SELECT, SPORT_LEAGUE_OF_SEASON_SELECT } from './sport-of';
 import { COVERED_SEASON_SLOT_SELECT, COVERED_SLOT_PLAY_ORDER_SELECT, SLOT_EVENT_SELECT } from './season-slot-select';
 import { LEAGUE_STATUS_SELECT } from './league-status-select';
 import { EVENT_VERSIONS_SELECT, LATEST_SQUAD_VERSION, SPORT_LEAGUE_VERSION_SELECT } from './version-select';
 import { createEntrySlots, ENTERED_ENTRY_WHERE } from './contest-entry-slot-status';
 import type { WithoutStatus } from './without-status';
-import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
+import type { ContestClient, ContestTransactionClient } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /**
@@ -214,6 +213,8 @@ const RANKED_PICK_EM = { configuration: { is: { rulesConfiguration: { pickEm: { 
 
 /** What the contests' adapter is handed besides its client. */
 export interface ContestRepositoryDeps {
+  /** The writer of contests' own rules and scoring rows (#4044). */
+  readonly configurationRows: ContestConfigurationRows;
   readonly locks: Pick<RowLocks, 'league' | 'contest' | 'contestsAtOnce'>;
   /** The job queue owner's write of the jobs that follow a status move, in the move's transaction. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
@@ -222,12 +223,14 @@ export interface ContestRepositoryDeps {
 }
 
 export class PrismaContestRepository implements ContestRepository {
+  private readonly configurationRows: ContestRepositoryDeps['configurationRows'];
   private readonly locks: ContestRepositoryDeps['locks'];
   private readonly jobQueue: ContestRepositoryDeps['jobQueue'];
   private readonly seasons: ContestRepositoryDeps['seasons'];
 
-  constructor(private readonly prisma: ClientFor<'contests'>, deps: ContestRepositoryDeps) {
+  constructor(private readonly prisma: ContestClient, deps: ContestRepositoryDeps) {
     this.locks = deps.locks;
+    this.configurationRows = deps.configurationRows;
     this.jobQueue = deps.jobQueue;
     this.seasons = deps.seasons;
   }
@@ -423,6 +426,7 @@ export class PrismaContestRepository implements ContestRepository {
         ...(contest.squaresGameId !== undefined && { sportEventRoundMatchGameId: contest.squaresGameId }),
       }, now, confirmedSameFormatContestIds);
       if (running) return running;
+      const configurationRowIds = await this.configurationRows.create(configuration.rules, configuration.scoring, configuration.tiebreaker);
       const row = await tx.contest.create({
         data: {
           leagueId: contest.leagueId,
@@ -440,12 +444,11 @@ export class PrismaContestRepository implements ContestRepository {
           // Its configuration is written with it, all or none: a contest never exists without one.
           configuration: {
             create: {
-              template: { connect: { id: configuration.templateId } },
-              rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
+              templateId: configuration.templateId,
+              ...configurationRowIds,
               minimumEntries: configuration.minimumEntries ?? null,
               maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
               totalPrizePoolAmount: configuration.totalPrizePoolAmount ?? null,
-              scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, configuration.tiebreaker) },
             },
           },
         },
@@ -711,7 +714,7 @@ export class PrismaContestRepository implements ContestRepository {
   async moveStatus(ids: readonly string[], move: ContestStatusMoveWrite): Promise<string[]> {
     if (ids.length === 0) return [];
     const { jobs } = move;
-    const write = async (db: Pick<TransactionClientFor<'contests'>, 'contest'>): Promise<string[]> => {
+    const write = async (db: Pick<ContestTransactionClient, 'contest'>): Promise<string[]> => {
       const moved = (await db.contest.updateManyAndReturn({
         where: { id: { in: [...ids] }, status: { in: [...move.from] } },
         data: {
@@ -815,7 +818,7 @@ export class PrismaContestRepository implements ContestRepository {
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId: id } } });
       await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId: id } } });
       await tx.contestEntry.deleteMany({ where: { contestId: id } });
-      await deleteContestConfigurations(tx, { contestId: id });
+      await deleteContestConfigurations(tx, this.configurationRows, { contestId: id });
       await tx.contest.delete({ where: { id } });
     }));
   }
@@ -876,7 +879,7 @@ export class PrismaContestRepository implements ContestRepository {
       await tx.contestEntryPick.deleteMany({ where: { entry: { contestId } } });
       await tx.contestEntrySeasonTeamPick.deleteMany({ where: { entry: { contestId } } });
       await tx.contestEntry.deleteMany({ where: { contestId } });
-      await deleteContestConfigurations(tx, { contestId });
+      await deleteContestConfigurations(tx, this.configurationRows, { contestId });
       await tx.contest.deleteMany({ where: { id: contestId } });
       return drafts;
     });
@@ -1064,7 +1067,7 @@ function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTE
  * year, oldest year first. A contest's Season names its sport league (#2014): joined up
  * from the contest to the Season it belongs to.
  */
-async function sportLeagueIdsOfYears(db: Pick<TransactionClientFor<'contests'>, 'contest'>, where: { leagueId: string; championshipYear?: number }): Promise<ReadonlyMap<number, string[]>> {
+async function sportLeagueIdsOfYears(db: Pick<ContestTransactionClient, 'contest'>, where: { leagueId: string; championshipYear?: number }): Promise<ReadonlyMap<number, string[]>> {
   const rows = await db.contest.findMany({
     where,
     select: { championshipYear: true, sportLeagueSeason: { select: SPORT_LEAGUE_OF_SEASON_SELECT } },
@@ -1077,13 +1080,13 @@ async function sportLeagueIdsOfYears(db: Pick<TransactionClientFor<'contests'>, 
 }
 
 /** The same for one championship year. */
-async function sportLeagueIdsByYear(db: Pick<TransactionClientFor<'contests'>, 'contest'>, leagueId: string, championshipYear: number): Promise<string[]> {
+async function sportLeagueIdsByYear(db: Pick<ContestTransactionClient, 'contest'>, leagueId: string, championshipYear: number): Promise<string[]> {
   return (await sportLeagueIdsOfYears(db, { leagueId, championshipYear })).get(championshipYear) ?? [];
 }
 
 /** A championship year without room for the contest's sports league, read under the league's row lock. */
 async function yearWithoutRoom(
-  tx: TransactionClientFor<'contests'>,
+  tx: ContestTransactionClient,
   leagueId: string,
   championshipYear: number,
   limits: ContestYearLimits,
@@ -1127,7 +1130,7 @@ function runningVerdict(running: ContestsRunningOnSlots<RunningContestNamed & { 
  * records, so the read compares that time with `now`, as `findCurrentByLeague` does.
  */
 async function runningAlready(
-  tx: TransactionClientFor<'contests'>,
+  tx: ContestTransactionClient,
   leagueId: string,
   target: ContestLikeTarget,
   now: Date,
@@ -1152,6 +1155,6 @@ async function runningAlready(
  * covers or to its configuration (#4095): its id is written as it is, since Prisma sends no
  * statement for an update naming no column. Answers the unsent statement.
  */
-export function updateContest(db: Pick<TransactionClientFor<'contests'>, 'contest'>, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
+export function updateContest(db: Pick<ContestTransactionClient, 'contest'>, id: string, data: WithoutStatus<Prisma.ContestUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
   return db.contest.update({ where: { id }, data: { id, ...data }, select: { id: true } });
 }

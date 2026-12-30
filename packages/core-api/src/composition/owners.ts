@@ -110,6 +110,7 @@ import { PrismaChampionshipYearRepository } from '../adapters/prisma-championshi
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaClutchCardLeagueRepository } from '../adapters/prisma-clutch-card-league-repository';
 import { PrismaContestSetupRepository, PrismaContestConfigurationRepository } from '../adapters/prisma-contest-management-repositories';
+import { ContestConfigurationRows, TemplateConfigurationRows } from '../adapters/configuration-rows';
 import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
 import { PrismaContestRepository, type ContestRepositoryDeps } from '../adapters/prisma-contest-repository';
 import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
@@ -194,7 +195,7 @@ import { RowLocks } from '../adapters/row-locks';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import type { RepositoryClient } from '../core/repository-client';
 import type { AppDatabase } from '../core/unit-of-work';
-import type { ClientFor } from './model-owners';
+import type { ClientFor, ConfigurationRowClient, ContestClient, TemplateClient } from './model-owners';
 
 /** What the events owner is handed of other owners: their named writes its own writers call. */
 export interface EventsOwnerDeps {
@@ -341,7 +342,7 @@ function buildPlatformOwner(client: ClientFor<'platform'>, { locks, jobQueue }: 
 }
 
 /**
- * The repository client as one owner's adapters hold it. This is the one cast of the owner hold
+ * The repository client as one owner's adapters hold it. This and `contestsClientsOf` are the casts of the owner hold
  * (#4020): `ClientFor` is derived from `RepositoryClient` by mapping, so it only takes abilities
  * away (other owners' delegates, and other owners' rows in a write's data) and names nothing the
  * real client lacks. TypeScript cannot see that by itself, because Prisma's write methods are
@@ -350,6 +351,18 @@ function buildPlatformOwner(client: ClientFor<'platform'>, { locks, jobQueue }: 
  */
 function clientFor<O extends Owner>(client: RepositoryClient): ClientFor<O> {
   return client as ClientFor<O>;
+}
+
+/** The contests owner's three clients (#4044): what its contests', its templates' and its shared rules and scoring tables' adapters hold. */
+interface ContestsClients {
+  readonly contest: ContestClient;
+  readonly template: TemplateClient;
+  readonly configurationRow: ConfigurationRowClient;
+}
+
+/** The repository client as the contests owner's adapters hold it: `clientFor`'s cast, narrowed further for the reason given there. */
+function contestsClientsOf(client: RepositoryClient): ContestsClients {
+  return { contest: client as ContestClient, template: client as TemplateClient, configurationRow: client as ConfigurationRowClient };
 }
 
 /**
@@ -460,17 +473,19 @@ export interface ContestsOwnerDeps {
  * rules. A league, squad, event or competitor these name is asked of its owner by id, or joined
  * through a select that owner exports, up from the contest's or setup's own row to its parent's.
  */
-function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
-  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(client);
-  const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client);
-  const contests: ContestRepository = new PrismaContestRepository(client, { locks, jobQueue, seasons });
+function buildContestsOwner({ contest: client, template, configurationRow }: ContestsClients, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
+  // A contest's writer of rules and scoring rows and a template's are never handed to the same adapter (#4044).
+  const configurationRows = new ContestConfigurationRows(configurationRow);
+  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(template, new TemplateConfigurationRows(configurationRow));
+  const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client, configurationRows);
+  const contests: ContestRepository = new PrismaContestRepository(client, { configurationRows, locks, jobQueue, seasons });
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
   const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client);
-  const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(client);
+  const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(template);
   const seatPickVoids: SeatPickVoidWriter = new PrismaSeatPickVoidWriter(client);
-  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, locks);
+  const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, configurationRows, locks);
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);
   const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(client, jobQueue);
   const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(client);
@@ -552,7 +567,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, eventNames: events.eventNames });
   const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, findings: ingestion.providerSyncFindings, overrideSyncEffects: adminOverrides.syncEffects, championshipYears: championship.championshipYears });
-  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, expansions: billing.contestExpansions, seasons: sportCatalog.sportLeagueSeasons });
+  const contests = buildContestsOwner(contestsClientsOf(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, expansions: billing.contestExpansions, seasons: sportCatalog.sportLeagueSeasons });
   return { adminOverrides, events, participants, championship, cups, contests, sportCatalog, users, auth, leagues, squads, billing, profiles, eventPages, email, platform, jobQueue, ingestion };
 }
 
