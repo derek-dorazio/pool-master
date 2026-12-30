@@ -67,6 +67,7 @@ export interface BackgroundJobRepository {
    * Whether a queued provider sync (`providerSyncJobTypes`), of any provider, is due by
    * `now` (#2029, #3383): one read. A box score backfill for ratings gives way while one is.
    * Due: a queued job's run time has come.
+   * Don't use for: one event's job of a named type (`hasActiveJob`).
    */
   hasDueProviderSync(now: Date): Promise<boolean>;
   /**
@@ -79,6 +80,7 @@ export interface BackgroundJobRepository {
   /**
    * Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read.
    * Due: a queued job's run time has come: a sweep queues no second job while one runs or is due.
+   * Don't use for: whether any provider sync is due (`hasDueProviderSync`).
    */
   hasActiveJob(input: { type: BackgroundJobType; sportEventId: string; now: Date }): Promise<boolean>;
   /**

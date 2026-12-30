@@ -451,7 +451,7 @@ Each environment sends from its own subdomain, the same one the app is served on
 never touch prod's sending reputation. When `domain_name` is configured, Terraform creates for
 that sending domain:
 
-- the SES domain identity with Easy DKIM, and (with `route53_zone_id`) its three DKIM CNAMEs;
+- the SES domain identity with Easy DKIM, and its three DKIM CNAMEs;
 - a custom MAIL FROM domain `bounce.<sending domain>` with its MX and SPF TXT records, so SPF
   passes for our domain and counts toward DMARC;
 - a DMARC TXT record at `_dmarc.<sending domain>`, starting at `p=none`, with aggregate reports

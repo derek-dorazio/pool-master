@@ -41,9 +41,12 @@ export function MyTeamOwnersPanel({
     setReplaceTargetUserId,
     replaceEmail,
     setReplaceEmail,
-    createOwnerInvitationMutation,
-    replaceOwnerMutation,
-    revokeOwnerInvitationMutation,
+    sendOwnerInvite,
+    sendReplacement,
+    revokeInvitation,
+    inviteError,
+    replaceError,
+    revokeError,
   } = owners;
 
   return (
@@ -66,14 +69,13 @@ export function MyTeamOwnersPanel({
           <Button
             data-testid="my-team-owner-invite"
             disabled={isInactiveLeague || isInactiveTeam || isBusy || !formText().parse(coOwnerEmail)}
-            onClick={() =>
-              void createOwnerInvitationMutation.mutateAsync(formText().parse(coOwnerEmail)).catch(() => undefined)}
+            onClick={() => void sendOwnerInvite(selectedTeam)}
           >
             {displayString('page.teams.ownersInvite')}
           </Button>
         </div>
-        {createOwnerInvitationMutation.isError ? (
-          <Notice className="mt-3" tone="danger">{extractErrorMessage(createOwnerInvitationMutation.error, { fallback: teamPageFallbackError() })}</Notice>
+        {inviteError ? (
+          <Notice className="mt-3" tone="danger">{extractErrorMessage(inviteError, { fallback: teamPageFallbackError() })}</Notice>
         ) : null}
       </Tile>
 
@@ -152,8 +154,7 @@ export function MyTeamOwnersPanel({
                   <Button
                     data-testid={`my-team-revoke-owner-invitation-${invitation.id}`}
                     disabled={isInactiveLeague || isInactiveTeam || isBusy}
-                    onClick={() =>
-                      void revokeOwnerInvitationMutation.mutateAsync(invitation.id).catch(() => undefined)}
+                    onClick={() => void revokeInvitation(invitation.id)}
                     size="sm"
                     variant="secondary"
                   >
@@ -185,11 +186,7 @@ export function MyTeamOwnersPanel({
             <Button
               data-testid="my-team-replace-submit"
               disabled={isInactiveLeague || isInactiveTeam || isBusy || !formText().parse(replaceEmail)}
-              onClick={() =>
-                void replaceOwnerMutation.mutateAsync({
-                  userId: replaceTargetUserId,
-                  email: formText().parse(replaceEmail),
-                }).catch(() => undefined)}
+              onClick={() => void sendReplacement(selectedTeam, replaceTargetUserId)}
             >
               {displayString('page.teams.ownersReplace')}
             </Button>
@@ -204,14 +201,14 @@ export function MyTeamOwnersPanel({
               {displayString('page.teams.ownersCancel')}
             </Button>
           </div>
-          {replaceOwnerMutation.isError ? (
-            <Notice className="mt-3" tone="danger">{extractErrorMessage(replaceOwnerMutation.error, { fallback: teamPageFallbackError() })}</Notice>
+          {replaceError ? (
+            <Notice className="mt-3" tone="danger">{extractErrorMessage(replaceError, { fallback: teamPageFallbackError() })}</Notice>
           ) : null}
         </Tile>
       ) : null}
 
-      {revokeOwnerInvitationMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(revokeOwnerInvitationMutation.error, { fallback: teamPageFallbackError() })}</Notice>
+      {revokeError ? (
+        <Notice tone="danger">{extractErrorMessage(revokeError, { fallback: teamPageFallbackError() })}</Notice>
       ) : null}
     </div>
   );

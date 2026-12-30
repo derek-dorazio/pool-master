@@ -118,9 +118,15 @@ export interface PlayerFieldRowIds {
  * Don't use for: a contest's or a member's read of an event (`SportEventRepository`).
  */
 export interface SportLeagueEventReader {
-  /** Every event of the league, by start then id. */
+  /**
+   * Every event of the league, by start then id.
+   * Don't use for: one event (`findEvent`).
+   */
   findEventsOfLeague(sportLeagueId: string): Promise<SportLeaguePageEventRow[]>;
-  /** One event; null for none. */
+  /**
+   * One event; null for none.
+   * Don't use for: a league's events (`findEventsOfLeague`).
+   */
   findEvent(sportEventId: string): Promise<SportLeaguePageEventRow | null>;
   /** The league and Season one event is of; null for no such event. Don't use for: anything else of the event (`findEvent`). */
   findEventSeason(sportEventId: string): Promise<Pick<SportLeaguePageEventRow, 'sportLeagueId' | 'sportLeagueSeasonId'> | null>;

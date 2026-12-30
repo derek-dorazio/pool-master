@@ -78,15 +78,29 @@ function NotOpenCard({
   );
 }
 
+/** Told while entries can still come in (#3455): no entry has entered, the API's answer, and the lock it sends. */
+function NobodyHasEnteredNotice({ locksAt }: { locksAt: ContestDetailDto['locksAt'] }) {
+  const displayPreferences = useDisplayPreferences();
+  return (
+    <Notice data-testid="contest-nobody-has-entered" tone="warning">
+      {locksAt
+        ? displayString('page.contests.statusNobodyHasEnteredAt', { locksAt: formatDateTimeDisplay(locksAt, displayPreferences) })
+        : displayString('page.contests.statusNobodyHasEntered')}
+    </Notice>
+  );
+}
+
 function OpenCard({
   contest,
   event,
   leagueCode,
+  nobodyHasEntered,
   squadsYetToEnter,
 }: {
   contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
+  nobodyHasEntered: boolean;
   squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
 }) {
   const displayPreferences = useDisplayPreferences();
@@ -105,6 +119,7 @@ function OpenCard({
       status={contest.status}
       title={displayString('page.contests.statusMembersCanEnter')}
     >
+      {nobodyHasEntered ? <NobodyHasEnteredNotice locksAt={contest.locksAt} /> : null}
       {/* Who to chase (#3437): the API's names, a team that started an entry marked so. */}
       {squadsYetToEnter.length ? (
         <Text data-testid="contest-yet-to-enter" tone="onInverseMuted">
@@ -135,10 +150,12 @@ function DrawOpenCard({
   contest,
   event,
   leagueCode,
+  nobodyHasEntered,
 }: {
   contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
+  nobodyHasEntered: boolean;
 }) {
   const displayPreferences = useDisplayPreferences();
   const drawState = useContestDrawState(contest.id);
@@ -190,6 +207,7 @@ function DrawOpenCard({
       status={contest.status}
       title={entryCount === undefined ? displayString('page.contests.statusMembersCanEnter') : displayString('page.contests.statusWaitingForDraw', { count: entryCount })}
     >
+      {nobodyHasEntered ? <NobodyHasEnteredNotice locksAt={contest.locksAt} /> : null}
       {drawState.isError ? (
         <Notice data-testid="contest-draw-state-error" tone="danger">
           {displayString('page.contests.statusDrawStateFailed')}
@@ -232,6 +250,7 @@ export function ContestStatusCard({
   contest,
   event,
   leagueCode,
+  nobodyHasEntered,
   openBlockedBy,
   squadsYetToEnter,
   tiebreaker,
@@ -242,6 +261,8 @@ export function ContestStatusCard({
   contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
+  /** Whether an open contest has no entered entry, the API's (#3455). */
+  nobodyHasEntered: ContestManagementDetailDto['nobodyHasEntered'];
   /** What holds a set-up contest's Open back now, the API's (#2015); null when it can open. */
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
   /** The teams an open contest is still waiting on, the API's (#3437). */
@@ -265,12 +286,13 @@ export function ContestStatusCard({
       );
     case ContestStatus.OPEN:
       return contest.contestType === ContestType.RANDOM_DRAW
-        ? <DrawOpenCard contest={contest} event={event} leagueCode={leagueCode} />
+        ? <DrawOpenCard contest={contest} event={event} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
         : (
           <OpenCard
             contest={contest}
             event={event}
             leagueCode={leagueCode}
+            nobodyHasEntered={nobodyHasEntered}
             squadsYetToEnter={squadsYetToEnter}
           />
         );

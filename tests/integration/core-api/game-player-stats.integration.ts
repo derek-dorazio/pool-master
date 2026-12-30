@@ -207,6 +207,19 @@ describe('a Game\'s box score', () => {
       .toEqual(read.map((game) => sides.filter((side) => side.sportEventRoundMatchId === game.sportEventRoundMatchId).map((side) => side.id)));
   });
 
+  it('PrismaGamePlayerStatRepository.findProviderGameIds reads the league\'s Games\' ids at the provider in the order asked, reading no match side and no field row, and none for another league or another provider', async () => {
+    const { league, games } = await footballWeek(1);
+    const stats = integrationOwners().events.gamePlayerStats;
+    const ask = { sportLeagueId: league.id, providerCode: ProviderCode.BALLDONTLIE, sportEventRoundMatchGameIds: [...games].reverse().map((game) => game.id) };
+
+    const { result, statements } = await recordStatements(() => stats.findProviderGameIds(ask));
+
+    expect(result).toEqual(['7002', '7001']);
+    expect(statements.filter(({ sql }) => /"sport_event_round_match_sides"|"sport_event_participants"/.test(sql))).toEqual([]);
+    await expect(stats.findProviderGameIds({ ...ask, sportLeagueId: randomUUID() })).resolves.toEqual([]);
+    await expect(stats.findProviderGameIds({ ...ask, providerCode: ProviderCode.POOLMASTER })).resolves.toEqual([]);
+  });
+
   it('[leaves-others] PrismaGamePlayerStatRepository.replaceGameStats rewrites its own Games\' stats, leaving another league\'s Games\' stats', async () => {
     const mine = await footballWeek(1);
     const other = await footballWeek(1, ['8001', '8002']);

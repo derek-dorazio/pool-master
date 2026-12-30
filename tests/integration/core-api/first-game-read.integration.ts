@@ -69,6 +69,21 @@ describe('the Season store\'s competitions awaiting a first game', () => {
     expect([few.result.length, many.result.length]).toEqual([2, 2]);
     expect(many.statements.length).toBe(few.statements.length);
   });
+
+  it('fetches one week slot of each competition from the database, however many weeks it has', async () => {
+    const small = await weeklyLeague(getPrisma(), { weeks: 3, firstGameRead: false });
+    const large = await weeklyLeague(getPrisma(), { weeks: 21, firstGameRead: false });
+    const seasons = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
+
+    for (const { league, mappingId } of [small, large]) {
+      const { statements } = await recordStatements(() => seasons.findCompetitionsAwaitingFirstGame(league.id, mappingId ?? ''));
+      // The slots are read only by the joined statement that limits them per competition: a
+      // statement of their own would fetch every week of every competition.
+      const slotReads = statements.filter(({ sql }) => sql.includes('"sport_league_season_competition_slots"."id"') || sql.includes('"sport_league_season_competition_slots" AS'));
+      expect(slotReads).toHaveLength(1);
+      expect(slotReads[0].sql).toMatch(/LEFT JOIN LATERAL[\s\S]*LIMIT/);
+    }
+  });
 });
 
 describe('the first-game read', () => {

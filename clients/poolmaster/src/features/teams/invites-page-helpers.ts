@@ -1,6 +1,7 @@
 import { EmailMessageStatus, EmailSkipReason, InvitationState } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { LeagueInvitationDto, SendLeagueInvitationsResponse } from '@/lib/api';
+import type { ToastMessage } from '@/lib/toast-store';
 import { buildInvitePath } from '@/features/leagues/league-routing';
 
 export type InviteFilter = 'pending' | 'expired';
@@ -30,8 +31,8 @@ export function isExpiredInvitation(invitation: LeagueInvitationDto): boolean {
 /** A notice the Invites page keeps on screen after a send, for an address that needs more done. */
 export type InviteNotice = { tone: 'info' | 'warning'; message: string };
 
-/** What a send came to: a toast for the invites emailed, and a notice for each address that needs more. */
-export type InviteResults = { toast: string | null; notices: InviteNotice[] };
+/** What a send came to: the toast that confirms it, and a notice for each address that needs more. */
+type InviteResults = { toast: ToastMessage; notices: InviteNotice[] };
 
 /**
  * Every address in a pasted list (#2705): split on commas, semicolons and white space, blanks
@@ -43,7 +44,7 @@ export function splitEmailList(text: string): string[] {
 
 /**
  * What happened to the addresses the commissioner sent. One emailed invite is named in the toast
- * and several counted; an invite made but not emailed, an address that already belongs to the
+ * and several counted, and a send that emailed no one says so, with the notices for why; an invite made but not emailed, an address that already belongs to the
  * league and one already invited each keep a notice, so nothing silently reads as "sent".
  */
 export function describeInviteResults(result: SendLeagueInvitationsResponse): InviteResults {
@@ -66,11 +67,14 @@ export function describeInviteResults(result: SendLeagueInvitationsResponse): In
   for (const email of result.skippedDuplicates) {
     notices.push({ tone: 'info', message: displayString('page.teams.inviteAlreadyPending', { email }) });
   }
-  const toast = emailed.length === 0
-    ? null
-    : emailed.length === 1
-      ? displayString('page.teams.inviteSent', { email: emailed[0] ?? '' })
-      : displayString('page.teams.inviteSentCount', { count: emailed.length });
+  const toast: ToastMessage = emailed.length === 0
+    ? { title: displayString('page.teams.inviteNoneEmailed') }
+    : {
+      title: emailed.length === 1
+        ? displayString('page.teams.inviteSent', { email: emailed[0] ?? '' })
+        : displayString('page.teams.inviteSentCount', { count: emailed.length }),
+      tone: 'success',
+    };
   return { toast, notices };
 }
 

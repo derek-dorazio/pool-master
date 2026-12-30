@@ -157,7 +157,7 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}): LeaguePo
 
 /** No team yet to enter a contest. */
 function noneYetToEnter(): { ofContest: jest.MockedFunction<SquadsYetToEnterReader['ofContest']>; ofContestJustOpened: jest.MockedFunction<SquadsYetToEnterReader['ofContestJustOpened']> } {
-  return { ofContestJustOpened: jest.fn<ReturnType<SquadsYetToEnterReader['ofContestJustOpened']>, Parameters<SquadsYetToEnterReader['ofContestJustOpened']>>().mockResolvedValue([]), ofContest: jest.fn<ReturnType<SquadsYetToEnterReader['ofContest']>, Parameters<SquadsYetToEnterReader['ofContest']>>().mockResolvedValue([]) };
+  return { ofContestJustOpened: jest.fn<ReturnType<SquadsYetToEnterReader['ofContestJustOpened']>, Parameters<SquadsYetToEnterReader['ofContestJustOpened']>>().mockResolvedValue({ squadsYetToEnter: [], nobodyHasEntered: false }), ofContest: jest.fn<ReturnType<SquadsYetToEnterReader['ofContest']>, Parameters<SquadsYetToEnterReader['ofContest']>>().mockResolvedValue({ squadsYetToEnter: [], nobodyHasEntered: false }) };
 }
 
 /** No championship year of the league is closed (#2021). */
@@ -1037,14 +1037,14 @@ describe('ContestManagementService', () => {
       expect(jest.mocked(tiers.tierSizes).mock.calls[0]?.[0]).toEqual([masters, pga]);
     });
 
-    it('moves a DRAFT contest to OPEN with a compare-and-set from DRAFT, records when it opened, has the reminder sweep look at it next (#1170), and returns it open with every active team yet to enter', async () => {
+    it('moves a DRAFT contest to OPEN with a compare-and-set from DRAFT, records when it opened, has the reminder sweep look at it next (#1170), and returns it open with every active team yet to enter and nobody entered', async () => {
       const { service, contestCoreRepo, squadsYetToEnter } = buildService();
       const waiting = [{ squadId: 'squad-a', name: 'Ants', hasUnsubmittedEntry: false }];
-      squadsYetToEnter.ofContestJustOpened.mockResolvedValue(waiting);
+      squadsYetToEnter.ofContestJustOpened.mockResolvedValue({ squadsYetToEnter: waiting, nobodyHasEntered: true });
 
       const opened = await service.openContest('league-1', 'contest-1');
 
-      expect(opened.squadsYetToEnter).toEqual(waiting);
+      expect(opened).toMatchObject({ squadsYetToEnter: waiting, nobodyHasEntered: true });
       expect(squadsYetToEnter.ofContestJustOpened).toHaveBeenCalledWith('league-1');
       expect(squadsYetToEnter.ofContest).not.toHaveBeenCalled();
       expect(contestCoreRepo.moveStatus).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({
@@ -1134,22 +1134,22 @@ describe('ContestManagementService', () => {
       expect(tiered.polls.seasonRead).not.toHaveBeenCalled();
     });
 
-    it('names the teams an Open contest is still waiting on, as its reader answers them, so the manage page shows who is yet to enter (#3437)', async () => {
+    it('names the teams an Open contest is still waiting on and says nobody has entered, as its reader answers them, so the manage page shows who is yet to enter (#3437)', async () => {
       const waiting = [
         { squadId: 'squad-a', name: 'Absent Ants', hasUnsubmittedEntry: false },
         { squadId: 'squad-s', name: 'Started Sharks', hasUnsubmittedEntry: true },
       ];
       const { service, squadsYetToEnter } = buildService({ status: ContestStatus.OPEN });
-      squadsYetToEnter.ofContest.mockResolvedValue(waiting);
+      squadsYetToEnter.ofContest.mockResolvedValue({ squadsYetToEnter: waiting, nobodyHasEntered: true });
 
-      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting });
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting, nobodyHasEntered: true });
       expect(squadsYetToEnter.ofContest).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1', leagueId: 'league-1' }));
     });
 
-    it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest, where nobody can enter, and reads none', async (status) => {
+    it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest and does not say nobody has entered it, since nobody can enter, and reads none', async (status) => {
       const { service, squadsYetToEnter } = buildService({ status });
 
-      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: [] });
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: [], nobodyHasEntered: false });
       expect(squadsYetToEnter.ofContest).not.toHaveBeenCalled();
     });
 
