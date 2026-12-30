@@ -73,4 +73,19 @@ describe("QueryState", () => {
 
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
+
+  it("shows a read loading, not failed, when it moves to that read while Try again is still running on the last one", () => {
+    const line = (query: { isError: boolean; isFetching: boolean; errorUpdatedAt: number }) => (
+      <QueryState query={{ data: undefined, refetch, ...query }} testId="standings">{renderRows}</QueryState>
+    );
+    const { rerender } = render(line({ isError: true, isFetching: false, errorUpdatedAt: 5 }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    rerender(line({ isError: false, isFetching: true, errorUpdatedAt: 5 }));
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");
+
+    rerender(line({ isError: false, isFetching: true, errorUpdatedAt: 0 }));
+
+    expect(screen.getByTestId("standings-loading")).toBeInTheDocument();
+    expect(screen.queryByTestId("standings-error")).not.toBeInTheDocument();
+  });
 });

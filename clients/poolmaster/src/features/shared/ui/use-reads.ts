@@ -29,8 +29,10 @@ export type ReadsState<TData> =
       retry: () => void;
       /** A failed read is being run again. */
       isRetrying: boolean;
+      /** Tells these reads' last failures from another read's: the same while they run again. */
+      lastFailure: string;
     }
-  | { status: "loading" }
+  | { status: "loading"; lastFailure: string }
   | { status: "ready"; data: TData };
 
 /** The parts of a query's result that say where it stands. */
@@ -38,6 +40,11 @@ export type QueryLike<TData> = {
   data: TData | undefined;
   isError: boolean;
   isFetching?: boolean;
+  /**
+   * When the query last failed, which it keeps while it runs again; 0 if it never has. Every query
+   * has it. A caller that builds this object from parts and leaves it out must stay on one read.
+   */
+  errorUpdatedAt?: number;
   /** The query's own `refetch`, which Try again calls. */
   refetch: () => unknown;
 };
@@ -49,10 +56,11 @@ export type QueryLike<TData> = {
  */
 export function readsState<TData>(queries: readonly QueryLike<unknown>[], data: () => TData): ReadsState<TData> {
   const failed = queries.filter((query) => query.isError);
+  const lastFailure = queries.map((query) => query.errorUpdatedAt).join();
   if (failed.length > 0) {
-    return { status: "failed", retry: refetchFailed(...failed), isRetrying: failed.some((query) => query.isFetching) };
+    return { status: "failed", retry: refetchFailed(...failed), isRetrying: failed.some((query) => query.isFetching), lastFailure };
   }
-  if (queries.some((query) => query.data === undefined)) return { status: "loading" };
+  if (queries.some((query) => query.data === undefined)) return { status: "loading", lastFailure };
   return { status: "ready", data: data() };
 }
 

@@ -251,6 +251,24 @@ describe("Try again keeps the keyboard's place", () => {
     expect(await screen.findByTestId("card-loading")).toBeInTheDocument();
     expect(screen.queryByTestId("card-error")).not.toBeInTheDocument();
   });
+
+  it("shows the loading line, not the last failure, when the section moves to another read while Try again is still running", async () => {
+    const first = heldSend();
+    const second = heldSend();
+    const client = new QueryClient();
+    const card = (name: string, send: typeof first.send) => (
+      <QueryClientProvider client={client}>
+        <SectionCard reads={readOf(name, send)} testId="card" title="Season">{(rows) => <p>{rows.join()}</p>}</SectionCard>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(card("2025", first.send));
+    await pressAfterFailure(first);
+
+    rerender(card("2026", second.send));
+
+    expect(await screen.findByTestId("card-loading")).toBeInTheDocument();
+    expect(screen.queryByTestId("card-error")).not.toBeInTheDocument();
+  });
 });
 
 describe("SectionCard's empty line", () => {

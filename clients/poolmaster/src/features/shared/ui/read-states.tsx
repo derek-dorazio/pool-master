@@ -30,18 +30,24 @@ type ReadStatesProps<TData> = {
  * Try again never loses the keyboard's place. The failed line stays, its button busy, until the
  * read settles; after another failure the focus is still on the button, and when the data lands
  * it moves to the start of what replaced the line. Focus the person has moved elsewhere stays there.
+ * A press belongs to the failure it was made on, so a piece that moves to another read meanwhile
+ * shows that read loading.
  */
 export function ReadStates<TData>({ children, empty, failed, lineId, loading, rows, size, state, testId }: ReadStatesProps<TData>) {
   const isRereading = state.status === "failed" && state.isRetrying;
-  const [seen, setSeen] = useState({ status: state.status, isRereading, isTryingAgain: false, hasLanded: false });
+  /** `pressedOn` is the failure Try again was pressed on, until its read settles. */
+  const [seen, setSeen] = useState<{ status: ReadsState<unknown>["status"]; isRereading: boolean; pressedOn: string | null; hasLanded: boolean }>(
+    { status: state.status, isRereading, pressedOn: null, hasLanded: false },
+  );
+  const isTryingAgain = state.status === "loading" && seen.pressedOn === state.lastFailure;
   if (seen.status !== state.status || seen.isRereading !== isRereading) {
     // A press lasts until its read settles: with the data (landed) or failed again.
     const hasFailedAgain = state.status === "failed" && !isRereading;
     setSeen({
       status: state.status,
       isRereading,
-      isTryingAgain: seen.isTryingAgain && state.status !== "ready" && !hasFailedAgain,
-      hasLanded: state.status === "ready" && seen.isTryingAgain,
+      pressedOn: state.status === "ready" || hasFailedAgain ? null : seen.pressedOn,
+      hasLanded: state.status === "ready" && seen.pressedOn !== null,
     });
   }
   const lineHeldFocus = useRef(false);
@@ -53,7 +59,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
   }, []);
   const idOf = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
-  if (state.status === "failed" || (state.status === "loading" && seen.isTryingAgain)) {
+  if (state.status === "failed" || isTryingAgain) {
     return (
       <FailedLine
         body={failed}
@@ -63,7 +69,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
         // While the read runs the button is busy and ignores the press.
         onRetry={() => {
           if (state.status !== "failed") return;
-          setSeen((current) => ({ ...current, isTryingAgain: true }));
+          setSeen((current) => ({ ...current, pressedOn: state.lastFailure }));
           state.retry();
         }}
         size={size}
