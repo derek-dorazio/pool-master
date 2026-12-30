@@ -7,7 +7,7 @@ import type { SquadDto } from '@/lib/api';
 import { useMyTeamOwners } from './use-my-team-owners';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
 const createSquadOwnerInvitationMock = vi.fn();
@@ -38,14 +38,14 @@ const invitation = {
   },
 };
 
-function renderOwners(selectedTeam: SquadDto | null = team) {
+function renderOwners() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   const view = renderHook(
-    () => useMyTeamOwners({ leagueCode: 'BIGDAWGS', leagueId: 'league-1', selectedTeam }),
+    () => useMyTeamOwners({ leagueId: 'league-1' }),
     { wrapper },
   );
   const invalidatedKeys = () =>
@@ -60,41 +60,19 @@ describe('useMyTeamOwners', () => {
     revokeSquadOwnerInvitationMock.mockReset();
   });
 
-  it('refuses to invite a co-owner before the viewer has a squad, without calling the server', async () => {
-    const { result } = renderOwners(null);
-
-    await act(async () => {
-      await expect(result.current.createOwnerInvitationMutation.mutateAsync('friend@example.com')).rejects.toThrow(
-        'Create your team before inviting a co-owner.',
-      );
-    });
-    expect(createSquadOwnerInvitationMock).not.toHaveBeenCalled();
-  });
-
-  it('refuses to replace an owner before the viewer has a squad, without calling the server', async () => {
-    const { result } = renderOwners(null);
-
-    await act(async () => {
-      await expect(
-        result.current.replaceOwnerMutation.mutateAsync({ userId: 'user-2', email: 'new@example.com' }),
-      ).rejects.toThrow('Create your team before replacing an owner.');
-    });
-    expect(replaceSquadOwnerMock).not.toHaveBeenCalled();
-  });
-
   it('clears the invite email after a co-owner invite and refreshes the league\'s members and context, since an existing user joins at once', async () => {
     createSquadOwnerInvitationMock.mockResolvedValue(invitation);
     const { result, invalidatedKeys } = renderOwners();
 
     act(() => result.current.setCoOwnerEmail('friend@example.com'));
     await act(async () => {
-      await result.current.createOwnerInvitationMutation.mutateAsync('friend@example.com');
+      await result.current.sendOwnerInvite(team);
     });
 
     expect(result.current.coOwnerEmail).toBe('');
     expect(invalidatedKeys()).toEqual(
       expect.arrayContaining([
-        ...leagueContextReads('BIGDAWGS'),
+        ...leagueContextReadsOfEveryLeague(),
         ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
         ...teamOwnerInvitationReads('league-1'),
@@ -111,7 +89,7 @@ describe('useMyTeamOwners', () => {
       result.current.setReplaceEmail('new@example.com');
     });
     await act(async () => {
-      await result.current.replaceOwnerMutation.mutateAsync({ userId: 'user-2', email: 'new@example.com' });
+      await result.current.sendReplacement(team, 'user-2');
     });
 
     expect(replaceSquadOwnerMock).toHaveBeenCalledWith({
@@ -122,14 +100,14 @@ describe('useMyTeamOwners', () => {
     expect(result.current.replaceEmail).toBe('');
     expect(invalidatedKeys()).toEqual(
       expect.arrayContaining([
-        ...leagueContextReads('BIGDAWGS'),
+        ...leagueContextReadsOfEveryLeague(),
         ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
       ]),
     );
   });
 
-  it('reports a refused revoke through the mutation\'s error, leaving the forms untouched', async () => {
+  it('reports why a revoke was refused, leaving the forms untouched', async () => {
     revokeSquadOwnerInvitationMock.mockResolvedValue({
       error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCEPTED', message: 'Invitation is accepted' } },
     });
@@ -137,10 +115,10 @@ describe('useMyTeamOwners', () => {
 
     act(() => result.current.setCoOwnerEmail('draft@example.com'));
     await act(async () => {
-      await result.current.revokeOwnerInvitationMutation.mutateAsync('invite-1').catch(() => undefined);
+      await result.current.revokeInvitation('invite-1');
     });
 
-    await waitFor(() => expect(result.current.revokeOwnerInvitationMutation.isError).toBe(true));
+    await waitFor(() => expect(result.current.revokeError).not.toBeNull());
     expect(result.current.coOwnerEmail).toBe('draft@example.com');
   });
 

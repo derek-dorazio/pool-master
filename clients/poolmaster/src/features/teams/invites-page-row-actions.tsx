@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { resendLeagueInvitation, revokeInviteLink } from '@/lib/api';
+import { resendLeagueInvitationMutation, revokeInviteLinkMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import {
   ConfirmDialog,
   copyToClipboard,
@@ -10,10 +10,31 @@ import {
   type RowAction,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 import type { InviteRow } from './invites-page-helpers';
 import { leagueInvitationReads } from './use-league-invitations-query';
+
+const resendInviteWrite = apiWrite(resendLeagueInvitationMutation, {
+  invalidates: (_answer, request) => leagueInvitationReads(request.path.id),
+  // A refused resend can still have replaced the code: it is replaced before the email is sent.
+  rereadsWhenRefused: (request) => leagueInvitationReads(request.path.id),
+  saved: (_answer, _request, shown: { inviteLabel: string }) => ({
+    description: displayString('page.teams.rowActionsTheOldLink'),
+    title: displayString('page.teams.rowResent', { email: shown.inviteLabel }),
+    tone: 'success',
+  }),
+  log: { feature: 'league-invitations', action: 'leagueInvitations.resend' },
+});
+
+const cancelInviteWrite = apiWrite(revokeInviteLinkMutation, {
+  invalidates: (_answer, request) => leagueInvitationReads(request.path.id),
+  // A refused cancel usually means the invite was settled elsewhere, so its row should go.
+  rereadsWhenRefused: (request) => leagueInvitationReads(request.path.id),
+  saved: (_answer, _request, shown: { inviteLabel: string }) => ({
+    title: displayString('page.teams.rowCancelled', { email: shown.inviteLabel }),
+    tone: 'success',
+  }),
+  log: { feature: 'league-invitations', action: 'leagueInvitations.cancel' },
+});
 
 /**
  * The "⋯" on an invite's row: copy its link (not once it has expired, as it no longer works),
@@ -28,63 +49,35 @@ export function InvitesPageRowActions({
   leagueId: string;
   row: InviteRow;
 }) {
-  const logger = getLogger().child({ feature: 'league-invitations' });
   const { invitation, isEmail, isExpired, label, link } = row;
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const testPrefix = `league-invitation-actions-${invitation.id}`;
 
-  // A failed resend or cancel can still mean the list is stale: a resend replaces the code before
-  // sending, and a refused cancel means the invite was settled elsewhere. Reload either way.
-  const queryClient = useQueryClient();
-  const reloadInvitations = () => void refreshAfterWrite(queryClient, leagueInvitationReads(leagueId));
+  const resend = useWrite(resendInviteWrite);
+  const cancel = useWrite(cancelInviteWrite);
 
-  const resendMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await resendLeagueInvitation({ path: { id: leagueId, invitationId: invitation.id } });
-      return response.data.invitation;
-    },
-    onSuccess: (resent) => {
-      logger.info(
-        { action: 'leagueInvitations.resend.succeeded', data: { leagueId, invitationId: resent.id } },
-        'Resent a league invitation',
-      );
+  // A refusal's reason goes in a toast, not on the row: the list is read again after one, which
+  // can take the row away (and its dialog with it), and the toast outlives both.
+  async function resendInvite() {
+    const outcome = await resend.run({ path: { id: leagueId, invitationId: invitation.id } }, { inviteLabel: label });
+    if (!outcome.saved) {
       showToast({
-        description: displayString('page.teams.rowActionsTheOldLink'),
-        title: displayString('page.teams.rowResent', { email: label }),
-        tone: 'success',
-      });
-    },
-    onError: (error) => {
-      reloadInvitations();
-      showToast({
-        title: extractErrorMessage(error, { fallback: displayString('page.teams.rowActionsWeCouldNot') }),
+        title: extractErrorMessage(outcome.error, { fallback: displayString('page.teams.rowActionsWeCouldNot') }),
         tone: 'danger',
       });
-    },
-    invalidates: leagueInvitationReads(leagueId),
-  });
+    }
+  }
 
-  const cancelMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await revokeInviteLink({ path: { id: leagueId, code: invitation.inviteCode } });
-      return response.data;
-    },
-    onSuccess: () => {
-      setIsCancelOpen(false);
-      showToast({ title: displayString('page.teams.rowCancelled', { email: label }), tone: 'success' });
-    },
-    // A refusal usually means the invite was settled elsewhere, so the reload drops its row (and
-    // this dialog with it): the reason goes in a toast, which outlives the row.
-    onError: (error) => {
-      setIsCancelOpen(false);
-      reloadInvitations();
+  async function cancelInvite() {
+    const outcome = await cancel.run({ path: { id: leagueId, code: invitation.inviteCode } }, { inviteLabel: label });
+    setIsCancelOpen(false);
+    if (!outcome.saved) {
       showToast({
-        title: extractErrorMessage(error, { fallback: displayString('page.teams.rowActionsWeCouldNot2') }),
+        title: extractErrorMessage(outcome.error, { fallback: displayString('page.teams.rowActionsWeCouldNot2') }),
         tone: 'danger',
       });
-    },
-    invalidates: leagueInvitationReads(leagueId),
-  });
+    }
+  }
 
   async function copyLink() {
     if (await copyToClipboard(link)) {
@@ -99,17 +92,16 @@ export function InvitesPageRowActions({
   }
 
   function closeCancelDialog() {
-    if (!cancelMutation.isPending) {
-      cancelMutation.reset();
+    if (!cancel.isPending) {
       setIsCancelOpen(false);
     }
   }
 
   const actions: RowAction[] = [
     // While a resend replaces the code, the old link is dying, so there is nothing to copy yet.
-    ...(isExpired || resendMutation.isPending ? [] : [{ label: displayString('page.teams.rowActionsCopyLink'), onSelect: () => void copyLink(), testId: `${testPrefix}-copy` }]),
-    ...(isEmail && !isInactiveLeague && !resendMutation.isPending
-      ? [{ label: displayString('page.teams.rowActionsResend'), onSelect: () => void resendMutation.mutateAsync().catch(() => undefined), testId: `${testPrefix}-resend` }]
+    ...(isExpired || resend.isPending ? [] : [{ label: displayString('page.teams.rowActionsCopyLink'), onSelect: () => void copyLink(), testId: `${testPrefix}-copy` }]),
+    ...(isEmail && !isInactiveLeague && !resend.isPending
+      ? [{ label: displayString('page.teams.rowActionsResend'), onSelect: () => void resendInvite(), testId: `${testPrefix}-resend` }]
       : []),
     { label: displayString('page.teams.rowActionsCancelInvite'), onSelect: () => setIsCancelOpen(true), testId: `${testPrefix}-cancel`, tone: 'danger' },
   ];
@@ -123,9 +115,9 @@ export function InvitesPageRowActions({
         description={isEmail
           ? displayString('page.teams.rowLinkStops', { email: label })
           : displayString('page.teams.rowActionsTheJoinLink')}
-        isPending={cancelMutation.isPending}
+        isPending={cancel.isPending}
         onCancel={closeCancelDialog}
-        onConfirm={() => void cancelMutation.mutateAsync().catch(() => undefined)}
+        onConfirm={() => void cancelInvite()}
         onOpenChange={(open) => {
           if (open) {
             setIsCancelOpen(true);

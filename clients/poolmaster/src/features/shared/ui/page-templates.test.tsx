@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubIntersectionObserver } from "@/test/intersection-observer";
+import { Notice } from "./notice";
 import { PublicInviteJoinPage, type PublicInviteJoinPageProps } from "./page-templates";
 import type { PrimaryAction } from "./primary-action";
 
@@ -31,6 +32,7 @@ function renderJoinPage(props: Partial<PublicInviteJoinPageProps> = {}) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("PublicInviteJoinPage", () => {
@@ -82,6 +84,33 @@ describe("PublicInviteJoinPage", () => {
 
     scroll(false);
     expect(screen.getAllByRole("link", { name: "Sign in" }).map((link) => link.getAttribute("href"))).toEqual(["/welcome", "/welcome"]);
+  });
+
+  it("brings the reason a join pressed from the phone bar was refused into view above the actions and focuses it, again for each refusal", () => {
+    const { scroll } = stubIntersectionObserver();
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const action = joinLeague();
+    const page = (refusal: string | null) => (
+      <MemoryRouter>
+        <PublicInviteJoinPage primaryAction={action} refusal={refusal ? <Notice tone="danger">{refusal}</Notice> : null} testId="join-page" title="Join Mathworks">
+          <p>Accept your invitation.</p>
+        </PublicInviteJoinPage>
+      </MemoryRouter>
+    );
+    const { rerender } = render(page(null));
+    scroll(false);
+    fireEvent.click(screen.getByTestId("join-sticky"));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(page("This league is inactive."));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByRole("alert"));
+    expect(scrollIntoView.mock.contexts[0]).toHaveFocus();
+    expect(screen.getByRole("alert").compareDocumentPosition(screen.getByTestId("join"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    rerender(page(null));
+    rerender(page("This league is inactive."));
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
   });
 
   it("shows no phone bar with no primary action", () => {

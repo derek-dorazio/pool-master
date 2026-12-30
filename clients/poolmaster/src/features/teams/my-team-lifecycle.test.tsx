@@ -1,18 +1,18 @@
 import { SquadStatus } from '@poolmaster/contract';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import type { SquadDto } from '@/lib/api';
-import { MyTeamLifecycleDialogs, MyTeamLifecycleNotices } from './my-team-lifecycle';
+import { MyTeamLifecycleDialogs } from './my-team-lifecycle';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { useMyTeamLifecycle } from './use-my-team-lifecycle';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
@@ -43,14 +43,12 @@ interface HarnessProps {
   team: SquadDto;
 }
 
-/** The lifecycle notices and dialogs, opened by stand-ins for the page's own buttons. */
+/** The lifecycle dialogs, opened by stand-ins for the page's own buttons. */
 function LifecycleHarness({ team }: HarnessProps) {
   const [activeDialog, setActiveDialog] = useState<ActiveTeamDialog>(null);
   const lifecycle = useMyTeamLifecycle({
     afterDeletePath: '/league/BIGDAWGS',
     leagueId: 'league-1',
-    leagueCode: 'BIGDAWGS',
-    selectedTeam: team,
     setActiveDialog,
     resetOwnerForms: () => undefined,
   });
@@ -59,7 +57,6 @@ function LifecycleHarness({ team }: HarnessProps) {
     <>
       <button data-testid="open-inactivate" onClick={() => setActiveDialog('inactivate')} type="button">Inactivate</button>
       <button data-testid="open-delete" onClick={() => setActiveDialog('delete')} type="button">Delete</button>
-      <MyTeamLifecycleNotices lifecycle={lifecycle} />
       <MyTeamLifecycleDialogs
         activeDialog={activeDialog}
         lifecycle={lifecycle}
@@ -109,7 +106,7 @@ describe('Team lifecycle dialogs', () => {
     expect(inactivateLeagueSquadMock).toHaveBeenCalledWith({ path: { id: 'league-1', squadId: 'team-1' } });
     expect(invalidatedKeys(invalidateSpy)).toEqual(
       expect.arrayContaining([
-        ...leagueContextReads('BIGDAWGS'),
+        ...leagueContextReadsOfEveryLeague(),
         ...leagueListReads(),
         ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
@@ -132,16 +129,17 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.click(screen.getByTestId('open-inactivate'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-inactivate'));
 
-    expect(await screen.findByText('Make someone else a commissioner first: a league always needs at least one.')).toBeInTheDocument();
-    expect(screen.getByTestId('my-team-inactivate-dialog')).toBeInTheDocument();
+    expect(await within(screen.getByTestId('my-team-inactivate-dialog')).findByRole('alert'))
+      .toHaveTextContent('Make someone else a commissioner first: a league always needs at least one.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId('my-team-inactivate-dialog')).not.toBeInTheDocument());
-    expect(screen.queryByText(/Appoint another active commissioner/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('open-inactivate'));
+    expect(within(await screen.findByTestId('my-team-inactivate-dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('deletes an inactive team and returns to the league page', async () => {
+  it('deletes an inactive team, returns to the league page and confirms it with a toast naming the team', async () => {
     deleteLeagueSquadMock.mockResolvedValue({ data: { success: true } });
     renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 
@@ -149,10 +147,11 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
 
     expect(await screen.findByTestId('league-route-destination')).toBeInTheDocument();
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Birdie Hunters deleted');
     expect(deleteLeagueSquadMock).toHaveBeenCalledWith({ path: { id: 'league-1', squadId: 'team-1' } });
   });
 
-  it('shows the server\'s refusal to delete and stays on the team page', async () => {
+  it('shows the server\'s refusal to delete and stays on the team page with the dialog open', async () => {
     deleteLeagueSquadMock.mockResolvedValue({
       error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', message: 'Team must already be inactive before it can be permanently deleted.' } },
     });
@@ -161,7 +160,8 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.click(screen.getByTestId('open-delete'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
 
-    expect(await screen.findByText('This team must be inactive before it can be deleted.')).toBeInTheDocument();
+    expect(await within(screen.getByTestId('my-team-delete-dialog')).findByRole('alert'))
+      .toHaveTextContent('This team must be inactive before it can be deleted.');
     expect(screen.queryByTestId('league-route-destination')).not.toBeInTheDocument();
   });
 
@@ -178,7 +178,8 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.keyDown(screen.getByTestId('my-team-delete-dialog'), { key: 'Escape' });
 
     await waitFor(() => expect(screen.queryByTestId('my-team-delete-dialog')).not.toBeInTheDocument());
-    expect(screen.queryByText('This team must be inactive before it can be deleted.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('open-delete'));
+    expect(within(await screen.findByTestId('my-team-delete-dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('closes the inactivate dialog on Escape without inactivating', async () => {

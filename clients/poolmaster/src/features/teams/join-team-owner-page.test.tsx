@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
+import { Toaster } from '@/features/shared/ui';
 import { JoinTeamOwnerPage } from './join-team-owner-page';
 
 const {
@@ -70,6 +71,7 @@ function renderJoinTeamOwnerPage(initialEntry = '/team-invite/TEAM123') {
             <Route element={<JoinTeamOwnerPage />} path="/team-invite/:inviteCode" />
             <Route element={<div data-testid="team-destination" />} path="/league/:leagueCode/team" />
           </Routes>
+          <Toaster />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -219,7 +221,7 @@ describe('JoinTeamOwnerPage', () => {
     expect(await screen.findByTestId('team-destination')).toBeInTheDocument();
   });
 
-  it('accepts a team-owner invitation for an authenticated user', async () => {
+  it('accepts a team-owner invitation for an authenticated user, opens the team and says which team they joined', async () => {
     getCurrentUserMock.mockResolvedValue({
       data: {
         user: {
@@ -285,6 +287,7 @@ describe('JoinTeamOwnerPage', () => {
       }),
     );
     await screen.findByTestId('team-destination');
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('You joined Beer Bellies');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'teamInvite.accept.succeeded',

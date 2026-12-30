@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Button, LinkButton, type ButtonPlacement } from "./button";
 import { cn } from "./class-names";
+import { FormPageRefusal } from "./form-page";
 import { Heading } from "./heading";
 import type { PrimaryAction } from "./primary-action";
 import { StickyActionBar } from "./sticky-action-bar";
@@ -21,6 +22,11 @@ export type PublicInviteJoinPageProps = {
   context?: ReactNode;
   /** Join, or Sign in: drawn in the card, and in the phone's bar while the card's row is out of view. */
   primaryAction?: JoinAction | null;
+  /**
+   * Why the join was refused: a `Notice`, drawn above the actions. It scrolls into view and takes
+   * focus when it appears, since Join can be pressed from the phone's bar, far from it.
+   */
+  refusal?: ReactNode;
   secondaryAction?: ReactNode;
   testId?: string;
   title: ReactNode;
@@ -51,6 +57,7 @@ export function PublicInviteJoinPage({
   className,
   context,
   primaryAction,
+  refusal,
   secondaryAction,
   testId,
   title,
@@ -67,6 +74,7 @@ export function PublicInviteJoinPage({
         </Heading>
         {context ? <div className="mt-5">{context}</div> : null}
         <div className="mt-6">{children}</div>
+        {refusal ? <div className="mt-6"><FormPageRefusal>{refusal}</FormPageRefusal></div> : null}
         {primaryAction || secondaryAction ? (
           <div className="mt-6 flex flex-wrap gap-3" ref={actionRow}>
             {primaryAction ? <JoinActionButton action={primaryAction} testId={primaryAction.testId} /> : null}
