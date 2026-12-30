@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
 import { Toaster } from "./toaster";
-import { showToast } from "./toast-store";
+import { showToast } from "@/lib/toast-store";
 
 const meta = {
   title: "Feedback/Toaster",

@@ -47,6 +47,17 @@ export function entryWriteReads(contest: Pick<ContestDetailDto, 'id' | 'leagueId
   return [...contestEntryReads(contest.id), ...contestReads(contest.id), ...myEntryReads(contest.leagueId)];
 }
 
+/**
+ * What an entry write can change, for a write whose request names its contest and not its league:
+ * the contest's entries, the contest read, and the viewer's entries in every league, since
+ * neither the request nor the answer says which league. Only the list on screen reads again. Not
+ * a pattern for a page that shows several leagues' entries at once: there the answer must name
+ * the league. A write that does know its league uses `entryWriteReads`.
+ */
+export function contestEntryWriteReads(contestId: string) {
+  return [...contestEntryReads(contestId), ...contestReads(contestId), readsOf(listMyContestEntriesQueryKey)];
+}
+
 /** One entry whole, with its picks as its viewer may see them. `enabled` false reads nothing: a list row that is not the viewer's own. */
 export function useContestEntryQuery(contestId: string, entryId: string, enabled = true) {
   return useQuery({

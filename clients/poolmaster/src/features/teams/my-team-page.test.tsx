@@ -21,7 +21,8 @@ import {
 import { getTeamIconOption } from './team-icon-catalog';
 import { buildContest, buildContestEntry, buildContestSportEvent, myContestEntriesData } from '@/features/contests/test/contest-admin-fixtures';
 import { buildContestResult } from '@/features/championships/test/fixtures';
-import { getLeagueByCodeQueryKey, getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api';
+import { getLeagueSquadQueryKey, type LeagueDto, type SquadDto } from '@/lib/api';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { MemberRouteGuard } from '@/routes/route-guards';
 import { MyTeamEditPage } from './my-team-edit-page';
 import { MyTeamPage } from './my-team-page';
@@ -814,8 +815,10 @@ describe('My team › Edit team', () => {
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
     await screen.findByTestId('my-team-page');
+    // The request names the league by id alone, so the write names every league's context read,
+    // which this league's read is one of.
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }) }),
+      expect.objectContaining({ queryKey: leagueContextReadsOfEveryLeague()[0] }),
     ));
   });
 

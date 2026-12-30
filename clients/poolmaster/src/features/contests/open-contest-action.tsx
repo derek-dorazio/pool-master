@@ -1,13 +1,22 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type ReactNode } from 'react';
-import { openContest } from '@/lib/api';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { Button, ConfirmDialog, showToast } from '@/features/shared/ui';
+import { openContestMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
+import { extractErrorMessage } from '@/lib/errors';
+import { Button, ConfirmDialog } from '@/features/shared/ui';
 import { entryWriteReads } from './use-contest-entries';
 import { leagueContestReads } from './use-league-contests-query';
 import { managedContestReads } from './use-managed-contest-query';
+
+const openContestWrite = apiWrite(openContestMutation, {
+  invalidates: (_answer, request) => [
+    ...leagueContestReads(request.path.id),
+    ...managedContestReads(request.path.contestId),
+    ...entryWriteReads({ id: request.path.contestId, leagueId: request.path.id }),
+  ],
+  saved: (answer) => ({ title: displayString('page.contests.openToast', { contest: answer.contest.name }), tone: 'success' }),
+  log: { feature: 'open-contest-action', action: 'contest.open' },
+});
 
 /**
  * "Open to league" (#117): the commissioner's one-way release of a draft contest. Members can
@@ -15,11 +24,9 @@ import { managedContestReads } from './use-managed-contest-query';
  */
 export function OpenContestAction({
   contestId,
-  contestName,
   leagueId,
 }: {
   contestId: string;
-  contestName: string;
   leagueId: string;
 }) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -35,7 +42,6 @@ export function OpenContestAction({
       </Button>
       <OpenContestDialog
         contestId={contestId}
-        contestName={contestName}
         leagueId={leagueId}
         onOpenChange={setIsConfirmOpen}
         open={isConfirmOpen}
@@ -53,7 +59,6 @@ export function OpenContestAction({
 export function OpenContestDialog({
   children,
   contestId,
-  contestName,
   isConfirmDisabled = false,
   leagueId,
   onOpenChange,
@@ -62,51 +67,20 @@ export function OpenContestDialog({
   /** Drawn under the question: the readiness checks when the dialog starts from the list. */
   children?: ReactNode;
   contestId: string;
-  contestName: string;
   isConfirmDisabled?: boolean;
   leagueId: string;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) {
-  const logger = getLogger().child({ feature: 'open-contest-action' });
-
-  const openContestMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await openContest({ path: { id: leagueId, contestId } });
-      return response.data.contest;
-    },
-    onMutate: () => {
-      logger.debug(
-        { action: 'contest.open.started', data: { leagueId, contestId } },
-        'Opening contest to the league',
-      );
-    },
-    onSuccess: () => {
-      logger.info(
-        { action: 'contest.open.succeeded', data: { leagueId, contestId } },
-        'Opened contest to the league',
-      );
-      onOpenChange(false);
-      showToast({ title: displayString('page.contests.openToast', { contest: contestName }), tone: 'success' });
-    },
-    invalidates: [
-      ...leagueContestReads(leagueId),
-      ...managedContestReads(contestId),
-      ...entryWriteReads({ id: contestId, leagueId }),
-    ],
-    onError: (error) => {
-      const payload = { action: 'contest.open.failed', data: { leagueId, contestId }, err: error };
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Opening the contest was rejected');
-      } else {
-        logger.error(payload, 'Opening the contest failed unexpectedly');
-      }
-    },
-  });
+  const openContest = useWrite(openContestWrite);
+  const confirm = async () => {
+    const outcome = await openContest.run({ path: { id: leagueId, contestId } });
+    if (outcome.saved) onOpenChange(false);
+  };
 
   function closeDialog() {
-    if (!openContestMutation.isPending) {
-      openContestMutation.reset();
+    if (!openContest.isPending) {
+      openContest.reset();
       onOpenChange(false);
     }
   }
@@ -115,17 +89,17 @@ export function OpenContestDialog({
     <ConfirmDialog
       confirmLabel={displayString('page.contests.openToLeague')}
       confirmTestId="contest-open-confirm"
-      error={openContestMutation.isError
-        ? extractErrorMessage(openContestMutation.error, {
+      error={openContest.error === null
+        ? null
+        : extractErrorMessage(openContest.error, {
           context: 'contestSetup',
           fallback: displayString('page.contests.openFailed'),
-        })
-        : null}
+        })}
       description={displayString('page.contests.openDescription')}
       isConfirmDisabled={isConfirmDisabled}
-      isPending={openContestMutation.isPending}
+      isPending={openContest.isPending}
       onCancel={closeDialog}
-      onConfirm={() => void openContestMutation.mutateAsync().catch(() => undefined)}
+      onConfirm={() => void confirm()}
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}
       open={open}

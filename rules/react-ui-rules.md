@@ -211,16 +211,65 @@ that folder: the contract package's build leaves it out, it has its own entry
   even a session step such as the token refresh (`invalidates: []`).
 - **`lib/api-reads.ts` holds exactly these two helpers.** A third is a new cross-cutting
   pattern and gets an architecture review first (`workflow-rules.md` §2).
-- **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
-  carry the invalidation. The generator writes no mutation options.
-- When a mutation succeeds, name the reads it makes stale with `readsOf` (or a named list)
-  in `invalidates`, update the cache from the answer, or navigate away from stale state.
+- **A write is defined once, from its generated mutation** (*Writes* below). It names the
+  reads it makes stale with `readsOf` (or a named list) in `invalidates`.
 - Prefer narrow invalidation keyed by entity identity. Broad invalidation is
   acceptable only when the mutation truthfully affects the whole feature
   collection.
 - **One key per read.** A read cached under a hand-written key and a generated key at once
   is two keys for one fact, so there is no hand-written key: no query-key factory and no
   key array.
+
+### Writes
+
+A write is a function of its request. The generator writes one `xMutation` per operation that
+changes something, and `lib/api-writes.ts` is the one way a screen runs it (#3613, #3452). This
+replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
+
+- **Define the write once, at module level**, with `apiWrite(xMutation, { ... })`: at the top of
+  the one file that uses it, or in the feature's hook file beside its reads when several do. It is
+  never defined inside a component or a hook.
+- **Every function of a definition takes only the answer and the request.** `invalidates` names
+  the stale reads with `readsOf` over generated keys or a feature's named list, never a key by
+  hand. Where a read is keyed by a value neither carries, the write names that read for every
+  key, through a named list whose comment says why it is wide; that is not a pattern for a page
+  that shows several of them at once. `caches` fills a read with `fill(xOptions(...), answer)`, which compiles only when the
+  answer is that read's whole data: an answer is never reshaped to fit a cache, so a write whose
+  answer is part of a read invalidates that read instead. `rereadsWhenRefused` names what to ask
+  again when the write is refused. `log` names it in the log; the helper writes the started,
+  succeeded and failed lines, so a screen writes none.
+- **`saved` is required: the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
+  Where its words need what neither the request nor the answer carries, the definition types a
+  third parameter and the press hands it over. Display values only.
+- **A screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler
+  builds the request from the render the person pressed in and calls `run(request)`. `run` never
+  rejects: it answers `{ saved: true, answer }` or `{ saved: false, error }`, and what the screen
+  does next (close, navigate, clear a draft) follows the `await`. No
+  `mutateAsync().catch(() => undefined)`, no per-screen `onSuccess`.
+- **`run` answers when the API does, not when the page has re-read.** By then the caches are
+  filled, the stale reads are marked and the toast is showing, so a dialog closes and a page
+  navigates at once. `isPending` stays true until the re-reads are back, so a Save is not live
+  again before its page changes.
+- **A failure shows in place, from the hook's `error`**: the form, dialog or bar that was
+  pressed. The `error` on the outcome is for a handler whose place is gone by then (a row the
+  refusal removed), which shows the reason in a danger toast with `showToast`, or one that puts
+  the refusal on the form's fields. Never both.
+- **The log carries only the ids a request's path names** (`id` and names ending in `Id`). No
+  other path value, and nothing of a body or a query: a path can carry a working code.
+- **A form page saves through `formPageSave(form, save, { request, then })`.** A page that stays
+  open after a save gives `staysWith`, the form's values from the API's answer; if the answer does
+  not carry them, raise the contract gap, never reset from what was sent. Neither is given only
+  where the save itself replaces the page.
+- **A step is not a save.** `apiStep` defines a write whose result is a page and which says
+  nothing of its own: sign in, sign out, the token refresh, an unsubscribe link, forgot password,
+  reset password, undo email change. Those seven are all there are. An eighth is a review
+  trigger, since the types cannot tell a step from a save.
+- **`before` (an optimistic change) has one user**, the selection room's pick. A second is a
+  review trigger: it shows the member something the API has not decided.
+- **`lib/api-writes.ts` exports `apiWrite`, `apiStep` and `useWrite`** (with the types of their
+  results). Another export is a new cross-cutting pattern and gets an architecture review first.
+- **In transition** (`architecture-principles.md` §5 row I): files not yet moved still use
+  `useInvalidatingMutation` or `useMutationActionWorkflow`. A file is one style at any commit.
 
 ### A list page reads its list once
 
@@ -272,13 +321,9 @@ A list route answers summary rows; what a row leaves out is the by-id read
 
 ### Mutation Cache Behavior Must Be Explicit
 
-Every mutation must intentionally choose one of these outcomes:
-
-- invalidate the affected queries
-- update the cache from the authoritative mutation response
-- navigate away so stale client state is no longer being shown
-
-Do not leave post-mutation cache behavior implicit.
+Every write says what it does to the cache, in its definition (*Writes* above): `invalidates`
+is required, and `caches` fills the reads its answer is the whole data of. A write that changes
+no read says so with an empty list.
 
 ---
 
@@ -514,10 +559,7 @@ accumulate.
   must be filled in, is allowed; on a number it is a floor the API owns. The
   lint does not see a bound imported from another file or a comparison outside
   a zod chain (`parsed >= 1`), so a reviewer reads for those.
-- Submit handlers should call React Query mutations, not raw SDK calls buried in
-  component event handlers without cache behavior.
-- Successful submits must either invalidate affected query keys, update the
-  cache from the authoritative response, or navigate away.
+- A submit handler runs a defined write (§4 *Writes*), never a raw SDK call.
 
 ### Component Reuse Threshold
 

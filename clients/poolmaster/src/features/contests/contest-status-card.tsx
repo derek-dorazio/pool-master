@@ -43,7 +43,7 @@ function NotOpenCard({
     <LifecyclePanel
       actions={(
         <>
-          <OpenContestAction contestId={contest.id} contestName={contest.name} leagueId={contest.leagueId} />
+          <OpenContestAction contestId={contest.id} leagueId={contest.leagueId} />
           {/* A dialog, never the member page: members cannot see a contest until it is open. */}
           <PickPreviewAction
             configuration={configuration}
