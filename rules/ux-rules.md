@@ -172,7 +172,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   phones (iOS Safari zooms in on anything smaller), cards and the page shell
   use less padding below `sm`, and dialogs size to `dvh`, not `vh`. Text
   links (the `link` button, breadcrumbs, section footer links, the footer,
-  sortable column headers) are 44px tall below `sm` and checkboxes 24px; a text
+  sortable column headers) are 44px tall below `sm` and checkboxes 24px; a
+  `Switch` is drawn 24px tall and takes a press within 44px; a text
   link a feature draws itself takes `PHONE_TAP_TARGET` (#930). A checkbox sits
   inside its `<label>` with its text, so the whole label carries the tap (a
   checkbox input can draw no larger hit area of its own).

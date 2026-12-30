@@ -234,6 +234,22 @@ describe("Switches given the same write, when a save is already on its way", () 
     next().land();
   });
 
+  it("name the one refused in the message, so another's Saved is not read as failing", async () => {
+    const send = vi.fn<Send>()
+      .mockRejectedValueOnce(new ApiError({}, 409))
+      .mockImplementation((request) => Promise.resolve({ enabled: request.body.enabled }));
+    const shared = writeOf(send);
+    inApp(<><Setting label="Live standings" write={() => shared} /><Setting label="Results" write={() => shared} /></>);
+
+    fireEvent.click(theSwitch("Live standings"));
+    await screen.findByTestId("app-toast");
+    await waitFor(() => expect(theSwitch("Results")).not.toHaveAttribute("aria-disabled"));
+    fireEvent.click(theSwitch("Results"));
+
+    await waitFor(() => expect(screen.getByTestId("Results-saved")).toHaveTextContent("Saved"));
+    expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Live standings", description: "We could not save that change.", tone: "danger" })]);
+  });
+
   it("start held when they appear while another is saving", async () => {
     const { next, send } = heldSend();
     const shared = writeOf(send);

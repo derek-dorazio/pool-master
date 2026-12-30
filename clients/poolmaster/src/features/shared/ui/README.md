@@ -450,7 +450,7 @@ The switch (a toggle): one setting that is on or off and takes effect the moment
 - **What it does for you:** give it `action={{ write, request }}` and it saves the flip itself
   (#4254). It shows where it is going at once, with a spinner in its knob, and takes no second
   press until the save lands. Then it says a quiet "Saved" beside itself. Refused, it goes back
-  and says why in the app-level message, which stays until dismissed. Switches given the same
+  and says its name and why in the app-level message, which stays until dismissed. Switches given the same
   write are one group: the others wait while one saves, and "Saved" shows beside the latest.
 - **Don't use when:** the choice is saved with a form (`Checkbox`); it filters or changes the view
   of what is on the page (`ViewFilter`); it is one of several choices (`ChoiceChips`); it is an

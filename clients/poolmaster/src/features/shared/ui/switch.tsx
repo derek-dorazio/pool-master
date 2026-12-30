@@ -18,7 +18,7 @@ export type SwitchAction<TAnswer, TRequest> = {
 type SwitchLook = {
   /** Whether the setting is on, as the API last said. The switch itself shows where a flip is going while it saves. */
   checked: boolean;
-  /** What it turns on, for a screen reader, such as "Contest updates". */
+  /** What it turns on, such as "Contest updates": its name for a screen reader, and in the message when a flip is refused. */
   label: string;
   testId?: string;
 };
@@ -36,7 +36,7 @@ export type SwitchProps<TAnswer = never, TRequest = never> = SwitchLook & (
  * - It shows where it is going at once, with a spinner in its knob, and cannot be flipped again
  *   until the save has landed. It keeps the keyboard's place throughout.
  * - Saved, it says a quiet "Saved" beside itself, until the next flip in its group.
- * - Refused, it goes back and says why in the app-level message, which stays until dismissed.
+ * - Refused, it goes back and says its name and why in the app-level message, which stays until dismissed.
  * - Every switch given the same write is held while one of them saves.
  *
  * Use it for: one on or off setting that applies at once, with no Save (an email notification).
@@ -68,7 +68,7 @@ function SavingSwitch<TAnswer, TRequest extends WriteRequest>({ action, checked,
     if (outcome.saved) return;
     // Back at once, though the write may still be reading again what the refusal made stale.
     setFlippedTo(null);
-    refusalMessage.show(outcome.refusal);
+    refusalMessage.show(outcome.refusal, label);
   };
 
   return (
@@ -97,6 +97,8 @@ function SwitchTrack({ checked, isBusy = false, isHeld = false, label, onPress, 
       aria-label={label}
       className={cn(
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
+        // On a phone a press lands within 44px, though the track stays 24px tall and the row does not move (`rules/ux-rules.md` §3).
+        "max-sm:before:absolute max-sm:before:-inset-x-0.5 max-sm:before:-inset-y-3 max-sm:before:content-['']",
         checked ? "bg-primary" : "bg-input",
       )}
       data-state={checked ? "checked" : "unchecked"}
