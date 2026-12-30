@@ -430,10 +430,9 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   and Helper Adoption Gate*.
 - **Nothing built for one screen** — is there a form, dialog, button row, error display or
   layout the screen builds itself from primitives, or a new shared piece that no owner decision
-  or ticket names? Either blocks the merge. A screen that holds its Save while it runs, shows its
-  own refusal, closes or confirms by hand is wiring what the shared save and frames own. See
-  `react-ui-rules.md` §5 *Existing pieces first; a missing one is raised, never built in place*
-  and §4 *Writes*.
+  or ticket names? Either blocks the merge. See `react-ui-rules.md` §5 *Existing pieces first; a
+  missing one is raised, never built in place*, and for a save §4 *A page states only what it
+  alone knows*.
 - **No local styles** — the page sets layout only (flex, gap, margin, width, alignment). A
   text style, radius, colour or size override on a shared part, including through
   `className`, is a finding, even where no scanner caught it: a look no variant covers gets a

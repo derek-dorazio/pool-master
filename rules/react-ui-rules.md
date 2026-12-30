@@ -262,15 +262,20 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   where the save itself replaces the page.
 - **A page states only what it alone knows**: which request to send (the press builds it), which
   reads that makes stale or fills (`invalidates`, `caches`), and its words (`saved`, the error
-  fallback, the button's label). Everything else belongs to the shared save and the shared frame
-  it sits in (`FormPage` through `formPageSave`, `FormModal`, `ConfirmDialog`): holding the
-  button while the save runs, refusing a second press, showing the refusal in place, the toast,
-  closing or going back, resetting the form to the answer, and the log lines. A page that does
-  one of these by hand is a finding, and so is a Save or Submit button a page draws outside a
-  shared frame. Where a save sits in a shape no shared frame holds, that is a missing piece: it
-  is raised, and the frame is built first (§5 *Existing pieces first; a missing one is raised,
-  never built in place*). A change to how saving behaves is then one edit in `lib/api-writes.ts`
-  or the frame, never one per screen.
+  fallback, the button's label). The confirmation, the refusal of a second press, the re-reads
+  and the log lines are the shared save's. What the frame around the save does is the frame's
+  wherever the frame takes the save: a `FormPage` through `formPageSave` holds its button, shows
+  the refusal in place, goes back and resets the form to the answer, so a form page wires none
+  of them. The shared dialogs come under this bullet in the PR that has them take the save
+  (#4229); until then a dialog is handed its busy state and refusal as the lines above say.
+- **Save and Submit belong to a shared composite that owns its action**: the footer of a
+  `FormPage`, a shared dialog, or a shared piece built around one action, such as
+  `EntryFinishCard` (Submit on a pick screen) and `PublicInviteJoinPage` (Join). A page does not
+  draw a Save or Submit of its own beside fields it lays out itself. Two shapes have no shared
+  piece yet and wait for the owner's answer before any is built or reworked: a small form inside
+  a card, and a row with a button and its own refusal (§5 *Existing pieces first; a missing one
+  is raised, never built in place*). A change to how saving behaves is one edit in
+  `lib/api-writes.ts` or the composite, never one per screen.
 - **A step is not a save.** `apiStep` defines a write whose result is a page and which says
   nothing of its own: sign in, sign out, the token refresh, an unsubscribe link, forgot password,
   reset password, undo email change. Those seven are all there are. An eighth is a review
@@ -446,7 +451,7 @@ or reviews a screen.
   shared paradigm and piece first, with its catalog entry and gallery story, and this screen and
   every later one that needs it use it afterwards. Work that does not depend on the answer goes
   on.
-- **A variant is not a new piece.** A missing option on an existing piece (a size, a tone, a slot)
+- **A variant is not a new piece.** A missing option on an existing piece (a size, a tone)
   is added to the piece, with its story, in the same PR, and named in the PR's description. A new
   shape, a new behaviour or a second way to do what a piece already does is a new piece and is
   raised.

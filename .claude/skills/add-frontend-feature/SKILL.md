@@ -36,9 +36,8 @@ extend it when it is almost right. A second hand-built copy is what the rule of 
 
 If nothing fits, do not build one for this screen. Stop and raise it with the owner, and carry
 on with what does not depend on the answer: `rules/react-ui-rules.md` §5 *Existing pieces first;
-a missing one is raised, never built in place*. A save is the same: the screen gives its request,
-its stale reads and its words to the shared save and the shared frame, and wires nothing else
-(`rules/react-ui-rules.md` §4 *Writes*).
+a missing one is raised, never built in place*. For a save, `rules/react-ui-rules.md` §4 *A page
+states only what it alone knows*.
 
 ## Self-check before review
 

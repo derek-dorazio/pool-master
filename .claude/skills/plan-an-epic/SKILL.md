@@ -76,6 +76,11 @@ refusal, a real-path test), and says why each earlier one cannot; it is cross-cu
 waits for the architecture review's go (`rules/architecture-principles.md` §3 *How a rule is
 enforced*; `rules/workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
 
+A ticket that adds or changes a screen maps each element of it to the existing piece that draws
+it, and lists an element with none as a question for the owner, not a build step
+(`rules/react-ui-rules.md` §5 *Existing pieces first; a missing one is raised, never built in
+place*).
+
 ## Step 4 — register the retired names
 
 Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under
