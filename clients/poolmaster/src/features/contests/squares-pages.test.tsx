@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getShownToasts } from '@/lib/toast-store';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestLeaderboardPage } from './contest-leaderboard-page';
@@ -188,6 +189,31 @@ describe('Squares board', () => {
       body: { contestEntryId: 'entry-1' },
     }));
     expect(screen.getByTestId('squares-entry-line-entry-1-count')).toHaveTextContent('2 of 2 boxes');
+    // A claim is a save on a press: the board says Saved, with no toast for each box.
+    await waitFor(() => expect(screen.getByTestId('squares-boxes-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
+  it('stops saying Saved when the next box change is refused, though the claim before it was saved', async () => {
+    primeMocks();
+    claimSquaresBoxMock.mockResolvedValue({
+      data: squaresBoardFixture({
+        boxes: [...squaresBoardFixture().boxes, { rowIndex: 4, columnIndex: 7, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' }],
+      }),
+    });
+    clearSquaresBoxMock.mockResolvedValue({
+      error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Claims are closed.' } },
+      response: new Response(null, { status: 409 }),
+    });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    fireEvent.click(await screen.findByTestId('squares-box-4-7'));
+    await waitFor(() => expect(screen.getByTestId('squares-boxes-saved')).toHaveTextContent('Saved'));
+
+    fireEvent.click(box(4, 7));
+
+    expect(await screen.findByTestId('squares-box-error')).toBeInTheDocument();
+    expect(screen.getByTestId('squares-boxes-saved')).toHaveTextContent('');
   });
 
   it('clears the viewer\'s own box on a tap, and leaves another entry\'s box and every empty box untappable once the box limit is reached', async () => {
@@ -219,6 +245,7 @@ describe('Squares board', () => {
     fireEvent.click(await screen.findByTestId('squares-box-2-2'));
 
     expect(await screen.findByTestId('squares-box-error')).toHaveTextContent('Someone claimed that box first.');
+    expect(screen.getByTestId('squares-boxes-saved')).toHaveTextContent('');
     await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalledTimes(2));
   });
 
@@ -252,6 +279,9 @@ describe('Squares board', () => {
     await waitFor(() => expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('3'));
     expect(screen.getByTestId('squares-row-digit-9')).toHaveTextContent('9');
     expect(drawSquaresNumbersMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } }));
+    // The draw is a confirmed action with a toast; the claim before it showed none.
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(['Numbers drawn']);
+    await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
     expect(box(5, 5).tagName).not.toBe('BUTTON');
     expect(screen.queryByTestId('squares-draw')).not.toBeInTheDocument();
     expect(screen.queryByTestId('squares-entry-lines')).not.toBeInTheDocument();

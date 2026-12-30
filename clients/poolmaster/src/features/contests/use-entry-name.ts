@@ -1,16 +1,38 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { updateContestEntryMutation, type ContestDetailDto } from '@/lib/api';
+import { getSelectionStateQueryKey, updateContestEntryMutation, type ContestDetailDto } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { apiWrite, useWrite } from '@/lib/api-writes';
 import { contestEntryWriteReads } from './use-contest-entries';
 
-/** The entry's new name. The entry's own read is among the contest's entry reads. */
-const renameEntryWrite = apiWrite(updateContestEntryMutation, {
-  log: { feature: 'entry-name', action: 'entry.rename' },
-  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
-  saved: () => ({ title: displayString('page.contests.entryNameSaved'), tone: 'success' }),
+/**
+ * The entry's name, its tiebreaker, or both, saved by a card's button. The entry's own read is
+ * among the contest's entry reads; the entry's selection rooms show its name and tiebreaker too.
+ */
+const saveEntryDetailsWrite = apiWrite(updateContestEntryMutation, {
+  log: { feature: 'entry-details', action: 'entry.saveDetails' },
+  invalidates: (_answer, request) => [
+    ...contestEntryWriteReads(request.path.contestId),
+    readsOf(getSelectionStateQueryKey, { path: { contestId: request.path.contestId }, query: { entryId: request.path.entryId } }),
+  ],
+  saved: (_answer, request) => ({
+    title: request.body.tiebreakerValue === undefined ? displayString('page.contests.entryNameSaved') : displayString('page.contests.entryDetailsSaved'),
+    tone: 'success',
+  }),
 });
+
+/** The save of an entry's name and tiebreaker from the selection room's card. */
+export function useEntryDetailsSave(contestId: string, entryId: string) {
+  const details = useWrite(saveEntryDetailsWrite);
+  return {
+    error: details.error,
+    isPending: details.isPending,
+    reset: details.reset,
+    /** Saves what changed; answers whether it landed. */
+    save: async (body: { name?: string; tiebreakerValue?: number }) => (await details.run({ path: { contestId, entryId }, body })).saved,
+  };
+}
 
 /**
  * The entry's name on a pick screen whose picks save one at a time (#1769): the draft being typed
@@ -19,7 +41,7 @@ const renameEntryWrite = apiWrite(updateContestEntryMutation, {
 export function useEntryName({ contest, entryId, savedName }: { contest: Pick<ContestDetailDto, 'id'>; entryId: string; savedName: string }) {
   // Null until the viewer types, so a refetch never overwrites what is being typed.
   const [draft, setDraft] = useState<string | null>(null);
-  const rename = useWrite(renameEntryWrite);
+  const rename = useWrite(saveEntryDetailsWrite);
   const value = draft ?? savedName;
   const trimmed = formText().parse(value);
   return {

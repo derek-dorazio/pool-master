@@ -9,6 +9,7 @@ import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
 import { getSelectionStateQueryKey } from '@/lib/api';
+import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
 
 type SelectionGroup = {
   groupId: string;
@@ -112,8 +113,8 @@ async function openStatusCallout() {
   return screen.getByTestId('contest-entry-status-callout');
 }
 
-function renderContestEntryPage() {
-  const queryClient = new QueryClient({
+function renderContestEntryPage(openClient?: QueryClient) {
+  const queryClient = openClient ?? new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
@@ -296,7 +297,7 @@ function pickPath(sportEventParticipantId: string): PickPath {
  */
 function pickAnswer(
   pickedIds: string[],
-  overrides: { entryStatus?: 'DRAFT' | 'SUBMITTED'; lineupSummary?: Record<string, unknown> | null } = {},
+  overrides: { entryStatus?: 'DRAFT' | 'SUBMITTED'; lineupSummary?: Record<string, unknown> | null; returnedToDraft?: boolean } = {},
 ) {
   return {
     data: {
@@ -304,6 +305,7 @@ function pickAnswer(
       entryId: 'entry-1',
       sportEventId: 'event-1',
       entryStatus: overrides.entryStatus ?? 'DRAFT',
+      returnedToDraft: overrides.returnedToDraft ?? false,
       picks: pickedIds.map((id, index) => ({
         pickNumber: index + 1,
         round: index + 1,
@@ -506,7 +508,7 @@ describe('ContestEntryPage', () => {
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: 'contestEntry.pickChange.succeeded',
+        action: 'room.pick.select.succeeded',
       }),
       expect.any(String),
     );
@@ -899,7 +901,7 @@ describe('ContestEntryPage', () => {
     expect(await screen.findByText('Contest entries can only be changed before the contest starts.')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'contestEntry.saveDetails.failed' }),
+      expect.objectContaining({ action: 'entry.saveDetails.failed' }),
       expect.any(String),
     );
     expect(mockLogger.error).not.toHaveBeenCalled();
@@ -932,7 +934,7 @@ describe('ContestEntryPage', () => {
     expect(await screen.findByText('Contest entries can only be changed before the contest starts.')).toBeInTheDocument();
     expect(within(screen.getByTestId('contest-entry-participant-sep-1')).getByRole('checkbox')).not.toBeChecked();
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'contestEntry.pickChange.failed' }),
+      expect.objectContaining({ action: 'room.pick.select.failed' }),
       expect.any(String),
     );
     expect(mockLogger.error).not.toHaveBeenCalled();
@@ -1043,7 +1045,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     fireEvent.click(rory);
 
     await waitFor(() => expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'contestEntry.pickChange.succeeded' }),
+      expect.objectContaining({ action: 'room.pick.select.succeeded' }),
       expect.any(String),
     ));
     expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Rory McIlroy');
@@ -1051,6 +1053,105 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     expect(selectContestPickMock).toHaveBeenCalledTimes(1);
     expect([getSelectionStateMock, getContestMock, getContestEntryMock].map((mock) => mock.mock.calls.length))
       .toEqual(readsBefore);
+  });
+
+  // Derek's decision of 12-30: a pick saved on a tap says Saved beside the picks, with no toast.
+  it('says Saved beside the lineup after a pick is saved, with no toast', async () => {
+    dismissAllToasts();
+    primeCommonMocks();
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+    selectContestPickMock.mockResolvedValue(pickAnswer(['sep-1', 'sep-2']));
+
+    renderContestEntryPage();
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+
+    await waitFor(() => expect(screen.getByTestId('contest-entry-picks-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toEqual([]);
+  });
+
+  it('shows no Saved line after a pick the server refused', async () => {
+    primeCommonMocks();
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+    selectContestPickMock.mockResolvedValue({
+      error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Picks can no longer be changed.' } },
+      response: { status: 409 },
+    });
+
+    renderContestEntryPage();
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+
+    expect(await screen.findByText('Contest entries can only be changed before the contest starts.')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-picks-saved')).toBeEmptyDOMElement();
+  });
+
+  it('tells the member in a toast, and reads the entry again, when the API says an unpick sent the submitted entry back to draft', async () => {
+    dismissAllToasts();
+    primeCommonMocks();
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1', 'sep-2'])]) });
+    unselectContestPickMock.mockResolvedValue(pickAnswer(['sep-1'], { returnedToDraft: true }));
+
+    renderContestEntryPage();
+    fireEvent.click(await screen.findByTestId('contest-entry-group-toggle-tier-1'));
+    const entryReadsBefore = getContestEntryMock.mock.calls.length;
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
+    await waitFor(() => expect(getContestEntryMock.mock.calls.length).toBeGreaterThan(entryReadsBefore));
+  });
+
+  // A plain pick marks no entry read stale and reads none. The entry's page still shows the pick
+  // the next time it opens, because it reads the entry again whenever it opens.
+  it('reads the entry again when its page is opened after a plain pick', async () => {
+    primeCommonMocks();
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+    selectContestPickMock.mockResolvedValue(pickAnswer(['sep-1', 'sep-2']));
+
+    const view = renderContestEntryPage();
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-picks-saved')).toHaveTextContent('Saved'));
+    const entryReadsAfterPick = getContestEntryMock.mock.calls.length;
+    view.unmount();
+
+    renderContestEntryPage(view.queryClient);
+
+    await screen.findByTestId('contest-entry-lineup');
+    await waitFor(() => expect(getContestEntryMock.mock.calls.length).toBe(entryReadsAfterPick + 1));
+  });
+
+  it('keeps Submit waiting while a pick is being saved, and offers it once the pick has landed', async () => {
+    primeCommonMocks();
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
+    let landPick: (answer: ReturnType<typeof pickAnswer>) => void = () => undefined;
+    selectContestPickMock.mockReturnValue(new Promise((resolve) => {
+      landPick = resolve;
+    }));
+
+    renderContestEntryPage();
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+
+    // The page already shows the full lineup, but the pick has not landed.
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Rory McIlroy'));
+    fireEvent.change(await screen.findByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+    expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
+
+    landPick(pickAnswer(['sep-1', 'sep-2']));
+
+    await waitFor(() => expect(screen.getByTestId('contest-entry-submit')).toBeEnabled());
+  });
+
+  it('takes no pick while the finished entry is being saved', async () => {
+    primeCommonMocks();
+    getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1', 'sep-2'])]) });
+    updateContestEntryMock.mockReturnValue(new Promise(() => undefined));
+
+    renderContestEntryPage();
+    fireEvent.click(await screen.findByTestId('contest-entry-group-toggle-tier-1'));
+    fireEvent.change(await screen.findByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+    expect(screen.getByTestId('contest-entry-participant-sep-3')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('contest-entry-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-3')).toBeDisabled());
+    expect(selectContestPickMock).not.toHaveBeenCalled();
   });
 
   it('settles on the golfers the server kept when its swap in a full tier differs from the page\'s guess', async () => {
@@ -1363,7 +1464,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       expect(await screen.findByTestId('contest-entry-submit-error')).toHaveTextContent('Fill every spot before you submit.');
       expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
       expect(mockLogger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'contestEntry.submit.failed' }),
+        expect.objectContaining({ action: 'room.submit.failed' }),
         expect.any(String),
       );
       expect(mockLogger.error).not.toHaveBeenCalled();

@@ -6,7 +6,7 @@ import {
   type QueryKey,
   type UseMutationOptions,
 } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ApiError } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
@@ -36,16 +36,43 @@ async function markStale(queryClient: QueryClient, queryKeys: readonly QueryKey[
   return { rereads: Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))) };
 }
 
-/** One read's cache entry filled with a write's answer. Made only by the `fill` handed to `caches`. */
-type FilledRead = { readonly queryKey: QueryKey; readonly data: unknown };
+/**
+ * What a write's answer does to the cache: one read's entry filled with it, or the cached reads
+ * of one operation each given the part of it they show. Made only by the `fill` and `merge`
+ * handed to `caches`.
+ */
+type FilledRead =
+  | { readonly queryKey: QueryKey; readonly data: unknown }
+  | { readonly queryKey: QueryKey; readonly next: (current: unknown) => unknown };
 
 /**
  * Fills a read with a write's answer. It takes the read's generated options, so it compiles only
  * when the answer is that read's own data: an answer is never reshaped to fit a cache.
  */
-type FillRead = <TData>(read: { queryKey: DataTag<QueryKey, TData, unknown> }, answer: NoInfer<TData>) => FilledRead;
+export type FillRead = <TData>(read: { queryKey: DataTag<QueryKey, TData, unknown> }, answer: NoInfer<TData>) => FilledRead;
 
 const fillRead: FillRead = (read, answer) => ({ queryKey: read.queryKey, data: answer });
+
+/**
+ * Places an answer that is part of a read into the cached reads of that operation asked with the
+ * path or query values given, where the API's contract says the answer is merged (a room pick's
+ * "only what changed"). It takes the read's generated options function, so `next` is typed to the
+ * read's data. `next` is pure and module level, and places what the answer carries: rows replaced
+ * or removed by id, numbers from the answer. It works nothing out; a number the answer lacks is a
+ * gap to raise on the answer. One write uses it (the selection room's pick); a second is a
+ * review trigger.
+ */
+export type MergeRead = <TOptions extends { path?: object; query?: object }, TData>(
+  optionsOf: (options: TOptions) => { queryKey: DataTag<QueryKey, TData, unknown> },
+  asked: { path?: Partial<TOptions['path']>; query?: Partial<TOptions['query']> },
+  next: (current: NoInfer<TData>) => NoInfer<TData>,
+) => FilledRead;
+
+const mergeRead: MergeRead = (optionsOf, asked, next) => ({
+  // The generated key holds whatever it is handed, so a part of a read's path and query is the key every fuller one matches.
+  queryKey: optionsOf(asked as Parameters<typeof optionsOf>[0]).queryKey,
+  next: next as (current: unknown) => unknown,
+});
 
 type WriteEffects<TAnswer, TRequest> = {
   /**
@@ -53,8 +80,11 @@ type WriteEffects<TAnswer, TRequest> = {
    * keys, or a feature's named list of them (`rules/react-ui-rules.md` §4). Never a key by hand.
    */
   invalidates: (answer: TAnswer, request: TRequest) => readonly QueryKey[];
-  /** The reads the answer is the whole data of, each filled with `fill(xOptions(...), answer)`. */
-  caches?: (answer: TAnswer, request: TRequest, fill: FillRead) => readonly FilledRead[];
+  /**
+   * The reads the answer is the whole data of, each filled with `fill(xOptions(...), answer)`, and,
+   * for the one write whose answer the contract says is merged, `merge(xOptions, asked, next)`.
+   */
+  caches?: (answer: TAnswer, request: TRequest, fill: FillRead, merge: MergeRead) => readonly FilledRead[];
   /** The reads to ask again when the write is refused, because what the screen shows is then not the server's. */
   rereadsWhenRefused?: (request: TRequest) => readonly QueryKey[];
   /**
@@ -124,7 +154,9 @@ export function apiStep<TAnswer, TRequest extends NamesItsPath>(
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
  * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`). A new user is a screen whose
+ * saved through the same operation (`contests/use-game-picks.ts`); a squares box claimed or
+ * cleared (`contests/use-squares-board.ts`); a pick or an unpick in the selection room
+ * (`contests/use-selection-state.ts`). A new user is a screen whose
  * every press on a choice saves; a form with a Save button is `apiWrite`.
  */
 export function apiSaveOnPress<TAnswer, TRequest extends NamesItsPath>(
@@ -140,9 +172,14 @@ declare const madeByUseWrite: unique symbol;
 /**
  * Whether the last save on a press landed: true from a saved run until the next run starts, and
  * never after a refused one. Only `useWrite` makes it and only `SavedLine` reads it, so a screen
- * cannot show "Saved" from a state of its own.
+ * cannot show "Saved" from a state of its own. `startedAt` orders the runs of every write on the
+ * page: a choice that is two operations (claim and clear a box) has two writes and one line,
+ * which shows the state of the write that ran last.
  */
-export type SavedInPlace = { readonly isShown: boolean; readonly [madeByUseWrite]: true };
+export type SavedInPlace = { readonly isShown: boolean; readonly startedAt: number; readonly [madeByUseWrite]: true };
+
+/** Counts runs across every write, so two writes behind one Saved line can be told apart by which ran last. */
+let runsStarted = 0;
 
 /**
  * How a run ended. A refusal and a failure to reach the API are both `saved: false`, with the
@@ -205,10 +242,16 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
         logger.info({ action: `${effects.log.action}.succeeded`, data: idsOf(request) }, 'Write succeeded');
         let rereads: Promise<unknown> = Promise.resolve();
         try {
-          for (const filled of effects.caches?.(answer, request, fillRead) ?? []) {
+          for (const filled of effects.caches?.(answer, request, fillRead, mergeRead) ?? []) {
             // A read of it already in flight left before the write: its answer must not land on top.
-            await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
-            queryClient.setQueryData(filled.queryKey, filled.data);
+            if ('data' in filled) {
+              await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
+              queryClient.setQueryData(filled.queryKey, filled.data);
+            } else {
+              await queryClient.cancelQueries({ queryKey: filled.queryKey });
+              // A read not yet answered has nothing to merge into, and stays that way.
+              queryClient.setQueriesData({ queryKey: filled.queryKey }, (current: unknown) => (current === undefined ? current : filled.next(current)));
+            }
           }
           ({ rereads } = await markStale(queryClient, effects.invalidates(answer, request)));
           const toast = saved === null ? null : saved(answer, request, shown);
@@ -244,14 +287,17 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
   }, [queryClient, write]);
 
   const { error, isPending, isSuccess, mutate, reset } = useMutation(options);
+  const [startedAt, setStartedAt] = useState(0);
   const run = useCallback(
     (request: TRequest, shown: TShown) => new Promise<WriteOutcome<TAnswer>>((settle) => {
+      runsStarted += 1;
+      setStartedAt(runsStarted);
       mutate({ request, shown, settle });
     }),
     [mutate],
   );
 
   // A mutation is a success from the run that saved until the next one starts, and never after a refusal.
-  const savedInPlace = useMemo(() => ({ isShown: isSuccess }) as SavedInPlace, [isSuccess]);
+  const savedInPlace = useMemo(() => ({ isShown: isSuccess, startedAt }) as SavedInPlace, [isSuccess, startedAt]);
   return { error, isPending, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
 }

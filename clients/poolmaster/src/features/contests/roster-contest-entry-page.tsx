@@ -1,9 +1,9 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { useQueryClient } from '@tanstack/react-query';
-import { selectionStateAsked, useSelectionStateQuery } from './use-selection-state';
+import { useSelectionRoomWrites, useSelectionStateQuery } from './use-selection-state';
+import { useEntryDetailsSave } from './use-entry-name';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type ContestDetailDto, type ContestEntryDetailDto, type SelectionStateResponse } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
@@ -13,7 +13,6 @@ import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-path
 import {
   buildPickedAtById,
   lineupRulesFor,
-  mergePickChange,
 } from './contest-entry-lineup';
 import {
   getCompletionStats,
@@ -27,16 +26,13 @@ import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestRosterParticipantNoun } from './contest-sport';
 import { entryTiebreakerUi } from './contest-tiebreaker';
-import { entryWriteReads } from './use-contest-entries';
 import { ContestEventSwitcher } from './contest-event-switcher';
 import { entryEventStatus, entrySlotIdOfEvent } from './contest-events';
-import { RosterContestEntryLineupSection, type PickChange } from './roster-contest-entry-lineup-section';
+import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-section';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { extractErrorMessage } from '@/lib/errors';
 
-type SelectionState = SelectionStateResponse;
 
 /** A roster contest's entry: its lineup, picked in the selection room for each of its events. */
 export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
@@ -46,11 +42,9 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   const contestId = contest.id;
   const entryId = savedEntry.id;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const displayPreferences = useDisplayPreferences();
   // Null opens the room on the contest's current event; the server says which one that is.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
-  const selectionStateQueryKey = getSelectionStateQueryKey(selectionStateAsked(contestId, entryId, requestedEventId ?? undefined));
   const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Null until the viewer types: the fields show the entry's saved name and tiebreaker until then.
@@ -60,7 +54,6 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   // the next group still short of picks opens then. Null keeps every group closed.
   const [chosenGroupId, setExpandedGroupId] = useState<string | null | undefined>(undefined);
 
-  const entryReads = entryWriteReads(contest);
 
   const selectionStateQuery = useSelectionStateQuery(contestId, entryId, requestedEventId ?? undefined);
 
@@ -125,211 +118,29 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     );
   }, [contest.status, contestId, selectionStateQuery.data, entryId, logger]);
 
-  const saveEntryDetailsMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const trimmedName = formText().parse(entryNameDraft);
-      const normalizedTiebreaker = formText().parse(tiebreakerDraft);
-      const body: { name?: string; tiebreakerValue?: number } = {};
+  const { pick: pickWrite, submit } = useSelectionRoomWrites(contestId, entryId);
+  const details = useEntryDetailsSave(contestId, entryId);
 
-      if (
-        trimmedName
-        && trimmedName !== (selectionStateQuery.data?.selectedEntryName ?? '')
-      ) {
-        body.name = trimmedName;
-      }
+  /** The name and tiebreaker the card holds that differ from the saved ones; null when neither does. */
+  function changedDetails(): { name?: string; tiebreakerValue?: number } | null {
+    const trimmedName = formText().parse(entryNameDraft);
+    const normalizedTiebreaker = formText().parse(tiebreakerDraft);
+    const body: { name?: string; tiebreakerValue?: number } = {};
+    if (trimmedName && trimmedName !== (selectionStateQuery.data?.selectedEntryName ?? '')) {
+      body.name = trimmedName;
+    }
+    const nextTiebreakerValue = normalizedTiebreaker.length === 0 ? null : Number.parseInt(normalizedTiebreaker, 10);
+    if (nextTiebreakerValue !== null && Number.isFinite(nextTiebreakerValue) && nextTiebreakerValue !== (selectionStateQuery.data?.tiebreakerValue ?? null)) {
+      body.tiebreakerValue = nextTiebreakerValue;
+    }
+    return Object.keys(body).length ? body : null;
+  }
 
-      const currentTiebreakerValue = selectionStateQuery.data?.tiebreakerValue ?? null;
-      const nextTiebreakerValue =
-        normalizedTiebreaker.length === 0 ? null : Number.parseInt(normalizedTiebreaker, 10);
-
-      if (
-        normalizedTiebreaker.length > 0
-        && Number.isFinite(nextTiebreakerValue)
-      ) {
-        if (nextTiebreakerValue !== currentTiebreakerValue) {
-          body.tiebreakerValue = nextTiebreakerValue as number;
-        }
-      }
-
-      if (!Object.keys(body).length) {
-        return null;
-      }
-
-      const response = await updateContestEntry({
-        path: { contestId, entryId },
-        body,
-      });
-
-      return response.data.entry;
-    },
-    onMutate: () => {
-      logger.debug(
-        {
-          action: 'contestEntry.saveDetails.started',
-          data: {
-            contestId,
-            entryId,
-          },
-        },
-        'Starting contest entry detail save',
-      );
-    },
-    onSuccess: () => {
-      logger.info(
-        {
-          action: 'contestEntry.saveDetails.succeeded',
-          data: {
-            contestId,
-            entryId,
-          },
-        },
-        'Saved contest entry details',
-      );
-    },
-    invalidates: [
-      ...entryReads,
-      selectionStateQueryKey,
-    ],
-    onError: (error) => {
-      const payload = {
-        action: 'contestEntry.saveDetails.failed',
-        data: {
-          contestId,
-          entryId,
-        },
-        err: error,
-      };
-
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest entry detail save was rejected');
-      } else {
-        logger.error(payload, 'Contest entry detail save failed unexpectedly');
-      }
-    },
-  });
-
-  // One pick at a time, by the field row's id (#1259): a held golfer is unselected, anyone else
-  // selected. The page shows the change at once, takes the server's answer about that one entry
-  // into what it shows, and reads nothing again; a refusal puts the page back as it was.
-  const pickChangeMutation = useInvalidatingMutation({
-    mutationFn: async ({ participantId, isSelected }: PickChange) => {
-      const path = { contestId, entryId, sportEventParticipantId: participantId };
-      const response = isSelected
-        ? await unselectContestPick({ path })
-        : await selectContestPick({ path });
-
-      return response.data;
-    },
-    onMutate: async ({ participantId, isSelected }) => {
-      logger.debug(
-        {
-          action: 'contestEntry.pickChange.started',
-          data: {
-            contestId,
-            entryId,
-            participantId,
-            isSelected,
-          },
-        },
-        'Starting contest pick change',
-      );
-      await queryClient.cancelQueries({ queryKey: selectionStateQueryKey });
-      const previousSelectionState = queryClient.getQueryData<SelectionState>(selectionStateQueryKey);
-
-      if (previousSelectionState) {
-        const lineupRules = lineupRulesFor(previousSelectionState.contestType);
-        queryClient.setQueryData<SelectionState>(
-          selectionStateQueryKey,
-          lineupRules.applySelection(previousSelectionState, participantId, entryId),
-        );
-      }
-
-      return { previousSelectionState };
-    },
-    onSuccess: (change) => {
-      logger.info(
-        {
-          action: 'contestEntry.pickChange.succeeded',
-          data: {
-            contestId,
-            entryId,
-            entryStatus: change.entryStatus,
-          },
-        },
-        'Changed contest pick',
-      );
-      queryClient.setQueryData<SelectionState>(
-        selectionStateQueryKey,
-        (current) => (current ? mergePickChange(current, change) : current),
-      );
-      // A pick can send a submitted entry back to draft, which the contest's entry lists and
-      // counts show. Those reads are marked stale for the next page that shows them, and none is
-      // read again here: this page already shows what changed.
-      void refreshAfterWrite(
-        queryClient,
-        entryReads,
-        { refetchType: 'none' },
-      );
-    },
-    invalidates: [],
-    onError: (error, { participantId }, context) => {
-      if (context?.previousSelectionState) {
-        queryClient.setQueryData<SelectionState>(selectionStateQueryKey, context.previousSelectionState);
-      }
-      const payload = {
-        action: 'contestEntry.pickChange.failed',
-        data: {
-          contestId,
-          entryId,
-          participantId,
-        },
-        err: error,
-      };
-
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest pick change was rejected');
-      } else {
-        logger.error(payload, 'Contest pick change failed unexpectedly');
-      }
-    },
-  });
-
-  // Submitting is what makes the entry count (#481), one event's picks at a time (#713); the
-  // server refuses an incomplete lineup.
-  const submitEntryMutation = useInvalidatingMutation({
-    mutationFn: async (sportEventId: string) => {
-      // Submitted on the event's entry slot (#2016).
-      const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
-      const response = await submitContestEntry({ path: { contestId, entryId, contestSeasonSlotId } });
-      return response.data;
-    },
-    onSuccess: (selectionState) => {
-      logger.info(
-        {
-          action: 'contestEntry.submit.succeeded',
-          data: { contestId, entryId },
-        },
-        'Submitted contest entry',
-      );
-      queryClient.setQueryData<SelectionState>(selectionStateQueryKey, selectionState);
-    },
-    invalidates: [
-      ...entryReads,
-    ],
-    onError: (error) => {
-      const payload = {
-        action: 'contestEntry.submit.failed',
-        data: { contestId, entryId },
-        err: error,
-      };
-
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest entry submit was rejected');
-      } else {
-        logger.error(payload, 'Contest entry submit failed unexpectedly');
-      }
-    },
-  });
+  /** Saves the card's changed name and tiebreaker; answers false only when the save was refused. */
+  async function saveChangedDetails() {
+    const body = changedDetails();
+    return body === null ? true : details.save(body);
+  }
 
   if (selectionStateQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.rosterLoading')} />;
@@ -389,30 +200,27 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     || !lineupComplete
     || submitBlockedReason !== null
     || (tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker)
-    || saveEntryDetailsMutation.isPending
-    || submitEntryMutation.isPending
-    || pickChangeMutation.isPending;
+    || details.isPending
+    || submit.isPending
+    // A pick still being saved must land before the submit goes.
+    || pickWrite.isPending;
 
-  // Saves the tiebreaker, then submits. A failure at either step stays on the page: each
-  // mutation's own error state shows the reason.
+  // Saves the name and tiebreaker, then submits on the shown event's entry slot (#2016). A
+  // refusal at either step stays on the page: each write's own error shows the reason.
   async function submitEntry() {
-    try {
-      await saveEntryDetailsMutation.mutateAsync();
-      await submitEntryMutation.mutateAsync(shownEventId);
-    } catch {
-      return;
+    details.reset();
+    submit.reset();
+    if (!(await saveChangedDetails())) return;
+    if (await submit.run(entrySlotIdOfEvent(contest, shownEventId) ?? '')) {
+      void navigate(buildLeagueContestPath(leagueCode, contestId));
     }
-    void navigate(buildLeagueContestPath(leagueCode, contestId));
   }
 
   const isDraftChanged = editedEntryName !== null || editedTiebreaker !== null;
   // Saves the name and tiebreaker alone, once the entry is submitted and they change.
   async function saveEntryDetails() {
-    try {
-      await saveEntryDetailsMutation.mutateAsync();
-    } catch {
-      // The mutation's own error shows on the card.
-    }
+    details.reset();
+    await saveChangedDetails();
   }
 
   // When picks close: the contest's lock, as the API gives it (#3079), in the words the status line and the card use.
@@ -431,9 +239,9 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   const errorText = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { fallback })
     : null);
-  const finishError = (submitEntryMutation.isError ? errorText(submitEntryMutation.error, displayString('page.contests.rosterSubmitFailed')) : null)
-    ?? (saveEntryDetailsMutation.isError ? errorText(saveEntryDetailsMutation.error, displayString('page.contests.rosterSaveFailed')) : null);
-  const isFinishing = saveEntryDetailsMutation.isPending || submitEntryMutation.isPending;
+  const finishError = errorText(submit.error, displayString('page.contests.rosterSubmitFailed'))
+    ?? errorText(details.error, displayString('page.contests.rosterSaveFailed'));
+  const isFinishing = details.isPending || submit.isPending;
   const finishAction = isRandomDraw
     ? editedEntryName !== null && formText().parse(entryNameDraft) !== (selectionState.selectedEntryName ?? '') ? {
       disabled: !formText().parse(entryNameDraft) || isFinishing,
@@ -497,13 +305,15 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
           link: { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
         } : null}
         isBudget={isBudget}
-        isBusy={pickChangeMutation.isPending}
+        // The picks take no press while one is being saved or a step of the card is running.
+        isBusy={pickWrite.isPending || isFinishing}
         isEditable={isEditable}
         lineupSummary={lineupSummary}
         noun={participantNoun}
         onExpandGroup={setExpandedGroupId}
-        onPick={(change) => pickChangeMutation.mutateAsync(change)}
-        pickError={pickChangeMutation.isError ? errorText(pickChangeMutation.error, displayString('page.contests.rosterSaveFailed')) : null}
+        onPick={(change) => pickWrite.change(change.participantId, change.isSelected)}
+        pickError={errorText(pickWrite.error, displayString('page.contests.rosterSaveFailed'))}
+        savedInPlace={pickWrite.savedInPlace}
         pickedAtById={buildPickedAtById(selectionState, entryId)}
         selectionGroups={selectionGroups}
         sport={contest.sport}

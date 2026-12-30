@@ -272,7 +272,9 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   It reads only the answer and the request, so the reason is a fact the API's answer states (a
   picks save's `returnedToDraft`), never one a screen works out from before and after. For this
   kind alone `useWrite` also answers `savedInPlace`, the only thing the shared `SavedLine`
-  accepts: it shows from a saved run until the next run starts, and never after a refusal. Its
+  accepts: it shows from a saved run until the next run starts, and never after a refusal.
+  A choice that is two operations (claim and clear a box) has two definitions and hands both
+  values to the one `SavedLine`, which shows the state of the write that ran last. Its
   users are listed in the comment on `apiSaveOnPress`; a form with a Save button is never one.
 - **One write, run apart, where one operation has two places to fail.** A screen may call
   `useWrite` twice with the same definition (a pick's save by the games, the tiebreaker's on the
@@ -282,6 +284,14 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   is logged; the press still gets its outcome.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a
   review trigger: it shows the member something the API has not decided.
+- **`merge` in `caches` has one user too**, the same pick, whose answer the contract says is only
+  what changed. `merge(xOptions, asked, next)` is typed to the read and reaches every cached read
+  of that operation asked with the named path and query values. `next` is pure and at module
+  level, and it places what the answer carries: rows replaced or removed by id, numbers taken from
+  the answer. It works nothing out. A number the answer lacks is a gap to raise on the answer,
+  and a test shows the cached read after the merge equals the read the API would answer. A second
+  user is a review trigger. A pick marks the entry's other reads stale only when its answer says
+  the entry went back to draft; a plain pick reads nothing.
 - **`lib/api-writes.ts` exports `apiWrite`, `apiStep`, `apiSaveOnPress` and `useWrite`** (with
   the types of their results). Another export is a new cross-cutting pattern and gets an architecture review first.
 - **In transition** (`architecture-principles.md` §5 row I): files not yet moved still use

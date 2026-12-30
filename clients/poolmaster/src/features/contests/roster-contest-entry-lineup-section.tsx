@@ -2,7 +2,8 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode, RefObject } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
 import type { Sport, SportNoun } from '@poolmaster/contract';
-import { Notice, SectionCard } from '@/features/shared/ui';
+import { Notice, SavedLine, SectionCard } from '@/features/shared/ui';
+import type { SavedInPlace } from '@/lib/api-writes';
 import {
   EditableSelectionGroup,
   LockedSelectionGroup,
@@ -34,6 +35,7 @@ export function RosterContestEntryLineupSection({
   onPick,
   pickError,
   pickedAtById,
+  savedInPlace,
   selectionGroups,
   sport,
 }: {
@@ -52,12 +54,14 @@ export function RosterContestEntryLineupSection({
   noun: SportNoun;
   /** Opens a tier, closes every tier (null), or hands on to the next short tier (undefined). */
   onExpandGroup: (groupId: string | null | undefined) => void;
-  /** Saves one tap; a refusal rejects, once the page has rolled it back. */
-  onPick: (change: PickChange) => Promise<unknown>;
+  /** Saves one tap; answers whether it was saved, once a refused one is rolled back. */
+  onPick: (change: PickChange) => Promise<{ saved: boolean }>;
   /** Why the last pick was refused. */
   pickError: string | null;
   /** When each picked participant was picked, so a full tier's swap drops the newest. */
   pickedAtById: ReadonlyMap<string, string>;
+  /** The select and unselect writes' saved state, for the Saved line; none on a preview, which saves nothing. */
+  savedInPlace?: readonly [SavedInPlace, SavedInPlace];
   selectionGroups: SelectionGroup[];
   sport: Sport | null;
 }) {
@@ -73,6 +77,7 @@ export function RosterContestEntryLineupSection({
       helpLink={howToPlay?.link}
       padded
       testId="contest-entry-lineup"
+      trailing={savedInPlace && isEditable ? <SavedLine savedInPlace={savedInPlace} testId="contest-entry-picks-saved" /> : undefined}
       title={title}
       titleTestId="contest-entry-builder-heading"
     >
@@ -88,11 +93,11 @@ export function RosterContestEntryLineupSection({
               key={group.groupId}
               noun={noun}
               onParticipantSelect={(participant) => {
-                // A refused pick is shown by the page's pick error and rolled back there.
+                // A refused pick is shown by the page's pick error and rolled back by its write.
                 void onPick({
                   participantId: participant.sportEventParticipantId,
                   isSelected: group.selectedParticipantIds.includes(participant.sportEventParticipantId),
-                }).catch(() => undefined);
+                });
               }}
               summary={lineupSummary}
             />
@@ -132,9 +137,11 @@ export function RosterContestEntryLineupSection({
                     onExpandGroup(nextGroup?.groupId);
                   }
                   void onPick({ participantId, isSelected: group.selectedParticipantIds.includes(participantId) })
-                    // A refused pick is shown by the page's pick error and rolled back there; the
-                    // refused tier is opened again so the fix is in view.
-                    .catch(() => onExpandGroup(group.groupId));
+                    // A refused pick is shown by the page's pick error and rolled back by its write;
+                    // the refused tier is opened again so the fix is in view.
+                    .then(({ saved }) => {
+                      if (!saved) onExpandGroup(group.groupId);
+                    });
                 }}
                 onToggle={() => onExpandGroup(isExpanded ? null : group.groupId)}
                 setToggleRef={(element) => {
