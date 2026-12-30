@@ -33,7 +33,7 @@ export class EmailUnsubscribeLinkInvalidError extends Error {
 
 export interface EmailPreferencesServiceOptions {
   users: Pick<UserRepository, 'findById'>;
-  optOuts: EmailOptOutRepository;
+  optOuts: Pick<EmailOptOutRepository, 'findByUser' | 'setOptedOut'>;
   suppressions: Pick<EmailSuppressionRepository, 'findByEmail'>;
   tokens: UnsubscribeTokens;
   logger?: FastifyBaseLogger;

@@ -27,7 +27,6 @@ import type {
   ContestRepository,
   FieldGameRepository,
   SportLeagueParticipantProviderMappingRepository,
-  SportLeagueParticipantRepository,
   SlotStatusRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -72,16 +71,15 @@ export interface WholeFieldFacts {
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
   readonly adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
-  readonly contests: ContestRepository;
-  readonly fieldGames: FieldGameRepository;
-  readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
-  readonly participants: SportLeagueParticipantRepository;
-  readonly slotStatuses: SlotStatusRepository;
-  readonly sportEventParticipants: SportEventParticipantRepository;
-  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
-  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
-  readonly sportEventRounds: SportEventRoundRepository;
-  readonly sportEvents: SportEventRepository;
+  readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
+  readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
+  readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
+  readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'>;
+  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findById' | 'findByIds' | 'findBySportEvent'>;
+  readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findGamesHeldElsewhere'>;
+  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'applyResults' | 'applyStatuses' | 'findMatchResults' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findResultsInRound' | 'saveGamePeriodScores'>;
+  readonly sportEventRounds: Pick<SportEventRoundRepository, 'findByNumber' | 'findBySportEvent' | 'findIdByNumber'>;
+  readonly sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'findLiveScoreTarget' | 'findRowById' | 'findScoringFamily' | 'findSport' | 'lockForWrite'>;
   /** The session types a race's slot runs, which its results are worked out by. */
   readonly playedSessions: PlayedSessionsReads;
 }

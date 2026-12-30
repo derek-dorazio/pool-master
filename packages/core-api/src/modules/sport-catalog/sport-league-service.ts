@@ -139,13 +139,13 @@ export interface SportLeagueServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
   sports: SportRepository;
-  sportLeagues: SportLeagueRepository;
+  sportLeagues: Pick<SportLeagueRepository, 'delete' | 'edit' | 'ensureMapping' | 'existsById' | 'findAll' | 'findCurrentSeason' | 'findNames' | 'findSettings' | 'lockForDelete' | 'setActive' | 'setSyncProviders'>;
   /** Which provider each of a league's syncs reads (#3994). */
   sportLeagueSyncs: Pick<SportLeagueSyncReads, 'findSyncProviders' | 'findSyncProvidersOf'>;
-  sportEvents: SportEventRepository;
+  sportEvents: Pick<SportEventRepository, 'countBySportLeagues' | 'delete'>;
   /** The contests on a test slot's event, which hold the slot. */
   sportEventContests: Pick<SportEventContestReader, 'countAllOnEvent'>;
-  participants: SportLeagueParticipantRepository;
+  participants: Pick<SportLeagueParticipantRepository, 'countBySportLeagues' | 'findBySportLeague' | 'updateRankings'>;
   /** Which contest types each sport league's active templates offer (#2020), and whether one picks players (#3288). */
   templates: Pick<ContestSetupRepository, 'findContestTypesOfSetups' | 'hasSetupPickingPlayers' | 'countSetupsOfSportLeague'>;
   /** The event pages and the leagues' cups on a sport league, which keep it from being deleted (#1400). */

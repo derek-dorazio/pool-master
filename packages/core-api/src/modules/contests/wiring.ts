@@ -61,33 +61,33 @@ export interface ContestPorts {
   readonly eventBracketSeats: EventBracketSeatsReads;
   /** Whether a contest's championship year takes no change any more (#4017): asked by its Re-settle. */
   readonly championshipYears: ChampionshipYearFrozenRead;
-  readonly contestConfigurations: ContestConfigurationRepository;
-  readonly contestEntries: ContestEntryRepository;
+  readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
+  readonly contestEntries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'findByContestAndSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad' | 'findNamesByContest' | 'findSubmitted' | 'findSubmittedOfSlot' | 'lockLeagueAndEnteredTeams'>;
   readonly entriesWithSquads: EntryWithSquadReads;
   readonly rosterPicks: RosterPickReads;
-  readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
+  readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntryAndEvent' | 'saveSettled'>;
   readonly gamePicks: GamePickReads;
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
-  readonly contestEntryStandings: ContestEntryStandingRepository;
+  readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findOfEntry' | 'findSettledChampionOfEntry' | 'findSettledChampions' | 'findSettledSurvivorSeasonOfEntry' | 'upsertMany'>;
   readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
-  readonly fieldGames: FieldGameRepository;
-  readonly contests: ContestRepository;
+  readonly fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
+  readonly contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findIdsCoveringSeasonSlot' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findSquaresOnGames' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById' | 'moveStatus'>;
   readonly compositeTotals: CompositeTotalsReads;
-  readonly gamePlayerStats: GamePlayerStatRepository;
-  readonly providerSettings: ProviderSettingsRepository;
-  readonly sportLeagues: SportLeagueRepository;
+  readonly gamePlayerStats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
+  readonly providerSettings: Pick<ProviderSettingsRepository, 'findBoxScoreWaits'>;
+  readonly sportLeagues: Pick<SportLeagueRepository, 'findMappingsSyncing'>;
   readonly leagueMemberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   readonly leagues: Pick<LeagueRepository, 'findById'>;
-  readonly participants: SportLeagueParticipantRepository;
+  readonly participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** The events owner's stored week polls (#3975), as a ranked pick'em reads them. */
   readonly weekPolls: Pick<WeekPollReader, 'findForEvents'>;
-  readonly sportEventParticipants: SportEventParticipantRepository;
-  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findByIds' | 'findFieldsForEvents' | 'findHighestStartedRound' | 'findPickedRows' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers' | 'isSeated'>;
+  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'findGameInEvent' | 'findGameLocks' | 'findGameTimes' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findResultsByGameIds' | 'findResultsInSeasonSlot' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findStructuresBySportEvents' | 'roundHoldsPeriodScore'>;
   /** Several slots' results in one statement, held only to build the game results reader (#4052). */
   readonly slotResultsBatch: SlotResultsBatchRepository;
   /** The Games' provider ids, held only to build the event games reader. */
-  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
-  readonly sportEvents: SportEventRepository;
+  readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
+  readonly sportEvents: Pick<SportEventRepository, 'countParticipants' | 'findAllWithMatchFormats' | 'findContestEvents' | 'findNoticeEvents' | 'findRowsByIds' | 'findWithMatchFormats'>;
   readonly squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   readonly squads: Pick<SquadRepository, 'findById' | 'countActiveByLeague'>;
   readonly squares: Pick<ContestSquaresRepository, 'findDraw' | 'findSquares' | 'replaceWinners'>;
@@ -101,7 +101,7 @@ function createContestLeaderboardReadDeps(
   eventField: LeaderboardFieldReads;
   eventGames: EventGamesReader;
   gameResults: GameResultsReader;
-  predictions: ContestEntryRoundMatchPredictionRepository;
+  predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntryAndEvent' | 'saveSettled'>;
   gamePicks: GamePickReads;
   picks: RosterPickReads;
   polls: Pick<WeekPollReader, 'findForEvents'>;

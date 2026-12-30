@@ -172,8 +172,8 @@ export interface IngestionServiceDependencies {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
   registry: ProviderRegistry;
-  sportEvents: SportEventRepository;
-  syncRuns: ProviderSyncRunRepository;
+  sportEvents: Pick<SportEventRepository, 'findFeedScope' | 'findLinks' | 'findSyncDetail' | 'summarizeByProviders'>;
+  syncRuns: Pick<ProviderSyncRunRepository, 'countFinishedByProvider' | 'create' | 'createWithJob' | 'failInterrupted' | 'findByBackgroundJobIds' | 'findById' | 'findInProgressOfJob' | 'findManyByIds' | 'findSubmittedOfJob' | 'move'>;
   /** The synced sport leagues, counted per provider on the provider list. */
   sportLeagues: Pick<SportLeagueSyncReads, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
   /** The Provider rows (#1997). */
@@ -197,8 +197,8 @@ export interface IngestionServiceDependencies {
 export class IngestionService {
   private readonly years: ChampionshipYearFrozenRead;
   private readonly registry: ProviderRegistry;
-  private readonly sportEvents: SportEventRepository;
-  private readonly syncRuns: ProviderSyncRunRepository;
+  private readonly sportEvents: Pick<SportEventRepository, 'findFeedScope' | 'findLinks' | 'findSyncDetail' | 'summarizeByProviders'>;
+  private readonly syncRuns: Pick<ProviderSyncRunRepository, 'countFinishedByProvider' | 'findById'>;
   private readonly sportLeagues: Pick<SportLeagueSyncReads, 'countSyncedByProvider' | 'findEventsProviderCodes'>;
   private readonly providerSettings: Pick<ProviderSettingsRepository, 'findAll'>;
   private readonly webhooks: Pick<ProviderWebhookSwitch, 'isOn' | 'isSecretSet'>;

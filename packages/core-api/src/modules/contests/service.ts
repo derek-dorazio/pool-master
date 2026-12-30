@@ -272,9 +272,9 @@ function createNoopLogger(): LifecycleLogger {
  * checked at run time; every repository here is required.
  */
 export interface ContestServiceDeps {
-  contests: ContestRepository;
-  configurations: ContestConfigurationRepository;
-  entries: ContestEntryRepository;
+  contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
+  configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
+  entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'findByContestAndSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
   /** The contest's entries with their teams' names (#3995). */
   entriesWithSquads: EntryWithSquadReads;
   picks: Pick<RosterPickReads, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant'>;
@@ -299,7 +299,7 @@ export interface ContestServiceDeps {
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   users: Pick<UserRepository, 'findByIds'>;
-  sportEvents: SportEventRepository;
+  sportEvents: Pick<SportEventRepository, 'countParticipants' | 'findContestEvents' | 'findNoticeEvents' | 'findRowsByIds'>;
   eventField: LeaderboardFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: CompositeTotalsReads;

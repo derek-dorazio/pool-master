@@ -88,13 +88,13 @@ export interface FindingsNeedingAction {
 }
 
 export interface ProviderSyncFindingServiceDeps {
-  repository: ProviderSyncFindingRepository;
+  repository: Pick<ProviderSyncFindingRepository, 'countOpenNotAboutOverridesByLeague' | 'countOpenOfSeveritiesBySubject' | 'escalateOpenOfLeagueValues' | 'findAll' | 'findById' | 'findOpenLeagueValues' | 'hasOpenOfOverride' | 'openAboutOverrides' | 'raise' | 'resolveOpenMovedSubjects' | 'resolveOpenOfCompetitionWithoutEventExceptValues' | 'resolveOpenOfCup' | 'resolveOpenOfEvent' | 'resolveOpenOfEventAndMatch' | 'resolveOpenOfEventAtProvider' | 'resolveOpenOfEventAtProviderExceptValues' | 'resolveOpenOfEventMatches' | 'resolveOpenOfEventValues' | 'resolveOpenOfLeagueAtProvider' | 'resolveOpenOfLeagueAtProviderNotSeenSince' | 'resolveOpenOfLeagueCompetitionValues' | 'resolveOpenOfLeagueExceptParticipants' | 'resolveOpenOfLeagueExceptValues' | 'resolveOpenOfLeagueSlots' | 'resolveOpenOfLeagueValues' | 'resolveOpenOfLeagueWithoutEventValues' | 'resolveOpenOfLeagues' | 'resolveOpenOfLeaguesAtSyncKind' | 'resolveOpenOfOverrides' | 'resolveOpenOfProviderEventsExceptSlots' | 'resolveOpenOfProviderExceptLeagueSyncKinds' | 'resolveOpenOfProviderExceptSeasons' | 'resolveOpenOfProviderExceptSlots' | 'resolveOpenOfProviderExceptValues' | 'resolveOpenOfProviders' | 'resolveOpenOfSeasonEventsExceptValues' | 'resolveOpenOfSeasonSlotNotSeenSince' | 'resolveOpenOfSeasonSlots' | 'resolveOpenOfSeasonValueExceptSlots' | 'resolveOpenOfSyncRun' | 'setStatus'>;
   /** The Provider rows, read only by the webhook secret check (`checkWebhookSecrets`); every other question takes the row id its caller holds (#3406). */
   providers: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Mapping a participant from a finding goes through the participants' own bind. */
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
   /** A league's slot definitions, asked of the sport catalog, and the names a Provider's tournaments are placed on them by (#2011). */
-  slotDefinitions: SlotDefinitionReader;
+  slotDefinitions: Pick<SlotDefinitionReader, 'findEventsMappingAt' | 'findNames'>;
   slotNamePatterns: Pick<ProviderDefinitionMappingRepository, 'findSlotNamePatterns' | 'addSlotNamePattern'>;
   /** Builds a Re-run's rating job (#2028), which its route starts (#3152). */
   jobs: JobRequests;

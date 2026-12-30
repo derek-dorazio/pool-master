@@ -14,7 +14,7 @@ import { mapSportToDto } from '../../mappers';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface SportsModuleOptions {
-  sports: SportRepository;
+  sports: Pick<SportRepository, 'findAll'>;
   /** The sports list this container read lately (#1181), built by the composition root (#3244). */
   sportListCache: ReadCache<SportListResponse>;
 }
@@ -38,6 +38,6 @@ export function sportsModule(fastify: FastifyInstance, opts: SportsModuleOptions
 }
 
 /** The sports list, kept in `lists` for its TTL as of `now`. */
-function listSports(sports: SportRepository, lists: ReadCache<SportListResponse>, now: Clock): () => Promise<SportListResponse> {
+function listSports(sports: Pick<SportRepository, 'findAll'>, lists: ReadCache<SportListResponse>, now: Clock): () => Promise<SportListResponse> {
   return () => lists.get('', now(), async () => ({ sports: (await sports.findAll()).map(mapSportToDto) }));
 }

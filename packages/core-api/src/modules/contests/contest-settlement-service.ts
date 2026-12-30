@@ -144,8 +144,8 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   gameResults: Pick<GameResultsReads, 'slotResults' | 'gameResult'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
-  sportEvents: SportEventRepository;
-  contests: ContestRepository;
+  sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
+  contests: Pick<ContestRepository, 'findIdsCoveringSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions' | 'upsertMany'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'sumByEntryOfContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;

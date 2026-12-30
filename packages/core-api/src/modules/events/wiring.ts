@@ -128,7 +128,7 @@ export interface EventPorts {
   /** What a list of standing overrides names each one's place by (#3975), joined from the owners of those rows. */
   readonly adminOverridePlaces: AdminOverridePlaces;
   readonly backgroundJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
-  readonly bracketSeats: BracketSeatRepository;
+  readonly bracketSeats: Pick<BracketSeatRepository, 'findSlotSeats' | 'isEventSeatsFed' | 'linkTestPlayInSlots' | 'setPlayInLinks' | 'setSeasonSeedGroupNames' | 'setTeams'>;
   readonly eventBracketSeats: EventBracketSeatsReads;
   readonly eventSetSlots: EventSetSlotReads;
   /** What an event asks of its Season and sport league (#3993). */
@@ -146,36 +146,36 @@ export interface EventPorts {
   readonly sportLeagueSyncs: SportLeagueSyncReads;
   /** The event on a Season slot. */
   readonly slotPlays: Pick<SlotPlayReader, 'findEventIdOnSlot' | 'findEventOnSlot' | 'findSlotKickoffs' | 'findSlotIdsOfEvents'>;
-  readonly slotPlayWriter: SlotPlayWriter;
+  readonly slotPlayWriter: Pick<SlotPlayWriter, 'setPlayInAdvances' | 'takeSlots'>;
   readonly seatPickVoids: SeatPickVoidWriter;
   /** Whether an event's, a slot's or a Season's championship year takes no change any more (#4017). */
   readonly championshipYears: ChampionshipYearFrozenRead;
   /** A league's unfinished player-pick contests, which a profile edit may not strand (#3520). */
   readonly clutchCardOfferings: ClutchCardOfferingReader;
-  readonly contestSetups: ContestSetupRepository;
-  readonly contestConfigurations: ContestConfigurationRepository;
-  readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
-  readonly contests: ContestRepository;
+  readonly contestSetups: Pick<ContestSetupRepository, 'countSetups' | 'countSetupsOfSportLeague' | 'findContestTypesOfSetups' | 'hasSetupPickingPlayers'>;
+  readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
+  readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
+  readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findIdsCoveringSeasonSlot' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
   /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
   readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
-  readonly fieldGames: FieldGameRepository;
+  readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
   /** What a customer league is called, on the root admin's list of an event's contests (#3995). */
   readonly leagues: Pick<LeagueRepository, 'findNames'>;
-  readonly gamePlayerStats: GamePlayerStatRepository;
+  readonly gamePlayerStats: Pick<GamePlayerStatRepository, 'emptyStatValue' | 'findFinalBoxScoreAwaitedGames' | 'findGameStats' | 'findLatestFinalBoxScoreAt' | 'findPlayerLine' | 'findStatGames' | 'findStats' | 'replaceGameStats'>;
   readonly playerPickContests: Pick<PlayerPickContestReader, 'findSettledSlotIds'>;
-  readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
-  readonly participants: SportLeagueParticipantRepository;
+  readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent' | 'findOfKindInLeague'>;
+  readonly participants: Pick<SportLeagueParticipantRepository, 'countBySportLeagues' | 'findByIds' | 'findBySportLeague' | 'findIdsInLeague' | 'updateRankings'>;
   readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'exists' | 'findById' | 'findBySportLeague'>;
   readonly platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
   readonly platformLockProfiles: Pick<PlatformLockProfileRepository, 'findById'>;
   readonly platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
   readonly platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById' | 'findBySportLeague'>;
   readonly fieldRatings: FieldRatingsReads;
-  readonly playerTierSets: PlayerTierSetRepository;
+  readonly playerTierSets: Pick<PlayerTierSetRepository, 'findActivePlayerRows' | 'writeSet'>;
   /** How many teams a league's weekly poll ranks (#3975), joined from the sport catalog's and the providers' answers. */
   readonly leaguePollSizes: LeaguePollSizes;
   /** The events owner's stored week polls and their one writer (#3975). */
-  readonly weekPolls: WeekPollReader;
+  readonly weekPolls: Pick<WeekPollReader, 'findWeekPolls'>;
   readonly weekPollWriter: WeekPollWriter;
   /** The providers' owner's answer of how many teams a provider league's poll ranks, for the provider switch gate. */
   readonly providerSettings: Pick<ProviderSettingsRepository, 'findPollRankCounts' | 'findBoxScoreWaits'>;
@@ -183,20 +183,20 @@ export interface EventPorts {
   readonly providerDefinitionMappings: Pick<ProviderDefinitionMappingRepository, 'namesPosition' | 'findSlotNamePatterns'>;
   readonly providerRemap: ProviderRemapRows;
   readonly providerSyncFindings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
-  readonly slotStatuses: SlotStatusRepository;
-  readonly slotTiebreakers: SlotTiebreakerRepository;
-  readonly sportEventContests: SportEventContestReader;
-  readonly sportEventParticipants: SportEventParticipantRepository;
-  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
-  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
+  readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots' | 'findStatus'>;
+  readonly slotTiebreakers: Pick<SlotTiebreakerRepository, 'findChoice' | 'findChoicesByEvent' | 'findTiebreakerGameIds'>;
+  readonly sportEventContests: Pick<SportEventContestReader, 'countAllOnEvent' | 'countPicksOfRow' | 'findContests' | 'findPickedRowIds'>;
+  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'createMany' | 'delete' | 'deleteMany' | 'findBracketTeams' | 'findById' | 'findBySportEvent' | 'findFieldForEvent' | 'findFieldRow' | 'findFieldRowStatus' | 'findFieldTeams' | 'findOnField' | 'findSlotField' | 'findTeamRows' | 'hasField' | 'isSeated' | 'updateMany'>;
+  readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent' | 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere' | 'findSideResultId'>;
+  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'addMatches' | 'applyResults' | 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'edit' | 'findGameInEvent' | 'findGameLocks' | 'findGameTimes' | 'findMatchResults' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findResultsInRound' | 'findResultsInSeasonSlot' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findStructuresBySportEvents' | 'placeSides' | 'replaceBracket' | 'roundHoldsPeriodScore' | 'saveGamePeriodScores'>;
   /** Held only to build the game results reader (#4052). */
   readonly slotResultsBatch: SlotResultsBatchRepository;
-  readonly sportEventRounds: SportEventRoundRepository;
-  readonly sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository;
-  readonly sportEventSlotTiers: SportEventSlotTierRepository;
-  readonly sportEvents: SportEventRepository;
-  readonly sportLeagueSeasons: SportLeagueSeasonRepository;
-  readonly sportLeagues: SportLeagueRepository;
+  readonly sportEventRounds: Pick<SportEventRoundRepository, 'countCalledOffRounds' | 'createMany' | 'findByNumber' | 'findBySportEvent' | 'findIdByNumber' | 'findResultFacts' | 'reschedule'>;
+  readonly sportEventSlotParticipantValuations: Pick<SportEventSlotParticipantValuationRepository, 'findIdsOfRows' | 'findLastPlaces' | 'findOfRows'>;
+  readonly sportEventSlotTiers: Pick<SportEventSlotTierRepository, 'findByKeys'>;
+  readonly sportEvents: Pick<SportEventRepository, 'countBySportLeagues' | 'countParticipants' | 'countTiers' | 'countUnpricedActiveParticipants' | 'countUntieredActiveParticipants' | 'createMany' | 'delete' | 'deleteProviderRefs' | 'edit' | 'existsById' | 'findAutoReleaseCheck' | 'findBracketSyncTarget' | 'findCoveredAtProvider' | 'findEmptyTierNumbers' | 'findFeedScope' | 'findFieldFeedIds' | 'findHandEntryState' | 'findIdsAtProviderId' | 'findIdsByProviderRefs' | 'findIdsPlayingIn' | 'findNameShape' | 'findPlay' | 'findPlayerSetDue' | 'findRowById' | 'findScoringFamily' | 'findSlots' | 'findSlotsInPlayOrder' | 'findSport' | 'findSyncDetail' | 'findSyncDetails' | 'findSyncedByIds' | 'findSyncedByProviderRefs' | 'findWithMatchFormats' | 'findWithRoundCounts' | 'lockForWrite' | 'markFieldChanged' | 'markScheduleChanged' | 'moveStatus' | 'recordAutoReleaseCheck' | 'writeFacts'>;
+  readonly sportLeagueSeasons: Pick<SportLeagueSeasonRepository, 'createTestSlot' | 'deleteTestSlot' | 'findScoredFormats' | 'findSlotDates' | 'findSlotLockKinds' | 'findSlotLockTimes' | 'findSlotStartFacts' | 'findSlotStarts' | 'findTestSlotFacts' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'writeSlotStart'>;
+  readonly sportLeagues: Pick<SportLeagueRepository, 'delete' | 'edit' | 'ensureMapping' | 'existsById' | 'findAll' | 'findCurrentSeason' | 'findEventDefaults' | 'findMappingsSyncing' | 'findNames' | 'findPlayerTierProfileId' | 'findReleaseSettings' | 'findSettings' | 'lockForDelete' | 'setActive' | 'setSyncProviders'>;
   readonly sports: SportRepository;
 }
 
@@ -236,7 +236,7 @@ export function createPlayerTierSetService(
 
 /** The step every result writer takes before changing a result in a slot that may have settled (18.B). */
 function createSettledSlotCorrections(
-  ports: Pick<EventPorts, 'contests' | 'slotStatuses'>,
+  ports: { readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>; readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'> },
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   logger?: FastifyBaseLogger,
 ): SettledSlotCorrections {
@@ -245,7 +245,15 @@ function createSettledSlotCorrections(
 
 /** Stroke-play round results, from the feed and the test-event admin (#2008). */
 export function createStrokePlayResultService(
-  ports: ResultWriteOverrides & Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents'>,
+  ports: ResultWriteOverrides & {
+    readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
+    readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
+    readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
+    readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'>;
+    readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findById' | 'findBySportEvent'>;
+    readonly sportEventRounds: Pick<SportEventRoundRepository, 'findByNumber' | 'findBySportEvent' | 'findIdByNumber'>;
+    readonly sportEvents: Pick<SportEventRepository, 'findScoringFamily' | 'findSport' | 'lockForWrite'>;
+  },
   /** Where a round changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   /** The event's derived facts, written with a root admin's round scores (#3111). */
@@ -270,7 +278,16 @@ export function createStrokePlayResultService(
 
 /** A finish-position event's results: the admin's finishing order (#622) and the feed's race sessions (#2045). */
 export function createRaceResultService(
-  ports: ResultWriteOverrides & Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents' | 'playedSessions'>,
+  ports: ResultWriteOverrides & {
+    readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
+    readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findStandings'>;
+    readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
+    readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'>;
+    readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findBySportEvent'>;
+    readonly sportEventRounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
+    readonly sportEvents: Pick<SportEventRepository, 'findRowById' | 'findScoringFamily' | 'findSport' | 'lockForWrite'>;
+    readonly playedSessions: EventPorts['playedSessions'];
+  },
   /** Where a finishing order changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   /** The event's derived facts, written with a root admin's finishing order (#3111). */
@@ -370,7 +387,13 @@ export interface SportEventServices {
 }
 
 export function createMatchResultService(
-  ports: Pick<EventPorts, 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
+  ports: {
+    readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
+    readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'>;
+    readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'applyResults' | 'findMatchResults' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findResultsInRound' | 'saveGamePeriodScores'>;
+    readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent'>;
+    readonly sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'lockForWrite'>;
+  },
   /** What follows each result and score (#1946), contests going live included (#2914). */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
@@ -400,7 +423,15 @@ export function createMatchResultService(
  * their "Contest is live" email and settles the squares contests on its game (#1954).
  */
 export function createGameScoreWriterDeps(
-  ports: ResultWriteOverrides & Pick<EventPorts, 'contests' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEvents'>,
+  ports: ResultWriteOverrides & {
+    readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
+    readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
+    readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'>;
+    readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
+    readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findGamesHeldElsewhere'>;
+    readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'applyResults' | 'applyStatuses' | 'findMatchResults' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findResultsInRound' | 'saveGamePeriodScores'>;
+    readonly sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'lockForWrite'>;
+  },
   providerCode: ProviderCode,
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll' | 'collectResults'>,
   findings: Pick<ProviderSyncFindingService, 'raise'>,
@@ -424,17 +455,21 @@ export function createGameScoreWriterDeps(
 }
 
 /** The event's games as every module asks about them (#3964). It alone reads a shape or a schedule from the match port; a result is `createGameResultsReader`'s. Other services hold the port to write, and the two result writers also read through it the results they compare. */
-export function createEventGamesReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'sportEventRoundMatchGames'>): EventGamesReader {
+export function createEventGamesReader(ports: { readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'findGameLocks' | 'findGameTimes' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findStructuresBySportEvents'>; readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'> }): EventGamesReader {
   return new EventGamesReader({ matches: ports.sportEventRoundMatches, games: ports.sportEventRoundMatchGames });
 }
 
 /** A Game's score as other modules ask about it (#4052): one slot's results, the Games a row names, or the one match an edit changed. */
-export function createGameResultsReader(ports: Pick<EventPorts, 'sportEventRoundMatches' | 'slotResultsBatch'>): GameResultsReader {
+export function createGameResultsReader(ports: { readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'findGameInEvent' | 'findResultsByGameIds' | 'findResultsInSeasonSlot' | 'roundHoldsPeriodScore'>; readonly slotResultsBatch: SlotResultsBatchRepository }): GameResultsReader {
   return new GameResultsReader({ matches: ports.sportEventRoundMatches, slotsBatch: ports.slotResultsBatch });
 }
 
 /** The event's field as the contest and email readers read it, one read per question (#3985). */
-export function createEventFieldReader(ports: Pick<EventPorts, 'eventSetSlots' | 'sportEventParticipants' | 'sportEvents'>): EventFieldReader {
+export function createEventFieldReader(ports: {
+    readonly eventSetSlots: EventPorts['eventSetSlots'];
+    readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldsForEvents' | 'findHighestStartedRound' | 'findPickedRows' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
+    readonly sportEvents: Pick<SportEventRepository, 'findAllWithMatchFormats' | 'findWithMatchFormats'>;
+  }): EventFieldReader {
   return new EventFieldReader({
     setSlots: ports.eventSetSlots,
     sportEvents: ports.sportEvents,
@@ -464,7 +499,6 @@ export function createSportEventParticipantService(
     entries: new AdminOverrideEntries({ overrides: ports.adminOverrides, years: ports.championshipYears }),
     field: ports.sportEventParticipants,
     eventContests: ports.sportEventContests,
-    participants: ports.participants,
     eventGames: createEventGamesReader(ports),
     tiers: ports.sportEventSlotTiers,
     setSlots: ports.eventSetSlots,

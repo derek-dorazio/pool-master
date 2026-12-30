@@ -80,7 +80,7 @@ export interface SquaresServiceDeps {
   gameResults: Pick<GameResultsReads, 'gameResult'>;
   field: Pick<SportEventParticipantRepository, 'findByIds'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
-  squares: ContestSquaresRepository;
+  squares: Pick<ContestSquaresRepository, 'claim' | 'clear' | 'countSquares' | 'findDraw' | 'findSquareAt' | 'findSquares' | 'findWinners' | 'recordDraw'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest'>;
   /** Sends each entry with a box a receipt of its boxes' numbers once they are drawn (#867); none sends nothing. */
   receipts?: SquaresDrawnNotice;

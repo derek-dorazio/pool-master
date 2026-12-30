@@ -20,7 +20,6 @@ import type { Clock } from '../../core/clock';
 import type {
   AdminOverrideRepository,
   ContestRepository,
-  SportLeagueParticipantRepository,
   SportEventParticipantPatch,
   SportEventParticipantRepository,
   BracketTeam,
@@ -134,17 +133,16 @@ const STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS];
 export interface SportEventParticipantServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  sportEvents: SportEventRepository;
+  sportEvents: Pick<SportEventRepository, 'findHandEntryState' | 'findWithMatchFormats' | 'markFieldChanged'>;
   /** The standing overrides of the field rows an edit changes, read once per edit (#3286). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf'>;
   /** Raises the warning on an override whose field row the seats drop and the field keeps (#3499). */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags'>;
   /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
   entries: Pick<AdminOverrideEntries, 'record' | 'recordMany' | 'lockFor'>;
-  field: SportEventParticipantRepository;
+  field: Pick<SportEventParticipantRepository, 'createMany' | 'delete' | 'deleteMany' | 'findBracketTeams' | 'findById' | 'findBySportEvent' | 'findFieldForEvent' | 'findFieldRow' | 'findFieldRowStatus' | 'findFieldTeams' | 'findOnField' | 'findSlotField' | 'isSeated' | 'updateMany'>;
   /** The picks on a field row, which keep it on the field. */
   eventContests: Pick<SportEventContestReader, 'countPicksOfRow' | 'findPickedRowIds'>;
-  participants: SportLeagueParticipantRepository;
   /** The event's games, which say which field rows are seated in its bracket. */
   eventGames: Pick<EventGamesReads, 'seatedFieldRows'>;
   /**

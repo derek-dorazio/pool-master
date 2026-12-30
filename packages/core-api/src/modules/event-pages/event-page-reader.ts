@@ -13,7 +13,7 @@ import type { ContestSetupRepository, EventPageRepository, EventPageRow, SportLe
 import type { EventPage, EventPageAddress, EventPageLookup, EventPageOffer, Sport } from '@poolmaster/shared/domain';
 
 export interface EventPageReaderDeps {
-  pages: EventPageRepository;
+  pages: Pick<EventPageRepository, 'findActive' | 'findActiveOfEvents' | 'findByUrlSegments' | 'findOffers'>;
   sportLeagues: Pick<SportLeagueRepository, 'findAddresses'>;
   templates: Pick<ContestSetupRepository, 'findSetupsByIds'>;
 }
