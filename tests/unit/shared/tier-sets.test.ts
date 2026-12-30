@@ -241,12 +241,13 @@ describe('duePlayerSetSlots', () => {
 });
 
 describe('tierSetKindOf and contestSetChoice', () => {
-  it('reads a Clutch Card from its player set, a tiered or budget contest from its team set, and a contest type that picks from no set from the team set, the event\'s own', () => {
-    expect([ContestType.CLUTCH_CARD, ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.PICK_EM].map(tierSetKindOf)).toEqual([TierSetKind.PLAYER, TierSetKind.FIELD, TierSetKind.FIELD, null]);
-    expect([contestSetChoice(ContestType.CLUTCH_CARD, ['final']), contestSetChoice(ContestType.PICK_EM, ['final'])]).toEqual([
+  it('reads a Clutch Card from its player set and a tiered or budget contest from its team set, and names no set for a contest type that picks from none', () => {
+    expect([ContestType.CLUTCH_CARD, ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW].map(tierSetKindOf)).toEqual([TierSetKind.PLAYER, TierSetKind.FIELD, TierSetKind.FIELD, null]);
+    expect([contestSetChoice(ContestType.CLUTCH_CARD, ['final']), contestSetChoice(ContestType.TIERED, ['final'])]).toEqual([
       { coveredSlotDefinitionIds: ['final'], setKind: TierSetKind.PLAYER },
       { coveredSlotDefinitionIds: ['final'], setKind: TierSetKind.FIELD },
     ]);
+    expect([contestSetChoice(ContestType.RANDOM_DRAW, ['final']), contestSetChoice(ContestType.PICK_EM, ['final'])]).toEqual([null, null]);
   });
 });
 

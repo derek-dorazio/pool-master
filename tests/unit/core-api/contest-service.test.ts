@@ -1631,7 +1631,7 @@ describe('ContestService', () => {
           ]),
         }),
         eventField: fieldReads(leaderboardField, leaderboardPlayers),
-        tiers: tierReads({ countTiersOfSet: async (_sportEventId, { setKind }) => (setKind === TierSetKind.PLAYER ? 2 : 5) }),
+        tiers: tierReads({ countTiersOfSet: async (_sportEventId, choice) => (choice?.setKind === TierSetKind.PLAYER ? 2 : 5) }),
         compositeTotals: { findCompositeTotals },
       });
 

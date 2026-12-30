@@ -116,7 +116,8 @@ export function randomDrawField<T extends Pick<SportEventParticipant, 'participa
 
 /**
  * The event's field as the selection room's selection lists show it: each row with its
- * participant's identity and its effective tier and price, in tier order then by name.
+ * participant's identity and its effective tier and price, in tier order then by name; by name alone
+ * where the contest picks from no set, so no row has a tier (#4080).
  *
  * A row is selectable exactly while its field entry is active. The unavailable ones stay in
  * the list with their status rather than being filtered out, because a selection room has to be

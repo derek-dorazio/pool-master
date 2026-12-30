@@ -149,6 +149,9 @@ export interface PickSet {
   salaryCap: number | null;
 }
 
+/** No set: nothing tiered, nothing valued, no cap. */
+const NO_PICK_SET: PickSet = { tiers: [], valuations: [], salaryCap: null };
+
 /** A price preview (#2107): who the slot's prices would go to, and the best and worst of them. */
 export interface PricePreview {
   activeParticipantCount: number;
@@ -316,8 +319,8 @@ export class SportEventTierService {
    * Don't use for: a budget's cap (`salaryCaps`), the slots holding any set (`holdingSlots`), or a
    * slot route's Season slot (`requirePlayedInSlot`).
    */
-  async tierSetSlots(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, ContestSetSlot>> {
-    return this.deps.setSlots.findContestSetSlots(sportEventIds, choice);
+  async tierSetSlots(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, ContestSetSlot>> {
+    return choice === null ? new Map() : this.deps.setSlots.findContestSetSlots(sportEventIds, choice);
   }
 
   /** Whether each whole-Season tiered or budget contest's pool is valued (`seasonPoolValues`, #3075). */
@@ -352,14 +355,14 @@ export class SportEventTierService {
    * covers none, is left out. A fixed number of reads however many events.
    * Don't use for: a room or a pick change, whose set already carries its cap (`roomPickSet`, `getPickSheet`).
    */
-  async salaryCaps(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, number>> {
+  async salaryCaps(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, number>> {
     const slots = await this.tierSetSlots(sportEventIds, choice);
     return new Map([...slots].flatMap(([sportEventId, slot]): Array<[string, number]> =>
       slot.pricing === null ? [] : [[sportEventId, slot.pricing.salaryCap]]));
   }
 
   /** The one event's slot whose set a contest picks from (`tierSetSlots`), or undefined when it covers none. */
-  private async contestSetSlot(sportEventId: string, choice: ContestSetChoice): Promise<ContestSetSlot | undefined> {
+  private async contestSetSlot(sportEventId: string, choice: ContestSetChoice | null): Promise<ContestSetSlot | undefined> {
     return (await this.tierSetSlots([sportEventId], choice)).get(sportEventId);
   }
 
@@ -393,7 +396,8 @@ export class SportEventTierService {
    * the event covers no such slot or its set has no tiers.
    * Don't use for: the tiers themselves (`listTiers`), or how many are placed in each (`tierSizes`).
    */
-  async countTiersOfSet(sportEventId: string, choice: ContestSetChoice): Promise<number> {
+  async countTiersOfSet(sportEventId: string, choice: ContestSetChoice | null): Promise<number> {
+    if (choice === null) return 0;
     return itemAt(await this.countTiersOfSets([{ sportEventId, choice }]), 0, 'tier count');
   }
 
@@ -403,9 +407,12 @@ export class SportEventTierService {
    * (`EventSetSlotReader.findSetSlotOfEach`) and one count, however many asks.
    * Don't use for: one contest's set (`countTiersOfSet`).
    */
-  async countTiersOfSets(asks: readonly { sportEventId: string; choice: ContestSetChoice }[]): Promise<number[]> {
-    const slots = await this.deps.setSlots.findSetSlotOfEach(asks.map(({ sportEventId, choice }) => ({ sportEventId, ...choice })));
-    const chosen = asks.map(({ choice }, index) => ({ setKind: choice.setKind, slot: slots.at(index) }));
+  async countTiersOfSets(asks: readonly { sportEventId: string; choice: ContestSetChoice | null }[]): Promise<number[]> {
+    const setAsks = asks.flatMap(({ sportEventId, choice }) => (choice === null ? [] : [{ sportEventId, ...choice }]));
+    const slots = await this.deps.setSlots.findSetSlotOfEach(setAsks);
+    // One slot per ask that names a set, in their order; an ask that names none takes no slot.
+    let next = 0;
+    const chosen = asks.map(({ choice }) => ({ setKind: choice?.setKind ?? TierSetKind.FIELD, slot: choice === null ? undefined : slots.at(next++) }));
     const slotIds = [...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))];
     if (slotIds.length === 0) return asks.map(() => 0);
     const counts = await this.deps.sportEvents.countTiers(slotIds, [...new Set(chosen.map(({ setKind }) => setKind))]);
@@ -505,11 +512,13 @@ export class SportEventTierService {
    * The set a contest's pick room shows (#2044, #2030): the tiers of the slot `choice` names with
    * who is placed in each, every valued row's tier and price, and the salary cap. `field` is the
    * set's rows, which the room has already read (the event's player rows for a PLAYER set, its
-   * field otherwise), so they are not read again (#1196).
+   * field otherwise), so they are not read again (#1196). A contest that picks from no set
+   * (`contestSetChoice` answers null, a random draw's) has no tiers, values or cap, and reads none.
    * Don't use for: a setup's preview (`previewPickSet`), a pick change (`getPickSheet`), several
    * events' tiers (`getEffectiveTiersForSportEvents`), or the cap alone (`salaryCaps`).
    */
-  async roomPickSet(sportEventId: string, field: readonly SportEventParticipant[], choice: ContestSetChoice): Promise<PickSet> {
+  async roomPickSet(sportEventId: string, field: readonly SportEventParticipant[], choice: ContestSetChoice | null): Promise<PickSet> {
+    if (choice === null) return NO_PICK_SET;
     return this.pickSetOf(await this.contestSetSlot(sportEventId, choice), choice.setKind, field);
   }
 
@@ -525,7 +534,7 @@ export class SportEventTierService {
 
   /** The slot's set of `setKind` as a roster is picked from it: one read each of its tiers and its valuations. */
   private async pickSetOf(slot: ContestSetSlot | undefined, setKind: TierSetKind, field: readonly SportEventParticipant[]): Promise<PickSet> {
-    if (slot === undefined) return { tiers: [], valuations: [], salaryCap: null };
+    if (slot === undefined) return NO_PICK_SET;
     const [slotTiers, valuations] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, setKind),
       this.deps.valuations.findBySlot(slot.id, setKind),
@@ -557,15 +566,15 @@ export class SportEventTierService {
    * its salary cap, and which rows are on it (the event's player rows for a PLAYER set, its team
    * rows otherwise). No row is read here: a pick change reads the rows it checks by id
    * (`getPickSheetRows`). Two statements however large the field: the event's slots and the set's
-   * tiers. An event holding no set answers no tiers and no cap.
-   * Use it for: `EntryPickChangeService`'s select and unselect, and a drawn contest's receipts
-   * (`SelectionService.loadReceipts`), and nothing else.
+   * tiers. An event holding no set, and a contest that picks from none, answer no tiers and no cap.
+   * Use it for: `EntryPickChangeService`'s select and unselect, and nothing else.
    * Don't use it for: the selection room (`roomPickSet`) or a pick preview (`previewPickSet`),
    * which show the field by name, or anything shown on a screen.
    */
-  async getPickSheet(sportEventId: string, choice: ContestSetChoice): Promise<PickSheet> {
+  async getPickSheet(sportEventId: string, choice: ContestSetChoice | null): Promise<PickSheet> {
     const slot = await this.contestSetSlot(sportEventId, choice);
-    const setKind = choice.setKind;
+    // A contest that picks from no set is judged against the event's own field rows, untiered.
+    const setKind = choice?.setKind ?? TierSetKind.FIELD;
     const slotTiers = slot === undefined ? [] : await this.deps.tiers.findBySlot(slot.id, setKind);
     return {
       scope: { sportEventId, setKind, sportEventSlotId: slot?.id ?? null },
@@ -577,8 +586,7 @@ export class SportEventTierService {
   /**
    * The named rows of a pick sheet (#3973), each with its tier and price in the set; an id that is
    * not a row of the sheet is left out. One statement, growing with the ids asked, never the field.
-   * Use it for: a pick change's picked row, and the rows its entry holds read under the entry's lock;
-   * and a drawn contest's receipts, for the dealt rows' tier and price (`SelectionService.loadReceipts`).
+   * Use it for: a pick change's picked row, and the rows its entry holds read under the entry's lock.
    * Don't use it for: a budget's cheapest open places (`getCheapestOpenRows`), or the room.
    */
   async getPickSheetRows(sheet: PickSheet, ids: readonly string[]): Promise<PickSheetRow[]> {
@@ -603,7 +611,8 @@ export class SportEventTierService {
    * empty list.
    * Don't use for: a pick room (`roomPickSet`), or how many tiers there are (`countTiersOfSet`).
    */
-  async getEffectiveTiersForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, SportEventTierGroup[]>> {
+  async getEffectiveTiersForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, SportEventTierGroup[]>> {
+    if (choice === null) return new Map(sportEventIds.map((sportEventId) => [sportEventId, []]));
     const slots = await this.tierSetSlots(sportEventIds, choice);
     const slotIds = [...slots.values()].map((slot) => slot.id);
     const [tiers, valuations, fieldRows] = await Promise.all([
@@ -627,7 +636,8 @@ export class SportEventTierService {
    * the slots, their tiers and their valuations however many events, and no field read.
    * Don't use for: one entry's few picks in one event (`pickValuesOfRows`).
    */
-  async pickValuesForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, EventPickValues>> {
+  async pickValuesForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, EventPickValues>> {
+    if (choice === null) return new Map();
     const slots = await this.tierSetSlots(sportEventIds, choice);
     const slotIds = [...slots.values()].map((slot) => slot.id);
     const [tiers, valuations] = await Promise.all([
@@ -652,7 +662,8 @@ export class SportEventTierService {
    * named rows' values and no other's.
    * Don't use for: every valued row of an event (`pickValuesForSportEvents`).
    */
-  async pickValuesOfRows(sportEventId: string, choice: ContestSetChoice, sportEventParticipantIds: readonly string[]): Promise<EventPickValues | null> {
+  async pickValuesOfRows(sportEventId: string, choice: ContestSetChoice | null, sportEventParticipantIds: readonly string[]): Promise<EventPickValues | null> {
+    if (choice === null) return null;
     const slot = await this.contestSetSlot(sportEventId, choice);
     if (slot === undefined) return null;
     const values = await this.deps.valuations.findPickValuesOfRows(slot.id, choice.setKind, sportEventParticipantIds);

@@ -40,7 +40,7 @@ export function fakePickSheet(fixture: {
     return { ...row, sportEventSlotTierId: tier?.tierKey ?? null };
   });
   return {
-    getPickSheet: async (sportEventId: string, choice?: ContestSetChoice) => ({
+    getPickSheet: async (sportEventId: string, choice?: ContestSetChoice | null) => ({
       scope: { sportEventId, setKind: choice?.setKind ?? TierSetKind.FIELD, sportEventSlotId: 'slot-fixture' },
       tiers: fixture.tiers.map((tier) => ({
         id: tier.tierKey,
