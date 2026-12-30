@@ -220,9 +220,10 @@ columns the history had built as `varchar(255)`.
 The history was squashed on 2026-11-04 (#1429), 217 migrations into two baselines; again on
 2026-11-11, folding the 12 migrations added since; again on 2026-11-12, folding 17; again on
 2026-11-19, folding 23; again on 2026-12-04 (#2533), folding 166, before the QA rebuild the
-redesign epic ends with; and again on 2026-12-25 (#2033), folding the 140 added since into
-`20271220000000_baseline_schema` and `20271220000100_baseline_reference_data`, before the QA
-rebuild that ends the backend refactor. A squash is only free
+redesign epic ends with; again on 2026-12-25 (#2033), folding 140, before the QA rebuild after
+the backend refactor; and again on 2026-12-30 (#4197), folding the 8 added since into
+`20271221000000_baseline_schema` and `20271221000100_baseline_reference_data`, before the next
+QA rebuild. A squash is only free
 while no environment holds data worth keeping, so each one has gone with a QA reset the owner
 approved. Once QA holds data the owner wants kept, a squash instead means marking the baseline
 applied there (`prisma migrate resolve --applied`) after proving its schema matches, and the QA
