@@ -28,7 +28,13 @@ variable "project_name" {
 # --- Domain & SSL (optional — leave empty to skip DNS/HTTPS) ---
 
 variable "domain_name" {
-  description = "Root domain name (e.g., poolmaster.app). Leave empty to skip DNS/HTTPS."
+  description = "Root domain name (e.g., poolmaster.app). Its hosted zone, in this account, is found by name. Leave empty to skip DNS/HTTPS."
+  type        = string
+  default     = ""
+}
+
+variable "previous_domain_name" {
+  description = "Set only while domain_name is moving: the domain the site is leaving. The site answers on both hosts and system email may still go from the old one, until an apply without it hands the old host to redirect_domains (README, Moving to Another Domain)."
   type        = string
   default     = ""
 }
@@ -39,14 +45,8 @@ variable "acm_certificate_arn" {
   default     = ""
 }
 
-variable "route53_zone_id" {
-  description = "Route 53 hosted zone ID. Leave empty to skip DNS records."
-  type        = string
-  default     = ""
-}
-
 variable "redirect_domains" {
-  description = "Other domains we own that answer 301 to this environment's site, path and query kept (redirects.tf). Each needs its hosted zone in this account. A domain belongs to one environment's list at a time, and never to the one whose domain_name it is."
+  description = "Domains we own that answer 301 to this environment's site, path and query kept (redirects.tf). Each needs its hosted zone in this account. A domain belongs to one environment's list at a time. domain_name may be listed too: its other hosts then redirect, never the one that serves the site."
   type        = set(string)
   default     = []
 
