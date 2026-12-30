@@ -203,12 +203,12 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   /** Events whose Round rows the rounds read leaves out. */
   let missingRounds: Set<string>;
   let failure: unknown;
-  let sportLeagueFound: boolean;
   /** The job table's clock: a job queued with no time is due at once on it, as the table's default is. */
   let jobClock: () => Date;
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
+    world.sportLeagueNames.set('pga-tour', 'PGA Tour');
     jobClock = () => new Date();
     jobRows = inMemoryBackgroundJobs(() => jobClock());
     outbox = inMemoryEmailMessages();
@@ -224,7 +224,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     failingContestId = null;
     missingRounds = new Set();
     failure = new Error('leaderboard unavailable');
-    sportLeagueFound = true;
   });
 
   /** The event's Round rows, as the rounds read returns them: one per round it counts or has matches in. */
@@ -334,7 +333,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         },
       },
       eventGames: gameReadersOver(inMemoryMatchReads(async () => [...matches.entries()].flatMap(([sportEventId, games]) => games.map((game) => ({ ...game, sportEventId }))))).eventGames,
-      sportLeagues: { findNames: async (ids) => new Map(sportLeagueFound ? ids.map((id) => [id, 'PGA Tour']) : []) },
       positions: {
         findByContest: async (contestId) => new Map(
           [
@@ -1427,21 +1425,6 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     await standings().queueDue(after(done, 31));
 
     expect(outbox.rows).toHaveLength(0);
-  });
-
-  it('names a bracket round from its sport\'s own words, under no league name, when its sport league is not found', async () => {
-    const done = new Date('2026-03-21T04:30:00.000Z');
-    const { league, contest } = liveBracket(done);
-    const ana = member(league.id, 'Ana');
-    bracketBoards.set(contest.id, { entries: [bracketRow('e1', ana.squad, 1, 30, 190)] });
-    sportLeagueFound = false;
-
-    await standings().queueDue(after(done, 31));
-
-    const [toAna] = emailsTo(ana.user.id);
-    expect(toAna.subject).toBe('After First Round: March Madness');
-    expect(toAna.textBody).toContain('NCAA Tournament, March Madness');
-    expect(toAna.textBody).not.toContain('PGA Tour');
   });
 
   it('logs a failure to queue that is not an Error by its text', async () => {

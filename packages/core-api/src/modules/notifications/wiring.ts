@@ -49,7 +49,6 @@ import type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
-  SportLeagueRepository,
   SportLeagueSeasonRepository,
   SquadMembershipRepository,
   StandingsEmailPositionRepository,
@@ -82,7 +81,6 @@ export interface NotificationPorts {
   readonly sportEventRounds: SportEventRoundRepository;
   readonly sportEvents: SportEventRepository;
   readonly sportLeagueSeasons: SportLeagueSeasonRepository;
-  readonly sportLeagues: SportLeagueRepository;
   readonly squadMemberships: Pick<SquadMembershipRepository, 'findBySquads' | 'findByLeagueUsersWithSquadName'>;
   readonly squares: Pick<ContestSquaresRepository, 'findSquares'>;
   readonly standingsEmailPositions: StandingsEmailPositionRepository;
@@ -242,7 +240,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'sportLeagues' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: JobRequests;
   readConfig: () => EmailConfig;
@@ -259,7 +257,6 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlot
     slotStandings: ports.contestEntrySlotStandings,
     eventGames: createEventGamesReader(ports),
     rounds: ports.sportEventRounds,
-    sportLeagues: ports.sportLeagues,
     positions: ports.standingsEmailPositions,
     leagues: ports.leagues,
     squadMemberships: ports.squadMemberships,
@@ -302,7 +299,7 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'leagues
  * due and queues the jobs that act on it, so each is built from its due reads and the job starter
  * alone: no email sender and no writer. Each kind's job handler is built apart, for the runner.
  */
-export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'sportLeagues'>, options: {
+export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
   /** The told checks only: the sweeps send nothing. */
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   /** The sweeps' timers start each job (#3152). */
