@@ -492,6 +492,28 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     expect(statementsNamingScores(statements)).toEqual([]);
   });
 
+  it('findFirstLockingGames asks when the first Game locks and then for the Games locking then, two statements of the Games however many the event has, and findGamesInSlot one; neither names a score, and a golf round\'s FIELD Game is never answered (#3440)', async () => {
+    const prisma = getPrisma();
+    const { eventIds } = await seedWeeks(1);
+    const sportEventId = expectDefined(eventIds[0]);
+    const golf = await seedGolfRound();
+    const locksAt = new Date(Date.now() - DAY);
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: { in: [sportEventId, golf] } }, data: { locksAt: new Date(locksAt.getTime() + DAY), lockSource: LockSource.START_TIME } });
+    const opener = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId }, select: { id: true } });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: opener.id }, data: { locksAt, status: MatchStatus.POSTPONED } });
+
+    const slotIds = await slotsOf([sportEventId]);
+    const first = await recordStatements(() => repository().findFirstLockingGames(sportEventId, slotIds));
+    const named = await recordStatements(() => repository().findGamesInSlot([opener.id]));
+
+    const off = [{ id: opener.id, status: MatchStatus.POSTPONED, movedToGameId: null }];
+    expect([first.result, named.result]).toEqual([off, off]);
+    expect(statementCounts(first.statements)).toEqual([['SELECT sport_event_round_match_games', 2]]);
+    expect(statementCounts(named.statements)).toEqual([['SELECT sport_event_round_match_games', 1]]);
+    expect(statementsNamingScores([...first.statements, ...named.statements])).toEqual([]);
+    expect(await repository().findFirstLockingGames(golf, await slotsOf([golf]))).toEqual([]);
+  });
+
   it('findSquaresGames, findSquaresGameSlot and findNextSquaresLocks each answer in one statement that reads no score, leaving out a slot that takes no squares, a Game with no lock and a golf round\'s FIELD Game, and keeping one with only a shoot-out scored', async () => {
     const prisma = getPrisma();
     const { eventIds } = await seedWeeks(10);

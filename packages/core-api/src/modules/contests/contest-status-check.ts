@@ -7,7 +7,7 @@
  * the lifecycle sweep only as its backstop, so a check every half minute sees the change within
  * about one check of the lock.
  */
-import { ContestStatus, type ContestRow, type ContestStatusSource } from '@poolmaster/shared/domain';
+import { ContestStatus, type ContestRow, type ContestStatusSource, type PredictionVoidReason } from '@poolmaster/shared/domain';
 import type { GameTimes } from '@poolmaster/shared/db';
 import { readCacheTtlMs, type ReadCache } from '../../core/read-cache';
 import { contestCutoff, cutoffFirstStart, cutoffLock } from './entry-window';
@@ -22,6 +22,8 @@ export interface ContestStatusFacts {
   locksAt: Date | null;
   startsAt: Date | null;
   drawnAt: Date | null;
+  /** Why the Games its entries closed at are not played, by the feed (`ContestService.findOpeningGameOff`, #3440). */
+  openingGameOff: PredictionVoidReason | null;
 }
 
 /**
@@ -54,9 +56,10 @@ export function readContestStatusCacheTtlMs(env: NodeJS.ProcessEnv): number {
 /**
  * The facts of a contest as `findStatusSourceById` reads it. Its lock and first start are its
  * first event's, by the pick windows' own functions, as `ContestService.findContestTimes` answers
- * them. `gameTimes` holds a squares contest's own Game, and nothing for any other.
+ * them. `gameTimes` holds a squares contest's own Game, and nothing for any other. The one fact
+ * left out, `openingGameOff`, is a read of its own.
  */
-export function contestStatusFactsOf(source: ContestStatusSource, gameTimes: readonly GameTimes[]): ContestStatusFacts {
+export function contestStatusFactsOf(source: ContestStatusSource, gameTimes: readonly GameTimes[]): Omit<ContestStatusFacts, 'openingGameOff'> {
   const cutoff = contestCutoff(source, source);
   const firstEventId = source.sportEventIds.at(0);
   // A made contest covers a slot of its first event, so that event's own start is never an answer.

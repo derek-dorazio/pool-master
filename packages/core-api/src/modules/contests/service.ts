@@ -42,6 +42,8 @@ import type { EntryWithSquadReads } from '../contest-entries';
 import type {
   Contest,
   ContestRow,
+  ContestStatusSource,
+  PredictionVoidReason,
   ContestWithCoverage,
   ContestWithDraw,
   ContestWithSport,
@@ -184,6 +186,7 @@ import {
   picksRevealOf,
   areMatchPicksRevealed,
   contestCutoff,
+  contestOpeningGames,
   slotWindowNeedsMatchups,
   cutoffFirstStart,
   cutoffLock,
@@ -285,7 +288,7 @@ export interface ContestServiceDeps {
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<WeekPollReader, 'findForEvents'>;
   /** The covered slots' matchups and a squares contest's Game's lock and kickoff, for the pick windows and times (#3964), the boards' games with no score (#4052), which slots have their matchups known (#4103) and which still have a game to lock (#4110). */
-  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'slotsStillToLock' | 'slotsWithMatchupsKnown' | 'batchedForLeaderboards'>;
+  eventGames: LeaderboardGamesReads & Pick<EventGamesReads, 'gameLocks' | 'gameTimes' | 'namedGamesOff' | 'openingGamesOff' | 'slotsStillToLock' | 'slotsWithMatchupsKnown' | 'batchedForLeaderboards'>;
   /** One slot's results, for a board's week being played and a bracket's final (#4052). */
   gameResults: LeaderboardResultsReads & Pick<GameResultsReads, 'batchedForLeaderboards'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
@@ -438,12 +441,32 @@ export class ContestService {
     return contestStatusCheckOf(contest, facts, this.now());
   }
 
-  /** What the status check keeps of a contest: one read, and one more for a squares contest's Game. */
+  /** What the status check keeps of a contest: one read, one more for a squares contest's Game, and once it has locked, the Games it closed at. */
   private async readStatusFacts(contestId: string): Promise<ContestStatusFacts | null> {
     const source = await this.deps.contests.findStatusSourceById(contestId);
     if (source === null) return null;
     const gameTimes = source.squaresGame === undefined ? [] : await this.deps.eventGames.gameTimes([source.squaresGame.sportEventRoundMatchGameId]);
-    return contestStatusFactsOf(source, gameTimes);
+    const facts = contestStatusFactsOf(source, gameTimes);
+    return { ...facts, openingGameOff: await this.findOpeningGameOff(source, facts.locksAt) };
+  }
+
+  /**
+   * Why the Games a contest's entries closed at are not being played (#3440), by the feed: postponed,
+   * or moved to another slot; null while one still is, before the lock, and once the slot it closed
+   * at is over (`contestOpeningGames`). It is shown beside "Entries closed" and decides nothing.
+   * `locksAt` is the contest's own. Nothing is read when there is nothing to ask.
+   */
+  private async findOpeningGameOff(contest: ContestStatusSource, locksAt: Date | null): Promise<PredictionVoidReason | null> {
+    const sportEventId = contest.sportEventIds.at(0);
+    const opening = sportEventId === undefined ? null : contestOpeningGames(contestCutoff(contest, contest), contest.coveredSlots, sportEventId, locksAt, this.now());
+    switch (opening?.kind) {
+      case undefined:
+        return null;
+      case ContestCutoffKind.FIRST_COVERED_GAME:
+        return this.deps.eventGames.openingGamesOff(opening.sportEventId, opening.seasonSlotIds);
+      case ContestCutoffKind.GAME_START:
+        return this.deps.eventGames.namedGamesOff([opening.sportEventRoundMatchGameId]);
+    }
   }
 
   /**
@@ -501,6 +524,8 @@ export class ContestService {
       this.findSlotPickWindows(contest, eventsById),
       this.filterEntriesOpen([contest], eventsById),
     ]);
+    const contestTimes = times.get(contest.id) ?? { locksAt: null, startsAt: null };
+    const openingGameOff = await this.findOpeningGameOff(contest, contestTimes.locksAt);
     const entriesOpen = open.length > 0;
     const entryRefusal = await this.findEntryRefusal(contest, squadId, { entriesOpen, allEntryCount, entriesPerContest, myEntryCount: myEntryIds.length });
     // The team's own entries change and leave by the rule the writes apply (#2673, #2873): while entries are open.
@@ -510,7 +535,8 @@ export class ContestService {
       eventsById,
       tierSetSeasonSlots,
       currentSlotId: this.findCurrentSlotIds([contest]).get(contest.id) ?? null,
-      times: times.get(contest.id) ?? { locksAt: null, startsAt: null },
+      times: contestTimes,
+      openingGameOff,
       eventName: contestEventName(contest, eventsById),
       pickWindows: picking.pickWindows,
       isPickingOver: picking.isPickingOver,
@@ -2646,6 +2672,8 @@ export interface ContestDetail {
   tierSetSeasonSlots: ReadonlyMap<string, string>;
   currentSlotId: string | null;
   times: ContestTimes;
+  /** Why the Games its entries closed at are not played, by the feed (#3440); null while one is. */
+  openingGameOff: PredictionVoidReason | null;
   /** What it is played on, as one name (`contestEventName`). */
   eventName: EventName | null;
   /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */

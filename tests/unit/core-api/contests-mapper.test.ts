@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, PredictionVoidReason, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   toContestEntryDetailResponse,
   toContestEntryDetail,
@@ -8,6 +8,7 @@ import {
   toContestEntryResponse,
   toContestListResponse,
   toContestResponse,
+  toContestStatusResponse,
   toMyContestEntryListResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
 import type { ContestEntrySummaryRow } from '@poolmaster/shared/db';
@@ -33,6 +34,7 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     tierSetSeasonSlots: new Map(),
     currentSlotId: null,
     times: { locksAt: null, startsAt: null },
+    openingGameOff: null,
     eventName: null,
     pickWindows: new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, { closesAt: null, isOpen: true, isRevealed: false, hasClosed: false }])),
     isPickingOver: false,
@@ -144,6 +146,16 @@ describe('toContestResponse', () => {
 
     expect(answerOf(detail(buildContest({ id: 'contest-1' }), { times })).contest).toMatchObject({ locksAt: '2026-04-09T12:35:00.000Z', startsAt: '2026-04-09T12:40:00.000Z' });
     expect(answerOf(detail(buildContest({ id: 'contest-1' }))).contest).toMatchObject({ locksAt: null, startsAt: null });
+  });
+
+  it('hands on why the games the contest closed at are not played, and null when they are, on the contest read and on its status check alike (#3440)', () => {
+    const contest = buildContest({ id: 'contest-1', sportEventIds: ['event-1'] });
+    const check = { contestId: 'contest-1', status: contest.status, updatedAt: contest.updatedAt, locksAt: null, startsAt: null, drawnAt: null, answeredAt: contest.updatedAt, checkAgainAt: null };
+
+    for (const openingGameOff of [PredictionVoidReason.GAME_POSTPONED, PredictionVoidReason.GAME_MOVED, null]) {
+      expect(answerOf(detail(contest, { openingGameOff })).contest.openingGameOff).toBe(openingGameOff);
+      expect(toContestStatusResponse({ ...check, openingGameOff }).contestStatus.openingGameOff).toBe(openingGameOff);
+    }
   });
 
   it('gives a one-contest read its entry cap, a contest with no cap none, and no count of its entries (#4108)', () => {

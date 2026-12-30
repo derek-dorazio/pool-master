@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition } from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
@@ -155,6 +155,33 @@ export function cutoffFirstStart(
     }
     case ContestCutoffKind.GAME_START:
       return gameTimes.find((game) => game.id === cutoff.sportEventRoundMatchGameId && game.sportEventId === sportEvent.id)?.startsAt ?? null;
+  }
+}
+
+/** The Games a contest's entries closed at (#3440): a squares contest's own Game, or the first to lock of the slots it closed at. */
+export type ContestOpeningGames =
+  | { kind: typeof ContestCutoffKind.FIRST_COVERED_GAME; sportEventId: string; seasonSlotIds: string[] }
+  | { kind: typeof ContestCutoffKind.GAME_START; sportEventRoundMatchGameId: string };
+
+/**
+ * The Games a contest closed at on its first event (#3440), whose feed status is shown beside
+ * "Entries closed", or null when there is nothing to ask: its lock has not passed, or the slot it
+ * closed at is over or called off, so a season contest stops naming its first week's game. The
+ * slots are those of the event still to finish that hold the contest's own lock.
+ *
+ * Don't use for: whether entries or picks are closed (`areContestEntriesOpen`, `slotPicksRefusal`):
+ * the feed's status never decides it.
+ */
+export function contestOpeningGames(cutoff: ContestCutoff, coveredSlots: readonly CoveredSlotTiming[], sportEventId: string, locksAt: Date | null, now: Date): ContestOpeningGames | null {
+  if (!isLocked({ locksAt }, now)) return null;
+  const unfinished = coveredSlots.filter((slot) => slot.sportEventId === sportEventId && NOT_OVER_SEASON_SLOT_STATUSES.includes(slot.status));
+  switch (cutoff.kind) {
+    case ContestCutoffKind.FIRST_COVERED_GAME: {
+      const seasonSlotIds = unfinished.filter((slot) => slot.locksAt?.getTime() === locksAt?.getTime()).map((slot) => slot.seasonSlotId);
+      return seasonSlotIds.length === 0 ? null : { kind: cutoff.kind, sportEventId, seasonSlotIds };
+    }
+    case ContestCutoffKind.GAME_START:
+      return unfinished.length === 0 ? null : { kind: cutoff.kind, sportEventRoundMatchGameId: cutoff.sportEventRoundMatchGameId };
   }
 }
 

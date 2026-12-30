@@ -4,10 +4,10 @@
  * own, that it loads no event and no entry, and that its lock is the one the contest read shows.
  * No mocks.
  */
-import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, MatchStatus, PredictionVoidReason, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestResponseSchema, ContestStatusResponseSchema } from '@poolmaster/shared/dto';
 import { asWriteRoute, cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { get, okBody, seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
+import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { recordStatements, statementTarget } from '../statement-log';
 import { contestOnEvents, withFixtureConfiguration } from '../../support/contest-rows';
 import { expectDefined } from '../../support/expect-defined';
@@ -60,6 +60,29 @@ describe('GET /api/v1/contests/:contestId/status', () => {
     await expect(readsBy(commissioner)).resolves.toEqual({ status: 200, reads: 0 });
     // Kept for the league's members, it is still refused to anyone else.
     await expect(readsBy(outsider)).resolves.toEqual({ status: 403, reads: 0 });
+  });
+
+  it('says the game a contest closed at is postponed once it has locked, the same on the contest read and its status check, and says nothing of it before (#3440)', async () => {
+    const prisma = getPrisma();
+    const { league, commissioner, suffix } = await seedLeagueWithTeams(0);
+    const seedOn = async (startDate: Date) => {
+      const { event, games } = await seedFootballWeek({ games: 2, startDate, status: SportEventStatus.SCHEDULED });
+      const opener = expectDefined(games[0]);
+      await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: opener.id }, data: { status: MatchStatus.POSTPONED } });
+      await prisma.sportEventRoundMatch.update({ where: { id: opener.id }, data: { status: MatchStatus.POSTPONED } });
+      const contest = await prisma.contest.create({
+        data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Postponed ${suffix} ${startDate.toISOString()}`, status: ContestStatus.OPEN, contestType: ContestType.PICK_EM },
+      });
+      await asWriteRoute(() => withFixtureConfiguration(prisma, contest));
+      return contest.id;
+    };
+    const answersOf = async (contestId: string) => [
+      okBody(await get(`/api/v1/contests/${contestId}`, commissioner), ContestResponseSchema).contest,
+      okBody(await checkStatus(contestId, commissioner), ContestStatusResponseSchema).contestStatus,
+    ].map((answer) => answer.openingGameOff);
+
+    expect(await answersOf(await seedOn(new Date(Date.now() - 60_000)))).toEqual([PredictionVoidReason.GAME_POSTPONED, PredictionVoidReason.GAME_POSTPONED]);
+    expect(await answersOf(await seedOn(new Date(Date.now() + DAY)))).toEqual([null, null]);
   });
 
   it('answers a contest still in Set up to its commissioner, and as missing to a member', async () => {

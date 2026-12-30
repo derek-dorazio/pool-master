@@ -287,6 +287,7 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
       if (pickWindow === undefined) throw new Error(`Contest ${contest.id} has no pick window for its covered slot ${slot.contestSeasonSlotId}.`);
       return toContestCoveredSlotDto(contest, slot, pickWindow);
     }),
+    openingGameOff: detail.openingGameOff,
     currentSlotId: detail.currentSlotId,
     picksPlayers: picksPlayers(contest.contestType),
     entriesPerContest: detail.entriesPerContest,
@@ -317,6 +318,7 @@ export function toContestStatusResponse(check: ContestStatusCheck): ContestStatu
       locksAt: check.locksAt?.toISOString() ?? null,
       startsAt: check.startsAt?.toISOString() ?? null,
       drawnAt: check.drawnAt?.toISOString() ?? null,
+      openingGameOff: check.openingGameOff,
       updatedAt: check.updatedAt.toISOString(),
       answeredAt: check.answeredAt.toISOString(),
       checkAgainAt: check.checkAgainAt?.toISOString() ?? null,

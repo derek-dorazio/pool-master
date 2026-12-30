@@ -63,6 +63,7 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
     eventName: MASTERS_NAME,
     currentSlotId: 'slot-1',
     times: { locksAt: CONTEST_LOCK, startsAt: CONTEST_START },
+    openingGameOff: null,
     pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
     isPickingOver: false,
     myEntryIds: ['entry-1'],
@@ -83,7 +84,7 @@ function contestService(overrides: Partial<ContestService> = {}) {
     getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
-      contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
+      contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, openingGameOff: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
     })),
     listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name }], enteredTeamCount: 1, leagueTeamCount: 4 })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),

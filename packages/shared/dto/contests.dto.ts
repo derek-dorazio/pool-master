@@ -11,6 +11,7 @@ import {
   ContestStatus,
   ContestFormat,
   ContestEntryRefusal,
+  PredictionVoidReason,
   LineupValue,
   SlotPicksRefusal,
   ParticipantScoringDefinitionIdSchema,
@@ -172,6 +173,7 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   sportEvents: z.array(ContestSportEventDtoSchema).describe('The events that play the contest\'s covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.'),
   coveredSlots: z.array(ContestCoveredSlotDtoSchema).describe('The Season slots the contest covers, in play order (#2014), fixed at creation.'),
   currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed\'s start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.'),
+  openingGameOff: z.enum(PredictionVoidReason).nullable().describe('Why the games the contest\'s entries closed at are not being played, by the feed (#3440): GAME_POSTPONED, or GAME_MOVED to another slot. They are the first of its covered games to lock, or a squares grid\'s own Game. Shown beside "Entries closed"; it decides nothing, since the contest stays locked. Null before the lock, while any of those games is still played, and once the slot they opened is over. Never PLAY_IN_LINK_CHANGED, which is a pick\'s. Don\'t use for: one game\'s own status, which its row on a board says.'),
   picksPlayers: z.boolean().describe('Whether the contest\'s entries pick players rather than the event\'s own competitors (#4105): true for a Clutch Card, whose picks are players of the teams playing. A client words a pick from this ("player", else the sport\'s word for a competitor: "team", "golfer"), never from the contest type.'),
   entriesPerContest: z.number().int().min(1).nullable().describe('The most entries the contest takes, every squad\'s drafts included: its league plan\'s cap or its expansion (#987), whichever is higher. Null for no limit.'),
   isFull: z.boolean().describe('Whether the contest holds as many entries as it takes (#3133): every entry it holds, every team\'s drafts included, has reached `entriesPerContest`, by the one rule the entry create applies. Never true for a contest with no limit. Apart from the viewer: `entryRefusal` also weighs their team.'),
@@ -185,7 +187,7 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest\'s own row last changed.'),
 }, {
-  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, whether its entries pick players, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
+  adds: 'its events and covered slots with each slot\'s pick window, whether the games it closed at are off, the slot its pages open on, its entry cap and whether it is full, whether its entries pick players, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
   returnedBy: ['getContest', 'createContest'],
 });
 export type ContestDetailDto = z.infer<typeof ContestDetailDtoSchema>;
@@ -314,10 +316,11 @@ const ContestStatusDtoSchema = z.object({
   locksAt: z.iso.datetime().nullable().describe('When the contest\'s entries close and it goes live, as `ContestSummaryDto.locksAt`. Null while it has no lock yet.'),
   startsAt: z.iso.datetime().nullable().describe('When its first covered game really starts, as `ContestSummaryDto.startsAt`. Null until that game is placed.'),
   drawnAt: z.iso.datetime().nullable().describe('When its draw was run, as `ContestSummaryDto.drawnAt`. Null until then, and for a contest with no draw.'),
+  openingGameOff: z.enum(PredictionVoidReason).nullable().describe('Why the games its entries closed at are not being played, as `ContestDetailDto.openingGameOff`. Null while one is.'),
   updatedAt: z.iso.datetime().describe('When the contest itself last changed, as `ContestDetailDto.updatedAt`.'),
   answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
   checkAgainAt: z.iso.datetime().nullable().describe('When to ask again, always after `answeredAt`: 30 minutes before the lock while that is ahead, then 30 seconds on until the contest is live. Null when there is nothing left to watch for (it is live or final, has no lock yet, or is still in Set up past its lock): ask no more on a timer.'),
-}).describe('What an open contest page checks to learn that its contest changed (`getContestStatus`), the same for every viewer. When any of `status`, `locksAt`, `startsAt`, `drawnAt` or `updatedAt` differs from the contest the page holds, it reads `getContest` again.');
+}).describe('What an open contest page checks to learn that its contest changed (`getContestStatus`), the same for every viewer. When any of `status`, `locksAt`, `startsAt`, `drawnAt`, `openingGameOff` or `updatedAt` differs from the contest the page holds, it reads `getContest` again.');
 
 export const ContestStatusResponseSchema = z.object({
   contestStatus: ContestStatusDtoSchema,

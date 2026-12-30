@@ -114,6 +114,17 @@ export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatchSchedule, '
   return null;
 }
 
+/**
+ * Why none of these Games is played in its slot (#3440), or null when one still is, or there is
+ * none: each is off by the rule above, postponed if any is. What a contest page shows beside
+ * "Entries closed" of the Games the contest closed at.
+ */
+export function gamesOffReasonOf(games: readonly Pick<SportEventRoundMatchScheduledGame, 'status' | 'movedToGameId'>[]): PredictionVoidReason | null {
+  const reasons = games.map((game) => gamePickVoidReasonOf({ status: game.status, games: [game] }));
+  if (reasons.length === 0 || reasons.includes(null)) return null;
+  return reasons.includes(PredictionVoidReason.GAME_POSTPONED) ? PredictionVoidReason.GAME_POSTPONED : PredictionVoidReason.GAME_MOVED;
+}
+
 /** The picks that stand (#2016): a voided pick counts for nothing, and only a survivor season reads it. */
 export function standingPicks<Pick extends { void: PredictionVoid | null }>(picks: readonly Pick[]): Pick[] {
   return picks.filter((pick) => pick.void === null);

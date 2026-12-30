@@ -218,6 +218,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     drawnAt: null,
+    openingGameOff: null,
     isFull: false,
     canWithdraw: false,
     canManage: false,

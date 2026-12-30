@@ -110,6 +110,14 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`outOfSlot:${sportEventId}`);
         return stored.findPostponedOrMoved(sportEventId);
       },
+      findFirstLockingGames: async (sportEventId, seasonSlotIds) => {
+        reads.push(`firstLocking:${sportEventId}:${seasonSlotIds.join(',')}`);
+        return stored.findFirstLockingGames(sportEventId, seasonSlotIds);
+      },
+      findGamesInSlot: async (gameIds) => {
+        reads.push(`gamesInSlot:${gameIds.join(',')}`);
+        return stored.findGamesInSlot(gameIds);
+      },
       findSquaresGames: async (sportEventId, now) => {
         reads.push(`squares:${sportEventId}`);
         return stored.findSquaresGames(sportEventId, now);
@@ -301,6 +309,30 @@ describe('EventGamesReader', () => {
       { sportEventRoundMatchId: 'postponed', seasonSlotId: DIVISIONAL.seasonSlotId, reason: PredictionVoidReason.GAME_POSTPONED },
     ]);
     expect(reads).toEqual(['outOfSlot:event-1']);
+  });
+
+  it('says why a slot\'s first games to lock are not played there, asking only for those: not while one that locked with them is on, and never for a later game that is postponed', async () => {
+    const [first, later] = ['2026-01-10T18:00:00.000Z', '2026-01-11T18:00:00.000Z'].map((at) => new Date(at));
+    const at = (id: string, matchNumber: number, scheduledDate: Date, status: MatchStatus) => legacyMatch({ id, sportEventId: 'event-1', matchNumber, slot: WILD_CARD, scheduledDate, status });
+    const opener = at('opener', 1, first, MatchStatus.POSTPONED);
+    const laterOn = at('later', 2, later, MatchStatus.SCHEDULED);
+
+    const alone = reader([opener, laterOn]);
+    expect(await alone.games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId])).toBe(PredictionVoidReason.GAME_POSTPONED);
+    expect(alone.reads).toEqual([`firstLocking:event-1:${WILD_CARD.seasonSlotId}`]);
+
+    expect(await reader([opener, at('beside', 3, first, MatchStatus.SCHEDULED), laterOn]).games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId])).toBeNull();
+    expect(await reader([at('opener', 1, first, MatchStatus.SCHEDULED), at('later', 2, later, MatchStatus.POSTPONED)]).games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId])).toBeNull();
+    expect(await alone.games.openingGamesOff('event-1', [DIVISIONAL.seasonSlotId])).toBeNull();
+  });
+
+  it('says why a named Game is not played in its slot, asking about that Game alone, and nothing for one still on', async () => {
+    const postponed = legacyMatch({ id: 'postponed', sportEventId: 'event-1', slot: WILD_CARD, status: MatchStatus.POSTPONED });
+    const on = legacyMatch({ id: 'on', sportEventId: 'event-1', matchNumber: 2, slot: WILD_CARD });
+    const { games, reads } = reader([postponed, on]);
+
+    expect([await games.namedGamesOff(['postponed-g1']), await games.namedGamesOff(['on-g1'])]).toEqual([PredictionVoidReason.GAME_POSTPONED, null]);
+    expect(reads).toEqual(['gamesInSlot:postponed-g1', 'gamesInSlot:on-g1']);
   });
 
   it('offers a squares contest the event\'s Games still to be played, the soonest to lock first and with no score, and says when each event\'s next one locks', async () => {
