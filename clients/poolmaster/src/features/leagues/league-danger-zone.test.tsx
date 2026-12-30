@@ -6,18 +6,20 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOMER_LEAGUES_PATH } from '@/features/root-admin/manage-navigation';
 import { bindApiMocks } from '@/test/msw-api';
-import { buildLeague } from './test/fixtures';
+import { Toaster } from '@/features/shared/ui';
+import { apiSuccess, buildLeague, listLeaguesData } from './test/fixtures';
 import { LeagueDangerZone } from './league-danger-zone';
 
-const { authState, inactivateLeagueMock, activateLeagueMock, deleteLeagueMock } = vi.hoisted(() => ({
+const { authState, inactivateLeagueMock, activateLeagueMock, deleteLeagueMock, listLeaguesMock } = vi.hoisted(() => ({
   authState: { isRootAdmin: false },
   inactivateLeagueMock: vi.fn(),
   activateLeagueMock: vi.fn(),
   deleteLeagueMock: vi.fn(),
+  listLeaguesMock: vi.fn(),
 }));
 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
-bindApiMocks({ inactivateLeague: inactivateLeagueMock, activateLeague: activateLeagueMock, deleteLeague: deleteLeagueMock });
+bindApiMocks({ inactivateLeague: inactivateLeagueMock, activateLeague: activateLeagueMock, deleteLeague: deleteLeagueMock, listLeagues: listLeaguesMock });
 
 const ACTIVE = buildLeague({ id: 'league-1', leagueCode: 'BIGDAWGS', status: LeagueStatus.ACTIVE });
 const INACTIVE = buildLeague({ id: 'league-1', leagueCode: 'BIGDAWGS', status: LeagueStatus.INACTIVE });
@@ -31,6 +33,7 @@ function renderZone(league = ACTIVE) {
           <Route element={<p>Welcome page</p>} path="/welcome" />
           <Route element={<p>Customer leagues</p>} path={CUSTOMER_LEAGUES_PATH} />
         </Routes>
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -56,6 +59,7 @@ describe('LeagueDangerZone inactivate and activate', () => {
     fireEvent.click(screen.getByTestId('league-inactivate'));
 
     await waitFor(() => expect(screen.queryByTestId('league-inactivate-modal')).not.toBeInTheDocument());
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Big Dawgs is now inactive');
     expect(inactivateLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
   });
 
@@ -92,6 +96,7 @@ describe('LeagueDangerZone inactivate and activate', () => {
     fireEvent.click(screen.getByTestId('league-activate'));
 
     await waitFor(() => expect(activateLeagueMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Big Dawgs is active again');
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });
@@ -105,6 +110,9 @@ describe('LeagueDangerZone delete', () => {
 
   it('deletes an inactive league once its code is typed back, then sends a member to the welcome page', async () => {
     deleteLeagueMock.mockResolvedValue({ data: { success: true } });
+    // The welcome page lands a member on a league their list offers, so it opens only once the list is read again.
+    let answerList: (answer: unknown) => void = () => undefined;
+    listLeaguesMock.mockReturnValue(new Promise((resolve) => { answerList = resolve; }));
     renderZone(INACTIVE);
 
     fireEvent.click(screen.getByTestId('league-delete-open'));
@@ -112,6 +120,10 @@ describe('LeagueDangerZone delete', () => {
     fireEvent.change(screen.getByTestId('league-delete-confirmation'), { target: { value: ' bigdawgs ' } });
     fireEvent.click(screen.getByTestId('league-delete-submit'));
 
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Big Dawgs deleted');
+    await waitFor(() => expect(listLeaguesMock).toHaveBeenCalled());
+    expect(screen.queryByText('Welcome page')).not.toBeInTheDocument();
+    answerList(apiSuccess(listLeaguesData([])));
     expect(await screen.findByText('Welcome page')).toBeInTheDocument();
     expect(deleteLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ body: { leagueCode: 'BIGDAWGS' } }));
   });

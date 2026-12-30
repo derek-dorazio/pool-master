@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDetailDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
 import { SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
+import { Toaster } from '@/features/shared/ui';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { CommissionerToolsLayout } from '@/features/leagues/commissioner-tools-layout';
 import {
@@ -94,6 +95,7 @@ function renderAt(path: string) {
               </Route>
             </Route>
           </Routes>
+          <Toaster />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -579,6 +581,7 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
       body: { entriesPerContest: 50 },
     })));
     expect(await screen.findByTestId('contest-expansion-expanded-to')).toHaveTextContent('50 entries');
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Contest expanded to 50 entries');
     expect(screen.getByTestId('contest-expansion-entries')).toHaveTextContent('20 of 50');
     expect(screen.queryByTestId('contest-expansion-full')).not.toBeInTheDocument();
   });
@@ -624,6 +627,9 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
       path: { id: 'league-1', contestId: 'contest-1' },
       body: { entriesPerContest: 75, reason: 'Charity pool' },
     })));
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Contest expanded to 75 entries');
+    expect(screen.getByTestId('contest-expansion-grant-entries')).toHaveValue(null);
+    expect(screen.getByTestId('contest-expansion-grant-reason')).toHaveValue('');
   });
 });
 

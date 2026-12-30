@@ -2,18 +2,46 @@ import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import {
-  expandContest,
-  grantContestExpansion,
+  expandContestMutation,
+  grantContestExpansionMutation,
   type ContestExpansionOffer,
   type ContestExpansionResponse,
 } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { Button, ErrorState, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences } from '@/features/shared/ui';
+import type { ToastMessage } from '@/lib/toast-store';
 import { contestExpansionReads, useContestExpansionQuery } from './use-contest-expansion-query';
 import { paymentReads } from './use-payments-queries';
 import { leagueContestReads } from '@/features/contests/use-league-contests-query';
 import { contestReads } from '@/features/contests/use-contest-query';
+
+/** What an expansion changes: the contest's cap wherever it shows, and the payments list. */
+function expansionReads(path: { id: string; contestId: string }) {
+  return [
+    ...contestExpansionReads(path.id, path.contestId),
+    ...contestReads(path.contestId),
+    ...leagueContestReads(path.id),
+    ...paymentReads(path.id),
+  ];
+}
+
+function expandedToast(entriesPerContest: number, locale: string): ToastMessage {
+  const entries = displayString('page.billing.expansionEntryCount', { count: entriesPerContest, n: formatNumber(entriesPerContest, locale) });
+  return { title: displayString('page.billing.expansionSaved', { entries }), tone: 'success' };
+}
+
+const expandContestWrite = apiWrite(expandContestMutation, {
+  invalidates: (_answer, request) => expansionReads(request.path),
+  saved: (_answer, request, shown: { locale: string }) => expandedToast(request.body.entriesPerContest, shown.locale),
+  log: { feature: 'contest-expansion-section', action: 'contest.expand' },
+});
+
+const grantExpansionWrite = apiWrite(grantContestExpansionMutation, {
+  invalidates: (_answer, request) => expansionReads(request.path),
+  saved: (_answer, request, shown: { locale: string }) => expandedToast(request.body.entriesPerContest, shown.locale),
+  log: { feature: 'contest-expansion-section', action: 'contest.expansion.grant' },
+});
 
 /** "12 of 50", or "12, no limit". */
 function describeEntries(state: ContestExpansionResponse, locale: string): string {
@@ -49,20 +77,7 @@ export function ContestExpansionSection({
 }) {
   const { locale } = useDisplayPreferences();
   const expansionQuery = useContestExpansionQuery(leagueId, contestId);
-  const invalidates = [
-    ...contestExpansionReads(leagueId, contestId),
-    ...contestReads(contestId),
-    ...leagueContestReads(leagueId),
-    ...paymentReads(leagueId),
-  ];
-
-  const expandMutation = useInvalidatingMutation({
-    mutationFn: async (entriesPerContest: number) => {
-      const response = await expandContest({ path: { id: leagueId, contestId }, body: { entriesPerContest } });
-      return response.data;
-    },
-    invalidates,
-  });
+  const expand = useWrite(expandContestWrite);
 
   if (expansionQuery.isLoading) {
     return (
@@ -117,8 +132,8 @@ export function ContestExpansionSection({
                 aside={(
                   <Button
                     data-testid={`contest-expansion-expand-${offer.entriesPerContest}`}
-                    disabled={!isLeagueActive || state.paymentsEnabled || expandMutation.isPending}
-                    onClick={() => expandMutation.mutate(offer.entriesPerContest)}
+                    disabled={!isLeagueActive || state.paymentsEnabled || expand.isPending}
+                    onClick={() => void expand.run({ path: { id: leagueId, contestId }, body: { entriesPerContest: offer.entriesPerContest } }, { locale })}
                     size="sm"
                     variant="secondary"
                   >
@@ -133,23 +148,23 @@ export function ContestExpansionSection({
             ))}
           </SectionRows>
         ) : null}
-        {(state.paymentsEnabled && state.offers.length > 0) || expandMutation.isError ? (
+        {(state.paymentsEnabled && state.offers.length > 0) || expand.error !== null ? (
           <SectionBody>
             {state.paymentsEnabled && state.offers.length > 0 ? (
               <SectionNote testId="contest-expansion-checkout-unavailable">
                 {displayString('page.billing.contestExpansionPayingForAn')}
               </SectionNote>
             ) : null}
-            {expandMutation.isError ? (
+            {expand.error !== null ? (
               <Notice data-testid="contest-expansion-expand-error" tone="danger">
-                {extractErrorMessage(expandMutation.error, {
+                {extractErrorMessage(expand.error, {
                   fallback: displayString('page.billing.contestExpansionWeCouldNot2'),
                 })}
               </Notice>
             ) : null}
           </SectionBody>
         ) : null}
-        {canGrant ? <GrantExpansionForm contestId={contestId} invalidates={invalidates} leagueId={leagueId} /> : null}
+        {canGrant ? <GrantExpansionForm contestId={contestId} leagueId={leagueId} /> : null}
       </SectionStack>
     </SectionCard>
   );
@@ -159,28 +174,23 @@ export function ContestExpansionSection({
 function GrantExpansionForm({
   leagueId,
   contestId,
-  invalidates,
 }: {
   leagueId: string;
   contestId: string;
-  invalidates: ReadonlyArray<readonly unknown[]>;
 }) {
   const [entries, setEntries] = useState('');
   const [reason, setReason] = useState('');
-  const grantMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await grantContestExpansion({
-        path: { id: leagueId, contestId },
-        body: { entriesPerContest: Number(entries), reason },
-      });
-      return response.data;
-    },
-    onSuccess: () => {
-      setEntries('');
-      setReason('');
-    },
-    invalidates: [...invalidates],
-  });
+  const { locale } = useDisplayPreferences();
+  const grant = useWrite(grantExpansionWrite);
+  const giveExpansion = async () => {
+    const outcome = await grant.run({
+      path: { id: leagueId, contestId },
+      body: { entriesPerContest: Number(entries), reason },
+    }, { locale });
+    if (!outcome.saved) return;
+    setEntries('');
+    setReason('');
+  };
   const entriesValue = Number(entries);
   const isValid = Number.isInteger(entriesValue) && entriesValue >= 1 && formText().parse(reason).length > 0;
 
@@ -191,7 +201,7 @@ function GrantExpansionForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (isValid) grantMutation.mutate();
+        if (isValid) void giveExpansion();
       }}
     >
       <p className="text-sm font-medium">{displayString('page.billing.contestExpansionGiveAnExpansion')}</p>
@@ -214,13 +224,13 @@ function GrantExpansionForm({
             value={reason}
           />
         </FormField>
-        <Button data-testid="contest-expansion-grant-submit" disabled={!isValid || grantMutation.isPending} type="submit" variant="secondary">
-          {grantMutation.isPending ? displayString('page.billing.contestExpansionGiving') : displayString('page.billing.contestExpansionGiveFree')}
+        <Button data-testid="contest-expansion-grant-submit" disabled={!isValid || grant.isPending} type="submit" variant="secondary">
+          {grant.isPending ? displayString('page.billing.contestExpansionGiving') : displayString('page.billing.contestExpansionGiveFree')}
         </Button>
       </div>
-      {grantMutation.isError ? (
+      {grant.error !== null ? (
         <Notice data-testid="contest-expansion-grant-error" tone="danger">
-          {extractErrorMessage(grantMutation.error, {
+          {extractErrorMessage(grant.error, {
             fallback: displayString('page.billing.contestExpansionWeCouldNot3'),
           })}
         </Notice>

@@ -11,9 +11,11 @@ import { apiSuccess, buildLeague, listLeaguesData } from './test/fixtures';
 import { listLeaguesQueryKey } from '@/lib/api';
 
 const leaveLeagueMock = vi.fn();
+const listLeaguesMock = vi.fn();
 
 bindApiMocks({
   leaveLeague: leaveLeagueMock,
+  listLeagues: listLeaguesMock,
 });
 
 function LeagueDestination() {
@@ -31,6 +33,8 @@ function renderLeaveLeague({
   if (leagueListCached) {
     queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([league, ...remainingLeagues]));
   }
+  // Read again after the leave, the list no longer holds the league left.
+  listLeaguesMock.mockResolvedValue(apiSuccess(listLeaguesData(remainingLeagues)));
 
   render(
     <QueryClientProvider client={queryClient}>
@@ -57,6 +61,7 @@ async function confirmLeave() {
 describe('Leave league', () => {
   afterEach(() => {
     leaveLeagueMock.mockReset();
+    listLeaguesMock.mockReset();
   });
 
   it('asks the member to confirm before leaving', async () => {
@@ -123,9 +128,10 @@ describe('Leave league', () => {
     expect(screen.getByText('You cannot leave while the league is inactive.')).toBeInTheDocument();
   });
 
-  it('sends the member to the welcome page when no league list was read yet', async () => {
+  it('sends the member to the welcome page when the leagues list cannot be read after leaving', async () => {
     leaveLeagueMock.mockResolvedValue(apiSuccess({ success: true }));
     renderLeaveLeague({ leagueListCached: false });
+    listLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
 
     await confirmLeave();
 

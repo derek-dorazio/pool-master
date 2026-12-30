@@ -7,6 +7,7 @@ import { listLeagueSquadsQueryKey } from '@/lib/api';
 import { getTeamIconOption } from '@/features/teams/team-icon-catalog';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
+import { Toaster } from '@/features/shared/ui';
 import { JoinLeaguePage } from './join-league-page';
 import {
   acceptInvitationData,
@@ -109,6 +110,7 @@ function renderJoinLeaguePage(initialEntry = '/invite/LEAGUE123') {
             <Route element={<JoinLeaguePage />} path="/invite/:inviteCode" />
             <Route element={<LeagueDestination />} path="/league/:leagueCode" />
           </Routes>
+          <Toaster />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -183,6 +185,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     fireEvent.click(screen.getByTestId('invite-accept'));
 
     await screen.findByTestId('league-destination');
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('You joined Big Dawgs');
     expect(acceptInvitationMock).toHaveBeenCalledWith({
       body: { inviteCode: 'LEAGUE123', teamName: 'Beer Bellies', teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
     });
@@ -190,9 +193,6 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'leagueInvite.accept.succeeded',
-        data: expect.objectContaining({
-          leagueCode: 'BIGDAWGS',
-        }),
       }),
       expect.any(String),
     );
@@ -397,6 +397,7 @@ describe('Joining a league from an invite link', () => {
   it('keeps the viewer on the join page with the refusal when their team name is taken, and joins once they change it', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     acceptInvitationMock.mockResolvedValueOnce({
       error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"' } },
     });
@@ -409,6 +410,10 @@ describe('Joining a league from an invite link', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('join-league-accept-error')).toHaveTextContent('Someone in this league already uses that name.');
+    // Join can be pressed from the phone's bar, far from the reason, so the reason takes focus and comes into view.
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByTestId('join-league-accept-error'));
+    expect(scrollIntoView.mock.contexts[0]).toHaveFocus();
+    scrollIntoView.mockRestore();
     expect(screen.queryByTestId('league-destination')).not.toBeInTheDocument();
 
     fireEvent.change(nameInput, { target: { value: 'Fresh Name' } });

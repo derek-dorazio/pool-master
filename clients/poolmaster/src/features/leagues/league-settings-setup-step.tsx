@@ -2,7 +2,8 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueSetupStep } from '@poolmaster/contract';
 import { extractErrorMessage } from '@/lib/errors';
 import { Button, InlineError, Notice } from '@/features/shared/ui';
-import { useConfirmLeagueSetupSettings, useLeagueSetupGuideQuery } from './use-league-setup-guide';
+import { useWrite } from '@/lib/api-writes';
+import { confirmSetupSettingsWrite, useLeagueSetupGuideQuery } from './use-league-setup-guide';
 
 /**
  * The setup guide's settings step on League settings (#2705): while the guide shows and the step
@@ -11,7 +12,7 @@ import { useConfirmLeagueSetupSettings, useLeagueSetupGuideQuery } from './use-l
  */
 export function LeagueSettingsSetupStep({ leagueId }: { leagueId: string }) {
   const guide = useLeagueSetupGuideQuery(leagueId, { enabled: true }).data;
-  const confirmMutation = useConfirmLeagueSetupSettings(leagueId);
+  const confirm = useWrite(confirmSetupSettingsWrite);
   const settingsStep = guide?.steps.find((step) => step.step === LeagueSetupStep.REVIEW_SETTINGS);
   if (!guide?.isShown || !settingsStep || settingsStep.isDone) {
     return null;
@@ -23,15 +24,15 @@ export function LeagueSettingsSetupStep({ leagueId }: { leagueId: string }) {
       <Button
         placement={{ spaceAbove: true }}
         data-testid="league-settings-looks-good"
-        disabled={confirmMutation.isPending}
-        onClick={() => void confirmMutation.mutateAsync().catch(() => undefined)}
+        disabled={confirm.isPending}
+        onClick={() => void confirm.run({ path: { id: leagueId } })}
         size="sm"
       >
         {displayString('page.setupGuide.looksGood')}
       </Button>
-      {confirmMutation.isError ? (
+      {confirm.error !== null ? (
         <InlineError className="mt-2" testId="league-settings-looks-good-error">
-          {extractErrorMessage(confirmMutation.error, { fallback: displayString('page.setupGuide.looksGoodFailed') })}
+          {extractErrorMessage(confirm.error, { fallback: displayString('page.setupGuide.looksGoodFailed') })}
         </InlineError>
       ) : null}
     </Notice>

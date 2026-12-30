@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Button, InlineError, Select } from '@/features/shared/ui';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from './preview-extend-months';
 
@@ -14,15 +14,12 @@ export function ExtendGiftForm({
   isPending,
   label,
   onExtend,
-  result,
   testId,
 }: {
   errorMessage: string | null;
   isPending: boolean;
   label: string;
   onExtend: (months: number) => void;
-  /** What the last extension did, once it has. */
-  result?: ReactNode;
   testId: string;
 }) {
   const [months, setMonths] = useState<number>(PREVIEW_EXTEND_MONTHS[0]);
@@ -56,7 +53,6 @@ export function ExtendGiftForm({
         </Button>
       </div>
       {errorMessage ? <InlineError>{errorMessage}</InlineError> : null}
-      {result ? <p className="text-sm text-muted-foreground" data-testid={`${testId}-result`} role="status">{result}</p> : null}
     </form>
   );
 }
