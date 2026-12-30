@@ -30,6 +30,10 @@ type Tone = NonNullable<StatusBadgeProps["tone"]>;
  * its colour, as `enumLabel` is the one place it gets its words. A colour is how the web shows a
  * status, not a fact about it, so it lives here and not in the contract.
  *
+ * One status is one colour in every table: play under way is `live`, whether of a contest, an event,
+ * a round or a match. Two tables may differ only where one word names two facts: a team out of its
+ * event is grey, while the survivor week that put an entry out is red.
+ *
  * Only `EnumBadge` reads it. Each table covers every value of its enum, so a new value does not
  * compile until it has a colour, and an enum with no table cannot be given to `EnumBadge`: add
  * its table here, never a colour on a page.
@@ -47,6 +51,7 @@ export const ENUM_TONES = {
     [BackgroundJobStatus.FAILED]: "failed",
     [BackgroundJobStatus.CLOSED]: "neutral",
   },
+  /** A year in progress is a season being counted, not play under way, so it is gold and not the red of live play. */
   ChampionshipYearStatus: {
     [ChampionshipYearStatus.OPEN]: "active",
     [ChampionshipYearStatus.CLOSING]: "warning",
@@ -73,7 +78,7 @@ export const ENUM_TONES = {
   /** Postponed is gold because it is still to come; cancelled is over, so it is grey. */
   MatchStatus: {
     [MatchStatus.SCHEDULED]: "neutral",
-    [MatchStatus.IN_PROGRESS]: "active",
+    [MatchStatus.IN_PROGRESS]: "live",
     [MatchStatus.COMPLETED]: "final",
     [MatchStatus.CANCELLED]: "neutral",
     [MatchStatus.POSTPONED]: "warning",
@@ -127,15 +132,15 @@ export const ENUM_TONES = {
     [StartPrecision.DATE]: "warning",
     [StartPrecision.DATE_TIME]: "neutral",
   },
-  /** Red for the alarms, gold within the hour, as the lines of Starting soon are tinted. */
+  /** Red for the alarms and gold within the hour, as the lines of Starting soon are tinted; live and postponed are coloured as a match's are. */
   StartWatchState: {
     [StartWatchState.START_MISSING]: "danger",
     [StartWatchState.NOT_LIVE_AFTER_START]: "danger",
     [StartWatchState.NOT_RELEASED]: "warning",
     [StartWatchState.STARTS_WITHIN_HOUR]: "warning",
     [StartWatchState.UPCOMING]: "neutral",
-    [StartWatchState.LIVE]: "active",
-    [StartWatchState.POSTPONED]: "info",
+    [StartWatchState.LIVE]: "live",
+    [StartWatchState.POSTPONED]: "warning",
     [StartWatchState.CANCELLED]: "inactive",
     [StartWatchState.FINAL]: "final",
   },

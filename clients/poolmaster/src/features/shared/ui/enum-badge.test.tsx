@@ -58,6 +58,13 @@ describe("EnumBadge", () => {
     expect(badge).toHaveClass([...screen.getByTestId("expected").classList].join(" "), { exact: true });
   });
 
+  it("draws play under way in one colour, whether of a contest, an event, a round, a match or a line of Starting soon, and a postponed match in one colour", () => {
+    const { ContestStatus: contest, MatchStatus: match, RoundStatus: round, SportEventStatus: event, StartWatchState: watch } = ENUM_TONES;
+
+    expect([contest.ACTIVE, event.IN_PROGRESS, round.IN_PROGRESS, match.IN_PROGRESS, watch.LIVE]).toEqual(["live", "live", "live", "live", "live"]);
+    expect([match.POSTPONED, watch.POSTPONED]).toEqual(["warning", "warning"]);
+  });
+
   it("uses the short words where the value has them, and its name where it has none", () => {
     render(
       <>

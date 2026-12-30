@@ -3278,7 +3278,6 @@ export const enUS = {
       homeHeroesLoadingStandings: 'Loading standings...',
       homeHeroesLeaderboard: 'Leaderboard',
       homeHeroesWatch: 'Watch',
-      homeHeroesLive: 'Live',
       homeHeroesEntriesCloseIn: 'Entries close in',
       homeHeroesAddEntry: 'Add entry',
       homeHeroesViewContest: 'View contest',
