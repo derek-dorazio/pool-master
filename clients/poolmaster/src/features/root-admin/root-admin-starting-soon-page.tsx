@@ -131,9 +131,12 @@ export function RootAdminStartingSoonPage() {
         >
           {(starts) => (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-starting-soon-chips">
+              <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-starting-soon-counts">
                 {START_WATCH_BADGE_STATES.map((state) => (
-                  <EnumBadge detail={String(counts.get(state) ?? 0)} enum="StartWatchState" key={state} testId={`root-admin-starting-soon-chip-${state}`} value={state} />
+                  <span className="inline-flex items-center gap-1" data-testid={`root-admin-starting-soon-count-${state}`} key={state}>
+                    <Text variant="strong">{counts.get(state) ?? 0}</Text>
+                    <EnumBadge enum="StartWatchState" value={state} />
+                  </span>
                 ))}
                 <Text as="span" data-testid="root-admin-starting-soon-as-of" tone="muted">
                   {`Last read ${formatDateTimeDisplay(starts.asOf, preferences)}`}

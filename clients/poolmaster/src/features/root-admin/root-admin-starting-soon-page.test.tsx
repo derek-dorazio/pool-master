@@ -223,10 +223,10 @@ describe('RootAdminStartingSoonPage', () => {
   it('counts the lines in each alarm, within the hour and live above the grid', async () => {
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-starting-soon-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('Not live after start · 1');
-    expect(screen.getByTestId('root-admin-starting-soon-chip-START_MISSING')).toHaveTextContent('No start time · 2');
-    expect(screen.getByTestId('root-admin-starting-soon-chip-STARTS_WITHIN_HOUR')).toHaveTextContent('Within the hour · 1');
-    expect(screen.getByTestId('root-admin-starting-soon-chip-LIVE')).toHaveTextContent('Live · 2');
+    expect(await screen.findByTestId('root-admin-starting-soon-count-NOT_LIVE_AFTER_START')).toHaveTextContent(/^1Not live after start$/);
+    expect(screen.getByTestId('root-admin-starting-soon-count-START_MISSING')).toHaveTextContent(/^2No start time$/);
+    expect(screen.getByTestId('root-admin-starting-soon-count-STARTS_WITHIN_HOUR')).toHaveTextContent(/^1Within the hour$/);
+    expect(screen.getByTestId('root-admin-starting-soon-count-LIVE')).toHaveTextContent(/^2Live$/);
   });
 
   it('offers on each line exactly the actions the API lists for it, in its order, and none on a line with none', async () => {
@@ -455,6 +455,6 @@ describe('RootAdminStartingSoonPage', () => {
     renderPage();
 
     expect(await screen.findByText('Nothing synced starts soon, and no start finding is open.')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-starting-soon-chip-NOT_LIVE_AFTER_START')).toHaveTextContent('Not live after start · 0');
+    expect(screen.getByTestId('root-admin-starting-soon-count-NOT_LIVE_AFTER_START')).toHaveTextContent(/^0Not live after start$/);
   });
 });
