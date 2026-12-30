@@ -14,8 +14,8 @@
  */
 
 import { z } from 'zod';
-import { AdminOverrideLockScope, BackgroundJobType, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { ScopeLocks, SportEventRepository } from '@poolmaster/shared/db';
+import { BackgroundJobType, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { SportEventRepository } from '@poolmaster/shared/db';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType, ParticipantNamesChanged } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -45,7 +45,7 @@ export const raiseParticipantEventVersionsHandler: DomainEventHandler<typeof Dom
 export interface ParticipantEventVersionsDeps {
   sportEvents: Pick<SportEventRepository, 'findIdsFielding' | 'markScheduleChanged'>;
   /** The events' row locks, taken in id order before their versions move (sport event before participant). */
-  locks: Pick<ScopeLocks, 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
 }
 
 /**
@@ -55,7 +55,7 @@ export interface ParticipantEventVersionsDeps {
 export function raiseParticipantEventVersionsJobHandler(deps: ParticipantEventVersionsDeps): (payload: RaiseParticipantEventVersionsJobPayload) => Promise<BackgroundJobOutcome> {
   return async ({ participantIds }) => {
     const sportEventIds = await deps.sportEvents.findIdsFielding(participantIds);
-    await deps.locks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    await deps.eventRows.lockForWrite(sportEventIds);
     await deps.sportEvents.markScheduleChanged(sportEventIds);
     return { changedCount: sportEventIds.length };
   };

@@ -10,6 +10,7 @@ import type {
   SportEventRepository,
   UnitOfWork,
   BracketSyncTarget,
+  EventSeasonReader,
 } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
@@ -218,8 +219,10 @@ export type ProviderGameSlateOutcome =
   | { outcome: 'REFUSED'; sportEventId: string; code: ApiErrorCode; message: string };
 
 export interface ProviderGameSlateDeps {
-  /** The event, its feed scope (the Season slot each of its provider places names, #2341) and the games confirmed on its slots (#2442). */
-  sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'findFeedScope' | 'findPlacedGames'>;
+  /** The event, its feed scope (the Season slot each of its provider places names, #2341). */
+  sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget' | 'findFeedScope'>;
+  /** The games of the feed confirmed on the event's Season slots (#2442). */
+  eventSeasons: Pick<EventSeasonReader, 'findPlacedGames'>;
   /** The event's games as they are scheduled and the provider's ids for them, read once a sync and again only after it writes them (#4035). */
   eventGames: Pick<EventGamesReads, 'gameSchedules' | 'gameProviderIds' | 'providerIdsHeldElsewhere'>;
   /** The Game write: a later game of a series, a provider id, a kickoff. */
@@ -590,7 +593,7 @@ export class ProviderGameSlateService {
     const [rounds, scope, placed] = await Promise.all([
       this.deps.rounds.listRounds(sportEventId),
       input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerCode, ProviderSyncKind.FIELD) : Promise.resolve(null),
-      uncoded ? this.deps.sportEvents.findPlacedGames(sportEventId, input.providerCode) : Promise.resolve([]),
+      uncoded ? this.deps.eventSeasons.findPlacedGames(sportEventId, input.providerCode) : Promise.resolve([]),
     ]);
     return {
       rounds,

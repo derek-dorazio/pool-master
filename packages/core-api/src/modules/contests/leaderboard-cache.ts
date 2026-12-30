@@ -44,7 +44,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { readMillisecondsSetting } from '../../core/read-cache';
 import { REQUEST_QUERY_BUDGET, countingQueriesOf } from '../../core/request-query-usage';
-import { outsideReadMemo } from '../../core/request-read-memo';
+import { outsideReadMemo, runWithReadMemo } from '../../core/request-read-memo';
 import { outsideRequest } from '../../core/request-scope';
 import { inUnitOfWork } from '../../core/unit-of-work';
 import type { LeaderboardKind } from '@poolmaster/shared/domain';
@@ -327,7 +327,8 @@ export class LeaderboardCache<Subject extends BoardSubject, Board, Batch = undef
         statements: usage.queryCount,
       });
       try {
-        const board = await outsideReadMemo(() => this.deps.compute(subject, batch, key));
+        // A memo of its own: no remembered row is older than the key, and a read the board's parts share is made once.
+        const board = await runWithReadMemo(() => this.deps.compute(subject, batch, key));
         const data = { ...measured(), size: this.deps.sizeOf(board) };
         // No request owns a background computation, so its budget is checked here.
         if (data.statements > REQUEST_QUERY_BUDGET) {

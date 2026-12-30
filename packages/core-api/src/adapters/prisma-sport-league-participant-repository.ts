@@ -199,6 +199,35 @@ export class PrismaSportLeagueParticipantRepository implements SportLeaguePartic
   }
 }
 
+/**
+ * Who a row's competitor is (#3993): what a row of an event's field may join up to. Select it as
+ * `participant`; read it with `competitorNameOf`.
+ * Don't use for: the competitor's ids at a provider (`SportLeagueParticipantProviderMappingRepository`).
+ */
+export const COMPETITOR_NAME_SELECT = { select: { id: true, name: true, shortName: true } } as const satisfies Prisma.SportLeagueParticipantDefaultArgs;
+
+/** The order rows naming a competitor are listed in: by its name. */
+export const COMPETITOR_NAME_ORDER = { participant: { name: 'asc' } } as const;
+
+/** A competitor's id and names, from a row selected with `COMPETITOR_NAME_SELECT`. */
+export function competitorNameOf({ shortName, ...row }: Prisma.SportLeagueParticipantGetPayload<typeof COMPETITOR_NAME_SELECT>) {
+  return { ...row, shortName: shortName ?? undefined };
+}
+
+/**
+ * A competitor's own row, for a field row or another row that shows the whole competitor. Select it
+ * as `participant`; read it with `mapToSportLeagueParticipant`.
+ * Don't use for: only naming the competitor (`COMPETITOR_NAME_SELECT`), or its ids at a provider
+ * (`SportLeagueParticipantProviderMappingRepository`).
+ */
+export const COMPETITOR_SELECT = {
+  select: {
+    id: true, sportLeagueId: true, ranking: true, name: true, participantType: true, firstName: true, lastName: true,
+    shortName: true, nationality: true, abbreviation: true, status: true, createdAt: true, updatedAt: true,
+  },
+} as const satisfies Prisma.SportLeagueParticipantDefaultArgs;
+
+/** A competitor, from its row or one selected with `COMPETITOR_SELECT`. */
 export function mapToSportLeagueParticipant(row: {
   id: string;
   sportLeagueId: string;

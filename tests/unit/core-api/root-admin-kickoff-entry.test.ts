@@ -48,7 +48,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
   let reads = 0;
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
     standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
       reads += 1;
       return standing ? standingOverrideOn(subject.subjectId) : null;
@@ -67,7 +67,7 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     bracket: { updateMatch },
     games: { applySync },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     domainEvents: testDomainEvents(),
     now: () => NOW,
   }), viaAdmin());

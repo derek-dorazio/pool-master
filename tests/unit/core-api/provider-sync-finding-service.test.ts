@@ -144,6 +144,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     // The setup checks read it, never the findings service.
     findOpenOfLeagueKinds: async () => [],
     resolveOpenBelowError: async () => 0,
+    // The field game write resolves it, never the findings service.
+    resolveEventRoundNotScored: async () => 0,
     resolveOpenOfEvent: resolve('resolveOpenOfEvent'),
     resolveOpenOfEventAtProvider: resolve('resolveOpenOfEventAtProvider'),
     resolveOpenOfEventAtProviderExceptValues: resolve('resolveOpenOfEventAtProviderExceptValues'),

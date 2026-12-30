@@ -9,7 +9,7 @@ import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { recordingDerivations } from '../../support/event-derivations';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -40,7 +40,7 @@ async function setup() {
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId, participantId, sportLeagueId: store.leagueOf(participantId), participantType: 'INDIVIDUAL', mappedAt });
   }
   const logger = fakeLogger();
-  const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
+  const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_EVENT_ROWS,
     events: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),

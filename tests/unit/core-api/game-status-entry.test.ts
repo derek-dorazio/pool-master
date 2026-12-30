@@ -44,7 +44,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
   let reads = 0;
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
     // No status override stands on the game yet.
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
       reads += 1;
@@ -63,7 +63,7 @@ function entry({ isTest = false, status = MatchStatus.SCHEDULED }: { isTest?: bo
     ...gameReadersOver(inMemoryMatchReads(async () => bracket)),
     contests: { countCancellationReach },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     consequences: recording.consequences,
     now: () => NOW,
   }), viaAdmin());

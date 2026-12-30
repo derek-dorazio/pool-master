@@ -1,11 +1,15 @@
 /**
  * A seated event's playoff seeds, read from its Season seats (#2182, 10h.2c.5): the one read every
- * field read and the League page's event facts give a field row its seed by.
+ * field read gives a field row its seed by. The sport catalog owner answers the seats
+ * (`EventSeasonReader.findSeatTeams`); which event plays each slot is the events owner's.
  */
-import { playInSeedOf } from '@poolmaster/shared/domain';
+import type { EventSeasonReader } from '@poolmaster/shared/db';
+import { soleItem } from '@poolmaster/shared/domain';
+import type { ClientFor } from '../composition/model-owners';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
-import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
-import type { RepositoryClient } from '../core/repository-client';
+
+type EventSlots = Pick<ClientFor<'events'>, 'sportEventSlot'>;
+type SeatTeams = Pick<EventSeasonReader, 'findSeatTeams'>;
 
 /**
  * Each seated event's seeds, by team (#2182, 10h.2c.5): a seated event's seed lives only on its
@@ -18,8 +22,8 @@ import type { RepositoryClient } from '../core/repository-client';
  * slot with a second. Remembered per event for the
  * request, so a route that reads a field more than once reads its seats once; a seat write forgets it.
  */
-export async function readSeatSeeds(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
-  return new Map([...(await readEventSeats(db, sportEventIds))].map(([id, seats]) => [id, seats.seeds]));
+export async function readSeatSeeds(db: EventSlots, seasons: SeatTeams, sportEventIds: readonly string[]): Promise<Map<string, Map<string, number>>> {
+  return new Map([...(await readEventSeats(db, seasons, sportEventIds))].map(([id, seats]) => [id, seats.seeds]));
 }
 
 /**
@@ -27,8 +31,8 @@ export async function readSeatSeeds(db: RepositoryClient, sportEventIds: readonl
  * event's slots holds, seeded, unseeded or on a play-in seat; an empty seat adds none. An event
  * none of whose slots has a seat is not in the map. The same remembered read as `readSeatSeeds`.
  */
-export async function readSeatedTeams(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
-  return new Map([...(await readEventSeats(db, sportEventIds))].map(([id, seats]) => [id, seats.seated]));
+export async function readSeatedTeams(db: EventSlots, seasons: SeatTeams, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
+  return new Map([...(await readEventSeats(db, seasons, sportEventIds))].map(([id, seats]) => [id, seats.seated]));
 }
 
 /** A seated event's seeds by team, and the teams its seats hold. */
@@ -41,43 +45,32 @@ export interface EventSeatTeams {
  * Each seated event's seeds and seated teams from the one read, remembered per event for the
  * request: what a field read takes both from, so it reads the seats once.
  */
-export async function readEventSeats(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
+export async function readEventSeats(db: EventSlots, seasons: SeatTeams, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
   if (sportEventIds.length === 0) return new Map();
   const seated = await memoizedReadMany(db, ReadMemoKey.sportEventSeatSeeds, [...new Set(sportEventIds)], async (missing) => {
-    const loaded = await loadSeatSeeds(db, missing);
+    const loaded = await loadSeatSeeds(db, seasons, missing);
     return [...loaded].map(([id, seats]) => ({ id, seats }));
   });
   return new Map(seated.map((event) => [event.id, event.seats]));
 }
 
 /** `readEventSeats` unremembered: each seated event's seeds and seated teams, an unseated event left out. */
-async function loadSeatSeeds(db: RepositoryClient, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
+async function loadSeatSeeds(db: EventSlots, seasons: SeatTeams, sportEventIds: readonly string[]): Promise<Map<string, EventSeatTeams>> {
   const byEvent = new Map<string, EventSeatTeams>();
-  const seats = await db.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
-    relationLoadStrategy: 'join',
-    where: { seasonSlot: { eventSlot: { sportEventId: { in: [...sportEventIds] } } } },
-    select: { id: true, seed: true, matchNumber: true, seasonTeam: { select: { participantId: true } }, sportLeagueSeasonCompetitionSlotId: true },
-  });
+  const seats = await seasons.findSeatTeams(sportEventIds);
   if (seats.length === 0) return byEvent;
-  const unlined = seats.filter((seat) => seat.seed === null && seat.seasonTeam !== null);
-  const links = unlined.length === 0 ? [] : (await db.sportLeagueSeasonCompetitionPlayInLink.findMany({
-    where: { seasonSlotId: { in: [...new Set(unlined.map((seat) => seat.sportLeagueSeasonCompetitionSlotId))] } },
-    select: PLAY_IN_LINK_SELECT,
-  })).map(toPlayInLink);
-  const lineSeats = seats.map((seat) => ({ seatId: seat.id, seed: seat.seed }));
-  const eventSlots = sportEventIds.length === 1
+  const onlyId = soleItem(sportEventIds);
+  const eventSlots = onlyId !== undefined
     ? []
     : await db.sportEventSlot.findMany({ where: { sportEventId: { in: [...sportEventIds] } }, select: { sportEventId: true, sportLeagueSeasonCompetitionSlotId: true } });
   const eventOf = new Map(eventSlots.map((slot) => [slot.sportLeagueSeasonCompetitionSlotId, slot.sportEventId]));
-  for (const seat of seats) {
-    const sportEventId = sportEventIds.length === 1 ? sportEventIds[0] : eventOf.get(seat.sportLeagueSeasonCompetitionSlotId);
+  for (const { seasonSlotId, participantId, seed } of seats) {
+    const sportEventId = onlyId ?? eventOf.get(seasonSlotId);
     if (sportEventId === undefined) continue;
     const teams = byEvent.get(sportEventId) ?? { seeds: new Map<string, number>(), seated: new Set<string>() };
     byEvent.set(sportEventId, teams);
-    const participantId = seat.seasonTeam?.participantId;
-    if (participantId === undefined) continue;
+    if (participantId === null) continue;
     teams.seated.add(participantId);
-    const seed = playInSeedOf({ slotId: seat.sportLeagueSeasonCompetitionSlotId, seed: seat.seed, matchNumber: seat.matchNumber }, lineSeats, links);
     if (seed !== null) teams.seeds.set(participantId, seed);
   }
   return byEvent;

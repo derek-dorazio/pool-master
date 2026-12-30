@@ -32,14 +32,14 @@ import type {
   SportLeagueRepository,
   ProviderDefinitionMappingRepository,
   SportLeagueSeasonRepository,
-  ScopeLocks,
   SyncedSlotsRecord,
   UnitOfWork,
   SportEventRow,
   SyncedSportEvent,
+  BracketSeatRepository,
+  SportEventContestReader,
 } from '@poolmaster/shared/db';
 import {
-  AdminOverrideLockScope,
   AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
@@ -132,6 +132,7 @@ import type { SyncSlotsReads } from './sync-slots-reader';
 import { DISCARD_BACKGROUND_JOB, NO_JOBS_FOR_WRITE, QueuesJobs, combineJobsForWrite, type BackgroundJobAnswer } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import type { EventReleaseFactsReads } from './event-release-facts-reader';
 
 /**
  * What only a root admin reads of an event: its release readiness and whether it can be deleted.
@@ -483,7 +484,7 @@ export interface SportEventServiceDeps {
    * A root admin's edit takes its event's lock before it reads the event it decides on, since the
    * edit ends by moving its results version (#3113).
    */
-  scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** A root admin's edit of an event's own name and venue, through their one entry (#3285). */
   eventFacts: Pick<EventFactEntries, 'enter' | 'nameSourceOf' | 'writeFedFacts'>;
   /** The sync's one writer of Season slots' dates, with the event slots and windows beside them (#3884). */
@@ -517,6 +518,12 @@ export interface SportEventServiceDeps {
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
+  /** What a release's ready checks read of the event's setups, seats and scores' provider (#1823). */
+  releaseFacts: EventReleaseFactsReads;
+  /** The play-in links between a new test event's own slots (#3693). */
+  bracketSeats: Pick<BracketSeatRepository, 'linkTestPlayInSlots'>;
+  /** The contests on an event, which keep it from being deleted. */
+  eventContests: Pick<SportEventContestReader, 'countAllOnEvent'>;
   /** The teams holding each bracket match, which place a game the feed names no round for (#2182). */
   seats: Pick<BracketSeatService, 'matchHolders'>;
   lifecycle: Pick<EventLifecycleService, 'applySportEventStatusTransition' | 'sportEventRescheduledJobs'>;
@@ -1099,7 +1106,7 @@ export class SportEventService {
     // Every event the loop writes, locked at once in id order (architecture-rules §5), after the
     // Season the caller locked: a unit never holds one event while it waits for another.
     const lockedIds = [...new Set([...pending.map(({ event }) => event.id), ...toAdd.map(({ event }) => event.id)])];
-    if (lockedIds.length > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, lockedIds);
+    if (lockedIds.length > 0) await this.deps.eventRows.lockForWrite(lockedIds);
     // Rounds are added only as decided again under the event's lock: a release, a start moved or
     // rounds written since the read above are seen, as the pending updates read theirs again.
     if (toAdd.length > 0) {
@@ -1296,7 +1303,7 @@ export class SportEventService {
     updates: SportEventEdit,
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const stored = await this.requireEventRow(sportEventId);
     const { startDate: startedAt, status, autoLifecycleEnabled } = stored;
     // Whether it changes anything, decided before the write moves the event.
@@ -1494,7 +1501,7 @@ export class SportEventService {
   async deleteEvent(sportEventId: string): Promise<void> {
     await requireYearOpen(this.deps.years, { sportEventId });
     await this.requireEvent(sportEventId);
-    const contests = (await this.deps.sportEvents.countContests([sportEventId])).get(sportEventId) ?? 0;
+    const contests = await this.deps.eventContests.countAllOnEvent(sportEventId);
     if (contests > 0) {
       throw new SportEventError(
         `Sport event ${sportEventId} has ${contests} contest(s) and cannot be deleted.`,
@@ -1558,10 +1565,11 @@ export class SportEventService {
   private async releaseChecksFor(subject: ReleaseSubject): Promise<ReleaseCheck[]> {
     const { event, sync, slots } = subject;
     const [facts, bracketBlockers, sportLeague] = await Promise.all([
-      this.deps.sportEvents.findReleaseFacts({
+      this.deps.releaseFacts.read({
         id: event.id,
         sportLeagueId: event.sportLeagueId,
         format: event.format ?? null,
+        slotDefinitionIds: slots.map((slot) => slot.slotDefinitionId),
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
       this.deps.sportLeagues.findReleaseSettings(event.sportLeagueId),
@@ -1682,6 +1690,8 @@ export class SportEventService {
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENTS_CREATED, sportEventIds: ids });
     const events = await this.deps.sportEvents.createMany(editions.map((edition) => edition.event), { ids, jobs: followUps.jobs });
     followUps.queued();
+    // A test event's play-in slots link to its own bracket's seats (#3693); every other slot's links are its Season's.
+    await this.deps.bracketSeats.linkTestPlayInSlots(editions.flatMap(({ event }) => (event.seasonSlotIds === undefined ? [] : [event.seasonSlotIds])));
     // Each event's rounds are played in its slots, read back in play order (#2006): one read for them all.
     const slotsByEvent = await this.deps.sportEvents.findSlots(events.map((event) => event.id));
     const schedules = events.map((event, index) => ({
@@ -1814,11 +1824,11 @@ export class SportEventService {
   private async adminSummaryOf(event: SportEventWithRoundCount): Promise<SportEventAdminSummary> {
     const [summary, contests] = await Promise.all([
       this.summarize([event]).then((summaries) => onlyOne(summaries, 'event summary')),
-      this.deps.sportEvents.countContests([event.id]),
+      this.deps.eventContests.countAllOnEvent(event.id),
     ]);
     return {
       ...summary,
-      adminCounts: { ...await this.setGapsOf(summary.tierSetSlot), contestCount: contests.get(event.id) ?? 0 },
+      adminCounts: { ...await this.setGapsOf(summary.tierSetSlot), contestCount: contests },
     };
   }
 }

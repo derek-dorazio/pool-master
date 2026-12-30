@@ -494,6 +494,7 @@ describe('SportLeaguePageService', () => {
       }],
     };
     const askedEvents: string[][] = [];
+    const askedSlots: string[][] = [];
     const reader = {
       ...makeReader([]),
       readSeasons: () => Promise.resolve([season]),
@@ -501,12 +502,13 @@ describe('SportLeaguePageService', () => {
     };
     const list = await new SportLeaguePageService({
       documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, reader, webhooks: { isOn: () => false },
-      sportEvents: { countContests: async (ids) => new Map(ids.map((id) => [id, 4])) },
+      // Four contests, one on both of the event's slots: counted once.
+      eventContests: { findContestIdsOnSlots: async (ids) => { askedSlots.push([...ids]); return new Map([['semi', ['contest-1', 'contest-2']], ['last', ['contest-2', 'contest-3', 'contest-4']]]); } },
       findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map([['semi', 1]]), bySportEvent: new Map([['final', 2]]) }) },
       logger: fakeLogger(),
     }).listSeasons('mlb');
 
-    expect(askedEvents).toEqual([['final']]);
+    expect([askedEvents, askedSlots]).toEqual([[['final']], [['semi', 'last']]]);
     expect([...(list?.events.values() ?? [])]).toEqual([{ id: 'final', name: { name: 'Final', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: null, contestCount: 4, openFindingCount: 2 }]);
     expect(list?.openFindingsBySlot).toEqual(new Map([['semi', 1]]));
   });
@@ -553,7 +555,7 @@ function makeReader(participants: SportLeaguePageParticipant[] | null): SportLea
 /** A Season list's counts with nothing to count: no contests, no findings (#3409). */
 function noSeasonListCounts() {
   return {
-    sportEvents: { countContests: async (ids: readonly string[]) => new Map(ids.map((id) => [id, 0])) },
+    eventContests: { findContestIdsOnSlots: async () => new Map<string, readonly string[]>() },
     findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map<string, number>(), bySportEvent: new Map<string, number>() }) },
     logger: fakeLogger(),
   };

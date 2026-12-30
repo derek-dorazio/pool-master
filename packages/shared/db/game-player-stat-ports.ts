@@ -5,6 +5,7 @@
  * (`SportLeagueParticipantProviderMappingRepository.findOfKindInLeague`).
  */
 
+import type { CoveredGames } from './game-player-score-ports';
 import type { RatingPlayerSide } from './player-rating-ports';
 import type { EnterableFactsWrite, ProviderCode, SportStat } from '../domain';
 
@@ -45,6 +46,32 @@ export interface FinalBoxScoreAwaitedGame {
   completedAt: Date;
   /** Each provider mapping's own id for the Game; none when no provider has one. */
   providerIds: ReadonlyArray<{ sportLeagueProviderMappingId: string; externalId: string }>;
+}
+
+/** A Game as the scoring of its players reads it (#2027). */
+export interface GameToScore {
+  sportEventRoundMatchGameId: string;
+  sportEventRoundMatchId: string;
+  /** The event the Game is played in, and its league. */
+  sportEventId: string;
+  sportLeagueId: string;
+  /** The profile the league names; null for one naming none. */
+  leagueScoringProfileId: string | null;
+  seasonSlotId: string;
+  /**
+   * Whether its Season slot is COMPLETED and not test data (#2028): a rating window may hold it,
+   * so its new scores rate the league again.
+   */
+  inRatingWindow: boolean;
+  /** Whether the Game is already marked as having its final box score read (#2670). */
+  finalBoxScoreRead: boolean;
+}
+
+/** One stat of one player, its values over some Games summed. */
+export interface PlayerStatSum {
+  participantId: string;
+  stat: SportStat;
+  value: number;
 }
 
 /** One stat row of a Game. */
@@ -110,6 +137,27 @@ export interface GamePlayerStatRepository {
    * One read, however many.
    */
   findFinalBoxScoreAwaitedGames(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreAwaitedGame[]>;
+  /**
+   * The Games, as the scoring of their players reads them (#2027). One read; none for no Games.
+   * Called by: `GamePlayerScoreService`.
+   * Don't use for: a box score's sides and provider ids (`findStatGames`).
+   */
+  findGamesToScore(sportEventRoundMatchGameIds: readonly string[]): Promise<GameToScore[]>;
+  /**
+   * These players' stated values of these stats, summed over the covered Games by the database
+   * (#2030); a player and stat with no stated value is left out. One read however many; none for no
+   * player, stat or slot.
+   * Called by: `CompositeTotalsReader`, for the stat line beside a contest's composite total.
+   * Don't use for: a Game's own stats (`findGameStats`).
+   */
+  sumStats(games: CoveredGames, participantIds: readonly string[], stats: readonly SportStat[]): Promise<PlayerStatSum[]>;
+  /**
+   * Marks the Games' final box score read and scored, at `at`, once (#2670): a Game already marked
+   * keeps its first final read's time.
+   * Called by: `GamePlayerScoreService`, in the unit of work of the scores it wrote for them.
+   * Don't use for: a box score read before its Game was final.
+   */
+  markFinalBoxScores(sportEventRoundMatchGameIds: readonly string[], at: Date): Promise<void>;
   /** The latest `finalBoxScoreAt` of these Season slots' Games (#2688); null when none has one. One read. */
   findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null>;
   /**

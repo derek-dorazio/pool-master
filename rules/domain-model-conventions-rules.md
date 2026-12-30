@@ -1169,7 +1169,7 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      fact policy table (`lockScope`): the sport event's row for every fact an event sync writes
      and for an event's own name and venue, which the league's events sync writes event by event (#3285),
      and the participant's own row for a participant's facts, which three syncs write (#3285),
-     each taken through the one scope-lock port (`ScopeLocks`, #3555).
+     each taken by the overrides' owner (`AdminOverrideRepository.lockScope`, #3555, #3993).
      It is the first lock its unit of work takes, in the order `architecture-rules.md` §5 *What
      shares a transaction* states; the provider fetch happens before the unit opens.
    - **A write that drops a row an override holds keeps the row** (#3499, architecture ruling

@@ -12,9 +12,9 @@
  * the Games a contest picking players covers; a rating window's Games join it with #2028.
  */
 
-import type { GamePlayerStatRepository, ScopeLocks, SportEventRepository, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
+import type { GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { AdminOverrideLockScope, SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
@@ -32,7 +32,7 @@ export interface GameBoxScoreSyncOptions {
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findOfKindInLeague'>;
   playerPickContests: GamePlayerStatWriterOptions['playerPickContests'];
   /** The event's lock, taken by the write before it reads the Games it decides on: score writers and an admin's corrections write those Game facts under it. */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** Whether the event's championship year takes no change any more (#4017), read under that lock. */
   years: ChampionshipYearFrozenRead;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfProvider' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
@@ -145,7 +145,7 @@ export class GameBoxScoreSync {
     // final cleared by a correction or lost its provider id since, and the write decides on each of
     // those. Their writers hold the event's lock, so the Games are read after it and stay as read
     // until this unit of work ends. It comes before the per-Game stat lock the stat write takes.
-    await this.options.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.options.eventRows.lockForWrite([sportEventId]);
     if (await this.options.years.isFrozen({ sportEventId })) return { planHasStats: true, ...unwrittenOfClosedYear(provider, lines) };
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: provider.code, sportEventRoundMatchGameIds });
     await this.options.findings.resolveOfLeagueOfProvider(provider, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });

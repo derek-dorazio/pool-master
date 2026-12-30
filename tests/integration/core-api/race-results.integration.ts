@@ -8,7 +8,6 @@ import type { EventDerivations } from '../../../packages/core-api/src/modules/ev
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import { lineupLeaderboardSchema } from '../../support/registered-schema';
 import { openedLineup } from '../opened-lineup';
-import { PrismaFieldGameRepository, PrismaSportEventParticipantRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { readFieldMatchIds } from '../../../packages/core-api/src/adapters/field-match-read';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
@@ -26,8 +25,7 @@ import {
   integrationSettlementWiring, integrationAdapters,
   integrationEventDerivations,
   viaRootAdminWriteRoute, viaScoreSyncUnit,
-  asWriteRoute,
-} from '../helpers';
+  asWriteRoute, integrationOwners } from '../helpers';
 import { freshEventEdition } from '../../support/event-edition';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { participantLeagueId } from '../../support/participant-league';
@@ -67,7 +65,7 @@ async function seedRace(status: 'SCHEDULED' | 'COMPLETED' = 'COMPLETED') {
     update: {},
   });
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sport: Sport.HORSE_RACING })), name: `Harbour Stakes ${suffix}`, status, slots: [{ startsAt: new Date('2026-05-02T22:00:00.000Z'), endsAt: new Date('2026-05-02T22:05:00.000Z') }] });
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }]));
   const field = [];
   for (const [index, name] of RUNNERS.entries()) {
     const participant = await prisma.sportLeagueParticipant.create({
@@ -100,7 +98,7 @@ const standing = (sportEventParticipantId: string, position: number | null): Fie
  * event's round 1, its one Game COMPLETED once the result is official.
  */
 function raceRepository() {
-  const repo = new PrismaFieldGameRepository(getAppPrisma());
+  const repo = integrationOwners().events.fieldGames;
   return {
     applyOrder: async (sportEventId: string, order: { sides: FieldSideWrite[]; isOfficial: boolean; at: Date; standings: FieldStandingWrite[]; jobs?: BackgroundJobRequest[] }) =>
       repo.applyResults(sportEventId, { standingsBefore: await repo.findStandings(sportEventId),
@@ -265,7 +263,7 @@ describe('FieldGameRepository — the race as a FIELD match', () => {
     const repo = raceRepository();
     await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: false, at: AT, standings: [] });
 
-    await asWriteRoute(() => new PrismaSportEventParticipantRepository(getAppPrisma()).delete(arrow.id));
+    await asWriteRoute(() => integrationOwners().events.sportEventParticipants.delete(arrow.id));
 
     await expect(prisma.sportEventRoundMatchSide.count({ where: { sportEventParticipantId: arrow.id } })).resolves.toBe(0);
     await expect(repo.findBySportEvent(event.id)).resolves.toEqual([]);
@@ -483,7 +481,7 @@ describe('horse racing — a finishing order changed after its slot completed (1
 
     await feedOrder(event.id, order(bolt, arrow, comet), recordingDerivations());
 
-    const results = await new PrismaFieldGameRepository(getAppPrisma()).findResults(event.id);
+    const results = await integrationOwners().events.fieldGames.findResults(event.id);
     expect(results.find((result) => result.sportEventParticipantId === bolt.id)?.position).toBe(1);
     await expect(raisedFindings(event.id)).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId }]);
   });

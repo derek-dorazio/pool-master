@@ -13,12 +13,11 @@
  * Every writer of an event's locks takes the event's row lock before it reads them (#3080): the
  * refresh and a root admin's lock write take turns, so neither writes over what the other set.
  */
-import type { EventLockGame, GameLockWrites, ScopeLocks, SlotLockWrites, SlotPlayWriter, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventLockGame, GameLockWrites, SlotLockWrites, SlotPlayWriter, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   adminLockLatest,
   adminLockOptions,
   adminLockSetRefusal,
-  AdminOverrideLockScope,
   earliestLock,
   lockStartOf,
   lockTimeOf,
@@ -96,7 +95,7 @@ export interface LockTimeServiceDeps {
   /** A moved lock can move when a board reveals picks (#3114): a new schedule version of its event. */
   schedule: Pick<SportEventRepository, 'markScheduleChanged'>;
   /** The events' row locks every lock writer takes before its read (#3080). */
-  locks: Pick<ScopeLocks, 'lock' | 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** What follows locks moving (`CONTEST_LOCKS_MOVED`): contests' go-live and reminders are worked out again. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** Who the lock-moved email tells of a move (#3440): a root admin's move answers it before it is taken. */
@@ -136,7 +135,7 @@ export class LockTimeService {
    * first, in one statement in id order, so a root admin's lock write on one of them waits (#3080).
    */
   async refreshEventLocks(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
-    await this.deps.locks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    await this.deps.eventRows.lockForWrite(sportEventIds);
     return this.refreshHeldEventLocks(sportEventIds, []);
   }
 
@@ -235,7 +234,7 @@ export class LockTimeService {
   }
 
   private async moveByHand(sportEventId: string, subject: AdminLockSubject, actor: AdminLockActor, lockTo: (row: AdminLockRow, now: Date) => LockTime): Promise<AdminLockConsequence> {
-    await this.deps.locks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     await requireYearOpen(this.deps.years, { sportEventId });
     const event = await this.locksOf(sportEventId, subject);
     const now = this.deps.now();

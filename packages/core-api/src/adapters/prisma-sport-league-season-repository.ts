@@ -6,6 +6,7 @@
  */
 import { Prisma, PrismaSlotProviderMatchType, PrismaStartPrecision } from '@prisma/client';
 import { SYNCED_LEAGUE } from './prisma-synced-event';
+import type { RowLocks } from './row-locks';
 import { lockOf, notLockedWhere, sameLockGroups } from './prisma-lock';
 import type {
   CoverableSeasonSlotRow,
@@ -146,6 +147,8 @@ function toTestSyncSlotRow(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayloa
 
 /** Other owners' named writes, which a Season's own writes make in the same unit of work. */
 export interface SeasonWriterDeps {
+  /** The Season's row lock, the first step of a unit that writes its slots or events. */
+  readonly locks: Pick<RowLocks, 'sportLeagueSeason'>;
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
   /** What a feed's write of a schedule state or a slot's start does to the root admins' overrides it met. */
   readonly overrideSyncEffects: AdminOverrideSyncEffectWriter;
@@ -706,6 +709,14 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (sportLeagueSeasonIds.length === 0) return new Map();
     const rows = await this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...new Set(sportLeagueSeasonIds)] } }, select: { id: true, name: true } });
     return new Map(rows.map(({ id, name }) => [id, name] as const));
+  }
+
+  async lockForWrite(sportLeagueSeasonId: string): Promise<void> {
+    await this.deps.locks.sportLeagueSeason(sportLeagueSeasonId);
+  }
+
+  async deleteTestSlot(seasonSlotId: string): Promise<void> {
+    await this.prisma.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { id: seasonSlotId, isTestData: true } });
   }
 
   async createTestSlot(input: TestSeasonSlotCreate): Promise<TestSlotCreateResult> {

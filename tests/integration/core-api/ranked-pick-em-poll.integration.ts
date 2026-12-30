@@ -2,12 +2,6 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, entrySlotIdsOf, HomeAway, PickEmMode, Sport } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
-import {
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -64,19 +58,19 @@ async function week({ polled }: { polled: boolean }) {
     await selectSyncProvider(prisma, sportLeague.id, mapping.id);
   }
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2027);
-  const event = await asWriteRoute(() => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(() => createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: 'Week 3', startDate: SATURDAY_NOON, status: 'SCHEDULED', autoLifecycleEnabled: false,
   }));
   const seasonSlotId = await putEventInSlot(prisma, event.id, await keyedSlotDefinitionId(prisma, sportLeague.id, 'WEEK_3', { slotKind: 'WEEK', weekNumber: 3 }));
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SATURDAY_NOON }]));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: SATURDAY_NOON }]));
   const teams = await Promise.all(['A', 'B', 'C', 'D'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
-  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  const field = integrationOwners().events.sportEventParticipants;
   await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
   const fieldRow = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
   const ids = [randomUUID(), randomUUID()];
   const kickoffs = [SATURDAY_NOON, SATURDAY_NIGHT];
-  await asWriteRoute(() => new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, feedWrite(ids.map((id, index) => ({
+  await asWriteRoute(() => integrationOwners().events.sportEventRoundMatches.replaceBracket(event.id, feedWrite(ids.map((id, index) => ({
     id, roundNumber: 1, matchNumber: index + 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: fieldRow(index * 2 + 1), homeAway: HomeAway.AWAY },
@@ -101,7 +95,7 @@ const weekPolls = () => integrationOwners().events.weekPolls;
 const weekPollWriter = () => integrationOwners().events.weekPollWriter;
 
 function tiebreakers() {
-  return calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers, scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobUnit });
+  return calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers, eventRows: integrationAdapters(getAppPrisma()).sportEvents, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobUnit });
 }
 
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
@@ -409,7 +403,7 @@ describe('a polled week\'s tiebreaker game', () => {
 });
 
 describe('REFRESH_SLOT_TIEBREAKERS job', () => {
-  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers, scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobUnit });
+  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers, eventRows: integrationAdapters(getAppPrisma()).sportEvents, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobUnit });
 
   it('[run-twice] a second refresh after the week\'s last kickoff was chosen chooses nothing again and queues no second rebuild', async () => {
     const { event, gameOf, slot } = await week({ polled: false });

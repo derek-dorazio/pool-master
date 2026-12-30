@@ -17,10 +17,11 @@
  */
 import type { Prisma } from '@prisma/client';
 import { ProviderSyncKind, type ProviderCode } from '@poolmaster/shared/domain';
-import { NAMED_AT_OUR_KEYS, syncsKindFrom } from './prisma-sync-provider';
+import { NAMED_AT_OUR_KEYS, NAMES_OUR_KEYS_MAPPING, syncsKindFrom } from './prisma-sync-provider';
+import { COVERS_TEST_SLOT } from './season-slot-select';
 
 /** An event on no test slot: one that counts as real play. A test event never does, whoever loaded it. */
-export const REAL_EVENT: Prisma.SportEventWhereInput = { slots: { none: { seasonSlot: { isTestData: true } } } };
+export const REAL_EVENT: Prisma.SportEventWhereInput = { slots: { none: COVERS_TEST_SLOT } };
 
 /**
  * An event a sync of `kind` may write: one on no test slot, or a test event of a league whose sync
@@ -35,8 +36,8 @@ export function syncMayWrite(kind: ProviderSyncKind): Prisma.SportEventWhereInpu
   return {
     slots: {
       none: {
-        seasonSlot: { isTestData: true },
-        sportEvent: { NOT: { AND: [{ sportLeague: syncsKindFrom(kind, { providerLeague: { provider: { namesOurKeys: true } } }) }, NAMED_AT_OUR_KEYS] } },
+        ...COVERS_TEST_SLOT,
+        sportEvent: { NOT: { AND: [{ sportLeague: syncsKindFrom(kind, NAMES_OUR_KEYS_MAPPING) }, NAMED_AT_OUR_KEYS] } },
       },
     },
   };
@@ -74,3 +75,6 @@ export function eventSyncedByProviders(providerCodes: readonly ProviderCode[], k
  * tick and the findings check go by the providers running on their own task (`syncedLeagueMappings`).
  */
 export const SYNCED_LEAGUE: Prisma.SportLeagueWhereInput = { isActive: true, ...syncsKindFrom(ProviderSyncKind.EVENTS) };
+
+/** A synced league whose events may release by themselves (#1823). */
+export const AUTO_RELEASED_LEAGUE: Prisma.SportLeagueWhereInput = { ...SYNCED_LEAGUE, autoReleaseDaysBeforeStart: { not: null } };

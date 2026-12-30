@@ -4,7 +4,7 @@
  * as played in different slots. Test code only.
  */
 import { createHash } from 'node:crypto';
-import { SeriesFormat, SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatchResults, type SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, LeaguePhase, MatchFormat, SeriesFormat, SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatchResults, type SportEventRoundSlot } from '@poolmaster/shared/domain';
 
 /** A Season slot id for a name, the same each run: a UUID, as the wire's slot id is. */
 function slotIdOf(name: string): string {
@@ -99,4 +99,23 @@ export function withSlotTiebreakers<Match extends Pick<SportEventRoundMatchResul
     chosenBySlot.set(slotId, chosen?.id ?? null);
   }
   return matches.map((match) => ({ ...match, slot: { ...match.slot, tiebreakerMatchId: chosenBySlot.get(slotKey(match)) ?? null } }));
+}
+
+/**
+ * A Season slot an event plays, as a Prisma stub returns it on an event's slot with its definition
+ * and its place in play (#3993): one slot of a regular Season's competition, its field from the feed
+ * unless the test says otherwise.
+ */
+export function playedSlotRowStub({ slotKind = SlotKind.WEEK, fieldSource = CompetitionFieldSource.FEED }: { slotKind?: SlotKind; fieldSource?: CompetitionFieldSource } = {}) {
+  const definitionId = slotIdOf(`played-definition-${slotKind}`);
+  return {
+    sportLeagueSeasonCompetitionSlotId: slotIdOf(`played-${slotKind}`),
+    seasonSlot: {
+      isTestData: false,
+      definition: {
+        id: definitionId, key: slotKind, name: slotKind, slotKind, weekNumber: null, matchFormat: MatchFormat.HEAD_TO_HEAD, canEndTied: false, periodUnit: null, periodCount: null,
+        competition: { id: slotIdOf('played-competition'), code: 'COMPETITION', orderIndex: 1, phase: { phase: LeaguePhase.REGULAR }, name: 'Competition', fieldSource, eventGrouping: 'BY_SLOT' },
+      },
+    },
+  };
 }

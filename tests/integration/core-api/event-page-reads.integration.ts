@@ -20,10 +20,9 @@ import {
   SportEventResponseSchema,
   SportEventRoundListResponseSchema,
 } from '@poolmaster/shared/dto';
-import { PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { singleGameResult } from '../../support/match-rows';
 import { HOME_SIDE } from '../../support/match-sides';
-import { asWriteRoute, integrationAdapters, cleanupTestData, createTestUser, deleteTestContests, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, integrationAdapters, cleanupTestData, createTestUser, deleteTestContests, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { zErrorEnvelope, zGameResultResponse } from '@poolmaster/contract/sdk/schemas';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
@@ -199,7 +198,7 @@ describe('an event\'s rounds read where each round stands', () => {
     const completedAt = new Date('2026-11-01T21:30:00.000Z');
     await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: { in: games.slice(0, 2).map((game) => game.id) } }, data: { completedAt } });
 
-    const facts = await new PrismaSportEventRoundRepository(getAppPrisma()).findResultFacts(event.id);
+    const facts = await integrationOwners().events.sportEventRounds.findResultFacts(event.id);
 
     const round = expectDefined([...facts.values()].at(0));
     expect(facts.size).toBe(1);

@@ -1,3 +1,4 @@
+import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
@@ -15,7 +16,6 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaSportEventRoundMatchRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -46,8 +46,6 @@ import { zAdminOverrideSubjectRowResponse, zAdminOverrideTogetherResponse, zFind
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
-import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
-import { applyAdminOverrideSyncEffects } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { Prisma } from '@prisma/client';
 import { adminOverrideSubjectKeyOf, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, FindingsRowSource, type AdminOverrideKey, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -93,7 +91,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: leagueName },
     update: {},
   });
-  const events = asWriteRouteCalls(new PrismaSportEventRepository(getAppPrisma()));
+  const events = asWriteRouteCalls(integrationOwners().events.sportEvents);
   const externalId = `scope-${randomUUID()}`;
   const event = await createSportEventRow(events, {
     sportLeagueId: sportLeague.id,
@@ -121,25 +119,25 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
     // Each round in a slot of its own, whose series length the round plays.
     const eventSlotIds = await eventRoundSlots(prisma, event.id, seriesRounds, { isTestData: !syncedSlots });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-    await asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())).createMany(schedule.map((round, index) => ({
+    await asWriteRouteCalls(integrationOwners().events.sportEventRounds).createMany(schedule.map((round, index) => ({
       sportEventId: event.id, ...round,
       seasonSlotId: expectDefined(eventSlots.find((eventSlot) => eventSlot.id === eventSlotIds[index]), 'round slot').sportLeagueSeasonCompetitionSlotId,
     })));
   } else {
-    await createRoundRows(getPrisma(), asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())), event, schedule);
+    await createRoundRows(getPrisma(), asWriteRouteCalls(integrationOwners().events.sportEventRounds), event, schedule);
   }
   const names = ['Duke', 'Houston', 'Auburn', 'Florida'];
   const teams = await Promise.all(names.map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' } })));
   await prisma.sportLeagueParticipantProviderMapping.createMany({
     data: teams.map((team, index) => ({ participantId: team.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: `${externalId}-team-${String(index + 1)}` })),
   });
-  const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));
+  const field = asWriteRouteCalls(integrationOwners().events.sportEventParticipants);
   await createFieldRows(field, event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 })));
   const entries = await field.findBySportEvent(event.id);
   const entryOf = (name: string) => expectDefined(entries.find((entry) => entry.participantId === teams.find((team) => team.name === name)?.id), name);
   const teamId = (name: string) => `${externalId}-team-${String(names.indexOf(name) + 1)}`;
 
-  const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matches = integrationOwners().events.sportEventRoundMatches;
   const finalId = randomUUID();
   const bracket = [
     // Each side's team as the sync writes it: Houston and Florida on side 1, Duke and Auburn on side 2.
@@ -165,7 +163,7 @@ function neutralSides(sideOne: string | null, sideTwo: string | null) {
 }
 
 /** The event's matches read in home and away: side 2 the home side, side 1 the away side, as the sync places them. */
-async function viewsOf(matches: PrismaSportEventRoundMatchRepository, sportEventId: string) {
+async function viewsOf(matches: SportEventRoundMatchRepository, sportEventId: string) {
   return (await matches.findResultsBySportEvent(sportEventId)).map(homeAwayOf);
 }
 
@@ -1128,7 +1126,7 @@ describe('game scores from a provider', () => {
     const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
     await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
     await selectSyncProvider(prisma, sportLeagueId, next.id);
-    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+    const games = integrationOwners().events.sportEventRoundMatchGames;
 
     const read = await games.findBySportEvent(event.id, ProviderCode.BALLDONTLIE);
     const byStaleId = await games.findGameIdsByProviderExternalIds(event.id, ProviderCode.BALLDONTLIE, ['g1']);
@@ -1277,7 +1275,7 @@ describe('game scores from a provider', () => {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true, providerLeague: { select: { code: true } } } });
     await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     // Another event of the Season holding the same provider id, its mapping older than the job's event's.
-    const other = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(getAppPrisma())), {
+    const other = await createSportEventRow(asWriteRouteCalls(integrationOwners().events.sportEvents), {
       sportLeagueId: event.sportLeagueId,
       sportLeagueSeasonId: await fixtureSeasonId(prisma, event.sportLeagueId, 2027),
       name: 'Other competition',
@@ -1480,7 +1478,7 @@ describe('period scores from the feed (#2476)', () => {
         memberships: integrationAdapters(prisma).leagueMemberships,
         squadMemberships: integrationAdapters(prisma).squadMemberships,
         gameResults: createGameResultsReader(integrationAdapters(prisma)),
-        field: new PrismaSportEventParticipantRepository(prisma),
+        field: integrationOwners(prisma).events.sportEventParticipants,
         participants: integrationOwners(prisma).participants.participants,
         squares: integrationOwners(prisma).contests.squares,
         standings: integrationOwners(prisma).contests.contestEntryStandings,
@@ -1501,7 +1499,7 @@ describe('period scores from the feed (#2476)', () => {
   });
 
   /** An OPEN squares contest on g1's match with its digits drawn, 0 to 9 down and across. */
-  async function drawnSquaresOnGameOne(sportEventId: string, matches: PrismaSportEventRoundMatchRepository): Promise<string> {
+  async function drawnSquaresOnGameOne(sportEventId: string, matches: SportEventRoundMatchRepository): Promise<string> {
     const [game] = await viewsOf(matches, sportEventId);
     const contestId = await squaresContestOn(sportEventId, expectDefined(game, 'g1').id);
     // Digits in order, so the test knows which box each score lands in, recorded through the draw's
@@ -2025,7 +2023,7 @@ describe('period scores from the feed (#2476)', () => {
       });
 
       /** The Season slot the event's one match is played in. */
-      const slotOfGameOne = async (sportEventId: string, matches: PrismaSportEventRoundMatchRepository) => expectDefined((await matches.findResultsBySportEvent(sportEventId)).at(0), 'the match').slot.seasonSlotId;
+      const slotOfGameOne = async (sportEventId: string, matches: SportEventRoundMatchRepository) => expectDefined((await matches.findResultsBySportEvent(sportEventId)).at(0), 'the match').slot.seasonSlotId;
 
       it('answers a removal\'s automatic Re-settle once the Game\'s squares contest has settled, counted as a Re-settle of its slot counts, the removal answering the same; none before it settled', async () => {
         const { event, externalId, teamId, matches, admin, enterThreeQuarters } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
@@ -2660,7 +2658,7 @@ describe('period scores from the feed (#2476)', () => {
   });
 });
 
-describe('PrismaSportEventRoundMatchGameRepository notifications and provider ids', () => {
+describe('SportEventRoundMatchGameRepository notifications and provider ids', () => {
   /** The bracket's two semifinal Games, g1's and g2's. */
   async function semifinalGames() {
     const { event } = await linkedBracket();
@@ -2673,7 +2671,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     const { event, g1, g2 } = await semifinalGames();
     await linkedBracket(Sport.BASKETBALL, `Other id league ${randomUUID()}`);
     const asking = await linkedBracket(undefined, undefined, undefined, false);
-    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+    const games = integrationOwners().events.sportEventRoundMatchGames;
 
     const elsewhere = await games.findGamesHeldElsewhere(asking.event.id, ProviderCode.BALLDONTLIE, ['g1', 'g2', 'nobody']);
 
@@ -2691,7 +2689,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
       where: { sportLeague: { sportEvents: { some: { id: event.id } } } },
       select: { providerLeague: { select: { code: true } } },
     });
-    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+    const games = integrationOwners().events.sportEventRoundMatchGames;
 
     const named = await games.findNotifiedGames(ProviderCode.BALLDONTLIE, providerLeague.code, 'g1');
     const elsewhere = await games.findNotifiedGames(ProviderCode.BALLDONTLIE, providerLeague.code === 'nfl' ? 'nba' : 'nfl', 'g1');
@@ -2704,7 +2702,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     const { event, g1, g2 } = await semifinalGames();
     const receivedAt = new Date('2027-04-03T23:00:00.000Z');
 
-    await asWriteRouteCalls(new PrismaSportEventRoundMatchGameRepository(getAppPrisma())).recordProviderNotification([g1], receivedAt);
+    await asWriteRouteCalls(integrationOwners().events.sportEventRoundMatchGames).recordProviderNotification([g1], receivedAt);
 
     const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id, id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
@@ -2716,7 +2714,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: g1 }, data: { status: MatchStatus.IN_PROGRESS } });
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: g2 }, data: { status: MatchStatus.SCHEDULED, scheduledDate: new Date('2027-04-10T00:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
 
-    await asWriteRouteCalls(new PrismaSportEventRoundMatchGameRepository(getAppPrisma())).recordEventNotification([event.id], receivedAt);
+    await asWriteRouteCalls(integrationOwners().events.sportEventRoundMatchGames).recordEventNotification([event.id], receivedAt);
 
     const marked = await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
@@ -2737,7 +2735,7 @@ describe('PrismaSportEventRoundMatchGameRepository notifications and provider id
       await prisma.sportEventRoundMatchGame.update({ where: { id: gameId }, data: { status: MatchStatus.SCHEDULED, scheduledDate: kickoff.own, scheduledDatePrecision: StartPrecision.DATE_TIME } });
     }
 
-    await asWriteRouteCalls(new PrismaSportEventRoundMatchGameRepository(getAppPrisma())).recordEventNotification([event.id], receivedAt);
+    await asWriteRouteCalls(integrationOwners().events.sportEventRoundMatchGames).recordEventNotification([event.id], receivedAt);
 
     const marked = await prisma.sportEventRoundMatchGame.findMany({ where: { id: { in: [g1, g2] } }, select: { id: true, lastProviderNotificationAt: true } });
     expect(new Map(marked.map((game) => [game.id, game.lastProviderNotificationAt]))).toEqual(new Map([[g1, receivedAt], [g2, null]]));
@@ -2825,7 +2823,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
   const periodsOf = (sideResultId: string) => ({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: sideResultId }) as const;
   const entryBy = (userId: string, subject: AdminOverrideKey, kind: AdminOverrideKind = AdminOverrideKind.CORRECTION) => ({ subject, kind, enteredByUserId: userId, enteredAt: ENTERED_AT, note: 'Scoring change announced by the league' });
   const rowOf = (id: string) => getPrisma().adminOverride.findUniqueOrThrow({ where: { id } });
-  const applyEffects = (effects: readonly AdminOverrideSyncEffect[]) => getAppPrisma().$transaction((tx) => applyAdminOverrideSyncEffects(tx, effects, HELD_AT));
+  const applyEffects = (effects: readonly AdminOverrideSyncEffect[]) => asWriteRoute(() => integrationOwners().adminOverrides.syncEffects.applySyncEffects(effects, HELD_AT));
 
   it('reads one override by its id with its event, Game, side and what it held at close, standing or closed, and null for no such id', async () => {
     const { event, admin, first } = await gamesWithSides();
@@ -2841,7 +2839,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
 
   it('answers the id of one side\'s result in the Game (findSideResultId), and null for a side number it has no result for and for no such Game', async () => {
     const { first, second } = await gamesWithSides();
-    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+    const games = integrationOwners().events.sportEventRoundMatchGames;
 
     expect(await Promise.all([games.findSideResultId(first.id, 1), games.findSideResultId(first.id, 2), games.findSideResultId(second.id, 1)])).toEqual([first.sideResultIds[0], first.sideResultIds[1], second.sideResultIds[0]]);
     await expect(games.findSideResultId(first.id, 9)).resolves.toBeNull();

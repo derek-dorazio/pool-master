@@ -16,7 +16,6 @@ import type { LineupPickScore, LiveLineups } from '../modules/contests/board-det
 import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import { pickedParticipantOfField } from './contest-entry-standing.mapper';
 import { scoreText, toContestLeaderboardEvent, type ContestLeaderboardModel, type ScoredContestEntryPickRow } from './contests.mapper';
-import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
 /** The board as the cache keeps it: no time worked out from now. */
 export type LineupBoard = Omit<ContestLeaderboardResponse, keyof BoardCheckTimes>;
@@ -47,10 +46,7 @@ export function toLineupBoard(model: ContestLeaderboardModel): LineupBoard {
 /** The lineups scored with a board, by entry, and the shown event's field that names and explains their picks. */
 export function toLiveLineups(model: ContestLeaderboardModel): LiveLineups {
   return {
-    field: new Map(model.participants.map((row) => {
-      const participant = mapSportEventParticipantToDto(row);
-      return [participant.id, { ...pickedParticipantOfField(participant), shortName: participant.participant.shortName ?? null }];
-    })),
+    field: new Map(model.participants.map((row) => [row.entry.id, { ...pickedParticipantOfField(row), shortName: row.participant.shortName ?? null }])),
     upsetBonus: model.upsetBonus,
     unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, model.unplayedRoundToPar),
     lineupsByEntry: new Map(model.entries.map((entry) => {

@@ -76,6 +76,18 @@ class InMemoryStats implements GamePlayerStatRepository {
     throw new Error('The writer is handed its Games');
   }
 
+  findGamesToScore(): Promise<never> {
+    throw new Error('The writer leaves scoring to the scorer');
+  }
+
+  markFinalBoxScores(): Promise<never> {
+    throw new Error('The writer leaves scoring to the scorer');
+  }
+
+  sumStats(): Promise<never> {
+    throw new Error('The writer sums no stat');
+  }
+
   findFinalBoxScoreAwaitedGames(): Promise<never> {
     throw new Error('The writer never asks which Games await a final box score');
   }

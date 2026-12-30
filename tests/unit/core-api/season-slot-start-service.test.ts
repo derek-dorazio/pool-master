@@ -24,6 +24,7 @@ import { recordingDerivations } from '../../support/event-derivations';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { expectDefined } from '../../support/expect-defined';
 
 // A root admin's start for a Season slot whose feed sent none, or a day only, and which has no Game
 // to carry a kickoff (#3498): written through the slot's start writer, with an AdminOverride on the
@@ -69,7 +70,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
   let reads = 0;
   const fill = (): StandingAdminOverride => standingOverrideOn(SLOT_ID, { id: 'fill-1', kind: AdminOverrideKind.FILL, subjectId: SLOT_ID, ...factAt(AdminOverrideFact.SEASON_SLOT_START, { seasonSlotId: SLOT_ID }) });
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing ? fill() : null),
     open: async (opening: { subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }) => { opened.push({ subject: opening.subject, kind: opening.kind, note: opening.note }); return { ...fill(), id: 'opened' }; },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
@@ -77,7 +78,7 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
     closeManyByAdmin: async () => { throw new Error('A slot start entry closes no overrides together'); },
   };
   const derivations = recordingDerivations();
-  const countContests = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, contests] as const)));
+  const countContests = jest.fn(async (_sportEventId: string) => contests);
   const service = calledVia(new SeasonSlotStartService({
     years: OPEN_CHAMPIONSHIP_YEARS,
     slotPlays: {
@@ -95,10 +96,10 @@ function entry({ slot = target(), standing = false, contests = 3 }: { slot?: Sea
       findSlotLockTimes: async (ids) => new Map(writes.length === 0 ? [] : ids.map((id) => [id, LOCKS_AT] as const)),
     },
     eventLocks: { findSlotLocks: async () => eventLocks() },
-    sportEvents: { countContests },
+    eventContests: { countAllOnEvent: countContests },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
-    scopeLocks: overrides,
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
+    eventRows: { lockForWrite: async ([sportEventId]) => overrides.lockScope({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: expectDefined(sportEventId) }) },
     derivations,
     domainEvents,
     now: () => NOW,

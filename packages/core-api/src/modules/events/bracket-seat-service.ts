@@ -27,8 +27,8 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
-import type { BracketSeatRepository, BracketSeatTeam, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeatPickVoidWriter, SlotPlayWriter, SportEventParticipantRepository, SportEventRepository, ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
+import type { BracketSeatRepository, BracketSeatTeam, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeatPickVoidWriter, SlotPlayWriter, SportEventParticipantRepository, SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
+import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -75,7 +75,7 @@ export interface BracketSeatServiceDeps {
   /** What follows the seats changing (#3896): an event page's offer reads them. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** The event's row, taken before a correction voids its picks (#3113). */
-  scopeLocks: Pick<ScopeLocks, 'lock' | 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** The events a Season seed group's new name shows on, each given a new schedule version (#3914). */
   sportEvents: Pick<SportEventRepository, 'findIdsPlayingIn' | 'markScheduleChanged'>;
   now: Clock;
@@ -248,7 +248,7 @@ export class BracketSeatService {
     const renames = names.some(({ seedGroupId, name: sent }) => held.get(seedGroupId) !== sent);
     await this.deps.unitOfWork.run(async () => {
       const sportEventIds = renames ? await this.deps.sportEvents.findIdsPlayingIn(data.sportLeagueSeasonCompetitionId) : [];
-      await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+      await this.deps.eventRows.lockForWrite(sportEventIds);
       await this.deps.seats.setSeasonSeedGroupNames({ sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId: data.sportLeagueCompetitionId }, names);
       await this.deps.sportEvents.markScheduleChanged(sportEventIds);
     });
@@ -365,7 +365,7 @@ export class BracketSeatService {
     // A seat a correction re-points was picked for other teams: its picks are voided (10h.2f.2).
     const refed = seatsRefedBy(data.seats, data.playInLinks, playInLinks);
     // A void ends by moving the event's results version, and the event sits above its picks in the lock order (#3113).
-    if (event !== null && refed.length > 0) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
+    if (event !== null && refed.length > 0) await this.deps.eventRows.lockForWrite([event.id]);
     // Links that send a match's teams elsewhere are seats an offer's bracket checks read (#3896).
     const changed = changedPlayInMatches(seasonSlotId, data.playInLinks, links).size > 0 ? await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_SEATS_CHANGED, seasonSlotId }) : NO_JOBS_FOR_WRITE;
     await this.deps.seats.setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId: data.sportLeagueSeasonCompetitionId }, links, changed.jobs);

@@ -1,7 +1,6 @@
 import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -41,7 +40,7 @@ beforeEach(() => cleanupTestData());
 
 function valuationService(findings: ConstructorParameters<typeof SyncedFieldValuationService>[0]['findings'] = integrationSyncFindings(getAppPrisma())) {
   return calledVia(new SyncedFieldValuationService({
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     tiers: integrationTiers(),
     findings,
   }), viaFieldSyncUnit);

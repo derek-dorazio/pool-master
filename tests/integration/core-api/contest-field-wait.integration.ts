@@ -18,19 +18,20 @@ import {
 } from '@poolmaster/shared/domain';
 import { contestOpening } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createContestOpeningReader } from '../../../packages/core-api/src/modules/contest-management/wiring';
-import { asJobUnit, asWriteRoute,
+import {
+  asJobUnit,
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
-  getAppPrisma,
   getPrisma,
   integrationEventLifecycle,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdapters,
-  asRootAdminRequest,
+  teardownIntegrationTests,
+  integrationAdapters,
+  asRootAdminRequest, integrationOwners,
 } from '../helpers';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { createMatchRow } from '../../support/match-rows';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -81,7 +82,7 @@ async function knockout() {
   await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: semis.id, sportEventSlotId: semis.sportEventSlotId, matchNumber: 2, teams: [three, two], isNeutralSite: false, scheduledDate: startDate });
   const finalGame = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: final.id, sportEventSlotId: final.sportEventSlotId, matchNumber: 3, teams: [one, null], isNeutralSite: true, scheduledDate: final.scheduledDate });
   // The feed places the final's other team.
-  const decideFinal = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: two }] }], new Date());
+  const decideFinal = () => integrationOwners().events.sportEventRoundMatches.placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: two }] }], new Date());
   return { event, semifinalSlot, finalSlot, semifinalStart, finalStart, decideFinal };
 }
 

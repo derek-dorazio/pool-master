@@ -203,6 +203,15 @@ export interface ContestSetupRepository {
    */
   countSetupsOfSportLeague(sportLeagueId: string): Promise<number>;
   /**
+   * The active setups a commissioner could make a contest on an event of the league from: how many,
+   * and how many of those pick from a tier set or under a price cap over one of its slots (these
+   * slot definitions). One read, a few dozen setups at most (#1825).
+   * Returns: `EventSetupCounts`, whole.
+   * Called by: `EventReleaseFactsReader`.
+   * Don't use for: which contest types a league offers (`findContestTypesOfSetups`), or every setup it has (`countSetupsOfSportLeague`).
+   */
+  countSetups(at: { sportLeagueId: string; slotDefinitionIds: readonly string[] }): Promise<EventSetupCounts>;
+  /**
    * One contest setup (template) with its settings, for creating a contest from it, an event page's
    * offer of it (`offeringAtSlot`), checking a configuration's edit, opening or coverage change
    * against it, and the root admin's template edit.
@@ -813,6 +822,12 @@ export interface SettledSlot {
   tiebreakerActual: number | null;
   /** The games the slot's picks were scored against, cancelled ones out; null for a format that scores no games. */
   countedGameCount: number | null;
+}
+
+/** The active setups an event could have a contest from (`SportEventReleaseFacts`). */
+export interface EventSetupCounts {
+  contestSetupCount: number;
+  rosterSetupCount: number;
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */

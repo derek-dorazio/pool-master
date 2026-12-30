@@ -78,6 +78,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
   const repository: ContestSetupRepository = {
     countSetupsOfSportLeague: () => { throw new Error('Only a league\'s delete counts its templates'); },
+    countSetups: () => { throw new Error('Only an event\'s release counts the setups it could have a contest from'); },
     findPlayerPickLeagueIdsOf: () => { throw new Error('The template service asks nothing about the sync\'s leagues'); },
     findSlotDefinitionIdsOfSetups: () => { throw new Error('The template service asks nothing about the sync\'s slots'); },
     findSetupById: async (id) => store.get(id) ?? null,

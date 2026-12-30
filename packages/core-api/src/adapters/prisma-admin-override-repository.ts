@@ -3,13 +3,14 @@
  * close fields (#3281; rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
  * override*). The status moves only here, by a declared move of `ADMIN_OVERRIDE_STATUS_MOVES`,
  * guarded by the statuses it moves from. A sync's effect on an override is written by
- * `applyAdminOverrideSyncEffects`, which the fact's own sync write calls in its transaction, so
- * the value and the override change together or not at all.
+ * `PrismaAdminOverrideSyncEffectWriter`, which the fact's own sync write calls in its unit of
+ * work, so the value and the override change together or not at all.
  */
 
 import { Prisma } from '@prisma/client';
+import type { RowLocks } from './row-locks';
 import type { ClientFor } from '../composition/model-owners';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, ScopeLocks, StandingTierPlacement, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride, AdminOverrideFieldRowDelete, AdminOverrideOfValuation } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -113,7 +114,23 @@ const LISTED_SELECT = {
 } as const satisfies Prisma.AdminOverrideSelect;
 
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
-  constructor(private readonly prisma: ClientFor<'adminOverrides'>, private readonly scopeLocks: Pick<ScopeLocks, 'lock'>) {}
+  constructor(private readonly prisma: ClientFor<'adminOverrides'>, private readonly locks: Pick<RowLocks, 'sportEvent' | 'sportLeagueSeason' | 'participantsForOverrides'>) {}
+
+  /** Each kind of scope's row lock: a new kind does not compile without its case. */
+  async lockScope(scope: AdminOverrideScope): Promise<void> {
+    switch (scope.kind) {
+      case AdminOverrideLockScope.SPORT_EVENT:
+        await this.locks.sportEvent(scope.sportEventId);
+        return;
+      case AdminOverrideLockScope.SEASON:
+        await this.locks.sportLeagueSeason(scope.sportLeagueSeasonId);
+        return;
+      case AdminOverrideLockScope.PARTICIPANT:
+        // A participants' scope names its rows already (#3285): taken in id order in one statement.
+        await this.locks.participantsForOverrides(scope.participantIds);
+        return;
+    }
+  }
 
   /**
    * Cases, each read under the scope's lock:
@@ -128,8 +145,8 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * - no facts: the lock taken, no read
    */
   async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
-    // The scope's lock, through the one adapter that takes it (#3555): no read of them here is unlocked.
-    await this.scopeLocks.lock(scope);
+    // The scope's lock first (#3555): no read of them here is unlocked.
+    await this.lockScope(scope);
     const subjectsInScope = subjectsInScopeOf(scope);
     // One read per subject the facts are kept on, each by its own index: an OR across the subject
     // joins reads the table whole (as #3500 found). A subject none of the facts is kept on, or that
@@ -415,6 +432,43 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     await this.prisma.adminOverride.deleteMany({ where: { seasonSlot: { sportLeagueId } } });
     await this.prisma.adminOverride.deleteMany({ where: { sportLeagueSeason: { sportLeagueId } } });
   }
+
+  async deleteOfSportEvent(sportEventId: string): Promise<void> {
+    // One delete per subject, each by its own index: an OR across the joins reads the table whole.
+    await this.prisma.adminOverride.deleteMany({ where: { game: { sportEventId } } });
+    await this.prisma.adminOverride.deleteMany({ where: { sideResult: { game: { sportEventId } } } });
+    await this.prisma.adminOverride.deleteMany({ where: { playerStat: { game: { sportEventId } } } });
+    await this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId } } });
+    await this.prisma.adminOverride.deleteMany({ where: { valuation: { sportEventId } } });
+    await this.prisma.adminOverride.deleteMany({ where: { sportEventId } });
+  }
+
+  async deleteOfFieldRows({ sportEventIds, sportEventParticipantIds, sportEventRoundMatchIds }: AdminOverrideFieldRowDelete): Promise<void> {
+    if (sportEventParticipantIds.length === 0) return;
+    const ofRows = { sportEventParticipantId: { in: [...sportEventParticipantIds] } };
+    await this.prisma.adminOverride.deleteMany({ where: ofRows });
+    // By the valuations' (event, field row) index.
+    if (sportEventIds.length > 0) await this.prisma.adminOverride.deleteMany({ where: { valuation: { sportEventId: { in: [...sportEventIds] }, ...ofRows } } });
+    // A round result an admin entered in a match that goes with the row: the side result's key refuses the cascade while one stands.
+    if (sportEventRoundMatchIds.length > 0) await this.prisma.adminOverride.deleteMany({ where: { sideResult: { sportEventRoundMatchId: { in: [...sportEventRoundMatchIds] }, side: ofRows } } });
+  }
+
+  async deleteOfDroppedMatches(overrideIds: readonly string[]): Promise<void> {
+    if (overrideIds.length > 0) await this.prisma.adminOverride.deleteMany({ where: { id: { in: [...overrideIds] } } });
+  }
+
+  async findStandingOfValuations(valuationIds: readonly string[]): Promise<ReadonlyMap<string, readonly AdminOverrideOfValuation[]>> {
+    if (valuationIds.length === 0) return new Map();
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { valuation: { id: { in: [...valuationIds] } }, status: { in: [...STANDING_ADMIN_OVERRIDE_STATUSES] } },
+      select: { id: true, fact: true, valuation: { select: { id: true } } },
+    });
+    const byValuation = new Map<string, AdminOverrideOfValuation[]>();
+    for (const { id, fact, valuation } of rows) {
+      if (valuation !== null) byValuation.set(valuation.id, [...(byValuation.get(valuation.id) ?? []), { id, fact }]);
+    }
+    return byValuation;
+  }
 }
 
 /**
@@ -509,7 +563,7 @@ async function moveStatus(db: AdminOverrideUpdates, overrideId: string, move: Ad
  * - held against a kept override: the same, and the override goes back to OPEN
  * - closed: the feed's value now stands, and the override closes with its reason
  */
-export async function applyAdminOverrideSyncEffects(tx: AdminOverrideUpdates, effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void> {
+async function applyAdminOverrideSyncEffects(tx: AdminOverrideUpdates, effects: readonly AdminOverrideSyncEffect[], at: Date): Promise<void> {
   // The overrides one sync reached, each row its own value (waits on #2834). A standing override
   // is rare, and a held value is written only when it changes, so a run has few of these or none.
   for (const effect of effects) await applySyncEffect(tx, effect, at);
@@ -519,9 +573,6 @@ export async function applyAdminOverrideSyncEffects(tx: AdminOverrideUpdates, ef
  * The admin overrides owner's write of a sync's effects, as a port (#3975): what the composition
  * root hands a fact writer built for another owner, whose client has no override table. It writes
  * through the owner's client, which joins the unit of work the fact's write is in.
- *
- * Don't use for: a fact writer that writes inside its own `$transaction` callback, which must pass
- * that transaction's client; those still call `applyAdminOverrideSyncEffects` until their owner moves.
  */
 export class PrismaAdminOverrideSyncEffectWriter implements AdminOverrideSyncEffectWriter {
   constructor(private readonly prisma: ClientFor<'adminOverrides'>) {}

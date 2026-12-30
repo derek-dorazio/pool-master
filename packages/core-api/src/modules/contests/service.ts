@@ -36,7 +36,6 @@ import type {
   UserRepository,
   ContestExpansionRepository,
   FieldGameRepository,
-  GamePlayerScoreRepository,
   WeekPollReader,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -217,6 +216,7 @@ import {
 } from '../email';
 import { errorMessage } from '../../core/error-message';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
+import type { CompositeTotalsReads } from '../player-scores/composite-totals-reader';
 import type { GamePickReads } from '../contest-entry-picks/game-picks';
 import type { RosterPickReads } from '../contest-entry-picks/roster-picks';
 
@@ -302,7 +302,7 @@ export interface ContestServiceDeps {
   sportEvents: SportEventRepository;
   eventField: LeaderboardFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
-  compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
+  compositeTotals: CompositeTotalsReads;
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
   fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   /** The set each event of a tiered or budget contest picks from (#2044), its picks' tiers and prices in it (#3140), and how many tiers it has (#4159). */

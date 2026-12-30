@@ -8,18 +8,21 @@
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobType, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import {
   cleanupTestData,
-  getAppPrisma,
   getPrisma,
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  integrationSyncFindings, integrationAdapters,
-  integrationEmailConfig, integrationEmailOutboxDeps, integrationTiers } from '../helpers';
+  integrationSyncFindings,
+  integrationAdapters,
+  integrationEmailConfig,
+  integrationEmailOutboxDeps,
+  integrationTiers,
+  integrationOwners,
+} from '../helpers';
 import { createEmailOutbox } from '../../../packages/core-api/src/modules/email';
 import { createContestEmailJobs } from '../../../packages/core-api/src/modules/notifications';
 import { createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
@@ -45,7 +48,7 @@ async function seedOpenContests(contests: number, { status = ContestStatus.OPEN 
   const prisma = getPrisma();
   const seeded = await seedEventWithField(0, { startsInDays: -1, status: SportEventStatus.IN_PROGRESS });
   // The event as the lifecycle reads it, the domain shape rather than the row.
-  const event = expectDefined((await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([seeded.event.id])).at(0));
+  const event = expectDefined((await integrationOwners().events.sportEvents.findContestEvents([seeded.event.id])).at(0));
   const contestIds: string[] = [];
   for (let index = 0; index < contests; index += 1) {
     const { league, suffix } = await seedLeagueWithTeams(0);

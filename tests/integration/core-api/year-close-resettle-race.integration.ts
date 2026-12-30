@@ -10,14 +10,13 @@
  * A holder on its own connection fixes which comes first.
  */
 import { ChampionshipYearStatus, matchPlaceOf } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { championshipYearCloser } from '../closed-league-years';
 import { holdTransaction, waitUntilBlockedThrough } from '../contest-lock';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationAdapters, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationOwners } from '../helpers';
 import { correctResult, seasonPlayed } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
@@ -42,7 +41,7 @@ async function correctedContest() {
   await season.completeWeek(season.week2);
   const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
   const correct = async (winnerSideNumber: number) => {
-    const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+    const game = expectDefined((await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
     await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber, sides: [AWAY_SIDE, HOME_SIDE].map((sideNumber) => ({ sideNumber, score: sideNumber === winnerSideNumber ? 24 : 20 })) });
   };
   await correct(AWAY_SIDE);

@@ -53,7 +53,7 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
   };
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }> = [];
   const overrides = {
-    lock: async () => { steps.push('lock'); },
+    lockScope: async () => { steps.push('lock'); },
     open: async () => { throw new Error('A call-off opens its overrides together.'); },
     openMany: async (openings: readonly AdminOverrideEntry[]) => { opened.push(...openings.map(({ subject, kind, note }) => ({ subject, kind, note }))); },
     closeByAdmin: async () => true,
@@ -71,7 +71,7 @@ function entry({ family = ScoringFamily.HEAD_TO_HEAD, isTest = false, plan = { r
     owners: { [ScoringFamily.HEAD_TO_HEAD]: owner, [ScoringFamily.STROKE_PLAY]: owner, [ScoringFamily.FINISH_POSITION]: null },
     contests: { countOnEvent },
     overrides: { standingOverridesOf: async (keys) => standing.filter((each) => keys.some((key) => key.subjectId === each.subjectId)) },
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     now: () => NOW,
   });
   return { callOffs, callOffRound, opened, steps, countOnEvent };

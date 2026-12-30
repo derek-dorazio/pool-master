@@ -7,7 +7,6 @@ import {
 import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueListResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { expectDefined } from '../../support/expect-defined';
 import { expectSameStatementCount } from '../query-scaling';
@@ -19,8 +18,18 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { deleteTestSportLeagues, linkTestSlot } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import {
-  asWriteRoute, cleanupTestData, integrationBackgroundJobs, createTestUser, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, withBackgroundJobsFailing,
-  integrationAdapters, integrationOwners,
+  asWriteRoute,
+  cleanupTestData,
+  integrationBackgroundJobs,
+  createTestUser,
+  getApp,
+  getPrisma,
+  holdingBackgroundJobs,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+  withBackgroundJobsFailing,
+  integrationAdapters,
+  integrationOwners,
 } from '../helpers';
 
 // A provider whose reads return loaded documents (#3282), against the shared app and real
@@ -98,7 +107,7 @@ async function mappedLeague(providerLeague: { id: string; code: string }, select
 }
 
 async function event(league: { sportLeagueId: string; sportLeagueSeasonId: string }, name: string, externalId?: string) {
-  return createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  return createSportEventRow(integrationOwners().events.sportEvents, {
     ...league,
     ...(externalId !== undefined && { providerRef: { providerCode: POOLMASTER_SOURCE, externalId } }),
     name,
@@ -114,7 +123,7 @@ async function eventsWithGames(league: { sportLeagueId: string; sportLeagueSeaso
   const gameIds: string[] = [];
   for (let index = 1; index <= count; index += 1) {
     const made = await event(league, `Week ${String(index)}`, named === 'BY_OWN_ID' ? `week-${String(index)}-${randomUUID().slice(0, 8)}` : undefined);
-    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), made, [{ roundNumber: 1, scheduledDate: made.startDate }]));
+    await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, made, [{ roundNumber: 1, scheduledDate: made.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: made.id }, select: { id: true, sportEventSlotId: true } });
     const match = await createMatchRow(prisma, { sportEventId: made.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
     gameIds.push((await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } })).id);
@@ -720,7 +729,7 @@ describe('PrismaProviderDocumentRepository', () => {
     const testEvent = await event(league, 'Test event');
     await linkTestSlot(getPrisma(), testEvent);
     const prisma = getPrisma();
-    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]));
+    await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, testEvent, [{ roundNumber: 1, scheduledDate: testEvent.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: testEvent.id }, select: { id: true, sportEventSlotId: true } });
     // Its Game made on a test event holds no id of our own there; the load of its document writes the one it names.
     const match = await createMatchRow(prisma, { sportEventId: testEvent.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
@@ -745,7 +754,7 @@ describe('PrismaProviderDocumentRepository', () => {
     const league = await mappedLeague(providerLeague);
     const week = await event(league, 'Week');
     const prisma = getPrisma();
-    await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), week, [{ roundNumber: 1, scheduledDate: week.startDate }]));
+    await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, week, [{ roundNumber: 1, scheduledDate: week.startDate }]));
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: week.id }, select: { id: true, sportEventSlotId: true } });
     // Made at a league that reads a provider naming our keys, the Game is named there by its own id (#3288).
     const match = await createMatchRow(prisma, { sportEventId: week.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });

@@ -220,6 +220,12 @@ export interface ProviderSyncFindingRepository {
    */
   resolveOpenOfSlotFinish(seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number>;
   /**
+   * The OPEN finding that an event has a round with no scores yet, resolved once it has none.
+   * Called by: the one write of a round's results (`SportEventRoundRepository`), in its unit of work.
+   * Don't use for: any other finding of an event (`resolveOpenOfEvent`).
+   */
+  resolveEventRoundNotScored(sportEventId: string, resolvedAt: Date): Promise<number>;
+  /**
    * The findings naming the Season slot last seen before `lastSeenBefore` (18.B): a Re-settle closes
    * what was raised before it began, and one raised again while it ran stays open.
    * Due: a Re-settle's own start: an open finding not seen since it was asked for is resolved.

@@ -13,23 +13,37 @@
  */
 
 import type { Clock } from '../../core/clock';
-import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository, ScopeLocks } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope } from '@poolmaster/shared/domain';
+import type { GamePlayerScoreRepository, GamePlayerScoreRow, GamePlayerStatRepository, GameToScore, PlatformScoringProfileRepository, PlayerPickContestReader, SportEventRepository } from '@poolmaster/shared/db';
 import { DomainEventType } from '../domain-events/domain-event';
 import type { EventResults } from '../events/event-derivations';
 import { compositeScore, type PlayerGameStats } from './composite-score';
 
 export interface GamePlayerScoreServiceDeps {
-  scores: GamePlayerScoreRepository;
-  stats: Pick<GamePlayerStatRepository, 'findGameStats'>;
+  scores: Pick<GamePlayerScoreRepository, 'findGameScores' | 'replaceGameScores'>;
+  /** The Games, their stats, and the mark of a final box score. */
+  stats: Pick<GamePlayerStatRepository, 'findGamesToScore' | 'findGameStats' | 'markFinalBoxScores'>;
+  /** The composites the running contests on a Game's slot score by. */
+  contests: Pick<PlayerPickContestReader, 'findCompositesOnSlots'>;
+  profiles: Pick<PlatformScoringProfileRepository, 'findWeights'>;
   /** The Games' events' locks, taken before the scores' write (#3113). */
-  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /**
    * The results step (#3113): the scores' events get a new results version, with the write's
    * follow-ups (#2028: scores of a completed slot's Games rate the league again).
    */
   eventResults: Pick<EventResults, 'record'>;
   now: Clock;
+}
+
+/** A Game to score, with every profile it is scored under. */
+interface ScoringGame extends GameToScore {
+  /** Each once, in id order. */
+  platformScoringProfileIds: readonly string[];
+  /**
+   * Whether a contest not yet final covering the Game's slot names a profile (#2681): its live
+   * board is computed from these scores, so new ones change what they show.
+   */
+  contestScored: boolean;
 }
 
 /** What one scoring did. */
@@ -63,7 +77,7 @@ export class GamePlayerScoreService {
 
   /**
    * Scores the Games' players. Each Game of `finalBoxScoreGameIds` (#2670), its first box score
-   * read since its final, is marked in the same write as having its final box score.
+   * read since its final, is marked after them, in the caller's unit of work, as having its final box score.
    */
   async scoreGames(input: ScoreGamesInput): Promise<GamePlayerScoreCounts> {
     const first = await this.scoreOnce(input);
@@ -73,25 +87,39 @@ export class GamePlayerScoreService {
     throw new GamePlayerScoreConflictError(input.sportEventRoundMatchGameIds);
   }
 
+  /**
+   * The league's Games among those named, each with every profile it is scored under: the league's,
+   * if it names one, and each a contest not yet final on the Game's slot names. Two reads.
+   */
+  private async gamesOfLeague(input: ScoreGamesInput): Promise<ScoringGame[]> {
+    const games = (await this.deps.stats.findGamesToScore(input.sportEventRoundMatchGameIds)).filter((game) => game.sportLeagueId === input.sportLeagueId);
+    const compositesBySlot = await this.deps.contests.findCompositesOnSlots(games.map((game) => game.seasonSlotId));
+    return games.map((game) => {
+      const composites = compositesBySlot.get(game.seasonSlotId);
+      return {
+        ...game,
+        platformScoringProfileIds: [...new Set([...(game.leagueScoringProfileId === null ? [] : [game.leagueScoringProfileId]), ...(composites ?? [])])].sort(),
+        contestScored: composites !== undefined,
+      };
+    });
+  }
+
   /** One read and write of the Games' scores; null when another scoring wrote them first. */
   private async scoreOnce(input: ScoreGamesInput): Promise<GamePlayerScoreCounts | null> {
-    const leagueGames = (await this.deps.scores.findScoringGames(input.sportEventRoundMatchGameIds))
-      .filter((game) => game.sportLeagueId === input.sportLeagueId);
+    const leagueGames = await this.gamesOfLeague(input);
     const games = leagueGames.filter((game) => game.platformScoringProfileIds.length > 0);
     const leagueGameIds = new Set(leagueGames.map((game) => game.sportEventRoundMatchGameId));
     const finalBoxScoreGameIds = (input.finalBoxScoreGameIds ?? []).filter((gameId) => leagueGameIds.has(gameId));
     if (games.length === 0) {
-      if (finalBoxScoreGameIds.length > 0) {
-        await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games: [], rows: [], finalBoxScoreGameIds, scoredAt: this.now() });
-      }
+      await this.deps.stats.markFinalBoxScores(finalBoxScoreGameIds, this.now());
       return { gamesScored: 0, rowsWritten: 0 };
     }
     // The Games' events' locks before the scores the write is decided on are read (#3113): two
     // writers of one event's results come one after the other, each with its own results version.
     const sportEventIds = [...new Set(games.map((game) => game.sportEventId))];
-    await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    await this.deps.eventRows.lockForWrite(sportEventIds);
     const [weights, statRows, stored] = await Promise.all([
-      this.deps.scores.findProfileWeights([...new Set(games.flatMap((game) => game.platformScoringProfileIds))]),
+      this.deps.profiles.findWeights(games.flatMap((game) => game.platformScoringProfileIds)),
       this.deps.stats.findGameStats(games.map((game) => game.sportEventRoundMatchGameId)),
       this.deps.scores.findGameScores(games),
     ]);
@@ -116,8 +144,9 @@ export class GamePlayerScoreService {
     // or a second job for the same Games changes no score, so nothing that reads them runs again.
     const newlyFinal = finalBoxScoreGameIds.filter((gameId) => leagueGames.some((game) => game.sportEventRoundMatchGameId === gameId && !game.finalBoxScoreRead));
     if (newlyFinal.length === 0 && sameScoreRows(stored, rows)) return { gamesScored: games.length, rowsWritten: 0 };
-    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, finalBoxScoreGameIds, scoredAt: this.now() });
+    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows });
     if (!written) return null;
+    await this.deps.stats.markFinalBoxScores(finalBoxScoreGameIds, this.now());
     await this.deps.eventResults.record(sportEventIds, [{
       type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN,
       sportLeagueId: input.sportLeagueId,

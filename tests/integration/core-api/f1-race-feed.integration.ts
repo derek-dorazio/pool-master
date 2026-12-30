@@ -109,7 +109,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
-    scopeLocks: integrationAdapters(prisma).scopeLocks,
+    seasonRows: integrationAdapters(prisma).sportLeagueSeasons,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     seasons: integrationAdapters(prisma).sportLeagueSeasons,
     findings: integrationSyncFindings(prisma),

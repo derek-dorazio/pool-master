@@ -9,8 +9,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { GameSideStatus, ParticipantStandingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { SportEventParticipantListResponseSchema } from '@poolmaster/shared/dto';
-import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { get, okBody, seedEventWithField } from '../list-route-seeds';
 import { recordStatements, statementCounts } from '../statement-log';
 import { writeGolfRounds } from '../golf-rounds';
@@ -46,7 +45,7 @@ async function scoredTournament(golfers: number) {
     completedAt: new Date(),
     scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 68 + (index % 6), scoreToPar: (index % 6) - 4, status: GameSideStatus.FINISHED })),
   })));
-  await new PrismaFieldGameRepository(getAppPrisma()).applyResults(event.id, { standingsBefore: await new PrismaFieldGameRepository(getAppPrisma()).findStandings(event.id),
+  await integrationOwners().events.fieldGames.applyResults(event.id, { standingsBefore: await integrationOwners().events.fieldGames.findStandings(event.id),
     writtenAt: new Date(),
     games: [],
     standings: field.map((row, index) => ({

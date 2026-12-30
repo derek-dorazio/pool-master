@@ -17,7 +17,7 @@ import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { recordingDerivations } from '../../support/event-derivations';
 import { testEventResults } from '../../support/event-results';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -54,7 +54,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
     mappings: store.mappingRepo(),
     fieldGames,
     storesGolfRoundScores: eventStoresGolfRoundScores,
-    ...UNCONTENDED_SCOPE_LOCKS,
+    ...UNCONTENDED_EVENT_ROWS,
     now: now ?? (() => new Date()),
   }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, anaEntry, benEntry, sport, domainEvents, fieldGames, derivations };
@@ -340,7 +340,7 @@ describe('StrokePlayResultService — provider sync', () => {
     const logger = fakeLogger();
     const fieldGames = store.fieldGameRepo();
     const derivations = recordingDerivations();
-    const service = calledVia(new StrokePlayResultService({ overrides, derivations, now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
+    const service = calledVia(new StrokePlayResultService({ overrides, derivations, now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_EVENT_ROWS,
       events: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -1054,7 +1054,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
       mappings: store.mappingRepo(),
       fieldGames: { ...fieldGames, applyResults: () => Promise.reject(new Error('results write failed')) },
       storesGolfRoundScores: eventStoresGolfRoundScores,
-      ...UNCONTENDED_SCOPE_LOCKS,
+      ...UNCONTENDED_EVENT_ROWS,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
     await expect(failing.updateRoundScore(event.id, 1, anaEntry.id, row(), ADMIN_SOURCE)).rejects.toThrow('results write failed');
@@ -1070,7 +1070,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
     const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), mappings: store.mappingRepo(),
-      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_SCOPE_LOCKS,
+      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_EVENT_ROWS,
       settledSlots: { raiseIfSettled: (_sportEventId, seasonSlotIds) => { named.push([...seasonSlotIds]); return Promise.resolve(); } },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     const round1Slot = expectDefined((await store.roundRepo().findBySportEvent(event.id)).find((round) => round.roundNumber === 1), 'round 1').slot.seasonSlotId;
@@ -1087,7 +1087,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
     const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), mappings: store.mappingRepo(),
-      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_SCOPE_LOCKS,
+      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_EVENT_ROWS,
       settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 

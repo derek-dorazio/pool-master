@@ -5,10 +5,11 @@
  * itself is `eventNameOf`.
  */
 import type { EventNameRow } from '@poolmaster/shared/db';
-import { eventNameOf, SlotKind, type EventName } from '@poolmaster/shared/domain';
+import { eventNameOf, type SlotKind, type EventName } from '@poolmaster/shared/domain';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
+import { WEEK_SLOT_WHERE } from './event-season-select';
 
 /** A week event's league and WEEK slot, as `eventNameOf` reads them. */
 interface WeekNameParts {
@@ -29,7 +30,7 @@ export async function eventNamesOf(
   const unnamed = [...new Set(events.filter((event) => event.name === null).map((event) => event.id))];
   const weeks = unnamed.length === 0 ? [] : await memoizedReadMany<WeekNameParts>(prisma, ReadMemoKey.sportEventWeekName, unnamed, async (ids) => {
     const rows = await prisma.sportEventSlot.findMany({
-      where: { sportEventId: { in: [...ids] }, seasonSlot: { definition: { slotKind: SlotKind.WEEK } } },
+      where: { sportEventId: { in: [...ids] }, seasonSlot: WEEK_SLOT_WHERE },
       select: { sportEventId: true, seasonSlot: { select: { definition: { select: { slotKind: true, weekNumber: true, sportLeague: { select: { name: true } } } } } } },
     });
     return rows.map(({ sportEventId, seasonSlot: { definition } }) => ({

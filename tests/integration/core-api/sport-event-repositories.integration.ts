@@ -5,13 +5,6 @@ import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, EventGrouping, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
-import {
-  PrismaFieldGameRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
@@ -19,17 +12,20 @@ import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/m
 import {
   cleanupTestData,
   createTestUser,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationAdapters, integrationPlayerFieldRows,
+  teardownIntegrationTests,
+  integrationAdapters,
+  integrationPlayerFieldRows,
   viaRootAdminWriteRoute,
   integrationSyncFindings,
   integrationEventDerivations,
   asWriteRoute,
   eachCallAsWriteRoute,
   integrationJobUnitOfWork,
-  integrationOwners, sportIdOf,
+  integrationOwners,
+  sportIdOf,
+  integrationReleaseFacts,
 } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectAtMostStatements, recordStatements, statementShape } from '../statement-log';
@@ -81,12 +77,12 @@ function slotOf(event: { id: string }) {
 
 function repos() {
   return {
-    events: eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['delete', 'edit', 'moveStatus', 'writeFacts']),
-    rounds: eachCallAsWriteRoute(new PrismaSportEventRoundRepository(getAppPrisma()), ['createMany', 'reschedule']),
-    field: eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany', 'delete']),
+    events: eachCallAsWriteRoute(integrationOwners().events.sportEvents, ['delete', 'edit', 'moveStatus', 'writeFacts']),
+    rounds: eachCallAsWriteRoute(integrationOwners().events.sportEventRounds, ['createMany', 'reschedule']),
+    field: eachCallAsWriteRoute(integrationOwners().events.sportEventParticipants, ['createMany', 'delete']),
     tiers: eachCallAsWriteRoute(integrationAdapters().sportEventSlotTiers, ['createMany']),
     valuations: integrationAdapters().sportEventSlotParticipantValuations,
-    fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
+    fieldGames: integrationOwners().events.fieldGames,
     participants: integrationOwners().participants.participants,
     mappings: integrationOwners().participants.participantProviderMappings,
   };
@@ -221,7 +217,7 @@ describe('SportEventRepository — writes', () => {
     await expect(prisma.sportEventParticipantStanding.count({ where: { sportEventParticipant: { sportEventId: event.id } } })).resolves.toBe(0);
   });
 
-  it('reads who names an event from its one competition in one joined statement: a nameless competition\'s event as the feed\'s, and a named one\'s by the competition, and none for no event (#3285)', async () => {
+  it('reads who names an event from its one competition in one joined statement, and its league\'s sync rows in another: a nameless competition\'s event as the feed\'s, and a named one\'s by the competition, and none for no event (#3285)', async () => {
     const { events } = repos();
     const prisma = getPrisma();
     const linked = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `shape-${randomUUID()}`, name: 'Shape Open', startDate: new Date('2026-06-04T12:00:00.000Z'), championshipYear: 2026 });
@@ -231,7 +227,7 @@ describe('SportEventRepository — writes', () => {
     await prisma.sportLeagueCompetition.updateMany({ where: { id: { in: slots.map(({ seasonSlot }) => seasonSlot.seasonCompetition.competition.id) } }, data: { name: 'The Shape Championship' } });
 
     expect(fed).toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null });
-    expect(statements.filter(({ sql }) => sql.startsWith('SELECT'))).toHaveLength(1);
+    expect(statements.filter(({ sql }) => sql.startsWith('SELECT'))).toHaveLength(2);
     await expect(events.findNameShape(linked.id)).resolves.toEqual({ handEntry: { testEvent: false, fedKinds: [] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: 'The Shape Championship' });
     await expect(events.findNameShape(randomUUID())).resolves.toBeNull();
   });
@@ -271,7 +267,8 @@ describe('SportEventRepository — writes', () => {
       [TierSetKind.FIELD, new Map([[tieredSlot.id, 2], [bareSlot.id, 0]])],
       [TierSetKind.PLAYER, new Map([[tieredSlot.id, 0], [bareSlot.id, 0]])],
     ]));
-    expect(await events.countContests([withTiers.id, bare.id])).toEqual(new Map([[withTiers.id, 1], [bare.id, 0]]));
+    const { sportEventContests } = integrationAdapters();
+    expect(await Promise.all([withTiers.id, bare.id].map((id) => sportEventContests.countAllOnEvent(id)))).toEqual([1, 0]);
     expect(fixture.contestId).toBeDefined();
   });
 
@@ -521,7 +518,7 @@ describe('SportEventParticipantRepository — the field', () => {
     });
   });
 
-  it('reads events\' links by id, just the id, name, sport league and provider, in one statement that joins their slots, Seasons, leagues and events sync rows and asks whether a provider naming our keys can name each (#3288, #3290), leaving out an id with no event', async () => {
+  it('reads events\' links by id, just the id, name, sport league and provider, in one statement that joins their slots, Seasons and leagues, and one read of the leagues\' sync rows however many events, and asks whether a provider naming our keys can name each (#3288, #3290), leaving out an id with no event', async () => {
     const { events } = repos();
     const [week1, week2] = [await createEvent('Week 1'), await createEvent('Week 2')];
 
@@ -531,7 +528,7 @@ describe('SportEventParticipantRepository — the field', () => {
       { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerCode: null },
       { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerCode: null },
     ]);
-    expect(statements).toHaveLength(1);
+    expect(statements).toHaveLength(2);
     expect(await events.findLinks([])).toEqual([]);
   });
 
@@ -580,7 +577,7 @@ describe('SportEventParticipantRepository — the field', () => {
     const { field } = repos();
     const { event, entry } = await createPopulatedEvent();
 
-    await expect(field.countPicks(entry.id)).resolves.toBe(0);
+    await expect(integrationAdapters().sportEventContests.countPicksOfRow(entry.id)).resolves.toBe(0);
     await field.delete(entry.id);
 
     await expect(field.findBySportEvent(event.id)).resolves.toEqual([]);
@@ -602,7 +599,7 @@ describe('SportEventParticipantRepository — the field', () => {
       data: { entryId: fixture.entryId, sportEventParticipantId: entry.id, isAutoPicked: false },
     });
 
-    await expect(field.countPicks(entry.id)).resolves.toBe(1);
+    await expect(integrationAdapters().sportEventContests.countPicksOfRow(entry.id)).resolves.toBe(1);
   });
 });
 
@@ -964,7 +961,7 @@ describe('FIELD Game repository (#2008)', () => {
   it('keeps a golf round\'s FIELD match out of the event\'s head-to-head matches, so a golfer with a round is no bracket\'s and leaves the field with it', async () => {
     const { event, entry } = await createPopulatedEvent();
 
-    await expect(new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id)).resolves.toEqual([]);
+    await expect(integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(event.id)).resolves.toEqual([]);
     await viaRootAdminWriteRoute(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents()).removeParticipant(event.id, entry.id));
 
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
@@ -1185,7 +1182,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     await getPrisma().sportLeagueProviderMappingScoredFormat.create({
       data: { sportLeagueId: league.id, sportLeagueProviderMappingId: expectDefined(eventsMappingId ?? undefined, 'the league\'s selected mapping'), format: CompetitionFormat.INDIVIDUAL_SCORE },
     });
-    const facts = (format: CompetitionFormat | null) => recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format }));
+    const facts = (format: CompetitionFormat | null) => recordStatements(() => integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format }));
 
     const none = await facts(null);
     const scored = await facts(CompetitionFormat.INDIVIDUAL_SCORE);
@@ -1248,7 +1245,8 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       ],
     });
 
-    const { result, statements } = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
+    const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
+    const { result, statements } = await recordStatements(() => integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null, slotDefinitionIds: [seasonSlot.sportLeagueCompetitionSlotId] }));
 
     // Its own active setup; the retired one is not counted.
     expect(result.contestSetupCount).toBe(1);
@@ -1260,20 +1258,19 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     expectAtMostStatements(statements, 2);
 
     // Tiered over the event's slot counts; a pick'em over it does not.
-    const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
     const covering = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: league.id, active: true }, select: { id: true } });
     const pickEm = await getPrisma().contestConfigTemplate.create({ data: { scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()), ...template, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('PICK_EM')), contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
     await getPrisma().contestConfigTemplateSlot.createMany({
       data: [covering.id, pickEm.id].map((templateId) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId })),
     });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).rosterSetupCount).toBe(1);
+    expect((await integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).rosterSetupCount).toBe(1);
   });
 
   it('names a seated event\'s groups that take a name each Season and have none in its Season, in two more statements (the seed group names and the play-in links), and none once named (10h.2f)', async () => {
     const prisma = getPrisma();
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
-    const unseated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
+    const unseated = await recordStatements(() => integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
     const slot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({
       where: { eventSlot: { sportEventId: event.id } },
       select: { id: true, sportLeagueSeasonId: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { sportLeagueCompetitionId: true } } },
@@ -1296,16 +1293,16 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       });
     }
 
-    const seated = await recordStatements(() => repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
+    const seated = await recordStatements(() => integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null }));
     expect(unseated.result.unnamedSeedGroups).toEqual([]);
     expect([seated.result.emptySeatCount, seated.result.unnamedSeedGroups]).toEqual([3, ['Region 1', 'Region 2']]);
     // A seated event reads its Season seed group names and its play-in links (10h.2f.2): two more statements.
     expect(seated.statements).toHaveLength(unseated.statements.length + 2);
 
     await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: first.id, name: 'South' } });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).unnamedSeedGroups).toEqual(['Region 2']);
+    expect((await integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).unnamedSeedGroups).toEqual(['Region 2']);
     await prisma.sportLeagueSeasonCompetitionSeedGroup.create({ data: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, sportLeagueCompetitionId, seedGroupId: second.id, name: 'East' } });
-    expect((await repos().events.findReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).unnamedSeedGroups).toEqual([]);
+    expect((await integrationReleaseFacts({ id: event.id, sportLeagueId: league.id, format: null })).unnamedSeedGroups).toEqual([]);
   });
 
   it('sweeps 20 events in its window in the same statements as 2: one candidates read and one insert of every job', async () => {

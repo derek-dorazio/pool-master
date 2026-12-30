@@ -3,7 +3,7 @@
  * weights.
  */
 
-import type { PlatformScoringProfile, PlatformScoringProfileRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { PlatformScoringProfile, PlatformScoringProfileRepository, ScoringProfileWeight, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import type { ClientFor } from '../composition/model-owners';
 
 /** A profile's weights, in its order. */
@@ -32,5 +32,11 @@ export class PrismaPlatformScoringProfileRepository implements PlatformScoringPr
       select: { code: true, weights: WEIGHTS_IN_ORDER, sportLeagues: { where: naming, select: { id: true } } },
     });
     return new Map(profiles.flatMap(({ code, weights, sportLeagues }) => sportLeagues.map(({ id }) => [id, { code, weights }] as const)));
+  }
+
+  async findWeights(ids: readonly string[]): Promise<ReadonlyMap<string, readonly ScoringProfileWeight[]>> {
+    if (ids.length === 0) return new Map();
+    const profiles = await this.prisma.platformScoringProfile.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, weights: WEIGHTS_IN_ORDER } });
+    return new Map(profiles.map(({ id, weights }) => [id, weights] as const));
   }
 }

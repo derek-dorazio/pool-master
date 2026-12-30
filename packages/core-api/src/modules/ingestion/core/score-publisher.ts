@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { AdminOverrideLockScope, providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from './sync-write-diagnostics';
@@ -170,7 +170,7 @@ export async function publishLiveScoreUpdate(
   // The event's lock first (#3005): whether the event takes scores is decided on its status, which
   // a root admin's write and the event's own writers change under this lock, so it is read under
   // it. The family's writer takes the same lock again, at no cost, as its own first step.
-  await deps.ports.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: scope.sportEventId });
+  await deps.ports.sportEvents.lockForWrite([scope.sportEventId]);
   const sportEvent = await deps.ports.sportEvents.findLiveScoreTarget(scope.sportEventId);
   if (!sportEvent) {
     deps.logger?.warn(

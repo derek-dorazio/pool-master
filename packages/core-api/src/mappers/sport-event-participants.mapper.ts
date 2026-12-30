@@ -7,7 +7,7 @@
 
 import { isInField, latestParticipantRound, PARTICIPANT_SCORING_DEFINITIONS } from '@poolmaster/shared/domain';
 import type { EventBracketTeamListResponse, EventFieldTeamListResponse, SportEventParticipantDto } from '@poolmaster/shared/dto/events.dto';
-import type { BracketTeam, FieldTeam, ScoringFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { BracketTeam, FieldRowWithHandValues, FieldTeam, ScoringFieldRow } from '@poolmaster/shared/db';
 import { isRaceOfficial, raceResultOf } from '../modules/scoring-families/finish-position/score-runner';
 import { scoredRoundsOf } from '../modules/scoring-families/stroke-play/scored-rounds';
 import { mapSportLeagueParticipantToDto } from './participants.mapper';
@@ -17,7 +17,7 @@ export function currentRoundNumberOf(row: Pick<ScoringFieldRow, 'fieldResults'>)
   return latestParticipantRound(scoredRoundsOf(row), (round) => round)?.roundNumber ?? null;
 }
 
-export function mapSportEventParticipantToDto(view: SportEventParticipantView): SportEventParticipantDto {
+export function mapSportEventParticipantToDto(view: FieldRowWithHandValues): SportEventParticipantDto {
   const { entry, valuation, standing } = view;
   const rounds = scoredRoundsOf(view);
   return {

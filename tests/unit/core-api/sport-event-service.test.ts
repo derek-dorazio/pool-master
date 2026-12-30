@@ -47,7 +47,7 @@ import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -111,18 +111,21 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   const service = calledVia(new SportEventService({ years: OPEN_CHAMPIONSHIP_YEARS, ...eventOwnFacts(sportEvents),
     slotDates: slotDatesOver(seasonRepo, domainEvents ?? testDomainEvents()),
     derivations,
-    ...UNCONTENDED_SCOPE_LOCKS,
+    ...UNCONTENDED_EVENT_ROWS,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
     templates: { findContestTypesOfSetups: async () => new Map() },
+    releaseFacts: store.releaseFacts(),
+    eventContests: store.eventContests(),
+    bracketSeats: { linkTestPlayInSlots: async () => undefined },
     seasons: seasonRepo,
     syncSlots: store.syncSlots(),
     playedSessions: { ofMapping: unexercised('PlayedSessionsReader.ofMapping') },
     slotNamePatterns: store.slotNamePatternRepo(),
     rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    bracket: new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -1108,7 +1111,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       const { service, store, sportLeague, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
       onItsSlot(store, sportLeague, eventId);
       // The event starts while the sync waits for its lock.
-      const lockEach = jest.spyOn(UNCONTENDED_SCOPE_LOCKS.scopeLocks, 'lockEach').mockImplementationOnce(async () => {
+      const lockEach = jest.spyOn(UNCONTENDED_EVENT_ROWS.eventRows, 'lockForWrite').mockImplementationOnce(async () => {
         await moveEventStatus(store.sportEventRepo(), eventId, SportEventStatus.IN_PROGRESS);
       });
 
@@ -1827,8 +1830,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
       lockTimes: stubInstance(LockTimeService, {}),
       jobs: { enqueueAll: async () => 0 },
     });
-    const countContests = jest.spyOn(context.sportEvents, 'countContests');
-    return { ...context, handlers, listSchedule, countContests };
+    return { ...context, handlers, listSchedule };
   }
 
   it('gives a member one event with null admin counts, and a root admin the same event with them', async () => {

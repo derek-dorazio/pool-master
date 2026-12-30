@@ -10,12 +10,11 @@ import { expect } from '@jest/globals';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { randomUUID } from 'node:crypto';
 import { calendarWeek, ParticipantType, Sport, SeasonSlotStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { freshEventEdition } from '../../support/event-edition';
 import { OPENER_2026, OPENER_2027, TIME_ZONE, weeklyLeague } from '../../support/weekly-league';
-import { integrationAdapters, cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, asWriteRoute } from '../helpers';
+import { integrationAdapters, cleanupTestData, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, asWriteRoute, integrationOwners } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
@@ -31,7 +30,7 @@ async function eventOn(sportLeagueId: string, sportLeagueSeasonId: string, seaso
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.BASKETBALL, sportLeagueId, championshipYear: 2027 });
   // Made as the events sync makes one on a week the feed has not dated yet: its start is the feed's.
-  const event = await asWriteRoute(() => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), { ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, seasonSlotIds: [seasonSlotId] }));
+  const event = await asWriteRoute(() => createSportEventRow(integrationOwners().events.sportEvents, { ...edition, sportLeagueSeasonId, name: `Week ${randomUUID().slice(0, 8)}`, startDate: OPENER_2027, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, seasonSlotIds: [seasonSlotId] }));
   return event.id;
 }
 

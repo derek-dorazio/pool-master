@@ -4,13 +4,14 @@
  * built with this alone. The events module's own screens read through `SportEventParticipantService`.
  */
 
-import type { BracketTeam, FieldReadEvent, PickedFieldRow, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventWithMatchFormats } from '@poolmaster/shared/db';
+import type { BracketTeam, FieldReadEvent, PickedFieldRow, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventMatchFormats } from '@poolmaster/shared/db';
 import { eventPlaysField } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByKey } from '../../core/batched-read';
 import { SportEventError } from './errors';
+import { OWN_TEAM_SET, type EventSetSlotReads } from './event-set-slot-reader';
 
 /** The event as a field read takes it (#2227): whether it plays FIELD is read from its slot definitions. */
-export function fieldReadEventOf(event: SportEventWithMatchFormats): FieldReadEvent {
+export function fieldReadEventOf(event: SportEventMatchFormats): FieldReadEvent {
   return { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: eventPlaysField(event) };
 }
 
@@ -90,15 +91,18 @@ export interface PickedRowReads extends Pick<SettlementFieldReads, 'bracketTeams
 }
 
 export interface EventFieldReaderDeps {
+  /** The event's tier-set slot, whose set the shown field is valued in (#2044). */
+  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots'>;
   sportEvents: Pick<SportEventRepository, 'findWithMatchFormats' | 'findAllWithMatchFormats'>;
-  field: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldForEvent' | 'findFieldsForEvents' | 'findHighestStartedRound' | 'findPickedRows' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
+  field: Pick<SportEventParticipantRepository, 'findBracketTeams' | 'findFieldsForEvents' | 'findHighestStartedRound' | 'findPickedRows' | 'findPlayerFieldForEvent' | 'findRoundProgress' | 'findScoringFields' | 'findScoringPlayers'>;
 }
 
 export class EventFieldReader implements LeaderboardFieldReads, PickedRowReads {
   constructor(private readonly deps: EventFieldReaderDeps) {}
 
   async leaderboardField(sportEventId: string): Promise<SportEventParticipantView[]> {
-    return this.deps.field.findFieldForEvent(await this.eventToRead(sportEventId));
+    const [event, slots] = await Promise.all([this.eventToRead(sportEventId), this.deps.setSlots.findContestSetSlots([sportEventId], OWN_TEAM_SET)]);
+    return this.shownFields([event], slots);
   }
 
   async leaderboardPlayers(sportEventId: string, coveredSeasonSlotIds: readonly string[]): Promise<SportEventParticipantView[]> {
@@ -136,7 +140,10 @@ export class EventFieldReader implements LeaderboardFieldReads, PickedRowReads {
   }
 
   batchedForLeaderboards(): LeaderboardFieldReads {
-    const shown = this.batchedByEvent((events) => this.deps.field.findFieldsForEvents(events));
+    const shown = this.batchedByEvent(async (events) => {
+      const slots = await this.deps.setSlots.findContestSetSlots(events.map((event) => event.sportEventId), OWN_TEAM_SET);
+      return this.shownFields(events, slots);
+    });
     const scored = this.batchedByEvent((events) => this.deps.field.findScoringFields(events));
     const teams = batchedByKey((sportEventIds) => this.deps.field.findBracketTeams(sportEventIds), (team) => team.sportEventId);
     const reads: LeaderboardFieldReads = {
@@ -149,6 +156,11 @@ export class EventFieldReader implements LeaderboardFieldReads, PickedRowReads {
       batchedForLeaderboards: () => reads,
     };
     return reads;
+  }
+
+  /** The events' shown fields, each valued in its set slot's set. */
+  private shownFields(events: readonly FieldReadEvent[], slots: ReadonlyMap<string, { id: string }>): Promise<SportEventParticipantView[]> {
+    return this.deps.field.findFieldsForEvents(events, new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.id])));
   }
 
   /** One read of the rows of every event asked for together, with their events; 404 EVENT_NOT_FOUND when one is unknown. */

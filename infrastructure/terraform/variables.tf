@@ -45,6 +45,17 @@ variable "route53_zone_id" {
   default     = ""
 }
 
+variable "redirect_domains" {
+  description = "Other domains we own that answer 301 to this environment's site, path and query kept (redirects.tf). Each needs its hosted zone in this account. A domain belongs to one environment's list at a time, and never to the one whose domain_name it is."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for d in var.redirect_domains : can(regex("^[a-z0-9-]+\\.[a-z]+$", d))])
+    error_message = "Each redirect domain is a bare lower-case domain, like example.com: no www., no https://."
+  }
+}
+
 variable "dmarc_report_email" {
   description = "Mailbox for DMARC aggregate reports on the sending domain. Leave empty to publish DMARC without reports."
   type        = string

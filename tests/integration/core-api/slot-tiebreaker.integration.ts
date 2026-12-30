@@ -4,7 +4,6 @@ import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
-import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -49,7 +48,7 @@ async function week(status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') {
   const sportLeague = await prisma.sportLeague.create({
     data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Tiebreaker league ${randomUUID()}` },
   });
-  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2027),
     name: 'Week 18',
@@ -57,13 +56,13 @@ async function week(status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED') {
     status,
     autoLifecycleEnabled: false,
   }));
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SUNDAY_EARLY }]));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: SUNDAY_EARLY }]));
   const teams = await Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => prisma.sportLeagueParticipant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
-  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  const field = integrationOwners().events.sportEventParticipants;
   await asWriteRoute(() => field.createMany(event.id, teams.map((team) => ({ participantId: team.id }))));
   const rows = await field.findBySportEvent(event.id);
   const row = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
-  const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+  const matches = integrationOwners().events.sportEventRoundMatches;
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   const kickoffs = [SUNDAY_EARLY, SUNDAY_LATE, MONDAY_NIGHT];
   await asWriteRoute(() => matches.replaceBracket(event.id, feedWrite(ids.map((id, index) => ({
@@ -89,7 +88,7 @@ function rootAdmin() {
 function service(now: Date) {
   return calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(),
     slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers,
-    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+    eventRows: integrationAdapters(getAppPrisma()).sportEvents,
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
     now: () => now,
@@ -258,7 +257,7 @@ describe('SlotTiebreakerService.refresh', () => {
         saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
       },
       // No lock: the race the event's lock now prevents (#3555), made here to show the guarded write holds without it.
-      scopeLocks: { lock: async () => undefined, lockEach: async () => undefined },
+      eventRows: { lockForWrite: async () => undefined },
       findings: integrationSyncFindings(),
       domainEvents: testDomainEvents(),
       now: () => SATURDAY,

@@ -72,21 +72,26 @@ export async function createEventOnSlots(
   });
   const dates = eventDatesFromSlots(slots);
   if (dates === null) throw new Error(`Season slots ${input.seasonSlotIds.join(', ')} have no start to date an event by.`);
-  const events = adaptersOver(prisma).sportEvents;
-  const event = await seedUnit(prisma, () => createSportEventRow(events, {
-    name: input.name,
-    venue: input.venue,
-    location: input.location,
-    format: input.format,
-    startDate: dates.startDate,
-    ...(dates.end !== null && { end: dates.end }),
-    status: input.status ?? SportEventStatus.SCHEDULED,
-    sportLeagueId: input.sportLeagueId,
-    sportLeagueSeasonId: input.sportLeagueSeasonId,
-    autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
-    seasonSlotIds: input.seasonSlotIds,
-    ...(input.providerRef !== undefined && { providerRef: input.providerRef }),
-  }));
+  const { sportEvents: events, bracketSeats } = adaptersOver(prisma);
+  const event = await seedUnit(prisma, async () => {
+    const created = await createSportEventRow(events, {
+      name: input.name,
+      venue: input.venue,
+      location: input.location,
+      format: input.format,
+      startDate: dates.startDate,
+      ...(dates.end !== null && { end: dates.end }),
+      status: input.status ?? SportEventStatus.SCHEDULED,
+      sportLeagueId: input.sportLeagueId,
+      sportLeagueSeasonId: input.sportLeagueSeasonId,
+      autoLifecycleEnabled: input.autoLifecycleEnabled ?? true,
+      seasonSlotIds: input.seasonSlotIds,
+      ...(input.providerRef !== undefined && { providerRef: input.providerRef }),
+    });
+    // A test event's play-in slots link to its own main-round seats, as the API's create links them (#3693).
+    await bracketSeats.linkTestPlayInSlots([input.seasonSlotIds]);
+    return created;
+  });
   await createEventRounds(prisma, event.id, input.rounds ?? 0);
   // Its slots lock from their starts, as the lock-time job the event's creation queues locks them (#3078).
   await refreshEventLockRows(prisma, [event.id]);

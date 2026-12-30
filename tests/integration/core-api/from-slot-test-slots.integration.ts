@@ -118,11 +118,11 @@ async function testWeek(sportLeagueId: string, days: number, idAbove?: string, {
   const prisma = getPrisma();
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: YEAR });
   const startDate = new Date(Date.now() + days * DAY);
-  const events = adaptersOver(prisma).sportEvents;
+  const seasons = adaptersOver(prisma).sportLeagueSeasons;
   let seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
   while (idAbove !== undefined && seasonSlotId < idAbove) {
     const passed = seasonSlotId;
-    await seedUnit(prisma, () => events.deleteTestSlot(passed, null));
+    await seedUnit(prisma, () => seasons.deleteTestSlot(passed));
     seasonSlotId = await testSlotIdIn(prisma, sportLeagueId, edition.sportLeagueSeasonId, startDate);
   }
   const event = await createEventOnSlots(prisma, { ...edition, name: `Test week ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED, seasonSlotIds: [seasonSlotId], rounds: 1 });

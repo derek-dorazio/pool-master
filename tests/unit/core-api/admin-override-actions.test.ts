@@ -175,6 +175,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   });
   const actions = new AdminOverrideActions({
     overrides: {
+      lockScope: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); },
       find: () => { overrideReads += 1; return Promise.resolve(override); },
       standingOverrides: () => Promise.resolve(state.listed ?? []),
       subjectOverrides: () => Promise.resolve(state.subjectRow ?? []),
@@ -184,7 +185,6 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       closeManyByAdmin: (closes) => { for (const { overrideId, close } of closes) calls.push(['closeByAdmin', overrideId, close.reason, close.closedValue]); return Promise.resolve(closes.map(({ overrideId }) => overrideId)); },
     },
     places: new AdminOverridePlaces(NAMED_PLACE_OWNERS),
-    scopeLocks: { lock: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); } },
     facts,
     offers: new AdminOverrideOffers({
       overrides: {

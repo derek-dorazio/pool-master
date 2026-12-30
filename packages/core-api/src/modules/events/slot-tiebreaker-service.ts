@@ -27,7 +27,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ScopeLocks, SlotTiebreakerChoiceGame, SlotTiebreakerRepository, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { SlotTiebreakerChoiceGame, SlotTiebreakerRepository, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite, SportEventRepository } from '@poolmaster/shared/db';
 import {
   MatchStatus,
   ProviderSyncFindingKind,
@@ -38,7 +38,6 @@ import {
   isLocked,
   slotTiebreakerCandidates,
   type ProviderSyncFindingRaise,
-  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -55,7 +54,7 @@ export interface SlotTiebreakerServiceDeps {
   /** What else a slot's game is decided on, joined over its owners: its lock and its poll. */
   slots: Pick<SlotTiebreakerReader, 'withLocks' | 'withPolls' | 'findChoice' | 'findChoices'>;
   /** The events' row locks, taken before the slots are read (#3555). */
-  scopeLocks: Pick<ScopeLocks, 'lockEach' | 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /**
@@ -120,7 +119,7 @@ export class SlotTiebreakerService {
   async refresh(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
     // The events' rows first (#3555): a bracket load takes its event's before it reads and replaces
     // the Games, so a slot is never pointed at a Game the load is removing, nor the two deadlocked.
-    await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, sportEventIds);
+    await this.deps.eventRows.lockForWrite(sportEventIds);
     return this.refreshHeld(sportEventIds, { recordsResults });
   }
 
@@ -194,7 +193,7 @@ export class SlotTiebreakerService {
    */
   async chooseTiebreakerGame(sportEventId: string, seasonSlotId: string, gameId: string, actorUserId: string): Promise<SlotTiebreakerView> {
     // The event's row first, as `refresh` takes it (#3555).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     await requireYearOpen(this.deps.years, { sportEventId });
     const now = this.now();
     const slot = await this.deps.slots.findChoice(sportEventId, seasonSlotId);

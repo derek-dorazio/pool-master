@@ -1,12 +1,5 @@
 import { compareSlotDefinitions } from '@poolmaster/shared/domain';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOwners } from '../helpers';
-import {
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundMatchGameRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { fixtureSeasonId, seasonSlotOfDefinition } from '../../support/event-edition';
@@ -28,14 +21,14 @@ beforeEach(() => cleanupTestData());
 function reader() {
   const prisma = getAppPrisma();
   return createContestSportEventReader({
-    sportEvents: new PrismaSportEventRepository(prisma),
-    field: new PrismaSportEventParticipantRepository(prisma),
+    sportEvents: integrationOwners(prisma).events.sportEvents,
+    field: integrationOwners(prisma).events.sportEventParticipants,
     tiers: integrationAdapters(prisma).sportEventSlotTiers,
     setSlots: integrationAdapters(prisma).eventSetSlots,
     valuations: integrationAdapters(prisma).sportEventSlotParticipantValuations,
     playerSets: integrationOwners(prisma).events.playerTierSets,
-    eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma) }),
-    rounds: new PrismaSportEventRoundRepository(prisma),
+    eventGames: new EventGamesReader({ matches: integrationOwners(prisma).events.sportEventRoundMatches, games: integrationOwners(prisma).events.sportEventRoundMatchGames }),
+    rounds: integrationOwners(prisma).events.sportEventRounds,
     seats: integrationAdapters(prisma).eventBracketSeats,
   });
 }
