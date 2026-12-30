@@ -180,7 +180,9 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     const entered = await enterContest({ throwOnError: false, client: member.client, path: { contestId } });
     expect(entered.response?.status).toBe(201);
     const entryId = entered.data?.entry.id as string;
-    const originalName = entered.data?.entry.name;
+    // Read from the database: a draft's own page answers its own team alone (#4263), which leaves.
+    const storedEntry = () => getFunctionalPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, include: { slots: true } });
+    const before = await storedEntry();
 
     const left = await leaveLeague({ throwOnError: false, client: member.client, path: { id: league.id } });
     expect(left.response?.status).toBe(200);
@@ -196,11 +198,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     const deleteResponse = await withdrawContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId } });
     expectFunctionalError(deleteResponse, { status: 403, code: 'LEAGUE_MEMBERSHIP_INACTIVE' });
 
-    // Read from the database: a draft's own page answers its own team alone (#4263), which has left.
-    const stored = await getFunctionalPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, select: { name: true, slots: { select: { status: true, tiebreakerValue: true } } } });
-    expect(stored.name).toBe(originalName);
-    expect(stored.slots.length).toBeGreaterThan(0);
-    expect(stored.slots.every((slot) => slot.status === 'DRAFT' && slot.tiebreakerValue === null)).toBe(true);
+    expect(await storedEntry()).toEqual(before);
   });
 
   it('refuses an outsider entry into the contest with 403', async () => {
