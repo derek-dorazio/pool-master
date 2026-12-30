@@ -543,16 +543,16 @@ export class ContestService {
    * whether it takes entries now, judged by `areContestEntriesOpen` as the one-contest read judges it.
    * Returns: the contest's own row with its sport, its two times and that one answer. No entry is
    * counted and no cap, progress, pick window or viewer fact is read.
-   * Loads: the first event's own row of every listed contest and every event's of an OPEN one (which
+   * Loads: the starting event's own row of every listed contest and every event's of an OPEN one (which
    * `areContestEntriesOpen` judges), a squares contest's rules and its Game's times: three reads
    * however many contests, and none of them is added by `entriesOpen`.
    * Don't use for: one contest whole (`getContestDetail`), or the viewer's entries (`listMyLeagueEntries`).
    */
   async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContest[]> {
     const contests = await this.listByLeague(leagueId, viewer);
-    // Its two times read a contest's first event; whether it takes entries reads every event of an
+    // Its two times read the event a contest starts on; whether it takes entries reads every event of an
     // OPEN one, and is no on status alone for any other, so their later events are not read.
-    const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : contest.sportEventIds.slice(0, 1))))];
+    const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : startingSlotOf(contest)?.sportEventId ?? [])))];
     const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const cutoffs = await this.findCutoffs(contests);
