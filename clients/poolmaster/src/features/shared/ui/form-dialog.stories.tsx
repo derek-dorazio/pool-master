@@ -54,8 +54,8 @@ function EditTeam({ write }: { write: typeof saves }) {
 
 /**
  * The one form, in its dialog frame. A screen gives the schema, the fields as data, the starting
- * values and the write; the form does the rest. Try: Save with nothing changed (closes, sends
- * nothing); clear the name and Save (the field says why and takes the keyboard); change something
+ * values and the write; the form does the rest. Try: Save is off until something
+ * changes; clear the name and Save (the field says why and takes the keyboard); change something
  * and press Cancel, the X or Escape (it asks first).
  */
 const meta = {

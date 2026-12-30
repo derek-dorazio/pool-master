@@ -557,8 +557,8 @@ the same way, so a screen writes none of that.
   or Cancel, a reset, a length typed by hand, a field's "required" sentence.
 - **What it does:** checks on Save and says what is wrong under the field, in the field's name
   ("League name is required."), with the keyboard on the first one; trims text and sends an
-  optional text left empty as absent; Save can always be pressed, and with nothing changed it
-  closes and sends nothing; while saving, the button spins and every field, Cancel, the X and
+  optional text left empty as absent; Save is off until something has changed, and Cancel, the X
+  and Escape are never off; while saving, the button spins and every field, Cancel, the X and
   Escape are held; refused, it stays open and says why at the top of the form, which takes the
   keyboard; leaving with changes asks "Discard your changes?".
 - **A field kind that is missing** is raised and added to the builder in `form.tsx` first. It is

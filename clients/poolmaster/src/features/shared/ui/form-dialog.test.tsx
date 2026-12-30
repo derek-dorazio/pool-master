@@ -101,14 +101,31 @@ describe("FormDialog runs the one form in a dialog", () => {
     expect(send.mock.calls[0]?.[0].body).toEqual({ name: "Dawgs", iconKey: "STAR" });
   });
 
-  it("closes and sends nothing when Save is pressed with nothing changed", async () => {
+  it("keeps Save off until something has changed, for the button and for Enter, and turns it on with the first change", async () => {
     const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
     inApp(<EditTeam send={send} />);
 
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText("Team name"));
+    expect(screen.getByTestId("edit-team-dialog")).toBeInTheDocument();
+
+    type("Team name", "Big Dawgz");
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("turns Save on for a change that is wrong, and says what is wrong on the press", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "");
+    const save = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
     pressSave();
 
-    await isClosed();
-    expect(send).not.toHaveBeenCalled();
+    expect(await screen.findByText("Team name is required.")).toBeInTheDocument();
   });
 
   it("says a required field is required in the field's own name, moves the keyboard to it and sends nothing", async () => {

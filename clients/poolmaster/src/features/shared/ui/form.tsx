@@ -30,7 +30,9 @@ import { Text } from "./text";
  *   keyboard; a marked field checks again as it is typed. The words are built from the field's
  *   label ("League name is required."), never typed on a screen.
  * - Trims text, and sends an optional text left empty as absent, so the API judges what the form judged.
- * - Save can always be pressed. With nothing changed it closes and sends nothing.
+ * - Save is off until something has changed (owner's decision, 2026-12-30), so the button itself
+ *   says whether there is anything to save. Any change turns it on, right or wrong: the check is
+ *   on the press. Cancel, the X and Escape are never off: they are the way out.
  * - While it saves, the button spins and every field, Cancel, the X and Escape are held.
  * - Refused, it stays open with what was typed and says why at the top of the form, which takes
  *   the keyboard and comes into view. Typing again clears it.
@@ -178,6 +180,8 @@ export type FormEngine<Schema extends FormSchema> = {
   /** The question asked before changes are discarded. A frame places this once. */
   discardQuestion: ReactNode;
   isBusy: boolean;
+  /** Whether anything has changed. Save is off until it has. */
+  hasChanges: boolean;
   /** Checks and saves; for the frame's form element and its Save. */
   submit: () => void;
   /** Leaves without saving, asking first when something was changed. For Cancel, the X and Escape. */
@@ -216,11 +220,12 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (save.error !== null) save.reset();
   };
 
-  const submit = () => void form.handleSubmit(async (checked) => {
-    if (!form.formState.isDirty) {
-      onLeft();
-      return;
-    }
+  const submit = () => {
+    // Enter in a field saves as the button does, so it too waits for a change.
+    if (!form.formState.isDirty) return;
+    void checkAndSave();
+  };
+  const checkAndSave = form.handleSubmit(async (checked) => {
     const outcome = await save.run(request(checked));
     if (!outcome.saved) {
       message.current?.focus({ preventScroll: true });
@@ -229,7 +234,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     }
     then?.(outcome.answer);
     onSaved();
-  })();
+  });
 
   const leave = () => {
     if (save.isPending) return;
@@ -242,6 +247,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   return {
     form,
+    hasChanges: isDirty,
     isBusy: save.isPending,
     leave,
     submit,

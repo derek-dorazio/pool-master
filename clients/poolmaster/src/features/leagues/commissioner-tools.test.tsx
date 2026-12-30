@@ -631,13 +631,15 @@ describe('Edit league dialog', () => {
     await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
   });
 
-  it('closes and sends nothing when Save is pressed with nothing changed', async () => {
+  it('keeps Save off until the commissioner changes something', async () => {
     primeMocks();
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Golf flag/ }));
 
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(save).toBeEnabled());
     expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
 
