@@ -33,6 +33,8 @@ import {
   type ContestOffering,
   type CountedOffering,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
+import { legacyMatch } from '../../support/match-sides';
+import { roundSlot } from '../../support/round-slots';
 import { knockoutScoring, PICK_EM_ATS_SCORING } from '../../support/scoring-fixtures';
 import { toContestOfferingListResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
 import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
@@ -418,7 +420,8 @@ describe('ContestOfferingsReader', () => {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const templates = options.templates ?? [pickEm];
     // The events' matches as their shape: none to check.
-    const shapes: SportEventRoundMatchStructure[] = [];
+    // Week 1's one game, both its teams known.
+    const shapes: SportEventRoundMatchStructure[] = [legacyMatch({ sportEventId: 'event-1', slot: roundSlot(SlotKind.WEEK, { seasonSlotId: 'slot-week-1' }), homeSportEventParticipantId: 'team-kc', awaySportEventParticipantId: 'team-buf' })].map(({ games: _games, ...match }) => match);
     const deps = {
       templates: {
         findActiveSetupsOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
@@ -451,9 +454,9 @@ describe('ContestOfferingsReader', () => {
         countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
       },
       eventGames: { eventShapes: jest.fn(async (_sportEventIds: readonly string[]) => shapes) },
-      // One team seated in week 1's slot, and no bracket seat.
+      // The two teams of week 1's game, and no bracket seat.
       participants: new OfferingParticipantsReader({
-        games: { slotParticipants: jest.fn(async (_season: string, ids: readonly string[]) => ids.filter((id) => id === 'slot-week-1').map((seasonSlotId) => ({ seasonSlotId, participantId: 'team-kc' }))) },
+        games: { slotParticipants: jest.fn(async (_season: string, ids: readonly string[]) => ids.filter((id) => id === 'slot-week-1').flatMap((seasonSlotId) => ['team-buf', 'team-kc'].map((participantId) => ({ seasonSlotId, participantId })))) },
         seats: { findSlotSeats: async () => [] },
         participants: { findNamesInOrder: async () => [] },
         field: { findFieldTeams: async () => null },
@@ -483,7 +486,7 @@ describe('ContestOfferingsReader', () => {
     expect(deps.sportEvents.findEventShapes).toHaveBeenCalledWith(['event-1']);
     expect(deps.sportEvents.findEventShapes).toHaveBeenCalledTimes(1);
     expect(read.offerings.map((offering) => [offering.startingSlotId, offering.participantCount])).toEqual([
-      ['slot-week-1', 1],
+      ['slot-week-1', 2],
     ]);
     expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1']);
     expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
@@ -752,7 +755,7 @@ describe('ContestOfferingsReader', () => {
       const both = await read.checked(read.offered);
 
       expect(whole.offerings.map((offering) => offering.sportEventId)).toEqual(['event-1', 'event-2', 'event-3']);
-      expect(whole.offerings[0]?.participantCount).toBe(1);
+      expect(whole.offerings[0]?.participantCount).toBe(2);
       expect(read.offered.map((setup) => setup.sportEventId)).toEqual(['event-1', 'event-2']);
       expect(both).toEqual(whole.offerings.slice(0, 2).map(withoutCount));
       expect(firstOnly).toEqual(whole.offerings.slice(0, 1).map(withoutCount));

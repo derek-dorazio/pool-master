@@ -3,10 +3,11 @@
  * it. A contest that starts at a later round covers the teams still in, never the event's field.
  */
 import { expect } from '@jest/globals';
-import { MatchStatus, SlotKind, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, SlotKind, type BracketSeat, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { OfferingParticipantsReader } from '../../../packages/core-api/src/modules/contest-management/offering-participants-reader';
 import { buildContestOffering } from '../../factories';
 import { bracketMatches } from '../../support/bracket-fixtures';
+import { expectDefined } from '../../support/expect-defined';
 import { roundSlot } from '../../support/round-slots';
 
 const PLAYOFFS = { id: 'event-playoffs', sportLeagueSeasonId: 'nfl-2026', playsMatches: true, participantCount: 14 };
@@ -26,13 +27,18 @@ function shapes(first: (string | null)[][], semis: (string | null)[][]): SportEv
     (round) => roundSlot(slotOf[round - 1] ?? SlotKind.FINAL)).map(({ games: _games, ...match }) => match);
 }
 
-function readerOver(matches: readonly SportEventRoundMatchStructure[]) {
+/** A seat: on no match (a bye waiting out a reseeded round) unless the test starts it on one. */
+function seat(slotId: string, participantId: string | null, start: { matchNumber: number; startingSideNumber: number } | null = null): BracketSeat {
+  return { seatId: `${slotId}-${String(participantId)}-${String(start?.matchNumber ?? 0)}`, slotId, seedGroupId: null, seed: 1, matchNumber: start?.matchNumber ?? null, startingSideNumber: start?.startingSideNumber ?? null, participantId, teamSetAt: null };
+}
+/** The two teams on a first-round bye. */
+const BYES = [seat(SEMIS, 'T1'), seat(SEMIS, 'T2')];
+
+function readerOver(matches: readonly SportEventRoundMatchStructure[], bracketSeats: readonly BracketSeat[] = BYES) {
   const deps = {
     games: { slotParticipants: jest.fn(async (_season: string, ids: readonly string[]) => matches.filter((match) => ids.includes(match.slot.seasonSlotId))
       .flatMap((match) => match.sides.flatMap((side) => (side.sportEventParticipantId === null ? [] : [{ seasonSlotId: match.slot.seasonSlotId, participantId: side.sportEventParticipantId }])))) },
-    // The byes' seats, and one still to be filled.
-    seats: { findSlotSeats: jest.fn(async (ids: readonly string[]) => ['T1', 'T2', null].filter(() => ids.includes(SEMIS))
-      .map((participantId, index) => ({ seatId: `seat-${String(index)}`, slotId: SEMIS, seedGroupId: null, seed: index + 1, matchNumber: null, startingSideNumber: null, participantId, teamSetAt: null }))) },
+    seats: { findSlotSeats: jest.fn(async (ids: readonly string[]) => bracketSeats.filter((each) => ids.includes(each.slotId))) },
     participants: { findNamesInOrder: jest.fn(async (ids: readonly string[]) => [...ids].sort().map((id) => ({ id, name: `Team ${id}` }))) },
     field: { findFieldTeams: jest.fn(async (id: string) => (id === GOLF.id ? [{ id: 'row-1', participant: { id: 'amy', name: 'Amy' } }] : null)) },
   };
@@ -44,8 +50,8 @@ const fromSemis = buildContestOffering({ startingSlotId: SEMIS, seasonSlotIds: [
 const finalOnly = buildContestOffering({ startingSlotId: FINAL, seasonSlotIds: [FINAL] });
 
 describe('OfferingParticipantsReader.counted', () => {
-  const countsOf = async (matches: SportEventRoundMatchStructure[]) => {
-    const { deps, reader } = readerOver(matches);
+  const countsOf = async (matches: SportEventRoundMatchStructure[], bracketSeats: readonly BracketSeat[] = BYES) => {
+    const { deps, reader } = readerOver(matches, bracketSeats);
     return { deps, counts: (await reader.counted(PLAYOFFS, [whole, fromSemis, finalOnly], matches)).map((offering) => offering.participantCount) };
   };
 
@@ -59,6 +65,40 @@ describe('OfferingParticipantsReader.counted', () => {
     const { counts } = await countsOf(AFTER);
 
     expect(counts).toEqual([6, 4, null]);
+  });
+
+  it('gives no count to a start whose round has no game yet, or only a cancelled one, though its byes are set', async () => {
+    const { counts } = await countsOf([]);
+    const { counts: calledOff } = await countsOf(AFTER.filter((match) => match.roundNumber === 2).map((match) => ({ ...match, status: MatchStatus.CANCELLED })));
+
+    expect(counts).toEqual([null, null, null]);
+    expect(calledOff).toEqual([null, null, null]);
+  });
+
+  it('gives no count while a later round\'s bye is not set, since setting it would add a team, and counts once that round\'s own games name everyone', async () => {
+    const unset = [seat(SEMIS, 'T1'), seat(SEMIS, null)];
+
+    expect((await countsOf(BEFORE, unset)).counts).toEqual([null, null, null]);
+    expect((await countsOf(AFTER, unset)).counts).toEqual([6, 4, null]);
+  });
+
+  it('gives no count while a bye that starts on a later game is not set: no game sends that side a team', async () => {
+    const [one, two] = [1, 2].map((startingSideNumber) => ({ matchNumber: 3, startingSideNumber }));
+    // The first game's winner fills side 1; side 2 is the bye's.
+    const fed = BEFORE.map((match) => (match.matchNumber === 1 ? { ...match, advancesToMatchId: 'm3', advancesToSideNumber: 1 } : match));
+
+    expect((await countsOf(fed, [seat(SEMIS, null, expectDefined(two))])).counts).toEqual([null, null, null]);
+    expect((await countsOf(fed, [seat(SEMIS, 'T1', expectDefined(two))])).counts).toEqual([5, null, null]);
+    expect((await countsOf(fed, [seat(SEMIS, null, expectDefined(one)), seat(SEMIS, 'T1', expectDefined(two))])).counts).toEqual([5, null, null]);
+  });
+
+  it('counts a contest starting at the play-ins, as March Madness does at the First Four, though the seats their winners fill are empty: those teams are in the play-ins', async () => {
+    // Four teams play in for two places, against two seeded teams.
+    const playIns = shapes([['P1', 'P2'], ['P3', 'P4']], [['S1', null], ['S2', null]])
+      .map((match) => (match.roundNumber === 1 ? { ...match, advancesToMatchId: `m${String(match.matchNumber + 2)}`, advancesToSideNumber: 1 } : match));
+    const seats = [3, 4].flatMap((matchNumber) => [seat(SEMIS, null, { matchNumber, startingSideNumber: 1 }), seat(SEMIS, `S${String(matchNumber - 2)}`, { matchNumber, startingSideNumber: 2 })]);
+
+    expect((await countsOf(playIns, seats)).counts).toEqual([6, null, null]);
   });
 
   it('counts no team of a cancelled game\'s empty side as still to come', async () => {
