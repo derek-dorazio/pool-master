@@ -2249,6 +2249,10 @@ describe('ContestEntryRepository', () => {
       const idle = await createEntry(contest.id, squads[0].id, 2, 'Never submitted');
       const firstSlot = await entrySlotOf(contest.id, event.id);
 
+      // An entry's weeks are a set: no read promises their order, so each side is compared in one order.
+      const inSlotOrder = <Entry extends { slots: Array<{ contestSeasonSlotId: string }> }>(entries: Entry[]): Entry[] =>
+        entries.map((entry) => ({ ...entry, slots: [...entry.slots].sort((a, b) => a.contestSeasonSlotId.localeCompare(b.contestSeasonSlotId)) }));
+
       const settled = await repos().entries.findSubmitted(contest.id);
 
       expect(settled.map((entry) => entry.id)).toEqual([first.id, second.id, draft.id]);
@@ -2256,14 +2260,14 @@ describe('ContestEntryRepository', () => {
       expect(settled.map((entry) => contestEntrySlotStatus(entry, firstSlot))).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
       const board = await repos().entriesWithSquads.findSubmittedWithSquad(contest.id);
       expect(board.map((entry) => entry.squadName)).toEqual([`Alpha ${suffix}`, `Bravo ${suffix}`, `Bravo ${suffix}`]);
-      expect(settled).toEqual(board.map(({ squadName: _squadName, ...entry }) => entry));
+      expect(inSlotOrder(settled)).toEqual(inSlotOrder(board.map(({ squadName: _squadName, ...entry }) => entry)));
       const other = await createContest(contest.leagueId, event.id, 'Another board');
       const elsewhere = await createEntry(other.id, expectDefined(squads[0]).id, 1, 'Elsewhere');
       await submitEntryEvent(elsewhere.id, event.id, new Date());
       const boards = await repos().entriesWithSquads.findSubmittedByContestsWithSquad([contest.id, other.id]);
-      expect(boards.filter((entry) => entry.contestId === contest.id)).toEqual(board);
+      expect(inSlotOrder(boards.filter((entry) => entry.contestId === contest.id))).toEqual(inSlotOrder(board));
       expect(boards.map((entry) => entry.contestId)).toEqual([contest.id, contest.id, contest.id, other.id].sort());
-      await expect(repos().entriesWithSquads.findSubmittedByContestsWithSquad([contest.id])).resolves.toEqual(board);
+      expect(inSlotOrder(await repos().entriesWithSquads.findSubmittedByContestsWithSquad([contest.id]))).toEqual(inSlotOrder(board));
       await expect(repos().entriesWithSquads.findSubmittedByContestsWithSquad([])).resolves.toEqual([]);
     });
 
