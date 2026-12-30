@@ -9,6 +9,7 @@ export { boardAxisClassName, boardCellClassName, type BoardCellState } from "./b
 export { Button, LinkButton, type LinkButtonProps } from "./button";
 export { copyToClipboard } from "./clipboard";
 export { CopyButton } from "./copy-button";
+export { SavedLine } from "./saved-line";
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";

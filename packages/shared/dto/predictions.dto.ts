@@ -157,6 +157,11 @@ export const GamePicksResponseSchema = z.object({
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
 
+const SaveGamePicksResponseSchema = GamePicksResponseSchema.extend({
+  returnedToDraft: z.boolean().describe('Whether this save sent the entry\'s submitted week back to DRAFT: before the first kickoff, a change that leaves a submitted week\'s picks no longer valid does. The server decides it where it makes the change; a client tells the member from this, and never compares `status` before and after.'),
+}).describe('What a save of game picks answers: the entry\'s picks on the event\'s games as the save left them, and whether the save sent a submitted week back to draft.');
+export type SaveGamePicksResponse = z.infer<typeof SaveGamePicksResponseSchema>;
+
 export const BracketLeaderboardChampionDtoSchema = z.object({
   sportEventParticipantId: z.uuid().describe('The team\'s field row in the event.'),
   name: z.string(),
@@ -193,4 +198,5 @@ export type SurvivorLeaderboardPickGameDto = z.infer<typeof SurvivorLeaderboardP
 registerSchema('GamePicksSlateDto', GamePicksSlateDtoSchema);
 registerSchema('SaveGamePicksRequest', SaveGamePicksRequestSchema);
 registerSchema('GamePicksResponse', GamePicksResponseSchema);
+registerSchema('SaveGamePicksResponse', SaveGamePicksResponseSchema);
 registerSchema('PickEmBoardGameDto', PickEmBoardGameDtoSchema);

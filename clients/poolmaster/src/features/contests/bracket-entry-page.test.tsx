@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceWidth } from '@/test/device-color-scheme';
+import { getShownToasts } from '@/lib/toast-store';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import {
@@ -217,6 +218,30 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-picked-count')).toHaveTextContent('2 of 7');
   });
 
+  it('says Saved beside the bracket after a pick is saved, with no toast', async () => {
+    primeMocks();
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture(), returnedToDraft: false } });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('');
+    fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
+
+    await waitFor(() => expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
+  it('shows a toast that the entry is a draft again when the API says a pick sent the submitted bracket back to draft', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), status: 'SUBMITTED' }) });
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ status: 'DRAFT' }), returnedToDraft: true } });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
+  });
+
   it('shows the server\'s reason and reads the bracket again when a pick is refused', async () => {
     primeMocks();
     saveGamePicksMock.mockResolvedValue({
@@ -229,6 +254,7 @@ describe('Bracket contest entry page', () => {
     fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
 
     expect(await screen.findByTestId('bracket-pick-error')).toHaveTextContent('That game has started, so its pick is locked.');
+    expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('');
     await waitFor(() => expect(getGamePicksMock).toHaveBeenCalledTimes(2));
   });
 
@@ -263,6 +289,46 @@ describe('Bracket contest entry page', () => {
 
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
     expect(submitGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } });
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+  });
+
+  it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the name\'s save or the submit is running', async () => {
+    const filled = filledBracketGames();
+    const complete = gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true });
+    primeMocks({ gamePicks: complete });
+    let answerTheSave: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSave = () => resolve({ data: { ...complete, returnedToDraft: false } });
+    }));
+    let answerTheRename: () => void = () => undefined;
+    updateContestEntryMock.mockReturnValue(new Promise((resolve) => {
+      answerTheRename = () => resolve({ data: { entry: { id: 'entry-1', name: 'Chalk Talk' } } });
+    }));
+    let answerTheSubmit: () => void = () => undefined;
+    submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSubmit = () => resolve({ data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }) });
+    }));
+    renderBracketEntry();
+
+    await waitFor(() => expect(screen.getByTestId('bracket-submit')).toBeEnabled());
+    fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('bracket-submit')).toBeDisabled();
+
+    answerTheSave();
+    await waitFor(() => expect(screen.getByTestId('bracket-submit')).toBeEnabled());
+
+    // Submit with a changed name: the name is saved first, and a pick pressed then could pass the submit.
+    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
+    fireEvent.click(screen.getByTestId('bracket-submit'));
+    await waitFor(() => expect(updateContestEntryMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
+
+    answerTheRename();
+    await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
+
+    answerTheSubmit();
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
   });
 

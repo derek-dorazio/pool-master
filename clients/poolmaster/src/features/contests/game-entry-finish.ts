@@ -1,9 +1,8 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { extractErrorMessage } from '@/lib/errors';
-import type { ContestTiebreakerDto } from '@/lib/api';
+import type { GamePicksResponse } from '@/lib/api';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
-import type { useEntryName } from './use-entry-name';
 import type { useGamePicks } from './use-game-picks';
 
 /** The card's hint when the server refuses a submit for a reason the page doesn't name, such as its first game having started. */
@@ -11,60 +10,46 @@ export function submitClosed(): string {
   return displayString('page.contests.finishSubmitClosed');
 }
 
-type GamePicksWrites = Pick<ReturnType<typeof useGamePicks>, 'saveMutation' | 'submitMutation' | 'tiebreakerDraft'>;
+type FinishSteps = ReturnType<typeof useGamePicks>['finishSteps'];
 
 /**
  * The Name and submit card's one button on a games pick screen, a bracket's or a pick'em week's
  * (#1769): a tiebreaker typed but not yet saved, a changed name, then the submit, in that order.
- * Each step's error shows on the card, so a refusal stops the run without a second message.
+ * Each step's error shows on the card, so a refusal stops the run without a second message. A
+ * pick's own save is not one of the steps: its refusal shows by the games.
  */
 export function gameEntryFinish({
-  canSubmit,
   errorMessage,
-  name,
-  onSubmitted,
-  savedTiebreaker,
+  gamePicks: { canSubmit, tiebreaker, tiebreakerValue: savedTiebreaker },
+  steps: { isPickSaving, name, onSubmitted, submit, tiebreaker: tiebreakerWrite },
   submitFallback,
   submits,
-  tiebreaker,
-  writes: { saveMutation, submitMutation, tiebreakerDraft },
 }: {
-  /** The server's word that the entry can be submitted now, its tiebreaker as saved. */
-  canSubmit: boolean;
   /** The page's own wording of a refusal, or null when there is none. */
   errorMessage: (error: Error | null, fallback: string) => string | null;
-  name: ReturnType<typeof useEntryName>;
-  /** Runs once a submit lands, such as returning to the contest's page. */
-  onSubmitted: () => void;
-  savedTiebreaker: number | null;
-  /** The contest's tiebreaker from the picks read: the range a guess takes; null when it has none. */
-  tiebreaker: ContestTiebreakerDto | null;
+  /**
+   * From the picks read: the server's word that the entry can be submitted now, the contest's
+   * tiebreaker (the range a guess takes; null when it has none) and the entry's saved guess.
+   */
+  gamePicks: Pick<GamePicksResponse, 'canSubmit' | 'tiebreaker' | 'tiebreakerValue'>;
   /** The submit refusal's fallback, which names what is submitted: "this bracket", "this week". */
   submitFallback: string;
   /** The button submits; otherwise it only saves the name and tiebreaker of a submitted entry. */
   submits: boolean;
-  writes: GamePicksWrites;
+  /** The name, the tiebreaker's save, the submit and what follows it, from `useGamePicks`. */
+  steps: FinishSteps;
 }) {
+  const tiebreakerDraft = tiebreakerWrite.draft;
   const typedTiebreaker = tiebreakerDraft === null || tiebreaker === null ? null : parseTiebreakerGuess(tiebreakerDraft, tiebreaker);
   const tiebreakerChanged = typedTiebreaker !== null && typedTiebreaker !== savedTiebreaker;
-  // A save with no picks is the tiebreaker's, from this card.
-  const isTiebreakerSave = saveMutation.variables?.picks.length === 0;
   const finish = async () => {
-    saveMutation.reset();
-    submitMutation.reset();
-    name.rename.reset();
-    try {
-      if (tiebreakerChanged) {
-        await saveMutation.mutateAsync({ picks: [], tiebreakerValue: typedTiebreaker });
-      }
-      await name.save();
-      if (submits) {
-        await submitMutation.mutateAsync();
-        onSubmitted();
-      }
-    } catch {
-      // Each step's own error shows on the card.
-    }
+    tiebreakerWrite.reset();
+    submit.reset();
+    name.reset();
+    // Each step's own error shows on the card, and a refused step ends the run.
+    if (tiebreakerChanged && !(await tiebreakerWrite.save(typedTiebreaker))) return;
+    if (!(await name.save())) return;
+    if (submits && await submit.run()) onSubmitted();
   };
   return {
     /**
@@ -73,13 +58,12 @@ export function gameEntryFinish({
      */
     canSubmit: canSubmit || (savedTiebreaker === null && typedTiebreaker !== null),
     finish,
-    finishError: errorMessage(submitMutation.error, submitFallback)
-      ?? (isTiebreakerSave ? errorMessage(saveMutation.error, displayString('page.contests.finishTiebreakerFailed')) : null)
-      ?? (name.rename.isError ? extractErrorMessage(name.rename.error) : null),
+    finishError: errorMessage(submit.error, submitFallback)
+      ?? errorMessage(tiebreakerWrite.error, displayString('page.contests.finishTiebreakerFailed'))
+      ?? (name.error ? extractErrorMessage(name.error) : null),
     isChanged: name.isChanged || tiebreakerChanged,
-    isFinishing: saveMutation.isPending || name.rename.isPending || submitMutation.isPending,
-    /** A save that failed was a pick's, so its error shows by the games, not on the card. */
-    isTiebreakerSave,
+    /** A step is running, or a pick is still being saved: the card's button and fields wait for either. */
+    isFinishing: isPickSaving || tiebreakerWrite.isPending || name.isPending || submit.isPending,
     tiebreakerInvalid: tiebreakerDraft !== null && formText().parse(tiebreakerDraft) !== '' && typedTiebreaker === null,
     tiebreakerText: tiebreakerDraft ?? (savedTiebreaker === null ? '' : String(savedTiebreaker)),
     typedTiebreaker,

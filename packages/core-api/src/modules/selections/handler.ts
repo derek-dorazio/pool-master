@@ -16,12 +16,13 @@ import { SaveGamePicksRequestSchema } from '@poolmaster/shared/dto';
 import type {
   GamePicksResponse,
   SaveGamePicksRequest,
+  SaveGamePicksResponse,
   SelectionPickParams,
   SelectionPickResponse,
   SelectionStateQuery,
   SelectionStateResponse,
 } from '@poolmaster/shared/dto';
-import { toGamePickWrites, toGamePicksResponse } from '../../mappers/game-picks.mapper';
+import { toGamePickWrites, toGamePicksResponse, toSaveGamePicksResponse } from '../../mappers/game-picks.mapper';
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../mappers/selections.mapper';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
@@ -49,7 +50,7 @@ export interface SelectionHandlers {
   submitContestEntry: (request: SubmitEntryRequest) => Promise<SelectionStateResponse>;
   runContestDraw: (request: RunDrawRequest) => Promise<SelectionStateResponse>;
   getGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
-  saveGamePicks: (request: SaveGamePicksHttpRequest) => Promise<GamePicksResponse>;
+  saveGamePicks: (request: SaveGamePicksHttpRequest) => Promise<SaveGamePicksResponse>;
   submitGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
 }
 
@@ -118,7 +119,7 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
     return toGamePicksResponse(await predictions.getGamePicks(gamePicksInput(request)));
   }
 
-  async function saveGamePicks(request: SaveGamePicksHttpRequest): Promise<GamePicksResponse> {
+  async function saveGamePicks(request: SaveGamePicksHttpRequest): Promise<SaveGamePicksResponse> {
     // Fastify has checked the body's structure against the published schema, which cannot hold the
     // refines: a pick names a team or a play-in-fed seat, exactly one, and each game once.
     const parsed = SaveGamePicksRequestSchema.safeParse(request.body);
@@ -128,7 +129,7 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
       picks: toGamePickWrites(request.body),
       tiebreakerValue: request.body.tiebreakerValue,
     });
-    return toGamePicksResponse(view);
+    return toSaveGamePicksResponse(view);
   }
 
   async function submitGamePicks(request: GamePicksRequest): Promise<GamePicksResponse> {
