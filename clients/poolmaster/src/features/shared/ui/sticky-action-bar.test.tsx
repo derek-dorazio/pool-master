@@ -1,25 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubIntersectionObserver } from '@/test/intersection-observer';
 import { StickyActionBar } from './sticky-action-bar';
-
-/** A stand-in IntersectionObserver whose callback the test fires, as the browser would on scroll. */
-function stubIntersectionObserver() {
-  const observers: { callback: IntersectionObserverCallback; disconnect: ReturnType<typeof vi.fn> }[] = [];
-  vi.stubGlobal('IntersectionObserver', class {
-    disconnect = vi.fn();
-    constructor(callback: IntersectionObserverCallback) {
-      observers.push({ callback, disconnect: this.disconnect });
-    }
-    observe() {}
-  });
-  return {
-    observers,
-    scroll(isIntersecting: boolean) {
-      act(() => observers.forEach(({ callback }) => callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)));
-    },
-  };
-}
 
 function PageWithBar() {
   const hero = useRef<HTMLDivElement>(null);

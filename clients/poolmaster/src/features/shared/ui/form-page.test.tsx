@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubIntersectionObserver } from "@/test/intersection-observer";
 import { FormPage } from "./form-page";
 
 type FormPageProps = ComponentProps<typeof FormPage>;
@@ -10,7 +11,7 @@ function renderFormPage(overrides: Partial<FormPageProps> = {}) {
   const onSubmit = overrides.onSubmit ?? vi.fn((event: { preventDefault: () => void }) => {
     event.preventDefault();
   });
-  render(
+  const formPage = (changes: Partial<FormPageProps> = {}) => (
     <MemoryRouter>
       <FormPage
         cancelTo="/leagues/l1/admin/settings"
@@ -20,16 +21,23 @@ function renderFormPage(overrides: Partial<FormPageProps> = {}) {
         submitLabel="Save"
         title="Edit league"
         {...overrides}
+        {...changes}
       >
         <label>
           League name
           <input defaultValue="Saturday Golf League" />
         </label>
       </FormPage>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
-  return { onSubmit };
+  const { rerender } = render(formPage());
+  return { onSubmit, update: (changes: Partial<FormPageProps>) => rerender(formPage(changes)) };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("FormPage", () => {
   it("draws the preview outside the form's card, after the fields and before the buttons", () => {
@@ -122,5 +130,72 @@ describe("FormPage", () => {
     expect(save).toBeDisabled();
     fireEvent.click(save);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps Save alone in a bar at the bottom of a phone while the footer is out of view, and drops the bar once the footer scrolls in", () => {
+    const { scroll } = stubIntersectionObserver();
+    const { onSubmit } = renderFormPage({ extraAction: <button type="button">Preview contest entry</button>, submitTestId: "save", testId: "edit-league" });
+
+    scroll(false);
+    const bar = screen.getByTestId("edit-league-sticky");
+    expect(bar).toHaveTextContent(/^Save$/);
+    fireEvent.click(within(bar).getByTestId("save-sticky"));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    scroll(true);
+    expect(screen.queryByTestId("edit-league-sticky")).not.toBeInTheDocument();
+  });
+
+  it("closes the phone bar's Save while the footer's is disabled", () => {
+    const { scroll } = stubIntersectionObserver();
+    renderFormPage({ isSubmitDisabled: true, submitTestId: "save" });
+    scroll(false);
+    expect(screen.getByTestId("save-sticky")).toBeDisabled();
+    expect(screen.getByTestId("save-sticky")).toHaveTextContent("Save");
+  });
+
+  it("shows the pending label in the footer and in the phone bar, both closed, while the save runs", () => {
+    const { scroll } = stubIntersectionObserver();
+    renderFormPage({ isPending: true, submitTestId: "save" });
+    scroll(false);
+    for (const button of [screen.getByTestId("save"), screen.getByTestId("save-sticky")]) {
+      expect(button).toBeDisabled();
+      expect(button).toHaveTextContent("Saving…");
+    }
+  });
+
+  it("scrolls the reason a save was refused into view and focuses it each time a save is refused, and not again while that message stays", () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const { update } = renderFormPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(scroll).not.toHaveBeenCalled();
+    update({ errorMessage: "That name is already taken." });
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toContainElement(screen.getByRole("alert"));
+    expect(scroll.mock.contexts[0]).toHaveFocus();
+
+    update({ errorMessage: "That name is already taken.", title: "Edit your league" });
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    update({ errorMessage: null });
+    update({ errorMessage: "That name is already taken." });
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the page and the field alone when a message appears while the person is typing, even after a save that showed no message", () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const { update } = renderFormPage();
+    const field = screen.getByLabelText("League name");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    field.focus();
+    fireEvent.change(field, { target: { value: "" } });
+    update({ errorMessage: "Enter a contest name." });
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(scroll).not.toHaveBeenCalled();
   });
 });

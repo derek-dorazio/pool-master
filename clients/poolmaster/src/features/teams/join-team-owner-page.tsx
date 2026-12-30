@@ -8,7 +8,6 @@ import { InvitationCard } from '@/features/leagues/invitation-card';
 import { describeUnusableInvitation, UNKNOWN_INVITATION } from '@/features/leagues/unusable-invitation';
 import { InvitationStatusPage } from '@/features/leagues/invitation-status-page';
 import {
-  Button,
   ErrorState,
   LinkButton,
   LoadingState,
@@ -227,16 +226,13 @@ export function JoinTeamOwnerPage() {
 
   return (
     <PublicInviteJoinPage
-      primaryAction={invitation ? (
-        <Button
-          data-testid="team-invite-accept"
-          disabled={acceptMutation.isPending}
-          onClick={() => acceptMutation.mutate()}
-          type="button"
-        >
-          {acceptMutation.isPending ? displayString('page.teams.joinTeamJoining') : displayString('page.teams.joinTeamJoinAsCo')}
-        </Button>
-      ) : null}
+      primaryAction={invitation ? {
+        disabled: false,
+        isBusy: acceptMutation.isPending,
+        label: acceptMutation.isPending ? displayString('page.teams.joinTeamJoining') : displayString('page.teams.joinTeamJoinAsCo'),
+        onClick: () => acceptMutation.mutate(),
+        testId: 'team-invite-accept',
+      } : null}
       secondaryAction={invitation ? (
         <LinkButton
           data-testid="team-invite-not-now"

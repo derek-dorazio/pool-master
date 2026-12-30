@@ -7,7 +7,6 @@ import { acceptInvitation } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { getLogger } from '@/lib/logger';
 import {
-  Button,
   ErrorState,
   FormField,
   IconPalette,
@@ -197,15 +196,12 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
   if (!isAuthenticated) {
     return (
       <PublicInviteJoinPage
-        primaryAction={(
-          <LinkButton
-            data-testid="invite-sign-in"
-            state={{ from: buildInvitePath(inviteCode) }}
-            to="/"
-          >
-            {displayString('page.leagues.invitationStatusSignIn')}
-          </LinkButton>
-        )}
+        primaryAction={{
+          label: displayString('page.leagues.invitationStatusSignIn'),
+          state: { from: buildInvitePath(inviteCode) },
+          testId: 'invite-sign-in',
+          to: '/',
+        }}
         secondaryAction={(
           <LinkButton
             data-testid="invite-create-account"
@@ -227,16 +223,13 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
 
   return (
     <PublicInviteJoinPage
-      primaryAction={invitationQuery.data ? (
-        <Button
-          data-testid="invite-accept"
-          disabled={acceptMutation.isPending}
-          onClick={() => acceptMutation.mutate()}
-          type="button"
-        >
-          {acceptMutation.isPending ? displayString('page.leagues.joinLeagueJoining') : displayString('page.leagues.joinLeagueJoinLeague')}
-        </Button>
-      ) : null}
+      primaryAction={invitationQuery.data ? {
+        disabled: false,
+        isBusy: acceptMutation.isPending,
+        label: acceptMutation.isPending ? displayString('page.leagues.joinLeagueJoining') : displayString('page.leagues.joinLeagueJoinLeague'),
+        onClick: () => acceptMutation.mutate(),
+        testId: 'invite-accept',
+      } : null}
       secondaryAction={invitationQuery.data ? (
         <LinkButton data-testid="invite-not-now" to="/welcome" variant="secondary">
           {displayString('page.leagues.joinLeagueNotNow')}

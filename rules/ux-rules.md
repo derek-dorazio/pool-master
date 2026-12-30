@@ -51,6 +51,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
 ## 2. Action Hierarchy
 
 - Each surface should have one clear primary action.
+- On a phone the one primary action is always in reach: where it can scroll out of view, the
+  page's template shows it in the sticky bar, and a page never adds the bar itself.
 - Secondary actions should be visually quieter than the primary action.
 - Destructive actions must be visually distinct from ordinary secondary actions.
 - Follow a conventional hierarchy similar to Material-style button treatment:

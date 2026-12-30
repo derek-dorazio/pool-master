@@ -28,5 +28,18 @@ type Story = StoryObj<typeof meta>;
 
 /** A full-page edit, for more than three fields; three or fewer go in a `FormModal`. */
 export const Default: Story = {};
+/** On a phone, Save stays in a bar at the bottom until the footer scrolls into view. */
+export const PhoneBar: Story = {
+  args: {
+    children: (
+      <>
+        {["League name", "Short name", "Time zone", "Description", "Welcome note", "Rules link", "Contact", "Season", "Location", "Motto"].map((label) => (
+          <FormField key={label} label={label}><Input /></FormField>
+        ))}
+      </>
+    ),
+  },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};
 export const Saving: Story = { args: { isPending: true } };
 export const Failed: Story = { args: { errorMessage: "We couldn't save the league. Try again." } };
