@@ -22,6 +22,11 @@ output "app_url" {
   value       = local.app_domain != "" ? "https://${local.app_domain}" : "https://${aws_cloudfront_distribution.webapp.domain_name}"
 }
 
+output "redirect_hosts" {
+  description = "Every host that answers 301 to app_url"
+  value       = sort(flatten(values(local.redirect_hosts)))
+}
+
 output "admin_url" {
   description = "Admin app URL"
   value       = var.domain_name != "" ? "https://${var.environment}-admin.${var.domain_name}" : "https://${aws_cloudfront_distribution.admin.domain_name}"
