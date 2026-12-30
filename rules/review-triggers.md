@@ -428,7 +428,9 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   owns the concept), used as its `README.md` says. A hand-built card, row or dialog that
   matches one is a finding; name the component. See `react-ui-rules.md` §5 *Shared-Component
   and Helper Adoption Gate*.
-- **No local styles** — the page sets layout only (flex, gap, margin, width, alignment). A
+- **No local styles** — space, rows and columns come from `Stack`, `Row`, `Grid` and
+  `InlinePair`, so a hand-typed layout wrapper (`<div className="space-y-4">`, a flex or grid
+  `div`) that a diff adds to a feature file is a finding: name the piece, or the gap in it. A
   text style, radius, colour or size override on a shared part, including through
   `className`, is a finding, even where no scanner caught it: a look no variant covers gets a
   variant in `shared/ui`. See `react-ui-rules.md` §5 *Theme And Styling Discipline*.
