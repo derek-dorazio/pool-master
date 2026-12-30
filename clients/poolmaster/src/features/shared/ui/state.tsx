@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
@@ -28,6 +28,8 @@ const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 type LoadingStateProps = {
   /** What is loading, as "Loading members...". Defaults to `loadingText`. */
   body?: ReactNode;
+  /** An id for the words, for a control they explain (`aria-describedby`). */
+  lineId?: string;
   /** For a list: this many faint placeholder rows under the spinner line. */
   rows?: number;
   size?: StateSize;
@@ -35,10 +37,10 @@ type LoadingStateProps = {
 };
 
 /** Something is still loading: a spinner and what it is, plus faint placeholder rows for a list. */
-export function LoadingState({ body = loadingText(), rows = 0, size = "tile", testId }: LoadingStateProps) {
+export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "tile", testId }: LoadingStateProps) {
   return (
     <div aria-live="polite" className={frame(size)} data-testid={testId} role="status">
-      <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))}>
+      <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))} id={lineId}>
         <span
           aria-hidden="true"
           className="size-3.5 flex-none rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
@@ -67,11 +69,14 @@ type ErrorStateProps = {
   body?: ReactNode;
   /** The failed read is running again: Try again shows it is busy. */
   isRetrying?: boolean;
+  /** An id for the words, for a control they explain (`aria-describedby`). */
+  lineId?: string;
   /**
    * Runs the failed read again. Every failed read offers it; `null` says the failure is permanent
    * (not found, no access), where reading again cannot help, and draws no Try again.
    */
   onRetry?: (() => void) | null;
+  ref?: Ref<HTMLDivElement>;
   size?: StateSize;
   testId?: string;
   /** A lead-in drawn in bold before the body, such as "League not found." */
@@ -82,14 +87,15 @@ type ErrorStateProps = {
  * Something failed to load: one red line saying what, with Try again at its right. The message keeps
  * at least 13rem, so on a phone the actions drop under it rather than squeeze it to a word a line.
  */
-export function ErrorState({ action, body, isRetrying = false, onRetry, size = "tile", testId, title }: ErrorStateProps) {
+export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, ref, size = "tile", testId, title }: ErrorStateProps) {
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-destructive", linePadding(size), frame(size))}
       data-testid={testId}
+      ref={ref}
       role="alert"
     >
-      <p className="min-w-0 flex-1 basis-52">
+      <p className="min-w-0 flex-1 basis-52" id={lineId}>
         {title ? <strong className="font-semibold">{title}</strong> : null}
         {title && body ? " " : null}
         {body ?? (title ? null : queryErrorText())}

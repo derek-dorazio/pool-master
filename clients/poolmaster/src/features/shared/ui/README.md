@@ -117,7 +117,8 @@ The one section look: a title bar with a rule, a body, and an optional footer li
     for whatever failed) and `empty` itself, under a title that stays; `children` is a function
     of the data and runs only once it is all there. The section holds no `isLoading` or `isError`.
     `loading` and `failed` name what it is; `rows` sets the placeholder rows. As a
-    function of the data, `trailing` answers a `FilterPicker`'s props (the years there are) and
+    function of the data, `trailing` answers a `FilterPicker`'s props (`yearPickerProps(...)` for a
+    season picker) and
     `footer` a link, or nothing: data, never a drawn element. A read that needs a value from another's data is its own piece inside the body,
     with a `QueryState`; so is one the body can draw without.
   - `edit` puts one Edit in the title, the settings card's way into its `FormModal`. With `reads`

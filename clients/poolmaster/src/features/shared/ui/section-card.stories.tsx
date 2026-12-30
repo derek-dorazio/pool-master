@@ -207,3 +207,14 @@ export const ReadsOneOfTwoFailed: StoryObj = {
 export const ReadsLoadingWithEdit: StoryObj = {
   render: () => <SectionCard edit={{ onClick: () => undefined }} reads={entriesLoading} title="Team details">{entryRows}</SectionCard>,
 };
+
+let tries = 0;
+const thirdTimeLucky = storyRead("entries-third-time", () => new Promise<Entry[]>((resolve, reject) => {
+  tries += 1;
+  setTimeout(() => (tries < 3 ? reject(new Error("down")) : resolve(twoEntries)), 800);
+}));
+
+/** Press Try again twice: the button stays, busy, while the read runs, fails once more, then the body lands. The keyboard keeps its place throughout. */
+export const ReadsTryAgain: StoryObj = {
+  render: () => <SectionCard padded reads={thirdTimeLucky} title="Your entries">{(entries) => <Text as="p">{entries.map((entry) => entry.name).join(", ")}</Text>}</SectionCard>,
+};

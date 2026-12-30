@@ -17,6 +17,7 @@ export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
 export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
 export { FilterPicker, type FilterPickerGroup, type FilterPickerOption } from "./filter-picker";
 export { YearPicker } from "./year-picker";
+export { yearPickerProps } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
 export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice-chips";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";

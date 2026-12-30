@@ -6,7 +6,7 @@ import { squadLatestContestsQueryOptions, useSquadEnteredContestsQuery } from '@
 import { chooseContestHistoryYear } from '@/features/contests/contest-history';
 import { contestFinishedYearsQueryOptions } from '@/features/contests/use-league-contests-query';
 import { PAST_CONTESTS_PARAMS, buildLeagueTeamPastContestsPath } from '@/features/leagues/league-routing';
-import { QueryState, SectionCard } from '@/features/shared/ui';
+import { QueryState, SectionCard, yearPickerProps } from '@/features/shared/ui';
 
 type PastContestsProps = { leagueCode: string; leagueId: string; squadId: string };
 
@@ -62,9 +62,9 @@ function AllPastContests({ leagueCode, leagueId, squadId }: PastContestsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { failed, loading, noneFinished, title } = pastContestsWords();
   const yearOf = (years: readonly number[]) => chooseContestHistoryYear(years, searchParams.get(PAST_CONTESTS_PARAMS.year));
-  const chooseYear = (next: string) => setSearchParams((current) => {
+  const chooseYear = (next: number) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
-    params.set(PAST_CONTESTS_PARAMS.year, next);
+    params.set(PAST_CONTESTS_PARAMS.year, String(next));
     params.delete(PAST_CONTESTS_PARAMS.focus);
     return params;
   }, { replace: true });
@@ -80,13 +80,7 @@ function AllPastContests({ leagueCode, leagueId, squadId }: PastContestsProps) {
       trailing={(years) => {
         const year = yearOf(years);
         if (year === null || years.length < 2) return undefined;
-        return {
-          label: displayString('page.shared.yearPickerSeason'),
-          onChange: chooseYear,
-          options: years.map((each) => ({ label: String(each), value: String(each) })),
-          testId: 'my-team-past-contests-year',
-          value: String(year),
-        };
+        return yearPickerProps({ onChange: chooseYear, testId: 'my-team-past-contests-year', value: year, years });
       }}
     >
       {(years) => {

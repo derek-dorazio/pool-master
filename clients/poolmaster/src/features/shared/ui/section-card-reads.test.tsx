@@ -117,12 +117,14 @@ describe("SectionCard given reads draws where they stand", () => {
       <SectionCard edit={{ onClick: () => undefined }} reads={readOf("entries", entries.send)} testId="card" title="Your entries">{(rows) => <p>{rows.join()}</p>}</SectionCard>,
     );
     expect(screen.getByRole("button", { name: "Edit Your entries" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Edit Your entries" })).toHaveAccessibleDescription("Loading...");
     act(() => entries.run(0).land(["Sharks 1"]));
     await screen.findByText("Sharks 1");
 
     act(() => void client.invalidateQueries({ queryKey: ["entries"] }));
     await waitFor(() => expect(entries.send).toHaveBeenCalledTimes(2));
 
+    expect(screen.getByRole("button", { name: "Edit Your entries" })).not.toHaveAttribute("aria-describedby");
     expect(screen.getByText("Sharks 1")).toBeInTheDocument();
     expect(screen.queryByTestId("card-loading")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit Your entries" })).not.toHaveAttribute("aria-disabled");
@@ -159,6 +161,98 @@ describe("SectionCard given reads draws where they stand", () => {
   });
 });
 
+describe("Try again keeps the keyboard's place", () => {
+  function failingCard(empty?: { when: (rows: string[]) => boolean; words: string }) {
+    const entries = heldSend();
+    inApp(
+      <>
+        <SectionCard empty={empty} loading="Loading your entries..." reads={readOf("entries", entries.send)} testId="card" title="Your entries">
+          {(rows) => <a href="/entry">{rows.join()}</a>}
+        </SectionCard>
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    return entries;
+  }
+  async function pressAfterFailure(entries: ReturnType<typeof heldSend>) {
+    act(() => entries.run(0).fail());
+    const button = await screen.findByRole("button", { name: "Try again" });
+    act(() => button.focus());
+    fireEvent.click(button);
+    await waitFor(() => expect(entries.send).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+    return button;
+  }
+
+  it("on the busy button while a read that never loaded runs again, on it still after a second failure, and before the body once it lands", async () => {
+    const entries = failingCard();
+    const button = await pressAfterFailure(entries);
+    expect(button).toHaveFocus();
+    expect(screen.queryByTestId("card-loading")).not.toBeInTheDocument();
+
+    act(() => entries.run(1).fail());
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
+    expect(button).toHaveFocus();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(entries.send).toHaveBeenCalledTimes(3));
+    act(() => entries.run(2).land(["Sharks 1"]));
+    const body = await screen.findByRole("link", { name: "Sharks 1" });
+    const spot = screen.getByText("Loaded.");
+    expect(spot).toHaveFocus();
+    expect(spot.compareDocumentPosition(body)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("before the empty line when the read lands with no rows", async () => {
+    const entries = failingCard({ when: (rows) => rows.length === 0, words: "None yet." });
+    await pressAfterFailure(entries);
+    act(() => entries.run(1).land([]));
+
+    expect(await screen.findByTestId("card-empty")).toBeInTheDocument();
+    expect(screen.getByText("Loaded.")).toHaveFocus();
+  });
+
+  it("never pulls the focus back from where the person moved it while the read ran", async () => {
+    const entries = failingCard();
+    await pressAfterFailure(entries);
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    act(() => elsewhere.focus());
+    act(() => entries.run(1).land(["Sharks 1"]));
+
+    expect(await screen.findByRole("link", { name: "Sharks 1" })).toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it("leaves the focus alone, with nothing extra read out, when the read lands the first time", async () => {
+    const entries = failingCard();
+    act(() => entries.run(0).land(["Sharks 1"]));
+
+    expect(await screen.findByRole("link", { name: "Sharks 1" })).toBeInTheDocument();
+    expect(screen.queryByText("Loaded.")).not.toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("shows the loading line, not the last failure, when the section moves to another read after failing twice", async () => {
+    const first = heldSend();
+    const second = heldSend();
+    const client = new QueryClient();
+    const card = (name: string, send: typeof first.send) => (
+      <QueryClientProvider client={client}>
+        <SectionCard reads={readOf(name, send)} testId="card" title="Season">{(rows) => <p>{rows.join()}</p>}</SectionCard>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(card("2025", first.send));
+    const button = await pressAfterFailure(first);
+    act(() => first.run(1).fail());
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
+
+    rerender(card("2026", second.send));
+
+    expect(await screen.findByTestId("card-loading")).toBeInTheDocument();
+    expect(screen.queryByTestId("card-error")).not.toBeInTheDocument();
+  });
+});
+
 describe("SectionCard's empty line", () => {
   it("takes the body's place when the data has no rows, and is asked only once there is data", async () => {
     const entries = heldSend();
@@ -180,6 +274,13 @@ describe("SectionCard's empty line", () => {
 });
 
 describe("SectionCard's title bar and footer around its reads", () => {
+  it("says why Edit is held after a failure: the failed line describes it", async () => {
+    inApp(<SectionCard edit={{ onClick: () => undefined }} reads={readOf("entries", standing("failed", []))} title="Your entries">{() => null}</SectionCard>);
+    await screen.findByRole("alert");
+
+    expect(screen.getByRole("button", { name: "Edit Your entries" })).toHaveAccessibleDescription("That did not load.");
+  });
+
   it.each<{ state: string; send: Stand; rows: string[]; isEditHeld: boolean }>([
     { state: "loading", send: "loading", rows: [], isEditHeld: true },
     { state: "error", send: "failed", rows: [], isEditHeld: true },

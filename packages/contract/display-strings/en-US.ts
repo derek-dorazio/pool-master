@@ -2810,6 +2810,7 @@ export const enUS = {
       dangerZoneHelp: 'Each of these asks you to confirm.',
       serverErrorTryAgain: 'Try again',
       serverErrorTitle: 'Something went wrong',
+      stateLoaded: 'Loaded.',
       stateLoading: 'Loading...',
       stateQueryError: 'That did not load.',
       timeZoneEastern: 'Eastern (New York)',

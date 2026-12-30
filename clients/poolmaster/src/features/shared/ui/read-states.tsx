@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { displayString } from "@poolmaster/contract/display-strings";
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { EmptyState, ErrorState, LoadingState, type StateSize } from "./state";
 import type { QueryLike, ReadsState } from "./use-reads";
 import { readsState } from "./use-reads";
@@ -12,6 +13,8 @@ type ReadStatesProps<TData> = {
   failed?: ReactNode;
   /** The loading line. */
   loading?: ReactNode;
+  /** An id for the loading or failed line's words, for a control they explain. */
+  lineId?: string;
   /** Placeholder rows under the loading line. */
   rows?: number;
   size: StateSize;
@@ -23,19 +26,83 @@ type ReadStatesProps<TData> = {
  * The one drawing of a waiting piece: failed, then loading, then empty, then the body. Every
  * shared piece that waits on reads draws through this, so the states look and read the same in a
  * section, a dialog, a page and a grid. Not exported to features: they use a piece built on it.
+ *
+ * Try again never loses the keyboard's place. The failed line stays, its button busy, until the
+ * read settles; after another failure the focus is still on the button, and when the data lands
+ * it moves to the start of what replaced the line. Focus the person has moved elsewhere stays there.
  */
-export function ReadStates<TData>({ children, empty, failed, loading, rows, size, state, testId }: ReadStatesProps<TData>) {
+export function ReadStates<TData>({ children, empty, failed, lineId, loading, rows, size, state, testId }: ReadStatesProps<TData>) {
+  const isRereading = state.status === "failed" && state.isRetrying;
+  const [seen, setSeen] = useState({ status: state.status, isRereading, isTryingAgain: false, hasLanded: false });
+  if (seen.status !== state.status || seen.isRereading !== isRereading) {
+    // A press lasts until its read settles: with the data (landed) or failed again.
+    const hasFailedAgain = state.status === "failed" && !isRereading;
+    setSeen({
+      status: state.status,
+      isRereading,
+      isTryingAgain: seen.isTryingAgain && state.status !== "ready" && !hasFailedAgain,
+      hasLanded: state.status === "ready" && seen.isTryingAgain,
+    });
+  }
+  const lineHeldFocus = useRef(false);
+  const noteFocus = useCallback((isHeld: boolean) => { lineHeldFocus.current = isHeld; }, []);
+  const takeFocus = useCallback(() => {
+    const isHeld = lineHeldFocus.current;
+    lineHeldFocus.current = false;
+    return isHeld;
+  }, []);
   const idOf = (part: string) => (testId ? `${testId}-${part}` : undefined);
-  if (state.status === "failed") {
-    return <ErrorState body={failed} isRetrying={state.isRetrying} onRetry={state.retry} size={size} testId={idOf("error")} />;
+
+  if (state.status === "failed" || (state.status === "loading" && seen.isTryingAgain)) {
+    return (
+      <FailedLine
+        body={failed}
+        isRetrying={isRereading || state.status === "loading"}
+        lineId={lineId}
+        onLeave={noteFocus}
+        // While the read runs the button is busy and ignores the press.
+        onRetry={() => {
+          if (state.status !== "failed") return;
+          setSeen((current) => ({ ...current, isTryingAgain: true }));
+          state.retry();
+        }}
+        size={size}
+        testId={idOf("error")}
+      />
+    );
   }
   if (state.status === "loading") {
-    return <LoadingState body={loading} rows={rows} size={size} testId={idOf("loading")} />;
+    return <LoadingState body={loading} lineId={lineId} rows={rows} size={size} testId={idOf("loading")} />;
   }
-  if (empty?.when(state.data)) {
-    return <EmptyState body={empty.words} size={size} testId={idOf("empty")} />;
-  }
-  return <>{children(state.data)}</>;
+  return (
+    <>
+      {seen.hasLanded ? <LandingSpot takeFocus={takeFocus} /> : null}
+      {empty?.when(state.data) ? <EmptyState body={empty.words} size={size} testId={idOf("empty")} /> : children(state.data)}
+    </>
+  );
+}
+
+/** The failed line, which says as it leaves the page whether the focus was on it. */
+function FailedLine({ onLeave, ...line }: ComponentProps<typeof ErrorState> & { onLeave: (isFocusHeld: boolean) => void }) {
+  const lineRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = lineRef.current;
+    return () => onLeave(element?.contains(document.activeElement) ?? false);
+  }, [onLeave]);
+  return <ErrorState {...line} ref={lineRef} />;
+}
+
+/**
+ * Where the focus goes when the failed line it was on gives way to the data: unseen, before the
+ * body, and read out as "Loaded." The body after it keeps the place of a first child, so a parent
+ * that spaces its children adds nothing.
+ */
+function LandingSpot({ takeFocus }: { takeFocus: () => boolean }) {
+  const spotRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (takeFocus()) spotRef.current?.focus({ preventScroll: true });
+  }, [takeFocus]);
+  return <span className="sr-only [&:first-child+*]:!mt-0" ref={spotRef} tabIndex={-1}>{displayString("page.shared.stateLoaded")}</span>;
 }
 
 /** An empty state needs both its words and its test; without them, data is never empty. */

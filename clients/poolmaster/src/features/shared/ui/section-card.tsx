@@ -194,6 +194,7 @@ function ReadingSectionCard<TReads extends Reads>({
   ...frame
 }: ReadingSectionCardProps<TReads>) {
   const state: ReadsState<ReadsData<TReads>> = useReads(reads);
+  const lineId = useId();
   const { bare = false, padded = false, testId } = frame;
   const picker = typeof trailing === "function" && state.status === "ready" ? trailing(state.data) : undefined;
   // A line with no box around it takes one of its own; one in a padded body adds no padding.
@@ -202,10 +203,10 @@ function ReadingSectionCard<TReads extends Reads>({
     <SectionCardFrame
       {...frame}
       footer={typeof footer === "function" ? (state.status === "ready" ? footer(state.data) : undefined) : footer}
-      isEditHeld={state.status !== "ready"}
+      editHeldBy={state.status === "ready" ? undefined : lineId}
       trailing={typeof trailing !== "function" ? trailing : picker ? <FilterPicker {...picker} /> : undefined}
     >
-      <ReadStates empty={empty} failed={failed} loading={loading} rows={rows} size={size} state={state} testId={testId}>
+      <ReadStates empty={empty} failed={failed} lineId={lineId} loading={loading} rows={rows} size={size} state={state} testId={testId}>
         {children}
       </ReadStates>
     </SectionCardFrame>
@@ -216,8 +217,8 @@ function SectionCardFrame(
   props: SectionCardFrameProps & {
     children: ReactNode;
     footer?: SectionFooter;
-    /** The values Edit would open on are not there yet. */
-    isEditHeld?: boolean;
+    /** The values Edit would open on are not there yet: the id of the line that says so. */
+    editHeldBy?: string;
     trailing?: ReactNode;
   },
 ) {
@@ -226,10 +227,10 @@ function SectionCardFrame(
     children,
     className,
     edit,
+    editHeldBy,
     footer,
     headingLevel = 2,
     helpLink,
-    isEditHeld = false,
     padded = false,
     testId,
     titleTestId,
@@ -240,7 +241,7 @@ function SectionCardFrame(
   const help = props.help ?? (tone === "danger" ? displayString('page.shared.dangerZoneHelp') : undefined);
   const titleId = useId();
   const editButton = edit ? (
-    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title: typeof title === "string" ? title : displayString('page.shared.sectionCardSection') })} aria-disabled={isEditHeld || undefined} data-testid={edit.testId} onClick={isEditHeld ? undefined : edit.onClick} size="sm" variant="secondary">
+    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title: typeof title === "string" ? title : displayString('page.shared.sectionCardSection') })} aria-describedby={editHeldBy} aria-disabled={editHeldBy ? true : undefined} data-testid={edit.testId} onClick={editHeldBy ? undefined : edit.onClick} size="sm" variant="secondary">
       {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
