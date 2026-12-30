@@ -32,6 +32,7 @@ import type { RegisteredUserContext } from './builders';
 import {
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
+  getFunctionalPrisma,
   expectFunctionalError,
 } from './setup';
 
@@ -159,8 +160,8 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
   });
 
   it('still serves those reads to a league member', async () => {
-    const { commissioner, member, league, contestId } = await buildContestWithMemberAndOutsider();
-    const entered = await enterContest({ client: commissioner.client, path: { contestId } });
+    const { member, league, contestId } = await buildContestWithMemberAndOutsider();
+    const entered = await enterContest({ client: member.client, path: { contestId } });
     const entryId = entered.data.entry.id;
 
     expect((await listContestEntries({ throwOnError: false, client: member.client, path: { contestId } })).response?.status).toBe(200);
@@ -175,11 +176,13 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
   });
 
   it('refuses a member removed from the league a PATCH and a DELETE of their former entry, and the entry is unchanged', async () => {
-    const { commissioner, member, league, contestId } = await buildContestWithMemberAndOutsider();
+    const { member, league, contestId } = await buildContestWithMemberAndOutsider();
     const entered = await enterContest({ throwOnError: false, client: member.client, path: { contestId } });
     expect(entered.response?.status).toBe(201);
     const entryId = entered.data?.entry.id as string;
-    const originalName = entered.data?.entry.name;
+    // Read from the database: a draft's own page answers its own team alone (#4263), which leaves.
+    const storedEntry = () => getFunctionalPrisma().contestEntry.findUniqueOrThrow({ where: { id: entryId }, include: { slots: true } });
+    const before = await storedEntry();
 
     const left = await leaveLeague({ throwOnError: false, client: member.client, path: { id: league.id } });
     expect(left.response?.status).toBe(200);
@@ -195,12 +198,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     const deleteResponse = await withdrawContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId } });
     expectFunctionalError(deleteResponse, { status: 403, code: 'LEAGUE_MEMBERSHIP_INACTIVE' });
 
-    const reread = await getContestEntry({ throwOnError: false, client: commissioner.client, path: { contestId, entryId } });
-    expect(reread.response?.status).toBe(200);
-    expect(reread.data?.entry.id).toBe(entryId);
-    expect(reread.data?.entry.name).toBe(originalName);
-    expect(reread.data?.entry.slots.every((slot) => slot.status === 'DRAFT')).toBe(true);
-    expect(reread.data?.entry.tiebreakerValue ?? null).toBeNull();
+    expect(await storedEntry()).toEqual(before);
   });
 
   it('refuses an outsider entry into the contest with 403', async () => {

@@ -21,6 +21,7 @@ import {
 import { ContestEntryDeletionResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import {
+  ContestEntryStatus,
   ContestStatus,
   ContestType,
   Sport,
@@ -1087,9 +1088,12 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    // 1) Commissioner viewing the member's entry while contest is OPEN
-    //    must NOT receive participant picks. Defect this test catches:
+    // 1) Commissioner viewing the member's entry while contest is OPEN gets a 404 while it is a
+    //    draft (#4263), and once it is submitted must NOT receive participant picks. Defect this test catches:
     //    pre-event-start picks were visible to anyone in the league.
+    const draftResponse = await getContestEntry({ throwOnError: false, client: commissioner.client, path: { contestId, entryId: memberEntryId } });
+    expect(draftResponse.response?.status).toBe(404);
+    await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: memberEntryId }, data: { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() } });
     const preEventNonOwnerResponse = await getContestEntry({
       client: commissioner.client,
       path: {

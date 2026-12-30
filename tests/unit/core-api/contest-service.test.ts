@@ -3116,7 +3116,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })),
       }),
       squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue({ ...ACTIVE_SQUAD_MEMBERSHIP, squadId: 'squad-2' }) }),
-      entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue({ ...DEFAULT_ENTRY_WITH_SQUAD, contestId: contest.id }) }),
+      entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue({ ...DEFAULT_ENTRY_WITH_SQUAD, contestId: contest.id }), holdsABox: jest.fn().mockResolvedValue(true) }),
       picks: fakeRosterPicks({ findByEntriesWithParticipant }),
       now: () => KICKOFF,
     }).getEntryDetail(contest.id, 'entry-1', 'user-1');

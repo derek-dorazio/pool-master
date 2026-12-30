@@ -182,6 +182,12 @@ async function submitFullWeek(context: ReturnType<typeof setup>) {
   return service.submitGamePicks(input);
 }
 
+/** Submits another week of the entry, so other teams may open it while this week is a draft (#4263). */
+function enterByAnotherWeek({ world, input }: ReturnType<typeof setup>) {
+  const entry = expectDefined(world.entries.get(input.entryId));
+  world.entries.set(entry.id, { ...entry, slots: [...entry.slots, { contestSeasonSlotId: 'another-week', status: ContestEntryStatus.SUBMITTED }] });
+}
+
 describe('PredictionService.saveGamePicks — what a save is refused for', () => {
   it('saves picks on the week\'s games and reports how many of its games are picked', async () => {
     const context = setup();
@@ -744,6 +750,7 @@ describe('PredictionService — what follows a week that moves status, from the 
 describe('PredictionService — whether the week can still change (#2633)', () => {
   it('lets the own entry change a draft week before its first kickoff and never another team, and locks a draft week once its first game kicks off', async () => {
     const context = setup();
+    enterByAnotherWeek(context);
     expect((await context.service.getGamePicks(context.input)).canEdit).toBe(true);
     expect((await context.service.getGamePicks({ ...context.input, actorUserId: context.bob.id })).canEdit).toBe(false);
 
@@ -764,6 +771,7 @@ describe('PredictionService — whether the week can still change (#2633)', () =
 
   it('calls the own draft week missed once its first game kicks off, and never a submitted week or another team\'s', async () => {
     const draft = setup();
+    enterByAnotherWeek(draft);
     expect((await draft.service.getGamePicks(draft.input)).missedWeek).toBe(false);
     draft.setNow(at(2));
     draft.setContestStatus(ContestStatus.ACTIVE);
@@ -786,7 +794,7 @@ describe('PredictionService — whether the week can still change (#2633)', () =
     const kickOff = (context: Context) => { context.setNow(at(2)); context.setContestStatus(ContestStatus.ACTIVE); };
     const states: [string, (context: Context) => Promise<unknown>, boolean, boolean][] = [
       ['a draft week before its first kickoff', saveWeek, false, true],
-      ['another team\'s entry', saveWeek, true, false],
+      ['another team\'s entry', submitFullWeek, true, false],
       ['a draft week after its first kickoff', async (context) => { await saveWeek(context); kickOff(context); }, false, false],
       ['a submitted week after its first kickoff', async (context) => { await submitFullWeek(context); kickOff(context); }, false, true],
       ['a final contest', async (context) => { await saveWeek(context); context.setContestStatus(ContestStatus.COMPLETED); }, false, false],

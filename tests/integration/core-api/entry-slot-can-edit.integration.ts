@@ -229,7 +229,7 @@ describe('an entry\'s slot says its picks can change exactly when the game pick 
     ['a submitted week whose every game has locked', { contestType: PICK_EM, weeks: [{ startsIn: ALL_PLAYED }], submitted: { side: HOME_SIDE } }, 0, refused('PREDICTION_GAME_STARTED'), true],
     ['a later week while an earlier one is played', { contestType: PICK_EM, weeks: [{ startsIn: ALL_PLAYED }, { startsIn: AHEAD }] }, 1, CAN_EDIT, false],
     ['a final contest', { contestType: PICK_EM, status: ContestStatus.COMPLETED, weeks: [{ startsIn: AHEAD }] }, 0, refused('CONTEST_ENTRY_LOCKED'), true],
-    ['another team\'s entry', { contestType: PICK_EM, weeks: [{ startsIn: AHEAD }], asOther: true }, 0, refused('ENTRY_ACCESS_DENIED'), false],
+    ['another team\'s submitted entry', { contestType: PICK_EM, weeks: [{ startsIn: AHEAD }], submitted: { side: HOME_SIDE }, asOther: true }, 0, refused('ENTRY_ACCESS_DENIED'), false],
     ['a week whose games have no lock yet', { contestType: PICK_EM, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }], noLockYet: true }, 0, refused('PREDICTION_GAME_STARTED'), false],
     ['a contest of an inactive league', { contestType: PICK_EM, status: ContestStatus.OPEN, weeks: [{ startsIn: AHEAD }], leagueStatus: LeagueStatus.INACTIVE }, 0, refused('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE'), false],
     ['a ranked week whose slate has all locked, a game off the slate still to come', { contestType: PICK_EM, weeks: [{ startsIn: BETWEEN_GAMES }], submitted: { side: HOME_SIDE }, ranked: [0] }, 0, refused('PREDICTION_GAME_NOT_IN_SLATE'), true],
@@ -281,7 +281,7 @@ describe('an entry\'s slot says its picks can change exactly when the roster pic
     ['a contest of an inactive league', { startsInDays: 30, status: ContestStatus.OPEN, leagueStatus: LeagueStatus.INACTIVE }, refused('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE')],
     ['a final contest', { startsInDays: 30, status: ContestStatus.COMPLETED }, refused('CONTEST_ENTRY_LOCKED')],
     // The room answers for its contest, whoever asks: the slot row and the save answer for the entry.
-    ['another team\'s lineup', { startsInDays: 30, status: ContestStatus.OPEN, asOther: true }, { slot: false, pickScreen: true, save: 'ENTRY_ACCESS_DENIED' }],
+    ['another team\'s submitted lineup', { startsInDays: 30, status: ContestStatus.OPEN, asOther: true }, { slot: false, pickScreen: true, save: 'ENTRY_ACCESS_DENIED' }],
   ])('for %s', async (_state, { startsInDays, status, drawn, noLockYet, leagueStatus, asOther }, expected) => {
     const prisma = getPrisma();
     const seeded = await seedLeagueWithTeams(2);
@@ -301,6 +301,7 @@ describe('an entry\'s slot says its picks can change exactly when the roster pic
     const entry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: expectDefined(squad).id, entryNumber: 1, name: 'Mine', slots: await entrySlotsCreate(prisma, contest.id) },
     });
+    if (asOther === true) await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: entry.id }, data: { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() } });
     const viewer = await viewerOn(expectDefined(asOther === true ? otherSquad : squad), contest.status);
     if (noLockYet === true) await clearLocks([event.id]);
     if (leagueStatus !== undefined) await prisma.league.update({ where: { id: seeded.league.id }, data: { status: leagueStatus } });
