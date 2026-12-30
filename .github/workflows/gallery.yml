@@ -44,7 +44,6 @@ jobs:
         run: npm run api:refresh
       - name: poolmaster - build component gallery
         run: npm run gallery:build --workspace @poolmaster/poolmaster
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: clients/poolmaster/storybook-static
