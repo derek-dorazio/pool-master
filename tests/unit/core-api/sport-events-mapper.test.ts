@@ -29,6 +29,7 @@ function event(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
     sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026,
     sportLeagueId: '33333333-3333-4333-8333-333333333333',
+    sportLeagueName: 'PGA Tour',
     autoLifecycleEnabled: true,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-02T00:00:00.000Z'),

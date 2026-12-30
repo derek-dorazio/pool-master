@@ -127,6 +127,7 @@ describe('EntryReceipts', () => {
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
+    world.sportLeagueNames.set('pga-tour', 'NFL');
     outbox = inMemoryEmailMessages();
     slotNames = [];
     logger = fakeLogger();
@@ -151,7 +152,6 @@ describe('EntryReceipts', () => {
     return new EntryReceipts({
       leagues: world.leagueRepo(),
       ...reads,
-      sportLeagues: { findNames: async (ids) => new Map(ids.map((id) => [id, 'NFL'])) },
       sportEvents: world.sportEventRepo(),
       email,
       appBaseUrl: 'https://app.example.test/',

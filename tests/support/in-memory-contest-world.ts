@@ -391,6 +391,7 @@ export class InMemoryContestWorld {
     const event = {
       id: this.nextId('event'),
       sportLeagueId: 'pga-tour',
+      sportLeagueName: this.sportLeagueNameOf(overrides.sportLeagueId ?? 'pga-tour'),
       name: 'The Masters',
       sport: Sport.GOLF,
       sportUrlSegment: sportRowKeys(overrides.sport ?? Sport.GOLF).urlSegment,

@@ -18,7 +18,6 @@ import type {
   EntryNameWithSquad,
   LeagueRepository,
   SportEventRepository,
-  SportLeagueRepository,
   SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
@@ -74,8 +73,6 @@ export interface EntryReceiptDeps {
   users: Pick<UserRepository, 'findByIds'>;
   /** The event a squares receipt is headed with. */
   sportEvents: Pick<SportEventRepository, 'findNoticeEvents'>;
-  /** A submitted week's sport league, named on its receipt. */
-  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -137,10 +134,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   }
 
   private async sendGamePicksReceipt(view: GamePicksView, { contest, entry, sportEvent, squadMemberships }: SubmittedWeek): Promise<void> {
-    const [setting, sportLeagueNames] = await Promise.all([
-      this.loadSetting(contest, squadMemberships),
-      this.deps.sportLeagues.findNames([sportEvent.sportLeagueId]),
-    ]);
+    const setting = await this.loadSetting(contest, squadMemberships);
     if (!setting || view.submittedAt === null) {
       this.deps.logger?.warn({
         action: 'email.entryReceipt.skipped',
@@ -154,7 +148,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
     await this.deps.email.sendMany(TEMPLATE_KEY, this.ownerEmails(setting, {
       contest,
       entry,
-      event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeagueNames.get(sportEvent.sportLeagueId) ?? ''),
+      event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName),
       about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: entry.id, sportEventId: sportEvent.id, submittedAt },
       data: { submittedAt, ...(tiebreaker !== null && { tiebreaker }), receipt },
     }));

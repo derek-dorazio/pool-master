@@ -46,7 +46,6 @@ import {
   type ContestSquaresRepository,
   type LeagueRepository,
   type SportEventRepository,
-  type SportLeagueRepository,
   type SquadMembershipRepository,
   type UserRepository,
 } from '@poolmaster/shared/db';
@@ -104,7 +103,7 @@ import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { readCutoffLocks } from '../contests/cutoff-locks';
-import { readEventsOnce, readOncePerKey, readSportLeagueNamesOnce, readTiersOnce } from '../events/event-reads';
+import { readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import { summarizeContest, type ContestSummaryDeps } from './contest-summary';
 import { activeLeagueMembers } from './league-members';
 import { errorMessage } from '../../core/error-message';
@@ -162,8 +161,6 @@ export interface EntryReminderDeps {
   gamePicks: SurvivorRecordsReadDeps['gamePicks'];
   /** A tiered draft's roster size, and the tier count in the contest's rules. */
   tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
-  /** The event's sport league, named on the email. */
-  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   /** Who holds a box on a squares grid. */
   squares: Pick<ContestSquaresRepository, 'findSquares'>;
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -356,7 +353,6 @@ export class EntryReminders {
         findSummarySettingsByContest: readOncePerKey((contestId) => this.deps.configurations.findSummarySettingsByContest(contestId)),
       },
       sportEvents: readEventsOnce(this.deps.sportEvents, sportEvents),
-      sportLeagues: readSportLeagueNamesOnce(this.deps.sportLeagues),
       tiers: readTiersOnce(this.deps.tiers),
     };
   }
@@ -439,7 +435,7 @@ export class EntryReminders {
     }
     const recipients = await this.recipients(deps, due, league, entries);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, summary.sportLeagueName);
+    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType);
     const entryCount = entries.filter((entry) => contestEntrySlotStatus(entry, due.entrySlotId) === ContestEntryStatus.SUBMITTED).length;
     for (const { user, standing } of recipients) {

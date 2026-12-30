@@ -89,6 +89,8 @@ export interface SportEvent extends DomainEntity {
   championshipYear: number;
   /** The event's sport league (#2010): stored, and its Season is the same league's (a composite key). */
   sportLeagueId: string;
+  /** That sport league's name, read through the Season with the event, so nothing about an event reads the league again for it (#4198). */
+  sportLeagueName: string;
   /**
    * Its sport league's participant type and scoring family (#2001), read through the
    * league. Read through `eventSportDefinition`.

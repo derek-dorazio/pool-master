@@ -19,8 +19,10 @@ import { createEventGamesReader, createGameResultsReader } from '../../../packag
 import type { GamePicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, authHeaders, cleanupTestData, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
+import { sendWithUncachedMembership } from '../request-usage';
+import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { testDomainEvents } from '../../support/domain-events';
 import { HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
@@ -159,6 +161,23 @@ describe('a week of game picks judged under the entry\'s lock (#1268)', () => {
     expect(save.status).toBe('fulfilled');
     expect(submit).toMatchObject({ status: 'rejected', reason: { code: 'PREDICTION_TIEBREAKER_MISSING' } });
     await expect(stored()).resolves.toEqual({ status: ContestEntryStatus.DRAFT, pickedCount: 3 });
+  });
+
+  it('submits over HTTP within the request query budget, reading the sports league only with its event, when the caller\'s membership is not cached (#4198)', async () => {
+    const { week } = await seedPickedWeek();
+    const owner = await getPrisma().user.findUniqueOrThrow({ where: { id: week.actorUserId } });
+    const { leagueId } = await getPrisma().contest.findUniqueOrThrow({ where: { id: week.contestId } });
+
+    const { result: { answer: response, usage }, statements } = await recordStatements(() => sendWithUncachedMembership(leagueId, owner.id, () => getApp().inject({
+      method: 'POST',
+      url: `/api/v1/selections/${week.contestId}/entries/${week.entryId}/slots/${week.contestSeasonSlotId}/game-picks/submit`,
+      headers: withoutJsonBodyHeaders(authHeaders(owner.id, owner.email)),
+    })));
+
+    expect(response.statusCode).toBe(200);
+    expect(usage.queryCount).toBeLessThanOrEqual(usage.limit);
+    // The receipt is headed by the league name the event was read with: no read of the name by itself.
+    expect(statementsOn(statements, StatementVerb.SELECT, 'sport_leagues')).toEqual([]);
   });
 
   it('submits a complete week, and a second submit of it changes nothing', async () => {
