@@ -615,10 +615,11 @@ Things one under another with an even gap.
 
 ### `Row`
 Things side by side that wrap when they run out of room.
-- **Use when:** a line of chips, a card's actions, or a field beside its button outside a form.
+- **Use when:** a line of chips, or a card's actions.
 - **Don't use when:** it is a dialog's or form's Save and Cancel (the frame places them), a field
-  and its button inside a form (the form lays them out), or a label beside its value (`FactList`,
-  `SectionRow`).
+  beside its button (a field is full width, so the button drops under it: inside a form the form
+  lays them out, and anywhere else raise it as a piece of its own), or a label beside its value
+  (`FactList`, `SectionRow`).
 - **Props that matter:** `gap` (`tight` 8px and the default, `normal` 12px); `align`; `justify`
   (`between` pushes the two ends apart); `onPhone="stack"` puts each child on its own full-width
   line on a phone.
