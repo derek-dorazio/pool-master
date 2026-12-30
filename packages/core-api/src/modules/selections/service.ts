@@ -37,6 +37,7 @@ import {
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
   enteredBy,
+  hasSubmittedSlot,
   EnteredBy,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
@@ -998,7 +999,7 @@ function listedEntriesOf(
   actorEntryIds: ReadonlySet<string>,
 ): ContestEntry[] {
   if (picksRevealed || enteredBy(contestType) === EnteredBy.JOINING) return entries;
-  return entries.filter((entry) => actorEntryIds.has(entry.id) || entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED));
+  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasSubmittedSlot(entry));
 }
 
 /** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */

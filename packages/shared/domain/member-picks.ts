@@ -1,4 +1,4 @@
-import { ContestType } from '@poolmaster/contract';
+import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 
 /**
  * Whether a contest of each contest type has its members choose their own picks (#2698): a random
@@ -45,6 +45,14 @@ const ENTERED_BY_CONTEST_TYPE = {
  */
 export function enteredBy(contestType: ContestType): EnteredBy {
   return ENTERED_BY_CONTEST_TYPE[contestType];
+}
+
+/**
+ * Whether an entry was submitted for at least one of its slots: what enters it where submitting
+ * does (`enteredBy`), and what gives it a row on a completed contest's leaderboard.
+ */
+export function hasSubmittedSlot(entry: { readonly slots: readonly { readonly status: ContestEntryStatus }[] }): boolean {
+  return entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED);
 }
 
 /** Whether a contest of this type has its members choose their own picks, from `MEMBERS_PICK_BY_CONTEST_TYPE`. */

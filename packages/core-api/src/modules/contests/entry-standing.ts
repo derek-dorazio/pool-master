@@ -18,6 +18,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import {
   ContestEntryStatus,
+  hasSubmittedSlot,
   ContestStatus,
   LeaderboardKind,
   LineupValue,
@@ -501,7 +502,7 @@ export class ContestEntryStandingService {
       return { position, displayPosition, tied: position !== null && displayPosition !== scoreRankOf(position, false).displayPosition, ...ofStanding(standing) };
     }
     if (slotStanding !== null) throw new Error(`Completed contest ${contest.id} saved no standing for entry ${entry.id}.`);
-    if (!entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)) throw new ContestEntryNotFoundError(contest.id, entry.id);
+    if (!hasSubmittedSlot(entry)) throw new ContestEntryNotFoundError(contest.id, entry.id);
     return { position: null, displayPosition: null, tied: false, totalText: null, standing: unranked };
   }
 
