@@ -1,13 +1,13 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import {
-  confirmLeagueSetupSettings,
-  dismissLeagueSetupGuide,
+  confirmLeagueSetupSettingsMutation,
+  dismissLeagueSetupGuideMutation,
   getLeagueSetupGuideOptions,
   getLeagueSetupGuideQueryKey,
-  type LeagueSetupGuideDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { apiWrite } from '@/lib/api-writes';
 
 /** A league's setup guide read: what a write that completes one of its steps makes stale. */
 export function setupGuideReads(leagueId: string) {
@@ -28,23 +28,15 @@ export function useLeagueSetupGuideQuery(leagueId: string, { enabled }: { enable
 }
 
 /** A commissioner confirms the league's settings (the guide's REVIEW_SETTINGS step). */
-export function useConfirmLeagueSetupSettings(leagueId: string) {
-  return useInvalidatingMutation({
-    mutationFn: async (): Promise<LeagueSetupGuideDto> => {
-      const response = await confirmLeagueSetupSettings({ path: { id: leagueId } });
-      return response.data.guide;
-    },
-    invalidates: setupGuideReads(leagueId),
-  });
-}
+export const confirmSetupSettingsWrite = apiWrite(confirmLeagueSetupSettingsMutation, {
+  invalidates: (_answer, request) => setupGuideReads(request.path.id),
+  saved: () => ({ title: displayString('page.setupGuide.settingsReviewed'), tone: 'success' }),
+  log: { feature: 'league-setup-guide', action: 'league.setupGuide.confirmSettings' },
+});
 
 /** A commissioner dismisses the guide for the whole league; nothing reopens it. */
-export function useDismissLeagueSetupGuide(leagueId: string) {
-  return useInvalidatingMutation({
-    mutationFn: async (): Promise<LeagueSetupGuideDto> => {
-      const response = await dismissLeagueSetupGuide({ path: { id: leagueId } });
-      return response.data.guide;
-    },
-    invalidates: setupGuideReads(leagueId),
-  });
-}
+export const dismissSetupGuideWrite = apiWrite(dismissLeagueSetupGuideMutation, {
+  invalidates: (_answer, request) => setupGuideReads(request.path.id),
+  saved: () => ({ title: displayString('page.setupGuide.hidden'), tone: 'success' }),
+  log: { feature: 'league-setup-guide', action: 'league.setupGuide.dismiss' },
+});

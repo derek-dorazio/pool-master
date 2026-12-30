@@ -41,6 +41,7 @@ import {
 
 const activateLeagueMock = vi.fn();
 const deleteLeagueMock = vi.fn();
+const listLeaguesMock = vi.fn();
 const extendLeaguePlanRenewalMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
@@ -75,6 +76,7 @@ bindApiMocks({
   listLeaguePayments: listLeaguePaymentsMock,
   listLeaguePlans: listLeaguePlansMock,
   listLeagueSquads: listLeagueSquadsMock,
+  listLeagues: listLeaguesMock,
   listSportLeagues: listSportLeaguesMock,
   refreshToken: refreshTokenMock,
   updateLeagueChampionshipSettings: updateLeagueChampionshipSettingsMock,
@@ -166,6 +168,7 @@ function primeMocks({
     buildLeague({ status: isActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, ...league }),
     { membership: buildLeagueMembership({ role: leagueRole }), managesLeague: isRootAdmin || leagueRole === 'COMMISSIONER' },
   )));
+  listLeaguesMock.mockResolvedValue(apiSuccess(listLeaguesData([])));
   listSportLeaguesMock.mockResolvedValue(apiSuccess({ sportLeagues: SPORT_LEAGUES }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { isShown: false, steps: [] } }));
   listLeaguePaymentsMock.mockResolvedValue(apiSuccess({ payments: [] }));
@@ -199,7 +202,7 @@ afterEach(() => {
   for (const mock of [
     activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
-    listLeagueSquadsMock, listSportLeaguesMock,
+    listLeagueSquadsMock, listLeaguesMock, listSportLeaguesMock,
     refreshTokenMock, updateLeagueChampionshipSettingsMock, getCurrentChampionshipYearMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
     updateLeaguePlanMock, getLeagueSetupGuideMock, confirmLeagueSetupSettingsMock,
   ]) {
@@ -325,6 +328,7 @@ describe('League settings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Inactivate league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Inactivate league' }));
     expect(inactivateLeagueMock).not.toHaveBeenCalled();
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ status: LeagueStatus.INACTIVE }))));
     fireEvent.click(dialog.getByRole('button', { name: 'Inactivate' }));
 
     expect(await screen.findByRole('button', { name: 'Activate league' })).toBeInTheDocument();
@@ -374,7 +378,9 @@ describe('League settings', () => {
 
     renderCommissionerTools();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Activate league' }));
+    await screen.findByRole('button', { name: 'Activate league' });
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ status: LeagueStatus.ACTIVE }))));
+    fireEvent.click(screen.getByRole('button', { name: 'Activate league' }));
 
     expect(await screen.findByRole('button', { name: 'Inactivate league' })).toBeInTheDocument();
     expect(screen.queryByTestId('league-inactive-banner')).not.toBeInTheDocument();
@@ -475,6 +481,7 @@ describe('League settings in the setup guide (issue 2705)', () => {
     fireEvent.click(screen.getByTestId('league-settings-looks-good'));
 
     await waitFor(() => expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument());
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Settings step marked done');
     expect(confirmLeagueSetupSettingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
   });
 
@@ -1170,12 +1177,13 @@ describe('League plan', () => {
 
     expect(await screen.findByText('Extend the Pro preview period to')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('league-settings-plan-extend-months'), { target: { value: '12' } });
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(extended)));
     fireEvent.click(screen.getByTestId('league-settings-plan-extend-submit'));
 
-    expect(await screen.findByTestId('league-settings-plan-extend-result'))
-      .toHaveTextContent(`The Pro preview period now ends on ${new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()}.`);
+    expect(await screen.findByTestId('app-toast'))
+      .toHaveTextContent(`The Pro preview period now ends on ${new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()}`);
     expect(extendLeaguePlanRenewalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { months: 12 } }));
-    expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-10-24T12:00:00.000Z').toLocaleDateString());
+    await waitFor(() => expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()));
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: listCustomerLeaguesQueryKey() }));
   });
 
@@ -1380,8 +1388,26 @@ describe('League plan', () => {
     expect(screen.queryByTestId('league-plan-confirm')).not.toBeInTheDocument();
     expect(updateLeaguePlanMock).toHaveBeenCalledTimes(1);
     expect(updateLeaguePlanMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { plan: 'FREE' } }));
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Big Dawgs is now on Free');
     // The root admin's league list shows each league's plan.
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: listCustomerLeaguesQueryKey() }));
+  });
+
+  it('offers a move back to the plan just left, since the usage read is asked again after a move', async () => {
+    primeMocks();
+    primePlanList();
+    primeUsage();
+    updateLeaguePlanMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ planEntitlements: FREE_PLAN }))));
+    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+
+    fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ planEntitlements: FREE_PLAN }))));
+    // From Free the API offers no move to Free, and states what each of the others would do.
+    primeUsage({ planChanges: [planChange('PRO', { isUpgrade: true }), planChange('PREMIUM', { isUpgrade: true }), planChange('PLATINUM', { isUpgrade: true })] });
+    fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
+
+    expect(await screen.findByTestId('league-plan-card-PLATINUM-move')).toHaveTextContent('Move up to Platinum');
+    expect(screen.getByTestId('league-plan-card-FREE-current')).toBeInTheDocument();
   });
 
   it('closes the confirm on Keep, changing nothing', async () => {
@@ -1523,7 +1549,7 @@ describe('League payments', () => {
 });
 
 describe('League settings delete and the leagues list', () => {
-  it('removes a deleted league from the cached leagues list', async () => {
+  it('reads the leagues list again before leaving a deleted league, so nothing offers it', async () => {
     primeMocks({ isActive: false });
     deleteLeagueMock.mockResolvedValue(apiSuccess(deleteLeagueData()));
     const { queryClient } = renderCommissionerTools();
@@ -1594,6 +1620,7 @@ describe('Favorite sports and event emails', () => {
 
     expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
     expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Favorite sports saved');
     const { body } = z.object({ body: z.object({ favoriteSportLeagueIds: z.array(z.string()) }) }).parse(updateLeagueEventEmailSettingsMock.mock.calls[0]?.[0]);
     expect([...body.favoriteSportLeagueIds].sort()).toEqual([CHAMPIONS.id, PGA.id, WNBA.id].sort());
     expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
