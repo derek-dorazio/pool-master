@@ -1,13 +1,13 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router';
 import { ContestEntryStatus, PickEmMode, type PredictionVoidReason, SlotKind, formatPickEmRulesName, formatContestTypeName } from '@poolmaster/contract';
-import type { ContestDetailDto, ContestEntryDetailDto, SaveGamePicksRequest } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import {
   Notice,
   ErrorState,
   formatDateTimeDisplay,
   LoadingState,
+  SavedLine,
   SectionCard,
   StatStrip,
   useDisplayPreferences,
@@ -19,7 +19,6 @@ import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
@@ -35,10 +34,8 @@ import {
   type PickEmTeam,
 } from './pick-em-week';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
-import { useEntryName } from './use-entry-name';
 import { useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
-import { leaderboardReads } from './use-contest-leaderboard';
 
 /** Why a voided pick no longer counts: the API's reason, or the slot its game moved to. */
 function voidedPickText(
@@ -74,22 +71,12 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   switcher: ReactNode;
 }) {
   const displayPreferences = useDisplayPreferences();
-  const contestId = contest.id;
   const entryId = entry.id;
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
 
-  const { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft } = useGamePicks({
-    action: 'pickEm',
-    contest,
-    entryId,
-    feature: 'pick-em-entry-page',
-    contestSeasonSlotId: slot.entrySlotId,
-    submitInvalidates: leaderboardReads(contestId),
-  });
+  const { finishSteps, gamePicksQuery, name, picks, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId: slot.entrySlotId });
   const leagueCode = useContestLeagueCode();
-  const navigate = useNavigate();
-  const name = useEntryName({ contest, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
 
   if (gamePicksQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.pickEmLoading')} />;
@@ -115,23 +102,18 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const isSurvivor = isSurvivorWeek(gamePicks);
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
-  const save = (body: SaveGamePicksRequest) => {
-    saveMutation.reset();
-    saveMutation.mutate(body);
-  };
-  const pick = (game: PickEmGame, team: PickEmTeam) => save({ picks: [teamPick(game, team, gamePicks.mode)] });
+  const pick = (game: PickEmGame, team: PickEmTeam) => picks.save({ picks: [teamPick(game, team, gamePicks.mode)] });
   const pickInstruction = displayString('page.contests.pickEmTapEachGame');
   const rank = (game: PickEmGame, value: number | null) => {
-    const picks = confidencePicks(gamePicks.games, game, value);
-    if (picks.length) {
-      save({ picks });
+    const ranked = confidencePicks(gamePicks.games, game, value);
+    if (ranked.length) {
+      picks.save({ picks: ranked });
     }
   };
   const errorMessage = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
     : null);
-  // A save with no picks is the tiebreaker's, from the Name and submit card.
-  const pickError = saveMutation.variables?.picks.length === 0 ? null : errorMessage(saveMutation.error, displayString('page.contests.entrySaveFailed'));
+  const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
 
   // Each pick locks at its own game's lock, so a submitted week says that rather than one time.
   const locks = isSurvivor ? displayString('page.contests.pickEmYourPickLocks') : displayString('page.contests.pickEmEachPickLocks');
@@ -146,16 +128,11 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const {
     canSubmit, finish, finishError, isChanged, isFinishing, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
   } = gameEntryFinish({
-    canSubmit: gamePicks.canSubmit,
     errorMessage,
-    name,
-    // A submitted week returns to the contest's page (#1739).
-    onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contestId)),
-    savedTiebreaker: gamePicks.tiebreakerValue,
+    gamePicks,
+    steps: finishSteps,
     submitFallback: displayString('page.contests.pickEmSubmitFailed'),
     submits,
-    tiebreaker: gamePicks.tiebreaker,
-    writes: { saveMutation, submitMutation, tiebreakerDraft },
   });
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
   const hint = weekSubmitHint(
@@ -218,11 +195,12 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
         testId="pick-em-picks"
         title={canChange ? (isSurvivor ? displayString('page.contests.pickEmPickAWinner') : displayString('page.contests.pickEmPickEachGame')) : displayString('page.contests.pickEmPicks')}
         titleTestId="contest-entry-builder-heading"
+        trailing={canChange ? <SavedLine savedInPlace={picks.savedInPlace} testId="pick-em-picks-saved" /> : undefined}
       >
         <PickEmGames
           canChange={canChange}
           gamePicks={gamePicks}
-          isBusy={saveMutation.isPending}
+          isBusy={picks.isBusy}
           onConfidence={rank}
           onPick={pick}
         />
@@ -255,7 +233,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
               disabled={isFinishing}
               label={tiebreakerFieldLabel}
               range={gamePicks.tiebreaker}
-              onChange={setTiebreakerDraft}
+              onChange={tiebreaker.setDraft}
               testId="pick-em-tiebreaker-input"
               text={tiebreakerText}
             />

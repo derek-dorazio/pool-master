@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getShownToasts } from '@/lib/toast-store';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { pickEmBoardGames } from './pick-em-board';
@@ -230,6 +231,93 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.getByTestId('pick-em-picked-count')).toHaveTextContent('1 of 3');
   });
 
+  it('says Saved beside the games after a pick is saved, with no toast', async () => {
+    primeMocks();
+    saveGamePicksMock.mockResolvedValue({
+      data: { ...pickEmWeekFixture({ games: week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs) } }) }), returnedToDraft: false },
+    });
+    renderPickEmEntry();
+
+    fireEvent.click(await screen.findByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.chiefs.sportEventParticipantId}`));
+
+    await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
+  it('shows a toast that the entry is a draft again when the API says a change sent the submitted week back to draft', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
+    saveGamePicksMock.mockResolvedValue({ data: { ...pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'DRAFT' }), returnedToDraft: true } });
+    renderPickEmEntry();
+
+    fireEvent.click(await screen.findByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.bills.sportEventParticipantId}`));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
+  });
+
+  it('keeps Submit week off while a pick is still being saved, so the submit cannot pass the save on its way', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    const complete = pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true });
+    primeMocks({ week: complete });
+    let answerTheSave: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSave = () => resolve({ data: { ...complete, returnedToDraft: false } });
+    }));
+    renderPickEmEntry();
+
+    await waitFor(() => expect(screen.getByTestId('pick-em-submit')).toBeEnabled());
+    fireEvent.click(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId));
+
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
+
+    answerTheSave();
+    await waitFor(() => expect(screen.getByTestId('pick-em-submit')).toBeEnabled());
+  });
+
+  it('takes no press on a pick while the card\'s tiebreaker save or the submit is running, so two answers are never on their way at once', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    primeMocks({ week: pickEmWeekFixture({ games: picked }) });
+    let answerTheTiebreaker: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheTiebreaker = () => resolve({ data: { ...pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true }), returnedToDraft: false } });
+    }));
+    let answerTheSubmit: () => void = () => undefined;
+    submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSubmit = () => resolve({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
+    }));
+    renderPickEmEntry();
+
+    fireEvent.change(await screen.findByTestId('pick-em-tiebreaker-input'), { target: { value: '44' } });
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeEnabled();
+    fireEvent.click(screen.getByTestId('pick-em-submit'));
+
+    // The tiebreaker's save is on its way.
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeDisabled();
+
+    // Then the submit is.
+    answerTheTiebreaker();
+    await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeDisabled();
+    expect(saveGamePicksMock).toHaveBeenCalledTimes(1);
+
+    answerTheSubmit();
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+  });
+
   it('saves a typed tiebreaker with no picks when Submit week is pressed, then submits the week', async () => {
     const picked = week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers) },
@@ -251,6 +339,8 @@ describe('Pick\'em contest entry page', () => {
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({ picks: [], tiebreakerValue: 44 });
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+    // The tiebreaker's save on a draft says nothing of its own: the submit that follows does.
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(['Picks submitted']);
   });
 
   it('saves a changed name or tiebreaker on a submitted week with Save, which stays on the week', async () => {
@@ -271,6 +361,7 @@ describe('Pick\'em contest entry page', () => {
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({ picks: [], tiebreakerValue: 51 });
     expect(submitGamePicksMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Tiebreaker saved']));
     expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
   });
 
@@ -543,6 +634,8 @@ describe('Survivor contest entry page', () => {
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-3', sportEventParticipantId: NFL_TEAMS.eagles.sportEventParticipantId }] });
     await waitFor(() => expect(screen.getByTestId('survivor-pick')).toHaveTextContent('Eagles'));
+    await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
     expect(screen.getByTestId('pick-em-submit')).toBeEnabled();
   });
 

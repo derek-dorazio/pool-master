@@ -258,6 +258,13 @@ Copy to clipboard. It says Copied, shows an inline error when the browser refuse
 - **Don't:** call `navigator.clipboard` in feature code.
 - **Story:** [copy-button.stories.tsx](./copy-button.stories.tsx)
 
+### `SavedLine`
+The quiet "Saved" beside choices that save on a press, such as a game pick.
+- **Use when:** the write is an `apiSaveOnPress` (`rules/react-ui-rules.md` §4 *Writes*); put it in the section's `trailing` slot.
+- **Props that matter:** `savedInPlace`, which only `useWrite` gives, for that kind of write alone.
+- **Don't:** show a toast for each press, or build the value from a page's own state.
+- **Story:** [saved-line.stories.tsx](./saved-line.stories.tsx)
+
 ### `WebAddressBox`
 A web address as people read it (no `https://`), with Copy.
 - **Use when:** a league's or contest's address to share.

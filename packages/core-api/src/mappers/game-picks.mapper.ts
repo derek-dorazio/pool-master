@@ -13,8 +13,9 @@ import {
   type GamePicksResponse,
   type GamePicksSlateDto,
   type SaveGamePicksRequest,
+  type SaveGamePicksResponse,
 } from '@poolmaster/shared/dto';
-import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePreview, type GamesPreview } from '../modules/selections/prediction-service';
+import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePreview, type GamesPreview, type SavedGamePicksView } from '../modules/selections/prediction-service';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
 /** A ranked pick'em's slate (#2165), its set time as an ISO string. */
@@ -87,6 +88,11 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
     voidedPicks: view.voidedPicks,
   };
+}
+
+/** A save's answer: the picks as the save left them, and whether it sent a submitted week back to draft. */
+export function toSaveGamePicksResponse(view: SavedGamePicksView): SaveGamePicksResponse {
+  return { ...toGamePicksResponse(view), returnedToDraft: view.returnedToDraft };
 }
 
 /** The picks a save request, or a preview's trial picks (#1612), name: a team or a fed seat (10h.2f.2), with an omitted one, or confidence, as none. */

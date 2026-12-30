@@ -1,25 +1,61 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { ContestEntryStatus } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import {
   getGamePicksOptions,
   getGamePicksQueryKey,
-  saveGamePicks,
-  submitGamePicks,
+  saveGamePicksMutation,
+  submitGamePicksMutation,
   type ContestDetailDto,
-  type GamePicksResponse,
   type SaveGamePicksRequest,
 } from '@/lib/api';
-import { ApiError } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { apiSaveOnPress, apiWrite, useWrite } from '@/lib/api-writes';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
-import { contestEntryReads, entryWriteReads } from './use-contest-entries';
+import { leaderboardReads } from './use-contest-leaderboard';
+import { buildLeagueContestPath } from '@/features/leagues/league-routing';
+import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
+import { useContestLeagueCode } from './use-contest-league';
+import { useEntryName } from './use-entry-name';
 
-/** What each page's picks are called in its log and error lines, by its log actions' prefix. */
-const PICKS_NAMES = {
-  bracket: 'Bracket',
-  pickEm: 'Pick\'em',
-} as const;
+/**
+ * The save a press on a pick is, and the tiebreaker's from the Name and submit card (a save with
+ * no picks). Its answer is the whole set of picks, which replaces the read: a changed bracket
+ * pick may have cleared later ones. The entry list carries each event's status, which a save can
+ * send back to draft. A refused save reads the picks again, since the ones on screen are then
+ * not the server's.
+ *
+ * It says "Saved" beside the picks. It shows a toast only when the API says the save sent a
+ * submitted entry back to draft, and for a tiebreaker saved on an entry that stays submitted,
+ * which is a Save button's press with no Submit after it.
+ */
+const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
+  log: { feature: 'game-picks', action: 'gamePicks.save' },
+  caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
+  invalidates: (_answer, request) => contestEntryReads(request.path.contestId),
+  rereadsWhenRefused: (request) => [getGamePicksQueryKey({ path: request.path })],
+  toastWhen: (answer, request) => {
+    if (answer.returnedToDraft) {
+      return { title: displayString('page.contests.picksBackInDraft'), description: displayString('page.contests.picksBackInDraftSubmitAgain') };
+    }
+    if (request.body.picks.length === 0 && answer.status === ContestEntryStatus.SUBMITTED) {
+      return { title: displayString('page.contests.tiebreakerSaved'), tone: 'success' };
+    }
+    return null;
+  },
+});
+
+/**
+ * The submit. Its answer replaces the picks read, and it changes the contest's entries, the
+ * contest's counts, the viewer's entries and the leaderboards that show a submitted entry.
+ */
+const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
+  log: { feature: 'game-picks', action: 'gamePicks.submit' },
+  caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
+  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
+  saved: () => ({ title: displayString('page.contests.picksSubmitted'), tone: 'success' }),
+});
 
 /**
  * One entry's picks on one entry slot's games (#2016): a bracket, or a pick'em or survivor week,
@@ -39,82 +75,81 @@ export function gamePicksQueryOptions(contest: Pick<ContestDetailDto, 'id' | 'st
 
 /**
  * One entry's game picks for one event, as a bracket or a pick'em week reads and writes them: the
- * picks, the save that takes a pick or the tiebreaker, the submit, and the tiebreaker being typed.
- *
- * A save or submit answers with the whole set of picks, which replaces the cache: a changed
- * bracket pick may have cleared later picks. A refused save reads the picks again, since the ones
- * on screen are then not the server's. The entry list carries each event's status, which a save
- * can send back to draft.
+ * picks, the save a press on a pick is, and the Name and submit card's steps (the tiebreaker
+ * being typed and its save, the entry's name, the submit, and the return to the contest's page a
+ * submit ends with, #1739). The pick's save and the tiebreaker's are the same write run apart, so
+ * each shows its own refusal: a pick's by the games, the tiebreaker's on the card.
  */
 export function useGamePicks({
-  action,
   contest,
   entryId,
-  feature,
   contestSeasonSlotId,
-  submitInvalidates = [],
 }: {
-  /** The log actions' prefix, such as `bracket` for `bracket.save.failed`. */
-  action: keyof typeof PICKS_NAMES;
-  contest: ContestDetailDto;
+  contest: Pick<ContestDetailDto, 'id' | 'status'>;
   entryId: string;
-  /** The logger's feature, the page's name. */
-  feature: string;
   /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
   contestSeasonSlotId: string;
-  /** Reads a submit changes besides the entry's own, such as the leaderboards that show it. */
-  submitInvalidates?: readonly QueryKey[];
 }) {
-  const logger = getLogger().child({ feature });
-  const picksName = PICKS_NAMES[action];
-  const queryClient = useQueryClient();
-  const contestId = contest.id;
-  const gamePicksKey = getGamePicksQueryKey({ path: { contestId, entryId, contestSeasonSlotId } });
+  const path = { contestId: contest.id, entryId, contestSeasonSlotId };
   // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
   // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
 
   const gamePicksQuery = useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
+  const pickSave = useWrite(saveGamePicksWrite);
+  const tiebreakerSave = useWrite(saveGamePicksWrite);
+  const submitWrite = useWrite(submitGamePicksWrite);
+  const name = useEntryName({ contest, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
+  const leagueCode = useContestLeagueCode();
+  const navigate = useNavigate();
 
-  const logRefusal = (refusedAction: string, error: Error) => {
-    const payload = { action: refusedAction, data: { contestId, entryId, contestSeasonSlotId }, err: error };
-    if (error instanceof ApiError) {
-      logger.warn(payload, `${picksName} write was rejected`);
-    } else {
-      logger.error(payload, `${picksName} write failed unexpectedly`);
-    }
+  const submit = {
+    error: submitWrite.error,
+    isPending: submitWrite.isPending,
+    reset: submitWrite.reset,
+    /** Submits the picks; answers whether it landed. */
+    run: async () => (await submitWrite.run({ path })).saved,
+  };
+  const tiebreaker = {
+    draft: tiebreakerDraft,
+    error: tiebreakerSave.error,
+    isPending: tiebreakerSave.isPending,
+    reset: tiebreakerSave.reset,
+    /** Saves the typed tiebreaker; answers whether it landed, and the field then shows the saved one. */
+    save: async (tiebreakerValue: number) => {
+      const outcome = await tiebreakerSave.run({ path, body: { picks: [], tiebreakerValue } });
+      if (outcome.saved) setTiebreakerDraft(null);
+      return outcome.saved;
+    },
+    setDraft: setTiebreakerDraft,
   };
 
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (body: SaveGamePicksRequest) => {
-      const response = await saveGamePicks({ path: { contestId, entryId, contestSeasonSlotId }, body });
-      return response.data;
+  return {
+    /** What the card's one button runs, for `gameEntryFinish`. */
+    finishSteps: {
+      /** A pick is still being saved, so the card's button waits: a submit must not pass a save on its way. */
+      isPickSaving: pickSave.isPending,
+      name,
+      onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contest.id)),
+      submit,
+      tiebreaker,
     },
-    onSuccess: (saved) => {
-      queryClient.setQueryData<GamePicksResponse>(gamePicksKey, saved);
-      setTiebreakerDraft(null);
+    gamePicksQuery,
+    name,
+    picks: {
+      error: pickSave.error,
+      /**
+       * The picks take no press: one is being saved, or one of the card's steps is running (the
+       * tiebreaker's save, the name's save, the submit). A pick pressed during a step could still
+       * be on its way when the submit goes.
+       */
+      isBusy: pickSave.isPending || tiebreakerSave.isPending || name.isPending || submitWrite.isPending,
+      /** Saves the picks a press made. A refusal shows by the games, from `error`. */
+      save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }),
+      savedInPlace: pickSave.savedInPlace,
     },
-    invalidates: contestEntryReads(contestId),
-    onError: (error) => {
-      logRefusal(`${action}.save.failed`, error);
-      void queryClient.invalidateQueries({ queryKey: gamePicksKey });
-    },
-  });
-
-  const submitMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await submitGamePicks({ path: { contestId, entryId, contestSeasonSlotId } });
-      return response.data;
-    },
-    onSuccess: (submitted) => {
-      logger.info({ action: `${action}.submit.succeeded`, data: { contestId, entryId, contestSeasonSlotId } }, `Submitted ${picksName.toLowerCase()} picks`);
-      queryClient.setQueryData<GamePicksResponse>(gamePicksKey, submitted);
-    },
-    invalidates: [...entryWriteReads(contest), ...submitInvalidates],
-    onError: (error) => logRefusal(`${action}.submit.failed`, error),
-  });
-
-  return { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft };
+    tiebreaker,
+  };
 }
 
 /** One entry's picks on one of the contest's game slots: the shared read. */

@@ -264,10 +264,26 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   nothing of its own: sign in, sign out, the token refresh, an unsubscribe link, forgot password,
   reset password, undo email change. Those seven are all there are. An eighth is a review
   trigger, since the types cannot tell a step from a save.
+- **A save on a press is its own kind.** `apiSaveOnPress` defines a write where the press on a
+  choice is itself the save, with no Save button, and the person makes many in a row (owner's
+  decision, 2026-12-30, on #3452: a pick saved on a tap shows a quiet "Saved" line, and a toast
+  only on Submit or when a change turns a submitted entry back into a draft). Its `toastWhen` is
+  required and answers the toast for the saves that change more than the choice pressed, or null.
+  It reads only the answer and the request, so the reason is a fact the API's answer states (a
+  picks save's `returnedToDraft`), never one a screen works out from before and after. For this
+  kind alone `useWrite` also answers `savedInPlace`, the only thing the shared `SavedLine`
+  accepts: it shows from a saved run until the next run starts, and never after a refusal. Its
+  users are listed in the comment on `apiSaveOnPress`; a form with a Save button is never one.
+- **One write, run apart, where one operation has two places to fail.** A screen may call
+  `useWrite` twice with the same definition (a pick's save by the games, the tiebreaker's on the
+  card), so each shows its own refusal. A screen never reads a run's request back to tell them
+  apart.
+- **`run` always answers.** A definition's own function that throws (an `undo`, a list of reads)
+  is logged; the press still gets its outcome.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a
   review trigger: it shows the member something the API has not decided.
-- **`lib/api-writes.ts` exports `apiWrite`, `apiStep` and `useWrite`** (with the types of their
-  results). Another export is a new cross-cutting pattern and gets an architecture review first.
+- **`lib/api-writes.ts` exports `apiWrite`, `apiStep`, `apiSaveOnPress` and `useWrite`** (with
+  the types of their results). Another export is a new cross-cutting pattern and gets an architecture review first.
 - **In transition** (`architecture-principles.md` §5 row I): files not yet moved still use
   `useInvalidatingMutation` or `useMutationActionWorkflow`. A file is one style at any commit.
 

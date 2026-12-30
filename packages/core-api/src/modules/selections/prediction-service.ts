@@ -255,6 +255,12 @@ export interface GamePickGame {
   survivorOutcome: SurvivorWeekOutcome | null;
 }
 
+/** What a save of game picks answers: the week as the save left it, and what the save did to its status. */
+export interface SavedGamePicksView extends GamePicksView {
+  /** This save sent the entry's submitted week back to DRAFT: its picks no longer pass, before the first kickoff. */
+  returnedToDraft: boolean;
+}
+
 export interface GamePicksView {
   contestId: string;
   entryId: string;
@@ -708,10 +714,12 @@ export class PredictionService {
    * Saves picks on the event's games, all or none. Refused for another team's entry, outside the
    * pick window, for a game not in the event or already started, for a team not in its game, and
    * for a confidence value the pool does not allow. See the class comment for the week's status.
+   * The answer says whether this save sent a submitted week back to DRAFT, so a screen never
+   * works it out from the status before and after.
    * Don't use for: an entry's name or a roster contest's tiebreaker. Use
    * `ContestService.updateEntry`.
    */
-  async saveGamePicks(input: SaveGamePicksInput): Promise<GamePicksView> {
+  async saveGamePicks(input: SaveGamePicksInput): Promise<SavedGamePicksView> {
     const context = await this.weekForSave(input);
     this.assertCanChange(context, input.actorUserId);
     if (input.tiebreakerValue !== undefined) {
@@ -749,7 +757,7 @@ export class PredictionService {
     // that no longer does (a bracket pick that followed from a changed one) is cleared. The team
     // is checked before the pick's confidence value, as it always was (#716).
     const saved = new Map(input.picks.map((pick) => [pick.sportEventRoundMatchId, pick]));
-    const { after, written } = await this.writeWeek(context, (current) => {
+    const { after, returnedToDraft, written } = await this.writeWeek(context, (current) => {
       const resolved = this.resolvePicks(current, [
         ...current.predictions.filter((prediction) => !saved.has(prediction.sportEventRoundMatchId)),
         ...input.picks,
@@ -787,7 +795,7 @@ export class PredictionService {
       { action: 'prediction.save', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, pickCount: input.picks.length, clearedCount: written?.clearedMatchIds.length ?? 0 } },
       'Saved game picks for one event of a contest entry',
     );
-    return this.buildView(after);
+    return { ...(await this.buildView(after)), returnedToDraft };
   }
 
   /**
@@ -916,20 +924,21 @@ export class PredictionService {
     if (contestEntrySlotStatus(entry, contestSeasonSlotId) !== ContestEntryStatus.SUBMITTED) return false;
     const context = await this.weekForReopen(contest, contestSeasonSlotId, entry);
     if (hasSportEventStarted(context.window, context.now)) return false;
-    const { written } = await this.writeWeek(context, (current) => ({ after: current.predictions, saves: [], clearedMatchIds: [] }));
-    return written?.slotStatus?.to === ContestEntryStatus.DRAFT;
+    const { returnedToDraft } = await this.writeWeek(context, (current) => ({ after: current.predictions, saves: [], clearedMatchIds: [] }));
+    return returnedToDraft;
   }
 
   /**
    * Writes the change `plan` makes to the week as it stands under the entry's lock (#1268), and
    * the week's status after it; `plan` answers null when there is nothing to write. Before the
    * first kickoff a submitted week whose picks no longer pass goes back to DRAFT; after it, the
-   * change must keep the week valid. Answers with the week as the change left it, and the change written.
+   * change must keep the week valid. Answers with the week as the change left it, the change
+   * written, and whether it sent the week back to DRAFT: the one place that is decided.
    */
   private async writeWeek<Week extends WeekToWrite>(
     context: Week,
     plan: (current: Week & WeekPicks) => WeekChange | null,
-  ): Promise<{ after: Week & WeekPicks; written: ContestEntryRoundMatchPredictionChange | null }> {
+  ): Promise<{ after: Week & WeekPicks; returnedToDraft: boolean; written: ContestEntryRoundMatchPredictionChange | null }> {
     // The one status a change can move a week to is back to DRAFT, so its follow-ups are collected
     // before the write and written only if the week moves.
     const followUps = await this.weekStatusChanged(context, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT);
@@ -956,14 +965,15 @@ export class PredictionService {
         return { saves: change.saves, clearedMatchIds: change.clearedMatchIds, slotStatus, tiebreakerValue: change.tiebreakerValue, jobs: slotStatus ? followUps.jobs : [] };
       },
     });
-    if (written?.slotStatus?.to === ContestEntryStatus.DRAFT) {
+    const returnedToDraft = written?.slotStatus?.to === ContestEntryStatus.DRAFT;
+    if (returnedToDraft) {
       this.deps.logger?.info(
         { action: 'prediction.returnedToDraft', data: { entryId: context.entry.id, sportEventId: context.sportEvent.id, contestSeasonSlotId: context.entrySlotId } },
         'Sent a submitted week back to draft after a change it no longer passes',
       );
     }
     if (written?.slotStatus) followUps.queued();
-    return { after: this.withLockedWeek(context, week), written };
+    return { after: this.withLockedWeek(context, week), returnedToDraft, written };
   }
 
   /**

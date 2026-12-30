@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, queryOptions, useQuery } from '@tanst
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { apiStep, apiWrite, useWrite } from './api-writes';
+import { apiSaveOnPress, apiStep, apiWrite, useWrite } from './api-writes';
 import { ApiError } from './errors';
 import { getShownToasts } from './toast-store';
 
@@ -314,6 +314,71 @@ describe('a write sends what the pressed render shows (#3613)', () => {
     // The name arrives as data does, not from a press, so this commit's passive effects wait.
     return <button type="button" onClick={() => { setTimeout(() => { setName('bracket'); }, 0); }}>Choose bracket</button>;
   }
+
+  it('a save on a press shows no toast for a plain save and the toast its definition answers for the save the API marks', async () => {
+    type Answer = TeamAnswer & { returnedToDraft: boolean };
+    const write = apiSaveOnPress(() => ({
+      mutationFn: (sent: TeamRequest): Promise<Answer> => Promise.resolve({ team: { id: sent.path.teamId, name: sent.body.name }, returnedToDraft: sent.body.name === 'no longer passes' }),
+    }), {
+      invalidates: () => [],
+      toastWhen: (answer) => (answer.returnedToDraft ? { title: 'Your entry is a draft again' } : null),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
+
+    await act(async () => { await result.current.run(request); });
+    expect(getShownToasts()).toHaveLength(0);
+
+    await act(async () => { await result.current.run({ ...request, body: { name: 'no longer passes' } }); });
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']);
+  });
+
+  it('answers a refused press as not saved even when the definition\'s own undo throws', async () => {
+    const write = apiWrite(generatedMutation(() => Promise.reject(new Error('refused'))), {
+      invalidates: () => [],
+      before: () => Promise.resolve(() => { throw new Error('the undo broke'); }),
+      saved: () => ({ title: 'Team saved' }),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
+
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => { outcome = await result.current.run(request); });
+
+    expect(outcome).toEqual({ saved: false, error: new Error('refused') });
+    await waitFor(() => expect(result.current.error?.message).toBe('refused'));
+  });
+
+  it('answers a refused press as not saved even when naming the reads to ask again throws', async () => {
+    const write = apiWrite(generatedMutation(() => Promise.reject(new Error('refused'))), {
+      invalidates: () => [],
+      rereadsWhenRefused: () => { throw new Error('no such read'); },
+      saved: () => ({ title: 'Team saved' }),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
+
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => { outcome = await result.current.run(request); });
+
+    expect(outcome).toMatchObject({ saved: false });
+  });
+
+  it('answers a saved press as saved, with no failure shown, even when the definition\'s own follow-up throws', async () => {
+    const write = apiWrite(generatedMutation(savesTheName), {
+      invalidates: () => { throw new Error('no such read'); },
+      saved: () => ({ title: 'Team saved' }),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
+
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => { outcome = await result.current.run(request); });
+
+    expect(outcome).toMatchObject({ saved: true });
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.error).toBeNull();
+  });
 
   it('sends the state that enabled the press when the press lands in the enabling commit', async () => {
     render(<QueryClientProvider client={newClient()}><PressedInTheEnablingCommit /></QueryClientProvider>);
