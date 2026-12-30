@@ -8,8 +8,8 @@ import { LEAGUE_PLAY_BY_SCORING_FAMILY } from './league-play';
 import type { PrismaClient } from '@prisma/client';
 import { ContestType, EventGrouping, SlotProviderMatchType, TemplateCoverageMode, type ContestScoring, type PeriodUnit, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
-import { newScoringConfigurationId } from './scoring-configuration';
-import { newRulesConfigurationId, testRules } from './rules-configuration';
+import { newTemplateScoringConfigurationId } from './scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from './rules-configuration';
 
 type Db = Pick<PrismaClient,
   'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
@@ -279,7 +279,7 @@ async function slotDefinitionFor(
     const template = await prisma.contestConfigTemplate.upsert({
       where: { sportLeagueId_contestType_templateKey: { sportLeagueId, contestType: 'TIERED', templateKey: input.coveringTemplateKey ?? COVERING_TEMPLATE_KEY } },
       create: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma, input.scoring),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, input.scoring),
         sportLeagueId,
         contestType: 'TIERED',
         templateKey: input.coveringTemplateKey ?? COVERING_TEMPLATE_KEY,
@@ -287,7 +287,7 @@ async function slotDefinitionFor(
         description: 'Lists the synced slots a test made.',
         sortOrder: 999,
         coverageMode: input.coverageMode ?? TemplateCoverageMode.ONE_SLOT,
-        rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.TIERED)),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules(ContestType.TIERED)),
       },
       update: {},
       select: { id: true },

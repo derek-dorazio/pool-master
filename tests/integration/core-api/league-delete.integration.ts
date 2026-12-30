@@ -12,9 +12,12 @@ import { runWithReadMemo } from '../../../packages/core-api/src/core/request-rea
 import { expectDefined } from '../../support/expect-defined';
 import { ensureSeasonCupDefinition, asWriteRoute, asWriteRouteCalls, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache, integrationAdapters, integrationOwners } from '../helpers';
 import { CLOSED_YEAR_ROW } from '../../support/points-profiles';
+import { withFixtureConfiguration } from '../../support/contest-rows';
+import { ContestType } from '@poolmaster/shared/domain';
 import { fixtureSeasonId, fixtureTourId } from '../../support/event-edition';
 import { whileTableRefuses } from '../refused-writes';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
+import { leftoverConfigurationRowIds } from '../../support/leftover-configuration-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -45,6 +48,7 @@ async function fullLeague(eventId: string): Promise<{ leagueId: string; leagueCo
     data: { leagueId, squadId: squad.id, email: `owner-${randomUUID().slice(0, 8)}@integration.test`, inviteCode: `DELO${randomUUID().slice(0, 8)}`, invitedBy: commissionerId, expiresAt: new Date(Date.now() + 86_400_000) },
   });
   const contestId = await seedContest(leagueId, [eventId]);
+  await withFixtureConfiguration(prisma, { id: contestId, contestType: ContestType.TIERED });
   await prisma.contestEntry.create({ data: { contestId, squadId: squad.id, entryNumber: 1, name: 'Entry' } });
   const { leagueCode } = expectDefined(await asWriteRoute(() => integrationAdapters().leagues.inactivate(leagueId)));
   return { leagueId, leagueCode };
@@ -115,10 +119,13 @@ describe('PrismaContestDeletes', () => {
     const eventId = await seedEvent();
     const [doomed, other] = [await fullLeague(eventId), await fullLeague(eventId)];
     const before = await rowsOf(doomed.leagueId);
+    const leftoverBefore = await leftoverConfigurationRowIds(getPrisma());
 
     await asWriteRoute(() => integrationAdapters().contestDeletes.deleteAllOfLeague(doomed.leagueId));
 
     expect(await rowsOf(doomed.leagueId)).toEqual({ ...before, contests: 0, entries: 0 });
+    // Its contests' rules and scoring rows went with them: none is left that nothing points at (#4044).
+    expect(await leftoverConfigurationRowIds(getPrisma())).toEqual(leftoverBefore);
     expect(await rowsOf(other.leagueId)).toEqual(before);
   });
 });

@@ -15,18 +15,22 @@ export type TemplateRules = ContestRules & { maxEntriesPerSquad: number | null }
 type RulesConfigurationDb = Pick<Prisma.TransactionClient, 'contestRulesConfiguration'>;
 
 /**
- * A new rules configuration holding these rules (#2120), for a template or contest configuration a
+ * A contest's new rules configuration holding these rules (#2120), for a contest configuration a
  * test writes straight to the database: each points at its own. A survivor's defaults are written
  * in, as the services write them. Test code only.
  */
 export async function newRulesConfigurationId(prisma: RulesConfigurationDb, rules: ContestRules): Promise<string> {
-  return (await prisma.contestRulesConfiguration.create({ data: rulesConfigurationCreate(storedContestRules(rules)), select: { id: true } })).id;
+  return (await prisma.contestRulesConfiguration.create({ data: rulesConfigurationCreate('CONTEST', storedContestRules(rules)), select: { id: true } })).id;
 }
 
-/** A new rules configuration holding the same rules as another, as a contest copies its template's. */
-export async function copiedRulesConfigurationId(prisma: RulesConfigurationDb, sourceId: string): Promise<string> {
-  const source = await prisma.contestRulesConfiguration.findUniqueOrThrow({ where: { id: sourceId }, include: RULES_CONFIGURATION_INCLUDE });
-  return newRulesConfigurationId(prisma, toContestRules(source));
+/** The same for a template a test writes straight to the database, whose rows are its own kind (#4044). */
+export async function newTemplateRulesConfigurationId(prisma: RulesConfigurationDb, rules: ContestRules): Promise<string> {
+  return (await prisma.contestRulesConfiguration.create({ data: rulesConfigurationCreate('TEMPLATE', storedContestRules(rules)), select: { id: true } })).id;
+}
+
+/** A template's new rules configuration holding the same rules as another, for a test that copies a seeded template. */
+export async function copiedTemplateRulesConfigurationId(prisma: RulesConfigurationDb, sourceId: string): Promise<string> {
+  return newTemplateRulesConfigurationId(prisma, await storedRulesOf(prisma, sourceId));
 }
 
 /**
@@ -35,7 +39,7 @@ export async function copiedRulesConfigurationId(prisma: RulesConfigurationDb, s
  */
 export async function templateRulesConfigurationId(prisma: PrismaClient | Prisma.TransactionClient, templateId: string): Promise<string> {
   const template = await prisma.contestConfigTemplate.findUniqueOrThrow({ where: { id: templateId }, select: { rulesConfigurationId: true } });
-  return copiedRulesConfigurationId(prisma, template.rulesConfigurationId);
+  return newRulesConfigurationId(prisma, await storedRulesOf(prisma, template.rulesConfigurationId));
 }
 
 /** A contest's or template's stored rules, read back as the adapter reads them. */
@@ -46,7 +50,7 @@ export async function storedRulesOf(prisma: RulesConfigurationDb, rulesConfigura
 /** Replaces a contest's stored rules in place (#2120), as a Set up rules change does. */
 export async function replaceContestRules(prisma: Prisma.TransactionClient, contestId: string, rules: ContestRules): Promise<void> {
   const { rulesConfigurationId } = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId }, select: { rulesConfigurationId: true } });
-  await replaceRules(asOwnerTransaction<'contests'>(prisma), rulesConfigurationId, storedContestRules(rules));
+  await replaceRules(asOwnerTransaction<'contests'>(prisma), 'CONTEST', rulesConfigurationId, storedContestRules(rules));
 }
 
 /**
@@ -55,7 +59,7 @@ export async function replaceContestRules(prisma: Prisma.TransactionClient, cont
  */
 export async function restoreTemplateRules(prisma: Prisma.TransactionClient, templateId: string, { maxEntriesPerSquad, ...rules }: TemplateRules): Promise<void> {
   const { rulesConfigurationId } = await prisma.contestConfigTemplate.update({ where: { id: templateId }, data: { maxEntriesPerSquad: maxEntriesPerSquad ?? null }, select: { rulesConfigurationId: true } });
-  await replaceRules(asOwnerTransaction<'contests'>(prisma), rulesConfigurationId, storedContestRules(rules));
+  await replaceRules(asOwnerTransaction<'contests'>(prisma), 'TEMPLATE', rulesConfigurationId, storedContestRules(rules));
 }
 
 /** The smallest valid rules of each contest type, for a template or configuration whose rules a test does not read. */

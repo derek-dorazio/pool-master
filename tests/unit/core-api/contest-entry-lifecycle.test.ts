@@ -646,6 +646,21 @@ describe('ContestService.getContestDetail — whether the viewer can start an en
     return { entryRefusal: detail.entryRefusal, isFull: detail.isFull };
   };
 
+  it.each([
+    ['a team owner', 'owner'],
+    ['a commissioner', 'commissioner'],
+  ] as const)('answers a contest just made for %s as its own read does, and still when the league\'s plan caps its entries (#4044)', async (_name, viewerKey) => {
+    const { world, league, contest, service, ...people } = setup();
+    const viewer = { userId: people[viewerKey].id, isRootAdmin: false };
+    const defaults = world.planConfig;
+    world.planConfig = { ...defaults, caps: { ...defaults.caps, [PlanCap.ENTRIES_PER_CONTEST]: { ...defaults.caps[PlanCap.ENTRIES_PER_CONTEST], [league.plan]: 7 } } };
+
+    const created = expectDefined(await service.getCreatedContestDetail(contest.id, viewer), 'contest');
+
+    expect(created).toEqual(await service.getContestDetail(contest.id, viewer));
+    expect(created).toMatchObject({ entriesPerContest: 7, isFull: false, myEntryIds: [], canWithdraw: false });
+  });
+
   it('lets a team owner start an entry while the open contest holds fewer entries than its cap, and says CONTEST_FULL once it holds as many', async () => {
     const { world, league, owner, rival, contest, service } = setup();
     // The league's plan holds one entry per contest here, so the rival's entry fills it.

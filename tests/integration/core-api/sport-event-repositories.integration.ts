@@ -48,9 +48,9 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
-import { newScoringConfigurationId, newScoringConfigurationIds } from '../../support/scoring-configuration';
+import { newTemplateScoringConfigurationId, newTemplateScoringConfigurationIds } from '../../support/scoring-configuration';
 import { moveEventStatus } from '../../support/sport-event-status';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
 
@@ -1237,11 +1237,11 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
     const template = { coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Setup', description: 'Setup', sortOrder: 1 } as const;
-    const [ownScoring = '', offScoring = ''] = await newScoringConfigurationIds(getPrisma(), 2);
+    const [ownScoring = '', offScoring = ''] = await newTemplateScoringConfigurationIds(getPrisma(), 2);
     await getPrisma().contestConfigTemplate.createMany({
       data: [
-        { ...template, scoringConfigurationId: ownScoring, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')), sportLeagueId: league.id, templateKey: `own-${randomUUID()}` },
-        { ...template, scoringConfigurationId: offScoring, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')), sportLeagueId: league.id, templateKey: `off-${randomUUID()}`, active: false },
+        { ...template, scoringConfigurationId: ownScoring, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED')), sportLeagueId: league.id, templateKey: `own-${randomUUID()}` },
+        { ...template, scoringConfigurationId: offScoring, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED')), sportLeagueId: league.id, templateKey: `off-${randomUUID()}`, active: false },
       ],
     });
 
@@ -1259,7 +1259,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     // Tiered over the event's slot counts; a pick'em over it does not.
     const covering = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: league.id, active: true }, select: { id: true } });
-    const pickEm = await getPrisma().contestConfigTemplate.create({ data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), ...template, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('PICK_EM')), contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
+    const pickEm = await getPrisma().contestConfigTemplate.create({ data: { scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()), ...template, rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('PICK_EM')), contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
     await getPrisma().contestConfigTemplateSlot.createMany({
       data: [covering.id, pickEm.id].map((templateId) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId })),
     });

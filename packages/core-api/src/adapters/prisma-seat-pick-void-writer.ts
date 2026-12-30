@@ -2,10 +2,10 @@
 
 import { PrismaPredictionVoidReason } from '@prisma/client';
 import type { SeatPickVoidWriter } from '@poolmaster/shared/db';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 export class PrismaSeatPickVoidWriter implements SeatPickVoidWriter {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async voidPicksOfSeats(seasonSeatIds: readonly string[], at: Date): Promise<number> {
     if (seasonSeatIds.length === 0) return 0;

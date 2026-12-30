@@ -6,6 +6,8 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { OwnedClient, RepositoryClient, RepositoryTransactionClient } from '../../../packages/core-api/src/core/repository-client';
+import type { ContestConfigurationRows, TemplateConfigurationRows } from '../../../packages/core-api/src/adapters/configuration-rows';
+import type { ContestClient, TemplateClient } from '../../../packages/core-api/src/composition/model-owners';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 
 describe('RepositoryClient', () => {
@@ -78,6 +80,30 @@ describe('RepositoryClient', () => {
     const selected = (owned: OwnedClient<EventsTables>) => owned.sportEventRound.update({ where: { id: 'round' }, data: { roundNumber: 2 }, select: { roundNumber: true } });
     const roundNumber = async (owned: OwnedClient<EventsTables>): Promise<number> => (await selected(owned)).roundNumber;
     expect([writes, roundNumber]).toHaveLength(2);
+  });
+
+  it('refuses at compile time a template write from contest code, a contest write from template code, and either side\'s own write of the rules and scoring rows they share (#4044)', () => {
+    // @ts-expect-error Contest code has no template table.
+    const templateTable: keyof ContestClient = 'contestConfigTemplate';
+    // @ts-expect-error Nor the shared rules table: its writer (`ContestConfigurationRows`) has it.
+    const sharedRules: keyof ContestClient = 'contestRulesConfiguration';
+    // @ts-expect-error Template code has no contest configuration table.
+    const contestTable: keyof TemplateClient = 'contestConfiguration';
+    // @ts-expect-error Nor the shared scoring table: its writer (`TemplateConfigurationRows`) has it.
+    const sharedScoring: keyof TemplateClient = 'contestScoringConfiguration';
+    const writes = (contest: ContestClient, template: TemplateClient) => [
+      // @ts-expect-error Contest code takes no nested write into a contest's template.
+      contest.contestConfiguration.update({ where: { id: 'configuration' }, data: { template: { update: { name: 'x' } } } }),
+      // @ts-expect-error Template code takes no nested write into a contest made from the template.
+      template.contestConfigTemplate.update({ where: { id: 'template' }, data: { configurations: { deleteMany: {} } } }),
+      contest.contestConfiguration.update({ where: { id: 'configuration' }, data: { maxEntriesPerSquad: 2 } }),
+      template.contestConfigTemplate.update({ where: { id: 'template' }, data: { name: 'x' } }),
+    ];
+    // The compiler works out each answer: were one side's writer to pass for the other's, `false` would not compile.
+    const templateWriterPasses: TemplateConfigurationRows extends ContestConfigurationRows ? true : false = false;
+    const contestWriterPasses: ContestConfigurationRows extends TemplateConfigurationRows ? true : false = false;
+    expect([templateTable, sharedRules, contestTable, sharedScoring, templateWriterPasses, contestWriterPasses]).toHaveLength(6);
+    expect(writes).toBeInstanceOf(Function);
   });
 
   it('refuses at compile time a misspelt argument and select with include on an owner\'s write, as the full client does', () => {

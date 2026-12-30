@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import type { PlayerPickContestReader, UnfinishedPlayerPickContestRows } from '@poolmaster/shared/db';
 import { ContestStatus, PLAYER_PICK_CONTEST_TYPES, STRANDED_CLUTCH_CARDS_NAMED, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 function unfinishedOn(sportLeagueIds: readonly string[]) {
   return {
@@ -14,7 +14,7 @@ function unfinishedOn(sportLeagueIds: readonly string[]) {
 }
 
 export class PrismaPlayerPickContestReader implements PlayerPickContestReader {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findUnfinished(sportLeagueIds: readonly string[]): Promise<UnfinishedPlayerPickContestRows> {
     if (sportLeagueIds.length === 0) return { contests: [], total: 0 };

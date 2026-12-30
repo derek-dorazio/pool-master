@@ -290,11 +290,11 @@ export async function writeFixtureConfiguration(
     data: {
       contest: { connect: { id: configuration.contestId } },
       template: { connect: { id: configuration.templateId } },
-      rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
+      rulesConfiguration: { create: rulesConfigurationCreate('CONTEST', configuration.rules) },
       minimumEntries: configuration.minimumEntries ?? null,
       maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
       totalPrizePoolAmount: configuration.totalPrizePoolAmount ?? null,
-      scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, tiebreaker) },
+      scoringConfiguration: { create: scoringConfigurationCreate('CONTEST', configuration.scoring, tiebreaker) },
     },
     select: { id: true },
   });
