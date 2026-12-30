@@ -9,15 +9,20 @@ import {
   saveGamePicksMutation,
   submitGamePicksMutation,
   type ContestDetailDto,
+  type GamePicksResponse,
   type SaveGamePicksRequest,
+  type SaveGamePicksResponse,
 } from '@/lib/api';
-import { apiSaveOnPress, apiWrite, useWrite } from '@/lib/api-writes';
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait } from '@/lib/api-writes';
+import type { PickAction } from '@/features/shared/ui';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { leaderboardReads } from './use-contest-leaderboard';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { useContestLeagueCode } from './use-contest-league';
-import { useEntryName } from './use-entry-name';
+import { gamePickErrorValues } from './contest-sport';
+import { teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
+import { renameEntryWrite, useEntryName } from './use-entry-name';
 
 /**
  * The save a press on a pick is, and the tiebreaker's from the Name and submit card (a save with
@@ -30,7 +35,7 @@ import { useEntryName } from './use-entry-name';
  * submitted entry back to draft, and for a tiebreaker saved on an entry that stays submitted,
  * which is a Save button's press with no Submit after it.
  */
-const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
+export const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.save' },
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => contestEntryReads(request.path.contestId),
@@ -56,6 +61,34 @@ const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
   invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
   saved: () => ({ title: displayString('page.contests.picksSubmitted'), tone: 'success' }),
 });
+
+/**
+ * A game pick screen's writes wait for each other: a pick takes no press while another pick, the
+ * card's save or the submit is on its way, and the submit never passes a pick still being saved.
+ */
+writesThatWait(saveGamePicksWrite, submitGamePicksWrite, renameEntryWrite);
+
+/**
+ * The pick a press on a team saves in a pick'em or survivor week, for the game side's
+ * `PickChoice`: the team for its game, keeping the game's confidence value. A refusal names the
+ * team, in the sport's own words for a game.
+ */
+export function gameSidePick(
+  contest: Pick<ContestDetailDto, 'id' | 'sport'>,
+  entry: { entryId: string; contestSeasonSlotId: string; mode: GamePicksResponse['mode'] },
+  game: PickEmGame,
+  team: PickEmTeam,
+): PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1]> {
+  return {
+    write: saveGamePicksWrite,
+    request: {
+      path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
+      body: { picks: [teamPick(game, team, entry.mode)] },
+    },
+    label: team.name,
+    refused: { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
+  };
+}
 
 /**
  * One entry's picks on one entry slot's games (#2016): a bracket, or a pick'em or survivor week,
@@ -103,6 +136,9 @@ export function useGamePicks({
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
 
+  // Any write of the screen on its way: a pick from a choice, the hook's own saves, the name, the submit.
+  const isWaitedOn = useIsWaitedOn(saveGamePicksWrite);
+
   const submit = {
     error: submitWrite.error,
     isPending: submitWrite.isPending,
@@ -128,7 +164,7 @@ export function useGamePicks({
     /** What the card's one button runs, for `gameEntryFinish`. */
     finishSteps: {
       /** A pick is still being saved, so the card's button waits: a submit must not pass a save on its way. */
-      isPickSaving: pickSave.isPending,
+      isPickSaving: isWaitedOn,
       name,
       onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contest.id)),
       submit,
@@ -139,11 +175,11 @@ export function useGamePicks({
     picks: {
       error: pickSave.error,
       /**
-       * The picks take no press: one is being saved, or one of the card's steps is running (the
-       * tiebreaker's save, the name's save, the submit). A pick pressed during a step could still
-       * be on its way when the submit goes.
+       * The picks this hook saves (a bracket's, a confidence value) take no press: one is being
+       * saved, or one of the card's steps is running (the tiebreaker's save, the name's save, the
+       * submit). A pick pressed during a step could still be on its way when the submit goes.
        */
-      isBusy: pickSave.isPending || tiebreakerSave.isPending || name.isPending || submitWrite.isPending,
+      isBusy: isWaitedOn,
       /** Saves the picks a press made. A refusal shows by the games, from `error`. */
       save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }),
       savedInPlace: pickSave.savedInPlace,

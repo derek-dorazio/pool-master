@@ -250,7 +250,11 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
   inside the question while that is open. A `Switch` given `action` saves its own flip the same
-  way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A screen there calls no `useWrite`, keeps no open
+  way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
+  `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
+  shows where it is going, holds the other choices of its group, and names itself in the refusal;
+  the group's one "Saved" is `PicksSavedLine` (#4252). A drawing of a pick (a game's side, a
+  player's row) supplies only what is inside a `PickChoice`. A screen there calls no `useWrite`, keeps no open
   state and draws no refusal. The two bullets below are for the shared pieces themselves and for
   the screens a shared piece does not yet cover (`architecture-principles.md` §5 row J).
 - **Where no shared piece takes the write yet, a screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler
@@ -298,7 +302,14 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   review trigger: it shows the member something the API has not decided.
 - **`lib/api-writes.ts` exports `apiWrite`, `apiStep`, `apiSaveOnPress` and `useWrite`** (with
   the types of their results), and `useSharedSaveOnPress` for `shared/ui` alone: the pieces that
-  stand several to a page on one save-on-press write wait for each other through it (#4254). Another export is a new cross-cutting pattern and gets an architecture review first.
+  stand several to a page on one save-on-press write wait for each other through it (#4254).
+  Writes that must wait for each other though they are different operations (a pick and its
+  unpick, the Submit that must not pass a pick on its way, the card's save) are named once, at
+  module level beside the definitions, with `writesThatWait`; a write is in at most one group,
+  and nothing lists the group at a point of use (#4252). The group's readers are
+  `useSharedSaveOnPress`, `useSavedInPlaceOf` and `waitsWith` for `shared/ui` alone, and
+  `useIsWaitedOn` for the feature hook of a card whose button is not yet a shared piece that
+  waits by itself. Another export is a new cross-cutting pattern and gets an architecture review first.
 - **In transition** (`architecture-principles.md` §5 row I): files not yet moved still use
   `useInvalidatingMutation` or `useMutationActionWorkflow`. A file is one style at any commit.
 

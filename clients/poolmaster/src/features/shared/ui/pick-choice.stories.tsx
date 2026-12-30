@@ -1,0 +1,122 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { apiSaveOnPress, type ApiSaveOnPress } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
+import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
+import { SectionCard } from "./section-card";
+
+type Request = { path: { entryId: string }; body: { game: string; team: string; chosen: boolean } };
+type Answer = { game: string; team: string; chosen: boolean };
+type Send = (request: Request) => Promise<Answer>;
+
+// The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
+const saveOf = (send: Send) => apiSaveOnPress<Answer, Request>(() => ({ mutationFn: send }), {
+  invalidates: () => [],
+  log: { feature: "gallery", action: "gallery.pick" },
+  refused: { fallback: "That game has started, so its pick is locked." },
+  toastWhen: () => null,
+});
+const after = (milliseconds: number, answer: (request: Request) => Answer): Send => (request) => new Promise((resolve, reject) => {
+  setTimeout(() => {
+    try {
+      resolve(answer(request));
+    } catch (refusal) {
+      reject(refusal);
+    }
+  }, milliseconds);
+});
+const neverLands = saveOf(() => new Promise<Answer>(() => undefined));
+const isRefused = saveOf(after(800, () => { throw new ApiError({}, 409); }));
+
+type Game = { name: string; teams: { name: string; unavailable?: string }[] };
+
+const WEEK: Game[] = [
+  { name: "Bills at Chiefs", teams: [{ name: "Buffalo Bills" }, { name: "Kansas City Chiefs" }] },
+  { name: "Packers at Bears", teams: [{ name: "Green Bay Packers" }, { name: "Chicago Bears" }] },
+  { name: "Eagles at Cowboys", teams: [{ name: "Philadelphia Eagles" }, { name: "Dallas Cowboys" }] },
+];
+
+/** A week of games on one write, holding the picks a page would read from the API. */
+function Week({ games = WEEK, picked = {}, selects = "one", write }: {
+  games?: Game[];
+  /** The picks at the start: each game's chosen teams. */
+  picked?: Record<string, string[]>;
+  selects?: "one" | "several";
+  write?: ApiSaveOnPress<Answer, Request>;
+}) {
+  const [picks, setPicks] = useState(picked);
+  const [saves] = useState(() => write ?? saveOf(after(900, ({ body }) => {
+    setPicks((before) => {
+      const others = selects === "one" ? [] : (before[body.game] ?? []).filter((team) => team !== body.team);
+      return { ...before, [body.game]: body.chosen ? [...others, body.team] : others };
+    });
+    return body;
+  })));
+  return (
+    <SectionCard padded title="Pick each game" trailing={<PicksSavedLine write={saves} />}>
+      <div className="grid gap-4">
+        {games.map((game) => (
+          <PickChoiceSet key={game.name} label={game.name} selects={selects}>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {game.teams.map((team) => {
+                const isChosen = (picks[game.name] ?? []).includes(team.name);
+                return (
+                  <PickChoice
+                    isChosen={isChosen}
+                    key={team.name}
+                    pick={{ write: saves, request: { path: { entryId: "entry-1" }, body: { game: game.name, team: team.name, chosen: !isChosen } }, label: team.name }}
+                    unavailable={team.unavailable}
+                  >
+                    {team.name}
+                  </PickChoice>
+                );
+              })}
+            </div>
+          </PickChoiceSet>
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+/**
+ * One choice among an entry's picks that saves the moment it is pressed. It is the one pressable
+ * surface of every pick screen: a game's side, a player's row, a board's box and a bracket game's
+ * team each draw only what is inside it. Press a team to see it. A choice that can no longer
+ * change is a `LockedChoice`; a setting that is on or off is a `Switch`.
+ */
+const meta = {
+  title: "Forms/PickChoice",
+  component: Week,
+} satisfies Meta<typeof Week>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Press a team: it shows chosen at once with a spinner, then the card says "Saved". */
+export const SavesOnPress: Story = {};
+
+/** Press the other team of a picked game: the earlier pick gives way at once, before the save lands. */
+export const ChangesAPick: Story = { args: { picked: { "Bills at Chiefs": ["Kansas City Chiefs"], "Packers at Bears": ["Green Bay Packers"] } } };
+
+/** Press a team to see the held look: the pressed one spins, every other choice is dimmed and takes no press. */
+export const HeldWhileOneSaves: Story = { args: { picked: { "Packers at Bears": ["Green Bay Packers"] }, write: neverLands } };
+
+/** Press a team: it goes back, and the app-level message names the team and the reason until dismissed. */
+export const Refused: Story = { args: { write: isRefused } };
+
+/** A team the entry cannot pick says why at its end, and takes no press. */
+export const Unavailable: Story = {
+  args: {
+    games: [{ name: "Bills at Chiefs", teams: [{ name: "Buffalo Bills", unavailable: "Used · Week 11" }, { name: "Kansas City Chiefs" }] }],
+  },
+};
+
+/** A set that takes several: each press adds a choice or takes it away, and the others stay. */
+export const TakesSeveral: Story = {
+  args: {
+    games: [{ name: "Tier 1", teams: [{ name: "Scottie Scheffler" }, { name: "Rory McIlroy" }, { name: "Jon Rahm" }, { name: "Xander Schauffele" }] }],
+    picked: { "Tier 1": ["Scottie Scheffler"] },
+    selects: "several",
+  },
+};

@@ -264,7 +264,7 @@ Copy to clipboard. It says Copied, shows an inline error when the browser refuse
 - **Story:** [copy-button.stories.tsx](./copy-button.stories.tsx)
 
 ### `SavedLine`
-The quiet "Saved" beside choices that save on a press, such as a game pick. A `Switch` shows its own.
+The quiet "Saved" beside choices that save on a press. A `Switch` shows its own, and pick choices show `PicksSavedLine`.
 - **Use when:** the write is an `apiSaveOnPress` (`rules/react-ui-rules.md` §4 *Writes*); put it in the section's `trailing` slot.
 - **Props that matter:** `savedInPlace`, which only `useWrite` gives, for that kind of write alone.
 - **Don't:** show a toast for each press, or build the value from a page's own state.
@@ -462,6 +462,34 @@ The switch (a toggle): one setting that is on or off and takes effect the moment
   its refusal. `onCheckedChange`, a switch that saves nothing, is in transition and takes no new
   caller.
 - **Story:** [switch.stories.tsx](./switch.stories.tsx)
+
+### `PickChoice`, `PickChoiceSet` and `PicksSavedLine`
+The pick choice: one choice among an entry's picks that saves the moment it is pressed (#4252).
+It is the one pressable surface of every pick screen. A drawing in `features/contests` (a game's
+side, a player's row, a board's box, a bracket game's team) supplies only what is inside it.
+- **Use when:** the choice is the person's answer in a contest and saves on the press.
+- **What it does for you:** give it `pick={{ write, request, label }}` and it owns the press. It
+  shows where it is going at once, with a spinner, and takes no second press. While it saves,
+  every other choice of its group is held (dimmed, no press), and so is the Submit of the same
+  group. Saved, the group's one `PicksSavedLine` says "Saved" until the next press. Refused, it
+  goes back and the app-level message names the pick and why, until dismissed or the next press.
+- **The set:** every choice stands in a `PickChoiceSet`, which names what is being chosen and says
+  whether it takes `one` (a radio group; the earlier choice gives way as soon as another is
+  pressed) or `several` (pressed buttons). Which it is comes from the contest's rules in the API's
+  answer. Arrow keys move between a set's choices without choosing, since a choice is a save.
+- **The group:** choices given the same write wait for each other. Writes that must also wait (a
+  pick and its unpick, the Submit, the card's save) are named once, at module level, with
+  `writesThatWait` in `lib/api-writes.ts`.
+- **Don't use when:** the value is saved with a form (a radio or checkbox field); it is a setting
+  that is on or off (`Switch`); it happens once (`Button` given its action); it changes what the
+  page shows (`ViewFilter`, `FilterPicker`); it can no longer change (`LockedChoice`).
+- **Props that matter:** `isChosen` and `unavailable` (why it cannot be pressed, shown at its
+  end), both facts from the API's answer; `pick`. `trial` is for the setup preview alone, which
+  saves nothing.
+- **Don't:** call `useWrite` beside it, hold "which one is saving" or the chosen value on the
+  page, draw its refusal, work out `unavailable` from what else is chosen, or give a drawing a
+  press of its own. A new drawing is a review question.
+- **Story:** [pick-choice.stories.tsx](./pick-choice.stories.tsx)
 
 ### `DateTimeField` and `TimeZoneSelect`
 A date and time entry box in the member's zone, and the time zone drop-down (US zones first).

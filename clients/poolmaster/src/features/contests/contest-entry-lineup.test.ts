@@ -155,6 +155,7 @@ describe('merging one pick change\'s answer into the room', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       entryStatus: 'DRAFT',
+      returnedToDraft: false,
       picks: picked.map((id) => pick('entry-1', id, '2026-04-15T11:00:00.000Z')),
       lineupSummary: summary ? { ...summary, cheapestFill: 40.01 } : null,
       ...overrides,
