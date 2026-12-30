@@ -51,6 +51,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
 ## 2. Action Hierarchy
 
 - Each surface should have one clear primary action.
+- On a phone the one primary action is always in reach: where it can scroll out of view, the
+  page's template shows it in the sticky bar, and a page never adds the bar itself.
 - Secondary actions should be visually quieter than the primary action.
 - Destructive actions must be visually distinct from ordinary secondary actions.
 - Follow a conventional hierarchy similar to Material-style button treatment:
@@ -76,6 +78,24 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Menus should contain quick actions or quick switching, not miniature pages.
 - Dialogs should stay focused on a single task with clear primary and secondary
   actions.
+- **Save, Submit and Cancel** (#3452, owner 2026-12-16 and 2026-12-30). One
+  behaviour on every member and commissioner screen, for a button on a page
+  as for a dialog. It is the shared write action's, never wired by a screen
+  (`react-ui-rules.md` §4 *Writes*).
+  - **Save saves and says so.** No "are you sure?" first. A short toast
+    confirms it. A page that stays open turns its Save off until something
+    changes again; a dialog closes; a form page goes back to where it was
+    opened from.
+  - **A failure shows in place**: in the dialog, or above the page's buttons.
+    Nothing closes and nothing typed is lost.
+  - **Submit asks "are you sure?" only when the action is hard to reverse**,
+    with a `ConfirmDialog`: mostly commissioner and root admin actions that
+    commit something for others (opening a contest to the league). Never for
+    what a person can change or take back later, so not for a member's entry.
+  - **Cancel leaves without writing.**
+  - **A pick that saves as it is tapped** shows a quiet "Saved" line beside the
+    picks, not a toast for each tap. A toast comes on Submit, and when a change
+    turns a submitted entry back into a draft.
 - **Dialogs and save feedback** (#1599). Every dialog is one of three shared
   types, never a hand-built `Modal`:
   - **`FormModal`** to edit something; **`ConfirmDialog`** for yes/no, danger
@@ -84,9 +104,10 @@ Use those conventions as the starting point, but bias toward a consumer app:
     approved picker pattern too: its shared template returns with its first
     caller (it left with its last one, the field's add-participants dialog,
     #3290).
-  - A successful save closes the dialog, the page shows the new value at once
-    (the cache is updated, no reload), and a short toast confirms it ("Profile
-    saved"). No green success box on the page or in the dialog.
+  - A successful save closes the dialog, the page shows the new value (the
+    reads it changed are filled from the save's answer or read again, no
+    reload), and a short toast confirms it ("Profile saved"). No green success
+    box on the page or in the dialog.
   - The exception is a result the person must use next, such as an invite whose
     email could not be sent: it stays on the page as a `Notice` (info or
     warning) or a row with a `CopyButton`, never a green box.

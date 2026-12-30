@@ -220,7 +220,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         userName: formatPersonName(user),
         leagueName: league.name,
         contestName: contest.name,
-        event: buildEmailEventHeader(this.deps.appBaseUrl, summary.firstEvent, summary.sportLeagueName),
+        event: buildEmailEventHeader(this.deps.appBaseUrl, summary.firstEvent, summary.firstEvent.sportLeagueName),
         events: summary.sportEvents.map(toEmailEvent),
         format: buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType),
         rules: summary.rules(user.locale),
@@ -263,7 +263,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         leagueName: league.name,
         contestName: contest.name,
         // A season contest's events are all in one sport league, the first event's.
-        event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, summary.sportLeagueName),
+        event: buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName),
         format: buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType),
         ...(eventFormat !== null && { eventFormat: eventFormat(user.locale) }),
         rules: summary.rules(user.locale),

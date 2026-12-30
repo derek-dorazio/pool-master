@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ReadOnlyDetailModal } from "./modal-templates";
 import { Toaster } from "./toaster";
-import { dismissAllToasts, dismissToast, getShownToasts, showToast } from "./toast-store";
+import { dismissAllToasts, dismissToast, getShownToasts, showToast } from "@/lib/toast-store";
 
 describe("Toaster", () => {
   it("shows each toast called for anywhere in the app, in order, with its second line", () => {

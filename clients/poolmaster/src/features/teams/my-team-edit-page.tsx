@@ -28,5 +28,5 @@ export function MyTeamEditPage() {
     return <Navigate replace to={teamPath} />;
   }
 
-  return <EditTeamForm isViewerOwn key={team.id} leagueCode={leagueCode} leagueId={league.id} returnTo={teamPath} team={team} />;
+  return <EditTeamForm isViewerOwn key={team.id} leagueId={league.id} returnTo={teamPath} team={team} />;
 }

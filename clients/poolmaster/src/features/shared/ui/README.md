@@ -37,7 +37,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | Who or what one thing is | `DetailsPeek` (i) |
 | A row's breakdown | `ExpandableRow` |
 | What the reader must know now | `Notice` |
-| A save went through | a toast (`showToast` or `useMutationActionWorkflow`) |
+| A save went through | the toast its write's `saved` answers (`apiWrite` in `@/lib/api-writes`) |
 | A read is loading, failed or empty | `QueryState` |
 | A page that is only a status | `StatusPage` |
 | A table with search, sort or filters | `DataGrid` |
@@ -76,6 +76,9 @@ Holds the header's place while a page whose header names the thing being read lo
 ### `PublicInviteJoinPage`
 The frame of a public invitation or join page.
 - **Use when:** someone arrives from an invite link and is asked to join.
+- **Props that matter:** `primaryAction` is data, a `PrimaryAction` or a link (`label`, `to`,
+  `testId`), because the template draws it twice: in its row, and in the phone's
+  `StickyActionBar` while that row is out of view (the row's test id with `-sticky`).
 - **Story:** [page-templates.stories.tsx](./page-templates.stories.tsx)
 
 ### `StatusPage`
@@ -398,8 +401,12 @@ A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save foote
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 4).
 - **Don't use when:** three simple fields or fewer; that is a `FormModal`.
 - **Props that matter:** `help` for how the form works; `preview` under the fields. A
-  `FormPage` saved by one mutation takes its submit, pending state and error from
+  `FormPage` saved by one write takes its submit, pending state and error from
   `formPageSave` in `@/lib/form-page-save`.
+- **On a phone:** Save stays in the `StickyActionBar` while the footer is out of view, with its
+  test id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused
+  save scrolls `errorMessage` into view and focuses it, wherever Save was pressed. A refusal that is
+  its own notice (Create contest's full plan) is wrapped in `FormPageRefusal`, which does the same.
 - **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
 
 ### `FormSection`
@@ -557,10 +564,12 @@ A bar for a value against a limit.
 
 ### Toasts: `Toaster`, `showToast`, `useMutationActionWorkflow`
 A save that went through closes its dialog and confirms with a toast.
-- **Use when:** completed create, update, lifecycle, copy, invite and delete outcomes. Call
-  `showToast`, or give `useMutationActionWorkflow` a `successToast`; the hook also centralizes
-  pending state, error feedback, query invalidation, modal close, optional navigation and
-  lifecycle logging. The app's one `Toaster` is mounted at the root, so a toast outlives the
+- **Use when:** completed create, update, lifecycle, copy, invite and delete outcomes. A write's
+  toast is the `saved` of its definition (`apiWrite` in `@/lib/api-writes`,
+  `rules/react-ui-rules.md` §4 *Writes*), which also holds its invalidation and log lines.
+  `showToast` is for an outcome that is not a write (a copied link), and for a write's refusal
+  whose row or dialog is gone by the time it is known. `useMutationActionWorkflow`
+  is the old way, going file by file (#3613). The app's one `Toaster` is mounted at the root, so a toast outlives the
   dialog it closed or the page it left.
 - **Don't use when:** validation the user must fix before submitting; that is an inline
   `Notice`, `ServerErrorBar` or `FormModal` error. Never `alert()` or a green success box.
@@ -572,7 +581,9 @@ A save that went through closes its dialog and confirms with a toast.
 
 ### `StickyActionBar`
 The slim bar a phone keeps at the bottom while `watch`, the block it stands in for, is out of
-view: an event page's hero button, or a pick page's submit section. Wider screens never show it.
+view: an event page's hero button, a pick page's submit section, or the action row of a `FormPage`
+or `PublicInviteJoinPage`. Wider screens never show it.
+- **Don't use when:** the page is on `FormPage` or `PublicInviteJoinPage`; the template brings it.
 - **Story:** [sticky-action-bar.stories.tsx](./sticky-action-bar.stories.tsx)
 
 ## Primitives

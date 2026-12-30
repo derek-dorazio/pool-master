@@ -296,6 +296,8 @@ export const ReadMemoKey = {
   /** The kinds a league syncs, as its events read them (#3993), by the league. */
   sportLeagueEventSyncs: 'sport-league:event-syncs:',
   sportLeagueName: 'sport-league:name:',
+  /** A Season's name and year with its league's name (#4198), by the Season: under the league's prefix, so a write of the league forgets them; a Season's name and year never change. */
+  seasonIdentity: 'sport-league:season-identity:',
   sportLeagueReleaseSettings: 'sport-league:release-settings:',
   /** A seed group's names in one Season (#3993), by the group and the Season competition; a write of a Season's names forgets them. */
   seedGroupNames: 'seed-group:names:',

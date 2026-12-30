@@ -7,7 +7,6 @@
 import type {
   ContestConfigurationRepository,
   SportEventRepository,
-  SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
@@ -28,15 +27,13 @@ import {
 import { displayString } from '@poolmaster/shared/display-strings';
 import { contestCutoff, cutoffTiming, type ContestCutoff } from '../contests/entry-window';
 import { readCutoffLocks } from '../contests/cutoff-locks';
-import { readEventsOnce, readSportLeagueNamesOnce, readTiersOnce } from '../events/event-reads';
+import { readEventsOnce, readTiersOnce } from '../events/event-reads';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { withScoringOfType } from '../../mappers/contest-management.mapper';
 
 export interface ContestSummaryDeps {
   configurations: Pick<ContestConfigurationRepository, 'findSummarySettingsByContest'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
-  /** The first event's sport league, for its name. */
-  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   tiers: Pick<SportEventTierService, 'countTiersOfSet' | 'salaryCaps'>;
 }
 
@@ -44,8 +41,6 @@ export interface ContestSummary {
   /** The contest's events, in sequence order. */
   sportEvents: SportEvent[];
   firstEvent: SportEvent;
-  /** The first event's sport league's name; '' when it is gone. */
-  sportLeagueName: string;
   /** "Pick 1 golfer from each of 6 tiers. The best 4 scores count.", in a recipient's locale (#1962). */
   rules: (locale?: string | null) => string;
   /** "1 entry per member", or "No limit on entries per member", in a recipient's locale. */
@@ -56,7 +51,7 @@ export interface ContestSummary {
 
 /**
  * The summary's event reads, each made once however many contests a fan-out summarizes (#1199):
- * the events (`known` ones are not read at all), their sport leagues and tiers. Build it
+ * the events (`known` ones are not read at all) and their tiers. Build it
  * before the fan-out's loop and summarize each contest with it.
  */
 export function shareSummaryReads(
@@ -66,7 +61,6 @@ export function shareSummaryReads(
   return {
     configurations: deps.configurations,
     sportEvents: readEventsOnce(deps.sportEvents, known),
-    sportLeagues: readSportLeagueNamesOnce(deps.sportLeagues),
     tiers: readTiersOnce(deps.tiers),
   };
 }
@@ -85,7 +79,6 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   if (!first || settings === null) return null;
   const { rules, scoring, maxEntriesPerSquad } = settings;
 
-  const sportLeagueNames = await deps.sportLeagues.findNames([first.sportLeagueId]);
   const tierCount = picksByTier(rules.contestType)
     // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
     ? await deps.tiers.countTiersOfSet(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))
@@ -98,7 +91,6 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   return {
     sportEvents,
     firstEvent: first,
-    sportLeagueName: sportLeagueNames.get(first.sportLeagueId) ?? '',
     rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(maxEntriesPerSquad, locale),
     cutoff: contestCutoff(rules, contest),

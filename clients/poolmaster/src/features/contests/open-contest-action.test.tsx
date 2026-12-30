@@ -31,7 +31,7 @@ function renderAction() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <OpenContestAction contestId="contest-1" contestName="Masters Pool" leagueId="league-1" />
+      <OpenContestAction contestId="contest-1" leagueId="league-1" />
       <Toaster />
     </QueryClientProvider>,
   );
@@ -51,7 +51,7 @@ describe('OpenContestAction', () => {
   });
 
   it('asks first, then opens the contest for its league, closes the dialog and says so in a toast', async () => {
-    openContestMock.mockResolvedValue({ data: { contest: { id: 'contest-1', status: 'OPEN' } } });
+    openContestMock.mockResolvedValue({ data: { contest: { id: 'contest-1', name: 'Masters Pool', status: 'OPEN' } } });
 
     renderAction();
     await confirmOpen();

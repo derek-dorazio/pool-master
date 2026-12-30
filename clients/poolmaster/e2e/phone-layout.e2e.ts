@@ -3,7 +3,7 @@ import type { CreateContestMenuResponse, LeagueContextResponse } from '@poolmast
 import { adminApiHeaders } from './helpers/admin-api';
 import { readAdminCredentials } from './helpers/admin-session';
 import { removeLeague, removeUser, type JourneyUser } from './helpers/journey-teardown';
-import { readCsrfToken } from './helpers/browser-writes';
+import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eEmail, e2eLeagueCode, e2eName, e2eUsername } from './helpers/test-marker';
 
@@ -34,8 +34,8 @@ test.use({
   actionTimeout: 20_000,
 });
 
-/** Each attempt's league and commissioner, recorded as the test creates them, for teardown. */
-const created: { leagueCode: string; commissioner: JourneyUser }[] = [];
+/** Each attempt's league and users, recorded as the test creates them, for teardown. */
+const created: { leagueCode: string; users: JourneyUser[] }[] = [];
 
 test.afterAll(async ({ playwright }, testInfo) => {
   if (created.length === 0) return;
@@ -47,12 +47,14 @@ test.afterAll(async ({ playwright }, testInfo) => {
       console.error('[teardown] admin sign-in failed; the phone layout spec\'s leagues and users may remain');
       return;
     }
-    for (const { leagueCode, commissioner } of created) {
+    for (const { leagueCode, users } of created) {
       // Teardown is not the thing under test: report what was left, never fail the test.
       await removeLeague(api, headers, leagueCode, log)
         .catch((error: unknown) => console.error(`[teardown] could not remove league ${leagueCode}:`, error));
-      await removeUser(api, headers, commissioner, log)
-        .catch((error: unknown) => console.error(`[teardown] could not remove ${commissioner.username}:`, error));
+      for (const user of users) {
+        await removeUser(api, headers, user, log)
+          .catch((error: unknown) => console.error(`[teardown] could not remove ${user.username}:`, error));
+      }
     }
   } finally {
     await api.dispose();
@@ -95,7 +97,7 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
   };
   const leagueCode = e2eLeagueCode('H', runId);
   const leagueName = e2eName('Phone', runId);
-  created.push({ leagueCode, commissioner });
+  created.push({ leagueCode, users: [commissioner] });
 
   await test.step('the sign-in page fits the phone and its fields do not zoom', async () => {
     await page.goto('/');
@@ -165,4 +167,57 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     await expect(pinnedChip).toBeInViewport({ ratio: 1 });
     await expectFitsPhone(page);
   });
+});
+
+test('an invited member joins a league on a phone from the bar at the bottom of the screen, without scrolling down to the button under the icons', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const runId = newRunId();
+  const [commissioner, member] = (['pc', 'pm'] as const).map((role): JourneyUser => ({
+    username: e2eUsername(role, runId),
+    email: e2eEmail(role, runId),
+    firstName: 'E2E',
+    lastName: `Phone ${runId}`,
+  }));
+  const leagueCode = e2eLeagueCode('J', runId);
+  created.push({ leagueCode, users: [commissioner, member] });
+  let joinUrl = '';
+
+  await test.step('a commissioner creates a league and its join link', async () => {
+    await page.goto('/');
+    await page.getByTestId('auth-mode-register').click();
+    await registerFreshUser(page, commissioner);
+    await page.getByTestId('welcome-choice-start').click();
+    await page.getByTestId('welcome-create-league').click();
+    await page.getByTestId('create-league-code').fill(leagueCode);
+    await page.getByTestId('create-league-name').fill(e2eName('Phone join', runId));
+    const { league } = await submitAndRead<{ league: { id: string } }>(page, 'create-league-submit', 'POST', '/api/v1/leagues');
+    await expect(page.getByTestId('league-home')).toBeVisible();
+    await page.goto(`/league/${leagueCode}/admin/invites`);
+    const { invitation } = await submitAndRead<{ invitation: { inviteCode: string } }>(page, 'league-create-join-url', 'POST', `/api/v1/leagues/${league.id}/invite-link`);
+    const joinUrlField = page.getByTestId('league-join-url');
+    await expect(joinUrlField).toHaveValue(new RegExp(`/invite/${invitation.inviteCode}$`));
+    joinUrl = await joinUrlField.inputValue();
+  });
+
+  // The member's own browser: a new context takes this file's phone settings.
+  const context = await browser.newContext();
+  try {
+    const phone = await context.newPage();
+    await test.step('the member signs up from the link, and Join league is on screen before any scrolling', async () => {
+      await phone.goto(joinUrl);
+      await phone.getByTestId('invite-create-account').click();
+      await registerFreshUser(phone, member);
+      await expect(phone.getByTestId('join-league-page')).toBeVisible();
+      await expect(phone.getByTestId('invite-accept')).not.toBeInViewport();
+      await expect(phone.getByTestId('invite-accept-sticky')).toBeInViewport({ ratio: 1 });
+      expect(await phone.evaluate(() => window.scrollY)).toBe(0);
+    });
+
+    await test.step('tapping it joins the league and opens its home', async () => {
+      await phone.getByTestId('invite-accept-sticky').tap();
+      await expect(phone.getByTestId('league-home')).toBeVisible();
+    });
+  } finally {
+    await context.close();
+  }
 });

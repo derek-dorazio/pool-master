@@ -1,16 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useRef, type ReactNode } from 'react';
-import { Button, Notice, SectionCard, StickyActionBar, Text } from '@/features/shared/ui';
+import { Button, Notice, SectionCard, StickyActionBar, Text, type PrimaryAction } from '@/features/shared/ui';
 import { EntryNameField } from './entry-name-field';
-
-/** The card's one button: Submit (or Submit week, Submit bracket), or Save once nothing is left to submit. */
-export type EntryFinishAction = {
-  disabled: boolean;
-  isBusy: boolean;
-  label: string;
-  onClick: () => void;
-  testId: string;
-};
 
 /**
  * The last card on every pick screen (#1769): the entry's name, the tiebreaker where the contest
@@ -30,8 +21,11 @@ export function EntryFinishCard({
   nameOnly = false,
   testId,
 }: {
-  /** The card's button, or null when there is nothing to save or submit now. */
-  action: EntryFinishAction | null;
+  /**
+   * The card's one button: Submit (or Submit week, Submit bracket), or Save once nothing is left
+   * to submit. Null when there is nothing to save or submit now.
+   */
+  action: PrimaryAction | null;
   /** The page's own fields under the name, such as the tiebreaker. */
   children?: ReactNode;
   /** Why the last save or submit was refused. */

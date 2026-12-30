@@ -2101,6 +2101,26 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     expect(screen.queryByText('Plan limit reached.')).not.toBeInTheDocument();
   });
 
+  it('brings the plan refusal into view and focuses it once it can be read, since Create contest can be pressed far from it on a phone', async () => {
+    primeRefusal('PREMIUM');
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+
+    try {
+      renderCreateContestPage();
+      await waitForStartingChoices();
+      scroll.mockClear();
+      await submitOnceReady();
+
+      const refused = await screen.findByTestId('create-contest-plan-refused');
+      expect(scroll).toHaveBeenCalledTimes(1);
+      const broughtIntoView = scroll.mock.contexts[0];
+      expect(broughtIntoView).toContainElement(refused);
+      expect(broughtIntoView).toHaveFocus();
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
   it('stops at the cap, offering no upgrade but linking to the Plan page, when the API names no plan to upgrade to', async () => {
     primeRefusal(null);
 

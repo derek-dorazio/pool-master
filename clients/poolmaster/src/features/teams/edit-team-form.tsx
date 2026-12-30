@@ -2,14 +2,21 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
-import { type SquadDto, updateLeagueSquad } from '@/lib/api';
+import { type SquadDto, updateLeagueSquadMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { FormPage } from '@/features/shared/ui';
 import { formPageSave } from '@/lib/form-page-save';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { TeamFormFields } from './team-form-fields';
 import { teamFormSchema, type TeamFormValues } from './team-form-schema';
 import { teamReads } from './use-league-squads-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
+
+const editTeamWrite = apiWrite(updateLeagueSquadMutation, {
+  // The league context carries the viewer's team name, which the league menu shows.
+  invalidates: (_answer, request) => [...teamReads(request.path.id), ...leagueContextReadsOfEveryLeague()],
+  saved: () => ({ title: displayString('page.teams.teamSaved'), tone: 'success' }),
+  log: { feature: 'edit-team-form', action: 'team.save' },
+});
 
 /**
  * Edit team: name and icon together, saved in one request. Mount it with `key={team.id}` so the
@@ -18,14 +25,12 @@ import { leagueContextReads } from '@/features/leagues/league-cache';
  */
 export function EditTeamForm({
   isViewerOwn,
-  leagueCode,
   leagueId,
   returnTo,
   team,
 }: {
   /** Whether the viewer is editing their own squad, which the field labels speak to. */
   isViewerOwn: boolean;
-  leagueCode: string;
   leagueId: string;
   /** Where Cancel and a successful Save go. */
   returnTo: string;
@@ -37,33 +42,24 @@ export function EditTeamForm({
     defaultValues: { name: team.name, iconKey: team.iconKey },
   });
 
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (values: TeamFormValues) => {
-      const response = await updateLeagueSquad({
-        path: { id: leagueId, squadId: team.id },
-        body: { name: values.name, iconKey: values.iconKey },
-      });
-      return response.data.squad;
-    },
-    onSuccess: () => {
-      void navigate(returnTo);
-    },
-    // The league context carries the viewer's team name, which the league menu shows.
-    invalidates: [...teamReads(leagueId), ...leagueContextReads(leagueCode)],
-  });
+  const save = useWrite(editTeamWrite);
 
   return (
     <FormPage
       cancelTo={returnTo}
       help={displayString('page.teams.teamTheNameAnd')}
-      {...formPageSave(form, saveMutation, displayString('page.teams.teamWeCouldNot'))}
+      {...formPageSave(form, save, {
+        errorFallback: displayString('page.teams.teamWeCouldNot'),
+        request: (values) => ({ path: { id: leagueId, squadId: team.id }, body: { name: values.name, iconKey: values.iconKey } }),
+        then: () => void navigate(returnTo),
+      })}
       pendingLabel={displayString('page.teams.teamSaving')}
       submitLabel={displayString('page.teams.createTeamSave')}
       submitTestId="edit-team-save"
       testId="edit-team-page"
       title={displayString('page.teams.teamEditNameAnd')}
     >
-      <TeamFormFields disabled={saveMutation.isPending} form={form} idPrefix="edit-team" isViewerOwn={isViewerOwn} />
+      <TeamFormFields disabled={save.isPending} form={form} idPrefix="edit-team" isViewerOwn={isViewerOwn} />
     </FormPage>
   );
 }

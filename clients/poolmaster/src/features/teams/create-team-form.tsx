@@ -2,15 +2,22 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TeamIconKey } from '@poolmaster/contract';
 import { useForm } from 'react-hook-form';
-import { createLeagueSquad } from '@/lib/api';
+import { createLeagueSquadMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { FormPage } from '@/features/shared/ui';
 import { formPageSave } from '@/lib/form-page-save';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { TeamFormFields } from './team-form-fields';
 import { createTeamFormSchema, type TeamFormValues } from './team-form-schema';
 import { teamReads } from './use-league-squads-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
+
+const createTeamWrite = apiWrite(createLeagueSquadMutation, {
+  // The league context names the viewer's team, so My team then shows the new one.
+  invalidates: (_answer, request) => [...teamReads(request.path.id), ...leagueContextReadsOfEveryLeague()],
+  saved: () => ({ title: displayString('page.teams.createTeamSaved'), tone: 'success' }),
+  log: { feature: 'create-team-form', action: 'team.create' },
+});
 
 /**
  * Create team: for a member who has no team yet in this league (a commissioner who just created
@@ -35,22 +42,17 @@ export function CreateTeamForm({
     },
   });
 
-  const createMutation = useInvalidatingMutation({
-    mutationFn: async (values: TeamFormValues) => {
-      const response = await createLeagueSquad({
-        path: { id: leagueId },
-        body: { ...(values.name === '' ? {} : { name: values.name }), iconKey: values.iconKey },
-      });
-      return response.data.squad;
-    },
-    invalidates: [...teamReads(leagueId), ...leagueContextReads(leagueCode)],
-  });
+  const create = useWrite(createTeamWrite);
 
   return (
     <FormPage
       cancelTo={buildLeaguePath(leagueCode)}
       help={displayString('page.teams.createTeamEveryMemberPlays')}
-      {...formPageSave(form, createMutation, displayString('page.teams.createTeamWeCouldNot'))}
+      {...formPageSave(form, create, {
+        errorFallback: displayString('page.teams.createTeamWeCouldNot'),
+        // A blank name is left out: the API names the team after the member.
+        request: (values) => ({ path: { id: leagueId }, body: { ...(values.name === '' ? {} : { name: values.name }), iconKey: values.iconKey } }),
+      })}
       isSubmitDisabled={isInactiveLeague}
       pendingLabel={displayString('page.teams.createTeamCreating')}
       submitLabel={displayString('page.teams.createTeamSave')}
@@ -59,7 +61,7 @@ export function CreateTeamForm({
       title={displayString('page.teams.createTeamCreateYourTeam')}
     >
       <TeamFormFields
-        disabled={isInactiveLeague || createMutation.isPending}
+        disabled={isInactiveLeague || create.isPending}
         form={form}
         idPrefix="create-team"
         isViewerOwn
