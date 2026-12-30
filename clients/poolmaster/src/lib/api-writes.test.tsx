@@ -203,7 +203,7 @@ describe('useWrite runs one defined write', () => {
     let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
     await act(async () => { outcome = await result.current.run(request); });
 
-    expect(outcome).toEqual({ saved: false, error: refusal });
+    expect(outcome).toMatchObject({ saved: false, error: refusal });
     await waitFor(() => expect(result.current.error).toBe(refusal));
     expect(getShownToasts()).toHaveLength(0);
     expect(queryClient.getQueryState(teamRead('team-1').queryKey)?.isInvalidated).toBe(true);
@@ -218,7 +218,7 @@ describe('useWrite runs one defined write', () => {
     let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
     await act(async () => { outcome = await result.current.run(request); });
 
-    expect(outcome).toEqual({ saved: false, error: offline });
+    expect(outcome).toEqual({ saved: false, error: offline, refusal: 'That did not go through. Try again.' });
     await waitFor(() => expect(result.current.error).toBe(offline));
   });
 
@@ -345,7 +345,7 @@ describe('a write sends what the pressed render shows (#3613)', () => {
     let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
     await act(async () => { outcome = await result.current.run(request); });
 
-    expect(outcome).toEqual({ saved: false, error: new Error('refused') });
+    expect(outcome).toMatchObject({ saved: false, error: new Error('refused') });
     await waitFor(() => expect(result.current.error?.message).toBe('refused'));
   });
 

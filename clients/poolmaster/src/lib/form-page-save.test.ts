@@ -12,8 +12,8 @@ type Answer = { league: Values };
 
 const requestOf = (values: Values): Request => ({ path: { id: 'league-1' }, body: values });
 
-function save(overrides: Partial<WriteAction<Answer, Request>> = {}, outcome: WriteOutcome<Answer> = { saved: false, error: new Error('refused') }) {
-  return { error: null, isPending: false, reset: vi.fn(), run: vi.fn<(request: Request) => Promise<WriteOutcome<Answer>>>().mockResolvedValue(outcome), ...overrides };
+function save(overrides: Partial<WriteAction<Answer, Request>> = {}, outcome: WriteOutcome<Answer> = { saved: false, error: new Error('refused'), refusal: 'refused' }) {
+  return { error: null, refusal: null, isPending: false, reset: vi.fn(), run: vi.fn<(request: Request) => Promise<WriteOutcome<Answer>>>().mockResolvedValue(outcome), ...overrides };
 }
 
 function submitEvent(): SubmitEvent<HTMLFormElement> {

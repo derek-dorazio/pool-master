@@ -102,13 +102,16 @@ export function extractErrorMessage(
 export class ApiError extends Error {
   readonly code?: string;
   readonly details?: unknown;
+  /** The HTTP status the API answered with, where the client knew it: what tells a refusal (4xx) from a server fault (5xx). */
+  readonly status?: number;
 
-  constructor(payload: unknown) {
+  constructor(payload: unknown, status?: number) {
     const envelope = isErrorEnvelope(payload) ? payload.error : undefined;
     super(envelope?.message ?? DEFAULT_FALLBACK);
     this.name = 'ApiError';
     this.code = envelope?.code;
     this.details = envelope?.details;
+    this.status = status;
   }
 }
 

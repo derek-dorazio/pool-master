@@ -2,6 +2,7 @@ import type { Decorator, Preview } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
 import { MemoryRouter } from 'react-router';
+import { Toaster } from '../src/features/shared/ui/toaster';
 import '../src/styles/globals.css';
 
 type Scheme = 'light' | 'dark';
@@ -21,6 +22,8 @@ const withAppFrame: Decorator = (Story, context) => (
     <MemoryRouter>
       <ColorSchemeFrame scheme={context.globals['scheme'] === 'dark' ? 'dark' : 'light'}>
         <Story />
+        {/* The app-level message: a story that saves or is refused shows it, as the app does. */}
+        <Toaster />
       </ColorSchemeFrame>
     </MemoryRouter>
   </QueryClientProvider>

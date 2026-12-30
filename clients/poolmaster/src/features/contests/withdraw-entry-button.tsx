@@ -1,9 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useState } from 'react';
 import { withdrawContestEntryMutation, type ContestDetailDto } from '@/lib/api';
-import { apiWrite, useWrite } from '@/lib/api-writes';
-import { extractErrorMessage } from '@/lib/errors';
-import { Button, ConfirmDialog } from '@/features/shared/ui';
+import { apiWrite } from '@/lib/api-writes';
+import { Button } from '@/features/shared/ui';
 import { contestEntryWriteReads } from './use-contest-entries';
 
 const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
@@ -13,6 +11,14 @@ const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
     title: displayString('page.contests.withdrawEntryDone', { name: shown.entryName }),
     tone: 'success',
   }),
+  refused: { fallback: displayString('page.contests.withdrawEntryFailed') },
+  // One way: the entry and its picks are gone, so it asks first, naming the entry.
+  asks: {
+    title: (_request, shown) => displayString('page.contests.withdrawEntryTitle', { name: shown.entryName }),
+    sentence: (_request, shown) => displayString('page.contests.withdrawEntryFacts', { name: shown.entryName }),
+    confirmLabel: displayString('page.contests.withdrawEntry'),
+    tone: 'danger',
+  },
   log: { feature: 'withdraw-entry-button', action: 'contestEntry.withdraw' },
 });
 
@@ -23,45 +29,16 @@ const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
  * dialog and keeps it open.
  */
 export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: Pick<ContestDetailDto, 'id'>; entryId: string; entryName: string }) {
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const withdraw = useWrite(withdrawEntryWrite);
-  const confirm = async () => {
-    const outcome = await withdraw.run({ path: { contestId: contest.id, entryId } }, { entryName });
-    if (outcome.saved) setIsDialogOpen(false);
-  };
-
   return (
-    <>
-      <Button
-        aria-label={displayString('page.contests.withdrawEntryOf', { name: entryName })}
-        data-action="withdraw"
-        data-testid={`contest-board-withdraw-entry-${entryId}`}
-        onClick={() => {
-          withdraw.reset();
-          setIsDialogOpen(true);
-        }}
-        size="xs"
-        variant="secondary"
-      >
-        {displayString('page.contests.withdrawEntry')}
-      </Button>
-      <ConfirmDialog
-        confirmLabel={displayString('page.contests.withdrawEntry')}
-        confirmTestId={`contest-board-withdraw-entry-${entryId}-confirm`}
-        description={displayString('page.contests.withdrawEntryFacts', { name: entryName })}
-        error={withdraw.error === null
-          ? null
-          : extractErrorMessage(withdraw.error, { fallback: displayString('page.contests.withdrawEntryFailed') })}
-        isPending={withdraw.isPending}
-        onCancel={() => setIsDialogOpen(false)}
-        onConfirm={() => void confirm()}
-        // Opened by its button, so the one change the dialog reports is a close (Escape).
-        onOpenChange={() => setIsDialogOpen(false)}
-        open={isDialogOpen}
-        testId={`contest-board-withdraw-entry-${entryId}-dialog`}
-        title={displayString('page.contests.withdrawEntryTitle', { name: entryName })}
-        tone="danger"
-      />
-    </>
+    <Button
+      action={{ write: withdrawEntryWrite, request: { path: { contestId: contest.id, entryId } }, shown: { entryName } }}
+      aria-label={displayString('page.contests.withdrawEntryOf', { name: entryName })}
+      data-action="withdraw"
+      data-testid={`contest-board-withdraw-entry-${entryId}`}
+      size="xs"
+      variant="secondary"
+    >
+      {displayString('page.contests.withdrawEntry')}
+    </Button>
   );
 }

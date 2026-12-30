@@ -130,8 +130,8 @@ async function refuseMissingBody(response: Response): Promise<Response> {
  * `extractErrorMessage` and `hasErrorCode`, and no call site wraps or re-throws. A network
  * failure, or the missing-body error above, is already an `Error` and passes through.
  */
-function toCodedError(error: unknown): Error {
-  return error instanceof Error ? error : new ApiError(error);
+function toCodedError(error: unknown, response: Response | undefined): Error {
+  return error instanceof Error ? error : new ApiError(error, response?.status);
 }
 
 client.setConfig(

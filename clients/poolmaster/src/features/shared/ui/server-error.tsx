@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from "react";
 import { extractErrorMessage, type ExtractErrorMessageOptions } from "@/lib/errors";
 import { Notice } from "./notice";
-import { Button } from "./button";
+import { RetryButton } from "./frame-buttons";
 
 export type ServerErrorDisplayProps = ExtractErrorMessageOptions & {
   action?: ReactNode;
@@ -27,9 +27,7 @@ export function ServerErrorBar({
   values,
 }: ServerErrorDisplayProps) {
   const retryAction = onRetry ? (
-    <Button onClick={onRetry} size="sm" type="button" variant="secondary">
-      {retryLabel}
-    </Button>
+    <RetryButton label={retryLabel} onClick={onRetry} type="button" />
   ) : null;
 
   return (

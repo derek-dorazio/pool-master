@@ -21,6 +21,7 @@ function renderButton() {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <StartEntryButton action="make-picks" contest={{ id: 'contest-1' }} label="Make your picks" leagueCode="BIGDAWGS" testId="start" />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -32,12 +33,11 @@ afterEach(() => {
 });
 
 describe('StartEntryButton — a refused new entry', () => {
-  it('shows the refusal in a danger notice on an ordinary page', async () => {
+  it('says the refusal in the app-level message, which stays until dismissed', async () => {
     renderButton();
 
-    const refusal = await screen.findByTestId('start-error');
-    expect(refusal).toHaveTextContent(REFUSAL);
-    expect(refusal).toHaveClass('rounded-lg');
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent(REFUSAL);
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
   });
 });
 

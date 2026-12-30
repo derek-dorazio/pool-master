@@ -42,7 +42,7 @@ describe("pool-master-3ew: shared modal templates", () => {
     );
 
     expect(screen.getByLabelText("Display name")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saving..." })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 

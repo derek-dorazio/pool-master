@@ -238,10 +238,21 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   answer is part of a read invalidates that read instead. `rereadsWhenRefused` names what to ask
   again when the write is refused. `log` names it in the log; the helper writes the started,
   succeeded and failed lines, so a screen writes none.
-- **`saved` is required: the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
+- **Every save confirms and every refusal has words** (#4236): a definition that names no
+  `saved` gets the shared "Saved" toast, and one that names no `refused` sentence gets the shared
+  "That did not go through."; neither can be set to nothing, and the API's own words
+  for a refusal code always win. A write that destroys, removes or cannot be undone states its
+  question in `asks`, so every piece that runs it asks the same way.
+- **`saved` is the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
   Where its words need what neither the request nor the answer carries, the definition types a
   third parameter and the press hands it over. Display values only.
-- **A screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler
+- **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
+  given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
+  and says a refusal in the app-level message, which stays until dismissed; a refusal shows
+  inside the question while that is open. A screen there calls no `useWrite`, keeps no open
+  state and draws no refusal. The two bullets below are for the shared pieces themselves and for
+  the screens a shared piece does not yet cover (`architecture-principles.md` §5 row J).
+- **Where no shared piece takes the write yet, a screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler
   builds the request from the render the person pressed in and calls `run(request)`. `run` never
   rejects: it answers `{ saved: true, answer }` or `{ saved: false, error }`, and what the screen
   does next (close, navigate, clear a draft) follows the `await`. No
@@ -250,8 +261,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   filled, the stale reads are marked and the toast is showing, so a dialog closes and a page
   navigates at once. `isPending` stays true until the re-reads are back, so a Save is not live
   again before its page changes.
-- **A failure shows in place, from the hook's `error`**: the form, dialog or bar that was
-  pressed. The `error` on the outcome is for a handler whose place is gone by then (a row the
+- **A failure shows in place, in words**: the form, dialog or bar that was pressed shows the
+  hook's `refusal` (the code's words, else the definition's sentence, else the shared one, with
+  "Try again." only when the API could not be reached or faulted). A button with no form or
+  dialog around it says it in the app-level message. The `error` on the outcome is for a handler whose place is gone by then (a row the
   refusal removed), which shows the reason in a danger toast with `showToast`, or one that puts
   the refusal on the form's fields. Never both.
 - **The log carries only the ids a request's path names** (`id` and names ending in `Id`). No
