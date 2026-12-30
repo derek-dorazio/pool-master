@@ -148,7 +148,7 @@ export function ManageTeamPage() {
                 </Button>
               )}
               facts={displayString('page.teams.manageTeamInactivateFacts')}
-              name={`Inactivate ${team.name}`}
+              name={displayString('page.teams.manageTeamInactivate', { team: team.name })}
             />
           )}
         </SectionRows>

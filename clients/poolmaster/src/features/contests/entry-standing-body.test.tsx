@@ -41,6 +41,21 @@ describe('EntryStandingBody: what an opened entry shows when it has little to sh
     expect(screen.getByTestId('contest-leaderboard-dropped-note')).toBeInTheDocument();
   });
 
+  it('lists a Season team not in the shown event after the picks with no score, saying Out only once it is out', () => {
+    openWith(rosterPicks({ picksOutsideField: [
+      { pickId: 'pick-8', participantId: 'participant-8', participantName: 'Morocco', isAlive: true },
+      { pickId: 'pick-9', participantId: 'participant-9', participantName: 'Qatar', isAlive: false },
+    ] }));
+
+    const [picked, alive, out] = ['pick-1', 'pick-8', 'pick-9'].map((pickId) => screen.getByTestId(`contest-leaderboard-pick-entry-2-${pickId}`));
+    expect(picked).toHaveTextContent('Scottie Scheffler');
+    expect(alive).toHaveTextContent('Morocco');
+    expect(alive).not.toHaveTextContent('Out');
+    expect(out).toHaveTextContent('Qatar');
+    expect(out).toHaveTextContent('Out');
+    expect(out).not.toHaveTextContent('-7');
+  });
+
   it('says none of a pick\'em entry\'s picks can be shown yet, rather than an empty table', () => {
     openWith(pickEmPicks({ picks: [] }));
 
