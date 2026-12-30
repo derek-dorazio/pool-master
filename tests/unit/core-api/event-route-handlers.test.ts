@@ -328,6 +328,18 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
     expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
   });
+
+  it.each(['listEventRounds', 'listEventFieldTeams', 'listEventSlotParticipants', 'listEventSlotTiers'] as const)('answers %s for a released event only to a member, and for a draft to a root admin (#4228)', async (read) => {
+    const { services, handlers } = fakes();
+    const slotParams = { ...params, seasonSlotId: 'season-slot-1' };
+
+    await callHandler(handlers[read], stubRequest({ params: slotParams, authUser: member }));
+    expect(services.sportEvents.requireReleasedEvent.mock.calls).toEqual([[EVENT_ID]]);
+    expect(services.sportEvents.requireEvent.mock.calls).toEqual([]);
+
+    await callHandler(handlers[read], stubRequest({ params: slotParams, authUser: admin }));
+    expect(services.sportEvents.requireEvent.mock.calls).toEqual([[EVENT_ID]]);
+  });
 });
 
 describe('events at a provider id', () => {

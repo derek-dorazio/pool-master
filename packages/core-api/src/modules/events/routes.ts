@@ -175,7 +175,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s rounds',
-      description: 'Every round by number, each with where it stands (status, result count, completion time) read off the results recorded in it, in a fixed number of reads.',
+      description: 'Every round by number, each with where it stands (status, result count, completion time) read off the results recorded in it, in a fixed number of reads. Any signed-in user may read a released event\'s; a DRAFT event\'s are a root admin\'s only.',
       operationId: 'listEventRounds',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventRoundListResponse'), ...errors(401, 404) },
@@ -268,7 +268,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'List who is on a sport event\'s field',
       description: 'Each team or competitor on the field by name: its field row id, which picks and game sides name it by, and who it is. For a member\'s screen that shows names for those ids, such as a survivor entry\'s pick or the games a squares contest can be played on. '
-        + 'A fixed number of reads however large the field. 404 EVENT_NOT_FOUND for an unknown event. '
+        + 'A fixed number of reads however large the field. 404 EVENT_NOT_FOUND for an unknown event, or a DRAFT one unless the caller is a root admin. '
         + 'Don\'t use for: a price, tier, seed or result (use listEventSlotParticipants for a slot\'s pick page, or a contest\'s own leaderboard), or a root admin\'s match labels (use listEventBracketTeams).',
       operationId: 'listEventFieldTeams',
       params: EVENT_PARAMS,
@@ -439,7 +439,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'List a sport event\'s field with a slot\'s valuations',
-      description: `The field as the slot's pick page shows it: every participant with its valuation in the slot's set, standing and rounds, in seed order. ${SLOT_SET} Don't use for: only naming an event's teams (use listEventFieldTeams), or the player rows, which this leaves out (use listEventPlayerField).`,
+      description: `The field as the slot's pick page shows it: every participant with its valuation in the slot's set, standing and rounds, in seed order. ${SLOT_SET} A DRAFT event's is a root admin's only. Don't use for: only naming an event's teams (use listEventFieldTeams), or the player rows, which this leaves out (use listEventPlayerField).`,
       operationId: 'listEventSlotParticipants',
       params: SLOT_PARAMS,
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 404) },
@@ -452,7 +452,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'List a sport event slot\'s tiers',
-      description: `${SLOT_SET} Who is in each tier is on each field row's valuation (listEventSlotParticipants).`,
+      description: `${SLOT_SET} A DRAFT event's are a root admin's only. Who is in each tier is on each field row's valuation (listEventSlotParticipants).`,
       operationId: 'listEventSlotTiers',
       params: SLOT_PARAMS,
       response: { 200: schemaRef('SportEventTierListResponse'), ...errors(401, 404) },

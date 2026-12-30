@@ -71,6 +71,7 @@ import {
   type SurvivorContestRules,
   type SurvivorWeekOutcome,
   hasSportEventStarted,
+  isEventVisibleTo,
   type ContestTiebreaker,
   tiebreakerGuessIssue,
   GamePickBasis,
@@ -345,6 +346,8 @@ export interface GamePicksSurvivorView {
 /** A game setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
 export interface PreviewGamesInput {
   sportEventId: string;
+  /** Who asks: a draft event is there only for a root admin (#431). */
+  viewer: { isRootAdmin: boolean };
   rules: PickEmContestRules | BracketContestRules | SurvivorContestRules;
   /** A pick'em setup's pick basis, from its template's scoring (#2018); straight up when left out. */
   pickBasis?: GamePickBasis;
@@ -1590,7 +1593,7 @@ export class PredictionService {
    */
   async previewGames(input: PreviewGamesInput): Promise<GamesPreview> {
     const sportEvent = await this.deps.sportEvents.findRowById(input.sportEventId);
-    if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
+    if (!sportEvent || !isEventVisibleTo(sportEvent, input.viewer)) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const [matches, field, fedPlaces, polls] = await Promise.all([
       this.deps.eventGames.gameSchedules([sportEvent.id]),

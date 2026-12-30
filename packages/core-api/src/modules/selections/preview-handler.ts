@@ -28,11 +28,13 @@ export function createPickPreviewHandlers(selections: SelectionService, predicti
   return {
     previewRosterPicks: async (request) => toRosterPickPreviewResponse(await selections.previewLineup({
       sportEventId: request.body.sportEventId,
+      viewer: { isRootAdmin: request.authUser?.isRootAdmin === true },
       rules: request.body.rules,
       sportEventParticipantIds: request.body.sportEventParticipantIds,
     })),
     previewGamePicks: async (request) => toGamePickPreviewResponse(await predictions.previewGames({
       sportEventId: request.body.sportEventId,
+      viewer: { isRootAdmin: request.authUser?.isRootAdmin === true },
       rules: request.body.rules,
       pickBasis: request.body.pickBasis,
       picks: toGamePickWrites(request.body),

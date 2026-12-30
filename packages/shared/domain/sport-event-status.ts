@@ -43,6 +43,24 @@ export const FINISHED_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
 export const NOT_OVER_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = Object.values(SportEventStatus)
   .filter((status) => !FINISHED_SPORT_EVENT_STATUSES.includes(status));
 
+/**
+ * Whether an event has been released (#431): any status past DRAFT. Its tier-set slot's set was
+ * released with it, so the set is locked (`isTierSetEditable`) and the slot is kept
+ * (`tierSetChoice`).
+ */
+export function isEventReleased(event: { status: SportEventStatus }): boolean {
+  return event.status !== SportEventStatus.DRAFT;
+}
+
+/**
+ * Whether the viewer may read the event at all (#431): a draft is a root admin's alone, and to
+ * anyone else it does not exist. The one rule for every read that names an event (#4228); a read
+ * answers a hidden event exactly as it answers an unknown one.
+ */
+export function isEventVisibleTo(event: { status: SportEventStatus }, viewer: { isRootAdmin: boolean }): boolean {
+  return viewer.isRootAdmin || isEventReleased(event);
+}
+
 /** Whether the status says the event has started: under way, finished or called off. */
 function isSportEventStatusStarted(status: SportEventStatus): boolean {
   return STARTED_SPORT_EVENT_STATUSES.includes(status);

@@ -21,7 +21,7 @@ are covered by the `sports/` row, not one row each.
 | Concept | Module | Use |
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
-| What an event's status says: started, finished, not over; whether a Season slot has started, or is due to start; when a slot's or an event's play is over by | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `hasSeasonSlotEnded`, `sportEventEndsBy`; never a local list of statuses, never a slot's stored `endsAt` or an event's stored `endDate` read as a time |
+| What an event's status says: released, seen by a viewer (a draft is a root admin's alone), started, finished, not over; whether a Season slot has started, or is due to start; when a slot's or an event's play is over by | `sport-event-status.ts` | `isEventReleased`, `isEventVisibleTo`, `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `hasSeasonSlotEnded`, `sportEventEndsBy`; never a local list of statuses, never a slot's stored `endsAt` or an event's stored `endDate` read as a time |
 | The day a day-only start or end names, in the sport league's time zone | `lock-time.ts` | `dayOnlyDay`; never the stored 00:00 UTC instant read as a time |
 | Which group of Create contest's event list an event is in: Ready (a setup opens now) or Coming soon (none opens yet, starts within 4 weeks), else not listed | `contest-event-group.ts` | `contestEventGroup`; the 4-week window is its own constant (`COMING_SOON_WITHIN_WEEKS`), which the API sends with the list for its empty message, never a second copy in the web; `isLaterContestEvent` for the next event an empty list names |
 | A Game kickoff's earliest and latest start (a day-only kickoff's whole day) | `game-overdue.ts` | `gameStartSpan`; scores due by `isScheduledGameDueForScores` (`sync-due-work.ts`) |
@@ -100,6 +100,7 @@ are covered by the `sports/` row, not one row each.
 | Which contest types pick players | `player-picks.ts` | `picksPlayers`, `PLAYER_PICK_CONTEST_TYPES` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | What makes a team entered in a contest: submitting, holding a box, or joining | `member-picks.ts` | `enteredBy` |
+| Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |
 | Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |

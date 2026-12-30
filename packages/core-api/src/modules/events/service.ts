@@ -102,6 +102,7 @@ import {
   type EventFactEntryOffers,
   type StandingAdminOverride,
   hasSportEventStarted,
+  isEventReleased,
   hasSeasonSlotStarted,
   isTierSetEditable,
   areEventSeedsLocked,
@@ -1654,7 +1655,7 @@ export class SportEventService {
    */
   async requireReleasedEvent(sportEventId: string): Promise<void> {
     const event = await this.requireEventRow(sportEventId);
-    if (event.status === SportEventStatus.DRAFT) throw eventNotFound(sportEventId);
+    if (!isEventReleased(event)) throw eventNotFound(sportEventId);
   }
 
   /** The event's own row as it stands under its lock, for the writes that decide from what it holds. */
@@ -1667,7 +1668,7 @@ export class SportEventService {
   /** The event its summary is built on; `released` finds no DRAFT, which only a root admin sees (#431). */
   private async requireSummaryEvent(sportEventId: string, { released }: { released: boolean }): Promise<SportEventWithRoundCount> {
     const event = (await this.deps.sportEvents.findWithRoundCounts([sportEventId])).at(0);
-    if (event === undefined || (released && event.status === SportEventStatus.DRAFT)) throw eventNotFound(sportEventId);
+    if (event === undefined || (released && !isEventReleased(event))) throw eventNotFound(sportEventId);
     return event;
   }
 

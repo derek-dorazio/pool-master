@@ -205,7 +205,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     listEventRounds: async (request: FastifyRequest<EventParams>): Promise<SportEventRoundListResponse> => {
-      await requireEvent(request.params.eventId);
+      await requireVisibleEvent(request);
       return { rounds: (await rounds.listRoundViews(request.params.eventId)).map(mapSportEventRoundToDto) };
     },
 
@@ -239,6 +239,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     /** Who is on the field, for a member's screen that names its teams (#3985). */
     listEventFieldTeams: async (request: FastifyRequest<EventParams>): Promise<EventFieldTeamListResponse> => {
+      await requireVisibleEvent(request);
       return mapFieldTeamsToResponse(await field.fieldTeams(request.params.eventId));
     },
 
@@ -300,7 +301,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     // The tier and price reads and writes, on the set of the slot played in a Season slot (#2044).
     listEventSlotParticipants: async (request: FastifyRequest<SlotParams>): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
+      await requireVisibleEvent(request);
       // 404 SPORT_EVENT_SLOT_NOT_FOUND for a Season slot the event is not played in.
       await tiers.requirePlayedInSlot(eventId, seasonSlotId);
       return slotFieldResponse(eventId, seasonSlotId);
@@ -308,7 +309,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     listEventSlotTiers: async (request: FastifyRequest<SlotParams>): Promise<SportEventTierListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await requireEvent(eventId);
+      await requireVisibleEvent(request);
       return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
     },
 

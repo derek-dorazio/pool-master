@@ -1072,6 +1072,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     const context = setup();
 
     const preview = await context.service.previewGames({
+      viewer: { isRootAdmin: false },
       sportEventId: context.sportEvent.id,
       rules: CONFIDENCE,
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 1, 'away')],
@@ -1090,6 +1091,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     const context = setup();
 
     const preview = await context.service.previewGames({
+      viewer: { isRootAdmin: false },
       sportEventId: context.sportEvent.id,
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
       picks: [context.pick(context.games.thursday, 3)],
@@ -1103,7 +1105,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     const context = setup();
     context.setNow(at(3));
 
-    const preview = await context.service.previewGames({ sportEventId: context.sportEvent.id, rules: CONFIDENCE, picks: [] });
+    const preview = await context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: context.sportEvent.id, rules: CONFIDENCE, picks: [] });
 
     expect(preview.games.map((row) => row.locked)).toEqual([true, true, false]);
   });

@@ -3,7 +3,7 @@
  * draw, whose draw deals each entry its picks. The web words its way in from this.
  */
 import { expect } from '@jest/globals';
-import { ContestType, EnteredBy, enteredBy, membersPick } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, EnteredBy, enteredBy, hasSubmittedSlot, membersPick } from '@poolmaster/shared/domain';
 
 describe('membersPick', () => {
   it('says a random draw\'s members pick nothing, since the draw deals each entry its picks', () => {
@@ -22,5 +22,18 @@ describe('enteredBy', () => {
     expect(enteredBy(ContestType.SQUARES)).toBe(EnteredBy.HOLDING_A_BOX);
     const others = Object.values(ContestType).filter((type) => type !== ContestType.RANDOM_DRAW && type !== ContestType.SQUARES);
     expect(others.map(enteredBy)).toEqual(others.map(() => EnteredBy.SUBMITTING));
+  });
+});
+
+describe('hasSubmittedSlot', () => {
+  const { DRAFT, SUBMITTED } = ContestEntryStatus;
+
+  it('says an entry with one submitted slot was submitted, whichever slot it is', () => {
+    expect(hasSubmittedSlot({ slots: [{ status: DRAFT }, { status: SUBMITTED }] })).toBe(true);
+  });
+
+  it('says an entry whose every slot is a draft, or that has none, was not', () => {
+    expect(hasSubmittedSlot({ slots: [{ status: DRAFT }, { status: DRAFT }] })).toBe(false);
+    expect(hasSubmittedSlot({ slots: [] })).toBe(false);
   });
 });

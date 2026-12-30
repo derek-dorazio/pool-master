@@ -959,8 +959,9 @@ export class ContestService {
 
   /**
    * One entry whole, for the page of that entry and for each of the viewer's own entries on the
-   * contest page: all its picks for its own squad, only the revealed events' picks for anyone
-   * else (none before any is revealed). 404 when the entry is not in the contest.
+   * contest page: all its picks and its tiebreaker guess for its own squad, for anyone else only
+   * the revealed events' picks, and the guess once its event is one of them (none before any is
+   * revealed). 404 when the entry is not in the contest.
    * Returns: the entry's detail: its list row, slots, tiebreaker, pick count, lineup and spends.
    * Don't use for: a contest's entries together. Use `listEntries`.
    */
@@ -980,15 +981,20 @@ export class ContestService {
 
     // pool-master-dxd.13 — non-owning squad members see an entry's picks only in the events
     // whose picks are revealed (#713), so none before any is; owning squad members see all of
-    // their own picks regardless of contest status. With no pick to hide, no reveal is asked.
+    // their own picks regardless of contest status. A tiebreaker guess is hidden with the picks of the
+    // event it is made for (#4226). With nothing to hide, no reveal is asked.
     const isOwner = requesterSquadId !== null && row.squadId === requesterSquadId;
     const picks = await this.rosterPicksOf(row.id, context.contest);
     const events = await this.findEntryEvents(context.contest, isOwner);
-    const revealedEventIds = isOwner || picks.length === 0 ? null : await this.findRevealedEventIds(context.contest, events);
+    const ordered = withContestSlotOrder(row, context.contest);
+    const nothingToHide = isOwner || (picks.length === 0 && ordered.tiebreakerValue === null);
+    const revealedEventIds = nothingToHide ? null : await this.findRevealedEventIds(context.contest, events);
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
+    const guessedEventId = entryOnlyEventOf(context.contest);
+    const isTiebreakerShown = revealedEventIds === null || (guessedEventId !== null && revealedEventIds.has(guessedEventId));
 
     const entry = toContestEntryDetail(
-      { ...withContestSlotOrder(row, context.contest), picksCount: picks.length },
+      { ...ordered, tiebreakerValue: isTiebreakerShown ? ordered.tiebreakerValue : null, picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
       await this.entrySlotsShown(context.contest, events, row, isOwner),
     );
@@ -2562,6 +2568,12 @@ function withContestSlotOrder<Entry extends ContestEntry>(
       ? contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest))
       : null,
   };
+}
+
+/** The event of the one slot a roster contest's entry has a row for, which its tiebreaker is guessed for; null when no event plays it yet. */
+function entryOnlyEventOf(contest: Pick<Contest, 'contestType' | 'coveredSlots'>): string | null {
+  const slotId = entryOnlySlotOf(contest);
+  return slotId === null ? null : eventOfCoveredSlot(contest, slotId);
 }
 
 /** One of a contest's events as its leaderboard lists it. */

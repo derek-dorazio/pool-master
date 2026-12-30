@@ -1,4 +1,5 @@
 import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
+import { isEventReleased } from './sport-event-status';
 import { isLocked } from './lock-time';
 import type { SportEventTierSlot } from './sport-catalog-types';
 
@@ -106,15 +107,6 @@ interface PlayerSetSlotChoice {
  */
 export function choosePlayerSetSlots<Slot extends PlayerSetSlotChoice>(slotsInPlayOrder: readonly Slot[]): Slot[] {
   return startingSlots(slotsInPlayOrder, (slot) => slot.playerSetTemplates);
-}
-
-/**
- * Whether an event has been released (#431): any status past DRAFT. Its tier-set slot's set was
- * released with it, so the set is locked (`isTierSetEditable`) and the slot is kept
- * (`tierSetChoice`).
- */
-function isEventReleased(event: { status: SportEventStatus }): boolean {
-  return event.status !== SportEventStatus.DRAFT;
 }
 
 /**

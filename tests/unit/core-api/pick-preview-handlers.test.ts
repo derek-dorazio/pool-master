@@ -85,7 +85,7 @@ describe('pick preview handlers', () => {
       body: { sportEventId: EVENT, rules, sportEventParticipantIds: [HOME] },
     }));
 
-    expect(selections.previewLineup.mock.calls).toEqual([[{ sportEventId: EVENT, rules, sportEventParticipantIds: [HOME] }]]);
+    expect(selections.previewLineup.mock.calls).toEqual([[{ sportEventId: EVENT, viewer: { isRootAdmin: false }, rules, sportEventParticipantIds: [HOME] }]]);
     expect(RosterPickPreviewResponseSchema.parse(reply.body)).toMatchObject({ rosterSize: 1, pickCount: 1, isComplete: true });
   });
 
@@ -100,6 +100,7 @@ describe('pick preview handlers', () => {
 
     expect(predictions.previewGames.mock.calls).toEqual([[{
       sportEventId: EVENT,
+      viewer: { isRootAdmin: false },
       rules,
       picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null }],
     }]]);

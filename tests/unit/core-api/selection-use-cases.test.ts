@@ -624,6 +624,16 @@ describe('Selection room — what a member may see', () => {
     expect(selected).toEqual(['p-a']);
   });
 
+  it('leaves another team\'s draft out of the room, its status and pick count with it, until its event\'s picks are revealed', async () => {
+    const world = await bothEntriesPicked(ContestStatus.OPEN);
+    const entryIds = async () => (await world.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: ALICE })).entries.map((entry) => entry.id);
+
+    expect(await entryIds()).toEqual([ENTRY_A]);
+    world.contest.status = ContestStatus.ACTIVE;
+    world.sportEvent.startDate = new Date(NOW.getTime() - 60 * 1000);
+    expect((await entryIds()).sort()).toEqual([ENTRY_A, ENTRY_B]);
+  });
+
   it('shows every entry\'s picks, and another team\'s entry on request, once the contest is live and its event has started', async () => {
     const world = await bothEntriesPicked(ContestStatus.ACTIVE);
     world.sportEvent.startDate = new Date(NOW.getTime() - 60 * 1000);
