@@ -553,6 +553,23 @@ describe('Edit league dialog', () => {
     expect(queryClient.getQueryState(listLeaguesQueryKey())?.isInvalidated).toBe(true);
   });
 
+  it('opens with an empty description for a league that has none, and saves the name without sending a description', async () => {
+    primeMocks();
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ description: null }))));
+    updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs', description: null }))));
+
+    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
+    expect(screen.getByLabelText(/Description/)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(updateLeagueDetailsMock).toHaveBeenCalledTimes(1));
+    expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: { name: 'Bigger Dawgs', iconKey: buildLeague().iconKey },
+    }));
+  });
+
   it('confirms a save with a League saved toast that stays after the dialog closes', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs' }))));
