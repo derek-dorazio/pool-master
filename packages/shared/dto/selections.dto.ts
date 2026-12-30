@@ -120,6 +120,7 @@ export const SelectionPickResponseSchema = z.object({
   entryId: z.string().describe('The entry whose pick changed.'),
   sportEventId: z.string().describe('The contest event the pick is in: the event of the field row it names (#713).'),
   entryStatus: z.enum(ContestEntryStatus).describe('The entry\'s status in the event after the change: a change that leaves a submitted lineup short, or over a budget contest\'s cap, sends it back to DRAFT.'),
+  returnedToDraft: z.boolean().describe('Whether this change sent the entry\'s submitted lineup back to DRAFT. The server decides it where it makes the change; a client tells the member from this, and never compares the status before and after.'),
   picks: z.array(PickHistoryDtoSchema).describe('Every one of the entry\'s picks in the event after the change, oldest first: the room replaces the entry\'s picks with these, which also puts right a full-tier swap it guessed differently.'),
   lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().describe('The entry\'s lineup summary after the change: only budget contests carry one, null otherwise.'),
 }).describe('What one pick change left on the entry (#1259): only what changed, for the room to merge into what it shows. Never the whole room.');
