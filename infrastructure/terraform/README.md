@@ -126,14 +126,37 @@ throughout.
    answers on both hosts, redirects point at the new one, and the old email identity stays, because
    the running core-api still sends from it. The new domain's hosted zone must be the one its
    registrar's name servers point at, or the certificate never validates and the apply times out
-   with the site untouched.
+   with the site untouched. The admin host (`<environment>-admin.`) has no overlap: its old name
+   goes in this apply.
 2. **Deploy.** The running core-api takes its new `APP_BASE_URL` and `SES_FROM_EMAIL` only then.
    Wait for the new SES identity to show DKIM *Successful* first, or its email is refused.
 3. **The old host redirects.** Move whatever posts to the old host (the BALLDONTLIE webhook):
-   a redirect answers GET and HEAD only. Then remove `previous_domain_name` and apply. The old host
+   a redirect answers GET and HEAD only. Check that the running task has the new settings, and wait
+   an hour after the deploy: an email keeps the sender it was queued with, and one from the old
+   domain can't be sent or retried after this apply. Then remove `previous_domain_name` and apply. The old host
    shows errors for the few minutes between the site letting go of it and its redirect taking it.
 
 Everyone signs in again on the new host, because a session cookie belongs to one host.
+
+### Backing out
+
+Never just swap the two domain settings: that deletes both hosts' DNS records before it builds the
+certificate that has to come first, so neither host answers.
+
+- **The first apply stopped halfway, or something looks wrong after it.** The old host still serves,
+  and core-api keeps its old settings until a deploy. Fix the cause and apply again, or stop there
+  and hold the deploy.
+- **Really going back, before the second apply.** Move the two hosts' records in the state, then
+  swap the settings and plan. Both A records must show as updated in place. After a deploy, going
+  back needs another deploy too.
+
+  ```bash
+  terraform state mv 'aws_route53_record.app_host[0]' 'aws_route53_record.redirect["<new host> A"]'
+  terraform state mv 'aws_route53_record.redirect["<old host> A"]' 'aws_route53_record.app_host[0]'
+  ```
+
+- **Once the second apply has started,** go forward by applying again. The old host's redirect may
+  hold its name by then, and CloudFront refuses one name on two distributions.
 
 ## Database Connection Pool
 
