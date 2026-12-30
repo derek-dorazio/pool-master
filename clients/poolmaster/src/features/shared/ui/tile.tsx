@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "./class-names";
+import { TILE_PADDING } from "./tile-styles";
 
 const tileVariants = cva("border", {
     variants: {
@@ -12,21 +13,12 @@ const tileVariants = cva("border", {
           "border-[color:var(--status-warning-border)] bg-[var(--status-warning-surface)] [color:var(--status-warning-text)]",
         danger:
           "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [color:var(--status-danger-text)]",
-        interactive:
-          "border-border bg-[var(--workflow-default-surface)] transition hover:border-[color:var(--status-active-border)] hover:bg-[var(--workflow-default-hover-surface)]",
         /** The navy panel: a hero, a featured card, the next thing to do. */
         inverse: "border-inverse-border bg-surface-inverse text-on-inverse",
         /** The darker navy, for a panel inside a navy panel or a strip that sits apart. */
         inverseDeep: "border-inverse-border bg-surface-inverse-deep text-on-inverse",
       },
-    padding: {
-      none: "p-0",
-      sm: "p-4",
-      // Phones get less padding: cards nest, and every level would otherwise take 48px of a
-      // 390px screen.
-      md: "p-4 sm:p-6",
-      lg: "p-5 sm:p-8",
-    },
+    padding: TILE_PADDING,
     /**
      * A 4px top edge that says what a hero is about at a glance (#1763): `live` red for a contest
      * under way, `open` gold for one taking entries. Both read on the navy in either mode.
