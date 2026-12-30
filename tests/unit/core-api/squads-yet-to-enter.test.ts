@@ -17,10 +17,13 @@ describe('SquadsYetToEnterReader.ofContest', () => {
       new Map([['entered', { hasEntered: true }], ['started', { hasEntered: false }]]),
     );
 
-    await expect(reader.ofContest(contest)).resolves.toEqual([
-      { squadId: 'absent', name: 'Absent Ants', hasUnsubmittedEntry: false },
-      { squadId: 'started', name: 'Started Sharks', hasUnsubmittedEntry: true },
-    ]);
+    await expect(reader.ofContest(contest)).resolves.toEqual({
+      squadsYetToEnter: [
+        { squadId: 'absent', name: 'Absent Ants', hasUnsubmittedEntry: false },
+        { squadId: 'started', name: 'Started Sharks', hasUnsubmittedEntry: true },
+      ],
+      nobodyHasEntered: false,
+    });
     expect(findActiveNames).toHaveBeenCalledWith('league-1');
     expect(findSquadsHoldingEntries).toHaveBeenCalledWith(contest);
   });
@@ -28,18 +31,32 @@ describe('SquadsYetToEnterReader.ofContest', () => {
   it('leaves out a team that holds an entry but is no longer active, since nobody waits on it', async () => {
     const { reader } = readerOver([], new Map([['gone', { hasEntered: false }]]));
 
-    await expect(reader.ofContest(contest)).resolves.toEqual([]);
+    await expect(reader.ofContest(contest)).resolves.toEqual({ squadsYetToEnter: [], nobodyHasEntered: true });
+  });
+
+  it.each([
+    ['no team holds an entry', new Map<string, { hasEntered: boolean }>(), true],
+    ['the only entry is started and not submitted', new Map([['ants', { hasEntered: false }]]), true],
+    ['one of two teams has entered', new Map([['ants', { hasEntered: true }], ['bees', { hasEntered: false }]]), false],
+    ['the only team that entered is no longer active, though every active team is still to enter', new Map([['gone', { hasEntered: true }]]), false],
+  ])('answers whether nobody has entered when %s', async (_label, holding, nobodyHasEntered) => {
+    const { reader } = readerOver([{ id: 'ants', name: 'Ants' }, { id: 'bees', name: 'Bees' }], holding);
+
+    await expect(reader.ofContest(contest)).resolves.toMatchObject({ nobodyHasEntered });
   });
 });
 
 describe('SquadsYetToEnterReader.ofContestJustOpened', () => {
-  it('names every active team of the league as not started, without reading entries, since Set up takes none', async () => {
+  it('names every active team of the league as not started and says nobody has entered, without reading entries, since Set up takes none', async () => {
     const { reader, findSquadsHoldingEntries } = readerOver([{ id: 'ants', name: 'Ants' }, { id: 'bees', name: 'Bees' }], new Map([['ants', { hasEntered: true }]]));
 
-    await expect(reader.ofContestJustOpened('league-1')).resolves.toEqual([
-      { squadId: 'ants', name: 'Ants', hasUnsubmittedEntry: false },
-      { squadId: 'bees', name: 'Bees', hasUnsubmittedEntry: false },
-    ]);
+    await expect(reader.ofContestJustOpened('league-1')).resolves.toEqual({
+      squadsYetToEnter: [
+        { squadId: 'ants', name: 'Ants', hasUnsubmittedEntry: false },
+        { squadId: 'bees', name: 'Bees', hasUnsubmittedEntry: false },
+      ],
+      nobodyHasEntered: true,
+    });
     expect(findSquadsHoldingEntries).not.toHaveBeenCalled();
   });
 });

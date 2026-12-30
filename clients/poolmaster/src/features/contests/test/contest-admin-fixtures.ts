@@ -284,6 +284,7 @@ export function buildManagedContest(
     salaryCap: null,
     openBlockedBy: null,
     squadsYetToEnter: [],
+    nobodyHasEntered: false,
     // The API's answer for the fixture's status: a contest's rules change only in Set up.
     canEditRules: (overrides.status ?? 'DRAFT') === 'DRAFT',
     canChangeCoverage: true,

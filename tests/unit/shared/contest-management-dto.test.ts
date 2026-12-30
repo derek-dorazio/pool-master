@@ -248,6 +248,7 @@ describe('contest-management dto schemas', () => {
         salaryCap: null,
         openBlockedBy: null,
         squadsYetToEnter: [{ squadId: "11111111-1111-4111-8111-111111111111", name: "Absent Ants", hasUnsubmittedEntry: false }],
+        nobodyHasEntered: true,
         canEditRules: false,
         canChangeCoverage: false,
         canChangeBoxLimit: false,
