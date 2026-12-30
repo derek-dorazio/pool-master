@@ -9,7 +9,7 @@ const getProviderSyncRun = vi.fn();
 bindApiMocks({ getProviderSyncRun });
 
 describe('SyncRunByIdDialog', () => {
-  it('says the run could not be loaded, and reads it again on Retry', async () => {
+  it('says the run could not be loaded, and reads it again on Try again', async () => {
     getProviderSyncRun.mockResolvedValue({ error: { error: { code: 'PROVIDER_SYNC_RUN_NOT_FOUND', message: 'No such run.' } }, status: 404 });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -17,7 +17,7 @@ describe('SyncRunByIdDialog', () => {
       </QueryClientProvider>,
     );
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(getProviderSyncRun).toHaveBeenCalledTimes(2);
   });

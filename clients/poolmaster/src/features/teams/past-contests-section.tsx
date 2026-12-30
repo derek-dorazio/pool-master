@@ -1,11 +1,16 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useSearchParams } from 'react-router';
+import type { ContestResultSummaryDto } from '@/lib/api';
 import { ChampionshipContestList } from '@/features/championships/championship-contest-list';
-import { useSquadEnteredContestsQuery, useSquadLatestContestsQuery } from '@/features/championships/use-championship-query';
+import { squadLatestContestsQueryOptions, useSquadEnteredContestsQuery } from '@/features/championships/use-championship-query';
 import { chooseContestHistoryYear } from '@/features/contests/contest-history';
-import { useContestFinishedYearsQuery } from '@/features/contests/use-league-contests-query';
+import { contestFinishedYearsQueryOptions } from '@/features/contests/use-league-contests-query';
 import { PAST_CONTESTS_PARAMS, buildLeagueTeamPastContestsPath } from '@/features/leagues/league-routing';
-import { ErrorState, LoadingState, SectionCard, SectionEmpty, YearPicker } from '@/features/shared/ui';
+import { QueryState, SectionCard } from '@/features/shared/ui';
+
+type PastContestsProps = { leagueCode: string; leagueId: string; squadId: string };
+
+const SECTION_TEST_ID = 'my-team-past-contests';
 
 /**
  * My team's Past contests (#1763), moved from Contests › Past: the contests the viewer's team
@@ -14,63 +19,110 @@ import { ErrorState, LoadingState, SectionCard, SectionEmpty, YearPicker } from 
  * All (`?past=all`) opens the whole list here, a year at a time (`?pastYear=`, the newest by
  * default). `?focus=` tints and scrolls to the contest a final contest's breadcrumb came from.
  */
-export function PastContestsSection({
-  leagueCode,
-  leagueId,
-  squadId,
-}: {
-  leagueCode: string;
-  leagueId: string;
-  squadId: string;
-}) {
+export function PastContestsSection(props: PastContestsProps) {
+  const [searchParams] = useSearchParams();
+  return searchParams.get(PAST_CONTESTS_PARAMS.all) === 'all' ? <AllPastContests {...props} /> : <LatestPastContests {...props} />;
+}
+
+/** The words both views share: what loads, what did not, and that the league has finished none. */
+function pastContestsWords() {
+  return {
+    failed: displayString('page.teams.pastContestsWeCouldnT'),
+    loading: displayString('page.teams.pastContestsLoadingYourPast'),
+    noneFinished: displayString('page.teams.pastContestsNoFinishedContests'),
+    title: displayString('page.teams.pastContestsPastContests'),
+  };
+}
+
+/** The latest few and whether All shows more, both the API's answer (#3135). */
+function LatestPastContests({ leagueCode, leagueId, squadId }: PastContestsProps) {
+  const { failed, loading, noneFinished, title } = pastContestsWords();
+  return (
+    <SectionCard
+      empty={{ when: ({ years }) => years.length === 0, words: noneFinished }}
+      failed={failed}
+      footer={({ latest }) => (latest.hasMore
+        ? { label: displayString('page.teams.pastContestsAll'), testId: 'my-team-past-contests-all', to: buildLeagueTeamPastContestsPath(leagueCode) }
+        : undefined)}
+      loading={loading}
+      reads={{ years: contestFinishedYearsQueryOptions(leagueId), latest: squadLatestContestsQueryOptions(leagueId, squadId) }}
+      testId={SECTION_TEST_ID}
+      title={title}
+    >
+      {({ latest, years }) => {
+        const newest = chooseContestHistoryYear(years, null);
+        return newest === null ? null : <PastContestRows contests={latest.contests} leagueCode={leagueCode} year={newest} />;
+      }}
+    </SectionCard>
+  );
+}
+
+/** Every contest the team entered, a year at a time, only the years the league finished contests in (#1570, #1763). */
+function AllPastContests({ leagueCode, leagueId, squadId }: PastContestsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const showAll = searchParams.get(PAST_CONTESTS_PARAMS.all) === 'all';
-  const yearsQuery = useContestFinishedYearsQuery(leagueId);
-  const years = yearsQuery.data ?? [];
-  const year = chooseContestHistoryYear(years, showAll ? searchParams.get(PAST_CONTESTS_PARAMS.year) : null);
-  // The latest few and whether All shows more are the API's (#3135); All lists a year at a time,
-  // only the contests the team entered, each with its finish (#1570, #1763).
-  const latestQuery = useSquadLatestContestsQuery(leagueId, squadId, !showAll);
-  const yearQuery = useSquadEnteredContestsQuery(leagueId, squadId, showAll ? year : null);
-  const resultsQuery = showAll ? yearQuery : latestQuery;
-  const shown = showAll ? yearQuery.data : latestQuery.data?.contests;
-  const hasMore = latestQuery.data?.hasMore ?? false;
-  const chooseYear = (next: number) => setSearchParams((current) => {
+  const { failed, loading, noneFinished, title } = pastContestsWords();
+  const yearOf = (years: readonly number[]) => chooseContestHistoryYear(years, searchParams.get(PAST_CONTESTS_PARAMS.year));
+  const chooseYear = (next: string) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
-    params.set(PAST_CONTESTS_PARAMS.year, String(next));
+    params.set(PAST_CONTESTS_PARAMS.year, next);
     params.delete(PAST_CONTESTS_PARAMS.focus);
     return params;
   }, { replace: true });
 
   return (
     <SectionCard
-      footer={showAll || !hasMore ? undefined : { label: displayString('page.teams.pastContestsAll'), testId: 'my-team-past-contests-all', to: buildLeagueTeamPastContestsPath(leagueCode) }}
-      testId="my-team-past-contests"
-      title={displayString('page.teams.pastContestsPastContests')}
-      trailing={showAll && year !== null && years.length > 1 ? (
-        <YearPicker onChange={chooseYear} testId="my-team-past-contests-year" value={year} years={years} />
-      ) : null}
+      empty={{ when: (years) => years.length === 0, words: noneFinished }}
+      failed={failed}
+      loading={loading}
+      reads={contestFinishedYearsQueryOptions(leagueId)}
+      testId={SECTION_TEST_ID}
+      title={title}
+      trailing={(years) => {
+        const year = yearOf(years);
+        if (year === null || years.length < 2) return undefined;
+        return {
+          label: displayString('page.shared.yearPickerSeason'),
+          onChange: chooseYear,
+          options: years.map((each) => ({ label: String(each), value: String(each) })),
+          testId: 'my-team-past-contests-year',
+          value: String(year),
+        };
+      }}
     >
-      {yearsQuery.isError ? (
-        <ErrorState body={displayString('page.teams.pastContestsWeCouldnT')} onRetry={() => void yearsQuery.refetch()} size="inline" testId="my-team-past-contests-error" />
-      ) : yearsQuery.isLoading ? (
-        <LoadingState body={displayString('page.teams.pastContestsLoadingYourPast')} rows={3} size="inline" />
-      ) : year === null ? (
-        <SectionEmpty testId="my-team-past-contests-none">{displayString('page.teams.pastContestsNoFinishedContests')}</SectionEmpty>
-      ) : resultsQuery.isError ? (
-        <ErrorState body={showAll ? displayString('page.teams.pastLoadYearFailed', { year }) : displayString('page.teams.pastContestsWeCouldnT')} onRetry={() => void resultsQuery.refetch()} size="inline" testId="my-team-past-contests-error" />
-      ) : shown === undefined ? (
-        <LoadingState body={displayString('page.teams.pastContestsLoadingYourPast')} rows={3} size="inline" />
-      ) : (
-        <ChampionshipContestList
-          contests={shown}
-          emptyBody={displayString('page.teams.pastNoneInYear', { year })}
-          focusContestId={searchParams.get(PAST_CONTESTS_PARAMS.focus)}
-          leagueCode={leagueCode}
-          testIdPrefix="my-team-past-contest"
-          withPoints={false}
-        />
-      )}
+      {(years) => {
+        const year = yearOf(years);
+        return year === null ? null : <YearPastContests leagueCode={leagueCode} leagueId={leagueId} squadId={squadId} year={year} />;
+      }}
     </SectionCard>
+  );
+}
+
+/** One year's contests. Its read needs the year, which the section's own read answers, so it waits by itself. */
+function YearPastContests({ leagueCode, leagueId, squadId, year }: PastContestsProps & { year: number }) {
+  const yearQuery = useSquadEnteredContestsQuery(leagueId, squadId, year);
+  return (
+    <QueryState
+      error={displayString('page.teams.pastLoadYearFailed', { year })}
+      loading={displayString('page.teams.pastContestsLoadingYourPast')}
+      query={yearQuery}
+      rows={3}
+      testId={SECTION_TEST_ID}
+    >
+      {(contests) => <PastContestRows contests={contests} leagueCode={leagueCode} year={year} />}
+    </QueryState>
+  );
+}
+
+function PastContestRows({ contests, leagueCode, year }: { contests: ContestResultSummaryDto[]; leagueCode: string; year: number }) {
+  const [searchParams] = useSearchParams();
+  return (
+    <ChampionshipContestList
+      contests={contests}
+      emptyBody={displayString('page.teams.pastNoneInYear', { year })}
+      focusContestId={searchParams.get(PAST_CONTESTS_PARAMS.focus)}
+      leagueCode={leagueCode}
+      testIdPrefix="my-team-past-contest"
+      withPoints={false}
+    />
   );
 }

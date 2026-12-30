@@ -9,7 +9,7 @@ import { hasErrorCode } from '@/lib/errors';
  * it shows, so a slow load reads the same in both. A failed read drops the frame (#2697): a contest
  * the API cannot find for the viewer (none, or one still in Set up that only its commissioners
  * see) says so and links back to the league, since reading again cannot help; any other failure
- * offers Retry.
+ * offers Try again.
  */
 export function ContestPagePending({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();

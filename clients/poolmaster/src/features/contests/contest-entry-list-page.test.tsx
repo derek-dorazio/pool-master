@@ -486,7 +486,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect([...new Set(entriesReadWhole)]).toEqual(['entry-1']);
   });
 
-  it('says the viewer\'s own entry could not be loaded and offers Retry when its read fails, and shows its status once Retry succeeds', async () => {
+  it('says the viewer\'s own entry could not be loaded and offers Try again when its read fails, and shows its status once Try again succeeds', async () => {
     primeMocks({ entries: [MINE] });
     getContestEntryMock.mockImplementation(() => Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', message: 'Failed.' } }, status: 500 }));
 
@@ -499,7 +499,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     // The read works again: the same mocks, answering.
     primeMocks({ entries: [MINE] });
-    fireEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
     expect(screen.queryByTestId('contest-board-entry-failed-entry-1')).not.toBeInTheDocument();

@@ -21,7 +21,7 @@ export const buttonVariants = cva(
         danger:
           "border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15",
         icon: "border border-border bg-background text-muted-foreground hover:bg-muted/40",
-        /** A quiet text action in blue small caps, such as Retry at the end of an error line. */
+        /** A quiet text action in blue small caps, such as Try again at the end of an error line. */
         link: "font-display text-xs font-bold text-label hover:underline",
         /** A count that opens what it counts, such as a standings cell; `primary` when it is the one open. */
         count: "tabular-nums text-primary underline-offset-2 hover:underline",

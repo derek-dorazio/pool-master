@@ -192,6 +192,12 @@ that folder: the contract package's build leaves it out, it has its own entry
   `staleTime`, retry and refetch settings, and a `select` that only picks the answer's data
   out of its envelope (`select: (answer) => answer.cups`). A `select` never sorts, filters,
   joins or renames (§3 *API Integration*).
+- **A section hands its reads to its card** (#4241). A read a section waits on is exported from
+  the feature's hook file as options (`leagueContestsQueryOptions(leagueId)`, built with
+  `queryOptions` from the generated ones and the same policy a hook adds), and the section gives
+  it to `SectionCard`'s `reads`. The card runs it and draws loading, failed and empty; the section
+  calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
+  options stays only for a page that does more than wait on the read.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.

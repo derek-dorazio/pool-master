@@ -96,9 +96,10 @@ export {
 } from "./simple-table";
 export { ServerErrorBar } from "./server-error";
 export { Switch, type SwitchProps } from "./switch";
-export { EmptyState, ErrorState, InlineError, LoadingState, QueryState } from "./state";
+export { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
+export { QueryState } from "./read-states";
 export { refetchFailed } from "./refetch-failed";
-export { defaultRetryLabel, loadingText, queryErrorText } from "./state-copy";
+export { loadingText, queryErrorText } from "./state-copy";
 export { ProgressIndicator } from "./progress";
 export {
   SegmentedControl,

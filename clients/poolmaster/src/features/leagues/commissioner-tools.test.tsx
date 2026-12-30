@@ -1255,7 +1255,7 @@ describe('League plan', () => {
     expect(championship.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Not included', 'Included', 'Included', 'Included']);
   });
 
-  it('says what the league uses now could not load, in red with Retry, and reads it again on Retry', async () => {
+  it('says what the league uses now could not load, in red with Try again, and reads it again on Try again', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
     getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
@@ -1267,7 +1267,7 @@ describe('League plan', () => {
     // What a move would do is part of that answer, so no move is offered without it.
     expect(screen.queryByTestId('league-plan-card-FREE-move')).not.toBeInTheDocument();
     primeUsage();
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('league-plan-now-entries')).toHaveTextContent('34 of 50 entries');
   });
@@ -1462,7 +1462,7 @@ describe('League plan', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
     expect(await screen.findByText("We couldn't load the plans.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByTestId('league-plan-card-FREE-move')).not.toBeInTheDocument();
   });
 
