@@ -36,7 +36,6 @@ import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { templateForEvent } from '../../support/contest-rows';
 import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
@@ -157,7 +156,8 @@ describe('Contest management integration', () => {
     // template tests create from.
     const pgaTour = await prisma.sportLeague.findFirstOrThrow({ where: { sportId: sport.id, name: 'PGA TOUR' } });
     pgaTourId = pgaTour.id;
-    const sportEvent = await createSlottedEvent(prisma, { sportLeagueId: pgaTour.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, pgaTour.id, eventTiming.startDate.getUTCFullYear()), name: 'Masters Tournament 2026', status: 'SCHEDULED', slots: [{ startsAt: eventTiming.startDate }] });
+    // In the league's current Season, the one Create contest offers from, whatever year the start falls in.
+    const sportEvent = await createSlottedEvent(prisma, { sportLeagueId: pgaTour.id, sportLeagueSeasonId: expectDefined(pgaTour.currentSeasonId), name: 'Masters Tournament 2026', status: 'SCHEDULED', slots: [{ startsAt: eventTiming.startDate }] });
     sportEventId = sportEvent.id;
     // Every contest is made from a template and covers a slot it lists (#2014): the event plays one.
     templateIds = {
