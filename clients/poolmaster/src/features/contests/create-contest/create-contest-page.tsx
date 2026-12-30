@@ -274,6 +274,7 @@ export function CreateContestPage() {
         isBudgetUnavailable={draft.isBudgetUnavailable}
         isFormatChosen={isFormatChosen}
         leagueCode={league.leagueCode}
+        leagueId={league.id}
         runningContestIds={draft.runningContestIds}
         waitingFormats={draft.waitingFormats}
         onSelectFormat={draft.selectFormat}

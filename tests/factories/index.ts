@@ -671,7 +671,7 @@ export function buildContestOffering(overrides: Partial<LeagueContestOffering> =
     endsAt: null,
     opening: ContestOpening.OPEN,
     openingReason: null,
-    teams: [],
+    participantCount: null,
     existingContestId: null,
     sameFormatRunning: [],
     ...overrides,

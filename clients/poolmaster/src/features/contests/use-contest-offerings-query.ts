@@ -18,7 +18,7 @@ export function contestStartReads(leagueId: string): QueryKey[] {
 
 /**
  * The league's offerings on one event (#2020, #3960): each template with the Season slots a contest
- * of it would cover, its label, suggested name, dates, teams, whether it opens now and why not, and
+ * of it would cover, its label, suggested name, dates, how many it covers, whether it opens now and why not, and
  * the event's next slot. The API works them out; Set up offers them as they come. Read once both
  * the league and the event are known.
  */

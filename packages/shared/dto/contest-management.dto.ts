@@ -441,7 +441,7 @@ export type ContestConfigTemplateListResponse = z.infer<
   typeof ContestConfigTemplateListResponseSchema
 >;
 
-export const UpdateContestConfigTemplateRequestSchema = z.object({
+const UpdateContestConfigTemplateRequestSchema = z.object({
   name: z.string().min(1).max(120).optional().describe('Updated template display name.'),
   description: z.string().min(1).max(500).optional().describe('Updated template description.'),
   sortOrder: z.number().int().min(0).max(1000).optional().describe('Updated sort order for the template within its create-flow group.'),
@@ -542,10 +542,21 @@ export type ContestManagementResponse = z.infer<
   typeof ContestManagementResponseSchema
 >;
 
-const ContestOfferingTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team (SportLeagueParticipantDto.id).'),
+const ContestOfferingParticipantDtoSchema = z.object({
+  participantId: z.uuid().describe('The team, golfer or driver (SportLeagueParticipantDto.id).'),
   name: z.string().describe('Its name.'),
-}).describe('A team seated in an offering\'s games.');
+}).describe('A team, golfer or driver a contest of an offering covers (#3453).');
+
+export const ContestOfferingParticipantListResponseSchema = z.object({
+  participants: z.array(ContestOfferingParticipantDtoSchema).describe('Everyone a contest of the offering covers, each once, by name: as many as ContestOfferingDto.participantCount says. Empty while nobody is known. A client shows them in the order given.'),
+}).describe('The names behind an offering\'s participant count (#3453).');
+export type ContestOfferingParticipantListResponse = z.infer<typeof ContestOfferingParticipantListResponseSchema>;
+
+const ListContestOfferingParticipantsQuerySchema = z.object({
+  sportEventId: z.uuid().describe('The event the offering is made on (ContestOfferingDto.sportEventId).'),
+  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots the offering covers (ContestOfferingDto.seasonSlotIds). Repeat the parameter for several.'),
+}).describe('Names an offering by its event and the Season slots it covers, as listContestOfferings gave them.');
+export type ListContestOfferingParticipantsQuery = z.infer<typeof ListContestOfferingParticipantsQuerySchema>;
 
 const ContestOfferingEventDtoSchema = z.object({
   sportEventId: z.uuid().describe('The event (SportEventDto.id) an offering is made on.'),
@@ -576,7 +587,7 @@ const ContestOfferingDtoSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (422 CONTEST_EVENT_NOT_A_BRACKET, #3836). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
   openingReason: z.enum(ContestOpeningReason).nullable().describe('For a NOT_YET offering, what it waits for (#3960), which Set up shows beside it: the same reason an event page\'s Start gives, always a wait (an offering that can no longer open is left out, so never EVENT_STARTED or NO_GAME_LEFT). Null for an OPEN one, and for a NOT_YET one whose wait has no reason.'),
-  teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
+  participantCount: z.number().int().min(1).nullable().describe('How many teams, golfers or drivers a contest of the offering covers (#3453): on an event that plays matches, those playing in its covered Season slots or entering one on a bye, so a contest starting at a later round counts the teams still in, not the event\'s field; on any other event, its field. Null until every team of its starting slot is known, or while nobody is: a client then shows no count. Their names are listContestOfferingParticipants\'. Don\'t use for: the field of the event itself (SportEventDto).'),
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
@@ -669,7 +680,9 @@ export type ContestStartDto = z.infer<typeof ContestStartDtoSchema>;
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
 registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRequestSchema);
-registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
+registerSchema('ContestOfferingParticipantDto', ContestOfferingParticipantDtoSchema);
+registerSchema('ContestOfferingParticipantListResponse', ContestOfferingParticipantListResponseSchema);
+registerSchema('ListContestOfferingParticipantsQuery', ListContestOfferingParticipantsQuerySchema);
 registerSchema('SameFormatRunningContestDto', SameFormatRunningContestDtoSchema);
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);

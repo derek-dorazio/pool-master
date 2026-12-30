@@ -1756,7 +1756,8 @@ export interface SportEventParticipantRepository {
   findBracketTeams(sportEventIds: readonly string[]): Promise<BracketTeam[]>;
   /**
    * Who is on one event's field, by name; null for an unknown event. For a member's screen that names
-   * an event's teams.
+   * an event's teams, and for the names behind Create contest's Covers count on an event of
+   * individuals (`OfferingParticipantsReader`).
    *
    * Don't use for: anything a team is worth or has scored (use `findFieldForEvent` or
    * `findScoringFields`), or a bracket's seeds (use `findBracketTeams`).
@@ -2633,12 +2634,6 @@ export interface SportLeagueCurrentSeasonFacts {
 export interface CurrentSeasonSlotRow extends SeasonSlotInSeason {
   /** The Season competition it is in. */
   seasonCompetitionId: string;
-}
-
-/** A team seated in a Season slot's game (#2020): its participant and name. */
-export interface SeasonSlotTeam {
-  participantId: string;
-  name: string;
 }
 
 export interface CoverableSeasonSlotRow {

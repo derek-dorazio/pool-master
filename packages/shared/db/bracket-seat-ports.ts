@@ -132,7 +132,7 @@ export interface BracketSeatRepository {
   /**
    * These Season slots' seats, each naming its slot, in one read however many; a slot with no seat
    * has none in the answer, and no slots read nothing. Called by: `SportEventBracketService`, with the slots of the bracket it holds, for
-   * the teams entering a reseeded round on a bye (#2749).
+   * the teams entering a reseeded round on a bye (#2749); `OfferingParticipantsReader`, for the teams a contest on the slots covers (#3453).
    * Don't use for: how a slot is played, its seed groups, play-in links or field source (`findSlotBrackets`).
    */
   findSlotSeats(seasonSlotIds: readonly string[]): Promise<BracketSeat[]>;

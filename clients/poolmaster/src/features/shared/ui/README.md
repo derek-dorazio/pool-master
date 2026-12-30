@@ -615,6 +615,8 @@ import them from there.
   `StageTrack`, one line on where things stand with the rule behind its (?), up to three
   numbers or the setup `CheckList`, then the stage's actions.
 - **`EntryDetailsPeek`** (`features/contests`): the `DetailsPeek` for an entry.
+- **`CoversPeek`** (`features/contests/create-contest`): "32 teams", the `DetailsPeek` for who a
+  contest covers, naming them once it opens.
 - **The event page kit** (`features/event-pages/components`): `StartButton`, `LandingSection`,
   `PhotoHero`, `NextUpCard`, `LandingDisclaimer`.
 

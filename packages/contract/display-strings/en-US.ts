@@ -4383,6 +4383,10 @@ export const enUS = {
       changeEventChoose: 'Choose an event',
       // Create contest: the format step.
       createCovers: 'Covers',
+      /** How many a contest covers and what: "32 teams in Weeks 1–18". `count` already says of whom. */
+      createCoversPeek: '{{count}} in {{covers}}',
+      createCoversNamesLoading: 'Loading names...',
+      createCoversNamesFailed: "We couldn't load the names.",
       createFormatHelp: 'The format is how members pick. A preset fills in its usual rules; you can change any of them in the next step.',
       createFormat: 'Format',
       createNoPrices: 'This event’s {{participants}} have no prices yet.',

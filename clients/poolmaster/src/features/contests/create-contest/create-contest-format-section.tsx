@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { formatContestTypeName, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
+import { formatContestTypeName, ContestType, type Sport, type SportNoun, sportVocabulary } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
 import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { CoversPeek } from './covers-peek';
 import { FORMAT_CHOICES, formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 import type { WaitingFormat } from './use-create-contest-form';
 
-type CoveredOffering = Pick<ContestOfferingDto, 'endsAt' | 'label' | 'startingSlotId' | 'startsAt' | 'teams'>;
+type CoveredOffering = Pick<ContestOfferingDto, 'endsAt' | 'label' | 'participantCount' | 'seasonSlotIds' | 'sportEventId' | 'startingSlotId' | 'startsAt'>;
 
-/** What an offering covers, as the API says it: its slots' name, their dates and the teams playing. */
+/** What an offering covers, as the API says it: its slots' name and their dates. How many it covers is `CoversPeek`'s. */
 function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
   const displayPreferences = useDisplayPreferences();
   const dates = offering.startsAt === null
@@ -22,24 +23,26 @@ function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
       {dates === null ? null : (
         <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
       )}
-      {offering.teams.length === 0 ? null : (
-        <Text className="block line-clamp-2" variant="caption">{offering.teams.map((team) => team.name).join(', ')}</Text>
-      )}
     </span>
   );
 }
 
 /**
  * The slots a contest of the chosen setup covers (#2020): one line when it can start at one slot
- * only, else a card for each slot it can start at.
+ * only, else a card for each slot it can start at. Under each, how many it covers (#3453), which
+ * opens their names.
  */
 function CoversChoice({
+  leagueId,
   offerings,
   onSelect,
+  participant,
   selected,
 }: {
+  leagueId: string;
   offerings: readonly CoveredOffering[];
   onSelect: (startingSlotId: string) => void;
+  participant: SportNoun;
   selected: CoveredOffering | null;
 }) {
   if (selected === null) {
@@ -48,17 +51,24 @@ function CoversChoice({
   return (
     <div className="grid gap-2" data-testid="create-contest-covers">
       <Text variant="meta">{displayString('page.contests.createCovers')}</Text>
-      {offerings.length < 2 ? <OfferingCoverage offering={selected} /> : (
+      {offerings.length < 2 ? (
+        <div className="grid justify-items-start gap-1">
+          <OfferingCoverage offering={selected} />
+          <CoversPeek leagueId={leagueId} offering={selected} participant={participant} />
+        </div>
+      ) : (
         <div aria-label={displayString('page.contests.createCovers')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
           {offerings.map((offering) => (
-            <ChoiceCard
-              isSelected={offering.startingSlotId === selected.startingSlotId}
-              key={offering.startingSlotId}
-              onSelect={() => onSelect(offering.startingSlotId)}
-              testId={`contest-covers-${offering.startingSlotId}`}
-            >
-              <OfferingCoverage offering={offering} />
-            </ChoiceCard>
+            <div className="grid gap-1" key={offering.startingSlotId}>
+              <ChoiceCard
+                isSelected={offering.startingSlotId === selected.startingSlotId}
+                onSelect={() => onSelect(offering.startingSlotId)}
+                testId={`contest-covers-${offering.startingSlotId}`}
+              >
+                <OfferingCoverage offering={offering} />
+              </ChoiceCard>
+              <CoversPeek leagueId={leagueId} offering={offering} participant={participant} />
+            </div>
           ))}
         </div>
       )}
@@ -77,6 +87,7 @@ export function CreateContestFormatSection({
   isBudgetUnavailable,
   isFormatChosen,
   leagueCode,
+  leagueId,
   runningContestIds,
   waitingFormats,
   onSelectFormat,
@@ -97,6 +108,7 @@ export function CreateContestFormatSection({
   /** Whether a format is chosen yet: nothing is, until the commissioner or the link picks one. */
   isFormatChosen: boolean;
   leagueCode: string;
+  leagueId: string;
   /** The league's contest already running each format on the event, as the API names it. */
   runningContestIds: ReadonlyMap<ContestType, string>;
   /** The formats offered on the event that cannot open yet, with what each waits for. */
@@ -200,7 +212,7 @@ export function CreateContestFormatSection({
         </div>
       </div>
       ) : null}
-      {isFormatChosen ? <CoversChoice offerings={templateOfferings} onSelect={onSelectStartingSlot} selected={selectedOffering} /> : null}
+      {isFormatChosen ? <CoversChoice leagueId={leagueId} offerings={templateOfferings} onSelect={onSelectStartingSlot} participant={participant} selected={selectedOffering} /> : null}
       {isFormatChosen ? extra : null}
     </FormSection>
   );

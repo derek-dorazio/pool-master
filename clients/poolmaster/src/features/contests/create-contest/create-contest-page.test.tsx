@@ -58,6 +58,7 @@ const {
   getLeagueByCodeMock,
   getLeaguePlanUsageMock,
   listContestConfigTemplatesMock,
+  listContestOfferingParticipantsMock,
   listContestOfferingsMock,
   listEventFieldTeamsMock,
   listEventRoundsMock,
@@ -82,6 +83,7 @@ const {
     getLeagueByCodeMock: vi.fn(),
     getLeaguePlanUsageMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
+    listContestOfferingParticipantsMock: vi.fn(),
     listContestOfferingsMock: vi.fn(),
     listEventFieldTeamsMock: vi.fn(),
     listEventRoundsMock: vi.fn(),
@@ -97,6 +99,7 @@ bindApiMocks({
   getLeagueByCode: getLeagueByCodeMock,
   getLeaguePlanUsage: getLeaguePlanUsageMock,
   listContestConfigTemplateChoices: listContestConfigTemplatesMock,
+  listContestOfferingParticipants: listContestOfferingParticipantsMock,
   listContestOfferings: listContestOfferingsMock,
   listEventFieldTeams: listEventFieldTeamsMock,
   listEventRounds: listEventRoundsMock,
@@ -1846,7 +1849,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [
-        { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', teams: [{ participantId: 'team-buf', name: 'Buffalo Bills' }, { participantId: 'team-kc', name: 'Kansas City Chiefs' }] },
+        { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', participantCount: 4 },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
       ],
       event: offeringEventFixture(playoffs.id, undefined, { name: playoffs.name, sport: 'FOOTBALL', startDate: playoffs.startDate, hasStarted: true, nextSlotName: 'Super Bowl' }),
@@ -1856,7 +1859,12 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     expect(await screen.findByText(/Under way · Super Bowl next/)).toBeInTheDocument();
     await chooseFormat(ContestType.SQUARES);
     await waitFor(() => expect(screen.getByTestId('contest-covers-slot-conference')).toBeChecked());
-    expect(screen.getByTestId('contest-covers-slot-conference')).toHaveTextContent('Buffalo Bills, Kansas City Chiefs');
+    // The count opens a peek of its own, so it sits beside the card, never inside its button.
+    const count = screen.getByTestId('contest-covers-count-slot-conference');
+    expect(count).toHaveTextContent('4 teams');
+    expect(screen.getByTestId('contest-covers-slot-conference')).not.toContainElement(count);
+    // The Super Bowl's teams are not known yet, so it says no number.
+    expect(screen.queryByTestId('contest-covers-count-slot-super-bowl')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Conference Championship Squares'));
 
     fireEvent.click(screen.getByTestId('contest-covers-slot-super-bowl'));

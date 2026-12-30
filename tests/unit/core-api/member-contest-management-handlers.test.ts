@@ -188,7 +188,7 @@ describe('contest management handlers', () => {
 
   it('lists the asked event\'s offerings, with their dates as ISO strings, and the event they are made on', async () => {
     const event = { sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2027-01-09T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: 'Divisional round' };
-    const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
+    const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
     const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU, NO_SENDS);
 
@@ -196,6 +196,17 @@ describe('contest management handlers', () => {
 
     expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
     expect(reply.body).toEqual({ offerings: [{ ...offering, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' } });
+  });
+
+  it('lists who a contest of the asked offering covers, in the order the service gives them', async () => {
+    const participants = [{ participantId: 'team-buf', name: 'Buffalo Bills' }, { participantId: 'team-kc', name: 'Kansas City Chiefs' }];
+    const listOfferingParticipants = mockFn<ContestManagementService['listOfferingParticipants']>(() => Promise.resolve(participants));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingParticipants }), NO_MENU, NO_SENDS);
+
+    const reply = await callHandler(handlers.listOfferingParticipants, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1', seasonSlotIds: ['slot-1', 'slot-2'] } }));
+
+    expect(listOfferingParticipants).toHaveBeenCalledWith('league-1', { sportEventId: 'event-1', seasonSlotIds: ['slot-1', 'slot-2'] });
+    expect(reply.body).toEqual({ participants });
   });
 
   it('lists a sport league\'s events in their groups, Ready first, each start date as an ISO string, and tells the browser to ask again before reusing it', async () => {
@@ -222,7 +233,7 @@ describe('contest management handlers', () => {
 
   it('answers with what the league already runs on a template\'s offering on a slot and whether its plan has room, and nothing when it runs none', async () => {
     const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
-      offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
+      offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
       sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }],
       overPlanCap: true,
