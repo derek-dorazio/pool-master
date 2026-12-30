@@ -92,7 +92,7 @@ Run the `release-check` skill. A merge does not deploy QA: after it, run CI by h
 That deploy writes the page's shell on its own; no Terraform apply is needed. Then check:
 
 ```bash
-curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/play/<sport-url-segment>/<league-url-segment>/<url-segment> | grep og:title
+curl -s -A "facebookexternalhit/1.1" https://qa.primetimecommissioner.com/play/<sport-url-segment>/<league-url-segment>/<url-segment> | grep og:title
 ```
 
 and paste the link into Slack or iMessage. An offer shows only while its page's slot definition has a

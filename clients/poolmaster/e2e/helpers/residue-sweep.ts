@@ -40,7 +40,7 @@ export interface SweepReport {
 }
 
 /** QA is the only deployed environment the sweep may touch; a local stack serves for its own check. */
-const SWEEPABLE_HOSTS = new Set(['qa.ultimateofficepoolmanager.com', 'localhost', '127.0.0.1']);
+const SWEEPABLE_HOSTS = new Set(['qa.primetimecommissioner.com', 'localhost', '127.0.0.1']);
 
 /** Throws unless `baseUrl` is QA or a local stack: never stage, never prod. */
 export function assertSweepableBaseUrl(baseUrl: string): void {

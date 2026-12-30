@@ -73,8 +73,8 @@ A merge does not deploy QA. After it, deploy `main` (Actions -> CI -> Run workfl
 or the GitHub tools' workflow trigger with `ci.yml`); the run takes about 30 minutes. Then:
 
 ```bash
-curl -sI https://qa.ultimateofficepoolmanager.com/email/sports/<sport-url-segment>.jpg | head -1
-curl -s -A "facebookexternalhit/1.1" https://qa.ultimateofficepoolmanager.com/play/<sport-url-segment>/<league-url-segment>/<url-segment> | grep og:image
+curl -sI https://qa.primetimecommissioner.com/email/sports/<sport-url-segment>.jpg | head -1
+curl -s -A "facebookexternalhit/1.1" https://qa.primetimecommissioner.com/play/<sport-url-segment>/<league-url-segment>/<url-segment> | grep og:image
 ```
 
 This container cannot reach QA, so ask the user to open the picture, or paste the page's link in
