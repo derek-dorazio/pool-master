@@ -404,7 +404,8 @@ A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save foote
   `FormPage` saved by one mutation takes its submit, pending state and error from
   `formPageSave` in `@/lib/form-page-save`.
 - **On a phone:** Save stays in the `StickyActionBar` while the footer is out of view, with its
-  test id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own.
+  test id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused
+  save scrolls `errorMessage` into view and focuses it, wherever Save was pressed.
 - **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
 
 ### `FormSection`

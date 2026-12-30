@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useRef, type ReactNode, type SubmitEventHandler } from "react";
+import { useEffect, useRef, type ReactNode, type SubmitEventHandler } from "react";
 import { Notice } from "./notice";
 import { Button, LinkButton } from "./button";
 import { Tile } from "./tile";
@@ -40,6 +40,7 @@ type FormPageProps = {
  * property the entity lets you edit sits on the one form with one Save. A root admin page that
  * uses it claims the heading, so the Manage header shows only its breadcrumbs. On a phone, while
  * the footer is out of view, a bar at the bottom of the screen keeps Save in reach.
+ * A refused save scrolls its message into view and focuses it.
  */
 export function FormPage({
   breadcrumbs,
@@ -60,10 +61,29 @@ export function FormPage({
   title,
 }: FormPageProps) {
   const footer = useRef<HTMLDivElement>(null);
+  const refusal = useRef<HTMLDivElement>(null);
+  // Save can be pressed far from the message above the footer, in the phone's bar, so a refused
+  // save brings its message into view and focuses it. One that comes up while typing moves nothing.
+  const isAwaitingAnswer = useRef(false);
+  useEffect(() => {
+    if (errorMessage && isAwaitingAnswer.current) {
+      isAwaitingAnswer.current = false;
+      refusal.current?.focus({ preventScroll: true });
+      refusal.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [errorMessage]);
   const submitButton = { disabled: isSubmitDisabled, isLoading: isPending, type: "submit" } as const;
   const submitText = isPending ? pendingLabel : submitLabel;
   return (
-    <form className="space-y-5 pb-20 md:pb-0" data-testid={testId} noValidate onSubmit={onSubmit}>
+    <form
+      className="space-y-5 pb-20 md:pb-0"
+      data-testid={testId}
+      noValidate
+      onSubmit={(event) => {
+        isAwaitingAnswer.current = true;
+        onSubmit(event);
+      }}
+    >
       <PageHeader
         breadcrumbs={breadcrumbs}
         meta={meta}
@@ -76,7 +96,7 @@ export function FormPage({
       />
       <Tile className="space-y-5 p-5" data-testid={testId ? `${testId}-fields` : undefined} padding="none">{children}</Tile>
       {preview}
-      {errorMessage ? <Notice tone="danger">{errorMessage}</Notice> : null}
+      {errorMessage ? <div className="rounded-lg" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
       <div ref={footer}>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {extraAction}

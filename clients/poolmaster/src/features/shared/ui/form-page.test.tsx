@@ -11,7 +11,7 @@ function renderFormPage(overrides: Partial<FormPageProps> = {}) {
   const onSubmit = overrides.onSubmit ?? vi.fn((event: { preventDefault: () => void }) => {
     event.preventDefault();
   });
-  render(
+  const formPage = (changes: Partial<FormPageProps> = {}) => (
     <MemoryRouter>
       <FormPage
         cancelTo="/leagues/l1/admin/settings"
@@ -21,19 +21,22 @@ function renderFormPage(overrides: Partial<FormPageProps> = {}) {
         submitLabel="Save"
         title="Edit league"
         {...overrides}
+        {...changes}
       >
         <label>
           League name
           <input defaultValue="Saturday Golf League" />
         </label>
       </FormPage>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
-  return { onSubmit };
+  const { rerender } = render(formPage());
+  return { onSubmit, update: (changes: Partial<FormPageProps>) => rerender(formPage(changes)) };
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("FormPage", () => {
@@ -159,5 +162,37 @@ describe("FormPage", () => {
       expect(button).toBeDisabled();
       expect(button).toHaveTextContent("Saving…");
     }
+  });
+
+  it("scrolls the reason a save was refused into view and focuses it each time a save is refused, and not again while that message stays", () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const { update } = renderFormPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(scroll).not.toHaveBeenCalled();
+    update({ errorMessage: "That name is already taken." });
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toContainElement(screen.getByRole("alert"));
+    expect(scroll.mock.contexts[0]).toHaveFocus();
+
+    update({ errorMessage: "That name is already taken.", title: "Edit your league" });
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    update({ errorMessage: null });
+    update({ errorMessage: "That name is already taken." });
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the page where it is when a message appears while the person is typing, not saving", () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const { update } = renderFormPage();
+
+    screen.getByLabelText("League name").focus();
+    update({ errorMessage: "Enter a contest name." });
+
+    expect(screen.getByLabelText("League name")).toHaveFocus();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
   });
 });
