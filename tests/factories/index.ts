@@ -341,6 +341,7 @@ export function buildSportEvent(overrides: Partial<WholeSportEvent> = {}): Whole
     sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026,
     sportLeagueId: 'sport-league-1',
+    sportLeagueName: 'PGA Tour',
     autoLifecycleEnabled: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

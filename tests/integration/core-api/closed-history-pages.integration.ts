@@ -42,6 +42,7 @@ import {
 } from '../helpers';
 import { recordStatements, type RecordedStatement, statementsOn, statementTarget, StatementVerb } from '../statement-log';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
+import { sendWithUncachedMembership } from '../request-usage';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -212,17 +213,19 @@ describe('the pages of a league\'s open years (#3983)', () => {
   it.each([
     ['the All years summary', () => 'summary', []],
     // The cups' places and the record book, whose contests the team's trophies are worked out from,
-    // are two questions about contests, so their setups, slot links and Season are read for each.
-    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, ['contest_configurations', 'contest_season_slots', 'sport_league_seasons', 'sport_leagues']],
-    // Its cups and its contests each name their sports league, by their Season.
-    ['a team\'s year', (squadId: string) => `squads/${squadId}/year?year=${String(YEAR)}`, ['sport_league_seasons', 'sport_leagues']],
+    // are two questions about contests, so their setups and slot links are read for each; their Season, with its league's name, once (#4198).
+    ['a team\'s All time page', (squadId: string) => `squads/${squadId}/all-time`, ['contest_configurations', 'contest_season_slots']],
+    // Its cups and its contests each name their sports league, by their Season, read once (#4198).
+    ['a team\'s year', (squadId: string) => `squads/${squadId}/year?year=${String(YEAR)}`, []],
   ])('%s reads the league\'s teams, years and profiles once, and no whole sports league', async (_page, pathOf, readForEachQuestion) => {
     const { league, commissioner, squadIds } = await playedYear();
     const path = `/api/v1/leagues/${league.id}/history/${pathOf(squadIds.bo)}`;
 
-    const { result, statements } = await recordStatements(() => get(path, commissioner));
+    // The request that reads most is the one whose caller's membership is read too (#4198).
+    const { result: { answer: result, usage }, statements } = await recordStatements(() => sendWithUncachedMembership(league.id, commissioner.user.id, () => get(path, commissioner)));
 
     expect(result.statusCode).toBe(200);
+    expect(usage.queryCount).toBeLessThanOrEqual(usage.limit);
     // The same rows asked for, whatever order a read lists their ids in.
     const askedOf = ({ sql, params }: RecordedStatement) => `${sql} ${params.replace(/[[\]]/g, '').split(',').sort().join(',')}`;
     const asked = statements.map(askedOf);

@@ -61,6 +61,7 @@ describe('ContestNotices', () => {
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
+    world.sportLeagueNames.set('pga-tour', 'PGA Tour');
     outbox = inMemoryEmailMessages();
     optOuts = inMemoryEmailOptOuts();
     matches = [];
@@ -96,12 +97,6 @@ describe('ContestNotices', () => {
         findContestEvents: async (ids) => {
           eventReads.push(...ids.map((id) => `event:${id}`));
           return world.sportEventRepo().findContestEvents(ids);
-        },
-      },
-      sportLeagues: {
-        findNames: async (ids) => {
-          eventReads.push(...ids.map((id) => `sportLeague:${id}`));
-          return new Map(ids.map((id) => [id, 'PGA Tour']));
         },
       },
       // How many games an event has, asked of the event games reader over the same matches (#3964).
@@ -382,7 +377,7 @@ describe('ContestNotices', () => {
       expect(outbox.rows).toHaveLength(0);
     });
 
-    it('reads the event\'s matches, sport league and tiers once each, and never the event it was handed', async () => {
+    it('reads the event\'s matches and tiers once each, and never the event it was handed, which names its sport league', async () => {
       const event = world.addSportEvent({ startDate: STARTS_AT });
       matches = [1, 2].map((matchNumber) => legacyMatch({ id: `game-${String(matchNumber)}`, sportEventId: event.id, matchNumber }));
       const league = world.addLeague();
@@ -394,7 +389,7 @@ describe('ContestNotices', () => {
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.textBody).toContain('Event: 2 games');
-      expect(eventReads.sort()).toEqual([`gameCounts:${event.id}`, `sportLeague:${event.sportLeagueId}`, `tiers:${event.id}`]);
+      expect(eventReads.sort()).toEqual([`gameCounts:${event.id}`, `tiers:${event.id}`]);
     });
 
     it('throws when the good luck email cannot be queued, so the job that asked retries it', async () => {
