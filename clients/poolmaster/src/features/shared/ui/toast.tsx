@@ -1,4 +1,6 @@
+import { displayString } from "@poolmaster/contract/display-strings";
 import * as ToastPrimitive from "@radix-ui/react-toast";
+import { X } from "lucide-react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { cn } from "./class-names";
 
@@ -43,6 +45,11 @@ function toastToneClassName(tone: ToastProps["tone"]) {
   return "border-border";
 }
 
+/**
+ * A `danger` toast says something did not happen, so it stays until the person dismisses it: it
+ * is the app-level message for a failure with no form or dialog to show it in (#4236). Every
+ * other toast confirms and closes itself after a few seconds.
+ */
 export function Toast({
   className,
   description,
@@ -55,10 +62,13 @@ export function Toast({
       className={cn(
         "rounded-2xl border bg-card p-4 text-sm shadow-xl",
         toastToneClassName(tone),
+        tone === "danger" ? "flex items-start gap-3" : null,
         className,
       )}
+      duration={tone === "danger" ? Infinity : undefined}
       {...props}
     >
+      <div className="min-w-0 flex-1">
       <ToastPrimitive.Title className="font-semibold text-foreground">
         {title}
       </ToastPrimitive.Title>
@@ -66,6 +76,16 @@ export function Toast({
         <ToastPrimitive.Description className="mt-1 text-muted-foreground">
           {description}
         </ToastPrimitive.Description>
+      ) : null}
+      </div>
+      {tone === "danger" ? (
+        <ToastPrimitive.Close
+          aria-label={displayString('page.shared.toastDismiss')}
+          className="flex-none rounded-md p-1 text-muted-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="app-toast-dismiss"
+        >
+          <X aria-hidden="true" className="size-4" />
+        </ToastPrimitive.Close>
       ) : null}
     </ToastPrimitive.Root>
   );

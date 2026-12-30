@@ -3,41 +3,10 @@ import type { VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { Link, type LinkProps } from "react-router";
 import { buttonVariants } from "./button-variants";
+import { placementClassName, type ButtonPlacement } from "./button-placement";
 import { cn } from "./class-names";
 
-/**
- * Where a button sits, never how it looks: its look is `variant`, `size` and `layout`, and a look
- * they don't offer is a new variant here. So a button takes no `className` or `style` (#1615, #3163).
- */
-export type ButtonPlacement = {
-  /** `full`: its container's width. `fullOnPhone`: full on a phone, its own width from `sm` up. */
-  width?: "full" | "fullOnPhone";
-  /** Keeps its own width in a flex row that runs short. */
-  noShrink?: boolean;
-  /** Pushed to the end of its flex row. */
-  atRowEnd?: boolean;
-  /** Space above it, from the content it follows. */
-  spaceAbove?: boolean;
-  /** A little space after it, from the text it leads. */
-  spaceAfter?: boolean;
-  /** Sits in a line of text without making the line taller: pulls back 4px (`sm`) or 8px (`md`) top and bottom. */
-  inLine?: "sm" | "md";
-};
-
-const PLACEMENT_WIDTH = { full: "w-full", fullOnPhone: "w-full sm:w-auto" } as const;
-const PLACEMENT_IN_LINE = { sm: "-my-1", md: "-my-2" } as const;
-
-function placementClassName(placement: ButtonPlacement | undefined) {
-  if (!placement) return undefined;
-  return cn(
-    placement.width ? PLACEMENT_WIDTH[placement.width] : null,
-    placement.noShrink ? "shrink-0" : null,
-    placement.atRowEnd ? "ml-auto" : null,
-    placement.spaceAbove ? "mt-3" : null,
-    placement.spaceAfter ? "mr-1" : null,
-    placement.inLine ? PLACEMENT_IN_LINE[placement.inLine] : null,
-  );
-}
+export type { ButtonPlacement };
 
 type ButtonLook = Omit<VariantProps<typeof buttonVariants>, "className"> & {
   /** For `variant="choice"`: the option is chosen. */
@@ -50,13 +19,18 @@ export type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> 
     asChild?: boolean;
     /**
      * A write this button started is running: a spinner before the same words, `aria-busy`, and
-     * presses ignored. Set only by the shared pieces that run a write, never by a page, so the
+     * presses ignored. It is held with `aria-disabled`, never the native `disabled`, so the
+     * keyboard keeps its place on it while it works and afterwards. Set only by the shared pieces that run a write, never by a page, so the
      * `Button` that `index.ts` exports does not take it (#4236).
      */
     busy?: boolean;
     /** In transition (#4236): the old way to say busy. It leaves with its last caller; new code gives the button its `action`. */
     isLoading?: boolean;
   };
+
+function ignorePress(event: { preventDefault: () => void }) {
+  event.preventDefault();
+}
 
 /** The one busy mark: it takes the label's colour, and stands still for a person who asked for less motion. */
 function BusySpinner() {
@@ -77,6 +51,7 @@ export function Button({
   isLoading = false,
   isSelected,
   layout,
+  onClick,
   placement,
   size,
   type = "button",
@@ -91,7 +66,10 @@ export function Button({
       className={cn(buttonVariants({ layout, size, variant }), placementClassName(placement))}
       data-selected={isSelected || undefined}
       aria-busy={isBusy || undefined}
-      disabled={disabled || isBusy}
+      aria-disabled={isBusy || undefined}
+      disabled={disabled}
+      // A busy button ignores the press, and as a form's submit button it does not submit either.
+      onClick={isBusy ? ignorePress : onClick}
       type={asChild ? undefined : type}
       {...props}
     >

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiWrite } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
+import { Toaster } from "./toaster";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Button } from "./action-button";
 
@@ -18,7 +19,7 @@ const answer: Answer = { entry: { id: "entry-1" } };
 
 function inApp(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}>{children}<Toaster /></QueryClientProvider>);
 }
 
 /** A send the test settles itself, so the busy state can be looked at. */
@@ -40,7 +41,8 @@ describe("Button given an action runs the write itself", () => {
     fireEvent.click(button);
 
     await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toBeEnabled();
     expect(button).toHaveTextContent("Start entry");
     expect(within(button).getByTestId("button-busy-spinner")).toBeInTheDocument();
     fireEvent.click(button);
@@ -48,7 +50,37 @@ describe("Button given an action runs the write itself", () => {
 
     land();
     await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("sends one write for two presses in the same instant, before the first has even shown as busy", async () => {
+    const { send, land } = heldSend();
+    const write = apiWrite(mutationOf(send), { invalidates: () => [], log });
+    inApp(<Button action={{ write, request }}>Start entry</Button>);
+
+    const button = screen.getByRole("button", { name: "Start entry" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+    expect(send).toHaveBeenCalledTimes(1);
+    land();
+  });
+
+  it("keeps the keyboard's place on the button while it is busy and after it lands", async () => {
+    const { send, land } = heldSend();
+    const write = apiWrite(mutationOf(send), { invalidates: () => [], log });
+    inApp(<Button action={{ write, request }}>Start entry</Button>);
+
+    const button = screen.getByRole("button", { name: "Start entry" });
+    button.focus();
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+    expect(button).toHaveFocus();
+    land();
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
+    expect(button).toHaveFocus();
   });
 
   it("says the shared Saved when the write's definition names no confirmation of its own", async () => {
@@ -62,50 +94,73 @@ describe("Button given an action runs the write itself", () => {
 
   it("hands the API's answer to `then` once the write has saved, and not when it is refused", async () => {
     const then = vi.fn();
-    const send = vi.fn<(request: Request) => Promise<Answer>>().mockRejectedValueOnce(new ApiError({})).mockResolvedValueOnce(answer);
+    const send = vi.fn<(request: Request) => Promise<Answer>>().mockRejectedValueOnce(new ApiError({}, 409)).mockResolvedValueOnce(answer);
     const write = apiWrite(mutationOf(send), { invalidates: () => [], log });
     inApp(<Button action={{ write, request, then }}>Start entry</Button>);
 
     fireEvent.click(screen.getByRole("button", { name: "Start entry" }));
-    await screen.findByRole("alert");
+    await screen.findByTestId("app-toast-dismiss");
     expect(then).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Start entry" }));
     await waitFor(() => expect(then).toHaveBeenCalledWith(answer));
   });
 
-  it("shows a refusal in words under the button: the definition's sentence when the API's code has none, and it goes when the next press saves", async () => {
-    const send = vi.fn<(request: Request) => Promise<Answer>>().mockRejectedValueOnce(new ApiError({})).mockResolvedValueOnce(answer);
-    const write = apiWrite(mutationOf(send), { invalidates: () => [], refused: { fallback: "We could not start your entry." }, log });
+  const refusedWith = (error: Error, refused?: { fallback: string }) => {
+    const write = apiWrite(mutationOf(() => Promise.reject(error)), { invalidates: () => [], refused, log });
     inApp(<Button action={{ write, request }} data-testid="start">Start entry</Button>);
-
     fireEvent.click(screen.getByTestId("start"));
-    expect(await screen.findByTestId("start-error")).toHaveTextContent("We could not start your entry.");
+  };
 
-    fireEvent.click(screen.getByTestId("start"));
-    await waitFor(() => expect(screen.queryByTestId("start-error")).not.toBeInTheDocument());
+  it("says a refusal in the app-level message, in the definition's sentence when the API's code has no words, and draws nothing under the button", async () => {
+    refusedWith(new ApiError({}, 409), { fallback: "We could not start your entry." });
+
+    expect(await screen.findByTestId("app-toast")).toHaveTextContent("We could not start your entry.");
+    expect(screen.getByTestId("app-toast")).not.toHaveTextContent("Try again");
+    expect(screen.queryByTestId("start-error")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("says the shared sentence for a refusal when neither the API's code nor the definition has words", async () => {
-    const write = apiWrite(mutationOf(() => Promise.reject(new ApiError({}))), { invalidates: () => [], log });
-    inApp(<Button action={{ write, request }}>Start entry</Button>);
+  it("keeps the refusal showing until the person dismisses it", async () => {
+    refusedWith(new ApiError({}, 409));
 
-    fireEvent.click(screen.getByRole("button", { name: "Start entry" }));
+    expect(await screen.findByTestId("app-toast")).toHaveTextContent("That did not go through.");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("That did not go through. Try again.");
+    await waitFor(() => expect(screen.queryByTestId("app-toast")).not.toBeInTheDocument());
+  });
+
+  it("says the shared sentence, with no Try again, for a refusal when neither the API's code nor the definition has words", async () => {
+    refusedWith(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through."]));
+  });
+
+  it("falls back on the shared sentence when a definition's own is empty, so a refusal is never a blank box", async () => {
+    refusedWith(new ApiError({}, 409), { fallback: "" });
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through."]));
+  });
+
+  it("adds Try again when the API answered with a fault of its own", async () => {
+    refusedWith(new ApiError({}, 503), { fallback: "We could not start your entry." });
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["We could not start your entry. Try again."]));
+  });
+
+  it("says our sentence with Try again when the API cannot be reached, never the browser's own words", async () => {
+    refusedWith(new TypeError("Failed to fetch"));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through. Try again."]));
   });
 
   it("shows the words of the API's refusal code over the definition's sentence", async () => {
-    const refusal = new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "internal words" } });
-    const write = apiWrite(mutationOf(() => Promise.reject(refusal)), { invalidates: () => [], refused: { fallback: "We could not start your entry." }, log });
-    inApp(<Button action={{ write, request }}>Start entry</Button>);
+    refusedWith(new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "internal words" } }, 404), { fallback: "We could not start your entry." });
 
-    fireEvent.click(screen.getByRole("button", { name: "Start entry" }));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).not.toHaveTextContent("We could not start your entry.");
-    expect(alert).not.toHaveTextContent("internal words");
-    expect(alert).not.toBeEmptyDOMElement();
+    const toast = await screen.findByTestId("app-toast");
+    expect(toast).not.toHaveTextContent("We could not start your entry.");
+    expect(toast).not.toHaveTextContent("internal words");
+    expect(toast).not.toHaveTextContent("Try again");
   });
 });
 
@@ -116,7 +171,7 @@ describe("Button given a write that asks first", () => {
     refused: { fallback: "We could not withdraw the entry." },
     asks: {
       title: (_request, shown) => `Withdraw ${shown.entryName}?`,
-      consequence: (_request, shown) => `${shown.entryName} and its picks will be removed.`,
+      sentence: (_request, shown) => `${shown.entryName} and its picks will be removed.`,
       confirmLabel: "Withdraw",
       tone: "danger",
     },
@@ -139,6 +194,8 @@ describe("Button given a write that asks first", () => {
     await waitFor(() => expect(send).toHaveBeenCalledWith(request, expect.anything()));
     await waitFor(() => expect(screen.queryByTestId("withdraw-dialog")).not.toBeInTheDocument());
     expect(getShownToasts().map((toast) => toast.title)).toEqual(["Big Dawgs 2 withdrawn"]);
+    // The opener is not natively disabled while the question closes, so it can take the keyboard back.
+    expect(screen.getByTestId("withdraw")).toBeEnabled();
   });
 
   it("sends nothing when the person cancels the question", async () => {
@@ -153,14 +210,14 @@ describe("Button given a write that asks first", () => {
   });
 
   it("shows a refusal inside the question, which stays open, and opens clean the next time", async () => {
-    const send = vi.fn((_request: Request) => Promise.reject<Answer>(new ApiError({})));
+    const send = vi.fn((_request: Request) => Promise.reject<Answer>(new ApiError({}, 409)));
     inApp(<Button action={{ write: asking(send), request, shown: { entryName: "Big Dawgs 2" } }} data-testid="withdraw">Withdraw</Button>);
 
     fireEvent.click(screen.getByTestId("withdraw"));
     fireEvent.click(await screen.findByTestId("withdraw-confirm"));
 
     expect(await screen.findByTestId("withdraw-dialog-error")).toHaveTextContent("We could not withdraw the entry.");
-    expect(screen.queryByTestId("withdraw-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("app-toast")).not.toBeInTheDocument();
 
     fireEvent.click(within(screen.getByTestId("withdraw-dialog")).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByTestId("withdraw-dialog")).not.toBeInTheDocument());
@@ -171,6 +228,16 @@ describe("Button given a write that asks first", () => {
 });
 
 describe("Button that is unavailable", () => {
+  it("puts the button and its reason together where the button alone would sit", () => {
+    inApp(<Button placement={{ atRowEnd: true }} unavailable="Entries closed at 1:00 PM.">Start entry</Button>);
+
+    // eslint-disable-next-line testing-library/no-node-access -- the pair's wrapper has no role of its own
+    const pair = screen.getByRole("button", { name: "Start entry" }).parentElement;
+    expect(pair).toHaveClass("ml-auto");
+    expect(pair).toContainElement(screen.getByText("Entries closed at 1:00 PM."));
+    expect(screen.getByRole("button", { name: "Start entry" })).not.toHaveClass("ml-auto");
+  });
+
   it("says why under itself, tells a screen reader it is off, and a press does nothing", () => {
     const onClick = vi.fn();
     inApp(<Button onClick={onClick} unavailable="Entries closed at 1:00 PM.">Start entry</Button>);

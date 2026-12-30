@@ -15,7 +15,7 @@ const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
   // One way: the entry and its picks are gone, so it asks first, naming the entry.
   asks: {
     title: (_request, shown) => displayString('page.contests.withdrawEntryTitle', { name: shown.entryName }),
-    consequence: (_request, shown) => displayString('page.contests.withdrawEntryFacts', { name: shown.entryName }),
+    sentence: (_request, shown) => displayString('page.contests.withdrawEntryFacts', { name: shown.entryName }),
     confirmLabel: displayString('page.contests.withdrawEntry'),
     tone: 'danger',
   },

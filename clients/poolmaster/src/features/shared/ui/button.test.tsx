@@ -19,7 +19,7 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
     const button = screen.getByRole("button", { name: "Save" });
 
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveTextContent("Save");
     expect(within(button).getByTestId("button-busy-spinner")).toHaveClass("motion-safe:animate-spin");
   });
@@ -116,10 +116,11 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
     expect(button).not.toHaveClass("h-12");
   });
 
-  it("rule: marks loading buttons disabled for pending actions", () => {
+  it("holds a loading button for a pending action: it says it is off and busy, and stays focusable", () => {
     render(<Button isLoading>Saving</Button>);
 
-    expect(screen.getByRole("button", { name: "Saving" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saving" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Saving" })).toHaveAttribute("aria-busy", "true");
   });
 
   it("rule: renders router links with shared action styling", () => {

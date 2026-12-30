@@ -30,7 +30,7 @@ const inactivateLeagueWrite = apiWrite(inactivateLeagueMutation, {
   // It stops the league for every member, so it asks first.
   asks: {
     title: () => displayString('page.leagues.dangerZoneInactivateLeague'),
-    consequence: () => displayString('page.leagues.dangerZoneInactivatingTheLeague'),
+    sentence: () => displayString('page.leagues.dangerZoneInactivatingTheLeague'),
     confirmLabel: displayString('page.leagues.dangerZoneInactivate'),
     tone: 'danger',
   },

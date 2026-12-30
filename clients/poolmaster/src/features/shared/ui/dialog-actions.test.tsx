@@ -35,7 +35,7 @@ describe('DialogActions', () => {
   it('holds both buttons and shows the pending label while the action runs', () => {
     renderActions({ isPending: true });
 
-    expect(screen.getByTestId('dialog-action')).toBeDisabled();
+    expect(screen.getByTestId('dialog-action')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('dialog-action')).toHaveTextContent('Removing...');
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });

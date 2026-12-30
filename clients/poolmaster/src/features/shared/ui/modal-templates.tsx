@@ -79,16 +79,6 @@ function Modal({
   const generatedDescriptionId = useId();
   const resolvedDescriptionId = descriptionId ?? generatedDescriptionId;
 
-  useEffect(() => {
-    if (!open || typeof document === "undefined") {
-      return;
-    }
-
-    const activeElement = document.activeElement;
-    returnFocusRef.current =
-      activeElement instanceof HTMLElement ? activeElement : null;
-  }, [open]);
-
   function returnFocusToTrigger() {
     const target = returnFocusRef.current;
     returnFocusRef.current = null;
@@ -101,6 +91,19 @@ function Modal({
       target.focus();
     });
   }
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") {
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    returnFocusRef.current =
+      activeElement instanceof HTMLElement ? activeElement : null;
+    // A dialog its owner closes (a save that landed) hands the keyboard back as one the person
+    // closes does. After a close of the person's own this finds nothing left to do.
+    return returnFocusToTrigger;
+  }, [open]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen && isCloseDisabled) {

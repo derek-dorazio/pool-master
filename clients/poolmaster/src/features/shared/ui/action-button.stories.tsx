@@ -10,7 +10,7 @@ const request: Request = { path: { entryId: "entry-1" } };
 const log = { feature: "gallery", action: "gallery.press" };
 const after = (milliseconds: number, lands: boolean) => () => ({
   mutationFn: () => new Promise<Answer>((resolve, reject) => {
-    setTimeout(() => (lands ? resolve({ entry: { id: "entry-1" } }) : reject(new ApiError({}))), milliseconds);
+    setTimeout(() => (lands ? resolve({ entry: { id: "entry-1" } }) : reject(new ApiError({}, 409))), milliseconds);
   }),
 });
 
@@ -23,7 +23,7 @@ const asksFirst = apiWrite<Answer, Request>(after(1500, true), {
   saved: () => ({ title: "Big Dawgs 2 withdrawn", tone: "success" }),
   asks: {
     title: () => "Withdraw Big Dawgs 2?",
-    consequence: () => "Big Dawgs 2 and its picks will be removed.",
+    sentence: () => "Big Dawgs 2 and its picks will be removed.",
     confirmLabel: "Withdraw",
     tone: "danger",
   },
@@ -53,7 +53,7 @@ export const Busy: Story = {
   render: () => <Button action={{ write: neverLands, request }}>Send reminder</Button>,
 };
 
-/** Press it: the refusal shows in words under the button and goes on the next save. */
+/** Press it: the refusal shows in words in the app-level message and stays until dismissed. */
 export const Refused: Story = {
   render: () => <Button action={{ write: isRefused, request }} data-testid="gallery-start">Start entry</Button>,
 };

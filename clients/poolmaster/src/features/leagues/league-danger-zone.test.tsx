@@ -87,17 +87,16 @@ describe('LeagueDangerZone inactivate and activate', () => {
     expect(screen.getByTestId('league-inactivate-dialog')).toBeInTheDocument();
   });
 
-  it('activates an inactive league again, and shows a refusal beside the button', async () => {
+  it('activates an inactive league again, and says a refusal in the app-level message until dismissed', async () => {
     activateLeagueMock.mockResolvedValueOnce(REFUSED).mockResolvedValueOnce({ data: { league: ACTIVE } });
     renderZone(INACTIVE);
 
     fireEvent.click(screen.getByTestId('league-activate'));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
     fireEvent.click(screen.getByTestId('league-activate'));
 
     await waitFor(() => expect(activateLeagueMock).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Big Dawgs is active again');
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });
 

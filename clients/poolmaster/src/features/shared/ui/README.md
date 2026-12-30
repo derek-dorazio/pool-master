@@ -32,7 +32,11 @@ lives in its feature folder (*Product pieces*, near the end).
 | Settings: see it, then Edit | `SectionCard` with `edit`, rows with `layout="setting"`, a `FormModal` |
 | An edit of up to three simple fields | `FormModal` |
 | Anything bigger | `FormPage` with `FormSection`s |
-| Yes or no before a destructive action | `ConfirmDialog` |
+| One action that saves at once (Start entry, Send reminder, Activate league) | `Button` with `action={{ write, request }}` |
+| An action that cannot be undone, which must ask first (Withdraw, Inactivate, Delete, Remove) | The same `Button`: the question is `asks` on the write's definition. Never a `ConfirmDialog` drawn by the page |
+| A button that cannot be pressed now | `Button` with `unavailable="why"` |
+| Save and Cancel of a form or dialog | Nothing: `FormPage`, `FormModal` and `ConfirmDialog` place them |
+| A question inside a shared piece | `ConfirmDialog` (shared pieces only; a page states `asks`) |
 | How something works | `HelpTip` (?) |
 | Who or what one thing is | `DetailsPeek` (i) |
 | A row's breakdown | `ExpandableRow` |
@@ -609,8 +613,9 @@ Every button and every link drawn as a button.
   it sits (`width`, `spaceAbove`, `spaceAfter`, `atRowEnd`, `noShrink`, `inLine`).
 - **What it does for you:** give it `action={{ write, request }}` and it runs the write itself
   (#4236). It holds itself busy (a spinner before the same words) so it cannot be pressed twice,
-  asks first when the write's definition has `asks`, shows the write's confirmation, and shows a
-  refusal in words under itself, or inside the question while that is open. `then` is where the
+  asks first when the write's definition has `asks`, and says how it went in the app-level
+  message: the write's confirmation, or the refusal in words, which stays until dismissed. A
+  refusal shows inside the question while that is open. `then` is where the
   screen goes once it has saved. `unavailable="…"` turns it off and says why in a line under it.
 - **Use when:** one action saves at once (Start entry, Send reminder, Activate league), or the
   button does something on the page (`onClick`).

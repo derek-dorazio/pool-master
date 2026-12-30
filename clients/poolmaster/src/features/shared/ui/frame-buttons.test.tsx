@@ -15,6 +15,15 @@ describe("the buttons a frame places", () => {
     expect(screen.getByRole("button", { name: "Join league" })).toHaveClass("bg-primary");
   });
 
+  it("Save held busy as its form's submit button does not submit the form", () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    render(<form onSubmit={onSubmit}><SaveButton busy type="submit" /></form>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("Save held busy by its frame shows the spinner before its word and takes no press", () => {
     const onClick = vi.fn();
     render(<SaveButton busy onClick={onClick} />);

@@ -1,9 +1,10 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useWrite, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
+import { showToast } from "@/lib/toast-store";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
+import { placementClassName } from "./button-placement";
 import { cn } from "./class-names";
 import { ConfirmDialog } from "./modal-templates";
-import { Notice } from "./notice";
 
 /**
  * What a press sends: the write's definition, and the request built from what the person sees.
@@ -12,7 +13,8 @@ import { Notice } from "./notice";
  * the API has saved it (open the new entry's page); it gets the answer and nothing else.
  */
 export type ButtonAction<TAnswer, TRequest, TShown> = {
-  write: ApiWrite<TAnswer, TRequest, TShown>;
+  /** An `apiWrite` definition. A save on a press (`apiSaveOnPress`) is refused: only the pick choice and its `SavedLine` speak for one. */
+  write: ApiWrite<TAnswer, TRequest, TShown> & { savesOnPress?: never };
   request: TRequest;
   then?: (answer: TAnswer) => void;
 } & (undefined extends TShown ? { shown?: undefined } : { shown: TShown });
@@ -36,9 +38,10 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
    * closed at 1:00 PM"). The button stays in the tab order and says so to a screen reader. The
    * words are a display string the page picks from a fact the API sent; where the API states the
    * refusal itself, they come from a table keyed by that refusal, never an `if` in the page.
+   * Not with `asChild`: a link drawn as a button would still be followed.
    */
   unavailable?: string;
-};
+} & ({ unavailable?: undefined } | { asChild?: false });
 
 /**
  * The button. Three things a page can say, and nothing about how it looks while it works:
@@ -46,14 +49,20 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  * - `onClick`: it does something on the page.
  * - `action`: it runs a write. The button then owns everything around the press: it holds itself
  *   busy (a spinner before the same words) so it cannot be pressed twice, asks first when the
- *   write's definition says it asks, shows the write's confirmation, and shows a refusal in words
- *   under itself, or inside the question while that is open.
+ *   write's definition says it asks, and says how it went in the app-level message: the write's
+ *   confirmation, or the refusal in words, which stays until dismissed. While its question is
+ *   open, a refusal shows inside the question.
  * - `unavailable`: it cannot be pressed now, and says why.
  *
  * Use it for: one action that saves at once (Start entry, Send reminder, New join link), and any
- * action on the page. Do not use it for: a form's Save or Cancel (the form's frame places
- * those); a link to another page
- * (`LinkButton`); a setting that is on or off (`Switch`); one of several choices (`ChoiceChips`).
+ * action on the page. A one-way action (Withdraw, Inactivate, and Delete or Remove until
+ * `DeleteButton` and `RemoveButton` exist) is the same `Button`: the question goes in `asks` on
+ * the write's definition, never in a dialog the page draws.
+ *
+ * Do not use it for: a form's Save or Cancel (the form's frame places those); a link to another
+ * page (`LinkButton`); a setting that is on or off (`Switch`); one of several choices
+ * (`ChoiceChips`); a pick that saves on a press (the pick screens' own rows, until the shared
+ * pick choice of #4252 exists).
  */
 export function Button<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(
   props: ButtonProps<TAnswer, TRequest, TShown>,
@@ -71,14 +80,11 @@ function lookOf(props: ButtonLook & { action?: unknown; unavailable?: string }):
   return look;
 }
 
-function underButton(placement: ButtonLook["placement"]) {
-  return cn("flex flex-col gap-2", placement?.width === "full" ? "items-stretch" : "items-start");
-}
-
-function UnavailableButton({ children, reason, ...look }: ButtonLook & { reason: string }) {
+function UnavailableButton({ children, placement, reason, ...look }: ButtonLook & { reason: string }) {
   const reasonId = useId();
+  // The button and its reason sit where the button alone would: the pair takes the placement.
   return (
-    <div className={underButton(look.placement)}>
+    <div className={cn("flex flex-col gap-2", placement?.width === "full" ? "items-stretch" : "items-start", placementClassName(placement))}>
       <BaseButton {...look} aria-describedby={reasonId} aria-disabled="true" disabled={false} isLoading={false} onClick={undefined} type="button">
         {children}
       </BaseButton>
@@ -98,11 +104,22 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   const shown = action.shown as TShown;
   const asks = action.write.asks;
 
+  // React Query says "pending" a moment after the press, so two presses in one task would both
+  // get through on that alone. The press itself marks the run as sent.
+  const isSent = useRef(false);
+
   const run = async () => {
+    if (isSent.current) return;
+    isSent.current = true;
     // `run` takes `shown` only for a definition that types one; the action's own type has already held the caller to that.
     const send: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = write.run;
     const outcome = await send(action.request, shown);
-    if (!outcome.saved) return;
+    isSent.current = false;
+    if (!outcome.saved) {
+      // With no question open there is nowhere in place to say it: the app-level message does, and stays.
+      if (asks === undefined) showToast({ title: outcome.refusal, tone: "danger" });
+      return;
+    }
     setIsAsking(false);
     action.then?.(outcome.answer);
   };
@@ -127,7 +144,7 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
     <ConfirmDialog
       confirmLabel={asks.confirmLabel}
       confirmTestId={testId ? `${testId}-confirm` : undefined}
-      description={asks.consequence?.(action.request, shown)}
+      description={asks.sentence?.(action.request, shown)}
       error={write.refusal}
       isPending={write.isPending}
       onCancel={stopAsking}
@@ -139,15 +156,5 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
       tone={asks.tone}
     />
   );
-  // While the question is open the refusal shows inside it; with no question it shows under the button.
-  const refusal = asks === undefined ? write.refusal : null;
-  if (refusal === null) return <>{button}{question}</>;
-  return (
-    <div className={underButton(look.placement)}>
-      {button}
-      <Notice data-testid={testId ? `${testId}-error` : undefined} role="alert" tone="danger">
-        {refusal}
-      </Notice>
-    </div>
-  );
+  return <>{button}{question}</>;
 }
