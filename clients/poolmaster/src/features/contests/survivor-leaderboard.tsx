@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeaderboardKind, describeSurvivorRules } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto, SurvivorLeaderboardResponse } from '@/lib/api';
-import { Chip, formatNumber, useDisplayPreferences } from '@/features/shared/ui';
-import { survivorPickLabel, survivorStatusLabel, type SurvivorStanding } from './survivor-board';
+import { formatNumber, OnOffBadge, useDisplayPreferences } from '@/features/shared/ui';
+import { survivorPickLabel, survivorStandingDetail, type SurvivorStanding } from './survivor-board';
 import { useSurvivorLeaderboardQuery } from './use-contest-leaderboard';
 import { useMyEntriesFilter } from './use-my-entries-filter';
 import { WeeklyLeaderboard } from './weekly-leaderboard';
@@ -21,9 +21,12 @@ function SurvivorNote({ board, entry }: { board: SurvivorLeaderboardResponse; en
   if (standing === null) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Chip className="whitespace-nowrap" data-testid={`${TEST_ID}-standing-${entry.id}`} tone={standing.alive ? 'success' : 'neutral'}>
-        {survivorStatusLabel(standing, board)}
-      </Chip>
+      <OnOffBadge
+        detail={survivorStandingDetail(standing, board)}
+        on={standing.alive}
+        testId={`${TEST_ID}-standing-${entry.id}`}
+        words={{ on: displayString('page.contests.survIn'), off: displayString('page.contests.survOut') }}
+      />
       {standing.currentWeekPick === null ? null : (
         <span data-testid={`${TEST_ID}-pick-${entry.id}`}>{displayString('page.contests.lbSurvivorPicked', { team: survivorPickLabel(standing.currentWeekPick) })}</span>
       )}

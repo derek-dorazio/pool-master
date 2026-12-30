@@ -3313,10 +3313,12 @@ export const InvitationStatusOrder = explicitOrder<InvitationStatus>({
 
 /**
  * Where a league or team-owner invitation stands, as the API answers it: the stored status, with a
- * PENDING one past its expiry read as EXPIRED. Worked out only by `invitationStateOf` (#2411).
+ * PENDING one past its expiry read as EXPIRED, and a join link still usable read as ACTIVE, since a
+ * link waits on nobody. Worked out only by `invitationStateOf` (#2411, #4279).
  */
 export const InvitationState = {
   PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
   ACCEPTED: 'ACCEPTED',
   EXPIRED: 'EXPIRED',
   REVOKED: 'REVOKED',
@@ -3325,9 +3327,10 @@ export type InvitationState = (typeof InvitationState)[keyof typeof InvitationSt
 /** The order the values are declared in. */
 export const InvitationStateOrder = explicitOrder<InvitationState>({
   [InvitationState.PENDING]: 0,
-  [InvitationState.ACCEPTED]: 1,
-  [InvitationState.EXPIRED]: 2,
-  [InvitationState.REVOKED]: 3,
+  [InvitationState.ACTIVE]: 1,
+  [InvitationState.ACCEPTED]: 2,
+  [InvitationState.EXPIRED]: 3,
+  [InvitationState.REVOKED]: 4,
 });
 
 // --- Week Day ---
@@ -4239,23 +4242,25 @@ export type ChampionshipCounting = (typeof ChampionshipCounting)[keyof typeof Ch
 export const ChampionshipCountingOrder = alphabeticalOrder('ChampionshipCounting');
 
 /**
- * Where one contest a cup counts stands in it (#841, #2036): a cup lists only the contests its
- * definition counts. COUNTED: it is COMPLETED with places, which earn points. NO_RESULT: it is
- * COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is open or live, and counts
- * once it is COMPLETED. A cup crowns only once every contest it counts is final, and lists what it
- * counted then. Drafts never opened are not listed at all.
+ * Where one contest a cup counts stands in it (#841, #2036, #4278), the one status a cup shows of it.
+ * OPEN: taking picks, before its first event. LIVE: under way. COUNTED: it is COMPLETED with places,
+ * which earn points. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). A cup
+ * crowns only once every contest it counts is final, and lists what it counted then. Drafts never
+ * opened are not listed at all.
  */
 export const CupContestCount = {
+  OPEN: 'OPEN',
+  LIVE: 'LIVE',
   COUNTED: 'COUNTED',
   NO_RESULT: 'NO_RESULT',
-  NOT_FINAL: 'NOT_FINAL',
 } as const;
 export type CupContestCount = (typeof CupContestCount)[keyof typeof CupContestCount];
 /** The order the values are declared in. */
 export const CupContestCountOrder = explicitOrder<CupContestCount>({
-  [CupContestCount.COUNTED]: 0,
-  [CupContestCount.NO_RESULT]: 1,
-  [CupContestCount.NOT_FINAL]: 2,
+  [CupContestCount.OPEN]: 0,
+  [CupContestCount.LIVE]: 1,
+  [CupContestCount.COUNTED]: 2,
+  [CupContestCount.NO_RESULT]: 3,
 });
 
 /**

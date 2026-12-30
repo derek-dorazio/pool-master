@@ -6,6 +6,11 @@ export type OnOffBadgeProps = {
   on: boolean;
   /** Other words for the pair, both from display strings. "On" and "Off" unless given. */
   words?: { on: string; off: string };
+  /**
+   * One figure or name the API sent that belongs to the answer, drawn after its words: "In · 2 lives".
+   * As `EnumBadge`'s: it never changes the colour, and is never something the page worked out.
+   */
+  detail?: string;
   testId?: string;
 };
 
@@ -20,14 +25,15 @@ export type OnOffBadgeProps = {
  *
  * - Props that matter: `on`; `words` for another pair of display strings.
  */
-export function OnOffBadge({ on, testId, words }: OnOffBadgeProps) {
+export function OnOffBadge({ detail, on, testId, words }: OnOffBadgeProps) {
   const { on: onWords, off: offWords } = words ?? {
     on: displayString("page.shared.badgeOn"),
     off: displayString("page.shared.badgeOff"),
   };
+  const answer = on ? onWords : offWords;
   return (
     <StatusBadge data-testid={testId} tone={on ? "active" : "neutral"}>
-      {on ? onWords : offWords}
+      {detail === undefined ? answer : displayString("page.shared.badgeDetail", { words: answer, detail })}
     </StatusBadge>
   );
 }

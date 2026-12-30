@@ -62,7 +62,8 @@ export function acceptRefusalOf(invitation: GuardedInvitation, now: Date): Invit
       return InvitationRefusal.REVOKED;
     case InvitationState.EXPIRED:
       return InvitationRefusal.EXPIRED;
-    case InvitationState.PENDING: {
+    case InvitationState.PENDING:
+    case InvitationState.ACTIVE: {
       const uses = invitation.uses;
       return uses && uses.max > 0 && uses.current >= uses.max ? InvitationRefusal.EXHAUSTED : null;
     }

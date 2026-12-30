@@ -6,7 +6,7 @@
  */
 import type { Clock } from '../../core/clock';
 import type { CrownedCup, CrownedCupReader, CrownedCupRecord, CrownedCupSquadRow, CrownedCupStandings } from '@poolmaster/shared/db';
-import { ContestStatus, CupContestCount, CupStatus, isCupRecentlyCrowned, markSharedPlaces, type Squad } from '@poolmaster/shared/domain';
+import { CupContestCount, CupStatus, isCupRecentlyCrowned, markSharedPlaces, type Squad } from '@poolmaster/shared/domain';
 import { byName, type CrownedCupStandingsView, type CupChampionsView, type CupContestView, type CupIdentityView, type CupPlaceView, type CupSquadPointsView, type CupStandingView, type CupView, type SquadCupView } from './cup-views';
 
 export interface CrownedCupHistoryDeps {
@@ -133,7 +133,6 @@ function crownedCupViews(leagueId: string, records: readonly CrownedCupRecord[],
         id: contest.id,
         contestId: contest.contestId,
         name: contest.contestName,
-        status: ContestStatus.COMPLETED,
         contestType: contest.contestType,
         firstEventStartsAt: contest.firstEventStartsAt,
         completedAt: contest.endedAt,

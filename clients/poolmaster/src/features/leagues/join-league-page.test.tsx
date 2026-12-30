@@ -288,7 +288,7 @@ describe('Joining a league from an invite link', () => {
     ['ACCEPTED', 'This invitation was already used', 'Open your leagues to reach it.'],
   ] as const)('shows a dead-link page for a %s invitation and offers no join button', async (status, title, body) => {
     signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview({ status }))));
+    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview({ status, canAccept: false }))));
 
     renderJoinLeaguePage();
 

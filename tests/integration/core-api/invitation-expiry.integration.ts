@@ -77,9 +77,9 @@ describe('a league invitation past its expiry', () => {
     });
 
     const listed = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/invitations`, headers: commissioner.headers });
-    expect(listed.json<ListLeagueInvitationsResponse>().invitations.find((row) => row.id === link.id)?.status).toBe('PENDING');
+    expect(listed.json<ListLeagueInvitationsResponse>().invitations.find((row) => row.id === link.id)?.status).toBe('ACTIVE');
     const preview = await getApp().inject({ method: 'GET', url: `/api/v1/invitations/${link.inviteCode}` });
-    expect(preview.json<InvitationPreviewResponse>().invitation.status).toBe('PENDING');
+    expect(preview.json<InvitationPreviewResponse>().invitation.status).toBe('ACTIVE');
   });
 });
 

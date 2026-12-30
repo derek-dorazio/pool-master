@@ -3,7 +3,7 @@ import { HomeAway, type LeaderboardKind, MatchStatus, SurvivorWeekOutcome } from
 import type { ContestEntryStandingDetailDto, ContestEntryStandingSummaryDto, SurvivorLeaderboardResponse } from '@/lib/api';
 
 /**
- * The survivor leaderboard's reading of its rows (#1757, #4097): what each entry's status chip says,
+ * The survivor leaderboard's reading of its rows (#1757, #4097): what follows each entry's In or Out,
  * and the game and result lines of an opened entry's week.
  */
 
@@ -19,22 +19,21 @@ export type SurvivorWeekPick = { outcome: SurvivorOutcome } & { [Key in keyof Sh
 const SCORE_DASH = '–⁠';
 
 /**
- * The status chip under an entry's name: "In", "In · 2 lives" in a two-life contest before a loss,
- * "In · 1 life left" after one (#1754), or "Out · Week 9" naming the week that put it out ("Out"
- * where the board names no week).
+ * What follows "In" or "Out" in the badge under an entry's name: "2 lives" in a two-life contest
+ * before a loss, "1 life left" after one (#1754), or "Week 9", the week that put it out. Undefined
+ * in a one-life contest, once the contest is over, and where the board names no such week.
  */
-export function survivorStatusLabel(
+export function survivorStandingDetail(
   { alive, eliminatedInSlotId, livesLeft }: Pick<SurvivorStanding, 'alive' | 'eliminatedInSlotId' | 'livesLeft'>,
   board: Pick<SurvivorLeaderboardResponse, 'rules' | 'weeks'>,
-): string {
-  if (alive) {
-    if (livesLeft === null || board.rules.lives === 1) return displayString('page.contests.survIn');
-    const lives = displayString('page.contests.survLives', { count: livesLeft });
-    return livesLeft < board.rules.lives ? displayString('page.contests.survInLivesLeft', { lives }) : displayString('page.contests.survInLives', { lives });
+): string | undefined {
+  if (!alive) {
+    // The week that put it out is keyed by its covered slot and named as the board names it (#2634).
+    return board.weeks.find((candidate) => candidate.contestSeasonSlotId === eliminatedInSlotId)?.name;
   }
-  // The week that put it out is keyed by its covered slot and named as the board names it (#2634).
-  const week = board.weeks.find((candidate) => candidate.contestSeasonSlotId === eliminatedInSlotId);
-  return week === undefined ? displayString('page.contests.survOut') : displayString('page.contests.survOutWeek', { week: week.name });
+  if (livesLeft === null || board.rules.lives === 1) return undefined;
+  const lives = displayString('page.contests.survLives', { count: livesLeft });
+  return livesLeft < board.rules.lives ? displayString('page.contests.survLivesLeft', { lives }) : lives;
 }
 
 /** A pick's team as the board writes it: its code ("KC"), or its name where it has none. */
