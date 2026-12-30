@@ -591,7 +591,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     });
 
     it('the reference data gives every sports league a lock profile, early-start for golf, cycling and running, and the database refuses a lock time without its source', async () => {
-      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271220000100_baseline_reference_data'`);
+      const [{ finished_at: migratedAt }] = await getPrisma().$queryRawUnsafe<Array<{ finished_at: Date }>>(`SELECT "finished_at" FROM "_prisma_migrations" WHERE "migration_name" = '20271221000100_baseline_reference_data'`);
       // The leagues the reference data holds: later ones are each test's own, given a profile by the test.
       const leagues = await getPrisma().sportLeague.findMany({ where: { createdAt: { lte: migratedAt } }, select: { sport: { select: { sport: true } }, platformLockProfile: { select: { code: true } } } });
       expect(leagues.length).toBeGreaterThan(0);
