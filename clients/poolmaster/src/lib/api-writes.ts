@@ -184,8 +184,9 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
  * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`). A new user is a screen whose
- * every press on a choice saves; a form with a Save button is `apiWrite`.
+ * saved through the same operation (`contests/use-game-picks.ts`); and a setting flipped by the
+ * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
+ * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */
 export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
@@ -277,6 +278,8 @@ export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
     const send = write.mutationOf().mutationFn;
     const logger = getLogger().child({ feature: effects.log.feature });
     return {
+      // Which definition this run is of, so a shared piece can hold its neighbours while one of them saves (`Switch`).
+      meta: { write },
       mutationFn: ({ request }, context) => {
         if (send === undefined) return Promise.reject(new Error(`${effects.log.action} has no generated mutation function`));
         return send(request, context);

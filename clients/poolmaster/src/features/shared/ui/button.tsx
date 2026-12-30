@@ -32,13 +32,13 @@ function ignorePress(event: { preventDefault: () => void }) {
   event.preventDefault();
 }
 
-/** The one busy mark: it takes the label's colour, and stands still for a person who asked for less motion. */
-function BusySpinner() {
+/** The one busy mark, for a button and a `Switch`: it takes the colour of what it sits in, and stands still for a person who asked for less motion. */
+export function BusySpinner({ testId }: { testId: string }) {
   return (
     <span
       aria-hidden="true"
       className="size-3.5 flex-none rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
-      data-testid="button-busy-spinner"
+      data-testid={testId}
     />
   );
 }
@@ -74,7 +74,7 @@ export function Button({
       {...props}
     >
       {/* A slotted child is the one element Slot takes, so it is handed over alone. */}
-      {asChild ? children : <>{isBusy ? <BusySpinner /> : null}{children}</>}
+      {asChild ? children : <>{isBusy ? <BusySpinner testId="button-busy-spinner" /> : null}{children}</>}
     </Component>
   );
 }
