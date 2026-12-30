@@ -1,0 +1,169 @@
+import {
+  AdminOverrideStatus,
+  BackgroundJobStatus,
+  ChampionshipYearStatus,
+  ContestResultCount,
+  ContestStatus,
+  EmailTemplateStatus,
+  MatchStatus,
+  PickOutcome,
+  ProviderHealthStatus,
+  ProviderSyncFindingSeverity,
+  ProviderSyncFindingStatus,
+  RoundStatus,
+  SportEventParticipantStatus,
+  SportEventStatus,
+  SportLeagueSyncHealth,
+  StartPrecision,
+  StartWatchState,
+  SurvivorWeekOutcome,
+  SyncWriteDisposition,
+  UserStatus,
+} from "@poolmaster/contract";
+import type { SharedEnumName, SharedEnums } from "@poolmaster/contract/display-strings";
+import type { StatusBadgeProps } from "./status-badge";
+
+type Tone = NonNullable<StatusBadgeProps["tone"]>;
+
+/**
+ * The colour of every enum status the app draws, one table per enum: the one place a status gets
+ * its colour, as `enumLabel` is the one place it gets its words. A colour is how the web shows a
+ * status, not a fact about it, so it lives here and not in the contract.
+ *
+ * Only `EnumBadge` reads it. Each table covers every value of its enum, so a new value does not
+ * compile until it has a colour, and an enum with no table cannot be given to `EnumBadge`: add
+ * its table here, never a colour on a page.
+ */
+export const ENUM_TONES = {
+  AdminOverrideStatus: {
+    [AdminOverrideStatus.OPEN]: "info",
+    [AdminOverrideStatus.KEPT_OVER_FEED]: "warning",
+    [AdminOverrideStatus.CLOSED]: "neutral",
+  },
+  BackgroundJobStatus: {
+    [BackgroundJobStatus.QUEUED]: "neutral",
+    [BackgroundJobStatus.RUNNING]: "info",
+    [BackgroundJobStatus.SUCCEEDED]: "success",
+    [BackgroundJobStatus.FAILED]: "failed",
+    [BackgroundJobStatus.CLOSED]: "neutral",
+  },
+  ChampionshipYearStatus: {
+    [ChampionshipYearStatus.OPEN]: "active",
+    [ChampionshipYearStatus.CLOSING]: "warning",
+    [ChampionshipYearStatus.SETTLED]: "final",
+  },
+  ContestResultCount: {
+    [ContestResultCount.COUNTED]: "neutral",
+    [ContestResultCount.NOT_COUNTED]: "neutral",
+    [ContestResultCount.NO_RESULT]: "neutral",
+    [ContestResultCount.NOT_IN_CHAMPIONSHIP]: "neutral",
+  },
+  /** Live and Final each have a colour no other contest status has. */
+  ContestStatus: {
+    [ContestStatus.DRAFT]: "neutral",
+    [ContestStatus.OPEN]: "active",
+    [ContestStatus.ACTIVE]: "live",
+    [ContestStatus.COMPLETED]: "final",
+  },
+  EmailTemplateStatus: {
+    [EmailTemplateStatus.ON]: "success",
+    [EmailTemplateStatus.OFF]: "neutral",
+    [EmailTemplateStatus.ALWAYS_ON]: "info",
+  },
+  /** Postponed is gold because it is still to come; cancelled is over, so it is grey. */
+  MatchStatus: {
+    [MatchStatus.SCHEDULED]: "neutral",
+    [MatchStatus.IN_PROGRESS]: "active",
+    [MatchStatus.COMPLETED]: "final",
+    [MatchStatus.CANCELLED]: "neutral",
+    [MatchStatus.POSTPONED]: "warning",
+  },
+  PickOutcome: {
+    [PickOutcome.CORRECT]: "success",
+    [PickOutcome.BUSTED]: "danger",
+    [PickOutcome.PUSH]: "neutral",
+    [PickOutcome.PENDING]: "neutral",
+  },
+  ProviderHealthStatus: {
+    [ProviderHealthStatus.HEALTHY]: "success",
+    [ProviderHealthStatus.DEGRADED]: "warning",
+    [ProviderHealthStatus.DOWN]: "danger",
+  },
+  ProviderSyncFindingSeverity: {
+    [ProviderSyncFindingSeverity.ERROR]: "failed",
+    [ProviderSyncFindingSeverity.WARNING]: "info",
+    [ProviderSyncFindingSeverity.INFO]: "neutral",
+  },
+  ProviderSyncFindingStatus: {
+    [ProviderSyncFindingStatus.OPEN]: "active",
+    [ProviderSyncFindingStatus.RESOLVED]: "completed",
+    [ProviderSyncFindingStatus.WAIVED]: "inactive",
+  },
+  RoundStatus: {
+    [RoundStatus.SCHEDULED]: "neutral",
+    [RoundStatus.IN_PROGRESS]: "live",
+    [RoundStatus.COMPLETED]: "completed",
+  },
+  SportEventParticipantStatus: {
+    [SportEventParticipantStatus.ACTIVE]: "active",
+    [SportEventParticipantStatus.WITHDRAWN]: "neutral",
+    [SportEventParticipantStatus.ELIMINATED]: "neutral",
+    [SportEventParticipantStatus.DISQUALIFIED]: "neutral",
+  },
+  SportEventStatus: {
+    [SportEventStatus.DRAFT]: "neutral",
+    [SportEventStatus.SCHEDULED]: "neutral",
+    [SportEventStatus.IN_PROGRESS]: "live",
+    [SportEventStatus.COMPLETED]: "completed",
+    [SportEventStatus.CANCELLED]: "neutral",
+  },
+  SportLeagueSyncHealth: {
+    [SportLeagueSyncHealth.OK]: "success",
+    [SportLeagueSyncHealth.ERROR]: "danger",
+    [SportLeagueSyncHealth.NOT_RUN_YET]: "neutral",
+    [SportLeagueSyncHealth.OFF]: "inactive",
+  },
+  StartPrecision: {
+    [StartPrecision.DATE]: "warning",
+    [StartPrecision.DATE_TIME]: "neutral",
+  },
+  /** Red for the alarms, gold within the hour, as the lines of Starting soon are tinted. */
+  StartWatchState: {
+    [StartWatchState.START_MISSING]: "danger",
+    [StartWatchState.NOT_LIVE_AFTER_START]: "danger",
+    [StartWatchState.NOT_RELEASED]: "warning",
+    [StartWatchState.STARTS_WITHIN_HOUR]: "warning",
+    [StartWatchState.UPCOMING]: "neutral",
+    [StartWatchState.LIVE]: "active",
+    [StartWatchState.POSTPONED]: "info",
+    [StartWatchState.CANCELLED]: "inactive",
+    [StartWatchState.FINAL]: "final",
+  },
+  SurvivorWeekOutcome: {
+    [SurvivorWeekOutcome.SURVIVED]: "success",
+    [SurvivorWeekOutcome.LIFE_LOST]: "danger",
+    [SurvivorWeekOutcome.ELIMINATED]: "danger",
+    [SurvivorWeekOutcome.PENDING]: "neutral",
+  },
+  /** A row the sync left alone reads quietly; one it wrote, or could not match, stands out. */
+  SyncWriteDisposition: {
+    [SyncWriteDisposition.UNCHANGED]: "neutral",
+    [SyncWriteDisposition.CREATED]: "warning",
+    [SyncWriteDisposition.UPDATED]: "warning",
+    [SyncWriteDisposition.DELETED]: "warning",
+    [SyncWriteDisposition.WITHDRAWN]: "warning",
+    [SyncWriteDisposition.NOT_MATCHED]: "warning",
+    [SyncWriteDisposition.HELD]: "neutral",
+    [SyncWriteDisposition.ENTRY_AGREED]: "neutral",
+    [SyncWriteDisposition.ENTRY_REPLACED]: "warning",
+    [SyncWriteDisposition.YEAR_CLOSED]: "neutral",
+  },
+  UserStatus: {
+    [UserStatus.ACTIVE]: "active",
+    [UserStatus.INACTIVE]: "inactive",
+    [UserStatus.SUSPENDED]: "danger",
+  },
+} as const satisfies { readonly [E in SharedEnumName]?: Readonly<Record<SharedEnums[E], Tone>> };
+
+/** The name of an enum that has its colours: `'ContestStatus'`. */
+export type TonedEnum = keyof typeof ENUM_TONES;

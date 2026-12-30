@@ -1,26 +1,12 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { SportLeagueParticipantDto, SportEventDto } from '@/lib/api';
-import { SportEventStatus, type AssertTrue } from '@poolmaster/contract';
+import type { AssertTrue } from '@poolmaster/contract';
 
 /**
  * plans/124 §6.3 / §6.4 — shared, pure helpers for the golf admin hub, tournament
  * list, create, and Tournament Home screens. All functions here are pure and
  * unit-tested in sport-admin-utils.test.ts, mirroring root-admin-sync-utils.ts.
  */
-
-// Mirrors the `tone` variants declared on the shared StatusBadge primitive.
-type BadgeTone =
-  | 'active'
-  | 'completed'
-  | 'danger'
-  | 'failed'
-  | 'inactive'
-  | 'info'
-  | 'live'
-  | 'locked'
-  | 'neutral'
-  | 'success'
-  | 'warning';
 
 // #236: the golf screens read the shared SportEvent and its rounds, not golf projections.
 export type SportEventDtoStatus = SportEventDto['status'];
@@ -29,13 +15,6 @@ export type SportEventDtoStatus = SportEventDto['status'];
 
 export function formatSportEventStatus(status: SportEventDtoStatus): string {
   return enumLabel('SportEventStatus', status);
-}
-
-export function sportEventStatusTone(status: SportEventDtoStatus): BadgeTone {
-  if (status === SportEventStatus.IN_PROGRESS) return 'live';
-  if (status === SportEventStatus.COMPLETED) return 'completed';
-  if (status === SportEventStatus.CANCELLED) return 'warning';
-  return 'neutral';
 }
 
 // --- Player status (Participant.status) ---

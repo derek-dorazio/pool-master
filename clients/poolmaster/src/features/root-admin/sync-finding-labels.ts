@@ -1,22 +1,7 @@
 import { displayString, eventNameLabel, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeriesFormat } from '@poolmaster/contract';
-import type { StatusBadgeProps } from '@/features/shared/ui';
+import { SeriesFormat } from '@poolmaster/contract';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
-
-/** Each severity's badge tone on Findings and the Sports page (#1999): layout, not a domain value. */
-export const SYNC_FINDING_SEVERITY_TONES: Record<ProviderSyncFindingSeverity, StatusBadgeProps['tone']> = {
-  [ProviderSyncFindingSeverity.ERROR]: 'failed',
-  [ProviderSyncFindingSeverity.WARNING]: 'info',
-  [ProviderSyncFindingSeverity.INFO]: 'neutral',
-};
-
-/** Each status's badge tone. */
-export const SYNC_FINDING_STATUS_TONES: Record<ProviderSyncFindingStatus, StatusBadgeProps['tone']> = {
-  [ProviderSyncFindingStatus.OPEN]: 'active',
-  [ProviderSyncFindingStatus.RESOLVED]: 'completed',
-  [ProviderSyncFindingStatus.WAIVED]: 'inactive',
-};
 
 /**
  * What the finding is about, after its sport league: the feed's value with its name when it sent

@@ -1,7 +1,6 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import { Text } from '@/features/shared/ui';
+import { EnumBadge, Text } from '@/features/shared/ui';
 import type { CustomerUserDto } from '@/lib/api';
-import { UserStatusBadge } from './user-status-badge';
 import { customerUserName, customerUserRole, customerUserStatus } from './customer-user-facts';
 
 const columnHelper = createColumnHelper<CustomerUserDto>();
@@ -30,7 +29,7 @@ export const customerUserColumns = [
       info: 'Active. Inactive: the person left the site and can come back on their own. Suspended: locked out until a root admin clears it.',
       type: { kind: 'enum' },
     },
-    cell: ({ row }) => <UserStatusBadge status={row.original.status} />,
+    cell: ({ row }) => <EnumBadge enum="UserStatus" value={row.original.status} />,
   }),
   columnHelper.accessor((user) => user.leagues.length, {
     id: 'leagues',

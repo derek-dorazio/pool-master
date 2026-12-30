@@ -1,7 +1,7 @@
-import { enumLabel, tierLabel } from '@poolmaster/contract/display-strings';
+import { tierLabel } from '@poolmaster/contract/display-strings';
 import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { createColumnHelper } from '@tanstack/react-table';
-import { DataGrid, SectionCard, StatusBadge, Text } from '@/features/shared/ui';
+import { DataGrid, EnumBadge, SectionCard, Text } from '@/features/shared/ui';
 import type { SportEventPlayerFieldRowDto } from '@/lib/api';
 
 const columnHelper = createColumnHelper<SportEventPlayerFieldRowDto>();
@@ -15,7 +15,7 @@ const PLAYER_COLUMNS = [
         <Text variant="strong">{row.original.name}</Text>
         {row.original.status === SportEventParticipantStatus.ACTIVE
           ? null
-          : <StatusBadge tone="neutral">{enumLabel('SportEventParticipantStatus', row.original.status)}</StatusBadge>}
+          : <EnumBadge enum="SportEventParticipantStatus" value={row.original.status} />}
       </span>
     ),
   }),

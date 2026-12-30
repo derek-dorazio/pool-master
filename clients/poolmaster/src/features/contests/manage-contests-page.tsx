@@ -15,6 +15,7 @@ import {
   DataGrid,
   DateDisplay,
   EmptyState,
+  EnumBadge,
   ErrorState,
   LinkButton,
   LoadingState,
@@ -24,7 +25,6 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { ContestHistoryYearPicker } from './contest-history-year-picker';
-import { ContestStatusBadge } from './contest-status-badge';
 import { FinishedContestRowActions, ManageContestsRowActions } from './manage-contests-row-actions';
 import { chooseContestHistoryYear } from './contest-history';
 import {
@@ -157,7 +157,7 @@ export function ManageContestsPage() {
         header: displayString('page.contests.contestsStatus'),
         enableSorting: false,
         enableGlobalFilter: false,
-        cell: ({ row }) => <ContestStatusBadge status={row.original.view === 'history' ? ContestStatus.COMPLETED : row.original.contest.status} />,
+        cell: ({ row }) => <EnumBadge enum="ContestStatus" value={row.original.view === 'history' ? ContestStatus.COMPLETED : row.original.contest.status} />,
       },
       {
         id: 'event',

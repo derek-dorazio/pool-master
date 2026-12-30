@@ -1,9 +1,9 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { ProviderHealthStatusOrder, type ProviderHealthStatus } from '@poolmaster/contract';
+import { EnumBadge } from '@/features/shared/ui';
 import type { ProviderSummaryDto } from '@/lib/api';
-import { errorRatePercent, errorRateText, requestsPerMinuteText } from './provider-facts';
-import { ProviderStatusChip } from './provider-status-chip';
+import { NO_RUNS_TEXT, errorRatePercent, errorRateText, requestsPerMinuteText } from './provider-facts';
 
 const columnHelper = createColumnHelper<ProviderSummaryDto>();
 
@@ -19,7 +19,10 @@ export const providerColumns = [
       info: 'Up, Partly failing or Down, from its sync runs of the last hour: Up when none failed, Partly failing when some did, Down when all did. No runs when none finished in the hour.',
       type: { kind: 'enum', order: ProviderHealthStatusOrder, label: (status) => enumLabel('ProviderHealthStatus', status as ProviderHealthStatus) },
     },
-    cell: ({ getValue }) => <ProviderStatusChip status={getValue()} />,
+    cell: ({ getValue }) => {
+      const status = getValue();
+      return status === null ? NO_RUNS_TEXT : <EnumBadge enum="ProviderHealthStatus" value={status} />;
+    },
   }),
   columnHelper.accessor('requestsPerMinute', {
     header: 'Requests a minute',

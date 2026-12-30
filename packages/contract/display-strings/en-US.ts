@@ -2638,6 +2638,9 @@ export const enUS = {
       startBody: 'You\'ll be the commissioner. Next we\'ll help you invite members, check your settings and set up your first contest.',
     },
     shared: {
+      badgeDetail: '{{words}} · {{detail}}',
+      badgeOff: 'Off',
+      badgeOn: 'On',
       answerUnexpected: 'The server sent an answer we did not expect. Please try again.',
       cupPoints_one: '{{n}} point',
       cupPoints_other: '{{n}} points',
@@ -4521,8 +4524,6 @@ export const enUS = {
       squaresGameHelp: 'Boxes can be claimed until this game kicks off.',
       squaresGame: 'Game',
       squaresSettledNote: 'Final result: the winners are frozen at settlement.',
-      schedulePostponed: 'Postponed',
-      scheduleCancelled: 'Cancelled',
       previewMembersWillSee: 'Members will see',
       myEntries: 'My entries',
       detailsHideAll: 'Hide all details',
@@ -4663,7 +4664,6 @@ export const enUS = {
       // A bracket's layout lines.
       layoutWinnerOf: '{{round}} winner',
       layoutToBeDecided: 'To be decided',
-      layoutOutcomePoints: '{{outcome}} · {{points}}',
       layoutPoints_one: '{{count}} pt',
       layoutPoints_other: '{{count}} pts',
       layoutNoTiebreaker: 'No tiebreaker was saved.',
