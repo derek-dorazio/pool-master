@@ -17,6 +17,7 @@ import { Button } from "./button";
 import { cn } from "./class-names";
 import { Input } from "./form-field";
 import { InfoPopover } from "./info-popover";
+import { InlinePair, Row } from "./layout";
 import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
 import { ViewFilter, type ViewFilterOption } from "./view-filter";
@@ -511,13 +512,13 @@ function DataGridBody<TData>({
   return (
     <div className="grid gap-3">
       {!views && (search || canJump || toolbarEnd) ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <Row gap="normal" justify="between">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
             {searchBox}
             {jumpButton}
           </div>
           {toolbarEnd}
-        </div>
+        </Row>
       ) : null}
       {views?.status ? null : (
         <DataGridFilterSummary
@@ -597,7 +598,7 @@ function DataGridBody<TData>({
                         key={header.id}
                       >
                         {header.isPlaceholder ? null : (
-                          <span className="inline-flex items-center gap-1.5">
+                          <InlinePair>
                             {column.getCanSort() ? (
                               <DataGridSortButton
                                 direction={column.getIsSorted()}
@@ -622,7 +623,7 @@ function DataGridBody<TData>({
                                 testId={`${filterTestIdPrefix}-${column.id}`}
                               />
                             ) : null}
-                          </span>
+                          </InlinePair>
                         )}
                       </th>
                     );

@@ -48,6 +48,10 @@ lives in its feature folder (*Product pieces*, near the end).
 | A table with search, sort or filters | `DataGrid` |
 | A small table | `SimpleTable` |
 | Labels beside values | `FactList` |
+| Space between things one under another | `Stack` |
+| Chips or buttons side by side that wrap | `Row` |
+| Tiles or cards in equal columns | `Grid` |
+| An icon or marker beside its words | `InlinePair` |
 | Any text that is not a title | `Text` |
 | Any number, date or count on screen | the `format.ts` formatters |
 
@@ -595,6 +599,47 @@ A save that went through closes its dialog and confirms with a toast.
 - **Story:** [toast.stories.tsx](./toast.stories.tsx), [toaster.stories.tsx](./toaster.stories.tsx)
 
 ## Layout
+
+Four pieces own the space between things, so a page names a gap and never types a `space-y-`,
+`gap-`, flex or grid class. None takes `className` or `style`: a gap or column count they don't
+offer is raised as a change to the piece, not typed on the page.
+
+### `Stack`
+Things one under another with an even gap.
+- **Use when:** spacing a page's sections, or the blocks inside a dialog or a tile.
+- **Don't use when:** you are inside a `SectionCard` (`SectionRows` or `SectionStack`, whose
+  blocks are divided by a line), or spacing a form's fields (the form lays them out).
+- **Props that matter:** `gap` (`tight` 8px, `normal` 16px and the default, `section` 24px);
+  `as` (`section`, or `ul` / `ol` when the children are list items).
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
+
+### `Row`
+Things side by side that wrap when they run out of room.
+- **Use when:** a line of chips, a card's actions, or a field beside its button outside a form.
+- **Don't use when:** it is a dialog's or form's Save and Cancel (the frame places them), a field
+  and its button inside a form (the form lays them out), or a label beside its value (`FactList`,
+  `SectionRow`).
+- **Props that matter:** `gap` (`tight` 8px and the default, `normal` 12px); `align`; `justify`
+  (`between` pushes the two ends apart); `onPhone="stack"` puts each child on its own full-width
+  line on a phone.
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
+
+### `Grid`
+Equal columns that collapse on a phone.
+- **Use when:** tiles or cards of equal weight.
+- **Don't use when:** they are headline numbers (`MetricGrid`, which keeps its own columns) or a table of data (`SimpleTable`,
+  `DataGrid`). Unequal columns, such as a side panel, are the page frame's: raise it.
+- **Props that matter:** `columns` (`2`, or `3`, which passes through two); `gap` (`tight` 8px,
+  `normal` 16px and the default).
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
+
+### `InlinePair`
+A small thing beside the words it belongs to, never parted by a line break.
+- **Use when:** an icon and its words, a value and its marker, or a name and its (?), inside a
+  line, a cell or a title.
+- **Don't use when:** the things may wrap apart (`Row`), or the badge belongs to a row, a header or
+  a section title, which have a place for it (`nameAddon`, `status`, `trailing`).
+- **Story:** [layout.stories.tsx](./layout.stories.tsx)
 
 ### `StickyActionBar`
 The slim bar a phone keeps at the bottom while `watch`, the block it stands in for, is out of
