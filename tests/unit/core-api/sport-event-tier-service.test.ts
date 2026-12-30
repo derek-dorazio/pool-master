@@ -1342,6 +1342,23 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     expect([room.valuations.length, preview.valuations.length, store.valuationRows.length]).toEqual([12, 0, 12]);
   });
 
+  it('reads no set for a contest that picks from none: an empty room set and pick sheet, on an event whose set is built (#4080)', async () => {
+    const { store, event, service } = setup();
+    await store.addTiers(event.id, [TWO_TIERS[0]]);
+    const [tier] = store.tierRows;
+    const entry = store.addToField(event.id, 'p-1');
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1 }]);
+    const field = await store.fieldRepo().findBySportEvent(event.id);
+    const findTiers = jest.spyOn(store.tierRepo(), 'findBySlot');
+
+    const room = await service.roomPickSet(event.id, field, null);
+    const sheet = await service.getPickSheet(event.id, null);
+
+    expect(room).toEqual({ tiers: [], valuations: [], salaryCap: null });
+    expect([sheet.scope.sportEventSlotId, sheet.tiers, sheet.salaryCap]).toEqual([null, [], null]);
+    expect(findTiers).not.toHaveBeenCalled();
+  });
+
   it('counts the tiers of the first slot a contest covers holding a set, the event\'s own set when it covers none, and none for an event with no player set or no slot, reading no tier rows (#3988)', async () => {
     const { store, event, service, roundOf32 } = await knockout();
     await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: roundOf32, tiers: TWO_TIERS });

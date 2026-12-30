@@ -100,7 +100,8 @@ export function readTiersOnce(
   };
 }
 
-/** Which set a contest picks from, as a memo key. */
-function tierSetKey(choice: ContestSetChoice): string {
+/** Which set a contest picks from, as a memo key; `no set` for one that picks from none. */
+function tierSetKey(choice: ContestSetChoice | null): string {
+  if (choice === null) return 'no set';
   return `${choice.setKind} covering ${[...choice.coveredSlotDefinitionIds].sort().join(',')}`;
 }

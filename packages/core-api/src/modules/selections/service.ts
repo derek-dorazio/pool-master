@@ -685,9 +685,9 @@ export class SelectionService {
   /**
    * What the receipts of a drawn contest name (#867, #1171, #3973), and nothing a room shows: the
    * event the draw dealt, as the draw recorded it, whatever the clock says now; the configuration;
-   * each entry with its squad's name; the squads' members (who each receipt goes to); the entries'
-   * picks there with their names; and those picks' tiers and prices on the set, read by id. No
-   * field, field names, tier lists or pick window.
+   * each entry with its squad's name; the squads' members (who each receipt goes to); and the
+   * entries' picks there with their names. A draw picks from no tier set, so none is read and no
+   * pick has a tier or a price (#4080). No field, field names or pick window.
    * Use it for: `sendDrawReceipts` alone.
    * Don't use it for: showing the room (`loadRoom`), or a draw (`loadDraw`).
    */
@@ -697,24 +697,21 @@ export class SelectionService {
     if (drawnEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
-    const [configuration, entries, sheet] = await Promise.all([
+    const [configuration, entries] = await Promise.all([
       this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entriesWithSquads.findSubmittedWithSquad(contestId),
-      // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.deps.tiers.getPickSheet(drawnEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
     const [squadMemberships, picks] = await Promise.all([
       this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
       this.findEventPicks({ sportEventId: drawnEventId, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
     ]);
-    const pickRows = await this.deps.tiers.getPickSheetRows(sheet, picks.map((pick) => pick.sportEventParticipantId));
     return {
       contest,
       sportEventId: drawnEventId,
       contestSeasonSlotId: entrySlotId,
       configuration,
-      salaryCap: sheet.salaryCap,
-      valuations: pickRows.map(({ sportEventParticipantId, tierNumber, price }) => ({ sportEventParticipantId, tierNumber, price })),
+      salaryCap: null,
+      valuations: [],
       squadMemberships,
       entries,
       picks,

@@ -1777,8 +1777,8 @@ export interface SportEventParticipantRepository {
    * `sportEventSlotId`'s set, null where it has none or no slot is given (an event holding no set).
    * An id that is not such a row is left out. One statement, in no set order, however large the
    * field; no name, ranking, seed or result.
-   * Use it for: a pick change's picked row and the rows its entry holds, and a drawn contest's
-   * receipts' dealt rows (`SportEventTierService.getPickSheetRows`).
+   * Use it for: a pick change's picked row and the rows its entry holds
+   * (`SportEventTierService.getPickSheetRows`).
    * Don't use it for: the room or anything shown on a screen (`findBySportEvent` with the tier
    * service's `roomPickSet`), a field page (`findFieldForEvent`), or a budget's
    * cheapest open places (`findCheapestOpenRows`).

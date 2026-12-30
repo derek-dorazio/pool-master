@@ -134,7 +134,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findInSeasonSlots: (entryIds, slotIds) => slotPicks.load({ entryIds, slotIds }),
     },
     polls: { findForEvents: (sportEventIds) => polls.load(sportEventIds) },
-    tiers: withReads(deps.tiers, { countTiersOfSet: (sportEventId, choice) => tierCounts.load({ sportEventId, choice }) }),
+    tiers: withReads(deps.tiers, { countTiersOfSet: async (sportEventId, choice) => (choice === null ? 0 : tierCounts.load({ sportEventId, choice })) }),
     participants: { findByIds: (ids) => participants.load(ids) },
     fieldRows: { findByIds: (ids) => fieldRows.load(ids) },
     eventField: deps.eventField.batchedForLeaderboards(),

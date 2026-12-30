@@ -25,11 +25,12 @@ export function tierSetKindOf(contestType: ContestType): TierSetKind | null {
 
 /**
  * The set a contest of `contestType` covering `coveredSlotDefinitionIds` picks from (#2044, #2030):
- * a Clutch Card's player set, a tiered or budget contest's team set (`tierSetKindOf`). A contest
- * type that picks from no set reads the team set, the event's own.
+ * a Clutch Card's player set, a tiered or budget contest's team set (`tierSetKindOf`). Null for a
+ * contest type that picks from no set: its readers read none (#4080).
  */
-export function contestSetChoice(contestType: ContestType, coveredSlotDefinitionIds: readonly string[]): { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind } {
-  return { coveredSlotDefinitionIds, setKind: tierSetKindOf(contestType) ?? TierSetKind.FIELD };
+export function contestSetChoice(contestType: ContestType, coveredSlotDefinitionIds: readonly string[]): { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind } | null {
+  const setKind = tierSetKindOf(contestType);
+  return setKind === null ? null : { coveredSlotDefinitionIds, setKind };
 }
 
 /** The contest types whose contests pick from a tier set of `kind`, from `TIER_SET_KIND_BY_CONTEST_TYPE`. */
