@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { type AuthSessionEntry, AUTH_ME_READ } from '@/features/auth/auth-session-cache';
@@ -17,7 +18,7 @@ describe('My account › Account', () => {
     renderMyAccount();
 
     const row = await screen.findByTestId('my-account-lifecycle');
-    expect(row).toHaveTextContent('Hide me from my leagues');
+    expect(row).toHaveTextContent(displayString('page.account.accountHideMeFromLeagues'));
     expect(within(row).getByRole('button', { name: 'Inactivate' })).toBeEnabled();
     expect(screen.getByTestId('my-account-delete-open')).toBeDisabled();
     expect(screen.getByTestId('my-account-delete-help')).toBeInTheDocument();
@@ -37,7 +38,7 @@ describe('My account › Account', () => {
     await waitFor(() => expect(mockApi.disableUser).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Account inactivated')).toBeVisible();
     expect(await screen.findByTestId('my-account-inactive-status')).toBeVisible();
-    expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent('Show me in my leagues');
+    expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent(displayString('page.account.accountShowMeInLeagues'));
     expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ status: 'INACTIVE' });
   });
 

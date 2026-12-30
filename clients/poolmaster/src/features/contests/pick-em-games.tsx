@@ -15,7 +15,7 @@ import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
 import { PickedLine, PickOption } from './pick-option';
-import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { confidenceOptions, describeMatchup, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
@@ -144,6 +144,10 @@ function PickEmGameCard({
       label={<span data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-kickoff`}>{formatDateTimeDisplay(game.kickoff, displayPreferences)}</span>}
       testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}`}
     >
+      {/* Who is at home, in the line the contest page and leaderboard print for the game (#3459). */}
+      <Text as="p" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-matchup`} variant="caption">
+        {describeMatchup(game)}
+      </Text>
       <div className="grid gap-2 sm:grid-cols-2">
         {gameTeams(game).map((team, index) => {
           if (!team) {

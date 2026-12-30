@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -399,7 +400,7 @@ describe('Commissioner tools › Edit team', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'Team name' }), { target: { value: '   ' } });
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
-    expect(await screen.findByText('Name is required')).toBeInTheDocument();
+    expect(await screen.findByText(displayString('page.teams.teamNameRequired'))).toBeInTheDocument();
     expect(updateLeagueSquadMock).not.toHaveBeenCalled();
   });
 
