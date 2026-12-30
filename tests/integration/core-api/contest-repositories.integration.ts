@@ -55,15 +55,16 @@ import { fakeLogger } from '../../support/fake-logger';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, withFixtureConfiguration, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
+import { leftoverConfigurationRowIds } from '../../support/leftover-configuration-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
-import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newScoringConfigurationId, newTemplateScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { playerPickTemplate } from '../../support/player-pick-template';
-import { newRulesConfigurationId, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newRulesConfigurationId, newTemplateRulesConfigurationId, storedRulesOf, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
@@ -1154,6 +1155,70 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
     expect((await repos().contests.findWithCoverageById(moving.contest.id))?.sportEventIds).toEqual([later.event.id]);
   });
 
+  /** A draft made as Create contest makes one that keeps its template's own rules and scoring, with that template. */
+  async function madeFromTemplate(name: string) {
+    const { league, event } = await createLeagueAndEvent();
+    const draft = await draftOn(league.id, event.id, name);
+    const template = expectDefined(await integrationAdapters().contestSetups.findSetupById(draft.configuration.templateId), 'the template');
+    const made = await repos().contests.create({ ...draft, configuration: { ...draft.configuration, rules: template.rules, scoring: template.scoring, tiebreaker: template.tiebreaker } }, noLimit, beforeEvents, []);
+    if (made.status !== 'created') throw new Error('the contest is made');
+    const ids = { rulesConfigurationId: true, scoringConfigurationId: true } as const;
+    return {
+      contestId: made.contest.id,
+      template,
+      contestRows: await getPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId: made.contest.id }, select: { id: true, ...ids } }),
+      templateRows: await getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: template.id }, select: ids }),
+    };
+  }
+
+  it('copies the template\'s rules and scoring into rows of the contest\'s own, so an edit of either side leaves the other as it was (#4044)', async () => {
+    const { contestId, template, contestRows, templateRows } = await madeFromTemplate('Own Rows');
+    const configurations = integrationAdapters().contestConfigurations;
+
+    expect(contestRows.rulesConfigurationId).not.toBe(templateRows.rulesConfigurationId);
+    expect(contestRows.scoringConfigurationId).not.toBe(templateRows.scoringConfigurationId);
+    const copied = expectDefined(await configurations.findForEditByContest(contestId), 'the contest\'s configuration');
+    expect({ rules: copied.rules, scoring: copied.scoring, tiebreaker: copied.tiebreaker }).toEqual({ rules: template.rules, scoring: template.scoring, tiebreaker: template.tiebreaker });
+
+    const contestRules = { contestType: ContestType.TIERED, picksPerTier: 5, countedScores: 5 } as const;
+    const contestScoring = { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 17 } } as const;
+    await asWriteRoute(() => configurations.editSettings(contestRows.id, { rules: contestRules, scoring: contestScoring, maxEntriesPerSquad: null }));
+    await expect(integrationAdapters().contestSetups.findSetupById(template.id)).resolves.toMatchObject({ rules: template.rules, scoring: template.scoring });
+
+    try {
+      await asWriteRoute(() => integrationAdapters().contestSetups.editSetup(template.id, {
+        rules: { contestType: ContestType.TIERED, picksPerTier: 4, countedScores: 4 },
+        scoring: { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 16 } },
+      }));
+      await expect(configurations.findForEditByContest(contestId)).resolves.toMatchObject({ rules: contestRules, scoring: contestScoring });
+    } finally {
+      await asWriteRoute(() => integrationAdapters().contestSetups.editSetup(template.id, { rules: template.rules, scoring: template.scoring }));
+    }
+  });
+
+  it('[leaves-others] deleting a contest takes its own rules and scoring rows and leaves its template\'s, and no row that nothing points at (#4044)', async () => {
+    const before = await leftoverConfigurationRowIds(getPrisma());
+    const { contestId, template, contestRows, templateRows } = await madeFromTemplate('Deleted With Its Rows');
+
+    await repos().contests.delete(contestId);
+
+    await expect(getPrisma().contestRulesConfiguration.count({ where: { id: contestRows.rulesConfigurationId } })).resolves.toBe(0);
+    await expect(getPrisma().contestScoringConfiguration.count({ where: { id: contestRows.scoringConfigurationId } })).resolves.toBe(0);
+    await expect(storedRulesOf(getPrisma(), templateRows.rulesConfigurationId)).resolves.toEqual(template.rules);
+    await expect(leftoverConfigurationRowIds(getPrisma())).resolves.toEqual(before);
+  });
+
+  it('leaves no rules or scoring row behind when the contest they were written for cannot be stored (#4044)', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const draft = await draftOn(league.id, event.id, 'Never Stored');
+    const before = await leftoverConfigurationRowIds(getPrisma());
+
+    await expect(repos().contests.create({ ...draft, configuration: { ...draft.configuration, templateId: randomUUID() } }, noLimit, beforeEvents, [])).rejects.toThrow(/Foreign key constraint/);
+
+    await expect(getPrisma().contest.count({ where: { leagueId: league.id } })).resolves.toBe(0);
+    await expect(leftoverConfigurationRowIds(getPrisma())).resolves.toEqual(before);
+  });
+
   it('reads each current contest of the league with the preset it was made from, as the one-contest-per-format rule reads it', async () => {
     const { league, event } = await createLeagueAndEvent();
     const draft = await draftOn(league.id, event.id, 'Preset Read');
@@ -1505,7 +1570,7 @@ describe('ContestSetupRepository', () => {
   async function createTemplate(key: string, slotDefinitionIds: readonly string[], sortOrder: number, sportLeagueId?: string, { isDefault = false, pickEm = false } = {}) {
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()),
         sportLeagueId: sportLeagueId ?? (await createGolfLeagues()).pga.id,
         coverageMode: TemplateCoverageMode.ONE_SLOT,
         contestType: pickEm ? ContestType.PICK_EM : ContestType.TIERED,
@@ -1514,7 +1579,7 @@ describe('ContestSetupRepository', () => {
         description: 'Integration template',
         sortOrder,
         isDefault,
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), pickEm
+        rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), pickEm
           ? { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP', rankedTopN: null }
           : { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 }),
       },
@@ -2184,6 +2249,10 @@ describe('ContestEntryRepository', () => {
       const idle = await createEntry(contest.id, squads[0].id, 2, 'Never submitted');
       const firstSlot = await entrySlotOf(contest.id, event.id);
 
+      // An entry's weeks are a set: no read promises their order, so each side is compared in one order.
+      const inSlotOrder = <Entry extends { slots: Array<{ contestSeasonSlotId: string }> }>(entries: Entry[]): Entry[] =>
+        entries.map((entry) => ({ ...entry, slots: [...entry.slots].sort((a, b) => a.contestSeasonSlotId.localeCompare(b.contestSeasonSlotId)) }));
+
       const settled = await repos().entries.findSubmitted(contest.id);
 
       expect(settled.map((entry) => entry.id)).toEqual([first.id, second.id, draft.id]);
@@ -2191,14 +2260,14 @@ describe('ContestEntryRepository', () => {
       expect(settled.map((entry) => contestEntrySlotStatus(entry, firstSlot))).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
       const board = await repos().entriesWithSquads.findSubmittedWithSquad(contest.id);
       expect(board.map((entry) => entry.squadName)).toEqual([`Alpha ${suffix}`, `Bravo ${suffix}`, `Bravo ${suffix}`]);
-      expect(settled).toEqual(board.map(({ squadName: _squadName, ...entry }) => entry));
+      expect(inSlotOrder(settled)).toEqual(inSlotOrder(board.map(({ squadName: _squadName, ...entry }) => entry)));
       const other = await createContest(contest.leagueId, event.id, 'Another board');
       const elsewhere = await createEntry(other.id, expectDefined(squads[0]).id, 1, 'Elsewhere');
       await submitEntryEvent(elsewhere.id, event.id, new Date());
       const boards = await repos().entriesWithSquads.findSubmittedByContestsWithSquad([contest.id, other.id]);
-      expect(boards.filter((entry) => entry.contestId === contest.id)).toEqual(board);
+      expect(inSlotOrder(boards.filter((entry) => entry.contestId === contest.id))).toEqual(inSlotOrder(board));
       expect(boards.map((entry) => entry.contestId)).toEqual([contest.id, contest.id, contest.id, other.id].sort());
-      await expect(repos().entriesWithSquads.findSubmittedByContestsWithSquad([contest.id])).resolves.toEqual(board);
+      expect(inSlotOrder(await repos().entriesWithSquads.findSubmittedByContestsWithSquad([contest.id]))).toEqual(inSlotOrder(board));
       await expect(repos().entriesWithSquads.findSubmittedByContestsWithSquad([])).resolves.toEqual([]);
     });
 
@@ -2254,7 +2323,7 @@ describe('ContestEntryRepository', () => {
     await expect(repos().entriesWithSquads.findOnRosterBoards([])).resolves.toEqual([]);
   });
 
-  it("finds a squad's entries in one contest only, drafts included, by entry number, leaving out its entries in other contests and other squads' (#1167)", async () => {
+  it("finds the ids of a squad's entries in one contest only, drafts included, by entry number, leaving out its entries in other contests and other squads' (#1197)", async () => {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Squad Entries');
     const otherContest = await createContest(league.id, event.id, 'Other Contest');
@@ -2264,14 +2333,21 @@ describe('ContestEntryRepository', () => {
     await createEntry(otherContest.id, squads[0].id, 2, 'Elsewhere');
     await createEntry(contest.id, squads[1].id, 2, 'Other Squad');
 
-    const found = await repos().entries.findByContestAndSquad(contest.id, squads[0].id);
-
-    expect(found.map((entry) => [entry.id, entry.entryNumber])).toEqual([[first.id, 1], [third.id, 3]]);
-    expect(expectDefined(found.find((entry) => entry.id === first.id)).slots).toEqual([expect.objectContaining({ contestSeasonSlotId: await entrySlotOf(contest.id, event.id), status: 'DRAFT' })]);
-    await expect(repos().entries.findByContestAndSquad(otherContest.id, squads[1].id)).resolves.toEqual([]);
-    // The ids-alone read a contest page uses for the viewer's entries finds the same, in the same order (#1197).
     await expect(repos().entries.findIdsByContestAndSquad(contest.id, squads[0].id)).resolves.toEqual([first.id, third.id]);
     await expect(repos().entries.findIdsByContestAndSquad(otherContest.id, squads[1].id)).resolves.toEqual([]);
+  });
+
+  it('answers whether an entry is a squad\'s own in a contest from that entry\'s row alone, no slot row (#4195)', async () => {
+    const { league, squads, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Own Entry');
+    const own = await createEntry(contest.id, squads[0].id, 1, 'Own');
+    const theirs = await createEntry(contest.id, squads[1].id, 1, 'Theirs');
+
+    const { result, statements } = await recordStatements(() => repos().entries.isEntryOfSquad(own.id, contest.id, squads[0].id));
+
+    expect(result).toBe(true);
+    expect(statementCounts(statements)).toEqual([['SELECT contest_entries', 1]]);
+    await expect(repos().entries.isEntryOfSquad(theirs.id, contest.id, squads[0].id)).resolves.toBe(false);
   });
 
   it("finds a squad's entries, drafts included and with its name, in the contests asked for only (#1197)", async () => {

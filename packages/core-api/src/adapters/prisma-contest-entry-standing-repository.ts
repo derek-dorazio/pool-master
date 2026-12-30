@@ -21,12 +21,13 @@ import type {
   SettledSlot,
   SettledSlotPick,
   SurvivorSettledSeason,
+  SurvivorSettledStanding,
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 export class PrismaContestEntryStandingRepository implements ContestEntryStandingRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findByContest(contestId: string): Promise<ContestEntryStandingResult[]> {
     const rows = await this.prisma.contestEntryStanding.findMany({
@@ -54,6 +55,16 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
       where: { standing: { contestEntryId } },
       select: { weeksSurvived: true, outContestSeasonSlotId: true },
     });
+  }
+
+  async findSettledSurvivorStandings(contestId: string): Promise<SurvivorSettledStanding[]> {
+    const rows = await this.prisma.contestEntrySurvivorStanding.findMany({
+      relationLoadStrategy: 'join',
+      where: { contestId },
+      select: { weeksSurvived: true, outContestSeasonSlotId: true, standing: { select: { contestEntryId: true, position: true, displayPosition: true } } },
+      orderBy: { standing: { contestEntryId: 'asc' } },
+    });
+    return rows.map(({ standing, ...season }) => ({ ...standing, ...season }));
   }
 
   countFinishedPlacesOfSquad(squadId: string): Promise<number> {
@@ -136,7 +147,7 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
 
 /** Prisma adapter for the per-slot entry standing (#713, #2016), the same columns narrowed to a covered slot. */
 export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlotStandingRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
+  constructor(private readonly prisma: ContestClient, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
   findByContest(contestId: string): Promise<ContestEntrySlotStandingResult[]> {
     return this.findByContests([contestId]);
@@ -355,7 +366,7 @@ function toSettledRosterPick({ result, scoredValue }: { result: RosterPickResult
 }
 
 /** The one statement that saves the same settled values on several of a contest's covered slots (#3969). */
-function settledSlotsUpdate(prisma: ClientFor<'contests'>, contestId: string, contestSeasonSlotIds: readonly string[], values: Omit<SettledSlot, 'contestSeasonSlotId'>) {
+function settledSlotsUpdate(prisma: ContestClient, contestId: string, contestSeasonSlotIds: readonly string[], values: Omit<SettledSlot, 'contestSeasonSlotId'>) {
   return prisma.contestSeasonSlot.updateMany({ where: { contestId, id: { in: [...contestSeasonSlotIds] } }, data: values });
 }
 

@@ -625,6 +625,18 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
+    describe('SlotResultsBatchRepository.findResultsOfMatches', () => {
+      it('answers the named matches with their scores, in id order, leaving out an id with no match, and nothing for no ids', async () => {
+        const { w, whole, theirWhole, semiOne } = await playedWorld();
+        const theirs = expectDefined(theirWhole[0]);
+
+        const both = await w.slotResults.findResultsOfMatches([theirs.id, semiOne, randomUUID()]);
+
+        expect(both).toEqual([...whole, ...theirWhole].filter((match) => match.id === semiOne || match.id === theirs.id).sort((left, right) => left.id.localeCompare(right.id)));
+        expect(await w.slotResults.findResultsOfMatches([])).toEqual([]);
+      });
+    });
+
     describe('SportEventRoundMatchRepository.findGameLocks', () => {
       it('answers when each named Game locks, in id order, and leaves out an id with no Game', async () => {
         const w = world();

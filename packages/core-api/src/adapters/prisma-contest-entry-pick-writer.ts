@@ -17,7 +17,7 @@ import type {
 import type { BackgroundJobRequest, ContestEntryStatus, ContestEntryStatusMove } from '@poolmaster/shared/domain';
 import { moveEntrySlotStatus, moveEntrySlotStatusOf } from './contest-entry-slot-status';
 import { takenKeyOf, refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /** A contest's one draw row: a second draw of it loses here (#601). */
@@ -25,7 +25,7 @@ const DRAW_KEYS: readonly UniqueIndexKey[] = [{ columns: ['contest_id'], key: Un
 
 export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
   constructor(
-    private readonly prisma: ClientFor<'contests'>,
+    private readonly prisma: ContestClient,
     private readonly locks: Pick<RowLocks, 'contest' | 'contestEntry'>,
     private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
   ) {}

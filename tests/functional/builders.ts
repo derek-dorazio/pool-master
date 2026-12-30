@@ -14,8 +14,8 @@ import {
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-order';
 import { COVERED_SLOT_PLAY_ORDER_SELECT } from '../../packages/core-api/src/adapters/season-slot-select';
-import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
-import { copiedRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
+import { copiedTemplateScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
+import { copiedTemplateRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -287,8 +287,8 @@ async function copiedTemplate(
     data: {
       ...source, sportLeagueId, active: true,
       // The copy keeps the seeded template's tiebreaker and rules, on configurations of its own (#2018, #2120).
-      scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
-      rulesConfigurationId: await copiedRulesConfigurationId(prisma, source.rulesConfigurationId),
+      scoringConfigurationId: await copiedTemplateScoringConfigurationId(prisma, source.scoringConfigurationId),
+      rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, source.rulesConfigurationId),
       ...(sportEventIds.length > 1 && { coverageMode: TemplateCoverageMode.ALL_LISTED }),
     },
     select: { id: true },
@@ -337,7 +337,8 @@ export async function seedContestFixture(leagueId: string, options: {
 }): Promise<{ contestId: string }> {
   const prisma = getFunctionalPrisma();
   // A contest is in a Season (#2014); one seeded before its event takes the event's when it is
-  // attached (`attachContestEvent`), so any 2026 Season holds it meanwhile.
+  // attached (`attachContestEvent`), so any 2026 Season holds it meanwhile: the attach writes the
+  // event's Season and year over it, whatever year the run is in.
   const season = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { championshipYear: 2026 }, orderBy: { id: 'asc' }, select: { id: true, sportLeagueId: true, championshipYear: true } });
   const contest = await prisma.contest.create({
     data: {
@@ -373,10 +374,10 @@ export async function seedContestFixture(leagueId: string, options: {
  */
 export async function attachContestEvent(contestId: string, sportEventId: string): Promise<void> {
   const prisma = getFunctionalPrisma();
-  const { sportLeagueSeasonId, seasonSlots } = await contestOnEvents(prisma, [sportEventId]);
-  // A contest seeded with no event takes its first event's Season (#2014).
+  const { sportLeagueSeasonId, championshipYear, seasonSlots } = await contestOnEvents(prisma, [sportEventId]);
+  // A contest seeded with no event takes its first event's Season, and that Season's year (#2014).
   if (await prisma.contestSeasonSlot.count({ where: { contestId } }) === 0) {
-    await prisma.contest.update({ where: { id: contestId }, data: { sportLeagueSeasonId } });
+    await prisma.contest.update({ where: { id: contestId }, data: { sportLeagueSeasonId, championshipYear } });
   }
   await prisma.contestSeasonSlot.createMany({
     data: seasonSlots.create.map((slot) => ({ contestId, sportLeagueSeasonId, ...slot })),

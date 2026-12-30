@@ -987,12 +987,18 @@ holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select
 `_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write
 that must change another owner's table in the same unit of work is handed that owner's named writer
 by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
-abilities away; the root makes it with the one cast of the hold (`clientFor` in
-`composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
-after it, so two owners cannot need each other. Every repository, reader and writer is built by its
-owner's builder and nowhere else, with no list of exceptions; review refuses a new adapter built on
-the whole `RepositoryClient`, which could query any table. The week's stored poll (the events
-owner's `weekPolls` and `weekPollWriter`) is the built example.
+abilities away; the root makes it with the one cast of the hold (`ownedClient` in
+`composition/owners.ts`), and no adapter or owner builder casts. An
+owner that asks another is built after it, so two owners cannot need each other. Every repository,
+reader and writer is built by its owner's builder and nowhere else, with no list of exceptions;
+review refuses a new adapter built on the whole `RepositoryClient`, which could query any table.
+The week's stored poll (the events owner's `weekPolls` and `weekPollWriter`) is the built example.
+
+One owner may split its own client further where one part must never write another's rows. The
+contests owner's contest adapters hold `ContestClient` and its template adapters `TemplateClient`,
+neither of which has the other's tables, and the rules and scoring tables both use are written
+only through `ContestConfigurationRows` or `TemplateConfigurationRows`
+(`adapters/configuration-rows.ts`), each fixed to its own kind.
 
 ### Traps in the service layers
 
@@ -1598,8 +1604,8 @@ that it was already there.
   Postgres refuses a new enum value inside the transaction that adds it.
 - Change it in a *later* migration, never by editing an applied one: Prisma records applied
   migrations by checksum, and an edited migration makes the next `migrate deploy` fail.
-- Every reference row that existed when the history was last squashed (2026-12-25) is in
-  `20271220000100_baseline_reference_data`: the sports, sport leagues, tier and pricing profiles,
+- Every reference row that existed when the history was last squashed (2026-12-30) is in
+  `20271221000100_baseline_reference_data`: the sports, sport leagues, tier and pricing profiles,
   contest config templates, event pages and their offers. Later reference data arrives in its own migrations after it.
 - A new sport needs code as well as a row, so its row arrives in the migration that adds its
   support — not in a list of every sport the `Sport` enum names.

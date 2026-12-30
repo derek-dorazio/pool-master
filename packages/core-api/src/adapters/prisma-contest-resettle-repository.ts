@@ -8,7 +8,7 @@ import type { Prisma } from '@prisma/client';
 import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import { updateContest } from './prisma-contest-repository';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 /**
  * The contests a Re-settle of the slot reaches: those covering it that match `contests`, which each
@@ -31,7 +31,7 @@ function oneTypeStatusWhere(only: ResettleCandidateFilter): Prisma.ContestWhereI
 }
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
+  constructor(private readonly prisma: ContestClient, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
   async findCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     const contests = await this.prisma.contest.findMany({

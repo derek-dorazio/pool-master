@@ -178,6 +178,18 @@ export class PrismaSlotResultsBatchRepository implements SlotResultsBatchReposit
     const groups = await seedGroupsOf(this.deps.seasons, rows);
     return rows.map((row) => toSportEventRoundMatch(row, groups));
   }
+
+  async findResultsOfMatches(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchResults[]> {
+    if (sportEventRoundMatchIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatch.findMany({
+      relationLoadStrategy: 'join',
+      where: { id: { in: [...new Set(sportEventRoundMatchIds)] } },
+      include: MATCH_RESULTS_INCLUDE,
+      orderBy: { id: 'asc' },
+    });
+    const groups = await seedGroupsOf(this.deps.seasons, rows);
+    return rows.map((row) => toSportEventRoundMatch(row, groups));
+  }
 }
 
 export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatchRepository {

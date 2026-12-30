@@ -1516,7 +1516,11 @@ export interface ContestRepository {
    * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
    */
   findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]>;
-  /** The league's contests open for entries, oldest first, by id and name only: the welcome email lists them (#903). */
+  /**
+   * The league's contests open for entries, oldest first, by id and name only: the welcome email lists them (#903).
+   * Don't use for: what decides whether each still takes entries (`findOpenWindowsByLeague`), or the
+   * league's contest list (`findCurrentByLeague`).
+   */
   findOpenByLeague(leagueId: string): Promise<Array<Pick<Contest, 'id' | 'name'>>>;
   /**
    * The different sports leagues of the league's contests of one championship year (#947), drafts
@@ -1603,6 +1607,8 @@ export interface ContestRepository {
   /**
    * One league's contests on any of the events, each once with its coverage, oldest first (#2850):
    * a league's commissioner notices job reads only its own league's.
+   * Don't use for: every league's contests on the events (`findBySportEvents`), or a league's
+   * completed one-event contests (`findLeagueCompletedOneEventContests`).
    */
   findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<ContestWithCoverage[]>;
   /**
@@ -1618,11 +1624,13 @@ export interface ContestRepository {
    * lock falls after `locksAfter` and by `locksBy` (#1170, #2694, #3078), oldest first, across
    * leagues: never a start or the feed's status. The "contest not open" sweep reads them, never
    * every draft; a draft on a later slot of an event already under way is read by that slot.
+   * Don't use for: one league's drafts (`findLeagueDraftsLockingBy`).
    * Due: a draft whose covered slot locks within the window: the draft-event notice tells its commissioner.
    */
   findDraftsLockingBy(query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<ContestWithDraw[]>;
   /**
    * The same drafts of one league (#2850): a league's commissioner notices job reads only its own.
+   * Don't use for: every league's drafts, as the sweep asks (`findDraftsLockingBy`).
    * Due: a draft whose covered slot locks within the window: the draft-event notice tells its commissioner.
    */
   findLeagueDraftsLockingBy(leagueId: string, query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<ContestWithDraw[]>;
@@ -1646,6 +1654,8 @@ export interface ContestRepository {
    * reminder job reads. Null when the contest is gone, or its check is cleared or still ahead, as
    * when another try has already checked it. A contest no longer OPEN or ACTIVE is answered once,
    * so the job clears its check.
+   * Don't use for: which contests are due (`findReminderCheckIdsDue`), or a contest whatever its
+   * reminder check (`findWithDrawById`).
    * Due: a contest's next reminder check has come: the reminder job runs it.
    */
   findReminderCheckDue(contestId: string, now: Date): Promise<ContestWithDraw | null>;
@@ -2092,9 +2102,16 @@ export interface ContestEntryRepository {
    * Don't use for: the guesses themselves, which are secret until the slot locks.
    */
   findWithTiebreakerGuessOnSlot(contestSeasonSlotId: string): Promise<EntryOfSquad[]>;
-  /** The squad's entries in one contest, drafts included, in entry-number order (#1167). */
-  findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]>;
-  /** The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197). */
+  /**
+   * Whether this entry is this squad's in this contest, a draft or submitted: what a change to one
+   * of the squad's entries asks first (#4195).
+   * Don't use for: the squad's entries themselves (`findIdsByContestAndSquad`).
+   */
+  isEntryOfSquad(entryId: string, contestId: string, squadId: string): Promise<boolean>;
+  /**
+   * The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197).
+   * Don't use for: whether one named entry is among them (`isEntryOfSquad`).
+   */
   findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]>;
   /**
    * The squad's entries in the contests, drafts included, in entry-number order within each

@@ -7,10 +7,10 @@
 import type { SportEventContestReader, SportEventContestRow } from '@poolmaster/shared/db';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { coversEventWhere } from './prisma-contest-repository';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 export class PrismaSportEventContestReader implements SportEventContestReader {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findContests(sportEventId: string): Promise<SportEventContestRow[]> {
     const rows = await this.prisma.contest.findMany({

@@ -522,7 +522,7 @@ export function createCreateContestHandler(
         { leagueId: request.params.id },
         parsed.data,
       );
-      const created = await contestService.getContestDetail(contestId, readContestViewer(request));
+      const created = await contestService.getCreatedContestDetail(contestId, readContestViewer(request));
       if (!created) {
         throw new ContestNotFoundError(contestId);
       }

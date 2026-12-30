@@ -251,8 +251,9 @@ export interface EventSeasonSlot {
 }
 
 /**
- * The one read of scores across several events (#4052): what several boards built side by side
- * each ask of their own slot (`findResultsInSeasonSlot`), joined into one statement.
+ * The reads of scores across several events (#4052): what several boards built side by side each
+ * ask of their own slot (`findResultsInSeasonSlot`) or match (`findMatchResults`), joined into one
+ * statement.
  * `createGameResultsReader` hands it to the game results reader's batched reads alone, so no other
  * code can hold it.
  */
@@ -266,6 +267,15 @@ export interface SlotResultsBatchRepository {
    * event's scores: no screen shows them together.
    */
   findResultsOfSlots(slots: readonly EventSeasonSlot[]): Promise<SportEventRoundMatchResults[]>;
+  /**
+   * The named matches with their Games' results, by id order; an id with no match leaves nothing.
+   * One statement however many matches. Called by the game results reader's
+   * `batchedForLeaderboards`, with the matches several brackets' boards asked for together.
+   *
+   * Don't use for: one board or one settlement (use `findMatchResults`), or ids gathered by walking
+   * an event.
+   */
+  findResultsOfMatches(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchResults[]>;
 }
 
 /** When one Game locks (#3964), and whose Game it is: what a contest that closes at that Game goes live on. */

@@ -1021,7 +1021,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
   });
 
-  it('has the board of a COMPLETED contest refused when its settle saved no place for an entry, or nothing for a week, rather than ranked again', async () => {
+  it('has the board of a COMPLETED contest refused when its settle saved no season or place for an entry, or nothing for a week, rather than ranked again', async () => {
     const context = setup();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
@@ -1032,8 +1032,12 @@ describe('ContestSettlementService — a survivor contest', () => {
     context.setNow(later(WEEK_3, 49));
     expect((await context.standings()).entries).toHaveLength(4);
 
-    context.world.standings.clear();
+    const alice = expectDefined(context.world.standings.get('entry-alice'));
+    context.world.standings.set('entry-alice', { ...alice, position: null });
     await expect(context.standings()).rejects.toThrow(`Completed contest ${context.contest.id} saved no place for entry entry-alice.`);
+
+    context.world.standings.clear();
+    await expect(context.standings()).rejects.toThrow(`Completed contest ${context.contest.id} saved no survivor season for entry entry-alice.`);
 
     context.world.settledSlots.clear();
     await expect(context.standings()).rejects.toThrow(`Completed contest ${context.contest.id} saved nothing for its week ${context.slotOf(context.week1.id)}.`);

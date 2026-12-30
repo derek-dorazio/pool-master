@@ -9,10 +9,10 @@ import { randomUUID } from 'node:crypto';
 import { ContestType, ProviderCode, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { cleanupTestData, getPrisma, integrationEventPages, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
-import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { newTemplateRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
 
@@ -80,10 +80,10 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
   if (options.withTiered === true) {
     const tiered = await prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
         sportLeagueId, contestType: ContestType.TIERED, templateKey: `${URL_SEGMENT_PREFIX}-tiered-${suffix}`, name: 'Tiered',
         description: 'A test setup.', sortOrder: 1, coverageMode: 'ONE_SLOT', active: true,
-        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
       },
       select: { id: true },
     });
@@ -92,10 +92,10 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
   }
   const clutch = await prisma.contestConfigTemplate.create({
     data: {
-      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }),
       sportLeagueId, contestType: ContestType.CLUTCH_CARD, templateKey: `${URL_SEGMENT_PREFIX}-clutch-${suffix}`, name: 'Clutch Card',
       description: 'A test setup.', sortOrder: 2, coverageMode: 'ONE_SLOT', active: true,
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
     },
     select: { id: true },
   });

@@ -368,9 +368,9 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
           reads.push(`shapes:${sportEventIds.join(',')}`);
           return matches.findShapesBySportEvents(sportEventIds);
         },
-        findResultsInSeasonSlot: async (sportEventId, seasonSlotId) => {
-          reads.push(`results:${seasonSlotId}`);
-          return matches.findResultsInSeasonSlot(sportEventId, seasonSlotId);
+        findMatchResults: async (matchId) => {
+          reads.push(`results:${matchId}`);
+          return matches.findMatchResults(matchId);
         },
       }),
       eventField: {
@@ -393,8 +393,8 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const summaries = [await settlement.settleContest(context.contest.id, { settleAt: SETTLED_AT }), await settlement.settleContest(second.id, { settleAt: SETTLED_AT })];
 
     expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
-    const finalSlotId = expectDefined([...context.games.matches.values()].reduce((last, match) => (match.roundNumber > last.roundNumber ? match : last))).slot.seasonSlotId;
-    expect(reads.sort()).toEqual([`results:${finalSlotId}`, `shapes:${context.sportEvent.id}`, `shapes:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`]);
+    const finalId = expectDefined([...context.games.matches.values()].reduce((last, match) => (match.roundNumber > last.roundNumber ? match : last))).id;
+    expect(reads.sort()).toEqual([`results:${finalId}`, `shapes:${context.sportEvent.id}`, `shapes:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`, `teams:${context.sportEvent.id}`]);
   });
 
   it('settles nothing for a bracket whose covered slots have not finished', async () => {

@@ -548,6 +548,13 @@ export interface SurvivorSettledSeason {
   outContestSeasonSlotId: string | null;
 }
 
+/** An entry's settled survivor season beside its frozen place (#4194): one row of a settled survivor board. */
+export interface SurvivorSettledStanding extends SurvivorSettledSeason {
+  contestEntryId: string;
+  position: number | null;
+  displayPosition: string | null;
+}
+
 /** A survivor entry's settled week (#3969): the outputs only survivor's slot standing has. */
 export interface SurvivorSettledWeek {
   outcome: SettledSurvivorWeekOutcome;
@@ -624,10 +631,17 @@ export interface ContestEntryStandingRepository {
   /**
    * One entry's settled survivor season (#4096): the weeks it survived and the week that put it out,
    * for its opened row in a settled survivor contest. Null when no settle saved one.
-   * Don't use for: how each week went (`ContestEntrySlotStandingRepository.findSettledSurvivorWeeks`),
-   * or a season still being played.
+   * Don't use for: every entry of the contest (`findSettledSurvivorStandings`), how each week went
+   * (`ContestEntrySlotStandingRepository.findSettledSurvivorWeeks`), or a season still being played.
    */
   findSettledSurvivorSeasonOfEntry(contestEntryId: string): Promise<SurvivorSettledSeason | null>;
+  /**
+   * Each entry's settled survivor season and frozen place in one contest, by entry (#4194), in one
+   * statement: the rows of a settled survivor board. An entry its settle saved no season for has none.
+   * Don't use for: one entry's opened row (`findSettledSurvivorSeasonOfEntry`), how each week went
+   * (`ContestEntrySlotStandingRepository.findSettledSurvivorWeeks`), or a season still being played.
+   */
+  findSettledSurvivorStandings(contestId: string): Promise<SurvivorSettledStanding[]>;
   /**
    * How many places the squad's entries hold in COMPLETED contests (#841): a place a cup and a
    * championship year read, so a squad with one is kept, inactive, rather than deleted.

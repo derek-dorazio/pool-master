@@ -40,8 +40,8 @@ import { sportPlay } from '../../support/sport-play';
 import { templateForEvent } from '../../support/contest-rows';
 import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { moveEventStart } from '../../support/clock-passes';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, storedRulesOf } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, storedRulesOf } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 
 // No api-routes manifest entry for the new template list (the manifest is not extended without
@@ -512,7 +512,7 @@ describe('Contest management integration', () => {
     });
     const leagueTemplate = await prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
         sportLeagueId: otherLeague.id,
         coverageMode: 'ONE_SLOT',
         contestType: 'TIERED',
@@ -520,7 +520,7 @@ describe('Contest management integration', () => {
         name: 'LPGA-style preset',
         description: 'Another league\'s own template',
         sortOrder: 99,
-        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
       },
     });
     try {

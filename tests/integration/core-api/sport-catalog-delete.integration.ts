@@ -24,8 +24,8 @@ import { fixtureSeasonId, keyedSlotDefinitionId } from '../../support/event-edit
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
 const SMALL = 2;
 const LARGE = 20;
@@ -154,7 +154,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     const sportLeagueId = await tour(await golfSportId());
     const template = await getPrisma().contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(getPrisma()),
         sportLeagueId,
         coverageMode: 'ONE_SLOT',
         contestType: 'TIERED',
@@ -162,7 +162,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
         name: 'Delete Guard Setup',
         description: 'A setup that keeps its sport league.',
         sortOrder: 1,
-        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(getPrisma(), testRules('TIERED')),
       },
     });
     made.templateIds.add(template.id);

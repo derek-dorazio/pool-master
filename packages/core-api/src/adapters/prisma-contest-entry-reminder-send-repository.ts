@@ -5,13 +5,13 @@ import type {
   ContestEntryReminderSendWrite,
 } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 /** Prisma adapter for `ContestEntryReminderSendRepository`: a contests owner's adapter (#3975), handed the job queue owner's write. */
 export class PrismaContestEntryReminderSendRepository implements ContestEntryReminderSendRepository {
   constructor(
-    private readonly prisma: ClientFor<'contests'>,
+    private readonly prisma: ContestClient,
     private readonly locks: Pick<RowLocks, 'contest'>,
     private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
   ) {}

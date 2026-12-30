@@ -821,10 +821,10 @@ export class InMemoryContestWorld {
         [...this.entries.values()]
           .filter((entry) => contestEntrySlotTiebreaker(entry, contestSeasonSlotId) !== null)
           .map(({ id, squadId }) => ({ id, squadId })),
-      findByContestAndSquad: async (contestId, squadId) =>
-        [...this.entries.values()]
-          .filter((entry) => entry.contestId === contestId && entry.squadId === squadId)
-          .sort((left, right) => left.entryNumber - right.entryNumber),
+      isEntryOfSquad: async (entryId, contestId, squadId) => {
+        const entry = this.entries.get(entryId);
+        return entry?.contestId === contestId && entry.squadId === squadId;
+      },
       findIdsByContestAndSquad: async (contestId, squadId) =>
         [...this.entries.values()]
           .filter((entry) => entry.contestId === contestId && entry.squadId === squadId)
@@ -1130,6 +1130,13 @@ export class InMemoryContestWorld {
       findOfEntry: unexercised('ContestEntryStandingRepository.findOfEntry'),
       findSettledChampionOfEntry: unexercised('ContestEntryStandingRepository.findSettledChampionOfEntry'),
       findSettledSurvivorSeasonOfEntry: unexercised('ContestEntryStandingRepository.findSettledSurvivorSeasonOfEntry'),
+      findSettledSurvivorStandings: async (contestId) => [...this.standings.values()]
+        .filter((row) => row.contestId === contestId)
+        .sort((left, right) => compareIds(left.contestEntryId, right.contestEntryId))
+        .flatMap(({ contestEntryId, position, displayPosition }) => {
+          const season = this.survivorSeasons.get(contestEntryId);
+          return season ? [{ contestEntryId, position, displayPosition, ...season }] : [];
+        }),
       findWinnersByContests: async (contestIds) => [...this.standings.values()]
         .filter((row) => contestIds.includes(row.contestId) && row.position === 1)
         .flatMap((row) => {

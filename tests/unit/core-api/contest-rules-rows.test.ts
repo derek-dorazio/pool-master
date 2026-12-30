@@ -27,8 +27,8 @@ describe('contest rules rows (#2120)', () => {
   });
 
   it('writes a survivor\'s reuse choice as the stored enum', () => {
-    expect(rulesConfigurationCreate({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }))
-      .toEqual({ contestType: ContestType.SURVIVOR, survivor: { create: { lives: 1, teamReuse: SurvivorTeamReuse.AGAIN_ONCE_ALL_USED } } });
+    expect(rulesConfigurationCreate('TEMPLATE', { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }))
+      .toEqual({ kind: 'TEMPLATE', contestType: ContestType.SURVIVOR, survivor: { create: { lives: 1, teamReuse: SurvivorTeamReuse.AGAIN_ONCE_ALL_USED } } });
   });
 
   it.each([ContestType.CLUTCH_CARD, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.SURVIVOR, ContestType.SQUARES])(
@@ -48,7 +48,7 @@ describe('contest rules rows (#2120)', () => {
     ['a squares contest its box limit', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, { squares: { create: { maxSquaresPerEntry: 10 } } }],
     ['a bracket no settings row', { contestType: ContestType.BRACKET }, {}],
   ])('writes for %s', (_name, rules, settings) => {
-    expect(rulesConfigurationCreate(rules)).toEqual({ contestType: rules.contestType, ...settings });
+    expect(rulesConfigurationCreate('CONTEST', rules)).toEqual({ kind: 'CONTEST', contestType: rules.contestType, ...settings });
   });
 
   describe('replaceRules', () => {
@@ -78,13 +78,13 @@ describe('contest rules rows (#2120)', () => {
       { name: 'a survivor', rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, deletes: ['survivor'], settings: { survivor: { create: { lives: 1, teamReuse: SurvivorTeamReuse.AGAIN_ONCE_ALL_USED } } } },
       { name: 'a squares contest', rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5 }, deletes: ['squares'], settings: { squares: { create: { maxSquaresPerEntry: 5 } } } },
       { name: 'a bracket, which has no settings row', rules: { contestType: ContestType.BRACKET }, deletes: [], settings: {} },
-    ])('deletes only $name\'s settings row and writes the new one under the configuration keyed by its id and type', async ({ rules, deletes, settings }) => {
+    ])('deletes only $name\'s settings row and writes the new one under the configuration keyed by its id, kind and type', async ({ rules, deletes, settings }) => {
       const { tx, calls, update } = transaction();
 
-      await replaceRules(tx, 'rules-1', rules);
+      await replaceRules(tx, 'TEMPLATE', 'rules-1', rules);
 
       expect(calls).toEqual([...deletes.map((table) => `delete ${table}`), 'update configuration']);
-      expect(update).toHaveBeenCalledWith({ where: { id_contestType: { id: 'rules-1', contestType: rules.contestType } }, data: settings });
+      expect(update).toHaveBeenCalledWith({ where: { id_kind_contestType: { id: 'rules-1', kind: 'TEMPLATE', contestType: rules.contestType } }, data: settings });
     });
   });
 });

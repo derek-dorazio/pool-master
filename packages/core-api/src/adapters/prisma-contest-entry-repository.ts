@@ -19,7 +19,7 @@ import type {
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
 import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, ContestEntryStatus, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 import { createEntrySlotsAndReturn, ENTERED_ENTRY_WHERE, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { RowLocks } from './row-locks';
@@ -57,7 +57,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   private readonly locks: ContestEntryRepositoryDeps['locks'];
   private readonly expansions: ContestEntryRepositoryDeps['expansions'];
 
-  constructor(private readonly prisma: ClientFor<'contests'>, deps: ContestEntryRepositoryDeps) {
+  constructor(private readonly prisma: ContestClient, deps: ContestEntryRepositoryDeps) {
     this.locks = deps.locks;
     this.expansions = deps.expansions;
   }
@@ -190,14 +190,9 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return rows.map(mapToEntry);
   }
 
-  async findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]> {
-    // The (contest, squad, entry number) unique key serves it: no scan of the squad's other contests.
-    const rows = await this.prisma.contestEntry.findMany({
-      where: { contestId, squadId },
-      orderBy: { entryNumber: 'asc' },
-      include: ENTRY_SLOTS,
-    });
-    return rows.map(mapToEntry);
+  async isEntryOfSquad(entryId: string, contestId: string, squadId: string): Promise<boolean> {
+    const row = await this.prisma.contestEntry.findUnique({ where: { id: entryId, contestId, squadId }, select: { id: true } });
+    return row !== null;
   }
 
   async findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]> {
@@ -309,7 +304,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
 }
 
 /** Whether the contest is drawn: a random draw has dealt (#601), or squares' digits are drawn (#711). */
-async function isContestDrawn(tx: Pick<ClientFor<'contests'>, 'contestDraw' | 'contestSquaresDraw'>, contestId: string): Promise<boolean> {
+async function isContestDrawn(tx: Pick<ContestClient, 'contestDraw' | 'contestSquaresDraw'>, contestId: string): Promise<boolean> {
   const [deals, digits] = await Promise.all([
     tx.contestDraw.count({ where: { contestId } }),
     tx.contestSquaresDraw.count({ where: { contestId } }),
@@ -322,7 +317,7 @@ async function isContestDrawn(tx: Pick<ClientFor<'contests'>, 'contestDraw' | 'c
  * (#877, #3122), so recording it leaves the entry, and the update time its receipts read, as it was.
  */
 export class PrismaStandingsEmailPositionRepository implements StandingsEmailPositionRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findByContest(contestId: string): Promise<Map<string, number>> {
     const rows = await this.prisma.contestEntryStandingsEmailPosition.findMany({

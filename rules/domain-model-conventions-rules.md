@@ -526,7 +526,11 @@ into a plain column with nothing to keep the two in step.
   Season, the contest, the event, the match, a Season's year), such as `[sportLeagueId, id]`,
   `[contestId, id]` or `[id, championshipYear]`. It still references the target's `id`; the
   scope column is there so the database refuses a row whose parts belong to different
-  parents.
+  parents. The shared column may also be a fixed kind: where rows of one table each belong to
+  one of two parent tables, the row says which (`kind`), each parent carries its own one kind,
+  held by a check, and its key is `[id, kind]`, so the database refuses a row pointed at from
+  both. A contest template's and a contest's rules and scoring rows are the built example
+  (`PrismaContestConfigurationKind`).
 
 ### A composite key may be a missing level
 

@@ -404,8 +404,10 @@ route refuses, and the run stops on that answer before it writes anything. A run
 of one sport league (two NFL sets, say): a league holds one set's events at a time, so choose one.
 For the same reason `.` (every set) is refused while two sets name one league, as the two NFL sets do.
 
-**Rebuilding QA after a reset.** Reset QA (only on the owner's word), deploy, turn on each fed
-league's syncs, then run *Load test data* with `send` for the leagues that take test data. The run
+**Rebuilding QA after a reset.** Only on the owner's word: deploy, reset and re-run the deploy's
+failed jobs in the order `rules/model-change-rules.md` *Squashing The Migration History* gives,
+turn on each fed league's syncs, then run *Load test data* with `send` for the leagues that take
+test data. The run
 makes the same calls the set-up table above lists, so a reset league is meant to need nothing done
 by hand first: every set loads on a fresh site, a tournament league's Season with no slots yet and
 a one-game round included (#3290 P1b, #3692). The `load-test-data` skill is the same routine for an agent.

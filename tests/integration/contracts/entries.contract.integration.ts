@@ -554,16 +554,19 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('ContestEntryRepository.findByContestAndSquad', () => {
-      it('answers the team\'s entries in the contest by entry number, not another team\'s', async () => {
+    describe('ContestEntryRepository.isEntryOfSquad', () => {
+      it('answers yes for the team\'s own entry in the contest, no for another team\'s, another contest\'s or an unknown one', async () => {
         const w = world();
         const league = await w.league();
         const { contest } = await w.contest(league);
+        const { contest: otherContest } = await w.contest(league);
         const squad = await w.squad(league);
-        const first = await enter(w, contest, squad);
-        await enter(w, contest, await w.squad(league));
-        const second = await enter(w, contest, squad);
-        expect(ids(await w.entries.findByContestAndSquad(contest.id, squad))).toEqual([first, second]);
+        const otherSquad = await w.squad(league);
+        const own = await enter(w, contest, squad);
+        expect(await w.entries.isEntryOfSquad(own, contest.id, squad)).toBe(true);
+        expect(await w.entries.isEntryOfSquad(own, contest.id, otherSquad)).toBe(false);
+        expect(await w.entries.isEntryOfSquad(own, otherContest.id, squad)).toBe(false);
+        expect(await w.entries.isEntryOfSquad(randomUUID(), contest.id, squad)).toBe(false);
       });
     });
 
@@ -1182,6 +1185,22 @@ describe('one entry\'s settled standings', () => {
     expect(await w.standings.findSettledSurvivorSeasonOfEntry(mine)).toEqual({ weeksSurvived: 0, outContestSeasonSlotId: first });
     expect(await w.standings.findSettledSurvivorSeasonOfEntry(other)).toEqual({ weeksSurvived: 2, outContestSeasonSlotId: null });
     expect(await w.standings.findSettledSurvivorSeasonOfEntry(unsettled)).toBeNull();
+  });
+
+  it('ContestEntryStandingRepository.findSettledSurvivorStandings answers each entry\'s place and season in the asked contest by entry, not an entry with no survivor season, and none before the contest settles', async () => {
+    const { w, contest, mine, other, unsettled, first } = await twoEntries();
+    await w.standings.upsertMany(contest.id, [
+      { ...standing(contest.id, other, 1), survivor: { weeksSurvived: 2, outContestSeasonSlotId: null } },
+      { ...standing(contest.id, mine, 2), survivor: { weeksSurvived: 0, outContestSeasonSlotId: first } },
+      standing(contest.id, unsettled, 3),
+    ]);
+    const { contest: notSettled } = await twoEntries();
+
+    expect(await w.standings.findSettledSurvivorStandings(contest.id)).toEqual([
+      { contestEntryId: other, position: 1, displayPosition: '1', weeksSurvived: 2, outContestSeasonSlotId: null },
+      { contestEntryId: mine, position: 2, displayPosition: '2', weeksSurvived: 0, outContestSeasonSlotId: first },
+    ].sort((left, right) => byText(left.contestEntryId, right.contestEntryId)));
+    expect(await w.standings.findSettledSurvivorStandings(notSettled.id)).toEqual([]);
   });
 
   it('ContestEntrySlotStandingRepository.findOfEntryInSlot answers the entry\'s saved place in the asked slot, not its other slot\'s or another entry\'s, and none in a slot it has no saved row in', async () => {

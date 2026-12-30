@@ -1,6 +1,6 @@
 -- Baseline: the whole migration history squashed on 2026-11-04 (#1429), again on 2026-11-11,
--- 2026-11-12, 2026-11-19, 2026-12-04 and 2026-12-25 (#2033), each just before a QA reset. The
--- history before each squash is in git (at 7bff210, and at the parent of each later squash commit)
+-- 2026-11-12, 2026-11-19, 2026-12-04, 2026-12-25 (#2033) and 2026-12-30 (#4197), each just before a QA reset.
+-- The history before each squash is in git (at 7bff210, and at the parent of each later squash commit)
 -- under packages/core-api/prisma/migrations. Generated from schema.prisma with `prisma migrate diff
 -- --from-empty --to-schema-datamodel`, enum labels kept in the order the history added them, plus
 -- the extensions at the top and the section at the end that the schema cannot declare. Reference
@@ -60,7 +60,7 @@ CREATE TYPE "PrismaEmailTemplateKey" AS ENUM ('LEAGUE_MEMBER_INVITE', 'LEAGUE_JO
 CREATE TYPE "PrismaEmailMessageStatus" AS ENUM ('QUEUED', 'SENDING', 'SENT', 'FAILED', 'SKIPPED', 'DELIVERED', 'BOUNCED', 'COMPLAINED');
 
 -- CreateEnum
-CREATE TYPE "PrismaBackgroundJobType" AS ENUM ('SYNC_EVENT_FIELD', 'SYNC_EVENT_SCORES', 'CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'SETTLE_GAME_CONTESTS', 'SYNC_LEAGUE_EVENTS', 'RELEASE_SPORT_EVENT', 'VALUE_SYNCED_FIELD', 'ACTIVATE_EVENT_CONTESTS', 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', 'REFRESH_SLOT_TIEBREAKERS', 'SYNC_LEAGUE_ROSTER', 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', 'YEAR_IN_REVIEW_EMAILS', 'SCORE_GAME_PLAYERS', 'SYNC_EVENT_BOX_SCORES', 'RATE_LEAGUE_PLAYERS', 'VOID_UNPLAYED_GAME_PICKS', 'BACKFILL_RATING_BOX_SCORES', 'SETTLE_SLOT_CONTESTS', 'SETTLE_CONTEST', 'RECHECK_EVENT_REMINDERS', 'RESETTLE_SLOT_CONTESTS', 'RESETTLE_CONTEST', 'CLOSE_RESETTLED_SLOT_FINDINGS', 'CONTEST_RESULTS_CORRECTED_EMAILS', 'BUILD_PLAYER_TIER_SETS', 'CROWN_DUE_CUPS', 'FLAG_CROWNED_CUP_CORRECTION', 'REMAP_PROVIDER', 'DRAW_SQUARES_BOARD', 'RECHECK_ALL_REMINDERS', 'REFRESH_SEASON_SLOT_DATES', 'SETTLE_GAME_CONTEST', 'DRAW_SWEEPSTAKES', 'CONTEST_ENTRY_REMINDERS', 'CHECK_CHAMPIONSHIP_YEAR', 'REOPEN_VOIDED_ENTRY_WEEKS', 'SWEEPSTAKES_DRAW_RECEIPTS', 'CHECK_PROVIDER_FINDINGS', 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAIL', 'LEAGUE_JOIN_SUCCESS_EMAIL', 'LEAGUE_COMMISSIONER_NOTICES', 'SPORT_EVENT_LIVE_STANDINGS', 'CONTEST_LIVE_STANDINGS', 'SPORT_EVENT_STILL_DRAFT_EMAILS', 'REFRESH_EVENT_LOCKS', 'TELL_SETTLED_EVENT_START', 'MOVE_ENDED_PLANS_TO_FREE', 'CONTEST_STANDINGS_MOMENT', 'LEAGUE_COMMISSIONER_NOTICE', 'CLEAR_EVENT_PAGES', 'RAISE_PARTICIPANT_EVENT_VERSIONS');
+CREATE TYPE "PrismaBackgroundJobType" AS ENUM ('SYNC_EVENT_FIELD', 'SYNC_EVENT_SCORES', 'CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'SETTLE_GAME_CONTESTS', 'SYNC_LEAGUE_EVENTS', 'RELEASE_SPORT_EVENT', 'VALUE_SYNCED_FIELD', 'ACTIVATE_EVENT_CONTESTS', 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', 'REFRESH_SLOT_TIEBREAKERS', 'SYNC_LEAGUE_ROSTER', 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', 'YEAR_IN_REVIEW_EMAILS', 'SCORE_GAME_PLAYERS', 'SYNC_EVENT_BOX_SCORES', 'RATE_LEAGUE_PLAYERS', 'VOID_UNPLAYED_GAME_PICKS', 'BACKFILL_RATING_BOX_SCORES', 'SETTLE_SLOT_CONTESTS', 'SETTLE_CONTEST', 'RECHECK_EVENT_REMINDERS', 'RESETTLE_SLOT_CONTESTS', 'RESETTLE_CONTEST', 'CLOSE_RESETTLED_SLOT_FINDINGS', 'CONTEST_RESULTS_CORRECTED_EMAILS', 'BUILD_PLAYER_TIER_SETS', 'CROWN_DUE_CUPS', 'FLAG_CROWNED_CUP_CORRECTION', 'REMAP_PROVIDER', 'DRAW_SQUARES_BOARD', 'RECHECK_ALL_REMINDERS', 'REFRESH_SEASON_SLOT_DATES', 'SETTLE_GAME_CONTEST', 'DRAW_SWEEPSTAKES', 'CONTEST_ENTRY_REMINDERS', 'CHECK_CHAMPIONSHIP_YEAR', 'REOPEN_VOIDED_ENTRY_WEEKS', 'SWEEPSTAKES_DRAW_RECEIPTS', 'CHECK_PROVIDER_FINDINGS', 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAIL', 'LEAGUE_JOIN_SUCCESS_EMAIL', 'LEAGUE_COMMISSIONER_NOTICES', 'SPORT_EVENT_LIVE_STANDINGS', 'CONTEST_LIVE_STANDINGS', 'SPORT_EVENT_STILL_DRAFT_EMAILS', 'REFRESH_EVENT_LOCKS', 'TELL_SETTLED_EVENT_START', 'MOVE_ENDED_PLANS_TO_FREE', 'CONTEST_STANDINGS_MOMENT', 'LEAGUE_COMMISSIONER_NOTICE', 'CLEAR_EVENT_PAGES', 'RAISE_PARTICIPANT_EVENT_VERSIONS', 'COMMISSIONER_NOTICES_PAGE', 'SEND_CONTEST_ENTRY_REMINDER');
 
 -- CreateEnum
 CREATE TYPE "PrismaBackgroundJobStatus" AS ENUM ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CLOSED');
@@ -69,7 +69,10 @@ CREATE TYPE "PrismaBackgroundJobStatus" AS ENUM ('QUEUED', 'RUNNING', 'SUCCEEDED
 CREATE TYPE "PrismaBackgroundJobSubjectKind" AS ENUM ('CONTEST', 'SEASON_SLOT', 'SPORT_EVENT', 'SPORT_LEAGUE', 'GAME', 'CUP', 'SPORT_LEAGUE_SEASON');
 
 -- CreateEnum
-CREATE TYPE "PrismaEmailSubjectKind" AS ENUM ('NONE', 'LEAGUE_INVITATION_CODE', 'LEAGUE_INVITATION', 'OWNER_INVITATION_CODE', 'OWNER_INVITATION', 'PASSWORD_RESET_TOKEN', 'EMAIL_CHANGE_UNDO_TOKEN', 'LEAGUE_YEAR', 'CONTEST', 'CONTEST_EVENT', 'CONTEST_ENTRIES_LIMIT', 'CONTEST_RESETTLE', 'ENTRY', 'ENTRY_SUBMISSION', 'CONTEST_ROUND', 'CONTEST_EVENT_RESCHEDULED', 'CONTEST_EVENT_START', 'CONTEST_TIEBREAKER_GAME', 'CONTEST_SLOT_COUNTDOWN', 'CONTEST_EVENT_COUNTDOWN', 'CONTEST_SLOT', 'LEAGUE_SLOT_SET', 'LEAGUE_DAY', 'LEAGUE_MEMBERSHIP', 'LEAGUE_PLAN_RENEWAL', 'EVENT_COUNTDOWN', 'SLOT_RESETTLE', 'CONTEST_LOCK_MOVED');
+CREATE TYPE "PrismaContestConfigurationKind" AS ENUM ('TEMPLATE', 'CONTEST');
+
+-- CreateEnum
+CREATE TYPE "PrismaEmailSubjectKind" AS ENUM ('NONE', 'LEAGUE_INVITATION_CODE', 'LEAGUE_INVITATION', 'OWNER_INVITATION_CODE', 'OWNER_INVITATION', 'PASSWORD_RESET_TOKEN', 'EMAIL_CHANGE_UNDO_TOKEN', 'LEAGUE_YEAR', 'CONTEST', 'CONTEST_EVENT', 'CONTEST_ENTRIES_LIMIT', 'CONTEST_RESETTLE', 'ENTRY', 'ENTRY_SUBMISSION', 'CONTEST_ROUND', 'CONTEST_EVENT_RESCHEDULED', 'CONTEST_EVENT_START', 'CONTEST_TIEBREAKER_GAME', 'CONTEST_SLOT_COUNTDOWN', 'CONTEST_EVENT_COUNTDOWN', 'CONTEST_SLOT', 'LEAGUE_SLOT_SET', 'LEAGUE_DAY', 'LEAGUE_MEMBERSHIP', 'LEAGUE_PLAN_RENEWAL', 'EVENT_COUNTDOWN', 'SLOT_RESETTLE', 'CONTEST_LOCK_MOVED', 'CONTEST_ENTRY_REMINDER_SEND');
 
 -- CreateEnum
 CREATE TYPE "PrismaEmailSkipReason" AS ENUM ('EMAIL_DISABLED', 'TEMPLATE_DISABLED', 'NOT_ALLOWED_IN_ENVIRONMENT', 'SUPPRESSED', 'OPTED_OUT', 'NOT_IN_PLAN');
@@ -150,6 +153,18 @@ CREATE TYPE "PrismaPickEmMode" AS ENUM ('STRAIGHT_UP', 'CONFIDENCE');
 CREATE TYPE "PrismaSurvivorTeamReuse" AS ENUM ('NEVER', 'AGAIN_ONCE_ALL_USED');
 
 -- CreateEnum
+CREATE TYPE "PrismaSettledPickResult" AS ENUM ('CORRECT', 'BUSTED', 'PUSH');
+
+-- CreateEnum
+CREATE TYPE "PrismaRosterPickResult" AS ENUM ('COUNTED', 'DROPPED', 'NOT_SCORED');
+
+-- CreateEnum
+CREATE TYPE "PrismaSettledSurvivorWeekOutcome" AS ENUM ('SURVIVED', 'LIFE_LOST', 'ELIMINATED');
+
+-- CreateEnum
+CREATE TYPE "PrismaSurvivorWeekCause" AS ENUM ('PICK', 'NO_PICK');
+
+-- CreateEnum
 CREATE TYPE "PrismaGamePickBasis" AS ENUM ('STRAIGHT_UP', 'AGAINST_THE_SPREAD');
 
 -- CreateEnum
@@ -180,7 +195,7 @@ CREATE TYPE "PrismaLeaguePlanChangeReason" AS ENUM ('CHOSEN', 'PREVIEW_ENDED', '
 CREATE TYPE "PrismaLeaguePaymentKind" AS ENUM ('CONTEST_EXPANSION_PAYMENTS_OFF', 'CONTEST_EXPANSION_GRANT');
 
 -- CreateEnum
-CREATE TYPE "PrismaChampionshipYearStatus" AS ENUM ('OPEN', 'SETTLED');
+CREATE TYPE "PrismaChampionshipYearStatus" AS ENUM ('OPEN', 'CLOSING', 'SETTLED');
 
 -- CreateEnum
 CREATE TYPE "PrismaCupStatus" AS ENUM ('OPEN', 'CROWNED');
@@ -190,6 +205,12 @@ CREATE TYPE "PrismaCupCoverage" AS ENUM ('ALL_SLOTS', 'LISTED_SLOTS');
 
 -- CreateEnum
 CREATE TYPE "PrismaCupName" AS ENUM ('SEASON', 'CLUTCH', 'MARGIN', 'MAJORS', 'GRAND_SLAM', 'NAMED');
+
+-- CreateEnum
+CREATE TYPE "PrismaContestResultCount" AS ENUM ('COUNTED', 'NOT_COUNTED', 'NO_RESULT', 'NOT_IN_CHAMPIONSHIP');
+
+-- CreateEnum
+CREATE TYPE "PrismaClosedYearFinishOutcome" AS ENUM ('PLACED', 'ENTERED_NOT_PLACED');
 
 -- CreateEnum
 CREATE TYPE "PrismaCupTrophy" AS ENUM ('CHAMPION', 'RUNNER_UP', 'THIRD');
@@ -210,7 +231,7 @@ CREATE TYPE "PrismaProviderSyncKind" AS ENUM ('EVENTS', 'FIELD', 'SCORES', 'ROST
 CREATE TYPE "PrismaProviderSyncFindingSeverity" AS ENUM ('ERROR', 'WARNING', 'INFO');
 
 -- CreateEnum
-CREATE TYPE "PrismaProviderSyncFindingReason" AS ENUM ('POSITION_NOT_AT_TARGET', 'CONFERENCE_NOT_AT_TARGET', 'DIVISION_NOT_AT_TARGET', 'SEASON_NOT_AT_TARGET', 'SLOT_NOT_AT_TARGET', 'SEED_GROUP_NOT_AT_TARGET', 'SCORED_FORMAT_NOT_AT_TARGET', 'SESSION_TYPE_NOT_AT_TARGET', 'TEAM_NOT_AT_TARGET', 'EVENT_NOT_AT_TARGET', 'PLAYER_NOT_AT_TARGET', 'GAME_TEAM_ID_MISSING', 'GAME_DATE_MISSING', 'GAME_SHARED', 'GAME_NONE_ON_DAY', 'GAME_AMBIGUOUS_ON_DAY', 'SLOT_GAME_NOT_MATCHED', 'ROUNDS_NOT_SCORED', 'RESULTS_DIFFER_FROM_STORED', 'RESULT_LOCKED_BY_NEXT_MATCH', 'MATCH_SIDES_NOT_SET', 'MATCH_RESULT_INVALID', 'WEEK_POLL_WAITING');
+CREATE TYPE "PrismaProviderSyncFindingReason" AS ENUM ('POSITION_NOT_AT_TARGET', 'CONFERENCE_NOT_AT_TARGET', 'DIVISION_NOT_AT_TARGET', 'SEASON_NOT_AT_TARGET', 'SLOT_NOT_AT_TARGET', 'SEED_GROUP_NOT_AT_TARGET', 'SCORED_FORMAT_NOT_AT_TARGET', 'SESSION_TYPE_NOT_AT_TARGET', 'TEAM_NOT_AT_TARGET', 'EVENT_NOT_AT_TARGET', 'PLAYER_NOT_AT_TARGET', 'GAME_TEAM_ID_MISSING', 'GAME_DATE_MISSING', 'GAME_SHARED', 'GAME_NONE_ON_DAY', 'GAME_AMBIGUOUS_ON_DAY', 'SLOT_GAME_NOT_MATCHED', 'ROUNDS_NOT_SCORED', 'RESULTS_DIFFER_FROM_STORED', 'RESULT_LOCKED_BY_NEXT_MATCH', 'MATCH_SIDES_NOT_SET', 'MATCH_RESULT_INVALID', 'WEEK_POLL_WAITING', 'CHAMPIONSHIP_YEAR_CLOSED');
 
 -- CreateEnum
 CREATE TYPE "PrismaProviderSyncFindingStatus" AS ENUM ('OPEN', 'RESOLVED', 'WAIVED');
@@ -811,6 +832,17 @@ CREATE TABLE "email_subject_contest_tiebreaker_games" (
 );
 
 -- CreateTable
+CREATE TABLE "email_subject_contest_entry_reminder_sends" (
+    "email_message_id" UUID NOT NULL,
+    "subject_kind" "PrismaEmailSubjectKind" NOT NULL,
+    "template_key" "PrismaEmailTemplateKey" NOT NULL,
+    "recipient_key" VARCHAR(255) NOT NULL,
+    "contest_entry_reminder_send_id" UUID NOT NULL,
+
+    CONSTRAINT "email_subject_contest_entry_reminder_sends_pkey" PRIMARY KEY ("email_message_id")
+);
+
+-- CreateTable
 CREATE TABLE "email_subject_contest_slot_countdowns" (
     "email_message_id" UUID NOT NULL,
     "subject_kind" "PrismaEmailSubjectKind" NOT NULL,
@@ -1142,7 +1174,6 @@ CREATE TABLE "sport_league_participants" (
     "nationality" VARCHAR(10),
     "abbreviation" VARCHAR(10),
     "status" "PrismaParticipantStatus" NOT NULL DEFAULT 'ACTIVE',
-    "version" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "sport_league_participants_pkey" PRIMARY KEY ("id")
 );
@@ -1261,6 +1292,10 @@ CREATE TABLE "cups" (
     "status" "PrismaCupStatus" NOT NULL DEFAULT 'OPEN',
     "crowned_at" TIMESTAMPTZ,
     "crowned_points_profile_id" UUID,
+    "crowned_championship_year" INTEGER,
+    "crowned_sport_league_name" VARCHAR(200),
+    "crowned_name_kind" "PrismaCupName",
+    "crowned_proper_name" VARCHAR(100),
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "cups_pkey" PRIMARY KEY ("id")
@@ -1281,6 +1316,35 @@ CREATE TABLE "cup_standings" (
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "cup_standings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "cup_contests" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "cup_id" UUID NOT NULL,
+    "contest_id" UUID,
+    "contest_name" VARCHAR(200) NOT NULL,
+    "contest_type" "PrismaContestType" NOT NULL,
+    "first_event_starts_at" TIMESTAMPTZ NOT NULL,
+    "ended_at" TIMESTAMPTZ,
+    "ranked_entry_count" INTEGER NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cup_contests_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "cup_standing_contests" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "cup_id" UUID NOT NULL,
+    "cup_standing_id" UUID NOT NULL,
+    "cup_contest_id" UUID NOT NULL,
+    "place" INTEGER NOT NULL,
+    "tied_count" INTEGER NOT NULL,
+    "points" INTEGER NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "cup_standing_contests_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1316,6 +1380,7 @@ CREATE TABLE "league_championship_years" (
     "closed_at" TIMESTAMPTZ NOT NULL,
     "platform_points_profile_id" UUID NOT NULL,
     "platform_championship_profile_id" UUID NOT NULL,
+    "cup_name" TEXT NOT NULL,
 
     CONSTRAINT "league_championship_years_pkey" PRIMARY KEY ("id")
 );
@@ -1328,9 +1393,63 @@ CREATE TABLE "league_championship_year_standings" (
     "position" INTEGER NOT NULL,
     "display_position" TEXT NOT NULL,
     "points" INTEGER NOT NULL,
+    "place_counts" INTEGER[],
+    "played" INTEGER NOT NULL,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "league_championship_year_standings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "league_championship_year_contests" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "league_championship_year_id" UUID NOT NULL,
+    "contest_id" UUID,
+    "contest_name" VARCHAR(200) NOT NULL,
+    "contest_type" "PrismaContestType" NOT NULL,
+    "setup_name" VARCHAR(200),
+    "trophy_template_id" UUID,
+    "sport_league_id" UUID NOT NULL,
+    "sport_league_name" VARCHAR(200) NOT NULL,
+    "sport_league_season_id" UUID NOT NULL,
+    "season_name" VARCHAR(100) NOT NULL,
+    "previous_season_id" UUID,
+    "event_name" VARCHAR(200),
+    "event_week_number" INTEGER,
+    "sole_slot_name" VARCHAR(200),
+    "ended_at" TIMESTAMPTZ,
+    "settled_at" TIMESTAMPTZ NOT NULL,
+    "entry_count" INTEGER NOT NULL,
+    "ranked_entry_count" INTEGER NOT NULL,
+    "championship_count" "PrismaContestResultCount" NOT NULL,
+    "counted_in_cup" BOOLEAN NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "league_championship_year_contests_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "league_championship_year_contest_trophy_slots" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "league_championship_year_contest_id" UUID NOT NULL,
+    "sport_league_competition_slot_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "league_championship_year_contest_trophy_slots_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "league_championship_year_contest_finishes" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "league_championship_year_contest_id" UUID NOT NULL,
+    "squad_id" UUID NOT NULL,
+    "outcome" "PrismaClosedYearFinishOutcome" NOT NULL,
+    "place" INTEGER,
+    "tied_count" INTEGER,
+    "points" INTEGER,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "league_championship_year_contest_finishes_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1339,6 +1458,8 @@ CREATE TABLE "contest_season_slots" (
     "contest_id" UUID NOT NULL,
     "sport_league_season_id" UUID NOT NULL,
     "sport_league_season_competition_slot_id" UUID NOT NULL,
+    "tiebreaker_actual" INTEGER,
+    "counted_game_count" INTEGER,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "contest_season_slots_pkey" PRIMARY KEY ("id")
@@ -1354,6 +1475,7 @@ CREATE TABLE "contest_configurations" (
     "total_prize_pool_amount" DOUBLE PRECISION,
     "scoring_configuration_id" UUID NOT NULL,
     "rules_configuration_id" UUID NOT NULL,
+    "configuration_kind" "PrismaContestConfigurationKind" NOT NULL DEFAULT 'CONTEST',
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,
 
@@ -1375,6 +1497,7 @@ CREATE TABLE "contest_config_templates" (
     "coverage_mode" "PrismaTemplateCoverageMode" NOT NULL,
     "scoring_configuration_id" UUID NOT NULL,
     "rules_configuration_id" UUID NOT NULL,
+    "configuration_kind" "PrismaContestConfigurationKind" NOT NULL DEFAULT 'TEMPLATE',
     "counts_in_cups" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,
@@ -1424,6 +1547,7 @@ CREATE TABLE "event_page_offers" (
 -- CreateTable
 CREATE TABLE "contest_rules_configurations" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "kind" "PrismaContestConfigurationKind" NOT NULL,
     "contest_type" "PrismaContestType" NOT NULL,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,
@@ -1505,6 +1629,7 @@ CREATE TABLE "contest_rules_squares" (
 -- CreateTable
 CREATE TABLE "contest_scoring_configurations" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "kind" "PrismaContestConfigurationKind" NOT NULL,
     "scoring_definition" "PrismaScoringDefinition" NOT NULL,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,
@@ -1620,6 +1745,9 @@ CREATE TABLE "contest_entry_round_match_predictions" (
     "picked_at" TIMESTAMPTZ NOT NULL,
     "voided_at" TIMESTAMPTZ,
     "void_reason" "PrismaPredictionVoidReason",
+    "settled_result" "PrismaSettledPickResult",
+    "settled_points" INTEGER,
+    "settled_sport_event_participant_id" UUID,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,
 
@@ -1634,6 +1762,7 @@ CREATE TABLE "contest_entry_standings" (
     "position" INTEGER,
     "display_position" VARCHAR(20),
     "scored_pick_count" INTEGER NOT NULL,
+    "correct_pick_count" INTEGER,
     "total_score" INTEGER,
     "as_of" TIMESTAMPTZ,
     "settled_at" TIMESTAMPTZ NOT NULL,
@@ -1641,6 +1770,29 @@ CREATE TABLE "contest_entry_standings" (
     "updated_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "contest_entry_standings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "contest_entry_bracket_standings" (
+    "contest_entry_standing_id" UUID NOT NULL,
+    "contest_id" UUID NOT NULL,
+    "champion_prediction_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT "contest_entry_bracket_standings_pkey" PRIMARY KEY ("contest_entry_standing_id")
+);
+
+-- CreateTable
+CREATE TABLE "contest_entry_survivor_standings" (
+    "contest_entry_standing_id" UUID NOT NULL,
+    "contest_id" UUID NOT NULL,
+    "weeks_survived" INTEGER NOT NULL,
+    "out_contest_season_slot_id" UUID,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT "contest_entry_survivor_standings_pkey" PRIMARY KEY ("contest_entry_standing_id")
 );
 
 -- CreateTable
@@ -1652,6 +1804,7 @@ CREATE TABLE "contest_entry_slot_standings" (
     "position" INTEGER,
     "display_position" VARCHAR(20),
     "scored_pick_count" INTEGER NOT NULL,
+    "correct_pick_count" INTEGER,
     "total_score" INTEGER,
     "as_of" TIMESTAMPTZ,
     "settled_at" TIMESTAMPTZ NOT NULL,
@@ -1659,6 +1812,18 @@ CREATE TABLE "contest_entry_slot_standings" (
     "updated_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "contest_entry_slot_standings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "contest_entry_slot_survivor_standings" (
+    "contest_entry_slot_standing_id" UUID NOT NULL,
+    "outcome" "PrismaSettledSurvivorWeekOutcome" NOT NULL,
+    "cause" "PrismaSurvivorWeekCause" NOT NULL,
+    "lives_lost" INTEGER NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT "contest_entry_slot_survivor_standings_pkey" PRIMARY KEY ("contest_entry_slot_standing_id")
 );
 
 -- CreateTable
@@ -1674,6 +1839,17 @@ CREATE TABLE "contest_draws" (
     "receipts_failed_attempts" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "contest_draws_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "contest_entry_reminder_sends" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "contest_id" UUID NOT NULL,
+    "contest_season_slot_id" UUID NOT NULL,
+    "sent_at" TIMESTAMPTZ NOT NULL,
+    "sent_by_user_id" UUID,
+
+    CONSTRAINT "contest_entry_reminder_sends_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1743,6 +1919,18 @@ CREATE TABLE "contest_entry_picks" (
 );
 
 -- CreateTable
+CREATE TABLE "contest_entry_pick_results" (
+    "contest_entry_pick_id" UUID NOT NULL,
+    "contest_entry_slot_standing_id" UUID NOT NULL,
+    "result" "PrismaRosterPickResult" NOT NULL,
+    "scored_value" INTEGER,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT "contest_entry_pick_results_pkey" PRIMARY KEY ("contest_entry_pick_id")
+);
+
+-- CreateTable
 CREATE TABLE "contest_entry_season_team_picks" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "entry_id" UUID NOT NULL,
@@ -1755,6 +1943,18 @@ CREATE TABLE "contest_entry_season_team_picks" (
     "updated_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "contest_entry_season_team_picks_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "contest_entry_season_team_pick_results" (
+    "contest_entry_season_team_pick_id" UUID NOT NULL,
+    "contest_entry_slot_standing_id" UUID NOT NULL,
+    "result" "PrismaRosterPickResult" NOT NULL,
+    "scored_value" INTEGER,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT "contest_entry_season_team_pick_results_pkey" PRIMARY KEY ("contest_entry_season_team_pick_id","contest_entry_slot_standing_id")
 );
 
 -- CreateTable
@@ -3025,6 +3225,12 @@ CREATE INDEX "email_subject_contest_tiebreaker_games_sport_event_round_ma_idx" O
 CREATE UNIQUE INDEX "email_subject_contest_tiebreaker_games_template_key_recipie_key" ON "email_subject_contest_tiebreaker_games"("template_key", "recipient_key", "contest_id", "season_slot_id", "sport_event_round_match_game_id");
 
 -- CreateIndex
+CREATE INDEX "email_subject_contest_entry_reminder_sends_send_idx" ON "email_subject_contest_entry_reminder_sends"("contest_entry_reminder_send_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "email_subject_contest_entry_reminder_sends_once_key" ON "email_subject_contest_entry_reminder_sends"("template_key", "recipient_key", "contest_entry_reminder_send_id");
+
+-- CreateIndex
 CREATE INDEX "email_subject_contest_slot_countdowns_contest_id_idx" ON "email_subject_contest_slot_countdowns"("contest_id");
 
 -- CreateIndex
@@ -3307,6 +3513,24 @@ CREATE INDEX "cup_standings_squad_id_idx" ON "cup_standings"("squad_id");
 CREATE UNIQUE INDEX "cup_standings_cup_id_squad_id_key" ON "cup_standings"("cup_id", "squad_id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "cup_standings_id_cup_id_key" ON "cup_standings"("id", "cup_id");
+
+-- CreateIndex
+CREATE INDEX "cup_contests_contest_id_idx" ON "cup_contests"("contest_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "cup_contests_cup_id_contest_id_key" ON "cup_contests"("cup_id", "contest_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "cup_contests_id_cup_id_key" ON "cup_contests"("id", "cup_id");
+
+-- CreateIndex
+CREATE INDEX "cup_standing_contests_cup_contest_id_cup_id_idx" ON "cup_standing_contests"("cup_contest_id", "cup_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "cup_standing_contests_cup_standing_id_cup_contest_id_key" ON "cup_standing_contests"("cup_standing_id", "cup_contest_id");
+
+-- CreateIndex
 CREATE INDEX "contest_squad_finishes_league_id_championship_year_idx" ON "contest_squad_finishes"("league_id", "championship_year");
 
 -- CreateIndex
@@ -3334,6 +3558,33 @@ CREATE INDEX "league_championship_year_standings_squad_id_idx" ON "league_champi
 CREATE UNIQUE INDEX "league_championship_year_standings_league_championship_year_key" ON "league_championship_year_standings"("league_championship_year_id", "squad_id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "league_championship_year_contests_contest_id_key" ON "league_championship_year_contests"("contest_id");
+
+-- CreateIndex
+CREATE INDEX "league_championship_year_contests_league_championship_year__idx" ON "league_championship_year_contests"("league_championship_year_id", "settled_at");
+
+-- CreateIndex
+CREATE INDEX "league_championship_year_contests_trophy_template_id_idx" ON "league_championship_year_contests"("trophy_template_id");
+
+-- CreateIndex
+CREATE INDEX "league_championship_year_contests_sport_league_id_sport_lea_idx" ON "league_championship_year_contests"("sport_league_id", "sport_league_season_id");
+
+-- CreateIndex
+CREATE INDEX "league_championship_year_contests_sport_league_id_previous__idx" ON "league_championship_year_contests"("sport_league_id", "previous_season_id");
+
+-- CreateIndex
+CREATE INDEX "league_championship_year_contest_trophy_slots_sport_league__idx" ON "league_championship_year_contest_trophy_slots"("sport_league_competition_slot_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "league_championship_year_contest_trophy_slots_league_champi_key" ON "league_championship_year_contest_trophy_slots"("league_championship_year_contest_id", "sport_league_competition_slot_id");
+
+-- CreateIndex
+CREATE INDEX "league_championship_year_contest_finishes_squad_id_idx" ON "league_championship_year_contest_finishes"("squad_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "league_championship_year_contest_finishes_league_championsh_key" ON "league_championship_year_contest_finishes"("league_championship_year_contest_id", "squad_id");
+
+-- CreateIndex
 CREATE INDEX "contest_season_slots_sport_league_season_id_sport_league_se_idx" ON "contest_season_slots"("sport_league_season_id", "sport_league_season_competition_slot_id");
 
 -- CreateIndex
@@ -3355,6 +3606,12 @@ CREATE UNIQUE INDEX "contest_configurations_rules_configuration_id_key" ON "cont
 CREATE INDEX "contest_configurations_template_id_idx" ON "contest_configurations"("template_id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "contest_configurations_scoring_configuration_id_configurati_key" ON "contest_configurations"("scoring_configuration_id", "configuration_kind");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_configurations_rules_configuration_id_configuration_key" ON "contest_configurations"("rules_configuration_id", "configuration_kind");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "contest_config_templates_scoring_configuration_id_key" ON "contest_config_templates"("scoring_configuration_id");
 
 -- CreateIndex
@@ -3367,7 +3624,10 @@ CREATE UNIQUE INDEX "contest_config_templates_sport_league_id_contest_type_templ
 CREATE UNIQUE INDEX "contest_config_templates_sport_league_id_id_key" ON "contest_config_templates"("sport_league_id", "id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "contest_config_templates_rules_configuration_id_contest_typ_key" ON "contest_config_templates"("rules_configuration_id", "contest_type");
+CREATE UNIQUE INDEX "contest_config_templates_scoring_configuration_id_configura_key" ON "contest_config_templates"("scoring_configuration_id", "configuration_kind");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_config_templates_rules_configuration_id_configurati_key" ON "contest_config_templates"("rules_configuration_id", "configuration_kind", "contest_type");
 
 -- CreateIndex
 CREATE INDEX "contest_config_template_slots_sport_league_id_sport_league__idx" ON "contest_config_template_slots"("sport_league_id", "sport_league_competition_slot_id");
@@ -3394,6 +3654,12 @@ CREATE UNIQUE INDEX "event_page_offers_event_page_id_sort_order_key" ON "event_p
 CREATE UNIQUE INDEX "contest_rules_configurations_id_contest_type_key" ON "contest_rules_configurations"("id", "contest_type");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "contest_rules_configurations_id_kind_key" ON "contest_rules_configurations"("id", "kind");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_rules_configurations_id_kind_contest_type_key" ON "contest_rules_configurations"("id", "kind", "contest_type");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "contest_rules_tier_picks_configuration_id_contest_type_key" ON "contest_rules_tier_picks"("configuration_id", "contest_type");
 
 -- CreateIndex
@@ -3413,6 +3679,9 @@ CREATE UNIQUE INDEX "contest_rules_squares_configuration_id_contest_type_key" ON
 
 -- CreateIndex
 CREATE UNIQUE INDEX "contest_scoring_configurations_id_definition_key" ON "contest_scoring_configurations"("id", "scoring_definition");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_scoring_configurations_id_kind_key" ON "contest_scoring_configurations"("id", "kind");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "contest_scoring_strokes_to_par_configuration_id_scoring_def_key" ON "contest_scoring_strokes_to_par"("configuration_id", "scoring_definition");
@@ -3451,6 +3720,9 @@ CREATE INDEX "contest_entry_round_match_predictions_sport_event_round_mat_idx" O
 CREATE INDEX "contest_entry_round_match_predictions_sport_event_participa_idx" ON "contest_entry_round_match_predictions"("sport_event_participant_id");
 
 -- CreateIndex
+CREATE INDEX "contest_entry_round_match_predictions_settled_sport_event_p_idx" ON "contest_entry_round_match_predictions"("settled_sport_event_participant_id");
+
+-- CreateIndex
 CREATE INDEX "contest_entry_round_match_predictions_fed_season_seat_id_idx" ON "contest_entry_round_match_predictions"("fed_season_seat_id");
 
 -- CreateIndex
@@ -3461,6 +3733,21 @@ CREATE UNIQUE INDEX "contest_entry_standings_contest_entry_id_key" ON "contest_e
 
 -- CreateIndex
 CREATE INDEX "contest_entry_standings_contest_id_position_idx" ON "contest_entry_standings"("contest_id", "position");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_entry_standings_id_contest_id_key" ON "contest_entry_standings"("id", "contest_id");
+
+-- CreateIndex
+CREATE INDEX "contest_entry_bracket_standings_champion_prediction_id_idx" ON "contest_entry_bracket_standings"("champion_prediction_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_entry_bracket_standings_contest_entry_standing_id_c_key" ON "contest_entry_bracket_standings"("contest_entry_standing_id", "contest_id");
+
+-- CreateIndex
+CREATE INDEX "contest_entry_survivor_standings_contest_id_out_contest_sea_idx" ON "contest_entry_survivor_standings"("contest_id", "out_contest_season_slot_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "contest_entry_survivor_standings_contest_entry_standing_id__key" ON "contest_entry_survivor_standings"("contest_entry_standing_id", "contest_id");
 
 -- CreateIndex
 CREATE INDEX "contest_entry_slot_standings_contest_id_contest_season_slot_idx" ON "contest_entry_slot_standings"("contest_id", "contest_season_slot_id", "position");
@@ -3476,6 +3763,12 @@ CREATE INDEX "contest_draws_drawn_by_user_id_idx" ON "contest_draws"("drawn_by_u
 
 -- CreateIndex
 CREATE INDEX "contest_draws_receipts_pending_contest_season_slot_id_idx" ON "contest_draws"("receipts_pending_contest_season_slot_id");
+
+-- CreateIndex
+CREATE INDEX "contest_entry_reminder_sends_contest_id_contest_season_slot_idx" ON "contest_entry_reminder_sends"("contest_id", "contest_season_slot_id", "sent_at");
+
+-- CreateIndex
+CREATE INDEX "contest_entry_reminder_sends_sent_by_user_id_idx" ON "contest_entry_reminder_sends"("sent_by_user_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "contest_squares_games_contest_id_key" ON "contest_squares_games"("contest_id");
@@ -3511,10 +3804,16 @@ CREATE INDEX "contest_entry_picks_sport_event_participant_id_idx" ON "contest_en
 CREATE UNIQUE INDEX "uq_pick_entry_participant" ON "contest_entry_picks"("entry_id", "sport_event_participant_id");
 
 -- CreateIndex
+CREATE INDEX "contest_entry_pick_results_contest_entry_slot_standing_id_idx" ON "contest_entry_pick_results"("contest_entry_slot_standing_id");
+
+-- CreateIndex
 CREATE INDEX "contest_entry_season_team_picks_sport_league_season_team_id_idx" ON "contest_entry_season_team_picks"("sport_league_season_team_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "contest_entry_season_team_picks_entry_id_sport_league_seaso_key" ON "contest_entry_season_team_picks"("entry_id", "sport_league_season_team_id");
+
+-- CreateIndex
+CREATE INDEX "contest_entry_season_team_pick_results_contest_entry_slot_s_idx" ON "contest_entry_season_team_pick_results"("contest_entry_slot_standing_id");
 
 -- CreateIndex
 CREATE INDEX "sport_events_sport_league_id_sport_league_season_id_idx" ON "sport_events"("sport_league_id", "sport_league_season_id");
@@ -4426,6 +4725,12 @@ ALTER TABLE "email_subject_contest_tiebreaker_games" ADD CONSTRAINT "email_subje
 ALTER TABLE "email_subject_contest_tiebreaker_games" ADD CONSTRAINT "email_subject_contest_tiebreaker_games_sport_event_round_m_fkey" FOREIGN KEY ("sport_event_round_match_game_id") REFERENCES "sport_event_round_match_games"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "email_subject_contest_entry_reminder_sends" ADD CONSTRAINT "email_subject_contest_entry_reminder_sends_email_message_fkey" FOREIGN KEY ("email_message_id", "subject_kind", "template_key", "recipient_key") REFERENCES "email_messages"("id", "subject_kind", "template_key", "recipient_key") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "email_subject_contest_entry_reminder_sends" ADD CONSTRAINT "email_subject_contest_entry_reminder_sends_send_fkey" FOREIGN KEY ("contest_entry_reminder_send_id") REFERENCES "contest_entry_reminder_sends"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "email_subject_contest_slot_countdowns" ADD CONSTRAINT "email_subject_contest_slot_countdowns_email_message_fkey" FOREIGN KEY ("email_message_id", "subject_kind", "template_key", "recipient_key") REFERENCES "email_messages"("id", "subject_kind", "template_key", "recipient_key") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -4621,7 +4926,19 @@ ALTER TABLE "cups" ADD CONSTRAINT "cups_crowned_points_profile_id_fkey" FOREIGN 
 ALTER TABLE "cup_standings" ADD CONSTRAINT "cup_standings_cup_id_fkey" FOREIGN KEY ("cup_id") REFERENCES "cups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "cup_standings" ADD CONSTRAINT "cup_standings_squad_id_fkey" FOREIGN KEY ("squad_id") REFERENCES "squads"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "cup_standings" ADD CONSTRAINT "cup_standings_squad_id_fkey" FOREIGN KEY ("squad_id") REFERENCES "squads"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "cup_contests" ADD CONSTRAINT "cup_contests_cup_id_fkey" FOREIGN KEY ("cup_id") REFERENCES "cups"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "cup_contests" ADD CONSTRAINT "cup_contests_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "cup_standing_contests" ADD CONSTRAINT "cup_standing_contests_standing_fkey" FOREIGN KEY ("cup_standing_id", "cup_id") REFERENCES "cup_standings"("id", "cup_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "cup_standing_contests" ADD CONSTRAINT "cup_standing_contests_contest_fkey" FOREIGN KEY ("cup_contest_id", "cup_id") REFERENCES "cup_contests"("id", "cup_id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_squad_finishes" ADD CONSTRAINT "contest_squad_finishes_league_id_fkey" FOREIGN KEY ("league_id") REFERENCES "leagues"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -4648,7 +4965,37 @@ ALTER TABLE "league_championship_years" ADD CONSTRAINT "league_championship_year
 ALTER TABLE "league_championship_year_standings" ADD CONSTRAINT "league_championship_year_standings_league_championship_yea_fkey" FOREIGN KEY ("league_championship_year_id") REFERENCES "league_championship_years"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "league_championship_year_standings" ADD CONSTRAINT "league_championship_year_standings_squad_id_fkey" FOREIGN KEY ("squad_id") REFERENCES "squads"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "league_championship_year_standings" ADD CONSTRAINT "league_championship_year_standings_squad_id_fkey" FOREIGN KEY ("squad_id") REFERENCES "squads"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_league_championship_year_fkey" FOREIGN KEY ("league_championship_year_id") REFERENCES "league_championship_years"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_trophy_template_id_fkey" FOREIGN KEY ("trophy_template_id") REFERENCES "contest_config_templates"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_sport_league_id_fkey" FOREIGN KEY ("sport_league_id") REFERENCES "sport_leagues"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_season_fkey" FOREIGN KEY ("sport_league_id", "sport_league_season_id") REFERENCES "sport_league_seasons"("sport_league_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contests" ADD CONSTRAINT "league_championship_year_contests_previous_season_fkey" FOREIGN KEY ("sport_league_id", "previous_season_id") REFERENCES "sport_league_seasons"("sport_league_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contest_trophy_slots" ADD CONSTRAINT "league_championship_year_contest_trophy_slots_league_champ_fkey" FOREIGN KEY ("league_championship_year_contest_id") REFERENCES "league_championship_year_contests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contest_trophy_slots" ADD CONSTRAINT "league_championship_year_contest_trophy_slots_sport_league_fkey" FOREIGN KEY ("sport_league_competition_slot_id") REFERENCES "sport_league_competition_slots"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contest_finishes" ADD CONSTRAINT "league_championship_year_contest_finishes_league_champions_fkey" FOREIGN KEY ("league_championship_year_contest_id") REFERENCES "league_championship_year_contests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "league_championship_year_contest_finishes" ADD CONSTRAINT "league_championship_year_contest_finishes_squad_id_fkey" FOREIGN KEY ("squad_id") REFERENCES "squads"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_season_slots" ADD CONSTRAINT "contest_season_slots_contest_fkey" FOREIGN KEY ("contest_id", "sport_league_season_id") REFERENCES "contests"("id", "sport_league_season_id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -4663,19 +5010,19 @@ ALTER TABLE "contest_configurations" ADD CONSTRAINT "contest_configurations_cont
 ALTER TABLE "contest_configurations" ADD CONSTRAINT "contest_configurations_template_id_fkey" FOREIGN KEY ("template_id") REFERENCES "contest_config_templates"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "contest_configurations" ADD CONSTRAINT "contest_configurations_scoring_configuration_id_fkey" FOREIGN KEY ("scoring_configuration_id") REFERENCES "contest_scoring_configurations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "contest_configurations" ADD CONSTRAINT "contest_configurations_scoring_configuration_id_configurat_fkey" FOREIGN KEY ("scoring_configuration_id", "configuration_kind") REFERENCES "contest_scoring_configurations"("id", "kind") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "contest_configurations" ADD CONSTRAINT "contest_configurations_rules_configuration_id_fkey" FOREIGN KEY ("rules_configuration_id") REFERENCES "contest_rules_configurations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "contest_configurations" ADD CONSTRAINT "contest_configurations_rules_configuration_id_configuratio_fkey" FOREIGN KEY ("rules_configuration_id", "configuration_kind") REFERENCES "contest_rules_configurations"("id", "kind") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_config_templates" ADD CONSTRAINT "contest_config_templates_sport_league_id_fkey" FOREIGN KEY ("sport_league_id") REFERENCES "sport_leagues"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "contest_config_templates" ADD CONSTRAINT "contest_config_templates_scoring_configuration_id_fkey" FOREIGN KEY ("scoring_configuration_id") REFERENCES "contest_scoring_configurations"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "contest_config_templates" ADD CONSTRAINT "contest_config_templates_scoring_configuration_id_configur_fkey" FOREIGN KEY ("scoring_configuration_id", "configuration_kind") REFERENCES "contest_scoring_configurations"("id", "kind") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "contest_config_templates" ADD CONSTRAINT "contest_config_templates_rules_configuration_id_contest_ty_fkey" FOREIGN KEY ("rules_configuration_id", "contest_type") REFERENCES "contest_rules_configurations"("id", "contest_type") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "contest_config_templates" ADD CONSTRAINT "contest_config_templates_rules_configuration_id_configurat_fkey" FOREIGN KEY ("rules_configuration_id", "configuration_kind", "contest_type") REFERENCES "contest_rules_configurations"("id", "kind", "contest_type") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_config_template_slots" ADD CONSTRAINT "contest_config_template_slots_template_fkey" FOREIGN KEY ("sport_league_id", "template_id") REFERENCES "contest_config_templates"("sport_league_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -4756,6 +5103,9 @@ ALTER TABLE "contest_entry_round_match_predictions" ADD CONSTRAINT "contest_entr
 ALTER TABLE "contest_entry_round_match_predictions" ADD CONSTRAINT "contest_entry_round_match_predictions_sport_event_particip_fkey" FOREIGN KEY ("sport_event_participant_id") REFERENCES "sport_event_participants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "contest_entry_round_match_predictions" ADD CONSTRAINT "contest_entry_round_match_predictions_settled_sport_event__fkey" FOREIGN KEY ("settled_sport_event_participant_id") REFERENCES "sport_event_participants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "contest_entry_round_match_predictions" ADD CONSTRAINT "contest_entry_round_match_predictions_fed_season_seat_id_fkey" FOREIGN KEY ("fed_season_seat_id") REFERENCES "sport_league_season_competition_slot_bracket_seats"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -4768,10 +5118,25 @@ ALTER TABLE "contest_entry_standings" ADD CONSTRAINT "contest_entry_standings_co
 ALTER TABLE "contest_entry_standings" ADD CONSTRAINT "contest_entry_standings_contest_entry_id_fkey" FOREIGN KEY ("contest_entry_id") REFERENCES "contest_entries"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "contest_entry_bracket_standings" ADD CONSTRAINT "contest_entry_bracket_standings_standing_fkey" FOREIGN KEY ("contest_entry_standing_id", "contest_id") REFERENCES "contest_entry_standings"("id", "contest_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_bracket_standings" ADD CONSTRAINT "contest_entry_bracket_standings_champion_prediction_id_fkey" FOREIGN KEY ("champion_prediction_id") REFERENCES "contest_entry_round_match_predictions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_survivor_standings" ADD CONSTRAINT "contest_entry_survivor_standings_standing_fkey" FOREIGN KEY ("contest_entry_standing_id", "contest_id") REFERENCES "contest_entry_standings"("id", "contest_id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_survivor_standings" ADD CONSTRAINT "contest_entry_survivor_standings_out_week_fkey" FOREIGN KEY ("contest_id", "out_contest_season_slot_id") REFERENCES "contest_season_slots"("contest_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "contest_entry_slot_standings" ADD CONSTRAINT "contest_entry_slot_standings_entry_fkey" FOREIGN KEY ("contest_entry_id", "contest_id") REFERENCES "contest_entries"("id", "contest_id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_entry_slot_standings" ADD CONSTRAINT "contest_entry_slot_standings_slot_fkey" FOREIGN KEY ("contest_id", "contest_season_slot_id") REFERENCES "contest_season_slots"("contest_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_slot_survivor_standings" ADD CONSTRAINT "contest_entry_slot_survivor_standings_contest_entry_slot_s_fkey" FOREIGN KEY ("contest_entry_slot_standing_id") REFERENCES "contest_entry_slot_standings"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_draws" ADD CONSTRAINT "contest_draws_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -4781,6 +5146,15 @@ ALTER TABLE "contest_draws" ADD CONSTRAINT "contest_draws_drawn_by_user_id_fkey"
 
 -- AddForeignKey
 ALTER TABLE "contest_draws" ADD CONSTRAINT "contest_draws_receipts_pending_contest_season_slot_id_fkey" FOREIGN KEY ("receipts_pending_contest_season_slot_id") REFERENCES "contest_season_slots"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_reminder_sends" ADD CONSTRAINT "contest_entry_reminder_sends_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_reminder_sends" ADD CONSTRAINT "contest_entry_reminder_sends_season_slot_fkey" FOREIGN KEY ("contest_id", "contest_season_slot_id") REFERENCES "contest_season_slots"("contest_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_reminder_sends" ADD CONSTRAINT "contest_entry_reminder_sends_sent_by_user_id_fkey" FOREIGN KEY ("sent_by_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_squares_games" ADD CONSTRAINT "contest_squares_games_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -4816,10 +5190,22 @@ ALTER TABLE "contest_entry_picks" ADD CONSTRAINT "contest_entry_picks_entry_id_f
 ALTER TABLE "contest_entry_picks" ADD CONSTRAINT "contest_entry_picks_sport_event_participant_id_fkey" FOREIGN KEY ("sport_event_participant_id") REFERENCES "sport_event_participants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "contest_entry_pick_results" ADD CONSTRAINT "contest_entry_pick_results_contest_entry_pick_id_fkey" FOREIGN KEY ("contest_entry_pick_id") REFERENCES "contest_entry_picks"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_pick_results" ADD CONSTRAINT "contest_entry_pick_results_contest_entry_slot_standing_id_fkey" FOREIGN KEY ("contest_entry_slot_standing_id") REFERENCES "contest_entry_slot_standings"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "contest_entry_season_team_picks" ADD CONSTRAINT "contest_entry_season_team_picks_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "contest_entries"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "contest_entry_season_team_picks" ADD CONSTRAINT "contest_entry_season_team_picks_sport_league_season_team_i_fkey" FOREIGN KEY ("sport_league_season_team_id") REFERENCES "sport_league_season_teams"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_season_team_pick_results" ADD CONSTRAINT "contest_entry_season_team_pick_results_contest_entry_seaso_fkey" FOREIGN KEY ("contest_entry_season_team_pick_id") REFERENCES "contest_entry_season_team_picks"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "contest_entry_season_team_pick_results" ADD CONSTRAINT "contest_entry_season_team_pick_results_contest_entry_slot__fkey" FOREIGN KEY ("contest_entry_slot_standing_id") REFERENCES "contest_entry_slot_standings"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "sport_events" ADD CONSTRAINT "sport_events_sport_league_id_fkey" FOREIGN KEY ("sport_league_id") REFERENCES "sport_leagues"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -5241,7 +5627,6 @@ ALTER TABLE "platform_runtime_config_history" ADD CONSTRAINT "platform_runtime_c
 -- AddForeignKey
 ALTER TABLE "email_opt_outs" ADD CONSTRAINT "email_opt_outs_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-
 -- ---------------------------------------------------------------------------------------------
 -- What schema.prisma cannot declare. Everything above is generated from the schema (bar the
 -- extensions); everything below was built by the pre-squash history by hand and is kept here
@@ -5296,17 +5681,23 @@ ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_closed_at_check CHECK
 ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_completed_when_finished CHECK (((status <> ALL (ARRAY['SUCCEEDED'::"PrismaBackgroundJobStatus", 'FAILED'::"PrismaBackgroundJobStatus"])) OR (completed_at IS NOT NULL)));
 ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_leased_when_running CHECK (((status <> 'RUNNING'::"PrismaBackgroundJobStatus") OR (lease_until IS NOT NULL)));
 ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_subject_check CHECK (((subject_kind IS NULL) = (subject_id IS NULL)));
+ALTER TABLE contest_config_templates ADD CONSTRAINT contest_config_templates_configuration_kind_check CHECK ((configuration_kind = 'TEMPLATE'::"PrismaContestConfigurationKind"));
 ALTER TABLE contest_config_templates ADD CONSTRAINT contest_config_templates_max_entries_per_squad_check CHECK (((max_entries_per_squad IS NULL) OR (max_entries_per_squad >= 1)));
+ALTER TABLE contest_configurations ADD CONSTRAINT contest_configurations_configuration_kind_check CHECK ((configuration_kind = 'CONTEST'::"PrismaContestConfigurationKind"));
+ALTER TABLE contest_entry_pick_results ADD CONSTRAINT contest_entry_pick_results_scored_value_check CHECK (((result = 'NOT_SCORED'::"PrismaRosterPickResult") = (scored_value IS NULL)));
 ALTER TABLE contest_entry_round_match_predictions ADD CONSTRAINT contest_entry_round_match_predictions_confidence_positive CHECK (((confidence IS NULL) OR (confidence >= 1)));
 ALTER TABLE contest_entry_round_match_predictions ADD CONSTRAINT contest_entry_round_match_predictions_holder_check CHECK ((num_nonnulls(sport_event_participant_id, fed_season_seat_id) = 1));
+ALTER TABLE contest_entry_round_match_predictions ADD CONSTRAINT contest_entry_round_match_predictions_settled_points_check CHECK (((settled_points IS NULL) OR (settled_result IS NOT NULL)));
+ALTER TABLE contest_entry_round_match_predictions ADD CONSTRAINT contest_entry_round_match_predictions_settled_team_check CHECK (((settled_result IS NULL) = (settled_sport_event_participant_id IS NULL)));
 ALTER TABLE contest_entry_round_match_predictions ADD CONSTRAINT contest_entry_round_match_predictions_void_together CHECK (((voided_at IS NULL) = (void_reason IS NULL)));
+ALTER TABLE contest_entry_season_team_pick_results ADD CONSTRAINT contest_entry_season_team_pick_results_scored_value_check CHECK (((result = 'NOT_SCORED'::"PrismaRosterPickResult") = (scored_value IS NULL)));
 ALTER TABLE contest_entry_squares ADD CONSTRAINT contest_entry_squares_position_check CHECK (((row_index >= 0) AND (row_index <= 9) AND ((column_index >= 0) AND (column_index <= 9))));
 ALTER TABLE contest_expansions ADD CONSTRAINT contest_expansions_entries_per_contest_positive CHECK ((entries_per_contest >= 1));
-ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_range_check CHECK ((((roster_size >= 1) AND (roster_size <= 12)) AND (counted_scores >= 1)));
+ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_range_check CHECK (((roster_size >= 1) AND (roster_size <= 12) AND (counted_scores >= 1)));
 ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_type_check CHECK ((contest_type = 'BUDGET_PICK'::"PrismaContestType"));
 ALTER TABLE contest_rules_pick_ems ADD CONSTRAINT contest_rules_pick_ems_ranked_top_n_check CHECK (((ranked_top_n IS NULL) OR (ranked_top_n >= 1)));
 ALTER TABLE contest_rules_pick_ems ADD CONSTRAINT contest_rules_pick_ems_type_check CHECK ((contest_type = 'PICK_EM'::"PrismaContestType"));
-ALTER TABLE contest_rules_random_draws ADD CONSTRAINT contest_rules_random_draws_range_check CHECK ((((picks_per_entry >= 1) AND (picks_per_entry <= 12)) AND (counted_scores >= 1)));
+ALTER TABLE contest_rules_random_draws ADD CONSTRAINT contest_rules_random_draws_range_check CHECK (((picks_per_entry >= 1) AND (picks_per_entry <= 12) AND (counted_scores >= 1)));
 ALTER TABLE contest_rules_random_draws ADD CONSTRAINT contest_rules_random_draws_type_check CHECK ((contest_type = 'RANDOM_DRAW'::"PrismaContestType"));
 ALTER TABLE contest_rules_squares ADD CONSTRAINT contest_rules_squares_range_check CHECK (((max_squares_per_entry >= 1) AND (max_squares_per_entry <= 100)));
 ALTER TABLE contest_rules_squares ADD CONSTRAINT contest_rules_squares_type_check CHECK ((contest_type = 'SQUARES'::"PrismaContestType"));
@@ -5326,12 +5717,13 @@ ALTER TABLE contest_scoring_strokes_to_par ADD CONSTRAINT contest_scoring_stroke
 ALTER TABLE contest_scoring_strokes_to_par ADD CONSTRAINT contest_scoring_strokes_to_par_range_check CHECK (((unplayed_round_to_par >= 0) AND (unplayed_round_to_par <= 20)));
 ALTER TABLE contest_scoring_tiebreakers ADD CONSTRAINT contest_scoring_tiebreakers_range_check CHECK ((min <= max));
 ALTER TABLE contest_squares_draws ADD CONSTRAINT contest_squares_draws_digits_check CHECK (((array_length(row_digits, 1) = 10) AND (row_digits @> ARRAY[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) AND (array_length(column_digits, 1) = 10) AND (column_digits @> ARRAY[0, 1, 2, 3, 4, 5, 6, 7, 8, 9])));
-ALTER TABLE cups ADD CONSTRAINT cups_crowned_check CHECK ((((status = 'CROWNED'::"PrismaCupStatus") = (crowned_at IS NOT NULL)) AND ((status = 'CROWNED'::"PrismaCupStatus") = (crowned_points_profile_id IS NOT NULL))));
+ALTER TABLE cups ADD CONSTRAINT cups_crowned_check CHECK ((((status = 'CROWNED'::"PrismaCupStatus") = (crowned_at IS NOT NULL)) AND ((status = 'CROWNED'::"PrismaCupStatus") = (crowned_points_profile_id IS NOT NULL)) AND ((status = 'CROWNED'::"PrismaCupStatus") = (crowned_championship_year IS NOT NULL)) AND ((status = 'CROWNED'::"PrismaCupStatus") = (crowned_sport_league_name IS NOT NULL)) AND ((status = 'CROWNED'::"PrismaCupStatus") = (crowned_name_kind IS NOT NULL)) AND ((status = 'CROWNED'::"PrismaCupStatus") OR (crowned_proper_name IS NULL))));
 ALTER TABLE email_messages ADD CONSTRAINT email_messages_admin_copy_subject_check CHECK (((admin_copy_of_email_message_id IS NULL) OR (subject_kind = 'NONE'::"PrismaEmailSubjectKind")));
 ALTER TABLE email_messages ADD CONSTRAINT email_messages_due_when_queued CHECK (((status <> ALL (ARRAY['QUEUED'::"PrismaEmailMessageStatus", 'SENDING'::"PrismaEmailMessageStatus"])) OR (next_attempt_at IS NOT NULL)));
 ALTER TABLE email_messages ADD CONSTRAINT email_messages_skip_reason_when_skipped CHECK (((status = 'SKIPPED'::"PrismaEmailMessageStatus") = (skip_reason IS NOT NULL)));
-ALTER TABLE email_messages ADD CONSTRAINT email_messages_subject_kind_check CHECK (((((subject_kind)::text = 'NONE'::text) AND (((template_key)::text = ANY (ARRAY['PASSWORD_CHANGED'::text, 'EMAIL_TEST'::text])) OR (admin_copy_of_email_message_id IS NOT NULL))) OR (((((((((((((((((((((((((((((((((((template_key)::text = 'LEAGUE_MEMBER_INVITE'::text) AND ((subject_kind)::text = 'LEAGUE_INVITATION_CODE'::text)) OR (((template_key)::text = 'LEAGUE_JOIN_SUCCESS'::text) AND ((subject_kind)::text = 'LEAGUE_INVITATION'::text))) OR (((template_key)::text = 'SQUAD_OWNER_INVITE'::text) AND ((subject_kind)::text = 'OWNER_INVITATION_CODE'::text))) OR (((template_key)::text = 'SQUAD_OWNER_ADDED'::text) AND ((subject_kind)::text = 'OWNER_INVITATION'::text))) OR (((template_key)::text = 'PASSWORD_RESET'::text) AND ((subject_kind)::text = 'PASSWORD_RESET_TOKEN'::text))) OR (((template_key)::text = 'EMAIL_CHANGED'::text) AND ((subject_kind)::text = 'EMAIL_CHANGE_UNDO_TOKEN'::text))) OR (((template_key)::text = 'YEAR_IN_REVIEW'::text) AND ((subject_kind)::text = 'LEAGUE_YEAR'::text))) OR (((template_key)::text = 'CONTEST_ENTRY_COMPLETED'::text) AND ((subject_kind)::text = 'ENTRY'::text))) OR (((template_key)::text = 'CONTEST_ENTRY_COMPLETED'::text) AND ((subject_kind)::text = 'ENTRY_SUBMISSION'::text))) OR (((template_key)::text = 'CONTEST_OPENED'::text) AND ((subject_kind)::text = 'CONTEST'::text))) OR (((template_key)::text = 'CONTEST_RESULTS'::text) AND ((subject_kind)::text = 'CONTEST'::text))) OR (((template_key)::text = 'CONTEST_NOT_OPEN'::text) AND ((subject_kind)::text = 'CONTEST'::text))) OR (((template_key)::text = 'CONTEST_STARTED_SUMMARY'::text) AND ((subject_kind)::text = 'CONTEST_EVENT'::text))) OR (((template_key)::text = 'CONTEST_STANDINGS'::text) AND ((subject_kind)::text = 'CONTEST_EVENT'::text))) OR (((template_key)::text = 'CONTEST_STANDINGS'::text) AND ((subject_kind)::text = 'CONTEST_ROUND'::text))) OR (((template_key)::text = 'CONTEST_STANDINGS'::text) AND ((subject_kind)::text = 'CONTEST_SLOT'::text))) OR (((template_key)::text = 'CONTEST_EXPANDED'::text) AND ((subject_kind)::text = 'CONTEST_ENTRIES_LIMIT'::text))) OR (((template_key)::text = 'CONTEST_RESULTS_CORRECTED'::text) AND ((subject_kind)::text = 'CONTEST_RESETTLE'::text))) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_EVENT_RESCHEDULED'::text))) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_EVENT_START'::text))) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_TIEBREAKER_GAME'::text))) OR (((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_SLOT_COUNTDOWN'::text))) OR (((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_EVENT_COUNTDOWN'::text))) OR (((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_SLOT'::text))) OR (((template_key)::text = 'EVENT_COMING_UP'::text) AND ((subject_kind)::text = 'LEAGUE_SLOT_SET'::text))) OR (((template_key)::text = 'EVENT_READY_FOR_CONTESTS'::text) AND ((subject_kind)::text = 'LEAGUE_SLOT_SET'::text))) OR (((template_key)::text = 'EVENT_WEEKLY_DIGEST'::text) AND ((subject_kind)::text = 'LEAGUE_DAY'::text))) OR (((template_key)::text = 'LEAGUE_MEMBER_JOINED'::text) AND ((subject_kind)::text = 'LEAGUE_MEMBERSHIP'::text))) OR (((template_key)::text = 'LEAGUE_MEMBER_JOINED'::text) AND ((subject_kind)::text = 'LEAGUE_DAY'::text))) OR (((template_key)::text = 'LEAGUE_PLAN_PREVIEW_ENDING'::text) AND ((subject_kind)::text = 'LEAGUE_PLAN_RENEWAL'::text))) OR (((template_key)::text = 'EVENT_STILL_DRAFT'::text) AND ((subject_kind)::text = 'EVENT_COUNTDOWN'::text))) OR (((template_key)::text = 'SLOT_RESETTLED_AUTOMATICALLY'::text) AND ((subject_kind)::text = 'SLOT_RESETTLE'::text))) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_LOCK_MOVED'::text))))) NOT VALID;
+ALTER TABLE email_messages ADD CONSTRAINT email_messages_subject_kind_check CHECK (((((subject_kind)::text = 'NONE'::text) AND (((template_key)::text = ANY (ARRAY['PASSWORD_CHANGED'::text, 'EMAIL_TEST'::text])) OR (admin_copy_of_email_message_id IS NOT NULL))) OR ((((template_key)::text = 'LEAGUE_MEMBER_INVITE'::text) AND ((subject_kind)::text = 'LEAGUE_INVITATION_CODE'::text)) OR (((template_key)::text = 'LEAGUE_JOIN_SUCCESS'::text) AND ((subject_kind)::text = 'LEAGUE_INVITATION'::text)) OR (((template_key)::text = 'SQUAD_OWNER_INVITE'::text) AND ((subject_kind)::text = 'OWNER_INVITATION_CODE'::text)) OR (((template_key)::text = 'SQUAD_OWNER_ADDED'::text) AND ((subject_kind)::text = 'OWNER_INVITATION'::text)) OR (((template_key)::text = 'PASSWORD_RESET'::text) AND ((subject_kind)::text = 'PASSWORD_RESET_TOKEN'::text)) OR (((template_key)::text = 'EMAIL_CHANGED'::text) AND ((subject_kind)::text = 'EMAIL_CHANGE_UNDO_TOKEN'::text)) OR (((template_key)::text = 'YEAR_IN_REVIEW'::text) AND ((subject_kind)::text = 'LEAGUE_YEAR'::text)) OR (((template_key)::text = 'CONTEST_ENTRY_COMPLETED'::text) AND ((subject_kind)::text = 'ENTRY'::text)) OR (((template_key)::text = 'CONTEST_ENTRY_COMPLETED'::text) AND ((subject_kind)::text = 'ENTRY_SUBMISSION'::text)) OR (((template_key)::text = 'CONTEST_OPENED'::text) AND ((subject_kind)::text = 'CONTEST'::text)) OR (((template_key)::text = 'CONTEST_RESULTS'::text) AND ((subject_kind)::text = 'CONTEST'::text)) OR (((template_key)::text = 'CONTEST_NOT_OPEN'::text) AND ((subject_kind)::text = 'CONTEST'::text)) OR (((template_key)::text = 'CONTEST_STARTED_SUMMARY'::text) AND ((subject_kind)::text = 'CONTEST_EVENT'::text)) OR (((template_key)::text = 'CONTEST_STANDINGS'::text) AND ((subject_kind)::text = 'CONTEST_EVENT'::text)) OR (((template_key)::text = 'CONTEST_STANDINGS'::text) AND ((subject_kind)::text = 'CONTEST_ROUND'::text)) OR (((template_key)::text = 'CONTEST_STANDINGS'::text) AND ((subject_kind)::text = 'CONTEST_SLOT'::text)) OR (((template_key)::text = 'CONTEST_EXPANDED'::text) AND ((subject_kind)::text = 'CONTEST_ENTRIES_LIMIT'::text)) OR (((template_key)::text = 'CONTEST_RESULTS_CORRECTED'::text) AND ((subject_kind)::text = 'CONTEST_RESETTLE'::text)) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_EVENT_RESCHEDULED'::text)) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_EVENT_START'::text)) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_TIEBREAKER_GAME'::text)) OR (((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_SLOT_COUNTDOWN'::text)) OR (((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_EVENT_COUNTDOWN'::text)) OR ((((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_SLOT'::text)) OR (((template_key)::text = 'CONTEST_ENTRY_REMINDER'::text) AND ((subject_kind)::text = 'CONTEST_ENTRY_REMINDER_SEND'::text))) OR (((template_key)::text = 'EVENT_COMING_UP'::text) AND ((subject_kind)::text = 'LEAGUE_SLOT_SET'::text)) OR (((template_key)::text = 'EVENT_READY_FOR_CONTESTS'::text) AND ((subject_kind)::text = 'LEAGUE_SLOT_SET'::text)) OR (((template_key)::text = 'EVENT_WEEKLY_DIGEST'::text) AND ((subject_kind)::text = 'LEAGUE_DAY'::text)) OR (((template_key)::text = 'LEAGUE_MEMBER_JOINED'::text) AND ((subject_kind)::text = 'LEAGUE_MEMBERSHIP'::text)) OR (((template_key)::text = 'LEAGUE_MEMBER_JOINED'::text) AND ((subject_kind)::text = 'LEAGUE_DAY'::text)) OR (((template_key)::text = 'LEAGUE_PLAN_PREVIEW_ENDING'::text) AND ((subject_kind)::text = 'LEAGUE_PLAN_RENEWAL'::text)) OR (((template_key)::text = 'EVENT_STILL_DRAFT'::text) AND ((subject_kind)::text = 'EVENT_COUNTDOWN'::text)) OR (((template_key)::text = 'SLOT_RESETTLED_AUTOMATICALLY'::text) AND ((subject_kind)::text = 'SLOT_RESETTLE'::text)) OR (((template_key)::text = 'CONTEST_EVENT_CHANGED'::text) AND ((subject_kind)::text = 'CONTEST_LOCK_MOVED'::text))))) NOT VALID;
 ALTER TABLE email_subject_contest_entries_limits ADD CONSTRAINT email_subject_contest_entries_limits_subject_kind_check CHECK ((subject_kind = 'CONTEST_ENTRIES_LIMIT'::"PrismaEmailSubjectKind"));
+ALTER TABLE email_subject_contest_entry_reminder_sends ADD CONSTRAINT email_subject_contest_entry_reminder_sends_subject_kind_check CHECK (((subject_kind)::text = 'CONTEST_ENTRY_REMINDER_SEND'::text));
 ALTER TABLE email_subject_contest_event_countdowns ADD CONSTRAINT email_subject_contest_event_countdowns_subject_kind_check CHECK (((subject_kind)::text = 'CONTEST_EVENT_COUNTDOWN'::text));
 ALTER TABLE email_subject_contest_event_reschedules ADD CONSTRAINT email_subject_contest_event_reschedules_subject_kind_check CHECK (((subject_kind)::text = 'CONTEST_EVENT_RESCHEDULED'::text));
 ALTER TABLE email_subject_contest_event_starts ADD CONSTRAINT email_subject_contest_event_starts_subject_kind_check CHECK (((subject_kind)::text = 'CONTEST_EVENT_START'::text));
@@ -5362,6 +5754,10 @@ ALTER TABLE email_subject_slot_resettles ADD CONSTRAINT email_subject_slot_reset
 ALTER TABLE email_suppressions ADD CONSTRAINT email_suppressions_email_lower_case CHECK (((email)::text = lower((email)::text)));
 ALTER TABLE event_pages ADD CONSTRAINT event_pages_redirect_check CHECK (((redirect_to_page_id IS NULL) OR (redirect_to_page_id <> id)));
 ALTER TABLE event_pages ADD CONSTRAINT event_pages_url_segment_check CHECK (((url_segment)::text ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text));
+ALTER TABLE league_championship_year_contest_finishes ADD CONSTRAINT league_championship_year_contest_finishes_outcome_check CHECK ((((outcome = 'PLACED'::"PrismaClosedYearFinishOutcome") = (place IS NOT NULL)) AND ((outcome = 'PLACED'::"PrismaClosedYearFinishOutcome") = (tied_count IS NOT NULL)) AND ((outcome = 'PLACED'::"PrismaClosedYearFinishOutcome") = (points IS NOT NULL))));
+ALTER TABLE league_championship_year_contests ADD CONSTRAINT league_championship_year_contests_event_name_check CHECK (((event_name IS NULL) OR (event_week_number IS NULL)));
+ALTER TABLE league_championship_year_contests ADD CONSTRAINT league_championship_year_contests_trophy_setup_check CHECK (((trophy_template_id IS NULL) OR (setup_name IS NOT NULL)));
+ALTER TABLE league_championship_year_standings ADD CONSTRAINT league_championship_year_standings_place_counts_check CHECK (((place_counts IS NOT NULL) AND (cardinality(place_counts) = 10)));
 ALTER TABLE league_payment_grants ADD CONSTRAINT league_payment_grants_kind_check CHECK (((kind)::text = 'CONTEST_EXPANSION_GRANT'::text));
 ALTER TABLE league_payments ADD CONSTRAINT league_payments_amount_cents_not_negative CHECK ((amount_cents >= 0));
 ALTER TABLE platform_lock_profiles ADD CONSTRAINT platform_lock_profiles_fallback_days_before_check CHECK ((fallback_days_before >= 0));

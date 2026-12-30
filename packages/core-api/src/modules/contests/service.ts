@@ -128,7 +128,7 @@ import { toBracketBoard, type BracketBoard, type BracketLeaderboardEntryRow, typ
 import { toPickEmBoard, type PickEmBoard, type PickEmLeaderboardEntryRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
 import type { ShownBracketPick } from './bracket-sheet';
-import { countedForContest, requireSavedStandings, requireSettledWeeks, savedPlaces, toSettledStanding } from './settled-contest-checks';
+import { countedForContest, requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
 import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracket, type BracketEntryStanding, type BracketStandings } from './bracket-standings';
 import {
   DEFAULT_BOARD,
@@ -292,7 +292,7 @@ export interface ContestServiceDeps {
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** A survivor leaderboard's opponents' field rows, for their teams (#1757). */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
-  standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions'>;
+  standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions' | 'findSettledSurvivorStandings'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'findByContests' | 'findOfContestInSlots' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'sumByEntryOfContest'>;
   memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   squads: Pick<SquadRepository, 'findById' | 'countActiveByLeague'>;
@@ -447,22 +447,51 @@ export class ContestService {
   }
 
   /**
-   * One contest whole, as `getContest` and `createContest` answer it (#3980): its events and
+   * One contest whole, as the `getContest` route answers it (#3980): its events and
    * covered slots with each slot's pick window, its cap and whether it is full, and what this viewer
    * may do in it, each judged by the rule its write applies. Null for a contest that is not there,
    * or one in Set up for a viewer who does not manage its league.
-   * Don't use for: a list of contests (`listCurrentContests`), which reads none of this.
+   * Don't use for: a list of contests (`listCurrentContests`), which reads none of this, or a
+   * contest the same request made (`getCreatedContestDetail`).
    */
   async getContestDetail(contestId: string, viewer: ContestViewer): Promise<ContestDetail | null> {
+    return this.findContestDetail(contestId, viewer, async (contest, squadId) => {
+      // Every entry, drafts included, is counted only for the cap rule: `isFull` and `entryRefusal`.
+      const [entryCaps, allEntryCount, myEntryIds] = await Promise.all([
+        this.findEntryCaps([contest]),
+        this.deps.entries.countAllOfContest(contest.id),
+        squadId === null ? [] : this.deps.entries.findIdsByContestAndSquad(contest.id, squadId),
+      ]);
+      return { entriesPerContest: entryCaps.get(contest.id) ?? null, allEntryCount, myEntryIds };
+    });
+  }
+
+  /**
+   * A contest this request has just made, whole, as the `createContest` route answers it (#4044):
+   * the same answer as `getContestDetail`, with none of the reads whose answer is known. Made in
+   * this unit of work, it has no entry and no expansion, so its cap is its league's plan's.
+   * Don't use for: any other contest. Use `getContestDetail`, which reads its entries and expansions.
+   */
+  async getCreatedContestDetail(contestId: string, viewer: ContestViewer): Promise<ContestDetail | null> {
+    return this.findContestDetail(contestId, viewer, async (contest) => ({
+      entriesPerContest: contestEntriesCap(await this.deps.planEntitlements.forLeague(contest.leagueId), null),
+      allEntryCount: 0,
+      myEntryIds: [],
+    }));
+  }
+
+  /** The one build of a contest's detail; `findEntryFacts` answers what its entries and cap come to for the viewer's squad. */
+  private async findContestDetail(
+    contestId: string,
+    viewer: ContestViewer,
+    findEntryFacts: (contest: ContestRow, squadId: string | null) => Promise<ContestDetailEntryFacts>,
+  ): Promise<ContestDetail | null> {
     const contest = await this.getContest(contestId, viewer);
     if (!contest) return null;
     const squadId = await this.findActiveSquadId(contest.leagueId, viewer.userId);
-    // Every entry, drafts included, is counted only for the cap rule: `isFull` and `entryRefusal`.
-    const [eventsById, entryCaps, allEntryCount, myEntryIds, tierSetSeasonSlots, canManage] = await Promise.all([
+    const [eventsById, { entriesPerContest, allEntryCount, myEntryIds }, tierSetSeasonSlots, canManage] = await Promise.all([
       this.findEventsForContests([contest]),
-      this.findEntryCaps([contest]),
-      this.deps.entries.countAllOfContest(contest.id),
-      squadId === null ? [] : this.deps.entries.findIdsByContestAndSquad(contest.id, squadId),
+      findEntryFacts(contest, squadId),
       this.findTierSetSeasonSlots(contest),
       this.canManageContests(contest.leagueId, viewer),
     ]);
@@ -473,7 +502,6 @@ export class ContestService {
       this.filterEntriesOpen([contest], eventsById),
     ]);
     const entriesOpen = open.length > 0;
-    const entriesPerContest = entryCaps.get(contest.id) ?? null;
     const entryRefusal = await this.findEntryRefusal(contest, squadId, { entriesOpen, allEntryCount, entriesPerContest, myEntryCount: myEntryIds.length });
     // The team's own entries change and leave by the rule the writes apply (#2673, #2873): while entries are open.
     const ownEntriesOpen = myEntryIds.length > 0 && entriesOpen;
@@ -1601,7 +1629,7 @@ export class ContestService {
    * in or the week that put it out, its weeks survived and its pick in the week being played from
    * that game's kickoff, entries still in first. A settled week is what its settle saved, with no
    * game read; an open week is read live from its own games. A
-   * COMPLETED contest's places are the ones frozen at settlement.
+   * COMPLETED contest's places, weeks survived and weeks out are the ones frozen at settlement.
    */
   async getSurvivorLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean; search?: string } = {}): Promise<LeaderboardRead<SurvivorBoard> & { times: BoardCheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
@@ -1707,20 +1735,23 @@ export class ContestService {
         opponentScore: matchScoreOf(game, opposingSideOf(game, pickedSide.sideNumber).sideNumber),
       };
     };
-    // A completed season's places are the ones its settle saved, for every entry in it.
-    const savedPlaceOf = contest.status === ContestStatus.COMPLETED ? savedPlaces(contestId, await this.deps.standings.findByContest(contestId)) : null;
+    // A completed season's places, weeks survived and weeks out are the ones its settle saved (#4194).
+    const savedSeasonOf = contest.status === ContestStatus.COMPLETED ? savedSurvivorSeasons(contestId, await this.deps.standings.findSettledSurvivorStandings(contestId)) : null;
 
     const entries = season.entries.map(({ entry, run, picks, alive, ...live }) => {
-      const { position, displayPosition } = savedPlaceOf === null ? live : savedPlaceOf(entry.id);
+      const { position, displayPosition, weeksSurvived, eliminatedInSlotId, alive: stillIn } = savedSeasonOf === null
+        ? { position: live.position, displayPosition: live.displayPosition, weeksSurvived: run.weeksSurvived, eliminatedInSlotId: run.eliminatedInSlotId, alive }
+        : savedSeasonOf(entry.id);
       return {
         entryId: entry.id,
         entryName: entry.name,
         entryNumber: entry.entryNumber,
         squadId: entry.squadId,
         squadName: entry.squadName,
-        alive,
-        eliminatedInSlotId: run.eliminatedInSlotId,
-        weeksSurvived: run.weeksSurvived,
+        alive: stillIn,
+        eliminatedInSlotId,
+        weeksSurvived,
+        // Not saved: the board of a completed contest answers none (`toSurvivorLeaderboard`).
         livesLeft: run.livesLeft,
         position,
         displayPosition,
@@ -1874,8 +1905,7 @@ export class ContestService {
     }
     const squadMembership = activeSquadMembershipOf(context, userId);
 
-    const entries = await this.findEntriesBySquad(contestId, squadMembership.squadId);
-    if (!entries.some((entry) => entry.id === entryId)) {
+    if (!(await this.deps.entries.isEntryOfSquad(entryId, contestId, squadMembership.squadId))) {
       this.logger.warn({ contestId, entryId, userId, squadId: squadMembership.squadId }, 'contest entry withdraw missing owned entry');
       throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
     }
@@ -1913,9 +1943,7 @@ export class ContestService {
     }
     const squadMembership = activeSquadMembershipOf(context, userId);
 
-    const entries = await this.findEntriesBySquad(contestId, squadMembership.squadId);
-    const existing = entries.find((entry) => entry.id === entryId);
-    if (!existing) {
+    if (!(await this.deps.entries.isEntryOfSquad(entryId, contestId, squadMembership.squadId))) {
       this.logger.warn({ contestId, entryId, userId }, 'contest entry update missing owned entry');
       throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
     }
@@ -2235,14 +2263,6 @@ export class ContestService {
     const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : [])))];
     const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     return new Map(events.map((event) => [event.id, event]));
-  }
-
-  private async findEntriesBySquad(
-    contestId: string,
-    squadId: string,
-  ): Promise<ContestEntry[]> {
-    // Drafts and submitted entries alike: both hold one of the squad's entry places.
-    return this.deps.entries.findByContestAndSquad(contestId, squadId);
   }
 
   /**
@@ -2608,6 +2628,13 @@ export interface CurrentContest extends ContestTimes {
   eventName: EventName | null;
   /** Whether it takes entries now (`areContestEntriesOpen`). */
   entriesOpen: boolean;
+}
+
+/** What a contest's entries come to for its detail: its cap, every entry's count, and the viewer's squad's own. */
+interface ContestDetailEntryFacts {
+  entriesPerContest: number | null;
+  allEntryCount: number;
+  myEntryIds: string[];
 }
 
 /** One contest whole (`ContestService.getContestDetail`): `ContestDetailDto`'s inputs. */

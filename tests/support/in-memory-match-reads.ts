@@ -111,6 +111,7 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
       const match = (await ofEvents([sportEventId])).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
       return match === undefined ? null : shapeOf(match);
     },
+    findResultsOfMatches: async (matchIds) => (await stored()).filter((match) => matchIds.includes(match.id)).sort((left, right) => left.id.localeCompare(right.id)),
     findMatchResults: async (matchId) => (await stored()).find((match) => match.id === matchId) ?? null,
     findResultsInRound: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).filter((match) => match.roundNumber === roundNumber),
     roundHoldsPeriodScore: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).some((match) => match.roundNumber === roundNumber && hasPeriodScores(match)),

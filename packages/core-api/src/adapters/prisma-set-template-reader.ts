@@ -2,11 +2,11 @@
 
 import type { SetTemplateReader } from '@poolmaster/shared/db';
 import { SET_READING_CONTEST_TYPES, type SetTemplateListing } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { TemplateClient } from '../composition/model-owners';
 import { memoizedReadGroups, ReadMemoKey } from '../core/request-read-memo';
 
 export class PrismaSetTemplateReader implements SetTemplateReader {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: TemplateClient) {}
 
   async findListings(slotDefinitionIds: readonly string[]): Promise<ReadonlyMap<string, SetTemplateListing[]>> {
     if (slotDefinitionIds.length === 0) return new Map();

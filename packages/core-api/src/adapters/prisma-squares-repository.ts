@@ -16,11 +16,11 @@ import { moveEntrySlotStatus } from './contest-entry-slot-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockedWhere } from './prisma-lock';
 import { mayFailOnConstraint } from '../core/unit-of-work';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 
 export class PrismaSquaresRepository implements ContestSquaresRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>, private readonly locks: Pick<RowLocks, 'contest'>) {}
+  constructor(private readonly prisma: ContestClient, private readonly locks: Pick<RowLocks, 'contest'>) {}
 
   async findSquares(contestId: string): Promise<ContestEntrySquare[]> {
     return squaresOf(this.prisma, contestId);
@@ -173,7 +173,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
 }
 
 /** A contest's claimed boxes, row by row, through `db` (the client, or a transaction holding the contest lock). */
-async function squaresOf(db: Pick<ClientFor<'contests'>, 'contestEntrySquare'>, contestId: string): Promise<ContestEntrySquare[]> {
+async function squaresOf(db: Pick<ContestClient, 'contestEntrySquare'>, contestId: string): Promise<ContestEntrySquare[]> {
   const rows = await db.contestEntrySquare.findMany({
     where: { contestId },
     orderBy: [{ rowIndex: 'asc' }, { columnIndex: 'asc' }],

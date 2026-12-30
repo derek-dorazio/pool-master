@@ -47,8 +47,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { roundSlot } from '../../support/round-slots';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
-import { copiedRulesConfigurationId, newRulesConfigurationId, testRules, type TemplateRules } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
+import { copiedTemplateRulesConfigurationId, newTemplateRulesConfigurationId, testRules, type TemplateRules } from '../../support/rules-configuration';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
 /** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
@@ -1545,9 +1545,9 @@ describe('Seeded template coverage (#2010)', () => {
 
     await expect(prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
         sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType: seeded.contestType,
-        templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
+        templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, seeded.rulesConfigurationId),
       },
     })).rejects.toThrow();
   });
@@ -1557,9 +1557,9 @@ describe('Seeded template coverage (#2010)', () => {
     const seeded = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { active: true } });
     const copyOf = async (contestType: typeof seeded.contestType) => prisma.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
         sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType, templateKey: seeded.templateKey,
-        name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(contestType)),
+        name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules(contestType)),
       },
     });
 

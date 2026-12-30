@@ -31,8 +31,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
-import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newTemplateRulesConfigurationId } from '../../support/rules-configuration';
+import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { scoreOfText } from '../../support/score-text';
@@ -106,10 +106,10 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
 
   const template = await prisma.contestConfigTemplate.create({
     data: {
-      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }),
       sportLeagueId: league.id, contestType: ContestType.CLUTCH_CARD, templateKey: COVERING_TEMPLATE_KEY, name: 'Clutch Card',
       description: 'A test Clutch Card setup.', sortOrder: 1, coverageMode, active: true,
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
     },
     select: { id: true },
   });

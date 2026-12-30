@@ -231,6 +231,40 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
     ]);
   });
 
+  it('shows a COMPLETED survivor board\'s weeks survived and week out as its settle saved them, read in one statement, and refuses one with a season not saved (#4194)', async () => {
+    const prisma = getPrisma();
+    const { event, week1, week2 } = await seedSeasonOfTwoWeeks();
+    const [first, second] = [expectDefined(week1.games[0]), expectDefined(week2.games[0])];
+    const { contest, viewerId, settle } = await contestWithPicks(event.id, storedContestRules({ contestType: ContestType.SURVIVOR }), [
+      [[first, HOME_SIDE], [second, HOME_SIDE]],
+      [[first, AWAY_SIDE], [second, HOME_SIDE]],
+    ]);
+    const seasonSlotIds = contest.coveredSlots.map((slot) => slot.seasonSlotId);
+    for (const slotId of seasonSlotIds) await passSlotKickoffs(prisma, event.id, slotId);
+    await playGames(event.id, [...week1.games, ...week2.games].map((game) => game.id));
+    await settle(seasonSlotIds);
+    expect((await prisma.contest.findUniqueOrThrow({ where: { id: contest.id } })).status).toBe(ContestStatus.COMPLETED);
+    // A saved season that the saved week rows would not give: what the board answers is the saved one.
+    const [week1Slot] = contest.coveredSlots;
+    const winner = await prisma.contestEntrySurvivorStanding.findFirstOrThrow({ where: { contestId: contest.id, standing: { contestEntry: { name: 'Entry 1' } } } });
+    await prisma.contestEntrySurvivorStanding.update({
+      where: { contestEntryStandingId: winner.contestEntryStandingId },
+      data: { weeksSurvived: 1, outContestSeasonSlotId: expectDefined(week1Slot).contestSeasonSlotId },
+    });
+    const read = () => freshService().getSurvivorLeaderboard(contest.id, viewerId);
+
+    const { result, statements } = await recordStatements(read);
+
+    expect(result.board.entries.map((entry) => [entry.name, entry.totalText, entry.standing])).toEqual([
+      ['Entry 1', '1', expect.objectContaining({ alive: false, eliminatedInSlotId: expectDefined(week1Slot).contestSeasonSlotId, livesLeft: null })],
+      ['Entry 2', '0', expect.objectContaining({ alive: false, eliminatedInSlotId: expectDefined(week1Slot).contestSeasonSlotId, livesLeft: null })],
+    ]);
+    expect(statementCounts(statements).filter(([target]) => target === 'SELECT contest_entry_survivor_standings')).toEqual([['SELECT contest_entry_survivor_standings', 1]]);
+
+    await prisma.contestEntrySurvivorStanding.delete({ where: { contestEntryStandingId: winner.contestEntryStandingId } });
+    await expect(read()).rejects.toThrow('saved no survivor season');
+  });
+
   it('shows a COMPLETED bracket\'s points, places, champions and final total with no game read, and the same after its final is corrected with no Re-settle', async () => {
     const prisma = getPrisma();
     const { event, games, final: played, seasonSlotIds } = await seedBracketOfTwoRounds();

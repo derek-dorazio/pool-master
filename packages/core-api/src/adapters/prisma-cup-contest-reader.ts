@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import type { CupContestReader, CupContestRow } from '@poolmaster/shared/db';
 import { ContestStatus } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 const CUP_CONTEST_SELECT = {
   id: true,
@@ -28,7 +28,7 @@ function listedOfSeasons(leagueId: string, sportLeagueSeasonIds: readonly string
 }
 
 export class PrismaCupContestReader implements CupContestReader {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findContest(contestId: string): Promise<CupContestRow | null> {
     const row = await this.prisma.contest.findUnique({ where: { id: contestId, ...HAS_EVENT }, select: CUP_CONTEST_SELECT });
