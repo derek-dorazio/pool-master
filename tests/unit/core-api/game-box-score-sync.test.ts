@@ -44,6 +44,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findFinalBoxScoreAwaitedGames: () => Promise.resolve([]),
     findLatestFinalBoxScoreAt: () => Promise.resolve(null),
     findStatGames: () => Promise.resolve([GAME, { ...GAME, sportEventRoundMatchGameId: 'game-unmapped', providerGameId: null }]),
+    findProviderGameIds: () => Promise.resolve(GAME.providerGameId === null ? [] : [GAME.providerGameId]),
     findGameStats: () => Promise.resolve(rows),
     findGamesToScore: () => Promise.reject(new Error('The sync leaves scoring to the scorer')),
     markFinalBoxScores: () => Promise.reject(new Error('The sync leaves scoring to the scorer')),

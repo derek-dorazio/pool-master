@@ -18,6 +18,17 @@ const STORED_STAT_SELECT = {
   id: true, sportEventRoundMatchId: true, sportEventRoundMatchGameId: true, sportEventRoundMatchSideId: true, participantId: true, stat: true, value: true,
 } as const satisfies Prisma.SportEventRoundMatchGamePlayerStatSelect;
 
+/** A Game's mapping rows at one provider. */
+function mappedAt(providerCode: ProviderCode) {
+  return { sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } } } as const;
+}
+
+/** The rows in the order their ids were asked for. */
+function inAskedOrder<Row extends { id: string }>(rows: Row[], askedIds: readonly string[]): Row[] {
+  const askedAt = new Map(askedIds.map((id, index) => [id, index]));
+  return rows.sort((a, b) => (askedAt.get(a.id) ?? 0) - (askedAt.get(b.id) ?? 0));
+}
+
 export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository {
   constructor(private readonly prisma: ClientFor<'events'>, private readonly locks: Pick<RowLocks, 'gamePlayerStatsOf'>, private readonly overrides: AdminOverrideSyncEffectWriter) {}
 
@@ -32,7 +43,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         completedAt: true,
         finalBoxScoreAt: true,
         // A test Game's write names no provider, so no Game's provider id is read.
-        providerMappings: { where: input.providerCode === null ? { id: { in: [] } } : { sportLeagueProviderMapping: { providerLeague: { provider: { code: input.providerCode } } } }, select: { externalId: true } },
+        providerMappings: { where: input.providerCode === null ? { id: { in: [] } } : mappedAt(input.providerCode), select: { externalId: true } },
         match: {
           select: {
             sportEvent: { select: { sportLeagueId: true, sportLeagueSeasonId: true } },
@@ -43,8 +54,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       },
     });
     // In the asked order (#3841): the writer's change rows follow it, so they come back the same every time.
-    const askedAt = new Map(input.sportEventRoundMatchGameIds.map((id, index) => [id, index]));
-    return games.sort((a, b) => (askedAt.get(a.id) ?? 0) - (askedAt.get(b.id) ?? 0)).map((game) => ({
+    return inAskedOrder(games, input.sportEventRoundMatchGameIds).map((game) => ({
       sportEventRoundMatchGameId: game.id,
       sportEventRoundMatchId: game.sportEventRoundMatchId,
       sportEventId: game.sportEventId,
@@ -56,6 +66,15 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       completedAt: game.completedAt,
       finalBoxScoreRead: game.finalBoxScoreAt !== null,
     }));
+  }
+
+  async findProviderGameIds(input: { sportLeagueId: string; providerCode: ProviderCode; sportEventRoundMatchGameIds: readonly string[] }): Promise<string[]> {
+    if (input.sportEventRoundMatchGameIds.length === 0) return [];
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: { id: { in: [...input.sportEventRoundMatchGameIds] }, match: { sportEvent: { sportLeagueId: input.sportLeagueId } } },
+      select: { id: true, providerMappings: { where: mappedAt(input.providerCode), select: { externalId: true } } },
+    });
+    return inAskedOrder(games, input.sportEventRoundMatchGameIds).flatMap((game) => game.providerMappings.slice(0, 1).map((mapping) => mapping.externalId));
   }
 
   async findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null> {

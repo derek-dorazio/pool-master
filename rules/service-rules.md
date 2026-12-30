@@ -536,6 +536,9 @@ Rules:
   `query` the default. A client that runs no include of the app's (the job lock's advisory-lock
   connection, the migration and reset scripts, a test's scratch client) needs no wrapper. A read that opts in re-pins its statement counts and gets its joined SQL
   planned by the integration run's index check, like any other statement.
+- A nested `take` under several parent rows limits nothing in the database unless the read is
+  joined: the default strategy loads every child row and keeps the taken ones in memory. Such a
+  read names `relationLoadStrategy: 'join'`, or asks its question as a filter or a count.
 
 ---
 

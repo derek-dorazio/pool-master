@@ -102,8 +102,16 @@ export interface GamePlayerStatRepository {
    * settled player-pick contest covers it. One read. With no provider (a test Game's box score,
    * #2031), every Game's provider id is null. The Games come in the order of the ids asked for, each
    * with its sides in side number order (#3841).
+   * Don't use for: only the Games' ids at a provider (`findProviderGameIds`).
    */
   findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode | null; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
+  /**
+   * The provider's ids of these Games of the league, in the order of the Games asked for; a Game
+   * the provider has no id for is left out. None for no Games.
+   * Called by: `GameBoxScoreSync.read`, to ask the provider for those Games' box scores.
+   * Don't use for: what a box score write or a stat entry decides on (`findStatGames`).
+   */
+  findProviderGameIds(input: { sportLeagueId: string; providerCode: ProviderCode; sportEventRoundMatchGameIds: readonly string[] }): Promise<string[]>;
   /**
    * The Games' stated stat rows, with their ids. One read. A kept row with no value (a removed
    * fill, #3284) is a stat not stated, as no row is, so it is not answered. For a caller that reads

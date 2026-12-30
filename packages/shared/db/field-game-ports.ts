@@ -169,11 +169,15 @@ export interface FieldGameRepository {
    * Don't use for: an event's whole standings (`findStandings`).
    */
   findStandingsOfRows(sportEventParticipantIds: readonly string[]): Promise<FieldStanding[]>;
-  /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */
+  /**
+   * Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013).
+   * Don't use for: whether a round is still undecided (`hasUndecidedRounds`).
+   */
   hasFeedFinal(sportEventId: string): Promise<boolean>;
   /**
    * Whether any of the event's rounds is still undecided: its FIELD Match is not COMPLETED or
    * CANCELLED, or it has none yet (18.A). A feed's call to cancel is news only while one is.
+   * Don't use for: whether the feed's final call is recorded (`hasFeedFinal`).
    */
   hasUndecidedRounds(sportEventId: string): Promise<boolean>;
   /**
