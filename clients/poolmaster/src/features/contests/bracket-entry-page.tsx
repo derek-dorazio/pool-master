@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router';
 import { ContestEntryStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
@@ -6,6 +5,7 @@ import {
   formatDateTimeDisplay,
   useDisplayPreferences,
   Notice,
+  SavedLine,
   ErrorState,
   LoadingState,
   SectionCard,
@@ -19,11 +19,9 @@ import { drawBracket } from './bracket-view-model';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
-import { useEntryName } from './use-entry-name';
 import { useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 
@@ -34,21 +32,12 @@ import { TiebreakerNumberField } from './tiebreaker-number-field';
  */
 export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
   const entryId = entry.id;
-  const contestId = contest.id;
   const displayPreferences = useDisplayPreferences();
   // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
   const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
 
-  const { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft } = useGamePicks({
-    action: 'bracket',
-    contest,
-    entryId,
-    feature: 'bracket-entry-page',
-    contestSeasonSlotId,
-  });
+  const { finishSteps, gamePicksQuery, name, picks, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId });
   const leagueCode = useContestLeagueCode();
-  const navigate = useNavigate();
-  const name = useEntryName({ contest, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
 
   if (gamePicksQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.bracketLoading')} />;
@@ -71,10 +60,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   const canPick = gamePicks.games.some((game) => !game.locked);
 
   const pick = (game: BracketGame, team: BracketTeam) => {
-    saveMutation.reset();
-    saveMutation.mutate({
-      picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }],
-    });
+    picks.save({ picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }] });
   };
   const errorMessage = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
@@ -83,20 +69,15 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   const scoreUnit = contestScoreUnit(contest.sport);
   const submits = canPick && !isSubmitted;
   const {
-    canSubmit, finish, finishError, isChanged, isFinishing, isTiebreakerSave, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
+    canSubmit, finish, finishError, isChanged, isFinishing, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
   } = gameEntryFinish({
-    canSubmit: gamePicks.canSubmit,
     errorMessage,
-    name,
-    // A submitted bracket returns to the contest's page (#1739).
-    onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contestId)),
-    savedTiebreaker: gamePicks.tiebreakerValue,
+    gamePicks,
+    steps: finishSteps,
     submitFallback: displayString('page.contests.bracketSubmitFailed'),
     submits,
-    tiebreaker: gamePicks.tiebreaker,
-    writes: { saveMutation, submitMutation, tiebreakerDraft },
   });
-  const pickError = isTiebreakerSave ? null : errorMessage(saveMutation.error, displayString('page.contests.entrySaveFailed'));
+  const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
   const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
   const hint = stillToPick > 0
@@ -136,11 +117,12 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
         testId="bracket-picks"
         title={canPick ? displayString('page.contests.bracketFillIn') : displayString('page.contests.bracketTitle')}
         titleTestId="contest-entry-builder-heading"
+        trailing={canPick ? <SavedLine savedInPlace={picks.savedInPlace} testId="bracket-picks-saved" /> : undefined}
       >
         <BracketView
           drawing={drawBracket(gamePicks.games)}
           isOwnEntry
-          picking={canPick ? { isBusy: saveMutation.isPending, onPick: pick } : null}
+          picking={canPick ? { isBusy: picks.isPending, onPick: pick } : null}
           tiebreaker={canPick ? undefined : describeBracketTiebreaker(gamePicks.tiebreakerValue, scoreUnit)}
         />
       </SectionCard>
@@ -172,7 +154,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
               disabled={isFinishing}
               label={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
               range={gamePicks.tiebreaker}
-              onChange={setTiebreakerDraft}
+              onChange={tiebreaker.setDraft}
               testId="bracket-tiebreaker-input"
               text={tiebreakerText}
             />

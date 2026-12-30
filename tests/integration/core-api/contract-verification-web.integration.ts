@@ -38,6 +38,7 @@ import {
   SuccessResponseSchema,
   TokenRefreshResponseSchema,
 } from '@poolmaster/shared/dto';
+import { registeredSchemas } from '../../../packages/shared/dto/schema-registry';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type {
   ContestConfigTemplateListResponse,
@@ -912,7 +913,7 @@ describe('Contract verification (web)', () => {
     expect(parsed.data?.drawnAt).toEqual(expect.any(String));
   });
 
-  it('game-pick read, save and submit routes match GamePicksResponseSchema, with a pick on the game', async () => {
+  it('game-pick read and submit routes match GamePicksResponseSchema and the save matches SaveGamePicksResponseSchema, which says when it sent a submitted week back to draft', async () => {
     const owner = await createTestUser({ displayName: 'Contract Pickem Owner' });
     const leagueRes = await getApp().inject({
       method: 'POST',
@@ -981,8 +982,11 @@ describe('Contract verification (web)', () => {
       payload: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: away.id, confidence: 1 }], tiebreakerValue: 41 },
     });
     expect(saveRes.statusCode).toBe(200);
+    // The save's published answer: the picks, and whether the save sent a submitted week back to draft.
+    const saveAnswer = registeredSchemas().find((registered) => registered.name === 'SaveGamePicksResponse')?.schema;
+    expect(saveAnswer?.safeParse(saveRes.json()).success).toBe(true);
+    expect(saveRes.json()).toMatchObject({ returnedToDraft: false });
     const saved = GamePicksResponseSchema.safeParse(saveRes.json());
-    expect(saved.success).toBe(true);
     expect(saved.data?.games[0]?.pick).toMatchObject({ sportEventParticipantId: away.id, confidence: 1 });
     expect(saved.data).toMatchObject({ tiebreakerValue: 41, tiebreakerMatchId: game.id });
 
@@ -994,6 +998,17 @@ describe('Contract verification (web)', () => {
     expect(submitRes.statusCode).toBe(200);
     const submitted = GamePicksResponseSchema.safeParse(submitRes.json());
     expect(submitted.success).toBe(true);
+
+    // A submitted week whose pick loses its confidence value no longer passes: the save sends it back to draft and says so.
+    const reopenRes = await getApp().inject({
+      method: 'PUT',
+      url,
+      headers: owner.headers,
+      payload: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: away.id, confidence: null }] },
+    });
+    expect(reopenRes.statusCode).toBe(200);
+    expect(saveAnswer?.safeParse(reopenRes.json()).success).toBe(true);
+    expect(reopenRes.json()).toMatchObject({ returnedToDraft: true, status: 'DRAFT' });
   });
 
   it('active negative routes match zErrorEnvelope', async () => {

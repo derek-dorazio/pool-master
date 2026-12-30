@@ -541,6 +541,18 @@ describe('PredictionService — a submitted week before the first kickoff', () =
     expect(view.canSubmit).toBe(false);
   });
 
+  it('answers that the save returned the week to draft only for the save that did, not for a draft week\'s save or a submitted week\'s valid change', async () => {
+    const context = setup();
+    // A draft week's save moves no status.
+    expect((await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] })).returnedToDraft).toBe(false);
+    await submitFullWeek(context);
+
+    // A repeated confidence value no longer passes, so the submitted week goes back to draft.
+    expect((await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 3)] })).returnedToDraft).toBe(true);
+    // The week is a draft now: the next save sends nothing back.
+    expect((await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 2)] })).returnedToDraft).toBe(false);
+  });
+
   it('keeps a submitted week submitted when two confidence values are swapped in one save', async () => {
     const context = setup();
     await submitFullWeek(context);

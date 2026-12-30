@@ -74,8 +74,11 @@ type WriteEffects<TAnswer, TRequest> = {
 export type ApiWrite<TAnswer, TRequest, TShown = undefined> = {
   readonly mutationOf: GeneratedMutation<TAnswer, TRequest>;
   readonly effects: WriteEffects<TAnswer, TRequest>;
-  readonly saved: ((answer: TAnswer, request: TRequest, shown: TShown) => ToastMessage) | null;
+  readonly saved: ((answer: TAnswer, request: TRequest, shown: TShown) => ToastMessage | null) | null;
 };
+
+/** A save on a press, as `apiSaveOnPress` defines it. `useWrite` answers its `savedInPlace` only for this kind. */
+export type ApiSaveOnPress<TAnswer, TRequest> = ApiWrite<TAnswer, TRequest> & { readonly savesOnPress: true };
 
 /**
  * Defines a save: a write whose success the person is told about. Called once, at module level in
@@ -111,6 +114,37 @@ export function apiStep<TAnswer, TRequest extends NamesItsPath>(
 }
 
 /**
+ * Defines a save on a press: the press on a choice is itself the save, there is no Save button,
+ * and the person makes many in a row (owner's decision, 2026-12-30, on #3452). A toast for each
+ * would bury the screen, so a saved run says so in place: the screen shows the shared `SavedLine`
+ * beside the choices, fed by the `savedInPlace` that `useWrite` answers for this kind alone.
+ *
+ * `toastWhen` is required and answers the toast for the saves that change more than the choice
+ * pressed, or null. It reads only the answer and the request, so the reason is a fact the API
+ * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
+ *
+ * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
+ * saved through the same operation (`contests/use-game-picks.ts`). A new user is a screen whose
+ * every press on a choice saves; a form with a Save button is `apiWrite`.
+ */
+export function apiSaveOnPress<TAnswer, TRequest extends NamesItsPath>(
+  mutationOf: GeneratedMutation<TAnswer, TRequest>,
+  does: WriteEffects<TAnswer, TRequest> & { toastWhen: (answer: TAnswer, request: TRequest) => ToastMessage | null },
+): ApiSaveOnPress<TAnswer, TRequest> {
+  const { toastWhen, ...effects } = does;
+  return { mutationOf, effects, saved: toastWhen, savesOnPress: true };
+}
+
+declare const madeByUseWrite: unique symbol;
+
+/**
+ * Whether the last save on a press landed: true from a saved run until the next run starts, and
+ * never after a refused one. Only `useWrite` makes it and only `SavedLine` reads it, so a screen
+ * cannot show "Saved" from a state of its own.
+ */
+export type SavedInPlace = { readonly isShown: boolean; readonly [madeByUseWrite]: true };
+
+/**
  * How a run ended. A refusal and a failure to reach the API are both `saved: false`, with the
  * reason: the hook's `error` shows it in place, and `error` here is for a handler whose place is
  * gone by then (a row the refusal removed) or which puts it on the form's fields.
@@ -144,9 +178,15 @@ type Sent<TAnswer, TRequest, TShown> = { request: TRequest; shown: TShown; settl
  * of a render reaches the request, the cache or the confirmation. Each use has its own pending
  * state and error.
  */
+export function useWrite<TAnswer, TRequest extends NamesItsPath>(
+  write: ApiSaveOnPress<TAnswer, TRequest>,
+): WriteAction<TAnswer, TRequest> & { savedInPlace: SavedInPlace };
 export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefined>(
   write: ApiWrite<TAnswer, TRequest, TShown>,
-): WriteAction<TAnswer, TRequest, TShown> {
+): WriteAction<TAnswer, TRequest, TShown>;
+export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefined>(
+  write: ApiWrite<TAnswer, TRequest, TShown>,
+): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace } {
   const queryClient = useQueryClient();
   const options = useMemo((): UseMutationOptions<TAnswer, Error, Sent<TAnswer, TRequest, TShown>, (() => void) | undefined> => {
     const { effects, saved } = write;
@@ -163,14 +203,23 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
       },
       onSuccess: async (answer, { request, shown, settle }) => {
         logger.info({ action: `${effects.log.action}.succeeded`, data: idsOf(request) }, 'Write succeeded');
-        for (const filled of effects.caches?.(answer, request, fillRead) ?? []) {
-          // A read of it already in flight left before the write: its answer must not land on top.
-          await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
-          queryClient.setQueryData(filled.queryKey, filled.data);
+        let rereads: Promise<unknown> = Promise.resolve();
+        try {
+          for (const filled of effects.caches?.(answer, request, fillRead) ?? []) {
+            // A read of it already in flight left before the write: its answer must not land on top.
+            await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
+            queryClient.setQueryData(filled.queryKey, filled.data);
+          }
+          ({ rereads } = await markStale(queryClient, effects.invalidates(answer, request)));
+          const toast = saved === null ? null : saved(answer, request, shown);
+          if (toast !== null) showToast(toast);
+        } catch (fault) {
+          // The API saved it: a definition's own function failing does not make the write a failure.
+          logger.error({ action: `${effects.log.action}.effectsFailed`, data: idsOf(request), err: fault }, 'A saved write could not finish its own follow-ups');
+        } finally {
+          // Whatever a definition's functions do, the press is always answered.
+          settle({ saved: true, answer });
         }
-        const { rereads } = await markStale(queryClient, effects.invalidates(answer, request));
-        if (saved !== null) showToast(saved(answer, request, shown));
-        settle({ saved: true, answer });
         // The write stays pending until the reads are back, though `run` has answered.
         await rereads;
       },
@@ -179,15 +228,22 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
         // A refusal is the API's answer; anything else is a fault.
         if (error instanceof ApiError) logger.warn(payload, 'Write was refused');
         else logger.error(payload, 'Write failed unexpectedly');
-        undo?.();
-        const { rereads } = await markStale(queryClient, effects.rereadsWhenRefused?.(request) ?? []);
-        settle({ saved: false, error });
+        let rereads: Promise<unknown> = Promise.resolve();
+        try {
+          undo?.();
+          ({ rereads } = await markStale(queryClient, effects.rereadsWhenRefused?.(request) ?? []));
+        } catch (fault) {
+          logger.error({ action: `${effects.log.action}.effectsFailed`, data: idsOf(request), err: fault }, 'A refused write could not finish its own follow-ups');
+        } finally {
+          // Whatever a definition's functions do, the press is always answered.
+          settle({ saved: false, error });
+        }
         await rereads;
       },
     };
   }, [queryClient, write]);
 
-  const { error, isPending, mutate, reset } = useMutation(options);
+  const { error, isPending, isSuccess, mutate, reset } = useMutation(options);
   const run = useCallback(
     (request: TRequest, shown: TShown) => new Promise<WriteOutcome<TAnswer>>((settle) => {
       mutate({ request, shown, settle });
@@ -195,5 +251,7 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
     [mutate],
   );
 
-  return { error, isPending, reset, run: run as Run<TAnswer, TRequest, TShown> };
+  // A mutation is a success from the run that saved until the next one starts, and never after a refusal.
+  const savedInPlace = useMemo(() => ({ isShown: isSuccess }) as SavedInPlace, [isSuccess]);
+  return { error, isPending, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
 }

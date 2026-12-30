@@ -2,11 +2,13 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { bracketContestFixture, gamePicksFixture } from './test/bracket-fixtures';
 import { useGamePicks } from './use-game-picks';
+import { getShownToasts } from '@/lib/toast-store';
 import { listContestEntriesQueryKey, getBracketLeaderboardQueryKey, getGamePicksQueryKey } from '@/lib/api';
 
 const getGamePicksMock = vi.fn();
@@ -28,17 +30,10 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     return invalidate(filters);
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <MemoryRouter><QueryClientProvider client={queryClient}>{children}</QueryClientProvider></MemoryRouter>
   );
   const contest = bracketContestFixture({ status: contestStatus });
-  const view = renderHook(() => useGamePicks({
-    action: 'bracket',
-    contest,
-    entryId: ENTRY_ID,
-    feature: 'test',
-    contestSeasonSlotId: ENTRY_SLOT_ID,
-    submitInvalidates: [getBracketLeaderboardQueryKey({ path: { contestId: contest.id } })],
-  }), { wrapper });
+  const view = renderHook(() => useGamePicks({ contest, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID }), { wrapper });
   const picksKey = getGamePicksQueryKey({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } });
   const refetchInterval = () => (queryClient.getQueryCache().find({ queryKey: picksKey })?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
   return { ...view, contest, invalidated, picksKey, queryClient, refetchInterval };
@@ -64,42 +59,115 @@ describe('useGamePicks', () => {
     expect(renderGamePicks(ContestStatus.OPEN).refetchInterval()).toBe(false);
   });
 
-  it('replaces the picks with the save\'s answer and drops the typed tiebreaker for the saved one', async () => {
-    const saved = gamePicksFixture({ tiebreakerValue: 151 });
+  it('replaces the picks with a pick save\'s answer, says Saved in place and shows no toast', async () => {
+    const saved = { ...gamePicksFixture({ pickedCount: 1 }), returnedToDraft: false };
     saveGamePicksMock.mockResolvedValue({ data: saved });
-    const { picksKey, queryClient, result } = renderGamePicks();
+    const { contest, picksKey, queryClient, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
+    expect(result.current.picks.savedInPlace.isShown).toBe(false);
 
-    act(() => result.current.setTiebreakerDraft('151'));
-    expect(result.current.tiebreakerDraft).toBe('151');
-    await act(() => result.current.saveMutation.mutateAsync({ picks: [], tiebreakerValue: 151 }));
+    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
 
+    await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
+    expect(saveGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID },
+      body: { picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] },
+    }));
     expect(queryClient.getQueryData(picksKey)).toEqual(saved);
-    expect(result.current.tiebreakerDraft).toBeNull();
+    expect(getShownToasts()).toHaveLength(0);
   });
 
-  it('reads the picks again after a refused save, since the ones on screen are no longer the server\'s', async () => {
+  it('keeps a tiebreaker being typed when a pick is saved, and drops it for the saved one only when the tiebreaker itself is saved', async () => {
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ tiebreakerValue: 151 }), returnedToDraft: false } });
+    const { result } = renderGamePicks();
+    await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
+
+    act(() => result.current.tiebreaker.setDraft('151'));
+    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
+    expect(result.current.tiebreaker.draft).toBe('151');
+
+    let landed: boolean | undefined;
+    await act(async () => { landed = await result.current.tiebreaker.save(151); });
+
+    expect(landed).toBe(true);
+    expect(saveGamePicksMock).toHaveBeenLastCalledWith(expect.objectContaining({ body: { picks: [], tiebreakerValue: 151 } }));
+    expect(result.current.tiebreaker.draft).toBeNull();
+    // The entry is still a draft, so Submit follows and says it: the tiebreaker's save shows no toast of its own.
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
+  it('tells the member in a toast when the API says a pick save sent the submitted entry back to draft', async () => {
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ status: ContestEntryStatus.DRAFT }), returnedToDraft: true } });
+    const { result } = renderGamePicks();
+    await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
+
+    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
+  });
+
+  it('shows no back-to-draft toast for a save of a draft entry, though its status is draft before and after', async () => {
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ status: ContestEntryStatus.DRAFT }), returnedToDraft: false } });
+    const { result } = renderGamePicks();
+    await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
+
+    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+
+    await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
+  it('says Tiebreaker saved in a toast when the tiebreaker is saved on an entry that stays submitted, where no Submit follows', async () => {
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 151 }), returnedToDraft: false } });
+    const { result } = renderGamePicks();
+    await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
+
+    await act(async () => { await result.current.tiebreaker.save(151); });
+
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(['Tiebreaker saved']);
+  });
+
+  it('reads the picks again after a refused pick save, keeps the refusal for the games and does not say Saved', async () => {
     saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Started.' } }, status: 409 });
     const { invalidated, picksKey, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    await act(async () => {
-      await result.current.saveMutation.mutateAsync({ picks: [] }).catch(() => undefined);
-    });
+    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
 
+    await waitFor(() => expect(result.current.picks.error).not.toBeNull());
     expect(invalidated).toContainEqual(picksKey);
+    expect(result.current.picks.savedInPlace.isShown).toBe(false);
+    // The tiebreaker's save is run apart, so the card shows no refusal of a pick.
+    expect(result.current.tiebreaker.error).toBeNull();
   });
 
-  it('keeps the submitted picks and refreshes the entry list and the reads the page names, such as its leaderboard', async () => {
+  it('keeps the submitted picks, says Picks submitted and refreshes the entry list and the leaderboards', async () => {
     const submitted = gamePicksFixture({ status: ContestEntryStatus.SUBMITTED });
     submitGamePicksMock.mockResolvedValue({ data: submitted });
     const { contest, invalidated, picksKey, queryClient, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    await act(() => result.current.submitMutation.mutateAsync());
+    let landed: boolean | undefined;
+    await act(async () => { landed = await result.current.finishSteps.submit.run(); });
 
+    expect(landed).toBe(true);
     expect(queryClient.getQueryData(picksKey)).toEqual(submitted);
     expect(invalidated).toContainEqual(listContestEntriesQueryKey({ path: { contestId: contest.id } }));
     expect(invalidated).toContainEqual(getBracketLeaderboardQueryKey({ path: { contestId: contest.id } }));
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(['Picks submitted']);
+  });
+
+  it('answers a refused submit as not landed, with the refusal kept for the card and no toast', async () => {
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_WEEK_INCOMPLETE', message: 'Pick every game.' } }, status: 409 });
+    const { result } = renderGamePicks();
+    await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
+
+    let landed: boolean | undefined;
+    await act(async () => { landed = await result.current.finishSteps.submit.run(); });
+
+    expect(landed).toBe(false);
+    await waitFor(() => expect(result.current.finishSteps.submit.error).not.toBeNull());
+    expect(getShownToasts()).toHaveLength(0);
   });
 });

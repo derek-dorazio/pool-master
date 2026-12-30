@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setDeviceWidth } from '@/test/device-color-scheme';
+import { getShownToasts } from '@/lib/toast-store';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import {
@@ -217,6 +218,30 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-picked-count')).toHaveTextContent('2 of 7');
   });
 
+  it('says Saved beside the bracket after a pick is saved, with no toast', async () => {
+    primeMocks();
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture(), returnedToDraft: false } });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('');
+    fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
+
+    await waitFor(() => expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
+  it('shows a toast that the entry is a draft again when the API says a pick sent the submitted bracket back to draft', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), status: 'SUBMITTED' }) });
+    saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ status: 'DRAFT' }), returnedToDraft: true } });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
+  });
+
   it('shows the server\'s reason and reads the bracket again when a pick is refused', async () => {
     primeMocks();
     saveGamePicksMock.mockResolvedValue({
@@ -229,6 +254,7 @@ describe('Bracket contest entry page', () => {
     fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
 
     expect(await screen.findByTestId('bracket-pick-error')).toHaveTextContent('That game has started, so its pick is locked.');
+    expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('');
     await waitFor(() => expect(getGamePicksMock).toHaveBeenCalledTimes(2));
   });
 

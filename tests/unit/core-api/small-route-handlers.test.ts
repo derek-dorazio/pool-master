@@ -389,7 +389,7 @@ describe('selection handlers', () => {
   };
   const predictions = {
     getGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
-    saveGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
+    saveGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve({ ...gamePicks, returnedToDraft: false })),
     submitGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
   };
   const pickChanges = {
