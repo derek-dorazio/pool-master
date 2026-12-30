@@ -337,7 +337,8 @@ export async function seedContestFixture(leagueId: string, options: {
 }): Promise<{ contestId: string }> {
   const prisma = getFunctionalPrisma();
   // A contest is in a Season (#2014); one seeded before its event takes the event's when it is
-  // attached (`attachContestEvent`), so any 2026 Season holds it meanwhile.
+  // attached (`attachContestEvent`), so any 2026 Season holds it meanwhile: the attach writes the
+  // event's Season and year over it, whatever year the run is in.
   const season = await prisma.sportLeagueSeason.findFirstOrThrow({ where: { championshipYear: 2026 }, orderBy: { id: 'asc' }, select: { id: true, sportLeagueId: true, championshipYear: true } });
   const contest = await prisma.contest.create({
     data: {
@@ -373,10 +374,10 @@ export async function seedContestFixture(leagueId: string, options: {
  */
 export async function attachContestEvent(contestId: string, sportEventId: string): Promise<void> {
   const prisma = getFunctionalPrisma();
-  const { sportLeagueSeasonId, seasonSlots } = await contestOnEvents(prisma, [sportEventId]);
-  // A contest seeded with no event takes its first event's Season (#2014).
+  const { sportLeagueSeasonId, championshipYear, seasonSlots } = await contestOnEvents(prisma, [sportEventId]);
+  // A contest seeded with no event takes its first event's Season, and that Season's year (#2014).
   if (await prisma.contestSeasonSlot.count({ where: { contestId } }) === 0) {
-    await prisma.contest.update({ where: { id: contestId }, data: { sportLeagueSeasonId } });
+    await prisma.contest.update({ where: { id: contestId }, data: { sportLeagueSeasonId, championshipYear } });
   }
   await prisma.contestSeasonSlot.createMany({
     data: seasonSlots.create.map((slot) => ({ contestId, sportLeagueSeasonId, ...slot })),
