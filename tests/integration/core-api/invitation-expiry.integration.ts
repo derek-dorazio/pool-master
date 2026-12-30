@@ -70,16 +70,16 @@ describe('a league invitation past its expiry', () => {
       .resolves.toEqual({ status: 'PENDING' });
   });
 
-  it('lists and previews a pending invitation before its expiry as PENDING', async () => {
+  it('lists and previews a join link before its expiry as ACTIVE, and says it can be accepted', async () => {
     const { commissioner, leagueId } = await leagueWithCommissioner();
     const link = await getPrisma().leagueInvitation.create({
       data: { leagueId, inviteCode: code('OPEN'), inviteType: 'LINK', maxUses: 0, invitedBy: commissioner.user.id, expiresAt: new Date(Date.now() + 86_400_000) },
     });
 
     const listed = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/invitations`, headers: commissioner.headers });
-    expect(listed.json<ListLeagueInvitationsResponse>().invitations.find((row) => row.id === link.id)?.status).toBe('ACTIVE');
+    expect(listed.json<ListLeagueInvitationsResponse>().invitations.find((row) => row.id === link.id)).toMatchObject({ status: 'ACTIVE', canAccept: true, canResend: false, canRevoke: true });
     const preview = await getApp().inject({ method: 'GET', url: `/api/v1/invitations/${link.inviteCode}` });
-    expect(preview.json<InvitationPreviewResponse>().invitation.status).toBe('ACTIVE');
+    expect(preview.json<InvitationPreviewResponse>().invitation).toMatchObject({ status: 'ACTIVE', canAccept: true });
   });
 });
 

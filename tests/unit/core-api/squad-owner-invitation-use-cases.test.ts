@@ -647,6 +647,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     await expect(setup.service.getInvitationPreview(invitation.inviteCode)).resolves.toEqual({
       inviteCode: invitation.inviteCode,
       status: SquadOwnerInvitationStatus.PENDING,
+      canAccept: true,
       league: { id: setup.league.id, leagueCode: 'OFFICE', name: 'Office Pool' },
       team: { id: setup.ownerSquad.id, name: setup.ownerSquad.name, iconKey: setup.ownerSquad.iconKey },
       roleAfterAccept: LeagueRole.MEMBER,

@@ -204,14 +204,13 @@ describe('cup mappers', () => {
         id: 'saved-masters',
         contestId: 'masters',
         name: 'Masters Pool',
-        status: 'COMPLETED',
         contestType: ContestType.TIERED,
         count: CupContestCount.COUNTED,
         firstEventStartsAt: '2026-04-09T12:00:00.000Z',
         completedAt: '2026-04-12T23:00:00.000Z',
         winners: [{ squadId: 'squad-eagles', squadName: 'Eagles' }],
       },
-      expect.objectContaining({ contestId: 'open', completedAt: null, winners: [] }),
+      expect.objectContaining({ contestId: 'open', count: CupContestCount.OPEN, completedAt: null, winners: [] }),
     ]);
   });
 
