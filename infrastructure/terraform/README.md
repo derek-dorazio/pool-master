@@ -91,6 +91,27 @@ the `CLOUDFRONT_DISTRIBUTION_ID` the task definition carries. Like any env chang
 reaches the running task on the next deploy after the apply; until then saves invalidate nothing
 and the reads can be up to an hour old. The admin distribution keeps nothing.
 
+## Redirect Domains
+
+`redirect_domains` (set per environment in `envs/<env>.tfvars`) lists every other domain we own.
+`redirects.tf` sends each one's bare name, `www.` and, outside prod, the environment's prefix
+(`qa.`) to the environment's site with a 301 that keeps the path and query string. The answer
+comes from a CloudFront Function (`cloudfront-functions/domain-redirect.js`), so no origin is
+involved, and the target is `app_domain`: when `domain_name` changes, every redirect follows it.
+
+Each domain has its own certificate and distribution, because an ACM certificate holds 10 names by
+default and one shared certificate would be reissued every time the list changed. Distributions
+cost nothing by themselves.
+
+To add a domain: register it in Route 53, which also creates its hosted zone, add it to the list
+and apply. A domain registered elsewhere needs a hosted zone here and its registrar's name servers
+pointed at it first; without that the certificate never validates and the apply waits until it
+times out.
+
+CloudFront refuses one name on two distributions. So a domain that is to become `domain_name`, or
+move to another environment, leaves the list in one apply and takes its new role in the next.
+Browsers may keep a redirect for an hour, so allow that long before relying on a new target.
+
 ## Database Connection Pool
 
 `DATABASE_URL` carries `connection_limit` and `pool_timeout`, from the `db_connection_limit`
