@@ -2476,6 +2476,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
     sportLeagueSeasonId: row.sportLeagueSeasonId,
     championshipYear: league.championshipYear,
     sportLeagueId: row.sportLeagueId,
+    sportLeagueName: league.sportLeagueName,
     participantType: league.participantType,
     scoringFamily: league.scoringFamily,
     autoLifecycleEnabled: row.autoLifecycleEnabled,

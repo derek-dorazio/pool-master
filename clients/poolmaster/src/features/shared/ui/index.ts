@@ -72,7 +72,7 @@ export { TimeZoneSelect } from "./time-zone-select";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";
 export { encodeGridState } from "./data-grid-url-state";
 export { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
-export { FormPage } from "./form-page";
+export { FormPage, FormPageRefusal } from "./form-page";
 export { IconAvatar } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
 export { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
@@ -126,6 +126,7 @@ export {
   type DetailAction,
 } from "./modal-templates";
 export { PublicInviteJoinPage } from "./page-templates";
+export type { PrimaryAction } from "./primary-action";
 export { PanelCard, Tile } from "./tile";
 export { HeroTile } from "./hero-tile";
 export { Countdown } from "./countdown";

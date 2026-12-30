@@ -49,7 +49,6 @@ import type {
   LeagueRepository,
   SportEventRoundRepository,
   SportEventRepository,
-  SportLeagueRepository,
   SquadMembershipRepository,
   StandingsEmailPositionRepository,
   UserRepository,
@@ -133,8 +132,6 @@ export interface LiveStandingsDeps {
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'roundCompletedAt'>;
   /** An event's rounds, for the round a round's standings email is about (#2418). */
   rounds: Pick<SportEventRoundRepository, 'findIdByNumber'>;
-  /** The event's sport league: named on the email, and a bracket's round names in its words. */
-  sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
   positions: StandingsEmailPositionRepository;
   leagues: Pick<LeagueRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
@@ -713,12 +710,9 @@ export class LiveStandings {
     const { contest, sportEvent } = due;
     const [told] = await this.deps.email.toldAbout('CONTEST_STANDINGS', [due.about]);
     if (told) return false;
-    const [league, sportLeagueNames] = await Promise.all([
-      this.deps.leagues.findById(contest.leagueId),
-      this.deps.sportLeagues.findNames([sportEvent.sportLeagueId]),
-    ]);
+    const league = await this.deps.leagues.findById(contest.leagueId);
     if (!league) return false;
-    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeagueNames.get(sportEvent.sportLeagueId) ?? '');
+    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const board = await due.board(await this.deps.positions.findByContest(contest.id), league);
     const { rows } = board;
     const leaders = leaderCount(rows);

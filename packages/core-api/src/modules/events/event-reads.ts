@@ -9,7 +9,7 @@
  * have without the wrapper. Each answer is a fresh array, so no contest can change another's.
  */
 
-import type { SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
+import type { SportEventRepository } from '@poolmaster/shared/db';
 import type { SportEvent } from '@poolmaster/shared/domain';
 import type { ContestSetChoice } from './event-set-slot-reader';
 import type { SportEventTierService } from './sport-event-tier-service';
@@ -38,23 +38,6 @@ export function readEventsOnce(
         return (id) => found.get(id);
       }));
       return sportEvents.filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
-    },
-  };
-}
-
-/** Sport leagues' names, each read once: the ids not read yet are read together. */
-export function readSportLeagueNamesOnce(source: Pick<SportLeagueRepository, 'findNames'>): Pick<SportLeagueRepository, 'findNames'> {
-  const answers = new Map<string, Promise<string | undefined>>();
-  return {
-    findNames: async (ids) => {
-      const names = await Promise.all(readTogether(answers, ids, async (missing) => {
-        const found = await source.findNames(missing);
-        return (id) => found.get(id);
-      }));
-      return new Map(ids.flatMap((id, index) => {
-        const name = names[index];
-        return name === undefined ? [] : [[id, name] as const];
-      }));
     },
   };
 }

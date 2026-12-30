@@ -36,6 +36,7 @@ import {
   StatementVerb,
   type RecordedStatement,
 } from '../statement-log';
+import { sendWithUncachedMembership } from '../request-usage';
 import { freshEventEdition } from '../../support/event-edition';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
@@ -346,11 +347,13 @@ describe('Opening a contest (#1355)', () => {
     // A template covers one tournament now (domain-model-concepts §4 *Not in the model*); a contest made before that covers two.
     await coverEvents(getPrisma(), contestId, [second.id]);
 
-    const { response, statements } = await measureRequest({
+    // The opening that reads most is the one whose caller's membership is read too (#4198).
+    const { answer: { response, statements }, usage } = await sendWithUncachedMembership(leagueId, commissioner.user.id, () => measureRequest({
       method: 'POST',
       url: `${API_ROUTES.contestManagement.detail(leagueId, contestId)}/open`,
       headers: withoutJsonBodyHeaders(commissioner.headers),
-    });
+    }));
+    expect(usage.queryCount).toBeLessThanOrEqual(usage.limit);
 
     expect(response.statusCode).toBe(200);
     expect(response.json<ContestResponse>().contest.status).toBe(ContestStatus.OPEN);
@@ -376,7 +379,7 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_squares_draws', 2],
       ['SELECT contest_squares_games', 2],
       ['SELECT contests', 2],
-      ['SELECT league_memberships', 1], // the commissioner's own membership is kept from creating the contest (#1438)
+      ['SELECT league_memberships', 1], // the commissioner's own, forgotten for this request so the opening reads it too (#4198)
       // The league once, and the contest's league with each of its two reads (#2692).
       ['SELECT leagues', 3],
       // The field once for the opening checks and once for the reply's tiers; the opened email counts
@@ -412,7 +415,9 @@ describe('Opening a contest (#1355)', () => {
       // Constant, and kept for the reason the game result's pin gives (#2089).
       ['SELECT sport_league_seasons', 2],
       ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
-      ['SELECT sport_leagues', 3],
+      // No read of the sports league by itself: the opened email is headed by the league name its
+      // event was read with (#4198).
+      ['SELECT sport_leagues', 0],
       ['SELECT sports', 2],
       ['SELECT squads', 1], // the league's teams yet to enter the now open contest (#3437)
       ['SELECT users', 2], // one of them the unit of work's hold on the commissioner's account (#3580)

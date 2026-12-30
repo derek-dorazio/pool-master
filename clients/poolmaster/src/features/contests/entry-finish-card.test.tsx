@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EntryFinishCard, type EntryFinishAction } from './entry-finish-card';
+import type { PrimaryAction } from '@/features/shared/ui';
+import { stubIntersectionObserver } from '@/test/intersection-observer';
+import { EntryFinishCard } from './entry-finish-card';
 
-const action = (overrides: Partial<EntryFinishAction> = {}): EntryFinishAction => ({
+const action = (overrides: Partial<PrimaryAction> = {}): PrimaryAction => ({
   disabled: false,
   isBusy: false,
   label: 'Submit week',
@@ -17,19 +19,6 @@ const name = (overrides: Partial<{ onChange: (value: string) => void; value: str
   value: 'Sharks 1',
   ...overrides,
 });
-
-/** A stand-in IntersectionObserver whose callback the test fires, as the browser would on scroll. */
-function stubIntersectionObserver() {
-  const callbacks: IntersectionObserverCallback[] = [];
-  vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: IntersectionObserverCallback) {
-      callbacks.push(callback);
-    }
-    disconnect() {}
-    observe() {}
-  });
-  return (isIntersecting: boolean) => act(() => callbacks.forEach((callback) => callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)));
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,7 +62,7 @@ describe('EntryFinishCard', () => {
   });
 
   it('keeps the status and button in a bar at the bottom of a phone while the card is out of view, and drops it once the card scrolls in', () => {
-    const scroll = stubIntersectionObserver();
+    const { scroll } = stubIntersectionObserver();
     const submit = action();
     render(<EntryFinishCard action={submit} name={null} status="3 still to pick" testId="card" />);
 
@@ -88,7 +77,7 @@ describe('EntryFinishCard', () => {
   });
 
   it('shows no phone bar with no button', () => {
-    const scroll = stubIntersectionObserver();
+    const { scroll } = stubIntersectionObserver();
     render(<EntryFinishCard action={null} name={name()} status="Nothing to submit: the draw picks for you" testId="card" nameOnly />);
 
     scroll(false);

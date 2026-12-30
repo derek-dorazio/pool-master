@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import type { ChampionshipSeasonReader, CupSeason, CupSeasonSlot, OpenYearSlotsAsked, PlacedTrophySlotDefinition, SeasonIdentity, SettleSeasonSlots } from '@poolmaster/shared/db';
 import { closingDayOf, FROZEN_CHAMPIONSHIP_YEAR_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, previousSeasonIds, ProviderSyncKind, seasonSlotDueAt, seasonSlotEndsBy, SeasonSlotStatus, statedDayOf, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { neverOpeningDraft } from './never-opening-draft';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
@@ -40,10 +41,11 @@ export class PrismaChampionshipSeasonReader implements ChampionshipSeasonReader 
 
   async findIdentities(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonIdentity>> {
     if (sportLeagueSeasonIds.length === 0) return new Map();
-    const rows = await this.prisma.sportLeagueSeason.findMany({
-      where: { id: { in: [...new Set(sportLeagueSeasonIds)] } },
+    // Once per request: a page's trophy contests and its cups each name the same Seasons (#4198).
+    const rows = await memoizedReadMany(this.prisma, ReadMemoKey.seasonIdentity, [...new Set(sportLeagueSeasonIds)], (missing) => this.prisma.sportLeagueSeason.findMany({
+      where: { id: { in: [...missing] } },
       select: { id: true, name: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { name: true } } },
-    });
+    }));
     return new Map(rows.map(({ sportLeague, ...row }) => [row.id, { ...row, sportLeagueName: sportLeague.name }] as const));
   }
 

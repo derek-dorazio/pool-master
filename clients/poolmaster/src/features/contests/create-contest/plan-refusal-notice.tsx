@@ -4,7 +4,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { LeagueDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguePlanUsageQuery } from '@/features/plans/use-league-plan-usage-query';
-import { Notice } from '@/features/shared/ui';
+import { FormPageRefusal, Notice } from '@/features/shared/ui';
 
 /**
  * Create refused because the league's plan has no room for another sports league this year
@@ -28,14 +28,16 @@ export function PlanRefusalNotice({ league }: { league: Pick<LeagueDto, 'id' | '
       ? displayString('page.contests.createPlanRefusedTop', { count, plan })
       : displayString('page.contests.createPlanRefused', { count, plan, upgrade: enumLabel('LeaguePlan', upgrade) });
   return (
-    <Notice data-testid="create-contest-plan-refused" tone="warning">
-      {sentence}
-      {' '}
-      <Link className="underline" data-testid="create-contest-plan-link" to={buildLeagueAdminPlanPath(league.leagueCode)}>
-        {upgrade === null || usageQuery.isError
-          ? displayString('page.contests.createPlanSee')
-          : displayString('page.contests.createPlanUpgrade', { plan: enumLabel('LeaguePlan', upgrade) })}
-      </Link>
-    </Notice>
+    <FormPageRefusal>
+      <Notice data-testid="create-contest-plan-refused" tone="warning">
+        {sentence}
+        {' '}
+        <Link className="underline" data-testid="create-contest-plan-link" to={buildLeagueAdminPlanPath(league.leagueCode)}>
+          {upgrade === null || usageQuery.isError
+            ? displayString('page.contests.createPlanSee')
+            : displayString('page.contests.createPlanUpgrade', { plan: enumLabel('LeaguePlan', upgrade) })}
+        </Link>
+      </Notice>
+    </FormPageRefusal>
   );
 }
