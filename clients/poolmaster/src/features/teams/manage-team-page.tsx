@@ -15,7 +15,7 @@ import {
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
-import { MyTeamLifecycleDialogs, MyTeamLifecycleNotices } from './my-team-lifecycle';
+import { MyTeamLifecycleDialogs } from './my-team-lifecycle';
 import { TeamAvatar } from './team-avatar';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { formatOwnerCount } from './team-directory';
@@ -109,8 +109,6 @@ export function ManageTeamPage() {
         team={team}
         testId="manage-team-owners"
       />
-
-      <MyTeamLifecycleNotices lifecycle={lifecycle} />
 
       <SectionCard testId="manage-team-danger-zone" tone="danger">
         <SectionRows>

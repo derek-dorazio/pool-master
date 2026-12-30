@@ -1,24 +1,13 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto } from '@/lib/api';
-import { Notice, ConfirmDialog } from '@/features/shared/ui';
+import { ConfirmDialog } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { type ActiveTeamDialog, teamPageFallbackError } from './my-team-shared';
 import type { MyTeamLifecycle } from './use-my-team-lifecycle';
 
-/** Why an inactivate or delete failed. Success closes the dialog and shows a toast. */
-export function MyTeamLifecycleNotices({ lifecycle }: { lifecycle: MyTeamLifecycle }) {
-  const { inactivateError, deleteError } = lifecycle;
-
-  return (
-    <>
-      {inactivateError ? (
-        <Notice tone="danger">{extractErrorMessage(inactivateError, { fallback: teamPageFallbackError() })}</Notice>
-      ) : null}
-      {deleteError ? (
-        <Notice tone="danger">{extractErrorMessage(deleteError, { fallback: teamPageFallbackError() })}</Notice>
-      ) : null}
-    </>
-  );
+/** A refusal in words, shown inside the dialog that was refused. */
+function refusalOf(error: Error | null): string | null {
+  return error ? extractErrorMessage(error, { fallback: teamPageFallbackError() }) : null;
 }
 
 export function MyTeamLifecycleDialogs({
@@ -46,6 +35,7 @@ export function MyTeamLifecycleDialogs({
         confirmLabel={displayString('page.teams.lifecycleInactivate')}
         confirmTestId="my-team-confirm-inactivate"
         description={displayString('page.teams.lifecycleInactivateDesc', { team: selectedTeam.name })}
+        error={refusalOf(lifecycle.inactivateError)}
         isPending={lifecycle.isInactivating}
         onCancel={close}
         onConfirm={() => void lifecycle.inactivateTeam(selectedTeam)}
@@ -61,6 +51,7 @@ export function MyTeamLifecycleDialogs({
         confirmLabel={displayString('page.teams.lifecycleDelete')}
         confirmTestId="my-team-confirm-delete"
         description={displayString('page.teams.lifecycleDeleteDesc', { team: selectedTeam.name })}
+        error={refusalOf(lifecycle.deleteError)}
         isPending={lifecycle.isDeleting}
         onCancel={close}
         onConfirm={() => void lifecycle.deleteTeam(selectedTeam)}

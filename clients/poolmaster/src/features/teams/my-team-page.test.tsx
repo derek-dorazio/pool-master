@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ContestStatus, ContestType, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
+import { ContestStatus, ContestType, InvitationState, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -687,6 +687,18 @@ describe('My team › Owners', () => {
     expect(emailField).toHaveValue('');
   });
 
+  it('says a co-owner who already has an account was added, not invited, since the API seats them at once', async () => {
+    primeTeam();
+    createSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: { ...pendingOwnerInvite, email: 'friend@example.com', status: InvitationState.ACCEPTED } }));
+
+    renderTeamRoutes();
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Co-owner email' }), { target: { value: 'friend@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Co-owner added: friend@example.com');
+  });
+
   it('shows the reason and keeps the email when a co-owner invite is rejected', async () => {
     primeTeam();
     createSquadOwnerInvitationMock.mockResolvedValue({
@@ -722,6 +734,21 @@ describe('My team › Owners', () => {
     })));
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Replacement owner email' })).not.toBeInTheDocument());
     expect(screen.getByTestId('app-toast')).toHaveTextContent('Owner replaced. Invite sent to new@example.com');
+  });
+
+  it('says a replacement who already has an account took over, not that they were invited', async () => {
+    primeTeam({ squads: [buildLeagueSquad({ members: [buildLeagueSquadMember(), coOwner], memberCount: 2 })] });
+    replaceSquadOwnerMock.mockResolvedValue(apiSuccess({
+      invitation: { ...pendingOwnerInvite, email: 'new@example.com', replacementForUserId: 'user-2', status: InvitationState.ACCEPTED },
+    }));
+
+    renderTeamRoutes();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace owner' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Replacement owner email' }), { target: { value: 'new@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Owner replaced by new@example.com');
   });
 
   it('shows a failed replacement\'s reason and keeps the Replace owner form open with the email', async () => {
