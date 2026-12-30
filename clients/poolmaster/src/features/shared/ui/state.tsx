@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button } from "./button";
+import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
 import { defaultRetryLabel, loadingText, queryErrorText } from "./state-copy";
@@ -96,9 +96,7 @@ export function ErrorState({ action, body, onRetry, retryLabel = defaultRetryLab
       {onRetry || action ? (
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {onRetry ? (
-            <Button onClick={onRetry} size="xs" variant="link">
-              {retryLabel}
-            </Button>
+            <RetryButton inLine label={retryLabel} onClick={onRetry} />
           ) : null}
           {action}
         </span>

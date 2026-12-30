@@ -2,6 +2,7 @@ import { DisplayPreferencesContext, Toaster } from '@/features/shared/ui';
 import { withCoverage } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { getShownToasts } from '@/lib/toast-store';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LineupValue, type ContestEntryRefusal } from '@poolmaster/contract';
@@ -849,7 +850,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     fireEvent.click(await screen.findByTestId('contest-board-create-entry'));
 
-    expect(await screen.findByTestId('contest-board-create-entry-error')).toHaveTextContent('You already have the most entries this contest allows.');
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toContain('You already have the most entries this contest allows.'));
     expect(screen.queryByTestId('contest-entry-page')).not.toBeInTheDocument();
   });
 

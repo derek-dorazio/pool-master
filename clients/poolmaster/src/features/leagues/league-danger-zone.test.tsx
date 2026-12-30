@@ -55,10 +55,10 @@ describe('LeagueDangerZone inactivate and activate', () => {
     inactivateLeagueMock.mockResolvedValue({ data: { league: INACTIVE } });
     renderZone();
 
-    fireEvent.click(screen.getByTestId('league-inactivate-open'));
     fireEvent.click(screen.getByTestId('league-inactivate'));
+    fireEvent.click(screen.getByTestId('league-inactivate-confirm'));
 
-    await waitFor(() => expect(screen.queryByTestId('league-inactivate-modal')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('league-inactivate-dialog')).not.toBeInTheDocument());
     expect(screen.getByTestId('app-toast')).toHaveTextContent('Big Dawgs is now inactive');
     expect(inactivateLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
   });
@@ -67,37 +67,36 @@ describe('LeagueDangerZone inactivate and activate', () => {
     inactivateLeagueMock.mockResolvedValue(REFUSED);
     renderZone();
 
-    fireEvent.click(screen.getByTestId('league-inactivate-open'));
     fireEvent.click(screen.getByTestId('league-inactivate'));
+    fireEvent.click(screen.getByTestId('league-inactivate-confirm'));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await pressEscape();
 
-    await waitFor(() => expect(screen.queryByTestId('league-inactivate-modal')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('league-inactivate-dialog')).not.toBeInTheDocument());
   });
 
   it('keeps the inactivate dialog open on Escape while it is still inactivating', async () => {
     inactivateLeagueMock.mockReturnValue(new Promise(() => undefined));
     renderZone();
 
-    fireEvent.click(screen.getByTestId('league-inactivate-open'));
     fireEvent.click(screen.getByTestId('league-inactivate'));
-    await screen.findByText('Inactivating...');
+    fireEvent.click(screen.getByTestId('league-inactivate-confirm'));
+    await waitFor(() => expect(screen.getByTestId('league-inactivate-confirm')).toHaveAttribute('aria-busy', 'true'));
     await pressEscape();
 
-    expect(screen.getByTestId('league-inactivate-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('league-inactivate-dialog')).toBeInTheDocument();
   });
 
-  it('activates an inactive league again, and shows a refusal beside the button', async () => {
+  it('activates an inactive league again, and says a refusal in the app-level message until dismissed', async () => {
     activateLeagueMock.mockResolvedValueOnce(REFUSED).mockResolvedValueOnce({ data: { league: ACTIVE } });
     renderZone(INACTIVE);
 
     fireEvent.click(screen.getByTestId('league-activate'));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
     fireEvent.click(screen.getByTestId('league-activate'));
 
     await waitFor(() => expect(activateLeagueMock).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Big Dawgs is active again');
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });
 

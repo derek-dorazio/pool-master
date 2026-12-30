@@ -7,7 +7,9 @@ import {
   type UseMutationOptions,
 } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { ApiError } from './errors';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { isApiErrorCode } from '@poolmaster/contract';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -15,14 +17,14 @@ import { showToast, type ToastMessage } from './toast-store';
 type GeneratedMutation<TAnswer, TRequest> = () => Pick<UseMutationOptions<TAnswer, never, TRequest>, 'mutationFn'>;
 
 /** A request as the generated SDK takes it; its path's ids are all of it that a log line carries. */
-type NamesItsPath = { path?: object };
+export type WriteRequest = { path?: object };
 
 /**
  * The ids a request's path names, for the log: the values under `id` and names ending in `Id`.
  * Nothing else in a path is logged, since a path can carry a value that works as a credential
  * (an invite link's join code), and nothing of the body or query ever is.
  */
-function idsOf(request: NamesItsPath): Record<string, unknown> {
+function idsOf(request: WriteRequest): Record<string, unknown> {
   return Object.fromEntries(Object.entries(request.path ?? {}).filter(([name]) => name === 'id' || name.endsWith('Id')));
 }
 
@@ -75,28 +77,85 @@ export type ApiWrite<TAnswer, TRequest, TShown = undefined> = {
   readonly mutationOf: GeneratedMutation<TAnswer, TRequest>;
   readonly effects: WriteEffects<TAnswer, TRequest>;
   readonly saved: ((answer: TAnswer, request: TRequest, shown: TShown) => ToastMessage | null) | null;
+  readonly refused: WriteRefused;
+  readonly asks?: WriteAsks<TRequest, TShown>;
 };
+
+/**
+ * The words for a run that did not save, when the API's refusal code has none of its own:
+ * `fallback` is the sentence, `context` the screen's wording of a code (`extractErrorMessage`).
+ * A code's own words always win. Left out or empty, the sentence is the shared "That did not go
+ * through."; `useWrite` adds "Try again." itself when the API could not be reached or faulted.
+ */
+export type WriteRefused = Pick<ExtractErrorMessageOptions, 'context' | 'fallback' | 'values'>;
+
+/**
+ * The question a write asks before it runs, for one that destroys, removes or cannot be undone.
+ * It sits on the definition, so every piece that runs the write (a button, a menu row, a card's
+ * dismiss) asks the same way and none can forget to.
+ *
+ * This is the fixed-sentence shape: a title, and a display string that may name the thing acted
+ * on and states no other fact. A question that names a number, or anything besides the thing
+ * acted on (how many entries go, who loses access), is the second shape, which reads the
+ * action's consequence from the API and words its codes (#3300, #4261); it is added beside
+ * `sentence` with its first user. Never count or word such a fact from what the page holds.
+ */
+export type WriteAsks<TRequest, TShown> = {
+  title: (request: TRequest, shown: TShown) => string;
+  /** What will happen, as a fixed sentence. Only when it says more than the title, and never a fact beyond the thing's name. */
+  sentence?: (request: TRequest, shown: TShown) => string;
+  /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". */
+  confirmLabel: string;
+  /** `danger` for a write that destroys or removes. */
+  tone?: 'default' | 'danger';
+};
+
+/** A write that asks first. `DeleteButton` and `RemoveButton` take only these. */
+export type ApiWriteThatAsks<TAnswer, TRequest, TShown = undefined> = ApiWrite<TAnswer, TRequest, TShown> & {
+  readonly asks: WriteAsks<TRequest, TShown>;
+};
+
+/** The confirmation of a save whose definition names none: the one shared "Saved". */
+const savedByDefault = (): ToastMessage => ({ title: displayString('page.shared.writeSaved'), tone: 'success' });
+
+/** What a definition says of its own refusals and its question; each has a shared default. */
+type WriteWords<TRequest, TShown> = { refused?: WriteRefused; asks?: WriteAsks<TRequest, TShown> };
 
 /** A save on a press, as `apiSaveOnPress` defines it. `useWrite` answers its `savedInPlace` only for this kind. */
 export type ApiSaveOnPress<TAnswer, TRequest> = ApiWrite<TAnswer, TRequest> & { readonly savesOnPress: true };
 
+/** What `apiWrite` takes: the write's effects, and its words where the shared ones are wrong. */
+type SaveDoes<TAnswer, TRequest, TShown> = WriteEffects<TAnswer, TRequest> & WriteWords<TRequest, TShown> & {
+  saved?: (answer: TAnswer, request: TRequest, shown: TShown) => ToastMessage;
+};
+
 /**
  * Defines a save: a write whose success the person is told about. Called once, at module level in
  * the feature's hook file, with the operation's generated mutation. Every function it takes sees
- * only the answer and the request, so nothing of a render can ride in (#3613), and `saved` is
- * required, so a screen cannot leave the confirmation out (#3452, `rules/ux-rules.md` §3 *Save,
- * Submit and Cancel*).
+ * only the answer and the request, so nothing of a render can ride in (#3613). Every save
+ * confirms and every refusal has words (#3452, `rules/ux-rules.md` §3 *Save, Submit and Cancel*):
+ * a definition that names neither gets the shared "Saved" and "That did not go through.", and neither can be set to nothing (#4236).
  *
- * `saved` answers the toast. Where its words need what neither the request nor the answer carries
+ * `saved` answers the toast; a delete says "Deleted" itself. `refused` is the sentence for a
+ * refusal whose code has no words. `asks` is the question a one-way write puts first.
+ * Where its words need what neither the request nor the answer carries
  * (the name of the entry withdrawn), type its third parameter and each press hands that over:
  * `run(request, { entryName })`. Display values only; it reaches nothing else.
  */
-export function apiWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefined>(
+export function apiWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
-  does: WriteEffects<TAnswer, TRequest> & { saved: (answer: TAnswer, request: TRequest, shown: TShown) => ToastMessage },
+  does: SaveDoes<TAnswer, TRequest, TShown> & { asks: WriteAsks<TRequest, TShown> },
+): ApiWriteThatAsks<TAnswer, TRequest, TShown>;
+export function apiWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
+  mutationOf: GeneratedMutation<TAnswer, TRequest>,
+  does: SaveDoes<TAnswer, TRequest, TShown>,
+): ApiWrite<TAnswer, TRequest, TShown>;
+export function apiWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
+  mutationOf: GeneratedMutation<TAnswer, TRequest>,
+  does: SaveDoes<TAnswer, TRequest, TShown>,
 ): ApiWrite<TAnswer, TRequest, TShown> {
-  const { saved, ...effects } = does;
-  return { mutationOf, effects, saved };
+  const { asks, refused = {}, saved = savedByDefault, ...effects } = does;
+  return { mutationOf, effects, saved, refused, asks };
 }
 
 /**
@@ -106,11 +165,12 @@ export function apiWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
  * being written as a step, so an eighth step is a review trigger (`rules/react-ui-rules.md` §4
  * *Writes*).
  */
-export function apiStep<TAnswer, TRequest extends NamesItsPath>(
+export function apiStep<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
-  does: WriteEffects<TAnswer, TRequest>,
+  does: WriteEffects<TAnswer, TRequest> & Pick<WriteWords<TRequest, undefined>, 'refused'>,
 ): ApiWrite<TAnswer, TRequest> {
-  return { mutationOf, effects: does, saved: null };
+  const { refused = {}, ...effects } = does;
+  return { mutationOf, effects, saved: null, refused };
 }
 
 /**
@@ -127,12 +187,30 @@ export function apiStep<TAnswer, TRequest extends NamesItsPath>(
  * saved through the same operation (`contests/use-game-picks.ts`). A new user is a screen whose
  * every press on a choice saves; a form with a Save button is `apiWrite`.
  */
-export function apiSaveOnPress<TAnswer, TRequest extends NamesItsPath>(
+export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
-  does: WriteEffects<TAnswer, TRequest> & { toastWhen: (answer: TAnswer, request: TRequest) => ToastMessage | null },
+  does: WriteEffects<TAnswer, TRequest> & Pick<WriteWords<TRequest, undefined>, 'refused'> & {
+    toastWhen: (answer: TAnswer, request: TRequest) => ToastMessage | null;
+  },
 ): ApiSaveOnPress<TAnswer, TRequest> {
-  const { toastWhen, ...effects } = does;
-  return { mutationOf, effects, saved: toastWhen, savesOnPress: true };
+  const { refused = {}, toastWhen, ...effects } = does;
+  return { mutationOf, effects, saved: toastWhen, refused, savesOnPress: true };
+}
+
+/**
+ * A run that did not save, in words. The API's refusal code has words of its own, and they win.
+ * Otherwise it is the definition's sentence, or the shared "That did not go through.". "Try
+ * again." follows only when trying again can help: the API could not be reached or answered
+ * with a fault of its own (5xx). A refusal is never worth a second press. The browser's own
+ * words for a failed request ("Failed to fetch") are never shown.
+ */
+function refusalWords(error: Error, refused: WriteRefused): string {
+  // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
+  if (error instanceof ApiUnexpectedAnswerError) return error.message;
+  if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
+  const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
+  const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;
+  return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }
 
 declare const madeByUseWrite: unique symbol;
@@ -147,9 +225,10 @@ export type SavedInPlace = { readonly isShown: boolean; readonly [madeByUseWrite
 /**
  * How a run ended. A refusal and a failure to reach the API are both `saved: false`, with the
  * reason: the hook's `error` shows it in place, and `error` here is for a handler whose place is
- * gone by then (a row the refusal removed) or which puts it on the form's fields.
+ * gone by then (a row the refusal removed) or which puts it on the form's fields. `refusal` is
+ * the same reason in words, for a shared piece that says it in the app-level message.
  */
-export type WriteOutcome<TAnswer> = { saved: true; answer: TAnswer } | { saved: false; error: Error };
+export type WriteOutcome<TAnswer> = { saved: true; answer: TAnswer } | { saved: false; error: Error; refusal: string };
 
 type Run<TAnswer, TRequest, TShown> = undefined extends TShown
   ? (request: TRequest) => Promise<WriteOutcome<TAnswer>>
@@ -158,6 +237,11 @@ type Run<TAnswer, TRequest, TShown> = undefined extends TShown
 export type WriteAction<TAnswer, TRequest, TShown = undefined> = {
   /** Why the last run did not save, for the form, dialog or bar that shows it in place. Null otherwise. */
   error: Error | null;
+  /**
+   * Why the last run did not save, in words: the refusal code's own, else the definition's
+   * `refused` sentence, else the shared one. Null otherwise. The shared pieces show this.
+   */
+  refusal: string | null;
   /** True from the press until the reads the write made stale are back, so a Save is not live again before its page changes. */
   isPending: boolean;
   /** Forgets the last run's failure: a dialog opened again starts clean. */
@@ -178,13 +262,13 @@ type Sent<TAnswer, TRequest, TShown> = { request: TRequest; shown: TShown; settl
  * of a render reaches the request, the cache or the confirmation. Each use has its own pending
  * state and error.
  */
-export function useWrite<TAnswer, TRequest extends NamesItsPath>(
+export function useWrite<TAnswer, TRequest extends WriteRequest>(
   write: ApiSaveOnPress<TAnswer, TRequest>,
 ): WriteAction<TAnswer, TRequest> & { savedInPlace: SavedInPlace };
-export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefined>(
+export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
   write: ApiWrite<TAnswer, TRequest, TShown>,
 ): WriteAction<TAnswer, TRequest, TShown>;
-export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefined>(
+export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
   write: ApiWrite<TAnswer, TRequest, TShown>,
 ): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace } {
   const queryClient = useQueryClient();
@@ -236,7 +320,7 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
           logger.error({ action: `${effects.log.action}.effectsFailed`, data: idsOf(request), err: fault }, 'A refused write could not finish its own follow-ups');
         } finally {
           // Whatever a definition's functions do, the press is always answered.
-          settle({ saved: false, error });
+          settle({ saved: false, error, refusal: refusalWords(error, write.refused) });
         }
         await rereads;
       },
@@ -253,5 +337,6 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
 
   // A mutation is a success from the run that saved until the next one starts, and never after a refusal.
   const savedInPlace = useMemo(() => ({ isShown: isSuccess }) as SavedInPlace, [isSuccess]);
-  return { error, isPending, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
+  const refusal = error === null ? null : refusalWords(error, write.refused);
+  return { error, isPending, refusal, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
 }

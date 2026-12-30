@@ -1,4 +1,4 @@
-import { Button } from "./button";
+import { CancelButton, SaveButton } from "./frame-buttons";
 
 /**
  * A dialog's footer: Cancel, then its one action. While the action runs both are held, and the
@@ -31,19 +31,17 @@ export function DialogActions({
 }) {
   return (
     <>
-      <Button disabled={isPending} onClick={onCancel} type="button" variant="secondary">
-        {cancelLabel}
-      </Button>
-      <Button
+      <CancelButton disabled={isPending} label={cancelLabel} onClick={onCancel} type="button" />
+      <SaveButton
+        busy={isPending}
         data-testid={actionTestId}
         disabled={isActionDisabled}
-        isLoading={isPending}
+        // In transition (#4236): a caller's own busy word. It leaves with its last caller; the spinner is the busy look.
+        label={isPending && pendingLabel ? pendingLabel : actionLabel}
         onClick={submitsForm ? undefined : onAction}
+        tone={tone}
         type={submitsForm ? "submit" : "button"}
-        variant={tone === "danger" ? "danger" : "primary"}
-      >
-        {isPending && pendingLabel ? pendingLabel : actionLabel}
-      </Button>
+      />
     </>
   );
 }

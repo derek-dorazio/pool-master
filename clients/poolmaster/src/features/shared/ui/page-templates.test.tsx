@@ -64,16 +64,17 @@ describe("PublicInviteJoinPage", () => {
   });
 
   it.each([
-    ["disabled", { disabled: true }],
-    ["busy", { isBusy: true, label: "Joining..." }],
-  ])("closes the button in the row and in the phone bar alike while the action is %s", (_state, overrides) => {
+    ["disabled", { disabled: true }, "disabled"],
+    // A busy button is held with aria-disabled, so the keyboard keeps its place on it.
+    ["busy", { isBusy: true, label: "Joining..." }, "aria-disabled"],
+  ])("closes the button in the row and in the phone bar alike while the action is %s", (_state, overrides, heldBy) => {
     const { scroll } = stubIntersectionObserver();
     const action = joinLeague(overrides);
     renderJoinPage({ primaryAction: action });
 
     scroll(false);
     for (const button of [screen.getByTestId("join"), screen.getByTestId("join-sticky")]) {
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute(heldBy);
       expect(button).toHaveTextContent(action.label);
     }
   });

@@ -93,7 +93,7 @@ describe("FormPage", () => {
     renderFormPage({ isPending: true });
 
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saving…" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("renders Cancel as a link back to cancelTo", () => {
@@ -159,7 +159,7 @@ describe("FormPage", () => {
     renderFormPage({ isPending: true, submitTestId: "save" });
     scroll(false);
     for (const button of [screen.getByTestId("save"), screen.getByTestId("save-sticky")]) {
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-disabled", "true");
       expect(button).toHaveTextContent("Saving…");
     }
   });
