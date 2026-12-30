@@ -31,7 +31,6 @@ const SUCCEED: BackgroundJobStatusMove<typeof BackgroundJobStatus.SUCCEEDED> = {
 const FAIL: BackgroundJobStatusMove<typeof BackgroundJobStatus.FAILED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.FAILED };
 const REQUEUE_TRY: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.QUEUED };
 import type { ClientFor } from '../composition/model-owners';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { DueRowClaims } from './due-row-claims';
 
 /** The starter's columns a job is read with: what screens name a person by. */
@@ -455,30 +454,6 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     });
     return count;
   }
-}
-
-/**
- * Queues jobs on any client, so an adapter can write them in the transaction of the change that
- * caused them: they commit or roll back together. A dedupe key a job waiting for its first try holds writes nothing
- * (ON CONFLICT DO NOTHING, which raises nothing that would abort the caller's transaction).
- * Resolves to how many were written.
- */
-export async function insertBackgroundJobs(
-  db: RepositoryClient | RepositoryTransactionClient,
-  requests: readonly BackgroundJobRequest[],
-): Promise<number> {
-  if (requests.length === 0) return 0;
-  const { count } = await backgroundJobsInsert(db, requests);
-  return count;
-}
-
-/**
- * The insert `insertBackgroundJobs` makes, unsent, for an adapter writing its change as a batch
- * transaction (`$transaction([...])`): appended to the batch, the jobs commit with the change.
- * Only for a non-empty `requests`.
- */
-export function backgroundJobsInsert(db: RepositoryClient | RepositoryTransactionClient, requests: readonly BackgroundJobRequest[]) {
-  return db.backgroundJob.createMany({ data: requests.map(toCreateData), skipDuplicates: true });
 }
 
 function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreateManyInput {

@@ -6,17 +6,13 @@ import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { Contest, SettledPickResult, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundRepository,
   moveEntrySlotStatus,
   moveEntrySlotStatusOf,
 } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks as writePicksOnSlot } from '../../support/prediction-writes';
 import { contestLiveStandingsJob, eventLiveStandingsJob } from '../../support/live-standings-jobs';
-import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, withBackgroundJobsFailing } from '../helpers';
+import { asWriteRouteCalls, cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, withBackgroundJobsFailing, integrationOwners } from '../helpers';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { coverageOfEvents, createContestRow, entrySlotOfEventInFixture, withFixtureConfiguration } from '../../support/contest-rows';
@@ -66,7 +62,7 @@ async function createWeek(label: string, startDate: Date) {
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await createSportEventRow(asWriteRouteCalls(new PrismaSportEventRepository(getAppPrisma())), {
+  const event = await createSportEventRow(asWriteRouteCalls(integrationOwners().events.sportEvents), {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
     name: label,
@@ -74,15 +70,15 @@ async function createWeek(label: string, startDate: Date) {
     status: 'SCHEDULED',
     autoLifecycleEnabled: true,
   });
-  await createRoundRows(getPrisma(), asWriteRouteCalls(new PrismaSportEventRoundRepository(getAppPrisma())), event, [{ roundNumber: 1, scheduledDate: startDate }]);
+  await createRoundRows(getPrisma(), asWriteRouteCalls(integrationOwners().events.sportEventRounds), event, [{ roundNumber: 1, scheduledDate: startDate }]);
   const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
-  const field = asWriteRouteCalls(new PrismaSportEventParticipantRepository(getAppPrisma()));
+  const field = asWriteRouteCalls(integrationOwners().events.sportEventParticipants);
   await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
-  const matchRepo = asWriteRouteCalls(new PrismaSportEventRoundMatchRepository(getAppPrisma()));
+  const matchRepo = asWriteRouteCalls(integrationOwners().events.sportEventRoundMatches);
   // Written out of order so the read's match-number order is the repository's, not insertion's.
   await matchRepo.replaceBracket(event.id, feedWrite([3, 1, 2].map((matchNumber) => ({
     id: randomUUID(),
@@ -874,7 +870,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
 
     const picks = await repos().gamePicks.findByEntriesAndEvents([first.id, second.id], [week1.event.id, week2.event.id]);
 
-    const field = await new PrismaSportEventParticipantRepository(getAppPrisma()).findBySportEvent(week1.event.id);
+    const field = await integrationOwners().events.sportEventParticipants.findBySportEvent(week1.event.id);
     const participantOf = (fieldRowId: string | null) => expectDefined(field.find((row) => row.id === fieldRowId)).participantId;
     const key = (row: readonly string[]) => row.join(':');
     expect(picks.map((pick) => key([pick.contestEntryId, pick.sportEventId, pick.sportEventRoundMatchId])).sort((left, right) => left.localeCompare(right))).toEqual([

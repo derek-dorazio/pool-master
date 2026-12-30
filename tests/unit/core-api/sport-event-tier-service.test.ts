@@ -2,7 +2,7 @@ import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { AdminOverrideFact, AdminOverrideKind, ContestType, FieldOrderBasis, MatchStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind, type SportEventParticipant } from '@poolmaster/shared/domain';
 import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import { pickSheetTierGroups, seasonPoolValues, SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
@@ -61,7 +61,7 @@ function setup(status: SportEventStatus = SportEventStatus.DRAFT) {
     now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(), setSlots: store.setSlots(),
-    valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS,
+    valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS,
     field: store.fieldRepo(), eventGames: store.eventGames(),
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
@@ -495,7 +495,7 @@ describe('SportEventTierService — assignment', () => {
     const setSlots = store.setSlots();
     const findBySlots = jest.spyOn(tiers, 'findBySlots');
     const counted = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const sizes = await counted.tierSizesOfSlots([raceSlot, unplacedSlot], TierSetKind.FIELD, new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]]));
 
@@ -620,7 +620,7 @@ describe('SportEventTierService — assignment', () => {
     const asked: string[] = [];
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
       now: () => new Date(),
-      sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(),
+      sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(),
       participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(),
       ratings: { findFieldRatings: async (sportEventId) => { asked.push(sportEventId); return new Map(); } },
     });
@@ -851,7 +851,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const setSlots = store.setSlots();
     const findTiers = jest.spyOn(tiers, 'findBySlot');
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const heldField = await store.fieldRepo().findBySportEvent(event.id);
 
     const both = await read(service, store, event.id, heldField);
@@ -890,7 +890,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
       jest.spyOn(field, 'findBySportEvents'),
     ];
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const byEvent = await service.getEffectiveTiersForSportEvents([event.id, second.id, untiered.id], contestSetOf(store, event.id, second.id, untiered.id));
 
@@ -921,7 +921,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const reads = [jest.spyOn(tiers, 'findBySlots'), jest.spyOn(valuations, 'findBySlots')];
     const fieldReads = [jest.spyOn(field, 'findBySportEvents'), jest.spyOn(field, 'findBySportEvent')];
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     // One entry's picked row alone, with the set's cap, and nothing for an event with no set (#4096).
     const ofRow = await service.pickValuesOfRows(event.id, contestSetOf(store, event.id), [placed.id]);
@@ -963,7 +963,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const players = jest.spyOn(field, 'findPlayersBySportEvents').mockResolvedValue([{ ...row, participantId: 'player-1' }]);
     const teams = jest.spyOn(field, 'findBySportEvents');
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
     const byEvent = await service.getEffectiveTiersForSportEvents([event.id], { ...contestSetOf(store, event.id), setKind: TierSetKind.PLAYER });
 
@@ -979,7 +979,7 @@ describe('SportEventTierService pick sheet reads — what a pick change checks a
     const findPickSheetRows = jest.fn(async () => rows);
     const findCheapestOpenRows = jest.fn(async () => rows);
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS,
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS,
       field: { ...store.fieldRepo(), findPickSheetRows, findCheapestOpenRows }, eventGames: store.eventGames(), participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     return { service, findPickSheetRows, findCheapestOpenRows };
@@ -1209,7 +1209,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
       now: () => new Date(),
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(), setSlots: store.setSlots(),
-      valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS,
+      valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS,
       field: store.fieldRepo(), eventGames: store.eventGames(),
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),
@@ -1368,7 +1368,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     const sportEvents = store.sportEventRepo();
     const countTiers = jest.spyOn(sportEvents, 'countTiers');
     const counting = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents, tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents, tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const slotless = store.addEvent({ status: SportEventStatus.DRAFT });
     const countCovering = (...coveredSlotDefinitionIds: string[]) => counting.countTiersOfSet(event.id, { coveredSlotDefinitionIds, setKind: TierSetKind.FIELD });
 
@@ -1397,7 +1397,7 @@ describe('SportEventTierService slot route reads (#3988)', () => {
     const setSlots = store.setSlots();
     const listReads = [jest.spyOn(setSlots, 'findTierSlots'), jest.spyOn(setSlots, 'findSetSlotOfEach'), jest.spyOn(setSlots, 'findContestSetSlots')];
     const service = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
-      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+      now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
     const notPlayed = { code: 'SPORT_EVENT_SLOT_NOT_FOUND', statusCode: 404 };
 
     await expect(service.requirePlayedInSlot(event.id, slot.seasonSlotId)).resolves.toBe(slot.id);

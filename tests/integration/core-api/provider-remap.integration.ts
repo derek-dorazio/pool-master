@@ -29,7 +29,6 @@ import {
   eventDatesFromSlots,
   PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
@@ -153,7 +152,7 @@ function remapServiceBuilt(now: () => Date = () => NOW) {
     identity: identityMappings(),
     providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
     participants: integrationOwners().participants.participants,
-    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+    eventRows: integrationAdapters(getAppPrisma()).sportEvents,
     jobs: testJobQueue(),
     now,
   });
@@ -177,7 +176,7 @@ async function runRemapJob(
     identity: identityMappings(),
     providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
     participants: integrationOwners().participants.participants,
-    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+    eventRows: integrationAdapters(getAppPrisma()).sportEvents,
     jobs: jobs.queue,
     now,
   });
@@ -614,7 +613,7 @@ async function mappedGame(league: Awaited<ReturnType<typeof footballLeague>>, ex
     data: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: `Remap Week ${randomUUID().slice(0, 6)}`, startDate: expectDefined(eventDatesFromSlots([{ startsAt, endsAt: null, endsAtPrecision: null }])).startDate },
     select: { id: true, sportLeagueSeasonId: true, startDate: true },
   });
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startsAt }]));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: startsAt }]));
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportEventSlotId: true } });
   const sportEventSlotId = round.sportEventSlotId;
   const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: false });

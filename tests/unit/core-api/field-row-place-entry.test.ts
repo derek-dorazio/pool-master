@@ -50,7 +50,7 @@ function entry({ family = ScoringFamily.STROKE_PLAY, standing = fedStanding(), s
   // Each step in order: the event's lock, and each read of the standing, so a test can see the lock comes first.
   const steps: string[] = [];
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : scope.kind}`); },
+    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : scope.kind}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => standingOverride,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(ROW_ID, { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.FIELD_ROW_PLACE, { sportEventId: EVENT_ID, sportEventParticipantId: ROW_ID }) }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, closedValue: close.closedValue }); return true; },
@@ -65,7 +65,7 @@ function entry({ family = ScoringFamily.STROKE_PLAY, standing = fedStanding(), s
     fieldGames: { findStandingsOfRows: async (ids) => { steps.push('read standing'); return standings.filter((each) => ids.includes(each.sportEventParticipantId)); } },
     places: { writePlace },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     now: () => NOW,
   });
   return { placeEntry, writePlace, opened, closed, steps, standings };

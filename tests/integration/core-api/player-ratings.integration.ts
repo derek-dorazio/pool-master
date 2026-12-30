@@ -31,7 +31,6 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { RatingBoxScoreBackfill, type RatingBoxScoreBackfillDeps } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { BackfillRatingBoxScoresJobPayloadSchema } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill-job';
 import { testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
-import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -272,7 +271,7 @@ describe('rating a league\'s players', () => {
   it('scoring a completed slot\'s Games under the composite writes a rating of the league with the scores, so the queued scoring closes the loop', async () => {
     const { league, weeks, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
     await boxScore(1, () => 9, false);
-    const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: integrationOwners().events.gamePlayerStats, scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobUnit);
+    const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: integrationOwners().playerScores.gamePlayerScores, contests: integrationOwners().contests.playerPickContests, profiles: integrationOwners().profiles.platformScoringProfiles, stats: integrationOwners().events.gamePlayerStats, eventRows: integrationAdapters().sportEvents, eventResults: integrationEventResults() }), viaJobUnit);
 
     await expect(scores.scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: (weeks[0]?.games ?? []).map((game) => game.id) })).resolves.toMatchObject({ gamesScored: 1 });
 
@@ -584,7 +583,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
   const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['fetch']>) => endJobAnswer(() => fetchThenWrite(answering.fetch(...args), new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK))) };
-  const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: integrationOwners().events.gamePlayerStats, scopeLocks: integrationAdapters().scopeLocks, eventResults: integrationEventResults() }), viaJobHandler);
+  const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: integrationOwners().playerScores.gamePlayerScores, contests: integrationOwners().contests.playerPickContests, profiles: integrationOwners().profiles.platformScoringProfiles, stats: integrationOwners().events.gamePlayerStats, eventRows: integrationAdapters().sportEvents, eventResults: integrationEventResults() }), viaJobHandler);
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),
     RATE_LEAGUE_PLAYERS: async (payload) => ({ changedCount: (await service().rateLeague(payload.sportLeagueId)).ratingsChanged }),

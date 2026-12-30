@@ -9,7 +9,8 @@
  * (`rules/architecture-rules.md` §5 *Every data call says what it is for*). The types stop an
  * adapter built for one owner from querying another owner's table directly; they do not stop a
  * relation followed from an owned model, nor an adapter still built on the whole client. A
- * `where` on another owner's column is allowed and is not listed. Once an owner's tables are
+ * `where`, an order or a count on another owner's table is not listed: its owner exports the ones on
+ * its facts by name, which review holds. Once an owner's tables are
  * behind its named functions, nothing here should name them; a place that does is a finding
  * against that hold.
  *
@@ -159,7 +160,7 @@ export function modelsWithNoOwner(owners, relations) {
 
 /** The scan's markdown: classes querying several owners' tables, then relations followed into another owner's model. */
 export function foreignJoinsReport(joins, unowned = []) {
-  const lines = ['## Queries that reach another owner\'s tables', '', 'Owners are read from `ModelOwners`. A `where` on another owner\'s column is allowed and is not listed.', ''];
+  const lines = ['## Queries that reach another owner\'s tables', '', 'Owners are read from `ModelOwners`. A `where`, an order or a count on another owner\'s table is not listed.', ''];
   if (unowned.length > 0) {
     lines.push(
       `### The owner table could not be read in full: ${unowned.length} model(s) of the schema have no owner here`,

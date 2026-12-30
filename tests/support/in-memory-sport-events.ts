@@ -31,7 +31,7 @@ import type {
   BracketSeatRepository,
   SportEventSlotParticipantValuationRepository,
   ScoringFieldRow,
-  SportEventParticipantView,
+  FieldRowWithHandValues,
   GameSideScoreWrite,
   MatchSideTeam,
   SportEventRoundMatchGameRepository,
@@ -54,7 +54,8 @@ import type {
   SportRepository,
   PlatformPricingProfileRepository,
   PlatformTierProfileRepository,
-  ScopeLocks,
+  EventSeasonReader,
+  SportEventContestReader,
 } from '@poolmaster/shared/db';
 import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
@@ -99,6 +100,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { sportRowKeys } from './sport-rows';
 import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
+import type { EventReleaseFactsReads } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -191,7 +193,7 @@ export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
  * An event's own name and venue (#3285) in a unit test: their one entry over the store's events,
  * with the overrides it opens kept in memory, read by the entry and the events sync alike.
  */
-export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findRowById' | 'findNameShape' | 'writeFacts' | 'markScheduleChanged'>, domainEvents: Pick<DomainEvents, 'collect'> = testDomainEvents()): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'scopeLocks'> & { opened: StandingAdminOverride[] } {
+export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findRowById' | 'findNameShape' | 'writeFacts' | 'markScheduleChanged'>, domainEvents: Pick<DomainEvents, 'collect'> = testDomainEvents()): Pick<SportEventServiceDeps, 'eventFacts' | 'overrides' | 'findings' | 'eventRows'> & { opened: StandingAdminOverride[] } {
   const opened: StandingAdminOverride[] = [];
   const overrides = {
     standingOverridesToWrite: async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => opened.filter((row) => facts.includes(row.fact) && 'sportEventId' in scope && 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId),
@@ -217,25 +219,25 @@ export function eventOwnFacts(sportEvents: Pick<SportEventRepository, 'findRowBy
   const entries = new AdminOverrideEntries({
     years: OPEN_CHAMPIONSHIP_YEARS,
     overrides: {
+      lockScope: async () => undefined,
       open,
       openMany: async (many) => { for (const entry of many) await open(entry); },
       closeByAdmin: async () => false,
       closeManyByAdmin: async () => [],
     },
-    scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
   });
   return {
     eventFacts: new EventFactEntries({ sportEvents, overrides, entries, domainEvents, now: () => new Date() }),
     overrides,
     findings: { raiseOverrideFlags: async () => undefined, resolveOfClosedOverrides: async () => 0 },
-    scopeLocks: UNCONTENDED_SCOPE_LOCKS.scopeLocks,
+    eventRows: UNCONTENDED_EVENT_ROWS.eventRows,
     opened,
   };
 }
 
 /** One process, no other writer: an event's row lock has nothing to wait for (#3555, #3506). */
-export const UNCONTENDED_SCOPE_LOCKS: { scopeLocks: ScopeLocks } = {
-  scopeLocks: { lock: async () => undefined, lockEach: async () => undefined },
+export const UNCONTENDED_EVENT_ROWS: { eventRows: Pick<SportEventRepository, 'lockForWrite'> } = {
+  eventRows: { lockForWrite: async () => undefined },
 };
 
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
@@ -888,6 +890,8 @@ export class InMemorySportEvents {
   mappingRepo(): SportLeagueParticipantProviderMappingRepository {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
+      findFeedIdsInLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findFeedIdsInLeague'),
+      findFeedIdOfEach: unexercised('SportLeagueParticipantProviderMappingRepository.findFeedIdOfEach'),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
       findShownIdsOfLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIdsOfLeague'),
       findShownIds: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIds'),
@@ -942,7 +946,6 @@ export class InMemorySportEvents {
       },
       // No event here is read by its slots' codes: the feed scope is the repository's, tested on Postgres.
       findFeedScope: async (sportEventId) => this.feedScopes.get(sportEventId) ?? null,
-      findPlacedGames: async (sportEventId) => this.placedGames.get(sportEventId) ?? [],
       findCoveredAtProvider: async ({ sportLeagueSeasonId }) => this.coveredAtProvider.get(sportLeagueSeasonId) ?? [],
       findFieldFeedIds: async (providerCode, sportLeagueId, ids) => {
         const provider = TEST_PROVIDER_ROWS[providerCode].id;
@@ -1008,7 +1011,7 @@ export class InMemorySportEvents {
         if (moved.length > 0) this.backgroundJobs.push(...(move.jobs ?? []));
         return moved.map((row) => row.id);
       },
-      deleteTestSlot: async () => { throw new Error('not used'); },
+      lockForWrite: UNCONTENDED_EVENT_ROWS.eventRows.lockForWrite,
       delete: async (id, jobs) => {
         this.backgroundJobs.push(...jobs);
         const entryIds = new Set(this.field.filter((row) => row.sportEventId === id).map((row) => row.id));
@@ -1039,7 +1042,6 @@ export class InMemorySportEvents {
         )))
         .sort((left, right) => left.tierNumber - right.tierNumber)
         .map((tier) => tier.tierNumber),
-      countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       // As the adapter: in the one play order, each slot placed in its phase's one competition.
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])].sort((left, right) => compareInPlayOrder(this.playPlaceOf(left), this.playPlaceOf(right)))])),
       findSlotStartTiming: async (id) => {
@@ -1087,13 +1089,6 @@ export class InMemorySportEvents {
       // events the provider syncs, whether or not they have an id of their own (#2338).
       findNotifiedEventsByProviderId: unexercised('SportEventRepository.findNotifiedEventsByProviderId'),
       findNotifiedEventsOfGames: unexercised('SportEventRepository.findNotifiedEventsOfGames'),
-      findReleaseFacts: async (event) => ({
-        contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
-        rosterSetupCount: this.rosterSetupCounts.get(event.id) ?? 1,
-        emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,
-        unnamedSeedGroups: [],
-        formatScored: event.format === null ? null : (this.scoredFormatsByLeague.get(event.sportLeagueId) ?? []).includes(event.format),
-      }),
       // An event is a candidate by its next slot to start (#2049), as the adapter narrows it.
       findAutoReleaseCandidates: async (now, horizon) => [...this.events].sort((left, right) => compareText(left.id, right.id)).flatMap((row) => {
         const league = this.sportLeagues.find((candidate) => candidate.id === row.sportLeagueId);
@@ -1275,8 +1270,33 @@ export class InMemorySportEvents {
         this.field = this.field.filter((row) => !ids.includes(row.id));
         this.valuationRows = this.valuationRows.filter((row) => !ids.includes(row.sportEventParticipantId));
       },
-      countPicks: async (id) => this.picksByEntry.get(id) ?? 0,
-      findPicked: async (ids) => ids.filter((id) => (this.picksByEntry.get(id) ?? 0) > 0),
+    };
+  }
+
+  /** The contests on the store's events, and the picks of its field rows, as the contests owner answers them (`SportEventContestReader`). */
+  eventContests(): Pick<SportEventContestReader, 'countAllOnEvent' | 'countPicksOfRow' | 'findPickedRowIds'> {
+    return {
+      countAllOnEvent: async (id) => this.contestsByEvent.get(id) ?? 0,
+      countPicksOfRow: async (id) => this.picksByEntry.get(id) ?? 0,
+      findPickedRowIds: async (ids) => ids.filter((id) => (this.picksByEntry.get(id) ?? 0) > 0),
+    };
+  }
+
+  /** The Season slots an event's Games are placed in (`EventSeasonReader`), from the placements a test sets. */
+  eventSeasons(): Pick<EventSeasonReader, 'findPlacedGames'> {
+    return { findPlacedGames: async (sportEventId) => this.placedGames.get(sportEventId) ?? [] };
+  }
+
+  /** What an event's release asks about it (`EventReleaseFactsReader`), from the counts a test sets. */
+  releaseFacts(): Pick<EventReleaseFactsReads, 'read'> {
+    return {
+      read: async (event) => ({
+        contestSetupCount: this.contestSetupCounts.get(event.sportLeagueId) ?? 1,
+        rosterSetupCount: this.rosterSetupCounts.get(event.id) ?? 1,
+        emptySeatCount: this.emptySeatCounts.get(event.id) ?? null,
+        unnamedSeedGroups: [],
+        formatScored: event.format === null ? null : (this.scoredFormatsByLeague.get(event.sportLeagueId) ?? []).includes(event.format),
+      }),
     };
   }
 
@@ -1499,7 +1519,7 @@ export class InMemorySportEvents {
   }
 
   /** One field row with everything the field read carries, as copies. */
-  private fieldRow(entry: SportEventParticipant, sportLeagueId: string, seasonSlotId?: string): SportEventParticipantView {
+  private fieldRow(entry: SportEventParticipant, sportLeagueId: string, seasonSlotId?: string): FieldRowWithHandValues {
     const standing = this.standingRows.find((row) => row.sportEventParticipantId === entry.id);
     // The tier-set slot's set's (#2044), or the named slot's, as a field read shows it.
     const tierSetSlotId = this.tierSlotsOf(entry.sportEventId).find((slot) => (seasonSlotId === undefined ? slot.isTierSetSlot : slot.seasonSlotId === seasonSlotId))?.id;

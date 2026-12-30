@@ -20,13 +20,6 @@ import {
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import {
-  
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { pickEmLeaderboardSchema } from '../../support/registered-schema';
 import { refreshEventLocks } from '../event-locks';
@@ -36,7 +29,7 @@ import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { writePicks } from '../../support/prediction-writes';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { recordStatements, statementCounts, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -89,7 +82,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
     name: label,
@@ -97,18 +90,18 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
     status,
     autoLifecycleEnabled: false,
   }));
-  await asWriteRoute(() => createRoundRows(getPrisma(), new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: startDate }]));
+  await asWriteRoute(() => createRoundRows(getPrisma(), integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: startDate }]));
   // The week is its Season slot (18.A0): the slot stands where its games' results would have moved it.
   // These games carry no results, so a root admin moves the slot where its results would have.
   await setEventSlotsStatusByHand(prisma, event.id, SEASON_SLOT_STATUS_OF_WEEK[status], (await createTestUser({ isRootAdmin: true })).user.id);
   const teams = await Promise.all(['Bills', 'Jets', 'Chiefs', 'Raiders', 'Eagles', 'Giants'].map((name) => prisma.sportLeagueParticipant.create({
     data: { sportLeagueId: sportLeague.id, name: `${name} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' },
   })));
-  const field = eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany']);
+  const field = eachCallAsWriteRoute(integrationOwners().events.sportEventParticipants, ['createMany']);
   await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
   const rows = await field.findBySportEvent(event.id);
   const rowOf = (index: number) => expectDefined(rows.find((row) => row.participantId === teams[index]?.id));
-  const matchRepo = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
+  const matchRepo = eachCallAsWriteRoute(integrationOwners().events.sportEventRoundMatches, ['replaceBracket']);
   await matchRepo.replaceBracket(event.id, feedWrite([1, 2, 3].map((matchNumber) => ({
     id: randomUUID(),
     roundNumber: 1,
@@ -136,7 +129,7 @@ async function createWeek(label: string, startDate: Date, status: SportEventStat
 
 /** Every game of the week played, home winning each 20-17, so the last game totals 37 points. */
 async function playWeek(games: readonly SportEventRoundMatchResults[]) {
-  const matches = eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']);
+  const matches = eachCallAsWriteRoute(integrationOwners().events.sportEventRoundMatches, ['replaceBracket']);
   for (const game of games) {
     await matches.applyResults({ results: [singleGameResult(game, { winnerSideNumber: HOME_SIDE, scores: [17, 20] })], sideFills: [], standings: [] });
   }
@@ -248,7 +241,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
     const read = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId).then(({ board }) => board.entries.map((entry) => entry.standing));
     const before = await recordStatements(read);
     const third = expectDefined(season.liveWeek.games[2]);
-    await eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket']).applyResults({
+    await eachCallAsWriteRoute(integrationOwners().events.sportEventRoundMatches, ['replaceBracket']).applyResults({
       results: [{
         ...singleGameResult(third, { winnerSideNumber: null, scores: [3, 7] }),
         status: MatchStatus.IN_PROGRESS, completedAt: null, outcomes: [AWAY_SIDE, HOME_SIDE].map((sideNumber) => ({ sideNumber, outcome: MatchSideOutcome.PENDING })),

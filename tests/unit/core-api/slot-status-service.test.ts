@@ -2,7 +2,6 @@ import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-back
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { EventSlotState, SeasonSlotStatusState, SlotPlay, SlotPlayReader, SlotPlayWriter, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import {
-  AdminOverrideLockScope,
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
   CONTEST_SETTLES_FROM,
@@ -140,10 +139,10 @@ function service(slots: StoredSlot[], event: WholeSportEvent | null = eventOf(),
     competitions,
     results: { record: async () => 0 },
     schedule: { markScheduleChanged: async () => undefined },
-    scopeLocks: { lockEach: async () => undefined },
+    eventRows: { lockForWrite: async () => undefined },
     unitOfWork: passThroughUnitOfWork,
   });
-  const scopeLocks = { lock: jest.fn(async () => undefined) };
+  const eventRows = { lockForWrite: jest.fn(async (_sportEventIds: readonly string[]) => undefined) };
   const admin = calledVia(new AdminSlotStatusService({
     years: OPEN_CHAMPIONSHIP_YEARS,
     now,
@@ -155,9 +154,9 @@ function service(slots: StoredSlot[], event: WholeSportEvent | null = eventOf(),
     domainEvents: testDomainEvents(),
     derivations,
     competitions,
-    scopeLocks,
+    eventRows,
   }), viaAdmin());
-  return { slotStatuses, admin, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions, scopeLocks };
+  return { slotStatuses, admin, store, transitions, eventLifecycle, findings, locks, tiebreakers, contests, competitions, eventRows };
 }
 
 describe('SlotStatusService.refreshSlots', () => {
@@ -382,13 +381,13 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
   });
 
   it('takes the event\'s row lock before it reads or writes the slot, so it never holds the slot while waiting on a lock refresh that holds the event (#3080)', async () => {
-    const { admin, store, scopeLocks } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.COMPLETED])], eventOf({ status: SportEventStatus.IN_PROGRESS }), () => SET_AT);
+    const { admin, store, eventRows } = service([slot('slot-1', SeasonSlotStatus.IN_PROGRESS, [MatchStatus.COMPLETED])], eventOf({ status: SportEventStatus.IN_PROGRESS }), () => SET_AT);
     let writtenWhenLocked: number | null = null;
-    scopeLocks.lock.mockImplementation(async () => { writtenWhenLocked = store.written.length; });
+    eventRows.lockForWrite.mockImplementation(async () => { writtenWhenLocked = store.written.length; });
 
     await set(admin, 'slot-1', SeasonSlotStatus.COMPLETED);
 
-    expect(scopeLocks.lock).toHaveBeenCalledWith({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID });
+    expect(eventRows.lockForWrite).toHaveBeenCalledWith([EVENT_ID]);
     expect(writtenWhenLocked).toBe(0);
     expect(store.written).toHaveLength(1);
   });

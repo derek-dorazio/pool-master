@@ -17,7 +17,6 @@ import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse, type ContestLeaderboardResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -512,7 +511,7 @@ describe('a Clutch Card through the API (#2030)', () => {
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_FIELD_NOT_DECIDED']);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status).toBe('DRAFT');
     // The second semifinal's winner is placed: the card now waits only for the final's stars' tiers.
-    await new PrismaSportEventRoundMatchRepository(getAppPrisma()).placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }], new Date());
+    await integrationOwners().events.sportEventRoundMatches.placeSides([{ id: finalGame.id, sides: [{ sideNumber: 2, sportEventParticipantId: playoff.teamRowOf(2) }] }], new Date());
     const waiting = await open();
     expect([waiting.statusCode, errorCode(waiting)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
   });

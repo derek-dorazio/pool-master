@@ -12,6 +12,7 @@ import type {
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryLimit,
+  EventSetupCounts,
 } from '@poolmaster/shared/db';
 import type {
   ContestConfigTemplate,
@@ -31,7 +32,7 @@ import type {
   ScoringDefinition,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
-import { compareCoveredSlots } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, TierSetKind, tierSetContestTypes } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -240,6 +241,16 @@ export class PrismaContestSetupRepository
 
   async countSetupsOfSportLeague(sportLeagueId: string): Promise<number> {
     return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
+  }
+
+  async countSetups({ sportLeagueId, slotDefinitionIds }: { sportLeagueId: string; slotDefinitionIds: readonly string[] }): Promise<EventSetupCounts> {
+    const setups = await this.prisma.contestConfigTemplate.findMany({
+      where: { active: true, sportLeagueId },
+      select: { contestType: true, _count: { select: { slots: { where: { sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] } } } } } },
+    });
+    // Those that pick from its tiers or under its price cap: tiered and budget, over one of its slots.
+    const rosterTypes: readonly string[] = tierSetContestTypes(TierSetKind.FIELD);
+    return { contestSetupCount: setups.length, rosterSetupCount: setups.filter((setup) => rosterTypes.includes(setup.contestType) && setup._count.slots > 0).length };
   }
 
   async findSetupById(id: string): Promise<ContestConfigTemplate | null> {

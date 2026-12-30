@@ -1,6 +1,6 @@
 import type { PrismaPlayInOutcome } from '@prisma/client';
+import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
-import type { RepositoryTransactionClient } from '../core/repository-client';
 
 /** A definition play-in link as a Season copy reads it. */
 const DEFINITION_LINK_SELECT = { id: true, slotId: true, matchNumber: true, outcome: true, toDefinitionSeatId: true, toMatchNumber: true, toSideNumber: true } as const;
@@ -46,15 +46,11 @@ export async function copyPlayInLinks(
     if (toSeat === undefined) return [];
     return [seasonLinkOf(source, link, toSeat?.id ?? null)];
   }));
-  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+  if (data.length > 0) await forgettingReads(ReadMemoKey.playInLinks, () => tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true }));
 }
 
-/**
- * What a test slot's link copy reads of a Season slot (#3693): its definition's play-in links and
- * its own test seats. A select an event read can carry, so an event made with its slots reads it
- * in the same joined statement (`SportEventRepository.createMany`).
- */
-export const EVENT_LINK_SEASON_SLOT_SELECT = {
+/** What a test slot's link copy reads of a Season slot (#3693): its definition's play-in links and its own test seats. */
+const EVENT_LINK_SEASON_SLOT_SELECT = {
   id: true,
   isTestData: true,
   sportLeagueSeasonCompetitionId: true,
@@ -71,19 +67,6 @@ interface EventLinkSlot {
   bracketSeats: ReadonlyArray<{ id: string; definitionSeatId: string | null }>;
 }
 
-/**
- * Copies the definition's play-in links (#2369) between the test slots each of these events holds
- * (#3693): a test event is one bracket of its own, the slots its document names
- * (`providerEventGroupOf`), so a test play-in slot links only to its own event's seats. A link
- * whose main-round slot the event does not hold yet waits for the document that names it, and a
- * link already copied is skipped by its source key. Writes once, only when a link is new; reads
- * nothing, the events' slots having been read with `EVENT_LINK_SEASON_SLOT_SELECT`.
- */
-export async function writeEventPlayInLinks(tx: RepositoryTransactionClient, events: ReadonlyArray<{ slots: ReadonlyArray<{ seasonSlot: EventLinkSlot }> }>): Promise<void> {
-  const data = eventPlayInLinksOf(events);
-  if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
-}
-
 /** The play-in links between the test slots each event holds, from its slots as read. */
 function eventPlayInLinksOf(events: ReadonlyArray<{ slots: ReadonlyArray<{ seasonSlot: EventLinkSlot }> }>) {
   return events.flatMap((event) => {
@@ -98,7 +81,14 @@ function eventPlayInLinksOf(events: ReadonlyArray<{ slots: ReadonlyArray<{ seaso
   });
 }
 
-/** `writeEventPlayInLinks` for the slots of each group, one test event's, not read yet: one read of them all first. */
+/**
+ * Copies the definition's play-in links (#2369) between the test slots of each group, one test
+ * event's (#3693): a test event is one bracket of its own, the slots its document names
+ * (`providerEventGroupOf`), so a test play-in slot links only to its own event's seats. A link
+ * whose main-round slot the event does not hold yet waits for the document that names it, and a
+ * link already copied is skipped by its source key. One read of the groups' slots, and one write
+ * when a link is new.
+ */
 export async function copyTestPlayInLinks(db: ClientFor<'sportCatalog'>, groups: ReadonlyArray<readonly string[]>): Promise<void> {
   if (groups.length === 0) return;
   const rows = await db.sportLeagueSeasonCompetitionSlot.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(groups.flat())] }, isTestData: true }, select: EVENT_LINK_SEASON_SLOT_SELECT });
@@ -109,7 +99,7 @@ export async function copyTestPlayInLinks(db: ClientFor<'sportCatalog'>, groups:
       return seasonSlot === undefined ? [] : [{ seasonSlot }];
     }),
   })));
-  if (data.length > 0) await db.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+  if (data.length > 0) await forgettingReads(ReadMemoKey.playInLinks, () => db.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true }));
 }
 
 /** A Season play-in link row: the definition link copied from one Season slot, to its Season seat or a match side. */

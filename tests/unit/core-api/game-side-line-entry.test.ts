@@ -65,7 +65,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   const locked: Array<{ scope: AdminOverrideScope; standingReadsBefore: number }> = [];
   let standingReads = 0;
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { locked.push({ scope, standingReadsBefore: standingReads }); },
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, standingReadsBefore: standingReads }); },
     standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
       standingReads += 1;
       return standing.includes(subject.fact)
@@ -92,7 +92,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     ...gameReadersOver(inMemoryMatchReads(async () => stored)),
     games: { findSideResultId },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });

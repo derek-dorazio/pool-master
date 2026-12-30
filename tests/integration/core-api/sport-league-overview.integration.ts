@@ -7,8 +7,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AutoReleaseCheckOutcome, ContestType, PositionProviderCodeMeaning, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { SportLeagueOverviewListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { asJobUnit, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { findUnindexedScans } from '../index-check';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -96,7 +95,7 @@ describe('SportLeagueOverviewReader', () => {
     const earliest = await event(tour.id, { championshipYear: 2028, startDate: days(8) });
     await event(tour.id, { championshipYear: 2029, startDate: days(760) });
     const held = await event(tour.id, { championshipYear: 2027, startDate: days(30), status: 'DRAFT' });
-    await asJobUnit(() => new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(held.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }));
+    await asJobUnit(() => integrationOwners().events.sportEvents.recordAutoReleaseCheck(held.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }));
     const run = (kind: 'EVENTS' | 'FIELD' | 'SCORES', status: 'COMPLETED' | 'FAILED', createdAt: Date, errorMessage: string | null = null) => ({
       kind, trigger: 'SCHEDULE' as const, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: tour.id, status, createdAt, errorMessage,
     });
@@ -310,7 +309,7 @@ describe('PrismaSportEventRepository.recordAutoReleaseCheck', () => {
   it('stores a held check and reads it back, overwrites it with a release, and clears it', async () => {
     const tour = await sportLeague('Release Tour');
     const draft = await event(tour.id, { championshipYear: 2027, startDate: days(3), status: 'DRAFT' });
-    const repository = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['recordAutoReleaseCheck']);
+    const repository = eachCallAsWriteRoute(integrationOwners().events.sportEvents, ['recordAutoReleaseCheck']);
     const stored = async () => getPrisma().sportEvent.findUniqueOrThrow({
       where: { id: draft.id },
       select: { autoReleaseCheckedAt: true, autoReleaseOutcome: true, autoReleaseFailedChecks: true },
@@ -334,7 +333,7 @@ describe('PrismaSportEventRepository.recordAutoReleaseCheck', () => {
     const tour = await sportLeague('Release Write Tour');
     const auto = await event(tour.id, { championshipYear: 2027, startDate: days(3), status: 'DRAFT' });
     const byHand = await event(tour.id, { championshipYear: 2028, startDate: days(3), status: 'DRAFT' });
-    const repository = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['recordAutoReleaseCheck', 'moveStatus']);
+    const repository = eachCallAsWriteRoute(integrationOwners().events.sportEvents, ['recordAutoReleaseCheck', 'moveStatus']);
     await repository.recordAutoReleaseCheck(byHand.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] });
 
     await repository.moveStatus([auto.id], {

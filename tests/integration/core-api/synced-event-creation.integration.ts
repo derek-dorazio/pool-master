@@ -126,7 +126,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
-    scopeLocks: integrationAdapters(prisma).scopeLocks,
+    seasonRows: integrationAdapters(prisma).sportLeagueSeasons,
     runMarks: new FetchingJobRunMarks(runLedger, integrationJobUnitOfWork(prisma)),
     seasons: integrationAdapters(prisma).sportLeagueSeasons,
     findings,

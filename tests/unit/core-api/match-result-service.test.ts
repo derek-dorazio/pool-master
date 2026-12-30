@@ -8,7 +8,7 @@ import { MatchFormat, ProviderCode, StartPrecision, BackgroundJobSubjectKind, Ba
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
-import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventContestsActivationJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
@@ -59,7 +59,7 @@ const BRACKET_ENTRIES: TestEntryPoints<SportEventBracketService> = { loadBracket
  * A test's result service: the event's lock never contended, and the feed's results raised by the
  * real results step (#3113) over the test's own domain events, so what they record is what follows.
  */
-type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLocks' | 'derivations'> & {
+type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'eventRows' | 'derivations'> & {
   domainEvents: MatchResultServiceDeps['domainEvents'] & Pick<DomainEvents, 'collectResults'>;
   /** The results step a test reads; one over the test's domain events when it reads none. */
   eventResults?: TestEventResults;
@@ -68,7 +68,7 @@ type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'scopeLoc
 };
 const resultService = ({ eventResults, derivations, ...deps }: ResultServiceDeps) => {
   const results = eventResults ?? testEventResults(deps.domainEvents);
-  return calledVia(new MatchResultService({ ...UNCONTENDED_SCOPE_LOCKS, derivations: derivations ?? recordingDerivations(undefined, { results }), ...deps }), RESULT_ENTRIES);
+  return calledVia(new MatchResultService({ ...UNCONTENDED_EVENT_ROWS, derivations: derivations ?? recordingDerivations(undefined, { results }), ...deps }), RESULT_ENTRIES);
 };
 type BracketServiceDeps = ConstructorParameters<typeof SportEventBracketService>[0];
 const bracketService = (deps: Omit<BracketServiceDeps, 'derivations'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), ...deps }), BRACKET_ENTRIES);
@@ -207,7 +207,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     return store.addToField(event.id, team.id, { seedNumber: index + 1 });
   });
   let sequence = 0;
-  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -247,7 +247,7 @@ async function week() {
   const [bills, jets, chiefs, raiders] = ['Bills', 'Jets', 'Chiefs', 'Raiders'].map((name) =>
     store.addToField(event.id, store.addParticipant(sportRow.id, name, { participantType: 'TEAM' }).id));
   let sequence = 0;
-  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const brackets = bracketService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),

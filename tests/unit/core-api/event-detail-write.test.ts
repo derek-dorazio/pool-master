@@ -1,4 +1,4 @@
-import { AdminOverrideLockScope, ProviderCode, Sport, SportEventParticipantStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { ProviderCode, Sport, SportEventParticipantStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { EventDetailWrite, type EventDetailWriteDeps } from '../../../packages/core-api/src/modules/ingestion/persistence/event-detail-write';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { mockFn } from '../../support/mock-fn';
@@ -25,7 +25,7 @@ function harness(frozen: boolean) {
   const syncGames = mockFn<EventDetailWriteDeps['providerGames']['syncGames']>(async () => { throw new Error('This detail lists no games.'); });
   const write = new EventDetailWrite({
     unitOfWork: passThroughUnitOfWork,
-    scopeLocks: { lock: async (scope) => { calls.push(`lock ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : scope.kind}`); } },
+    eventRows: { lockForWrite: async (ids) => { calls.push(`lock ${ids.join(',')}`); } },
     years: { isFrozen: async () => { calls.push('year'); return frozen; } },
     persistence: { persistEventDetailWithDiagnostics },
     providerGames: { syncGames },

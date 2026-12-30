@@ -44,11 +44,9 @@ import type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
-  ScopeLocks,
   BracketSyncTarget,
 } from '@poolmaster/shared/db';
 import {
-  AdminOverrideLockScope,
   ProviderSyncKind,
   MatchEnding,
   type EnterableFactsWrite,
@@ -195,7 +193,7 @@ export interface MatchResultServiceDeps {
    * The event's lock (#3113), each write's first step: two writers of one event's results come
    * one after the other, each with its own results version.
    */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'raiseEachIfSettled'>;
   /**
@@ -470,7 +468,7 @@ export class MatchResultService {
 
   /** The event's lock, before any read a write is decided on (#3113). */
   private lockEvent(sportEventId: string): Promise<void> {
-    return this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    return this.deps.eventRows.lockForWrite([sportEventId]);
   }
 
   /** The event, when it plays matches and `accepts` takes it; else the refusal thrown, as the admin's entry answers it. */

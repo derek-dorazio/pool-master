@@ -8,7 +8,6 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -177,7 +176,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   });
   const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
     unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
-    sportEvents: new PrismaSportEventRepository(prisma),
+    sportEvents: integrationOwners(prisma).events.sportEvents,
     jobs: jobs.queue,
     jobLock,
     logger,
@@ -506,7 +505,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
     const one = await dueWeeks(1);
     // No runner here, so every job the sweep queues is still waiting when the next sweep comes.
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), sportEvents: new PrismaSportEventRepository(getAppPrisma()), jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), sportEvents: integrationOwners().events.sportEvents, jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
     const { statements: forOne } = await recordStatements(() => scheduler.runSweep());
     const three = await dueWeeks(3);
     const { statements: forFour } = await recordStatements(() => scheduler.runSweep());

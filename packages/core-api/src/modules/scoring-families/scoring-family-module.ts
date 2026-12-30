@@ -35,7 +35,6 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
   AdminOverrideRepository,
-  ScopeLocks,
   FieldRound,
   ScoringFieldRow,
 } from '@poolmaster/shared/db';
@@ -77,8 +76,6 @@ export interface LiveScoreWritePorts {
   readonly fieldGames: FieldGameRepository;
   readonly participantProviderMappings: SportLeagueParticipantProviderMappingRepository;
   readonly participants: SportLeagueParticipantRepository;
-  /** The event's lock, each writer's first step (#3113). */
-  readonly scopeLocks: ScopeLocks;
   readonly slotStatuses: SlotStatusRepository;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;

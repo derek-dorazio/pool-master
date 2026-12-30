@@ -9,7 +9,9 @@ import { gameKickoffWithPrecisionOf, MatchStatus, NOT_OVER_SPORT_EVENT_STATUSES,
 import type { ClientFor } from '../composition/model-owners';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
 import { lockOf, notLockedWhere, sameLockGroups } from './prisma-lock';
+import { mappingSyncing, NAMES_OUR_KEYS_MAPPING } from './prisma-sync-provider';
 import { syncMayWrite } from './prisma-synced-event';
+import { COVERS_TEST_SLOT } from './season-slot-select';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 
 /** A slot's play: its rounds' Match statuses (#2371), read with it. */
@@ -146,7 +148,7 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
 
   async findTestSlotsToStart(now: Date): Promise<string[]> {
     const slots = await this.prisma.sportEventSlot.findMany({
-      where: { seasonSlot: { isTestData: true }, sportEvent: { status: { not: SportEventStatus.CANCELLED }, startDate: { gt: now } } },
+      where: { ...COVERS_TEST_SLOT, sportEvent: { status: { not: SportEventStatus.CANCELLED }, startDate: { gt: now } } },
       select: { sportLeagueSeasonCompetitionSlotId: true },
     });
     return slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
@@ -177,7 +179,7 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
 
   async findSlotStartPlays(seasonSlotIds: readonly string[], syncKinds: readonly ProviderSyncKind[]): Promise<ReadonlyMap<string, SlotStartPlay>> {
     if (seasonSlotIds.length === 0) return new Map();
-    const atOurKeys = { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: { in: [...syncKinds] } } }, providerLeague: { provider: { namesOurKeys: true } } } };
+    const atOurKeys = { sportLeagueProviderMapping: { ...mappingSyncing(syncKinds), ...NAMES_OUR_KEYS_MAPPING } };
     const slots = await this.prisma.sportEventSlot.findMany({
       relationLoadStrategy: 'join',
       where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } },
@@ -313,7 +315,7 @@ export class PrismaSlotPlayWriter implements SlotPlayWriter {
     // The slot with its first Game and each round's first match, in one read.
     const slot = await this.prisma.sportEventSlot.findFirst({
       relationLoadStrategy: 'join',
-      where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, seasonSlot: { isTestData: true } },
+      where: { sportEventId, sportLeagueSeasonCompetitionSlotId: seasonSlotId, ...COVERS_TEST_SLOT },
       select: { id: true, games: earliest, rounds: { select: { matches: earliest } } },
     });
     if (slot === null) return;

@@ -22,7 +22,6 @@ import { integrationJobUnitOfWork, asWriteRouteCalls,
 import { expectSameStatementCount } from '../query-scaling';
 import {
   BACKGROUND_JOB_ERROR_MAX_LENGTH,
-  insertBackgroundJobs,
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts, asTestLaidJob, viaSweep } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
@@ -195,8 +194,8 @@ describe('background job table (#1440)', () => {
   });
 
   it('leaves no job behind when the transaction that queued it rolls back', async () => {
-    await expect(getAppPrisma().$transaction(async (tx) => {
-      await insertBackgroundJobs(tx, [{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('rolled-back'), start: TEST_JOB_START }]);
+    await expect(asWriteRoute(async () => {
+      await repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('rolled-back'), start: TEST_JOB_START }]);
       throw new Error('the change that caused the job failed');
     })).rejects.toThrow('the change that caused the job failed');
 

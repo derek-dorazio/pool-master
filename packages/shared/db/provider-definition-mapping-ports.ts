@@ -174,6 +174,13 @@ export interface ProviderDefinitionMappingRepository {
    */
   isPlacedByConfirmedGames(sportLeagueProviderMappingId: string, slotDefinitionId: string): Promise<boolean>;
   /**
+   * Which of these slot definitions a provider, by its code, places by the games a root admin
+   * confirms (#2154, #2349), at any mapping to it. One read; none for no definitions.
+   * Called by: the events owner, for an event's field sync.
+   * Don't use for: one mapping's placements (`findSlotPlacements`), or one definition (`isPlacedByConfirmedGames`).
+   */
+  findPlacedByConfirmedGames(slotDefinitionIds: readonly string[], providerCode: ProviderCode): Promise<ReadonlySet<string>>;
+  /**
    * The names a provider mapping places a league's tournaments on its slot definitions by (#2011):
    * each NAME_PATTERN row, in the pattern's order. One read. Called by: `ProviderSyncFindingService` and
    * the events sync (`SportEventService`).

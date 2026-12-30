@@ -6,13 +6,14 @@
 import { expect } from '@jest/globals';
 import { ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportLeagueOverviewRow, SportLeagueSyncRows } from '@poolmaster/shared/db';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { SportLeagueOverviewReader, type SportLeagueOverviewReaderDeps } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview-reader';
 import { SportLeagueSyncReader } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-sync-reader';
 import { buildProviderMapping } from '../../factories';
 import { asAppClient, asOwnerClient } from '../../support/prisma-double';
 import { fakeSportLeagueRepo } from '../../support/repo-fakes';
+import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
+import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const SPAN = { start: new Date('2027-01-01T00:00:00.000Z'), end: new Date('2027-12-31T00:00:00.000Z') };
@@ -85,7 +86,7 @@ describe('the overview\'s reads over rows the constraints forbid', () => {
   });
 
   it('leaves out a held draft with no check time', async () => {
-    const events = new PrismaSportEventRepository(asAppClient({ sportEvent: { findMany: async () => [{ id: 'held', name: 'Held', sportLeagueId: 'tour', autoReleaseCheckedAt: null, autoReleaseFailedChecks: [] }] } }));
+    const events = buildOwners(asAppClient({ sportEvent: { findMany: async () => [{ id: 'held', name: 'Held', sportLeagueId: 'tour', autoReleaseCheckedAt: null, autoReleaseFailedChecks: [] }] } }), { leagueMembershipCache: new LeagueMembershipCache(0, () => NOW) }).events.sportEvents;
 
     await expect(events.findHeldDrafts()).resolves.toEqual([]);
   });

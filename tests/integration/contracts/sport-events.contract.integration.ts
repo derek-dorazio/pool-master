@@ -698,7 +698,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.findReleaseFacts', () => {
+    describe('EventReleaseFactsReader.read', () => {
       it('reads no seats for an event whose slots have none, its rounds counted by its own read and never another event\'s', async () => {
         const w = world();
         const league = await w.sportLeague();
@@ -708,7 +708,7 @@ describeRepositoryContract<SportEventsWorld>(
         await w.roundsOn(other, 1);
         await w.enter(event, await w.participant(league.id, 'Entered'));
         await w.enter(other, await w.participant(league.id, 'Elsewhere'));
-        const facts = await w.events.findReleaseFacts({ id: event, sportLeagueId: league.id, format: null });
+        const facts = await w.releaseFacts({ id: event, sportLeagueId: league.id, format: null });
         const [own] = await w.events.findWithRoundCounts([event]);
         expect({ rounds: own.roundCount, seats: facts.emptySeatCount, formatScored: facts.formatScored })
           .toEqual({ rounds: 3, seats: null, formatScored: null });

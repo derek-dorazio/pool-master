@@ -4,7 +4,7 @@
  * reads the same before and after its slot settles.
  */
 import { ScoringFamily, type LeaderboardKind, type MatchStatus, type PickOutcome, type SportEventParticipantStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
-import type { ContestEntryWithSquad, PickedFieldRow } from '@poolmaster/shared/db';
+import type { ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
   ContestEntryBracketGameDto,
   ContestEntryStandingDetailDto,
@@ -54,16 +54,18 @@ export interface PickedParticipant {
 }
 
 /** A picked participant off the live board's field. */
-export function pickedParticipantOfField(row: SportEventParticipantDto): PickedParticipant {
+export function pickedParticipantOfField(row: SportEventParticipantView): PickedParticipant {
+  const rounds = roundBlocksOf(row);
   return {
-    participantId: row.participantId,
+    participantId: row.entry.participantId,
     name: row.participant.name,
-    fieldStatus: row.status,
+    fieldStatus: row.entry.status,
     standingStatus: row.standing?.status ?? null,
     eventDisplayPosition: row.standing?.displayPosition ?? null,
-    rounds: row.rounds,
-    currentRoundNumber: row.standing?.currentRound ?? null,
-    race: row.race,
+    rounds,
+    currentRoundNumber: row.standing === null ? null : currentRoundNumberOf(row),
+    // One FIELD result list holds either a golfer's rounds or a runner's race.
+    race: rounds.length > 0 ? null : raceBlockOf(row),
   };
 }
 

@@ -15,11 +15,6 @@ import {
   contestEntrySlotStatus,
   storedContestRules,
 } from '@poolmaster/shared/domain';
-import {
-  
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createEventGamesReader, createGameResultsReader } from '../../../packages/core-api/src/modules/events/wiring';
 import type { GamePicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -62,7 +57,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     },
   };
   // A member's pick requests (#3414).
-  return calledVia(new PredictionService({ eventResults: integrationEventResults(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
+  return calledVia(new PredictionService({ eventResults: integrationEventResults(getAppPrisma()), eventRows: integrationAdapters(getAppPrisma()).sportEvents,
     now: () => new Date(),
     seats: integrationAdapters().eventBracketSeats,
     polls: integrationOwners(getAppPrisma()).events.weekPolls,
@@ -72,8 +67,8 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     entries: integrationAdapters().contestEntries,
     squads: integrationAdapters().squads,
     squadMemberships: integrationAdapters().squadMemberships,
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-    field: new PrismaSportEventParticipantRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
+    field: integrationOwners().events.sportEventParticipants,
     participants: integrationOwners().participants.participants,
     predictions,
     gamePicks: waiting,

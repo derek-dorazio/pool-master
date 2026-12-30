@@ -6,7 +6,7 @@ import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/mod
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { eventsReadBy } from '../../support/event-read-id';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { NO_STANDING_OVERRIDES } from '../../support/standing-overrides';
@@ -45,6 +45,9 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     findLatestFinalBoxScoreAt: () => Promise.resolve(null),
     findStatGames: () => Promise.resolve([GAME, { ...GAME, sportEventRoundMatchGameId: 'game-unmapped', providerGameId: null }]),
     findGameStats: () => Promise.resolve(rows),
+    findGamesToScore: () => Promise.reject(new Error('The sync leaves scoring to the scorer')),
+    markFinalBoxScores: () => Promise.reject(new Error('The sync leaves scoring to the scorer')),
+    sumStats: () => Promise.reject(new Error('The sync sums no stat')),
     findPlayerLine: () => Promise.reject(new Error('The feed sync reads whole Games')),
     findStats: () => Promise.reject(new Error('The feed sync reads whole Games')),
     findPlayerSides: () => Promise.reject(new Error('The feed sync reads whole Games')),
@@ -59,7 +62,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     // The scoring a change runs is the writer's own test's subject.
     scores: { scoreGames: (input) => Promise.resolve({ gamesScored: input.sportEventRoundMatchGameIds.length, rowsWritten: 0 }) },
     unitOfWork: passThroughUnitOfWork,
-    ...UNCONTENDED_SCOPE_LOCKS,
+    ...UNCONTENDED_EVENT_ROWS,
     boxScoreSource: {
       listBoxScores: (sportLeagueId, _eventReadId, ids) => {
         asked.push(ids);

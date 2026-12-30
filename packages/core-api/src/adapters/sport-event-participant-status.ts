@@ -7,9 +7,9 @@
 
 import type { Prisma } from '@prisma/client';
 import { SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS } from '@poolmaster/shared/domain';
-import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 
-type Db = RepositoryClient | RepositoryTransactionClient;
+type Db = ClientFor<'events'> | TransactionClientFor<'events'>;
 
 /** Creates the field rows, each on its stated status or else the unstated one; answers the unsent statement. */
 export function createFieldRows(db: Db, rows: readonly Prisma.SportEventParticipantCreateManyInput[]): Prisma.PrismaPromise<Prisma.BatchPayload> {

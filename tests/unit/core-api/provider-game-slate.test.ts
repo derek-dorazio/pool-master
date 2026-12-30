@@ -18,7 +18,7 @@ import { ProviderGameSlateService, type ProviderGameSlateDeps } from '../../../p
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { moveEventStatus } from '../../support/sport-event-status';
@@ -78,7 +78,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     return [name, store.addToField(event.id, team.id).id];
   })) as Record<(typeof TEAMS)[number], string>;
   let sequence = 0;
-  const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+  const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -99,6 +99,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     derivations,
     unitOfWork: passThroughUnitOfWork,
     sportEvents: store.sportEventRepo(),
+    eventSeasons: store.eventSeasons(),
     eventGames: store.eventGames(),
     games,
     field: store.fieldRepo(),
@@ -600,7 +601,7 @@ describe('ProviderGameSlateService', () => {
         followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
       };
       let sequence = 0;
-      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -618,6 +619,7 @@ describe('ProviderGameSlateService', () => {
     derivations: recordingDerivations(),
         unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
+        eventSeasons: store.eventSeasons(),
         eventGames: store.eventGames(),
         games: store.gameRepo(),
         field: store.fieldRepo(),
@@ -971,7 +973,7 @@ describe('ProviderGameSlateService', () => {
         return [name, store.addToField(event.id, side.id).id];
       })) as Field;
       let sequence = 0;
-      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+      const bracket = new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
         sportEvents: store.sportEventRepo(),
         rounds: store.roundRepo(),
         field: store.fieldRepo(),
@@ -988,6 +990,7 @@ describe('ProviderGameSlateService', () => {
     derivations: recordingDerivations(),
         unitOfWork: passThroughUnitOfWork,
         sportEvents: store.sportEventRepo(),
+        eventSeasons: store.eventSeasons(),
         eventGames: store.eventGames(),
         games: store.gameRepo(),
         field: store.fieldRepo(),

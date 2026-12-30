@@ -7,6 +7,8 @@ import { eventDatesFromSlots } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { contestOnEvents } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
+import { createSlottedEvent } from '../../support/slotted-events';
+import { recordStatements } from '../statement-log';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -44,5 +46,26 @@ describe('PrismaSportEventContestReader.findContests', () => {
       { id: newer.id, name: 'Newer', entryCount: 0, leagueId: league.id },
       { id: older.id, name: 'Older', entryCount: 2, leagueId: league.id },
     ]);
+  });
+
+  it('PrismaSportEventContestReader.findContestIdsOnSlots answers the contests covering each slot asked, leaving out a slot no contest covers and one not asked, in one statement, and none for no slots', async () => {
+    const prisma = getPrisma();
+    const suffix = randomUUID().slice(0, 8);
+    const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SLT${suffix.toUpperCase()}`, name: `Slot League ${suffix}` } });
+    const slotted = async (name: string) => createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `${name} ${randomUUID().slice(0, 6)}`, status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }] });
+    const [covered, other, uncovered] = [await slotted('Covered'), await slotted('Other'), await slotted('Uncovered')];
+    const slotOf = async (sportEventId: string) => (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
+    const contest = async (sportEventId: string) => (await prisma.contest.create({ data: { leagueId: league.id, name: `On ${randomUUID()}`, status: 'OPEN', contestType: 'RANDOM_DRAW', ...(await contestOnEvents(prisma, [sportEventId])) }, select: { id: true } })).id;
+    const here = [await contest(covered.id), await contest(covered.id)];
+    await contest(other.id);
+    const [coveredSlot, uncoveredSlot] = [await slotOf(covered.id), await slotOf(uncovered.id)];
+    const { sportEventContests } = integrationOwners().contests;
+
+    const found = await recordStatements(() => sportEventContests.findContestIdsOnSlots([coveredSlot, uncoveredSlot]));
+    const none = await recordStatements(() => sportEventContests.findContestIdsOnSlots([]));
+
+    expect([...found.result].map(([slotId, ids]) => [slotId, [...ids].sort()])).toEqual([[coveredSlot, here.sort()]]);
+    expect(found.statements).toHaveLength(1);
+    expect(none).toMatchObject({ result: new Map(), statements: [] });
   });
 });

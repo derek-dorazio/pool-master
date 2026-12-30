@@ -4,12 +4,14 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { AdminOverrideSyncEffectWriter, FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, RatingPlayerSide, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
-import { MatchStatus, type SportStat, ProviderSyncKind, type EnterableFactsWrite, type ProviderCode } from '@poolmaster/shared/domain';
+import type { AdminOverrideSyncEffectWriter, FinalBoxScoreAwaitedGame, GamePlayerStatKey, GamePlayerStatRepository, GamePlayerStatRow, RatingPlayerSide, StatGame, StoredGamePlayerStatRow, CoveredGames, GameToScore, PlayerStatSum } from '@poolmaster/shared/db';
+import { MatchStatus, SeasonSlotStatus, type SportStat, ProviderSyncKind, type EnterableFactsWrite, type ProviderCode } from '@poolmaster/shared/domain';
 import { syncMayWrite } from './prisma-synced-event';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
 import { STATED_STAT, statedStatsOf } from './prisma-stated-stats';
+import { EVENT_SCORING_PROFILE_SELECT, SLOT_START_SELECT, scoringProfileIdOf, slotStartOf } from './event-season-select';
+import { coveredGamesWhere, updateGamesWhere } from './match-status';
 
 /** A stat row with its own id, which an override of the stat is keyed by (#3284). */
 const STORED_STAT_SELECT = {
@@ -104,6 +106,49 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         providerIds: game.providerMappings,
       }];
     });
+  }
+
+  async findGamesToScore(sportEventRoundMatchGameIds: readonly string[]): Promise<GameToScore[]> {
+    if (sportEventRoundMatchGameIds.length === 0) return [];
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: { id: { in: [...sportEventRoundMatchGameIds] } },
+      select: {
+        id: true,
+        sportEventId: true,
+        sportEventRoundMatchId: true,
+        finalBoxScoreAt: true,
+        eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: SLOT_START_SELECT } },
+        match: { select: { sportEvent: { select: { sportLeagueId: true, sportLeagueSeason: EVENT_SCORING_PROFILE_SELECT } } } },
+      },
+    });
+    return games.map(({ id, sportEventId, sportEventRoundMatchId, finalBoxScoreAt, eventSlot, match: { sportEvent } }) => {
+      const slot = slotStartOf(eventSlot.seasonSlot);
+      return {
+        sportEventRoundMatchGameId: id,
+        sportEventRoundMatchId,
+        sportEventId,
+        sportLeagueId: sportEvent.sportLeagueId,
+        leagueScoringProfileId: scoringProfileIdOf(sportEvent.sportLeagueSeason),
+        seasonSlotId: eventSlot.sportLeagueSeasonCompetitionSlotId,
+        inRatingWindow: slot.status === SeasonSlotStatus.COMPLETED && !slot.isTestData,
+        finalBoxScoreRead: finalBoxScoreAt !== null,
+      };
+    });
+  }
+
+  async sumStats(games: CoveredGames, participantIds: readonly string[], stats: readonly SportStat[]): Promise<PlayerStatSum[]> {
+    if (participantIds.length === 0 || stats.length === 0 || games.seasonSlotIds.length === 0) return [];
+    const rows = await this.prisma.sportEventRoundMatchGamePlayerStat.groupBy({
+      by: ['participantId', 'stat'],
+      where: { participantId: { in: [...new Set(participantIds)] }, game: coveredGamesWhere(games), stat: { in: [...stats] }, ...STATED_STAT },
+      _sum: { value: true },
+    });
+    return rows.map(({ participantId, stat, _sum }) => ({ participantId, stat, value: _sum.value ?? 0 }));
+  }
+
+  async markFinalBoxScores(sportEventRoundMatchGameIds: readonly string[], at: Date): Promise<void> {
+    if (sportEventRoundMatchGameIds.length === 0) return;
+    await updateGamesWhere(this.prisma, { id: { in: [...sportEventRoundMatchGameIds] }, finalBoxScoreAt: null }, { finalBoxScoreAt: at });
   }
 
   async findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<StoredGamePlayerStatRow[]> {

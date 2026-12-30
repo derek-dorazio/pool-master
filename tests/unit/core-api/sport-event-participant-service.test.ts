@@ -15,7 +15,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { roundSlot } from '../../support/round-slots';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // The field's rules against an in-memory store: the one read every field screen uses,
@@ -63,8 +63,8 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     participants: store.participantRepo(),
     eventGames: store.eventGames(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(),
     playerFieldRows: async ({ sportEventId }) => { rosterFollows.push(sportEventId); },
-    contests: CONTESTS,
-    ...UNCONTENDED_SCOPE_LOCKS, derivations,
+    contests: CONTESTS, eventContests: store.eventContests(),
+    ...UNCONTENDED_EVENT_ROWS, derivations,
   }), viaAdmin(), { followSeats: viaJobHandler });
   return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides, raisedFlags };
 }
@@ -209,9 +209,9 @@ describe('SportEventParticipantService — changing the field', () => {
     store.eventSlotOf(event.id, { isTestData: true });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = calledVia(new SportEventParticipantService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...UNCONTENDED_SCOPE_LOCKS, derivations: recordingDerivations(), ...overridesOver(store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventParticipantService({ years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), ...UNCONTENDED_EVENT_ROWS, derivations: recordingDerivations(), ...overridesOver(store), findings: NO_FINDINGS, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
-      eventGames: store.eventGames(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS,
+      eventGames: store.eventGames(), tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, contests: CONTESTS, eventContests: store.eventContests(),
     }), viaAdmin(), { followSeats: viaJobHandler });
     const same = store.addToField(event.id, store.addParticipant(sport.id, 'Same').id, { ranking: 4, oddsToWin: 20 });
     const moved = store.addToField(event.id, store.addParticipant(sport.id, 'Moved').id, { oddsToWin: 30 });

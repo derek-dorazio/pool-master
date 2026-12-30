@@ -4,9 +4,9 @@
  * without the games that came with it, and the games written are always the latest sync's.
  */
 
-import type { ScopeLocks, UnitOfWork } from '@poolmaster/shared/db';
+import type { UnitOfWork, SportEventRepository } from '@poolmaster/shared/db';
 import type { ProviderGameSlateService } from '../../events/provider-game-slate';
-import { AdminOverrideLockScope, ProviderSyncFindingKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { EventDetailPersisted, EventFeedScope } from '../core/event-feed-sync';
 import type { SportEventDetail } from '../core/provider-interface';
 import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
@@ -17,7 +17,7 @@ export interface EventDetailWriteDeps {
   /** The field sync's unit of work: the field and its games are one. */
   unitOfWork: Pick<UnitOfWork, 'run'>;
   /** The event's lock, this unit's first step: its field writer takes the same one again, at no cost. */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** Whether the event's championship year takes no change any more (#4017), read under that lock. */
   years: ChampionshipYearFrozenRead;
   persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>;
@@ -41,7 +41,7 @@ export class EventDetailWrite {
    */
   async write(detail: SportEventDetail, scope: EventFeedScope): Promise<EventDetailPersisted & { value: { eventsPersisted: number; participantsPersisted: number; sportEventParticipantsPersisted: number } }> {
     return this.deps.unitOfWork.run(async () => {
-      await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: scope.sportEventId });
+      await this.deps.eventRows.lockForWrite([scope.sportEventId]);
       if (await this.deps.years.isFrozen({ sportEventId: scope.sportEventId })) return unwrittenOfClosedYear(detail);
       const { games, ...persisted } = await this.deps.persistence.persistEventDetailWithDiagnostics(detail, scope);
       if (games === undefined) return persisted;

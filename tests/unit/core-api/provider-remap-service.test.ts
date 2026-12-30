@@ -103,7 +103,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
         return Promise.resolve();
       },
     },
-    scopeLocks: { lockEach: (kind, ids) => { locks.push({ kind, ids: [...ids] }); return Promise.resolve(); } },
+    eventRows: { lockForWrite: (ids) => { locks.push({ kind: AdminOverrideLockScope.SPORT_EVENT, ids: [...ids] }); return Promise.resolve(); } },
     participants: { lockForFacts: (ids) => { locks.push({ kind: AdminOverrideLockScope.PARTICIPANT, ids: [...ids] }); return Promise.resolve(); } },
     identity: { applyAt: (sportLeagueId, target) => { identityWrites.push({ sportLeagueId, ...target }); return Promise.resolve(IDENTITY_ADDED); } },
     jobs: {

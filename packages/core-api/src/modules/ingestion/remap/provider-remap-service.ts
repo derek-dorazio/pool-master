@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderDefinitionMappingCounts, ScopeLocks, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideLockScope, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
+import type { ProviderDefinitionMappingCounts, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping, SportEventRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -32,7 +32,7 @@ export interface ProviderRemapServiceDeps {
    * The events' and players' locks, taken by the write before it reads what it decides on: an
    * event's Games and its kickoff overrides are written under the event's, a player's rows under his.
    */
-  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** The lock of the players the switch maps. */
   participants: Pick<SportLeagueParticipantRepository, 'lockForFacts'>;
   /** Builds a root admin's re-map, which its route starts (#3152). */
@@ -370,7 +370,7 @@ export class ProviderRemapService {
     feed: ProviderSeasonGame[] | null,
     done: (tally: Partial<RemapTally>) => void,
   ): Promise<void> {
-    if (plan.sportEventIds.size > 0) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [...plan.sportEventIds]);
+    if (plan.sportEventIds.size > 0) await this.deps.eventRows.lockForWrite([...plan.sportEventIds]);
     const seasonIds = [plan.sportLeagueSeasonId];
     const seenEvent = (sportEventId: string) => {
       if (!plan.sportEventIds.has(sportEventId)) throw changedSinceFetch(payload, `event ${sportEventId}`);

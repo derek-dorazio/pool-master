@@ -17,7 +17,8 @@
  * event's standing. The admin's own write of one runner is `correctResult`.
  */
 import type { PlayedSessionsReads } from '../../sport-catalog/played-sessions-reader';
-import { AdminOverrideLockScope, type ProviderCode,
+import {
+  type ProviderCode,
   AdminOverrideFact,
   type AdminOverrideSyncEffect,
   type EnterableFactsWrite,
@@ -31,13 +32,13 @@ import { AdminOverrideLockScope, type ProviderCode,
   sessionRounds,
   NO_PLAYED_SESSIONS,
   type PlayedSessions,
-  SyncWriteSubject } from '@poolmaster/shared/domain';
+  SyncWriteSubject,
+} from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
 import type {
   AdminOverrideRepository,
-  ScopeLocks,
   FieldGameRepository,
   FieldGameWrite,
   FieldSideResult,
@@ -108,7 +109,7 @@ export interface RaceResultServiceDeps {
    * The event's lock (#3113), taken before its first result write, so two writers of one event's
    * results come one after the other and each gives it its own results version.
    */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** Raises a finishing order changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /**
@@ -266,7 +267,7 @@ export class RaceResultService {
     if (games.length > 0) {
       // The batch's unit of work holds the event's lock from here (#3113), before its first write,
       // and the results step gives the event its new results version when the batch derives.
-      await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+      await this.deps.eventRows.lockForWrite([sportEventId]);
       // A session changed in a slot that has settled leaves its contests' standings behind: raised
       // before the write (SettledSlotCorrections says why).
       await this.deps.settledSlots.raiseIfSettled(sportEventId, eventRounds.filter((round) => changedRoundNumbers.has(round.roundNumber)).map((round) => round.slot.seasonSlotId));
@@ -301,7 +302,7 @@ export class RaceResultService {
   async correctResult(sportEventId: string, at: { gameId: string; sideNumber: number }, result: RaceResultFact | null, source: FactSource, when: Date, settled?: SettledSlotsAsked | null): Promise<{ sideResultId: string }> {
     await this.requireRaceScoredEvent(sportEventId);
     // The event's lock before the results the write is decided on are read (#3113).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     // The event's results, which rank its standing again: the runner's side is one of them.
     const stored = await this.deps.fieldGames.findResults(sportEventId);
     const side = stored.find((each) => each.gameId === at.gameId && each.sideNumber === at.sideNumber);

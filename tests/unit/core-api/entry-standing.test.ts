@@ -10,7 +10,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
-import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
 import { pickedParticipantOfField } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PickEmBoardGameRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { ContestEntryStandingService, type ContestEntryStandingServiceDeps } from '../../../packages/core-api/src/modules/contests/entry-standing';
@@ -178,7 +177,7 @@ describe('a lineup', () => {
   const next = slotNamed('masters');
   /** A row of the event's field as its board keeps it, named after its id. */
   const fieldRow = (id: string, { shortName, ...view }: { shortName?: string } & Pick<Partial<SportEventParticipantView>, 'standing' | 'fieldResults'> = {}): [string, ReturnType<LiveLineups['field']['get']> & object] =>
-    [id, { ...pickedParticipantOfField(mapSportEventParticipantToDto(buildSportEventParticipantView({ entry: { id, participantId: `p-${id}` }, participant: { name: `Name of ${id}` }, ...view }))), shortName: shortName ?? null }];
+    [id, { ...pickedParticipantOfField(buildSportEventParticipantView({ entry: { id, participantId: `p-${id}` }, participant: { name: `Name of ${id}` }, ...view })), shortName: shortName ?? null }];
   const boardPick = (rowId: string, totalText: string, detail: LineupPickScore['detail']): LineupPickScore => ({ pickId: 'pick-1', sportEventParticipantId: rowId, isDropped: false, totalText, detail });
   type Lineup = NonNullable<ReturnType<LiveLineups['lineupsByEntry']['get']>>;
   /** The board showing the event, the opened entry's row on it at -9, and its lineup there. */

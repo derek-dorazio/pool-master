@@ -7,13 +7,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
 import { LockSource, MatchStatus, PeriodKind, ProviderCode, SportEventStatus, matchSpread, openingRoundNumber } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 import { seedUnit } from '../../support/adapters-over';
 import { expectDefined } from '../../support/expect-defined';
 import { FED_FACTS } from '../../support/fed-facts';
 import { createMatchRow, resultsOfEvents, rowSideTeam } from '../../support/match-rows';
 import { writeGolfRounds } from '../golf-rounds';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { DAY, seedEventWithField, seedFootballWeek } from '../list-route-seeds';
 import { recordStatements, statementCounts, statementsNamingScores } from '../statement-log';
 import { oneEventSlotId } from '../../support/test-slots';
@@ -25,8 +24,8 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const repository = () => new PrismaSportEventRoundMatchRepository(getAppPrisma());
-const games = () => new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+const repository = () => integrationOwners().events.sportEventRoundMatches;
+const games = () => integrationOwners().events.sportEventRoundMatchGames;
 
 describe('PrismaSportEventRoundMatchRepository.findStructuresBySportEvents', () => {
   it('lists each team seated in an event\'s Season slot games once, in game and side order, leaving out an empty side, and nothing for an event with no games', async () => {

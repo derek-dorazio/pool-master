@@ -10,7 +10,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/modules/events/sport-event-auto-release-scheduler';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -27,12 +26,12 @@ import {
   createTestUser,
   drainBackgroundJobs,
   getApp,
-  getAppPrisma,
   getPrisma,
   integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationJobUnitOfWork,
+  integrationOwners,
 } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -59,7 +58,7 @@ afterEach(async () => {
 function sweep() {
   return runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
     unitOfWork: integrationJobUnitOfWork(),
-    sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+    sportEvents: integrationOwners().events.sportEvents,
     jobs: integrationBackgroundJobs().queue,
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
   })).runSweep();
@@ -99,7 +98,7 @@ async function draftIn(league: League, daysAhead: number, { ready, testEvent = f
   const sportLeagueId = league.id;
   const prisma = getPrisma();
   const startDate = new Date(Date.now() + daysAhead * DAY_MS);
-  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), name: `Auto Release Open ${randomUUID().slice(0, 8)}`, startDate,
     status: SportEventStatus.DRAFT, autoLifecycleEnabled: true, providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: `auto-${randomUUID()}` },
   });

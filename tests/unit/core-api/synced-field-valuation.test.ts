@@ -6,7 +6,7 @@ import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-back
 
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -45,7 +45,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(), setSlots: store.setSlots(),
-    valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS,
+    valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS,
     field: store.fieldRepo(), eventGames: store.eventGames(),
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
@@ -106,7 +106,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       now: () => new Date(),
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(), setSlots: store.setSlots(),
-      valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_SCOPE_LOCKS,
+      valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS,
       field: store.fieldRepo(), eventGames: store.eventGames(),
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),

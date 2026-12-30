@@ -8,6 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
+import type { TransactionClientFor } from '../composition/model-owners';
 import type { RepositoryTransactionClient } from '../core/repository-client';
 
 type StandingColumns = Pick<
@@ -30,7 +31,7 @@ export interface StandingRewrite {
  * (any superset of those named): the rewrite keeps from them what each change leaves alone, and
  * reads nothing. Answers each field row's standing as written, in the order first named.
  */
-export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites: readonly StandingRewrite[], stored: readonly StoredStanding[]): Promise<StandingRow[]> {
+export async function rewriteStandings(tx: Pick<RepositoryTransactionClient, 'sportEventParticipantStanding'> | Pick<TransactionClientFor<'events'>, 'sportEventParticipantStanding'>, rewrites: readonly StandingRewrite[], stored: readonly StoredStanding[]): Promise<StandingRow[]> {
   // A row changed twice keeps the later change, as two upserts in a row would leave it.
   const rewriteById = new Map<string, StandingRewrite>();
   for (const rewrite of rewrites) {
@@ -78,6 +79,6 @@ export async function rewriteStandings(tx: RepositoryTransactionClient, rewrites
 }
 
 /** The stored standings of these field rows: what a rewrite keeps from, for a writer that has not read them. */
-export async function findStandingsOf(tx: RepositoryTransactionClient, sportEventParticipantIds: readonly string[]): Promise<StandingRow[]> {
+export async function findStandingsOf(tx: Pick<RepositoryTransactionClient, 'sportEventParticipantStanding'> | Pick<TransactionClientFor<'events'>, 'sportEventParticipantStanding'>, sportEventParticipantIds: readonly string[]): Promise<StandingRow[]> {
   return tx.sportEventParticipantStanding.findMany({ where: { sportEventParticipantId: { in: [...sportEventParticipantIds] } } });
 }

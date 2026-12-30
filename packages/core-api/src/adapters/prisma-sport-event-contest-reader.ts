@@ -61,4 +61,30 @@ export class PrismaSportEventContestReader implements SportEventContestReader {
     });
     return contests.map((contest) => ({ contestId: contest.id, seasonSlotIds: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) }));
   }
+
+  async countAllOnEvent(sportEventId: string): Promise<number> {
+    return this.prisma.contest.count({ where: coversEventWhere(sportEventId) });
+  }
+
+  async findContestIdsOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>> {
+    const bySlot = new Map<string, string[]>();
+    if (seasonSlotIds.length === 0) return bySlot;
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      // Through the Season slot, whose key gives the Season its foreign key's index leads on.
+      where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } },
+      select: { contestId: true, sportLeagueSeasonCompetitionSlotId: true },
+    });
+    for (const { contestId, sportLeagueSeasonCompetitionSlotId: slotId } of rows) bySlot.set(slotId, [...(bySlot.get(slotId) ?? []), contestId]);
+    return bySlot;
+  }
+
+  async countPicksOfRow(sportEventParticipantId: string): Promise<number> {
+    return this.prisma.contestEntryPick.count({ where: { sportEventParticipantId } });
+  }
+
+  async findPickedRowIds(sportEventParticipantIds: readonly string[]): Promise<string[]> {
+    if (sportEventParticipantIds.length === 0) return [];
+    const rows = await this.prisma.contestEntryPick.findMany({ where: { sportEventParticipantId: { in: [...sportEventParticipantIds] } }, distinct: ['sportEventParticipantId'], select: { sportEventParticipantId: true } });
+    return rows.map((row) => row.sportEventParticipantId);
+  }
 }

@@ -1,12 +1,13 @@
 import { expect } from '@jest/globals';
-import { BackgroundJobStatus, BackgroundJobType, PlayInLinkTargetKind, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
-import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { BackgroundJobStatus, BackgroundJobType, PlayInLinkTargetKind, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode, type PlayInLink } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest, asWriteRoute, integrationOwners, integrationReleaseFacts } from '../helpers';
 import { SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { decideMatches } from '../../support/match-rows';
+import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -53,6 +54,23 @@ function without<Row extends object, Key extends keyof Row>(row: Row, keys: read
 const openEmptySeatWarnings = (sportEventId: string) => getPrisma().providerSyncFinding.count({ where: { sportEventId, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });
 
 describe('play-in links (10h.2f.2)', () => {
+  it('reads a play-in slot\'s links once a request for its bracket, and again after setPlayInLinks changes them', async () => {
+    const fixture = await playInPlayoff();
+    const { bracketSeats } = integrationAdapters();
+    const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: fixture.playIn.id }, select: { sportLeagueSeasonCompetitionId: true } });
+    const link: PlayInLink = { slotId: fixture.playIn.id, matchNumber: 1, outcome: WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: fixture.seedSeat[4] } };
+    const linksNow = async () => (await bracketSeats.findSlotBrackets([fixture.playIn.id])).playInLinks;
+
+    await runWithReadMemo(async () => {
+      await expect(linksNow()).resolves.toEqual([]);
+      const again = await recordStatements(linksNow);
+      expect(again.statements.filter(({ sql }) => sql.includes('play_in_link'))).toEqual([]);
+      await asWriteRoute(() => bracketSeats.setPlayInLinks({ seasonSlotId: fixture.playIn.id, sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId }, [link], []));
+
+      await expect(linksNow()).resolves.toEqual([link]);
+    });
+  });
+
   it('loads a draft\'s play-in games from their seats with each winner linked into the semifinal seat its link names, the fed sides empty until the play-in is played', async () => {
     const fixture = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
@@ -98,7 +116,7 @@ describe('play-in links (10h.2f.2)', () => {
   it('lets a seat a seated play-in fills wait for the play-in: release is not held by it, though it holds until its link is set', async () => {
     const fixture = await playInPlayoff();
     const { seats, providerGames } = integrationSportEventServices();
-    const releaseFacts = () => new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, format: null });
+    const releaseFacts = () => integrationReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, format: null });
     await providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] });
     expect(await openEmptySeatWarnings(fixture.event.id)).toBe(1);
     expect((await releaseFacts()).emptySeatCount).toBe(2);
@@ -116,7 +134,7 @@ describe('play-in links (10h.2f.2)', () => {
 
     await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
 
-    const facts = await new PrismaSportEventRepository(getAppPrisma()).findReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, format: null });
+    const facts = await integrationReleaseFacts({ id: fixture.event.id, sportLeagueId: fixture.event.sportLeagueId, format: null });
     // The empty play-in seat, and the semifinal seat its match fills.
     expect(facts.emptySeatCount).toBe(2);
   });
@@ -126,7 +144,7 @@ describe('play-in links (10h.2f.2)', () => {
     const { seats } = integrationSportEventServices();
     await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
 
-    const field = await new PrismaSportEventParticipantRepository(getAppPrisma()).findBySportEvent(fixture.event.id);
+    const field = await integrationOwners().events.sportEventParticipants.findBySportEvent(fixture.event.id);
     const seedOf = new Map(field.map((row) => [row.id, row.seedNumber ?? null]));
     expect(fixture.playInTeams.map((each) => seedOf.get(each.rowId))).toEqual([4, 4, 3, 3]);
     expect([seedOf.get(fixture.seedTeams[1].rowId), seedOf.get(fixture.seedTeams[2].rowId)]).toEqual([1, 2]);
@@ -255,7 +273,7 @@ describe('play-in links (10h.2f.2)', () => {
     const firstPlayIn = await testCopy(fixture.playIn.id, 'Test play-in 1', fixture.playInSeats.slice(0, 2));
     const secondPlayIn = await testCopy(fixture.playIn.id, 'Test play-in 2', fixture.playInSeats.slice(0, 2));
     const testEvent = async (name: string, seasonSlotIds: readonly string[]) => {
-      const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+      const event = await createSportEventRow(integrationOwners().events.sportEvents, {
         sportLeagueId: fixture.event.sportLeagueId, sportLeagueSeasonId: fixture.event.sportLeagueSeasonId, name, startDate: KICKOFF, status: SportEventStatus.DRAFT, autoLifecycleEnabled: false,
       });
       for (const seasonSlotId of seasonSlotIds) await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: fixture.event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
@@ -314,7 +332,7 @@ describe('A Season seed group name a board shows moves its events\' schedule ver
   it('SportEventRepository.findIdsPlayingIn answers the events played in a slot of the Season competition, once each in id order, and leaves out another competition\'s event', async () => {
     const fixture = await playInPlayoff();
     const other = await playInPlayoff();
-    const events = new PrismaSportEventRepository(getAppPrisma());
+    const events = integrationOwners().events.sportEvents;
 
     const found = await events.findIdsPlayingIn(fixture.semifinal.sportLeagueSeasonCompetitionId);
 

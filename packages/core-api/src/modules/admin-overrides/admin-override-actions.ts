@@ -9,7 +9,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, EventSlotState, SportEventRepository, SubjectAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ListedStandingAdminOverride, EventSlotState, SportEventRepository, SubjectAdminOverride } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   AdminOverrideCloseReason,
@@ -395,11 +395,10 @@ export interface AdminOverrideTogetherResult {
 }
 
 export interface AdminOverrideActionsDeps {
-  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'subjectOverrides' | 'open' | 'keepEachOverFeed' | 'closeManyByAdmin'>;
+  /** The overrides, and the scope's lock an action takes before it reads the fact (#3501). */
+  overrides: Pick<AdminOverrideRepository, 'lockScope' | 'find' | 'standingOverrides' | 'subjectOverrides' | 'open' | 'keepEachOverFeed' | 'closeManyByAdmin'>;
   /** What the list of every standing override names each one's place by, asked of the owners of those rows. */
   places: Pick<AdminOverridePlaces, 'placed'>;
-  /** The scope's lock an action takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
   facts: StoredFactAccesses;
   findings: Pick<ProviderSyncFindingService, 'resolveOfOverrideByAdmin' | 'overrideHasOpenFinding'>;
   /** Which actions the override offers now: the one rule the Findings rows share (#3349). */
@@ -644,7 +643,7 @@ export class AdminOverrideActions {
     // same scope waits for the action, or the action for it. The override is read again under the
     // lock, so what the action decides on is what that write step left.
     const located = await this.require(overrideId);
-    await lockScopeOfFacts(this.deps.scopeLocks, [located.fact], located.where);
+    await lockScopeOfFacts(this.deps.overrides, [located.fact], located.where);
     const override = await this.require(overrideId);
     return offeredIn(onlyOne(await this.viewsOf([{ override, fillReplacedOpen: null }]), 'override view'), action);
   }
@@ -656,7 +655,7 @@ export class AdminOverrideActions {
    */
   private async offeredTogether<Action extends TogetherAction>(row: AdminOverrideSubjectRef, adminOverrideIds: readonly string[], action: Action): Promise<Array<Offered<Action>>> {
     const located = await this.requireRow(row);
-    await lockScopeOfFacts(this.deps.scopeLocks, adminOverrideFactsOfSubject(row.subject), located[0].override.where);
+    await lockScopeOfFacts(this.deps.overrides, adminOverrideFactsOfSubject(row.subject), located[0].override.where);
     const listed = await this.requireRow(row);
     const views = await this.viewsOf(listed.map(({ override, openFindingId }) => ({ override, fillReplacedOpen: isReplacedFill(override) && openFindingId !== null })));
     // A closed year offers none of the row's changes, so it is the reason, not a row changed since the read.

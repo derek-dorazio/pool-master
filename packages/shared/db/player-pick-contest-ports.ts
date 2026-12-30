@@ -14,7 +14,7 @@ export interface UnfinishedPlayerPickContestRows {
 /**
  * The contests owner's contests that pick players (`PLAYER_PICK_CONTEST_TYPES`): the unfinished
  * ones (`UNFINISHED_CONTEST_STATUSES`) a change taking a sport league's Clutch Card away would
- * strand (#3520), and which slots a settled one covers (#2026).
+ * strand (#3520), which slots a settled one covers (#2026), and the composites they score by (#2030).
  */
 export interface PlayerPickContestReader {
   /**
@@ -37,4 +37,20 @@ export interface PlayerPickContestReader {
    * Don't use for: which contests they are, or an unfinished one (`findUnfinished`).
    */
   findSettledSlotIds(seasonSlotIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * The composites the contests not yet final on these Season slots score by
+   * (`Contest.platformScoringProfileId`), by Season slot id; a slot under none is left out. One
+   * read; none for no slot.
+   * Returns: scoring profile ids, each once a slot.
+   * Called by: `GamePlayerScoreService`, for the profiles a Game is scored under.
+   * Don't use for: one contest's composite and slots (`findCompositeScope`).
+   */
+  findCompositesOnSlots(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, ReadonlySet<string>>>;
+  /**
+   * What a contest's composite totals are summed over (#2030): the profile it scores by and the
+   * Season slots it covers. Null for a contest naming no profile, and for an unknown one. One read.
+   * Called by: `CompositeTotalsReader`.
+   * Don't use for: a Game's profiles (`findCompositesOnSlots`).
+   */
+  findCompositeScope(contestId: string): Promise<{ platformScoringProfileId: string; seasonSlotIds: string[] } | null>;
 }
