@@ -1,7 +1,7 @@
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { refreshAfterWrite } from "@/lib/mutation-hooks";
-import { showToast, type ToastMessage } from "./toast-store";
+import { showToast, type ToastMessage } from "@/lib/toast-store";
 
 type MutationActionToast = ToastMessage;
 

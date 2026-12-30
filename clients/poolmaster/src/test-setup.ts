@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
-import { dismissAllToasts } from './features/shared/ui/toast-store';
+import { dismissAllToasts } from './lib/toast-store';
 import { installDeviceColorScheme, resetDeviceColorScheme } from './test/device-color-scheme';
 import { resetApiMocks, server } from './test/msw-api';
 import { installResizeObserver } from './test/resize-observer';

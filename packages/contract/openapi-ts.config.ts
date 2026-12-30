@@ -16,7 +16,7 @@ export default defineConfig({
     // build leaves the folder out, so the API never loads React's query library.
     {
       name: '@tanstack/react-query',
-      mutationOptions: false,
+      mutationOptions: true,
       infiniteQueryOptions: false,
       // A POST the API declares changes nothing (`x-changes-nothing`, from the route's
       // `changesNothing`) is a read whose question is a body: it gets query options too (#3274).

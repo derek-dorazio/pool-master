@@ -2,23 +2,22 @@ import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueDetailsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { LeagueIconKey } from '@poolmaster/contract';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
-import { updateLeagueDetails, type LeagueDto } from '@/lib/api';
+import { getLeagueQueryKey, listLeaguesQueryKey, updateLeagueDetailsMutation, type LeagueDto, type LeagueResponse, type UpdateLeagueDetailsData } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
+import { apiWrite, useWrite, type WriteAction } from '@/lib/api-writes';
 import {
   FormField,
   FormModal,
   IconPalette,
   Input,
-  type MutationActionWorkflowResult,
   Text,
   Textarea,
-  useMutationActionWorkflow,
 } from '@/features/shared/ui';
-import { syncLeagueCaches } from './league-cache';
+import { leagueContextReads } from './league-cache';
 import { LEAGUE_ICON_OPTIONS } from './league-icon-catalog';
 import { LeagueIcon } from './league-icon';
 
@@ -34,34 +33,25 @@ const editLeagueFormSchema = z.object({
 
 type EditLeagueFormValues = z.infer<typeof editLeagueFormSchema>;
 
+const editLeagueWrite = apiWrite(updateLeagueDetailsMutation, {
+  // The answer is the league alone, which is neither read's whole answer, so each is read again.
+  invalidates: (answer, request) => [
+    ...leagueContextReads(answer.league.leagueCode),
+    readsOf(getLeagueQueryKey, { path: { id: request.path.id } }),
+    listLeaguesQueryKey(),
+  ],
+  saved: () => ({ title: displayString('page.leagues.editLeagueSaved'), tone: 'success' }),
+  log: { feature: 'edit-league-dialog', action: 'league.details.save' },
+});
+
 /**
  * League settings › General's Edit: name, description and icon in one dialog with one Save
  * (rules/ux-rules.md §12 item 4: three simple fields, so a dialog, not a page). A save closes it
  * and confirms with a toast.
  */
 export function EditLeagueDialog({ league, onClose, open }: { league: LeagueDto; onClose: () => void; open: boolean }) {
-  const queryClient = useQueryClient();
   // The save lives here, not in the form, so a failed attempt's reason survives a re-render of the form.
-  const save = useMutationActionWorkflow({
-    action: async (values: EditLeagueFormValues) => {
-      // One request carries all three fields, so a save never lands half-applied. An empty
-      // description is left out, which the contract reads as clearing it.
-      const response = await updateLeagueDetails({
-        path: { id: league.id },
-        body: {
-          name: values.name,
-          ...(values.description ? { description: values.description } : {}),
-          iconKey: values.iconKey,
-        },
-      });
-      return response.data.league;
-    },
-    onSuccess: (updated) => {
-      syncLeagueCaches(queryClient, updated);
-    },
-    onClose,
-    successToast: { title: displayString('page.leagues.editLeagueSaved'), tone: 'success' },
-  });
+  const save = useWrite(editLeagueWrite);
   const cancel = () => {
     // A failed save's reason belongs to that attempt; the next opening starts clean.
     save.reset();
@@ -71,12 +61,12 @@ export function EditLeagueDialog({ league, onClose, open }: { league: LeagueDto;
   // Mounted only while open, so each opening starts from the league as it is, and a background
   // refetch never overwrites what the commissioner has typed (rules/react-ui-rules.md §5 Server
   // Data Form-State Hazard).
-  return open ? <EditLeagueForm league={league} onCancel={cancel} save={save} /> : null;
+  return open ? <EditLeagueForm league={league} onCancel={cancel} onSaved={onClose} save={save} /> : null;
 }
 
-type LeagueSave = MutationActionWorkflowResult<LeagueDto, EditLeagueFormValues>;
+type LeagueSave = WriteAction<LeagueResponse, { path: UpdateLeagueDetailsData['path']; body: UpdateLeagueDetailsData['body'] }>;
 
-function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCancel: () => void; save: LeagueSave }) {
+function EditLeagueForm({ league, onCancel, onSaved, save }: { league: LeagueDto; onCancel: () => void; onSaved: () => void; save: LeagueSave }) {
   const form = useForm<EditLeagueFormValues>({
     resolver: zodResolver(editLeagueFormSchema),
     defaultValues: {
@@ -88,9 +78,22 @@ function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCance
   const iconKey = form.watch('iconKey');
   // Typing again clears a failed save's reason, but never a toast already showing.
   const clearError = () => {
-    if (save.isError) {
+    if (save.error !== null) {
       save.reset();
     }
+  };
+  const saveLeague = async (values: EditLeagueFormValues) => {
+    // One request carries all three fields, so a save never lands half-applied. An empty
+    // description is left out, which the contract reads as clearing it.
+    const outcome = await save.run({
+      path: { id: league.id },
+      body: {
+        name: values.name,
+        ...(values.description ? { description: values.description } : {}),
+        iconKey: values.iconKey,
+      },
+    });
+    if (outcome.saved) onSaved();
   };
 
   return (
@@ -104,8 +107,7 @@ function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCance
           onCancel();
         }
       }}
-      // A failed save shows its reason in the dialog, so the rejection is already handled.
-      onSave={() => void form.handleSubmit((values) => save.run(values).catch(() => undefined))()}
+      onSave={() => void form.handleSubmit(saveLeague)()}
       open
       pendingLabel={displayString('page.leagues.editEventSaving')}
       saveLabel={displayString('page.leagues.editLeagueSaveLeague')}

@@ -37,7 +37,6 @@ export function OpenContestFromListDialog({
   return (
     <OpenContestDialog
       contestId={contest.id}
-      contestName={contest.name}
       // While the checks load, or until every one passes, there is nothing to open yet. If they
       // can't be read, the commissioner may still try: the server says why it refuses.
       isConfirmDisabled={isLoading || (checks !== null && !checks.every((check) => check.isMet))}

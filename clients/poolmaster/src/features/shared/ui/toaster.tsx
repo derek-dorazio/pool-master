@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { Toast, ToastProvider, ToastViewport } from "./toast";
-import { dismissToast, getShownToasts, subscribeToToasts } from "./toast-store";
+import { dismissToast, getShownToasts, subscribeToToasts } from "@/lib/toast-store";
 
 /**
  * The app's toasts, bottom right, each closing itself after a few seconds. Mounted once at the

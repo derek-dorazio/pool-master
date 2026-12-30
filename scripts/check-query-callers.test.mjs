@@ -133,6 +133,16 @@ describe('queryKeysOfSource', () => {
     assert.deepEqual(sentBy("import { listLeagues } from '@/lib/api'; listLeagues({ query });"), { listLeagues: ['*'] });
   });
 
+  it('counts the request a write\'s definition is run with as a call of its operation, with the keys its query sends', () => {
+    const text = "import { listParticipantsMutation } from '@/lib/api'; const step = apiStep(listParticipantsMutation, { invalidates: () => [] });"
+      + " function Page() { const action = useWrite(step); return () => action.run({ query: { sportLeagueId } }); }";
+    assert.deepEqual(sentBy(text), { listParticipants: ['sportLeagueId'] });
+  });
+
+  it('counts nothing for a run of something no generated mutation defines', () => {
+    assert.deepEqual(sentBy("import { listLeagues } from '@/lib/api'; const other = build(); other.run({ query: { search } }); listLeagues();"), { listLeagues: [] });
+  });
+
   it('counts a read\'s generated query options as a call of its operation, with the keys its query sends', () => {
     assert.deepEqual(sentBy("import { listParticipantsOptions } from '@/lib/api'; useQuery({ ...listParticipantsOptions({ query: { sportLeagueId } }) });"), { listParticipants: ['sportLeagueId'] });
   });
