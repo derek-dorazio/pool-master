@@ -403,6 +403,54 @@ describe('Commissioner tools › Contests › one contest', () => {
   });
 
   it.each([
+    ['no team has started an entry', false],
+    ['the only entry is started and not submitted', true],
+  ])('warns the commissioner that nobody has entered, with when entries close, while %s', async (_label, hasUnsubmittedEntry) => {
+    primeMocks({
+      contest: buildContest({ status: 'OPEN', startsAt: '2099-04-09T12:40:00.000Z', locksAt: '2099-04-08T12:00:00.000Z' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        nobodyHasEntered: true,
+        squadsYetToEnter: [{ squadId: 'team-2', name: 'Started Sharks', hasUnsubmittedEntry }],
+      }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    const notice = await screen.findByTestId('contest-nobody-has-entered');
+    expect(notice).toHaveTextContent('Nobody has entered yet. Entries close 4/8/2099, 8:00 AM EDT.');
+    // Right above the teams to chase.
+    expect(notice.compareDocumentPosition(screen.getByTestId('contest-yet-to-enter'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('says only that nobody has entered while the contest has no closing time yet', async () => {
+    primeMocks({
+      contest: buildContest({ status: 'OPEN', locksAt: null }),
+      managedContest: buildManagedContest({ status: 'OPEN', nobodyHasEntered: true }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByTestId('contest-nobody-has-entered')).toHaveTextContent(/^Nobody has entered yet\.$/);
+  });
+
+  it('drops the nobody-has-entered warning once the API says an entry is in, even with teams still to enter', async () => {
+    primeMocks({
+      contest: buildContest({ status: 'OPEN' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        nobodyHasEntered: false,
+        squadsYetToEnter: [{ squadId: 'team-3', name: 'Absent Ants', hasUnsubmittedEntry: false }],
+      }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByTestId('contest-yet-to-enter')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-nobody-has-entered')).not.toBeInTheDocument();
+  });
+
+  it.each([
     ['live', 'ACTIVE', 'Full leaderboard'],
     ['final', 'COMPLETED', 'See the results'],
   ] as const)('links a %s contest to its contest page, which shows its leaderboard', async (_label, status, linkName) => {
@@ -583,11 +631,12 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
   const DRAWN_AT = '2099-04-08T15:00:00.000Z';
   const DRAW_ENTRIES = ['entry-1', 'entry-2'].map((id) => ({ id, userId: `user-of-${id}`, name: id, status: 'DRAFT' as const }));
 
-  function primeDrawMocks(drawnAt: string | null = null, drawOpen = true) {
+  function primeDrawMocks(drawnAt: string | null = null, drawOpen = true, nobodyHasEntered = false) {
     primeMocks({
       contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt }),
       managedContest: buildManagedContest({
         status: 'OPEN',
+        nobodyHasEntered,
         configuration: {
           id: 'config-contest-1',
           contestId: 'contest-1',
@@ -601,7 +650,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     });
     // The room is never drawn here: the card must read the draw from the contest itself.
     // It lists the two entries the draw deals to, both unsubmitted until then.
-    getSelectionStateMock.mockResolvedValue(apiSuccess(buildSelectionState({ drawnAt: null, drawOpen, entries: DRAW_ENTRIES })));
+    getSelectionStateMock.mockResolvedValue(apiSuccess(buildSelectionState({ drawnAt: null, drawOpen, entries: nobodyHasEntered ? [] : DRAW_ENTRIES })));
   }
 
   it('reads the random-draw rules and offers Run draw for an open contest not yet drawn, when the API says the draw can run', async () => {
@@ -627,6 +676,18 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
     expect(screen.getByTestId('contest-view-in-league')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Run draw' })).not.toBeInTheDocument();
+  });
+
+  it('warns that nobody has entered an open draw no team has joined, and not one that teams have', async () => {
+    primeDrawMocks(null, false, true);
+    const { unmount } = renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+    expect(await screen.findByTestId('contest-nobody-has-entered')).toHaveTextContent('Nobody has entered yet.');
+    unmount();
+
+    primeDrawMocks();
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+    expect(await screen.findByText('2 entries waiting for the draw')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-nobody-has-entered')).not.toBeInTheDocument();
   });
 
   it('runs the draw only after a confirm that says it is final and closes entries, then shows when it ran', async () => {

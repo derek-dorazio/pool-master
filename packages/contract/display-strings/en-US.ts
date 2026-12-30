@@ -4170,6 +4170,8 @@ export const enUS = {
       statusYetToEnter: 'Yet to enter',
       statusYetToEnterNames: 'Yet to enter: {{names}}',
       statusYetToEnterStarted: '{{name}} (started)',
+      statusNobodyHasEnteredAt: 'Nobody has entered yet. Entries close {{locksAt}}.',
+      statusNobodyHasEntered: 'Nobody has entered yet.',
       statusUntilClose: 'Until close',
       statusMembersCanEnter: 'Members can enter now',
       statusViewInLeague: 'View in league',

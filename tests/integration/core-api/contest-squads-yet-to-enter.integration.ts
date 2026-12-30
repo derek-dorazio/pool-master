@@ -45,7 +45,8 @@ async function enter(contest: ContestWithDraw, squadId: string, options: { submi
   }
 }
 
-const yetToEnter = (contest: Pick<ContestWithDraw, 'id' | 'leagueId' | 'contestType'>) => new SquadsYetToEnterReader(integrationAdapters()).ofContest(contest);
+const turnout = (contest: Pick<ContestWithDraw, 'id' | 'leagueId' | 'contestType'>) => new SquadsYetToEnterReader(integrationAdapters()).ofContest(contest);
+const yetToEnter = async (contest: Parameters<typeof turnout>[0]) => (await turnout(contest)).squadsYetToEnter;
 
 describe('ContestRepository.findSquadsHoldingEntries with SquadRepository.findActiveNames', () => {
   describe('SquadsYetToEnterReader.ofContest', () => {
@@ -98,6 +99,21 @@ describe('ContestRepository.findSquadsHoldingEntries with SquadRepository.findAc
       await expect(yetToEnter(contest)).resolves.toEqual([
         { squadId: absent, name: 'Absent Ants', hasUnsubmittedEntry: false },
       ]);
+      await expect(turnout(contest)).resolves.toMatchObject({ nobodyHasEntered: false });
+    });
+
+    it('says nobody has entered while the only entry is a draft, and stops once one is submitted, by a team since gone inactive too', async () => {
+      const { leagueId } = await seedLeague('Nobody Yet');
+      const contest = await openContest(leagueId);
+      await expect(turnout(contest)).resolves.toMatchObject({ nobodyHasEntered: true });
+
+      await enter(contest, await squad(leagueId, 'Started Sharks'), { submitted: false });
+      await expect(turnout(contest)).resolves.toMatchObject({ nobodyHasEntered: true });
+
+      const gone = await squad(leagueId, 'Gone Geese');
+      await enter(contest, gone, { submitted: true });
+      await asWriteRoute(() => integrationAdapters().squads.inactivateIfOwnerless(gone));
+      await expect(turnout(contest)).resolves.toMatchObject({ nobodyHasEntered: false, squadsYetToEnter: [{ name: 'Started Sharks' }] });
     });
   });
 });
