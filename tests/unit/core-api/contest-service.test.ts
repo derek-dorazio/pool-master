@@ -893,8 +893,7 @@ describe('ContestService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
       });
-      const entryRepo = createMockEntryRepo({
-      });
+      const entryRepo = createMockEntryRepo();
       const squadMembershipRepo = createMockSquadMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue({
           id: 'squad-membership-1',
@@ -932,8 +931,7 @@ describe('ContestService', () => {
 
     it('refuses an entry in a DRAFT contest with CONTEST_ENTRY_LOCKED and writes nothing, until the commissioner opens it', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.DRAFT });
-      const entryRepo = createMockEntryRepo({
-      });
+      const entryRepo = createMockEntryRepo();
       const service = buildService({
         contests: createMockContestRepo({
           findWithSportById: jest.fn().mockResolvedValue(contest),
@@ -1153,8 +1151,7 @@ describe('ContestService', () => {
           updatedAt: new Date('2026-01-01'),
         }),
       });
-      const entryRepo = createMockEntryRepo({
-      });
+      const entryRepo = createMockEntryRepo();
       const sportEventRepo = fakeSportEventRepo({
         countParticipants: jest.fn().mockResolvedValue(counts),
       });

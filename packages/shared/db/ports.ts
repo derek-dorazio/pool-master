@@ -2108,7 +2108,10 @@ export interface ContestEntryRepository {
    * Don't use for: the squad's entries themselves (`findIdsByContestAndSquad`).
    */
   isEntryOfSquad(entryId: string, contestId: string, squadId: string): Promise<boolean>;
-  /** The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197). */
+  /**
+   * The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197).
+   * Don't use for: whether one named entry is among them (`isEntryOfSquad`).
+   */
   findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]>;
   /**
    * The squad's entries in the contests, drafts included, in entry-number order within each
