@@ -3,7 +3,7 @@
  * draw, whose draw deals each entry its picks. The web words its way in from this.
  */
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestType, EnteredBy, enteredBy, hasSubmittedSlot, membersPick } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, EnteredBy, enteredBy, hasEntered, hasSubmittedSlot, membersPick } from '@poolmaster/shared/domain';
 
 describe('membersPick', () => {
   it('says a random draw\'s members pick nothing, since the draw deals each entry its picks', () => {
@@ -35,5 +35,21 @@ describe('hasSubmittedSlot', () => {
   it('says an entry whose every slot is a draft, or that has none, was not', () => {
     expect(hasSubmittedSlot({ slots: [{ status: DRAFT }, { status: DRAFT }] })).toBe(false);
     expect(hasSubmittedSlot({ slots: [] })).toBe(false);
+  });
+});
+
+describe('hasEntered', () => {
+  const draft = { slots: [{ status: ContestEntryStatus.DRAFT }], holdsABox: false };
+  const submitted = { ...draft, slots: [{ status: ContestEntryStatus.SUBMITTED }] };
+
+  it.each([
+    ['a lineup once it is submitted', ContestType.TIERED, draft, submitted],
+    ['a squares entry once it holds a box', ContestType.SQUARES, submitted, { ...draft, holdsABox: true }],
+  ])('counts %s, and not before', (_case, contestType, before, after) => {
+    expect([hasEntered(contestType, before), hasEntered(contestType, after)]).toEqual([false, true]);
+  });
+
+  it('counts a random draw\'s entry from the start, since joining enters it', () => {
+    expect(hasEntered(ContestType.RANDOM_DRAW, draft)).toBe(true);
   });
 });

@@ -152,6 +152,19 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
     expect(counted.sql).toMatch(/COUNT\(\*\)[^)]*"contest_entry_squares"\."contest_id" = \$\d+ GROUP BY/);
   });
 
+  it('ContestEntryRepository.holdsABox answers yes for the entry holding a box and no for the one without, in one statement', async () => {
+    const fixture = await seedSquaresContest();
+    const { contestEntries: entries, squares } = integrationOwners(getAppPrisma()).contests;
+    const [without, holder] = fixture.entryIds;
+    await squares.claim(claimOf(fixture, holder, 2, 2));
+
+    const { result, statements } = await recordStatements(() => entries.holdsABox(holder));
+
+    expect(result).toBe(true);
+    expect(statements).toHaveLength(1);
+    expect(await entries.holdsABox(without)).toBe(false);
+  });
+
   it('refuses a box already held, keeping its holder', async () => {
     const fixture = await seedSquaresContest();
     const squares = integrationOwners().contests.squares;

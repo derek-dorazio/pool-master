@@ -822,6 +822,7 @@ export class InMemoryContestWorld {
         [...this.entries.values()]
           .filter((entry) => contestEntrySlotTiebreaker(entry, contestSeasonSlotId) !== null)
           .map(({ id, squadId }) => ({ id, squadId })),
+      holdsABox: unexercised('ContestEntryRepository.holdsABox'),
       isEntryOfSquad: async (entryId, contestId, squadId) => {
         const entry = this.entries.get(entryId);
         return entry?.contestId === contestId && entry.squadId === squadId;

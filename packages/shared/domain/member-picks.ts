@@ -55,6 +55,22 @@ export function hasSubmittedSlot(entry: { readonly slots: readonly { readonly st
   return entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED);
 }
 
+/**
+ * Whether an entry has entered its contest, by what enters one of its type (`enteredBy`). Until it
+ * has, it shows only to its own team (#1739): the entry list, the selection room, an entry's own
+ * page and its game picks all go by this. `holdsABox` matters to a squares contest alone.
+ */
+export function hasEntered(contestType: ContestType, entry: Parameters<typeof hasSubmittedSlot>[0] & { readonly holdsABox: boolean }): boolean {
+  switch (enteredBy(contestType)) {
+    case EnteredBy.SUBMITTING:
+      return hasSubmittedSlot(entry);
+    case EnteredBy.HOLDING_A_BOX:
+      return entry.holdsABox;
+    case EnteredBy.JOINING:
+      return true;
+  }
+}
+
 /** Whether a contest of this type has its members choose their own picks, from `MEMBERS_PICK_BY_CONTEST_TYPE`. */
 export function membersPick(contestType: ContestType): boolean {
   return MEMBERS_PICK_BY_CONTEST_TYPE[contestType];

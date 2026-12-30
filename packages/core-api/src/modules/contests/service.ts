@@ -70,6 +70,7 @@ import {
   isMatchDecided,
   enteredBy,
   EnteredBy,
+  hasEntered,
   isPredictionContestType,
   isRosterContestType,
   picksByTier,
@@ -275,7 +276,7 @@ function createNoopLogger(): LifecycleLogger {
 export interface ContestServiceDeps {
   contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
   configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
-  entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
+  entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'holdsABox' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
   /** The contest's entries with their teams' names (#3995). */
   entriesWithSquads: EntryWithSquadReads;
   picks: Pick<RosterPickReads, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant'>;
@@ -961,7 +962,9 @@ export class ContestService {
    * One entry whole, for the page of that entry and for each of the viewer's own entries on the
    * contest page: all its picks and its tiebreaker guess for its own squad, for anyone else only
    * the revealed events' picks, and the guess once its event is one of them (none before any is
-   * revealed). 404 when the entry is not in the contest.
+   * revealed). 404 when the entry is not in the contest, and for anyone but its own squad while it
+   * has not entered (`hasEntered`), as the entry list leaves it out (#1739, #4263). A lineup with an
+   * event revealed is on the leaderboard whatever its status now, so it is answered.
    * Returns: the entry's detail: its list row, slots, tiebreaker, pick count, lineup and spends.
    * Don't use for: a contest's entries together. Use `listEntries`.
    */
@@ -987,8 +990,13 @@ export class ContestService {
     const picks = await this.rosterPicksOf(row.id, context.contest);
     const events = await this.findEntryEvents(context.contest, isOwner);
     const ordered = withContestSlotOrder(row, context.contest);
-    const nothingToHide = isOwner || (picks.length === 0 && ordered.tiebreakerValue === null);
+    const entered = isOwner || await this.hasEntryEntered(context.contest, row);
+    const nothingToHide = isOwner || (entered && picks.length === 0 && ordered.tiebreakerValue === null);
     const revealedEventIds = nothingToHide ? null : await this.findRevealedEventIds(context.contest, events);
+    const onBoard = isRosterContestType(context.contest.contestType) && revealedEventIds !== null && revealedEventIds.size > 0;
+    if (!entered && !onBoard) {
+      throw new ContestEntryNotFoundError(contestId, entryId);
+    }
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
     const guessedEventId = entryOnlyEventOf(context.contest);
     const isTiebreakerShown = revealedEventIds === null || (guessedEventId !== null && revealedEventIds.has(guessedEventId));
@@ -1000,6 +1008,12 @@ export class ContestService {
     );
 
     return { entry };
+  }
+
+  /** Whether the entry has entered (`hasEntered`); only a squares contest asks whether it holds a box. */
+  private async hasEntryEntered(contest: ContestWithDraw, entry: ContestEntry): Promise<boolean> {
+    const holdsABox = contest.contestType === ContestType.SQUARES && await this.deps.entries.holdsABox(entry.id);
+    return hasEntered(contest.contestType, { slots: entry.slots, holdsABox });
   }
 
   /**

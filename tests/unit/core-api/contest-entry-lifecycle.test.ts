@@ -602,8 +602,10 @@ describe('ContestService entries — reads', () => {
 
   it('hides another squad\'s picks in entry detail while open and shows the owner their own', async () => {
     const { world, owner, rival, contest, service } = setup();
+    const event = withUpcomingEvent(world, contest);
     const theirs = await service.createEntry(contest.id, rival.id);
     world.addPick(theirs.id, 'sep-1');
+    world.setEntryEventStatus(theirs.id, event.id, 'SUBMITTED', new Date());
 
     const asOwner = await service.getEntryDetail(contest.id, theirs.id, rival.id);
     const asOther = await service.getEntryDetail(contest.id, theirs.id, owner.id);

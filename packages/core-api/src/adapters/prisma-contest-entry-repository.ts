@@ -195,6 +195,11 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return row !== null;
   }
 
+  async holdsABox(entryId: string): Promise<boolean> {
+    const row = await this.prisma.contestEntry.findUnique({ where: { id: entryId, ...ENTERED_ENTRY_WHERE.HOLDING_A_BOX }, select: { id: true } });
+    return row !== null;
+  }
+
   async findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]> {
     // One read on the (contest, squad, entry number) unique key, with no event rows to join.
     const rows = await this.prisma.contestEntry.findMany({
