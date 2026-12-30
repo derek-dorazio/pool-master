@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { unsubscribeFromEmail } from '@/lib/api';
+import { unsubscribeFromEmailMutation, type UnsubscribeFromEmailResponse } from '@/lib/api';
+import { apiStep, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { Button, LinkButton, Notice, StatusPage } from '@/features/shared/ui';
 import { ownEmailPreferenceReads } from './email-preferences';
+
+// A step: the page itself turns into the answer, so there is no toast.
+const unsubscribeStep = apiStep(unsubscribeFromEmailMutation, {
+  invalidates: () => ownEmailPreferenceReads(),
+  log: { feature: 'email-unsubscribe-page', action: 'email.unsubscribe' },
+});
 
 function readToken(search: string): string | null {
   const token = new URLSearchParams(search).get('token');
@@ -19,21 +24,16 @@ function readToken(search: string): string | null {
  * the page unsubscribes nobody.
  */
 export function EmailUnsubscribePage() {
-  const logger = getLogger().child({ feature: 'email-unsubscribe-page' });
   const location = useLocation();
   const [token] = useState(() => readToken(location.search));
-  const unsubscribeMutation = useInvalidatingMutation({
-    mutationFn: async (unsubscribeToken: string) => {
-      const response = await unsubscribeFromEmail({ query: { token: unsubscribeToken } });
-      return response.data;
-    },
-    onError: (error) => {
-      logger.warn({ action: 'email.unsubscribe.failed', err: error }, 'Unsubscribe failed');
-    },
-    invalidates: ownEmailPreferenceReads(),
-  });
+  const unsubscribe = useWrite(unsubscribeStep);
+  const [stopped, setStopped] = useState<UnsubscribeFromEmailResponse | null>(null);
+  const stop = async (unsubscribeToken: string) => {
+    const outcome = await unsubscribe.run({ query: { token: unsubscribeToken } });
+    if (outcome.saved) setStopped(outcome.answer);
+  };
 
-  if (!token || hasErrorCode(unsubscribeMutation.error, 'EMAIL_UNSUBSCRIBE_LINK_INVALID')) {
+  if (!token || hasErrorCode(unsubscribe.error, 'EMAIL_UNSUBSCRIBE_LINK_INVALID')) {
     return (
       <StatusPage
         action={<LinkButton to="/my-account" variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
@@ -45,8 +45,8 @@ export function EmailUnsubscribePage() {
     );
   }
 
-  if (unsubscribeMutation.isSuccess) {
-    const label = enumLabel('OptionalEmailCategory', unsubscribeMutation.data.category);
+  if (stopped !== null) {
+    const label = enumLabel('OptionalEmailCategory', stopped.category);
     return (
       <StatusPage
         action={<LinkButton to="/my-account" variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
@@ -63,8 +63,8 @@ export function EmailUnsubscribePage() {
       action={(
         <Button
           data-testid="email-unsubscribe-confirm"
-          disabled={unsubscribeMutation.isPending}
-          onClick={() => unsubscribeMutation.mutate(token)}
+          disabled={unsubscribe.isPending}
+          onClick={() => void stop(token)}
           type="button"
         >
           {displayString('page.account.emailUnsubscribeStopTheseEmails')}
@@ -75,9 +75,9 @@ export function EmailUnsubscribePage() {
       testId="email-unsubscribe-confirm-page"
       title={displayString('page.account.emailUnsubscribeStopTheseEmails2')}
     >
-      {unsubscribeMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(unsubscribeMutation.error, { fallback: displayString('page.account.emailUnsubscribeWeCouldNot') })}</Notice>
-      ) : null}
+      {unsubscribe.error === null ? null : (
+        <Notice tone="danger">{extractErrorMessage(unsubscribe.error, { fallback: displayString('page.account.emailUnsubscribeWeCouldNot') })}</Notice>
+      )}
     </StatusPage>
   );
 }

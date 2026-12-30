@@ -116,7 +116,7 @@ export {
 } from "./dropdown-menu";
 export { RowActionsMenu, type RowAction } from "./row-actions-menu";
 export { Toaster } from "./toaster";
-export { dismissAllToasts, dismissToast, showToast, type ToastMessage } from "./toast-store";
+export { dismissAllToasts, dismissToast, showToast, type ToastMessage } from "@/lib/toast-store";
 export { useMutationActionWorkflow, type MutationActionWorkflowResult } from "./mutation-action-workflow";
 export {
   DetailEditModal,

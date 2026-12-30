@@ -44,9 +44,9 @@ several are scanner-enforced, so a miss fails CI rather than review.
 - **SDK and types** — generated operations and types through `@/lib/api`. No handwritten
   fetch wrappers, no parallel DTOs, no shapes derived by reading backend source.
 - **Query keys and mutations** — a read spreads its operation's generated query options and a
-  write names stale reads with `readsOf` (`rules/react-ui-rules.md` §4 *Generated Query Options*). Every mutation
-  explicitly invalidates, updates cache, or navigates away. "The next render will refetch"
-  is not one of those three.
+  write is defined once with `apiWrite` and run with `useWrite` (`rules/react-ui-rules.md` §4
+  *Generated Query Options* and *Writes*). Every write names the reads it makes stale or fills.
+  "The next render will refetch" is not an answer.
 - **One list read, detail on open** — a list page calls its list read once. A row's detail is
   read when the row is opened, for that one id, never for every row
   (`rules/react-ui-rules.md` §4 *A list page reads its list once*).

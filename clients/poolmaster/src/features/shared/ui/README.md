@@ -37,7 +37,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | Who or what one thing is | `DetailsPeek` (i) |
 | A row's breakdown | `ExpandableRow` |
 | What the reader must know now | `Notice` |
-| A save went through | a toast (`showToast` or `useMutationActionWorkflow`) |
+| A save went through | the toast its write's `saved` answers (`apiWrite` in `@/lib/api-writes`) |
 | A read is loading, failed or empty | `QueryState` |
 | A page that is only a status | `StatusPage` |
 | A table with search, sort or filters | `DataGrid` |
@@ -398,7 +398,7 @@ A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save foote
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 4).
 - **Don't use when:** three simple fields or fewer; that is a `FormModal`.
 - **Props that matter:** `help` for how the form works; `preview` under the fields. A
-  `FormPage` saved by one mutation takes its submit, pending state and error from
+  `FormPage` saved by one write takes its submit, pending state and error from
   `formPageSave` in `@/lib/form-page-save`.
 - **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
 
@@ -557,10 +557,11 @@ A bar for a value against a limit.
 
 ### Toasts: `Toaster`, `showToast`, `useMutationActionWorkflow`
 A save that went through closes its dialog and confirms with a toast.
-- **Use when:** completed create, update, lifecycle, copy, invite and delete outcomes. Call
-  `showToast`, or give `useMutationActionWorkflow` a `successToast`; the hook also centralizes
-  pending state, error feedback, query invalidation, modal close, optional navigation and
-  lifecycle logging. The app's one `Toaster` is mounted at the root, so a toast outlives the
+- **Use when:** completed create, update, lifecycle, copy, invite and delete outcomes. A write's
+  toast is the `saved` of its definition (`apiWrite` in `@/lib/api-writes`,
+  `rules/react-ui-rules.md` §4 *Writes*), which also holds its invalidation and log lines.
+  `showToast` is for an outcome that is not a write (a copied link). `useMutationActionWorkflow`
+  is the old way, going file by file (#3613). The app's one `Toaster` is mounted at the root, so a toast outlives the
   dialog it closed or the page it left.
 - **Don't use when:** validation the user must fix before submitting; that is an inline
   `Notice`, `ServerErrorBar` or `FormModal` error. Never `alert()` or a green success box.

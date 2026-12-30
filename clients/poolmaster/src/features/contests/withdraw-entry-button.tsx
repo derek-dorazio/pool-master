@@ -1,10 +1,20 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { withdrawContestEntry, type ContestDetailDto } from '@/lib/api';
+import { withdrawContestEntryMutation, type ContestDetailDto } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { Button, ConfirmDialog, showToast } from '@/features/shared/ui';
-import { entryWriteReads } from './use-contest-entries';
+import { Button, ConfirmDialog } from '@/features/shared/ui';
+import { contestEntryWriteReads } from './use-contest-entries';
+
+const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
+  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
+  // The answer names no entry, so the row that was pressed hands over its name.
+  saved: (_answer, _request, shown: { entryName: string }) => ({
+    title: displayString('page.contests.withdrawEntryDone', { name: shown.entryName }),
+    tone: 'success',
+  }),
+  log: { feature: 'withdraw-entry-button', action: 'contestEntry.withdraw' },
+});
 
 /**
  * Withdraw (#2673): removes one of the viewer's team's entries, named on its row and in the
@@ -12,19 +22,13 @@ import { entryWriteReads } from './use-contest-entries';
  * read's `canWithdraw` says so, which is until the entry cutoff; a refusal shows inside the
  * dialog and keeps it open.
  */
-export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: Pick<ContestDetailDto, 'id' | 'leagueId'>; entryId: string; entryName: string }) {
+export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: Pick<ContestDetailDto, 'id'>; entryId: string; entryName: string }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const withdraw = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await withdrawContestEntry({ path: { contestId: contest.id, entryId } });
-      return response.data;
-    },
-    onSuccess: () => {
-      setIsDialogOpen(false);
-      showToast({ title: displayString('page.contests.withdrawEntryDone', { name: entryName }), tone: 'success' });
-    },
-    invalidates: entryWriteReads(contest),
-  });
+  const withdraw = useWrite(withdrawEntryWrite);
+  const confirm = async () => {
+    const outcome = await withdraw.run({ path: { contestId: contest.id, entryId } }, { entryName });
+    if (outcome.saved) setIsDialogOpen(false);
+  };
 
   return (
     <>
@@ -45,12 +49,12 @@ export function WithdrawEntryButton({ contest, entryId, entryName }: { contest: 
         confirmLabel={displayString('page.contests.withdrawEntry')}
         confirmTestId={`contest-board-withdraw-entry-${entryId}-confirm`}
         description={displayString('page.contests.withdrawEntryFacts', { name: entryName })}
-        error={withdraw.isError
-          ? extractErrorMessage(withdraw.error, { fallback: displayString('page.contests.withdrawEntryFailed') })
-          : null}
+        error={withdraw.error === null
+          ? null
+          : extractErrorMessage(withdraw.error, { fallback: displayString('page.contests.withdrawEntryFailed') })}
         isPending={withdraw.isPending}
         onCancel={() => setIsDialogOpen(false)}
-        onConfirm={() => withdraw.mutate()}
+        onConfirm={() => void confirm()}
         // Opened by its button, so the one change the dialog reports is a close (Escape).
         onOpenChange={() => setIsDialogOpen(false)}
         open={isDialogOpen}

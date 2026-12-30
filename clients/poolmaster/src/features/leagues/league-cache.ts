@@ -91,6 +91,14 @@ export function syncLeagueCaches(queryClient: QueryClient, league: LeagueDto) {
 }
 
 /**
+ * The context read of every league, for a write whose request names its league by id alone:
+ * only the league on screen reads again.
+ */
+export function leagueContextReadsOfEveryLeague() {
+  return [readsOf(getLeagueByCodeQueryKey)];
+}
+
+/**
  * A league's context read, by its code: what a write to the league's settings, plan, members or
  * teams makes stale (the league context carries its counts and the viewer's own role).
  */

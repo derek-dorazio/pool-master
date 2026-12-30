@@ -542,10 +542,8 @@ describe('Edit league dialog', () => {
       path: { id: 'league-1' },
       body: { name: 'Bigger Dawgs', description: 'Updated description', iconKey: 'GOLF_FLAG' },
     }));
-    // The league selector reads the leagues list, which is updated from the save, not refetched.
-    expect(queryClient.getQueryData(listLeaguesQueryKey())).toMatchObject({
-      leagues: [expect.objectContaining({ name: 'Bigger Dawgs', iconKey: 'GOLF_FLAG' })],
-    });
+    // The league selector reads the leagues list, which the save marks to be read again.
+    expect(queryClient.getQueryState(listLeaguesQueryKey())?.isInvalidated).toBe(true);
   });
 
   it('confirms a save with a League saved toast that stays after the dialog closes', async () => {
@@ -587,6 +585,18 @@ describe('Edit league dialog', () => {
     expect(screen.getByTestId('history-location')).toHaveTextContent(/^\/league\/BIGDAWGS\/admin$/);
     fireEvent.click(screen.getByTestId('history-back'));
     expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
+  });
+
+  it('closes on Escape without saving', async () => {
+    primeMocks();
+    renderCommissionerTools('/league/BIGDAWGS/admin');
+    fireEvent.click(await screen.findByTestId('league-settings-edit'));
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Never saved' } });
+
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Edit league' }), { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
+    expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
 
   it('opens clean after a failed save is cancelled, without the old failure reason', async () => {

@@ -1,13 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useNavigate } from 'react-router';
-import { enterContest } from '@/lib/api';
+import { enterContestMutation, type ContestDetailDto } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { Button, Notice } from '@/features/shared/ui';
 import type { StartEntryAction } from './start-entry-action';
-import { entryWriteReads } from './use-contest-entries';
-import type { ContestDetailDto } from '@/lib/api';
+import { contestEntryWriteReads } from './use-contest-entries';
+
+const startEntryWrite = apiWrite(enterContestMutation, {
+  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
+  saved: () => ({ title: displayString('page.contests.startEntryDone'), tone: 'success' }),
+  log: { feature: 'start-entry-button', action: 'contestEntry.start' },
+});
 
 function refusal(error: Error | null) {
   return extractErrorMessage(error, { fallback: displayString('page.contests.startEntryFailed') });
@@ -28,8 +33,8 @@ export function StartEntryButton({
   variant,
 }: {
   action: StartEntryAction;
-  /** The contest the entry is started in, and its league (whose My entries it changes). */
-  contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
+  /** The contest the entry is started in. */
+  contest: Pick<ContestDetailDto, 'id'>;
   label: string;
   leagueCode: string;
   size?: 'sm';
@@ -38,16 +43,11 @@ export function StartEntryButton({
   variant?: 'inverse' | 'secondary';
 }) {
   const navigate = useNavigate();
-  const startEntry = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await enterContest({ path: { contestId: contest.id } });
-      return response.data.entry;
-    },
-    onSuccess: (entry) => {
-      void navigate(buildLeagueContestEntryPath(leagueCode, contest.id, entry.id));
-    },
-    invalidates: entryWriteReads(contest),
-  });
+  const startEntry = useWrite(startEntryWrite);
+  const start = async () => {
+    const outcome = await startEntry.run({ path: { contestId: contest.id } });
+    if (outcome.saved) void navigate(buildLeagueContestEntryPath(leagueCode, contest.id, outcome.answer.entry.id));
+  };
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -55,18 +55,17 @@ export function StartEntryButton({
         data-action={action}
         data-testid={testId}
         isLoading={startEntry.isPending}
-        // The mutation's own error state shows a refusal.
-        onClick={() => void startEntry.mutateAsync().catch(() => undefined)}
+        onClick={() => void start()}
         size={size}
         variant={variant}
       >
         {label}
       </Button>
-      {startEntry.isError ? (
+      {startEntry.error === null ? null : (
         <Notice data-testid={`${testId}-error`} tone="danger">
           {refusal(startEntry.error)}
         </Notice>
-      ) : null}
+      )}
     </div>
   );
 }

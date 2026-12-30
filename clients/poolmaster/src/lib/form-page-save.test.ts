@@ -1,14 +1,19 @@
 import type { SubmitEvent } from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './errors';
+import type { WriteAction, WriteOutcome } from './api-writes';
 import { formPageSave } from './form-page-save';
 
 type Values = { name: string };
+type Request = { path: { id: string }; body: Values };
+type Answer = { league: Values };
 
-function mutation(overrides: Partial<Parameters<typeof formPageSave<Values, unknown, Values>>[1]> = {}) {
-  return { error: null, isError: false, isPending: false, mutate: vi.fn(), ...overrides };
+const requestOf = (values: Values): Request => ({ path: { id: 'league-1' }, body: values });
+
+function save(overrides: Partial<WriteAction<Answer, Request>> = {}, outcome: WriteOutcome<Answer> = { saved: false }) {
+  return { error: null, isPending: false, reset: vi.fn(), run: vi.fn<(request: Request) => Promise<WriteOutcome<Answer>>>().mockResolvedValue(outcome), ...overrides };
 }
 
 function submitEvent(): SubmitEvent<HTMLFormElement> {
@@ -37,33 +42,65 @@ describe('formPageSave', () => {
   it('has no error to show and is not pending before any save', () => {
     const { result } = renderHook(() => useForm<Values>({ defaultValues: { name: 'Big Dawgs' } }));
 
-    const props = formPageSave(result.current, mutation(), 'We could not save the league.');
+    const props = formPageSave(result.current, save(), { errorFallback: 'We could not save the league.', request: requestOf });
 
     expect(props.errorMessage).toBeNull();
     expect(props.isPending).toBe(false);
+    expect(props.isSubmitDisabled).toBe(false);
   });
 
-  it('saves the form\'s values on submit', async () => {
+  it('sends the request built from the form\'s values on submit', async () => {
     const { result } = renderHook(() => useForm<Values>({ defaultValues: { name: 'Big Dawgs' } }));
-    const save = mutation();
+    const action = save();
 
-    formPageSave(result.current, save, 'We could not save the league.').onSubmit(submitEvent());
+    formPageSave(result.current, action, { errorFallback: 'x', request: requestOf }).onSubmit(submitEvent());
 
-    await waitFor(() => expect(save.mutate).toHaveBeenCalledWith({ name: 'Big Dawgs' }));
+    await waitFor(() => expect(action.run).toHaveBeenCalledWith({ path: { id: 'league-1' }, body: { name: 'Big Dawgs' } }));
+  });
+
+  it('runs what the page does next with the answer once saved, and not after a refusal', async () => {
+    const { result } = renderHook(() => useForm<Values>({ defaultValues: { name: 'Big Dawgs' } }));
+    const then = vi.fn();
+    const refused = save();
+    formPageSave(result.current, refused, { errorFallback: 'x', request: requestOf, then }).onSubmit(submitEvent());
+    await waitFor(() => expect(refused.run).toHaveBeenCalled());
+    expect(then).not.toHaveBeenCalled();
+
+    formPageSave(result.current, save({}, { saved: true, answer: { league: { name: 'Big Dawgs' } } }), { errorFallback: 'x', request: requestOf, then }).onSubmit(submitEvent());
+
+    await waitFor(() => expect(then).toHaveBeenCalledWith({ league: { name: 'Big Dawgs' } }));
+  });
+
+  it('on a page that stays open, Save is off until a change, and after a save the form holds the answer\'s values with Save off again', async () => {
+    const { result } = renderHook(() => {
+      const form = useForm<Values>({ defaultValues: { name: 'Big Dawgs' } });
+      // The API trims the name it was sent.
+      const action = save({}, { saved: true, answer: { league: { name: 'Bigger Dawgs' } } });
+      return { form, props: formPageSave(form, action, { errorFallback: 'x', request: requestOf, staysWith: (answer) => answer.league }) };
+    });
+    expect(result.current.props.isSubmitDisabled).toBe(true);
+
+    act(() => result.current.form.setValue('name', ' Bigger Dawgs ', { shouldDirty: true }));
+    await waitFor(() => expect(result.current.props.isSubmitDisabled).toBe(false));
+
+    act(() => result.current.props.onSubmit(submitEvent()));
+
+    await waitFor(() => expect(result.current.form.getValues('name')).toBe('Bigger Dawgs'));
+    await waitFor(() => expect(result.current.props.isSubmitDisabled).toBe(true));
   });
 
   it('shows the server\'s reason for a failed save, and the fallback when it gives none', () => {
     const { result } = renderHook(() => useForm<Values>());
     const refused = new ApiError({ error: { code: 'LEAGUE_CODE_CONFLICT', message: 'That league name is taken.' } });
 
-    expect(formPageSave(result.current, mutation({ error: refused, isError: true }), 'We could not save the league.').errorMessage)
+    expect(formPageSave(result.current, save({ error: refused }), { errorFallback: 'We could not save the league.', request: requestOf }).errorMessage)
       .toBe('That league code is already taken.');
-    expect(formPageSave(result.current, mutation({ error: new ApiError(undefined), isError: true }), 'We could not save the league.').errorMessage)
+    expect(formPageSave(result.current, save({ error: new ApiError(undefined) }), { errorFallback: 'We could not save the league.', request: requestOf }).errorMessage)
       .toBe('We could not save the league.');
   });
 
   it('passes the save\'s pending state through', () => {
     const { result } = renderHook(() => useForm<Values>());
-    expect(formPageSave(result.current, mutation({ isPending: true }), 'x').isPending).toBe(true);
+    expect(formPageSave(result.current, save({ isPending: true }), { errorFallback: 'x', request: requestOf }).isPending).toBe(true);
   });
 });
