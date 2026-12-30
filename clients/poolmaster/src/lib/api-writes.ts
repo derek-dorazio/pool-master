@@ -1,12 +1,14 @@
 import {
   useMutation,
+  useMutationState,
   useQueryClient,
   type DataTag,
+  type Mutation,
   type QueryClient,
   type QueryKey,
   type UseMutationOptions,
 } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { isApiErrorCode } from '@poolmaster/contract';
 import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
@@ -184,8 +186,9 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
  * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`). A new user is a screen whose
- * every press on a choice saves; a form with a Save button is `apiWrite`.
+ * saved through the same operation (`contests/use-game-picks.ts`); and a setting flipped by the
+ * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
+ * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */
 export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
@@ -271,12 +274,21 @@ export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
 export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
   write: ApiWrite<TAnswer, TRequest, TShown>,
 ): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace } {
+  return useWriteAs(write, useId());
+}
+
+/** `useWrite`, each of its runs marked with the definition it is of and the place (`runner`) that ran it. */
+function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
+  write: ApiWrite<TAnswer, TRequest, TShown>,
+  runner: string,
+): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace } {
   const queryClient = useQueryClient();
   const options = useMemo((): UseMutationOptions<TAnswer, Error, Sent<TAnswer, TRequest, TShown>, (() => void) | undefined> => {
     const { effects, saved } = write;
     const send = write.mutationOf().mutationFn;
     const logger = getLogger().child({ feature: effects.log.feature });
     return {
+      meta: { write, runner },
       mutationFn: ({ request }, context) => {
         if (send === undefined) return Promise.reject(new Error(`${effects.log.action} has no generated mutation function`));
         return send(request, context);
@@ -325,7 +337,7 @@ export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
         await rereads;
       },
     };
-  }, [queryClient, write]);
+  }, [queryClient, runner, write]);
 
   const { error, isPending, isSuccess, mutate, reset } = useMutation(options);
   const run = useCallback(
@@ -339,4 +351,47 @@ export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
   const savedInPlace = useMemo(() => ({ isShown: isSuccess }) as SavedInPlace, [isSuccess]);
   const refusal = error === null ? null : refusalWords(error, write.refused);
   return { error, isPending, refusal, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
+}
+
+/** A save on a press that shares its definition with others on the page, and knows about their runs. */
+export type SharedSaveOnPress<TAnswer, TRequest> = WriteAction<TAnswer, TRequest> & {
+  savedInPlace: SavedInPlace;
+  /** Another place's run of the same definition is on its way, so this one waits. */
+  isHeld: boolean;
+  /** The last run of the definition to start was this place's own, so its "Saved" is the one to show. */
+  isLatest: boolean;
+  /** Whether any run of the definition is on its way at this instant, for a press that comes before the last one has rendered. */
+  isAnyRunning: () => boolean;
+};
+
+/**
+ * `useWrite` for a shared piece that several of stand on a page, each running the same save on a
+ * press (the `Switch`): one saves at a time and one "Saved" shows, with no group for a page to
+ * forget (architecture ruling on #4254). It is the one reader of "the runs of this definition".
+ *
+ * Runs belong together by the identity of the definition object, which is why a definition is
+ * made once at module level. One made while rendering would match nothing and hold nothing, so it
+ * is refused. For `shared/ui` only: a screen gives the piece its write.
+ */
+export function useSharedSaveOnPress<TAnswer, TRequest extends WriteRequest>(
+  write: ApiSaveOnPress<TAnswer, TRequest>,
+): SharedSaveOnPress<TAnswer, TRequest> {
+  const [firstWrite] = useState(write);
+  if (firstWrite !== write) throw new Error(`${write.effects.log.action} is defined while rendering; define the write once, at module level`);
+
+  const queryClient = useQueryClient();
+  const runner = useId();
+  const own = useWriteAs(write, runner);
+  const ofThisWrite = { predicate: (mutation: Mutation) => mutation.meta?.['write'] === write };
+  // Oldest first.
+  const runs = useMutationState({
+    filters: ofThisWrite,
+    select: ({ meta, state }) => ({ isOwn: meta?.['runner'] === runner, isRunning: state.status === 'pending' }),
+  });
+  return {
+    ...own,
+    isHeld: runs.some((run) => run.isRunning && !run.isOwn),
+    isLatest: runs.at(-1)?.isOwn === true,
+    isAnyRunning: () => queryClient.isMutating(ofThisWrite) > 0,
+  };
 }

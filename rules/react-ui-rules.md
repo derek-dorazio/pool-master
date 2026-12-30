@@ -249,7 +249,8 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
-  inside the question while that is open. A screen there calls no `useWrite`, keeps no open
+  inside the question while that is open. A `Switch` given `action` saves its own flip the same
+  way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A screen there calls no `useWrite`, keeps no open
   state and draws no refusal. The two bullets below are for the shared pieces themselves and for
   the screens a shared piece does not yet cover (`architecture-principles.md` §5 row J).
 - **Where no shared piece takes the write yet, a screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler
@@ -296,7 +297,8 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a
   review trigger: it shows the member something the API has not decided.
 - **`lib/api-writes.ts` exports `apiWrite`, `apiStep`, `apiSaveOnPress` and `useWrite`** (with
-  the types of their results). Another export is a new cross-cutting pattern and gets an architecture review first.
+  the types of their results), and `useSharedSaveOnPress` for `shared/ui` alone: the pieces that
+  stand several to a page on one save-on-press write wait for each other through it (#4254). Another export is a new cross-cutting pattern and gets an architecture review first.
 - **In transition** (`architecture-principles.md` §5 row I): files not yet moved still use
   `useInvalidatingMutation` or `useMutationActionWorkflow`. A file is one style at any commit.
 
