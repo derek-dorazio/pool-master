@@ -419,9 +419,8 @@ describe('ContestOfferingsReader', () => {
   function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[]; bracketProblem?: string; knockoutProblem?: string; games?: { games: number; withoutSpread?: number } } = {}) {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const templates = options.templates ?? [pickEm];
-    // The events' matches as their shape: none to check.
-    // Week 1's one game, both its teams known.
-    const shapes: SportEventRoundMatchStructure[] = [legacyMatch({ sportEventId: 'event-1', slot: roundSlot(SlotKind.WEEK, { seasonSlotId: 'slot-week-1' }), homeSportEventParticipantId: 'team-kc', awaySportEventParticipantId: 'team-buf' })].map(({ games: _games, ...match }) => match);
+    // The events' matches as their shape: week 1's one game, both its teams known.
+    const shapes: SportEventRoundMatchStructure[] = [legacyMatch({ id: 'match-week-1', sportEventId: 'event-1', slot: roundSlot(SlotKind.WEEK, { seasonSlotId: 'slot-week-1' }), homeSportEventParticipantId: 'team-kc', awaySportEventParticipantId: 'team-buf' })].map(({ games: _games, ...match }) => match);
     const deps = {
       templates: {
         findActiveSetupsOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
