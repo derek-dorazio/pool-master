@@ -126,6 +126,7 @@ export {
   type DetailAction,
 } from "./modal-templates";
 export { PublicInviteJoinPage } from "./page-templates";
+export type { PrimaryAction } from "./primary-action";
 export { PanelCard, Tile } from "./tile";
 export { HeroTile } from "./hero-tile";
 export { Countdown } from "./countdown";

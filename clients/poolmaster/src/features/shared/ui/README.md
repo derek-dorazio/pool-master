@@ -76,6 +76,9 @@ Holds the header's place while a page whose header names the thing being read lo
 ### `PublicInviteJoinPage`
 The frame of a public invitation or join page.
 - **Use when:** someone arrives from an invite link and is asked to join.
+- **Props that matter:** `primaryAction` is data, a `PrimaryAction` or a link (`label`, `to`,
+  `testId`), because the template draws it twice: in its row, and in the phone's
+  `StickyActionBar` while that row is out of view (the row's test id with `-sticky`).
 - **Story:** [page-templates.stories.tsx](./page-templates.stories.tsx)
 
 ### `StatusPage`
@@ -400,6 +403,8 @@ A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save foote
 - **Props that matter:** `help` for how the form works; `preview` under the fields. A
   `FormPage` saved by one mutation takes its submit, pending state and error from
   `formPageSave` in `@/lib/form-page-save`.
+- **On a phone:** Save stays in the `StickyActionBar` while the footer is out of view, with its
+  test id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own.
 - **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
 
 ### `FormSection`
@@ -572,7 +577,9 @@ A save that went through closes its dialog and confirms with a toast.
 
 ### `StickyActionBar`
 The slim bar a phone keeps at the bottom while `watch`, the block it stands in for, is out of
-view: an event page's hero button, or a pick page's submit section. Wider screens never show it.
+view: an event page's hero button, a pick page's submit section, or the action row of a `FormPage`
+or `PublicInviteJoinPage`. Wider screens never show it.
+- **Don't use when:** the page is on `FormPage` or `PublicInviteJoinPage`; the template brings it.
 - **Story:** [sticky-action-bar.stories.tsx](./sticky-action-bar.stories.tsx)
 
 ## Primitives

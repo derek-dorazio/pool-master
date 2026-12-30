@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubIntersectionObserver } from "@/test/intersection-observer";
 import { FormPage } from "./form-page";
 
 type FormPageProps = ComponentProps<typeof FormPage>;
@@ -30,6 +31,10 @@ function renderFormPage(overrides: Partial<FormPageProps> = {}) {
   );
   return { onSubmit };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("FormPage", () => {
   it("draws the preview outside the form's card, after the fields and before the buttons", () => {
@@ -122,5 +127,37 @@ describe("FormPage", () => {
     expect(save).toBeDisabled();
     fireEvent.click(save);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps Save alone in a bar at the bottom of a phone while the footer is out of view, and drops the bar once the footer scrolls in", () => {
+    const { scroll } = stubIntersectionObserver();
+    const { onSubmit } = renderFormPage({ extraAction: <button type="button">Preview contest entry</button>, submitTestId: "save", testId: "edit-league" });
+
+    scroll(false);
+    const bar = screen.getByTestId("edit-league-sticky");
+    expect(bar).toHaveTextContent(/^Save$/);
+    fireEvent.click(within(bar).getByTestId("save-sticky"));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    scroll(true);
+    expect(screen.queryByTestId("edit-league-sticky")).not.toBeInTheDocument();
+  });
+
+  it("closes the phone bar's Save while the footer's is disabled", () => {
+    const { scroll } = stubIntersectionObserver();
+    renderFormPage({ isSubmitDisabled: true, submitTestId: "save" });
+    scroll(false);
+    expect(screen.getByTestId("save-sticky")).toBeDisabled();
+    expect(screen.getByTestId("save-sticky")).toHaveTextContent("Save");
+  });
+
+  it("shows the pending label in the footer and in the phone bar, both closed, while the save runs", () => {
+    const { scroll } = stubIntersectionObserver();
+    renderFormPage({ isPending: true, submitTestId: "save" });
+    scroll(false);
+    for (const button of [screen.getByTestId("save"), screen.getByTestId("save-sticky")]) {
+      expect(button).toBeDisabled();
+      expect(button).toHaveTextContent("Saving…");
+    }
   });
 });
