@@ -6,8 +6,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { LeagueIconKey } from '@poolmaster/contract';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
-import { getLeagueQueryKey, listLeaguesQueryKey, updateLeagueDetailsMutation, type LeagueDto, type LeagueResponse, type UpdateLeagueDetailsData } from '@/lib/api';
-import { readsOf } from '@/lib/api-reads';
+import { updateLeagueDetailsMutation, type LeagueDto, type LeagueResponse, type UpdateLeagueDetailsData } from '@/lib/api';
 import { apiWrite, useWrite, type WriteAction } from '@/lib/api-writes';
 import {
   FormField,
@@ -17,7 +16,7 @@ import {
   Text,
   Textarea,
 } from '@/features/shared/ui';
-import { leagueContextReads } from './league-cache';
+import { leagueReads } from './league-cache';
 import { LEAGUE_ICON_OPTIONS } from './league-icon-catalog';
 import { LeagueIcon } from './league-icon';
 
@@ -35,11 +34,7 @@ type EditLeagueFormValues = z.infer<typeof editLeagueFormSchema>;
 
 const editLeagueWrite = apiWrite(updateLeagueDetailsMutation, {
   // The answer is the league alone, which is neither read's whole answer, so each is read again.
-  invalidates: (answer, request) => [
-    ...leagueContextReads(answer.league.leagueCode),
-    readsOf(getLeagueQueryKey, { path: { id: request.path.id } }),
-    listLeaguesQueryKey(),
-  ],
+  invalidates: (answer) => leagueReads(answer.league),
   saved: () => ({ title: displayString('page.leagues.editLeagueSaved'), tone: 'success' }),
   log: { feature: 'edit-league-dialog', action: 'league.details.save' },
 });

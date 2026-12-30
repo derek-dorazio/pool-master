@@ -1,25 +1,32 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Navigate } from 'react-router';
 import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { updateLeaguePlan, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
+import { updateLeaguePlanMutation, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
-import { syncLeagueCaches } from '@/features/leagues/league-cache';
+import { leagueReads } from '@/features/leagues/league-cache';
 import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { Notice, Button, Chip, ErrorState, FactList, formatDateDisplay, formatNumber, HelpTip, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { FeatureList } from './feature-list';
 import { PlanCards } from './plan-cards';
 import { PlanComparisonTable } from './plan-comparison-table';
 import { buildFeatureLines } from './plan-highlights';
-import { useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
+import { leaguePlanUsageReads, useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
 
 /** How many open contests a warning names before "and N more" (#972): layout only. */
 const NAMED_CONTEST_LIMIT = 3;
+
+const movePlanWrite = apiWrite(updateLeaguePlanMutation, {
+  // The usage read says what each move from the plan the league is on would do, so a move makes
+  // it stale too. Root admin's league list shows each league's plan.
+  invalidates: (answer) => [...leagueReads(answer.league), ...leaguePlanUsageReads(answer.league.id), ...customerLeagueReads()],
+  saved: (answer) => ({ title: displayString('page.plans.leaguePlanMoved', { name: answer.league.name, plan: enumLabel('LeaguePlan', answer.league.planEntitlements.plan) }), tone: 'success' }),
+  log: { feature: 'league-plan-page', action: 'league.plan.move' },
+});
 
 /**
  * The league's Plan page (#972): what the league is on and uses now, every plan's card with a
@@ -37,25 +44,17 @@ export function LeaguePlanEditRedirect() {
 
 function LeaguePlanView({ league }: { league: LeagueDto }) {
   const displayPreferences = useDisplayPreferences();
-  const queryClient = useQueryClient();
   const plansQuery = useLeaguePlansQuery();
   const usageQuery = useLeaguePlanUsageQuery(league.id);
   const sportLeaguesQuery = useSportLeaguesQuery();
   const [choice, setChoice] = useState<LeaguePlan | null>(null);
   const current = league.planEntitlements;
 
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (chosen: LeaguePlan) => {
-      const response = await updateLeaguePlan({ path: { id: league.id }, body: { plan: chosen } });
-      return response.data.league;
-    },
-    onSuccess: (updated) => {
-      syncLeagueCaches(queryClient, updated);
-      setChoice(null);
-    },
-    // Root admin's league list shows each league's plan.
-    invalidates: customerLeagueReads(),
-  });
+  const save = useWrite(movePlanWrite);
+  const moveTo = async (plan: LeaguePlan) => {
+    const outcome = await save.run({ path: { id: league.id }, body: { plan } });
+    if (outcome.saved) setChoice(null);
+  };
 
   const plans = plansQuery.data?.plans;
   const giftPlan = plansQuery.data?.previewPlan;
@@ -66,7 +65,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   const sportLeagueNames = new Map((sportLeaguesQuery.data ?? []).map((sportLeague) => [sportLeague.id, sportLeague.name]));
 
   const choose = (plan: LeaguePlan) => {
-    saveMutation.reset();
+    save.reset();
     setChoice(plan);
   };
 
@@ -109,22 +108,22 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
                   featureGroups={featureGroups}
                   sportLeagueNames={sportLeagueNames}
                 />
-                {saveMutation.isError ? (
+                {save.error !== null ? (
                   <Notice data-testid="league-plan-confirm-error" tone="danger">
-                    {extractErrorMessage(saveMutation.error, { fallback: displayString('page.plans.leaguePlanWeCouldNot') })}
+                    {extractErrorMessage(save.error, { fallback: displayString('page.plans.leaguePlanWeCouldNot') })}
                   </Notice>
                 ) : null}
                 <div className="flex flex-wrap gap-3">
                   <Button
                     data-testid="league-plan-confirm-save"
-                    disabled={saveMutation.isPending}
-                    onClick={() => saveMutation.mutate(chosen.plan)}
+                    disabled={save.isPending}
+                    onClick={() => void moveTo(chosen.plan)}
                   >
-                    {saveMutation.isPending ? displayString('page.plans.leaguePlanSaving') : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', chosen.plan) })}
+                    {save.isPending ? displayString('page.plans.leaguePlanSaving') : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', chosen.plan) })}
                   </Button>
                   <Button
                     data-testid="league-plan-confirm-cancel"
-                    disabled={saveMutation.isPending}
+                    disabled={save.isPending}
                     onClick={() => setChoice(null)}
                     variant="secondary"
                   >
@@ -155,7 +154,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
               return (
                 <Button
                   data-testid={`league-plan-card-${plan}-move`}
-                  disabled={saveMutation.isPending}
+                  disabled={save.isPending}
                   onClick={() => choose(plan)}
                   variant={isHigher ? 'primary' : 'secondary'}
                 >

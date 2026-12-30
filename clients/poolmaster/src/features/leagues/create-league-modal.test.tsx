@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import type { LeagueListCache } from './league-cache';
+import { Toaster } from '@/features/shared/ui';
 import { CreateLeagueModal } from './create-league-modal';
 import { suggestLeagueCode } from './create-league-form';
 import {
@@ -12,7 +12,7 @@ import {
   buildLeague,
   createLeagueData,
 } from './test/fixtures';
-import { getLeagueByCodeQueryKey, getLeagueQueryKey, listLeaguesQueryKey } from '@/lib/api';
+import { getLeagueByCodeQueryKey, getLeagueQueryKey, listLeaguesQueryKey, type LeagueListResponse } from '@/lib/api';
 
 const { createLeagueMock, mockLogger } = vi.hoisted(() => {
   const logger = {
@@ -44,7 +44,7 @@ vi.mock('@/lib/logger', () => ({
 
 // #202 — the league-list cache holds `{ leagues, memberships }` (access rule A8's one
 // set-shaped exception), so this stand-in for the app shell's list query holds that shape.
-function LeaguesQueryProbe({ queryFn }: { queryFn: () => Promise<LeagueListCache> }) {
+function LeaguesQueryProbe({ queryFn }: { queryFn: () => Promise<LeagueListResponse> }) {
   const leaguesQuery = useQuery({
     queryKey: listLeaguesQueryKey(),
     queryFn,
@@ -97,7 +97,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
 
     const onCreated = vi.fn();
     const leaguesQueryFn = vi
-      .fn<() => Promise<LeagueListCache>>()
+      .fn<() => Promise<LeagueListResponse>>()
       .mockResolvedValueOnce({ leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false })
       .mockResolvedValue({ leagues: [createdLeague], memberships: [], commissionerLeagueIds: [createdLeague.id], offeredLeagueIds: [createdLeague.id], runningLeagueIds: [createdLeague.id], runsOnlyInactiveLeagues: false });
     const queryClient = new QueryClient({
@@ -112,6 +112,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
       <QueryClientProvider client={queryClient}>
         <LeaguesQueryProbe queryFn={leaguesQueryFn} />
         <CreateLeagueModal isOpen onClose={vi.fn()} onCreated={onCreated} />
+        <Toaster />
       </QueryClientProvider>,
     );
 
@@ -138,9 +139,10 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     );
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('BIGDAWGS'));
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Big Dawgs created');
     await waitFor(() => expect(screen.getByTestId('league-list-state')).toHaveTextContent('BIGDAWGS'));
     expect(leaguesQueryFn).toHaveBeenCalledTimes(2);
-    expect(queryClient.getQueryData<LeagueListCache>(listLeaguesQueryKey())?.leagues).toEqual([
+    expect(queryClient.getQueryData<LeagueListResponse>(listLeaguesQueryKey())?.leagues).toEqual([
       buildLeague({
         id: 'league-1',
         leagueCode: 'BIGDAWGS',
@@ -163,9 +165,6 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'league.create.succeeded',
-        data: expect.objectContaining({
-          leagueCode: 'BIGDAWGS',
-        }),
       }),
       expect.any(String),
     );

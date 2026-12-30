@@ -4,7 +4,8 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { activateLeague, deleteLeague, inactivateLeague, type LeagueDto } from '@/lib/api';
+import { activateLeagueMutation, deleteLeagueMutation, inactivateLeagueMutation, type LeagueDto } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { useAuth } from '@/features/auth/auth-context';
 import { CUSTOMER_LEAGUES_PATH } from '@/features/root-admin/manage-navigation';
 import {
@@ -18,10 +19,29 @@ import {
   SectionRows,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { type LeagueListCache, removeLeague, syncLeagueCaches } from './league-cache';
-import { listLeaguesQueryKey } from '@/lib/api';
+import { leagueReads } from './league-cache';
+import { leagueListAfterLeagueGone, leagueListReads } from './use-leagues-query';
 import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
+
+const inactivateLeagueWrite = apiWrite(inactivateLeagueMutation, {
+  // Customers › Leagues shows each league's status.
+  invalidates: (answer) => [...leagueReads(answer.league), ...customerLeagueReads()],
+  saved: (answer) => ({ title: displayString('page.leagues.dangerZoneInactivated', { name: answer.league.name }), tone: 'success' }),
+  log: { feature: 'league-danger-zone', action: 'league.inactivate' },
+});
+
+const activateLeagueWrite = apiWrite(activateLeagueMutation, {
+  invalidates: (answer) => [...leagueReads(answer.league), ...customerLeagueReads()],
+  saved: (answer) => ({ title: displayString('page.leagues.dangerZoneActivated', { name: answer.league.name }), tone: 'success' }),
+  log: { feature: 'league-danger-zone', action: 'league.activate' },
+});
+
+const deleteLeagueWrite = apiWrite(deleteLeagueMutation, {
+  // The league's own context is left alone: the page still shows it, and there is nothing to read.
+  invalidates: () => [...leagueListReads(), ...customerLeagueReads()],
+  saved: (_answer, _request, shown: { leagueName: string }) => ({ title: displayString('page.leagues.dangerZoneDeleted', { name: shown.leagueName }), tone: 'success' }),
+  log: { feature: 'league-danger-zone', action: 'league.delete' },
+});
 
 type ActiveDialog = 'delete' | 'inactivate' | null;
 
@@ -37,56 +57,33 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const isInactive = league.status !== LeagueStatus.ACTIVE;
 
-  const inactivateMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await inactivateLeague({ path: { id: league.id } });
-      return response.data.league;
-    },
-    onSuccess: (updated) => {
-      syncLeagueCaches(queryClient, updated);
-      setActiveDialog(null);
-    },
-    invalidates: [],
-  });
+  const inactivate = useWrite(inactivateLeagueWrite);
+  const activate = useWrite(activateLeagueWrite);
+  const remove = useWrite(deleteLeagueWrite);
 
-  const activateMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await activateLeague({ path: { id: league.id } });
-      return response.data.league;
-    },
-    onSuccess: (updated) => {
-      syncLeagueCaches(queryClient, updated);
-    },
-    invalidates: [],
-  });
+  const inactivateNow = async () => {
+    const outcome = await inactivate.run({ path: { id: league.id } });
+    if (outcome.saved) setActiveDialog(null);
+  };
 
-  const deleteMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await deleteLeague({
-        path: { id: league.id },
-        body: { leagueCode: league.leagueCode },
-      });
-      return response.data;
-    },
-    onSuccess: () => {
-      setActiveDialog(null);
-      queryClient.setQueryData<LeagueListCache>(listLeaguesQueryKey(), (current) =>
-        removeLeague(current, league.id),
-      );
-      void navigate(auth.isRootAdmin ? CUSTOMER_LEAGUES_PATH : '/welcome');
-    },
-    invalidates: customerLeagueReads(),
-  });
+  const deleteNow = async () => {
+    const outcome = await remove.run({ path: { id: league.id }, body: { leagueCode: league.leagueCode } }, { leagueName: league.name });
+    if (!outcome.saved) return;
+    // The welcome page lands a member on a league their list offers, so the list must no longer hold this one.
+    if (!auth.isRootAdmin) await leagueListAfterLeagueGone(queryClient);
+    setActiveDialog(null);
+    void navigate(auth.isRootAdmin ? CUSTOMER_LEAGUES_PATH : '/welcome');
+  };
 
   const isDeleteConfirmed = formText().parse(deleteConfirmation).toUpperCase() === league.leagueCode;
 
   function closeDeleteDialog() {
-    if (deleteMutation.isPending) {
+    if (remove.isPending) {
       return;
     }
     setActiveDialog(null);
     setDeleteConfirmation('');
-    deleteMutation.reset();
+    remove.reset();
   }
 
   return (
@@ -103,19 +100,19 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
               aside={(
                 <Button
                   data-testid="league-activate"
-                  isLoading={activateMutation.isPending}
-                  onClick={() => activateMutation.mutate()}
+                  isLoading={activate.isPending}
+                  onClick={() => void activate.run({ path: { id: league.id } })}
                   size="sm"
                 >
-                  {activateMutation.isPending ? displayString('page.leagues.dangerZoneActivating') : displayString('page.leagues.dangerZoneActivateLeague')}
+                  {activate.isPending ? displayString('page.leagues.dangerZoneActivating') : displayString('page.leagues.dangerZoneActivateLeague')}
                 </Button>
               )}
               facts={(
                 <>
                   {displayString('page.leagues.dangerZoneInactiveFacts')}
-                  {activateMutation.isError ? (
+                  {activate.error !== null ? (
                     <Notice className="mt-2" tone="danger">
-                      {extractErrorMessage(activateMutation.error, { fallback: displayString('page.leagues.dangerZoneActivateFailed') })}
+                      {extractErrorMessage(activate.error, { fallback: displayString('page.leagues.dangerZoneActivateFailed') })}
                     </Notice>
                   ) : null}
                 </>
@@ -129,7 +126,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
                 <Button
                   data-testid="league-inactivate-open"
                   onClick={() => {
-                    inactivateMutation.reset();
+                    inactivate.reset();
                     setActiveDialog('inactivate');
                   }}
                   size="sm"
@@ -167,9 +164,10 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
         confirmLabel={displayString('page.leagues.dangerZoneInactivate')}
         confirmTestId="league-inactivate"
         description={displayString('page.leagues.dangerZoneInactivatingTheLeague')}
-        isPending={inactivateMutation.isPending}
+        error={inactivate.error !== null ? extractErrorMessage(inactivate.error, { fallback: displayString('page.leagues.dangerZoneInactivateFailed') }) : null}
+        isPending={inactivate.isPending}
         onCancel={() => setActiveDialog(null)}
-        onConfirm={() => inactivateMutation.mutate()}
+        onConfirm={() => void inactivateNow()}
         // Opened by its row's button, so the one change the dialog reports is a close (Escape),
         // which ConfirmDialog refuses while the write is still running.
         onOpenChange={() => setActiveDialog(null)}
@@ -178,22 +176,17 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
         testId="league-inactivate-modal"
         title={displayString('page.leagues.dangerZoneInactivateLeague')}
         tone="danger"
-      >
-        {inactivateMutation.isError ? (
-          <Notice tone="danger">
-            {extractErrorMessage(inactivateMutation.error, { fallback: displayString('page.leagues.dangerZoneInactivateFailed') })}
-          </Notice>
-        ) : null}
-      </ConfirmDialog>
+      />
 
       <ConfirmDialog
         confirmLabel={displayString('page.leagues.dangerZoneDeleteLeague')}
         confirmTestId="league-delete-submit"
         description={displayString('page.leagues.dangerZoneTypeTheEnd')}
+        error={remove.error !== null ? extractErrorMessage(remove.error, { fallback: displayString('page.leagues.dangerZoneDeleteFailed') }) : null}
         isConfirmDisabled={!isDeleteConfirmed}
-        isPending={deleteMutation.isPending}
+        isPending={remove.isPending}
         onCancel={closeDeleteDialog}
-        onConfirm={() => deleteMutation.mutate()}
+        onConfirm={() => void deleteNow()}
         // Opened by its row's button, so the one change the dialog reports is a close (Escape).
         onOpenChange={closeDeleteDialog}
         open={activeDialog === 'delete'}
@@ -206,7 +199,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
           <Input
             className="font-mono uppercase"
             data-testid="league-delete-confirmation"
-            disabled={deleteMutation.isPending}
+            disabled={remove.isPending}
             id="league-delete-confirmation"
             onChange={(event) => setDeleteConfirmation(event.target.value)}
             placeholder={league.leagueCode}
@@ -214,12 +207,6 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
             value={deleteConfirmation}
           />
         </FormField>
-
-        {deleteMutation.isError ? (
-          <Notice className="mt-4" tone="danger">
-            {extractErrorMessage(deleteMutation.error, { fallback: displayString('page.leagues.dangerZoneDeleteFailed') })}
-          </Notice>
-        ) : null}
       </ConfirmDialog>
     </>
   );

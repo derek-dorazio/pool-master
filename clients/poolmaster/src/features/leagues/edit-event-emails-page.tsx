@@ -1,12 +1,11 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { EventEmailDelivery, LeagueStatus, PlanFeature } from '@poolmaster/contract';
 import { Star } from 'lucide-react';
-import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
+import { updateLeagueEventEmailSettingsMutation, type LeagueDto } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import {
   Button,
@@ -31,11 +30,23 @@ import {
   type EventEmailSport,
 } from './event-emails-view';
 import { PlanNote } from '@/features/plans/plan-note';
-import { syncLeagueCaches } from './league-cache';
+import { leagueReads } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
 import { createContestMenuReads } from '@/features/contests/create-contest/use-create-contest-menu-query';
 import { useLeagueFavoriteSportLeaguesQuery, favoriteSportLeagueReads } from './use-league-favorite-sport-leagues-query';
+
+const favoriteSportsWrite = apiWrite(updateLeagueEventEmailSettingsMutation, {
+  // The league (its delivery choice), the favorites read, and Create contest's menu, whose
+  // "Your leagues" group lists them.
+  invalidates: (answer, request) => [
+    ...leagueReads(answer.league),
+    ...favoriteSportLeagueReads(request.path.id),
+    ...createContestMenuReads(request.path.id),
+  ],
+  saved: () => ({ title: displayString('page.leagues.favoriteSportsSaved'), tone: 'success' }),
+  log: { feature: 'edit-event-emails-page', action: 'league.eventEmails.save' },
+});
 
 /**
  * Favorite sports (#2709, was Edit event emails #851): the league's favorite sport leagues,
@@ -88,7 +99,6 @@ export function EditEventEmailsPage() {
 
 function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favoriteSportLeagueIds: readonly string[]; league: LeagueDto; sports: EventEmailSport[] }) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { locale } = useDisplayPreferences();
   const settingsPath = buildLeagueAdminPath(league.leagueCode);
   // A favorite no longer listed (its sport league is not active) stays a favorite: the save sends it back.
@@ -109,31 +119,27 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
     });
   };
 
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (body: UpdateLeagueEventEmailSettingsRequest) => {
-      const response = await updateLeagueEventEmailSettings({ path: { id: league.id }, body });
-      return response.data.league;
-    },
-    onSuccess: (updated) => {
-      syncLeagueCaches(queryClient, updated);
-      void navigate(settingsPath);
-    },
-    // The favorites read, and Create contest's menu, whose "Your leagues" group lists them.
-    invalidates: [...favoriteSportLeagueReads(league.id), ...createContestMenuReads(league.id)],
-  });
-  const isPending = saveMutation.isPending;
+  const save = useWrite(favoriteSportsWrite);
+  const saveSettings = async () => {
+    const outcome = await save.run({
+      path: { id: league.id },
+      body: { favoriteSportLeagueIds: [...favorites], eventEmailDelivery: delivery },
+    });
+    if (outcome.saved) void navigate(settingsPath);
+  };
+  const isPending = save.isPending;
 
   return (
     <FormPage
       cancelTo={settingsPath}
       help={describeFavoriteSportsPage(league)}
-      errorMessage={saveMutation.isError
-        ? extractErrorMessage(saveMutation.error, { fallback: displayString('page.leagues.favoriteSportsSaveFailed') })
+      errorMessage={save.error !== null
+        ? extractErrorMessage(save.error, { fallback: displayString('page.leagues.favoriteSportsSaveFailed') })
         : null}
       isPending={isPending}
       onSubmit={(event) => {
         event.preventDefault();
-        saveMutation.mutate({ favoriteSportLeagueIds: [...favorites], eventEmailDelivery: delivery });
+        void saveSettings();
       }}
       pendingLabel={displayString('page.leagues.editEventSaving')}
       submitLabel={displayString('page.leagues.editEventSaveSettings')}

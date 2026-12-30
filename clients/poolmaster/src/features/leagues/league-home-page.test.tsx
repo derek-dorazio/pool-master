@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanFeature, Sport, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
+import { Toaster } from '@/features/shared/ui';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { LeagueHomePage } from './league-home-page';
@@ -80,6 +81,7 @@ function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
             />
             <Route element={<ChampionshipSettingsDestination />} path="/league/:leagueCode/admin/championships/edit" />
           </Routes>
+          <Toaster />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -768,6 +770,7 @@ describe('League Home setup guide (issue 2705)', () => {
 
     expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
     expect(dismissLeagueSetupGuideMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Setup guide hidden');
     expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
   });
 });
