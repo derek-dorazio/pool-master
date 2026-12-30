@@ -139,10 +139,11 @@ export function useGamePicks({
     picks: {
       error: pickSave.error,
       /**
-       * The picks take no press: one is being saved, or the card's tiebreaker save or submit is
-       * running. Each answers with the whole set of picks, so two must never be on their way at once.
+       * The picks take no press: one is being saved, or one of the card's steps is running (the
+       * tiebreaker's save, the name's save, the submit). A pick pressed during a step could still
+       * be on its way when the submit goes.
        */
-      isBusy: pickSave.isPending || tiebreakerSave.isPending || submitWrite.isPending,
+      isBusy: pickSave.isPending || tiebreakerSave.isPending || name.isPending || submitWrite.isPending,
       /** Saves the picks a press made. A refusal shows by the games, from `error`. */
       save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }),
       savedInPlace: pickSave.savedInPlace,

@@ -292,13 +292,17 @@ describe('Bracket contest entry page', () => {
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
   });
 
-  it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the submit is running', async () => {
+  it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the name\'s save or the submit is running', async () => {
     const filled = filledBracketGames();
     const complete = gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true });
     primeMocks({ gamePicks: complete });
     let answerTheSave: () => void = () => undefined;
     saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
       answerTheSave = () => resolve({ data: { ...complete, returnedToDraft: false } });
+    }));
+    let answerTheRename: () => void = () => undefined;
+    updateContestEntryMock.mockReturnValue(new Promise((resolve) => {
+      answerTheRename = () => resolve({ data: { entry: { id: 'entry-1', name: 'Chalk Talk' } } });
     }));
     let answerTheSubmit: () => void = () => undefined;
     submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
@@ -314,7 +318,13 @@ describe('Bracket contest entry page', () => {
     answerTheSave();
     await waitFor(() => expect(screen.getByTestId('bracket-submit')).toBeEnabled());
 
+    // Submit with a changed name: the name is saved first, and a pick pressed then could pass the submit.
+    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
     fireEvent.click(screen.getByTestId('bracket-submit'));
+    await waitFor(() => expect(updateContestEntryMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
+
+    answerTheRename();
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
     expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
 
