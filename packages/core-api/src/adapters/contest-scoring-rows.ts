@@ -131,9 +131,10 @@ export function scoringConfigurationCreate(kind: PrismaContestConfigurationKind,
  * fails (#4044). Run inside the caller's transaction.
  */
 export async function replaceScoring(tx: ConfigurationRowTransactionClient, kind: PrismaContestConfigurationKind, configurationId: string, scoring: ContestScoring): Promise<void> {
-  await tx.contestScoringStrokesToPar.deleteMany({ where: { configurationId } });
-  await tx.contestScoringFinishPoints.deleteMany({ where: { configurationId } });
-  await tx.contestScoringGamePoints.deleteMany({ where: { configurationId } });
+  const where = { configurationId, configuration: { kind } };
+  await tx.contestScoringStrokesToPar.deleteMany({ where });
+  await tx.contestScoringFinishPoints.deleteMany({ where });
+  await tx.contestScoringGamePoints.deleteMany({ where });
   await tx.contestScoringConfiguration.update({
     where: { id_kind: { id: configurationId, kind } },
     data: { scoringDefinition: scoring.scoringDefinition, ...settingsCreate(scoring) },

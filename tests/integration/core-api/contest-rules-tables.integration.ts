@@ -129,8 +129,9 @@ describe('a template\'s rules and scoring rows and a contest\'s are never the sa
       const rows = await rowIds();
       const scoringBefore = await scoringOf(rows.scoringConfigurationId);
 
-      await expect(prisma.$transaction((tx) => new Writer(asOwnerClient<'contests'>(tx)).replaceRules(rows.rulesConfigurationId, newRules))).rejects.toThrow(/not found/);
-      await expect(prisma.$transaction((tx) => new Writer(asOwnerClient<'contests'>(tx)).replaceScoring(rows.scoringConfigurationId, TEST_SCORING))).rejects.toThrow(/not found/);
+      // Caught inside a unit of work that commits, so nothing is left to a rollback to put right.
+      await prisma.$transaction((tx) => expect(new Writer(asOwnerClient<'contests'>(tx)).replaceRules(rows.rulesConfigurationId, newRules)).rejects.toThrow(/not found/));
+      await prisma.$transaction((tx) => expect(new Writer(asOwnerClient<'contests'>(tx)).replaceScoring(rows.scoringConfigurationId, TEST_SCORING)).rejects.toThrow(/not found/));
 
       await expect(storedRulesOf(prisma, rows.rulesConfigurationId)).resolves.toEqual(testRules(ContestType.TIERED));
       await expect(scoringOf(rows.scoringConfigurationId)).resolves.toEqual(scoringBefore);

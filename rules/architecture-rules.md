@@ -987,8 +987,8 @@ holds them (`review-triggers.md` §11 *Reviewing data access*): a nested `select
 `_count` through a relation, and a relation call on a query (`findUnique(…).relation()`). A write
 that must change another owner's table in the same unit of work is handed that owner's named writer
 by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
-abilities away; the root makes it with the casts of the hold (`clientFor` and, for the split
-below, `contestsClientsOf` in `composition/owners.ts`), and no adapter or owner builder casts. An
+abilities away; the root makes it with the one cast of the hold (`ownedClient` in
+`composition/owners.ts`), and no adapter or owner builder casts. An
 owner that asks another is built after it, so two owners cannot need each other. Every repository,
 reader and writer is built by its owner's builder and nowhere else, with no list of exceptions;
 review refuses a new adapter built on the whole `RepositoryClient`, which could query any table.

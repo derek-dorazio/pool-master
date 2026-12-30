@@ -125,7 +125,7 @@ export function rulesConfigurationCreate(kind: PrismaContestConfigurationKind, r
  */
 export async function replaceRules(tx: ConfigurationRowTransactionClient, kind: PrismaContestConfigurationKind, configurationId: string, rules: ContestRules): Promise<void> {
   // The type never changes, so only that type's settings row can be there.
-  const where = { configurationId };
+  const where = { configurationId, configuration: { kind } };
   switch (rules.contestType) {
     case ContestType.TIERED:
     case ContestType.CLUTCH_CARD:

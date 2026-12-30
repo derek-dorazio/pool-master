@@ -202,9 +202,10 @@ import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
-import type { RepositoryClient } from '../core/repository-client';
+import type { Prisma } from '@prisma/client';
+import type { OwnedClient, RepositoryClient } from '../core/repository-client';
 import type { AppDatabase } from '../core/unit-of-work';
-import type { ClientFor, ConfigurationRowClient, ContestClient, TemplateClient } from './model-owners';
+import type { ClientFor, ConfigurationRowClient, ConfigurationRowModel, ContestClient, ContestModel, ModelsOf, TemplateClient, TemplateModel } from './model-owners';
 import { type MatchRowDeps, PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchGameRepository, PrismaSportEventRoundMatchRepository } from '../adapters/prisma-match-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 
@@ -367,15 +368,20 @@ function buildPlatformOwner(client: ClientFor<'platform'>, { locks, jobQueue }: 
 }
 
 /**
- * The repository client as one owner's adapters hold it. This and `contestsClientsOf` are the casts of the owner hold
- * (#4020): `ClientFor` is derived from `RepositoryClient` by mapping, so it only takes abilities
- * away (other owners' delegates, and other owners' rows in a write's data) and names nothing the
- * real client lacks. TypeScript cannot see that by itself, because Prisma's write methods are
- * generic over their own argument types and a generic method is not assignable to one whose
- * arguments are narrowed by a second generic. No adapter and no owner builder casts.
+ * The repository client with the delegates of `Models` and no other. This is the one cast of the
+ * owner hold (#4020): `OwnedClient` is derived from `RepositoryClient` by mapping, so it only takes
+ * abilities away (other models' delegates, and other models' rows in a write's data) and names
+ * nothing the real client lacks. TypeScript cannot see that by itself, because Prisma's write
+ * methods are generic over their own argument types and a generic method is not assignable to one
+ * whose arguments are narrowed by a second generic. No adapter and no owner builder casts.
  */
+function ownedClient<Models extends Prisma.ModelName>(client: RepositoryClient): OwnedClient<Models> {
+  return client as OwnedClient<Models>;
+}
+
+/** The repository client as one owner's adapters hold it. */
 function clientFor<O extends Owner>(client: RepositoryClient): ClientFor<O> {
-  return client as ClientFor<O>;
+  return ownedClient<ModelsOf<O>>(client);
 }
 
 /** The contests owner's three clients (#4044): what its contests', its templates' and its shared rules and scoring tables' adapters hold. */
@@ -385,9 +391,13 @@ interface ContestsClients {
   readonly configurationRow: ConfigurationRowClient;
 }
 
-/** The repository client as the contests owner's adapters hold it: `clientFor`'s cast, narrowed further for the reason given there. */
+/** The repository client as the contests owner's adapters hold it: one client for each side's tables. */
 function contestsClientsOf(client: RepositoryClient): ContestsClients {
-  return { contest: client as ContestClient, template: client as TemplateClient, configurationRow: client as ConfigurationRowClient };
+  return {
+    contest: ownedClient<ContestModel>(client),
+    template: ownedClient<TemplateModel>(client),
+    configurationRow: ownedClient<ConfigurationRowModel>(client),
+  };
 }
 
 /**
