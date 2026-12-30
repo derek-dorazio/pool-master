@@ -100,7 +100,7 @@ describe('ContestService entries — entering a contest', () => {
 
   it('refuses a new entry with CONTEST_ENTRY_FIELD_NOT_LOADED while the contest event has no field yet', async () => {
     const { world, owner, squad, contest, service } = setup();
-    world.contests.set(contest.id, { ...contest, sportEventIds: ['event-1'] });
+    world.contests.set(contest.id, { ...contest, sportEventIds: ['event-1'], coveredSlots: [buildCoveredSlot({ sportEventId: 'event-1' })] });
 
     await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_FIELD_NOT_LOADED',

@@ -130,6 +130,7 @@ import {
   tierSetKindOf,
   picksFromSeasonPool,
   soleItem,
+  startingSlotOf,
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
@@ -688,7 +689,7 @@ export class ContestManagementService {
     const starts = checked.flatMap((each) => (each === null ? [] : [each]))
       // In start order, then the starting slots' play order, as the offerings are.
       .sort((left, right) => compareSlotStarts(left.startsAt, right.startsAt) || compareSeasonSlots(left.start, right.start))
-      .map(({ start: _start, ...each }) => ({ ...each, isCurrent: each.startingSlotId === contest.coveredSeasonSlotIds[0] }));
+      .map(({ start: _start, ...each }) => ({ ...each, isCurrent: each.startingSlotId === startingSlotOf(contest)?.seasonSlotId }));
     this.logger.debug({ leagueId, contestId, templateId: template.id, startCount: starts.length }, 'contest management starts listed');
     return starts;
   }
@@ -876,12 +877,12 @@ export class ContestManagementService {
   }
 
   /**
-   * A budget contest's salary cap (#2050): its first event's first covered slot's pricing, read
+   * A budget contest's salary cap (#2050): its starting slot's pricing (`startingSlotOf`), read
    * there and never stored on the rules. Null for any other contest, and until that slot is priced.
    */
   private async contestSalaryCap(contest: ContestWithCoverage): Promise<number | null> {
-    const first = contest.sportEventIds.at(0);
-    if (contest.contestType !== ContestType.BUDGET_PICK || first === undefined) return null;
+    const first = startingSlotOf(contest)?.sportEventId ?? null;
+    if (contest.contestType !== ContestType.BUDGET_PICK || first === null) return null;
     const caps = await this.sportEventTierService.salaryCaps([first], contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
     return caps.get(first) ?? null;
   }
@@ -981,7 +982,7 @@ export class ContestManagementService {
     const { rules, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       base: configuration.scoring,
-    }, contestRoundCoverage(contest), contest.coveredSlots.at(0)?.sportEventId ?? null);
+    }, contestRoundCoverage(contest), startingSlotOf(contest)?.sportEventId ?? null);
 
     // One write (#2626): the rules, the entry limit as sent (null is unlimited) and the name.
     const refreshedConfiguration = await this.contestConfigurationRepo.editSettings(configuration.id, {
@@ -1048,9 +1049,10 @@ export class ContestManagementService {
     }
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
+    const startingEventId = startingSlotOf(contest)?.sportEventId ?? null;
     const { tierSizes } = await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
       base: configuration.scoring,
-    }, contestRoundCoverage(contest), contest.coveredSlots.at(0)?.sportEventId ?? null);
+    }, contestRoundCoverage(contest), startingEventId);
 
     // Compare-and-set: of two presses racing, only one moves the contest.
     const openedAt = this.now();
@@ -1060,9 +1062,9 @@ export class ContestManagementService {
       openedAt,
       // The entry reminder sweep works out the first reminder on its next pass (#1170).
       nextReminderAt: openedAt,
-      // The event its first covered slot is on: it goes live at that cutoff, and the go-live job
-      // queues itself for it (#2927). Covered slots are in play order (#2287).
-      ...(typeof contest.coveredSlots[0]?.sportEventId === 'string' && { sportEventId: contest.coveredSlots[0].sportEventId }),
+      // The event it starts on: it goes live at that cutoff, and the go-live job queues itself for
+      // it (#2927).
+      ...(startingEventId !== null && { sportEventId: startingEventId }),
     });
     if (!opened) {
       this.logger.warn({ contestId }, 'contest management open contest lost the race to another transition');
@@ -1303,8 +1305,7 @@ export class ContestManagementService {
     });
     if (waits.includes(ContestOpeningReason.EVENT_NOT_RELEASED)) return ContestOpeningReason.EVENT_NOT_RELEASED;
     if (waits.includes(ContestOpeningReason.FIELD_NOT_LOADED)) return ContestOpeningReason.FIELD_NOT_LOADED;
-    // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
-    const firstSlot = contest.coveredSlots.at(0);
+    const firstSlot = startingSlotOf(contest);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
     // A contest picking players whose first slot is on no event yet has no set to pick from.
     if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER && sportEvent === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;

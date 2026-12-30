@@ -794,7 +794,7 @@ export class PrismaContestRepository implements ContestRepository {
           where: { contestEntry: { contestId: id }, sportEventRoundMatch: { sportEventId: { in: removed } } },
         });
       }
-      const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: covered.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+      const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: covered.map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
       if (entries.length > 0) {
         await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
         const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));
@@ -1022,7 +1022,7 @@ function toListedContest(row: Prisma.ContestGetPayload<{ select: typeof LISTED_C
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
     ...sportAndSeasonOf(row),
     sportEventIds: [...new Set(seasonSlots.flatMap(({ sportEventId }) => sportEventId ?? []))],
-    coveredSlots: seasonSlots.map(({ id, sportEventId, status, startsAt, locksAt, slotKind, weekNumber }) => ({ seasonSlotId: id, sportEventId, status, startsAt, locksAt, slotKind, weekNumber })),
+    coveredSlots: seasonSlots.map(({ id, sportEventId, status, startsAt, locksAt, slotKind, weekNumber }, playOrder) => ({ seasonSlotId: id, sportEventId, status, startsAt, locksAt, slotKind, weekNumber, playOrder })),
   };
 }
 
@@ -1041,13 +1041,13 @@ function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CO
     contestType: row.contestType,
     drawnAt: drawnAtOf(row),
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
-    sportEventIds: eventIdsInPlayOrder(seasonSlots),
-    coveredSlots: seasonSlots.map(({ seasonSlot }) => ({
+    coveredSlots: seasonSlots.map(({ seasonSlot }, playOrder) => ({
       seasonSlotId: seasonSlot.id,
       sportEventId: seasonSlot.eventSlot?.sportEventId ?? null,
       status: seasonSlot.status,
       startsAt: seasonSlot.startsAt,
       locksAt: seasonSlot.locksAt,
+      playOrder,
     })),
   };
 }

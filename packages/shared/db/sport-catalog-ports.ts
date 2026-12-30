@@ -118,7 +118,10 @@ export interface PlatformLockProfileRepository {
    * Don't use for: the profile a sport league names (`findById`).
    */
   findAll(): Promise<PlatformLockProfile[]>;
-  /** The lock profile with this id, or null when none has it. */
+  /**
+   * The lock profile with this id, or null when none has it.
+   * Don't use for: the root admin's list of them (`findAll`).
+   */
   findById(id: string): Promise<PlatformLockProfile | null>;
   /**
    * These lock profiles, by id, in one read. Called by: `LockRuleReader` and
@@ -293,6 +296,7 @@ export interface SportLeagueRepository {
   /**
    * In the platform's sport league order: the sport's display order, then the league's own
    * (unordered ones after), then name (#3140, #3222). Template reads list leagues in the same order.
+   * Don't use for: one league's settings (`findSettings`).
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
@@ -363,26 +367,32 @@ export interface SportLeagueRepository {
   /**
    * How many sport leagues name each of these tier profiles for their team tiers.
    * Called by: `ProfileService` (the root admin's tier profile list and refused delete).
+   * Don't use for: pricing profiles (`countNamingPricingProfiles`).
    */
   countNamingTierProfiles(platformTierProfileIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * How many sport leagues name each of these pricing profiles.
    * Called by: `ProfileService` (the root admin's pricing profile list and refused delete).
+   * Don't use for: tier profiles (`countNamingTierProfiles`).
    */
   countNamingPricingProfiles(platformPricingProfileIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * How many sport leagues name each of these scoring profiles.
    * Called by: `PlatformScoringProfileService.list`.
+   * Don't use for: rating profiles (`countNamingRatingProfiles`).
    */
   countNamingScoringProfiles(platformScoringProfileIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * How many sport leagues name each of these rating profiles.
    * Called by: `PlatformRatingProfileService.list`.
+   * Don't use for: scoring profiles (`countNamingScoringProfiles`).
    */
   countNamingRatingProfiles(platformRatingProfileIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * How many sport leagues name each of these lock profiles.
    * Called by: `PlatformLockProfileService.list`.
+   * Don't use for: the profiles themselves (`PlatformLockProfileRepository.findAll`), or another
+   * kind of profile (the `countNaming` read of that kind).
    */
   countNamingLockProfiles(platformLockProfileIds: readonly string[]): Promise<Map<string, number>>;
   /**
@@ -2839,6 +2849,8 @@ export interface SportLeagueSeasonRepository {
    * each with its Season and competition (#2020): what a league's offerings are resolved from,
    * beside the event on each (`SeasonSlotEventsReader`, which calls this). One read, however many
    * leagues and definitions.
+   * Don't use for: what a default setup has coming up in a window of dates
+   * (`findDefaultListedSlotsStartingBetween`), or one named Season's slots (`findCoverableSlots`).
    */
   findCurrentSeasonSlots(slotDefinitionIds: readonly string[]): Promise<CurrentSeasonSlotRow[]>;
   /**

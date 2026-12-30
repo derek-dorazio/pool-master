@@ -16,6 +16,7 @@ import {
   picksSlotBySlot,
   SlotPicksRefusal,
   SlotPicksRefusalOrder,
+  startingSlotOf,
   survivorLivesOf,
   type ContestCoveredSlot,
   type ContestEntry,
@@ -86,7 +87,7 @@ export async function entrySlotRefusals(
   const closeOf = (gameToLock: boolean): SlotPicksClose => ({ pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock });
   // Asked as if a game is still to lock: a slot closed for any other reason needs no lock read.
   const asked = slots.flatMap(({ contestSeasonSlotId, scope, windows }) => {
-    const seasonSlotId = scope?.coveredSlots.at(0)?.seasonSlotId;
+    const seasonSlotId = scope === null ? undefined : startingSlotOf(scope)?.seasonSlotId;
     return scope !== null && seasonSlotId !== undefined && refusalOf(contestSeasonSlotId, windows, closeOf(true), STILL_IN) === null
       ? [{ contestSeasonSlotId, seasonSlotId, sportEventId: scope.sportEventId, coverage: scope.coverage }] : [];
   });

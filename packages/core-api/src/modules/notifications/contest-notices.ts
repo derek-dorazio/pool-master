@@ -34,6 +34,7 @@ import {
   ContestEventChangeKind,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   PickWindowScope,
+  startingSlotOf,
   type ContestReach,
   type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
@@ -240,7 +241,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const shared = shareSummaryReads(this.deps, [sportEvent]);
     // A contest goes live as its first covered slot starts (#2016): its entries are those that
     // submitted that slot, the one entry slot of a contest picked once.
-    const entrySlotId = contest.coveredSlots.at(0)?.contestSeasonSlotId;
+    const entrySlotId = startingSlotOf(contest)?.contestSeasonSlotId;
     const [league, summary, submitted] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       summarizeContest(shared, contest),

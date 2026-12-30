@@ -60,23 +60,23 @@ describe('boardCheckTimesOf: when a leaderboard or an opened entry is read again
 });
 
 describe('contestStatusFactsOf: what the check says of a contest', () => {
-  const slot = (seasonSlotId: string, sportEventId: string, locksAt: Date, startsAt: Date, status = SeasonSlotStatus.SCHEDULED) => ({ seasonSlotId, sportEventId, locksAt, startsAt, status });
+  const slot = (seasonSlotId: string, sportEventId: string, locksAt: Date, startsAt: Date, playOrder: number) => ({ seasonSlotId, sportEventId, locksAt, startsAt, status: SeasonSlotStatus.SCHEDULED, playOrder });
   const source: ContestStatusSource = {
     contestType: ContestType.PICK_EM,
     drawnAt: undefined,
     squaresGame: undefined,
-    sportEventIds: ['week-1', 'week-2'],
-    coveredSlots: [slot('s1', 'week-1', LOCK, START), slot('s2', 'week-2', beforeLock(-7 * 24 * 60), beforeLock(-7 * 24 * 60))],
+    // Listed latest first: where the contest starts is said by the play order, not the list's.
+    coveredSlots: [slot('s2', 'week-2', beforeLock(-7 * 24 * 60), beforeLock(-7 * 24 * 60), 1), slot('s1', 'week-1', LOCK, START, 0)],
   };
 
-  it('answers the lock and start of the first event it covers, and no draw as null', () => {
+  it('answers the lock and start of the event it starts on, whatever order its slots are listed in, and no draw as null', () => {
     expect(contestStatusFactsOf(source, [])).toEqual({ locksAt: LOCK, startsAt: START, drawnAt: null });
   });
 
-  it('answers when it was drawn, and neither lock nor start for a contest covering no event', () => {
+  it('answers when it was drawn, and neither lock nor start for a contest covering no slot', () => {
     const drawnAt = new Date('2026-04-08T00:00:00.000Z');
 
-    expect(contestStatusFactsOf({ ...source, drawnAt, sportEventIds: [], coveredSlots: [] }, [])).toMatchObject({ locksAt: null, startsAt: null, drawnAt });
+    expect(contestStatusFactsOf({ ...source, drawnAt, coveredSlots: [] }, [])).toMatchObject({ locksAt: null, startsAt: null, drawnAt });
   });
 });
 
