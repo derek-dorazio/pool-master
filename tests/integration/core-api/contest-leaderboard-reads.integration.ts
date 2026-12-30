@@ -4,7 +4,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import {
@@ -39,7 +39,6 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { createStrokePlayResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { rowLocksOver } from '../../support/lock-code';
 import { settledEventPicks, type SettledPlace, type SettledSlotPlace, writeSettledSlotStandings, writeSettledStandings } from '../../support/settled-standings';
 import { okBody } from '../list-route-seeds';
 import { eventLocksAt, refreshEventLockRows } from '../../support/lock-rows';
@@ -308,7 +307,7 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
     const season = await fourMajors(ContestStatus.ACTIVE, false);
     const service = serviceOn(getAppPrisma());
 
-    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(season.contest.id));
+    const contest = expectDefined(await integrationAdapters().contests.findWithDrawById(season.contest.id));
 
     const { statements } = await recordStatements(async () => {
       await service.getLeaderboard(season.contest.id, season.viewerId);

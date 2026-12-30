@@ -456,8 +456,8 @@ describe('ContestOfferingsReader', () => {
     const structures: EventMatchStructures = { matches: [], slotTeams: new Map([['slot-week-1', [{ participantId: 'team-kc', name: 'Kansas City Chiefs' }]]]) };
     const deps = {
       templates: {
-        findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
-        findActiveDefaultsListing: jest.fn(async (ids: readonly string[]) => templates.filter((each) => each.isDefault && each.slots.some((slot) => ids.includes(slot.id)))),
+        findActiveSetupsOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
+        findDefaultSetupsListing: jest.fn(async (ids: readonly string[]) => templates.filter((each) => each.isDefault && each.slots.some((slot) => ids.includes(slot.id)))),
       },
       seasons: {
         findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => seasonSlots),
@@ -507,7 +507,7 @@ describe('ContestOfferingsReader', () => {
 
     const read = await onEvent();
 
-    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
+    expect(deps.templates.findActiveSetupsOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.seasons.findCurrentSeasonSlots).toHaveBeenCalledWith(['week-1', 'week-2']);
     expect(deps.sportEvents.findSlots).toHaveBeenCalledTimes(1);
     expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-1']);
@@ -664,7 +664,7 @@ describe('ContestOfferingsReader', () => {
     const read = await offerings.ofEvent(stateOf(event('event-2', 8)), NOW);
 
     expect(read.offerings.map((offering) => offering.sportEventId)).toEqual(['event-2']);
-    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
+    expect(deps.templates.findActiveSetupsOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
     expect(deps.sportEvents.findSlots).toHaveBeenCalledWith(['event-2']);
     expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-2']);
@@ -676,7 +676,7 @@ describe('ContestOfferingsReader', () => {
     const read = await offerings.ofTemplateAtSlot(template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]), 'slot-week-2', NOW);
 
     expect(read.offerings.map((offering) => [offering.templateId, offering.startingSlotId])).toEqual([['pick-em', 'slot-week-2']]);
-    expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
+    expect(deps.templates.findActiveSetupsOfLeagues).not.toHaveBeenCalled();
     expect(deps.sportEvents.findSlots).toHaveBeenCalledWith(['event-2']);
     expect(deps.sportEvents.findMatchStructures).toHaveBeenCalledWith(['event-2']);
   });
@@ -696,7 +696,7 @@ describe('ContestOfferingsReader', () => {
 
     expect(listed.map((offering) => [offering.sportEventId, offering.opening])).toEqual([['event-1', ContestOpening.OPEN]]);
     expect([...events.keys()]).toEqual(['event-1']);
-    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
+    expect(deps.templates.findActiveSetupsOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
     expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
     expect(deps.sportEvents.findBracketProblems).not.toHaveBeenCalled();
@@ -708,7 +708,7 @@ describe('ContestOfferingsReader', () => {
 
     const read = await offerings.readEventLevel(LEAGUE, NOW);
 
-    expect(deps.templates.findActiveOfLeagues).toHaveBeenCalledWith([LEAGUE]);
+    expect(deps.templates.findActiveSetupsOfLeagues).toHaveBeenCalledWith([LEAGUE]);
     expect(deps.sportEvents.findByIds).not.toHaveBeenCalled();
     expect(read.offerings).toEqual([]);
     expect(read.events.size).toBe(0);
@@ -736,8 +736,8 @@ describe('ContestOfferingsReader', () => {
       const read = await notices.readStartingBy({ now: NOW, startsBy });
 
       expect(deps.seasons.findDefaultListedSlotsStartingBetween).toHaveBeenCalledWith(NOW, startsBy);
-      expect(deps.templates.findActiveDefaultsListing).toHaveBeenCalledWith(['week-1']);
-      expect(deps.templates.findActiveOfLeagues).not.toHaveBeenCalled();
+      expect(deps.templates.findDefaultSetupsListing).toHaveBeenCalledWith(['week-1']);
+      expect(deps.templates.findActiveSetupsOfLeagues).not.toHaveBeenCalled();
       expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1']);
       expect(deps.sportEvents.findSlots).not.toHaveBeenCalled();
       expect(deps.sportEvents.findMatchStructures).not.toHaveBeenCalled();
@@ -835,7 +835,7 @@ describe('ContestOfferingsReader', () => {
 
       const read = await notices.readSlotSet({ now: NOW, seasonSlotIds: ['slot-week-2'] });
 
-      expect(deps.templates.findActiveDefaultsListing).toHaveBeenCalledWith(['week-2']);
+      expect(deps.templates.findDefaultSetupsListing).toHaveBeenCalledWith(['week-2']);
       expect(deps.seasons.findDefaultListedSlotsStartingBetween).not.toHaveBeenCalled();
       expect(deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-2']);
       expect(read.offered.map((setup) => [setup.templateId, setup.seasonSlotIds])).toEqual([['weekly', ['slot-week-2']]]);

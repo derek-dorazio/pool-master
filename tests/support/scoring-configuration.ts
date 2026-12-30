@@ -1,3 +1,4 @@
+import { asOwnerTransaction } from './prisma-double';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestScoring } from '@poolmaster/shared/domain';
 import {
@@ -70,5 +71,5 @@ export async function templateScoringConfigurationId(prisma: PrismaClient | Pris
  */
 export async function scoreContestByCorrectPick(prisma: Prisma.TransactionClient, contestId: string): Promise<void> {
   const { scoringConfigurationId } = await prisma.contestConfiguration.findUniqueOrThrow({ where: { contestId }, select: { scoringConfigurationId: true } });
-  await replaceScoring(prisma, scoringConfigurationId, CORRECT_PICK_SCORING);
+  await replaceScoring(asOwnerTransaction<'contests'>(prisma), scoringConfigurationId, CORRECT_PICK_SCORING);
 }

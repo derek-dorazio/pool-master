@@ -8,14 +8,13 @@ import { expectDefined } from '../../support/expect-defined';
 import { randomUUID } from 'node:crypto';
 import type { ContestConfigurationRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, LeagueStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { writeFixtureConfiguration } from '../../support/contest-rows';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
-import { rowLocksOver } from '../../support/lock-code';
 
 interface EventSeed {
   startDate: Date;
@@ -58,8 +57,8 @@ async function postgresWorld(): Promise<ContestsWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
   return {
-    contests: asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app))),
-    configurations: asWriteRouteCalls(new PrismaContestConfigurationRepository(app)),
+    contests: asWriteRouteCalls(integrationAdapters().contests),
+    configurations: asWriteRouteCalls(integrationAdapters().contestConfigurations),
     events: asWriteRouteCalls(new PrismaSportEventRepository(app)),
     league: async () => (await seedLeague()).leagueId,
     event: async ({ startDate, status, championshipYear, slotStatus }) => {

@@ -2,12 +2,13 @@ import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
 import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
-import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
+import { mapTemplateSlot, TEMPLATE_SLOT_DEFINITION_SELECT, type TemplateSlotDefinitionRow } from './template-slot-select';
+import { SPORT_LEAGUE_ON_WHERE, SPORT_LEAGUE_URL_SELECT } from './sport-of';
 import { TEMPLATE_COVERAGE_MODE_SELECT, updateContest } from './prisma-contest-repository';
 import type {
   ContestCatalogEntry,
-  ContestConfigTemplateRepository,
-  ContestConfigTemplateEdit,
+  ContestSetupRepository,
+  ContestSetupEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryLimit,
@@ -26,11 +27,8 @@ import type {
   ContestScoringSetup,
   ContestSummarySettings,
   ContestTiebreaker,
-  ContestTemplateSlot,
-  MatchFormat,
   ContestType,
   ScoringDefinition,
-  SlotKind,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
 import { compareCoveredSlots } from '@poolmaster/shared/domain';
@@ -48,12 +46,12 @@ import {
   toContestRules,
   type RulesConfigurationRow,
 } from './contest-rules-rows';
-import type { RepositoryClient } from '../core/repository-client';
+import type { ClientFor } from '../composition/model-owners';
 
 export class PrismaContestConfigurationRepository
   implements ContestConfigurationRepository
 {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>) {}
 
   async findRulesByContest(contestId: string): Promise<ContestRules | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestConfigurationRules}${contestId}`, async () => {
@@ -235,16 +233,16 @@ export class PrismaContestConfigurationRepository
   }
 }
 
-export class PrismaContestConfigTemplateRepository
-  implements ContestConfigTemplateRepository
+export class PrismaContestSetupRepository
+  implements ContestSetupRepository
 {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: ClientFor<'contests'>) {}
 
-  async countOfSportLeague(sportLeagueId: string): Promise<number> {
+  async countSetupsOfSportLeague(sportLeagueId: string): Promise<number> {
     return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
   }
 
-  async findById(id: string): Promise<ContestConfigTemplate | null> {
+  async findSetupById(id: string): Promise<ContestConfigTemplate | null> {
     const row = await this.prisma.contestConfigTemplate.findUnique({
       where: { id },
       include: TEMPLATE_INCLUDE,
@@ -253,12 +251,12 @@ export class PrismaContestConfigTemplateRepository
     return row ? mapContestConfigTemplate(row) : null;
   }
 
-  async findByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
+  async findSetupsByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (ids.length === 0) return [];
     return this.findTemplates({ id: { in: [...new Set(ids)] } });
   }
 
-  async findListedSlotDefinitionIds(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
+  async findSlotDefinitionIdsOfSetups(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
     if (slotDefinitionIds.length === 0) return new Set();
     const rows = await this.prisma.contestConfigTemplateSlot.findMany({
       where: { sportLeagueId, sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] }, template: { active: true } },
@@ -279,7 +277,7 @@ export class PrismaContestConfigTemplateRepository
     return new Set(rows.map((row) => row.sportLeagueId));
   }
 
-  async offersPlayerPicks(sportLeagueId: string): Promise<boolean> {
+  async hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean> {
     const row = await this.prisma.contestConfigTemplate.findFirst({
       where: { sportLeagueId, ...BOX_SCORES_SYNC_RUNS_WHERE },
       select: { id: true },
@@ -287,7 +285,7 @@ export class PrismaContestConfigTemplateRepository
     return row !== null;
   }
 
-  async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
+  async findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
     if (sportLeagueIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true },
@@ -305,14 +303,14 @@ export class PrismaContestConfigTemplateRepository
     return offered;
   }
 
-  async findOfLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
+  async findSetupsOfSportLeague(sportLeagueId: string): Promise<ContestConfigTemplate[]> {
     return this.findTemplates({ sportLeagueId });
   }
 
-  async findCatalogEntries(): Promise<ContestCatalogEntry[]> {
+  async findSetupCatalogEntries(): Promise<ContestCatalogEntry[]> {
     const rows = await this.prisma.contestConfigTemplate.findMany({
       // A switched-off sport league's setups are in no catalog (#1812).
-      where: { active: true, sportLeague: { isActive: true } },
+      where: { active: true, sportLeague: SPORT_LEAGUE_ON_WHERE },
       select: {
         id: true,
         templateKey: true,
@@ -320,7 +318,7 @@ export class PrismaContestConfigTemplateRepository
         description: true,
         contestType: true,
         sportLeagueId: true,
-        sportLeague: { select: { name: true, urlSegment: true, sport: { select: { sport: true, urlSegment: true } } } },
+        sportLeague: { select: SPORT_LEAGUE_URL_SELECT },
       },
       relationLoadStrategy: 'join',
       orderBy: TEMPLATE_ORDER,
@@ -339,12 +337,12 @@ export class PrismaContestConfigTemplateRepository
     }));
   }
 
-  async findActiveOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {
+  async findActiveSetupsOfLeagues(sportLeagueIds: readonly string[]): Promise<ContestConfigTemplate[]> {
     if (sportLeagueIds.length === 0) return [];
     return this.findTemplates({ sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true });
   }
 
-  async findActiveDefaultsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]> {
+  async findDefaultSetupsListing(slotDefinitionIds: readonly string[]): Promise<OfferedTemplate[]> {
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { active: true, isDefault: true, slots: { some: { sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] } } } },
@@ -356,7 +354,7 @@ export class PrismaContestConfigTemplateRepository
     return rows.map(mapOfferedTemplate);
   }
 
-  async findActiveCoveringSlotDefinitions(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]> {
+  async findSetupChoicesCovering(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]> {
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: {
@@ -386,7 +384,7 @@ export class PrismaContestConfigTemplateRepository
     return rows.map(mapContestConfigTemplate);
   }
 
-  async edit(id: string, updates: ContestConfigTemplateEdit): Promise<ContestConfigTemplate> {
+  async editSetup(id: string, updates: ContestSetupEdit): Promise<ContestConfigTemplate> {
     return this.prisma.$transaction(async (tx) => {
       const { sportLeagueId, contestType } = await tx.contestConfigTemplate.findUniqueOrThrow({ where: { id }, select: { sportLeagueId: true, contestType: true } });
       if (updates.isDefault === true) {
@@ -430,17 +428,8 @@ export class PrismaContestConfigTemplateRepository
     });
   }
 
-  async hasContests(id: string): Promise<boolean> {
+  async setupHasContests(id: string): Promise<boolean> {
     return (await this.prisma.contestConfiguration.findFirst({ where: { templateId: id }, select: { id: true } })) !== null;
-  }
-
-  async findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]> {
-    if (ids.length === 0) return [];
-    const rows = await this.prisma.sportLeagueCompetitionSlot.findMany({
-      where: { sportLeagueId, id: { in: [...ids] } },
-      select: TEMPLATE_SLOT_DEFINITION_SELECT,
-    });
-    return rows.map(mapTemplateSlot).sort(compareCoveredSlots);
   }
 }
 
@@ -512,27 +501,6 @@ function mapContestConfiguration(row: {
   };
 }
 
-/** A slot definition as a template lists it (#2010), with where it sits in play (#2153). */
-const TEMPLATE_SLOT_DEFINITION_SELECT = {
-  id: true,
-  key: true,
-  name: true,
-  slotKind: true,
-  weekNumber: true,
-  matchFormat: true,
-  ...SLOT_PLACE_SELECT,
-} as const;
-
-/** A slot definition row selected with `TEMPLATE_SLOT_DEFINITION_SELECT`. */
-interface TemplateSlotDefinitionRow extends SlotPlaceRow {
-  id: string;
-  key: string;
-  name: string | null;
-  slotKind: SlotKind;
-  weekNumber: number | null;
-  matchFormat: MatchFormat;
-}
-
 /**
  * The catalog order every template read lists in (#3140): the platform's sport league order
  * (`SPORT_LEAGUE_ORDER`, #3222), then each league's defaults first, then by sort order, so a client
@@ -563,18 +531,6 @@ const TEMPLATE_INCLUDE = {
   ...OFFERED_TEMPLATE_INCLUDE,
   rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
-
-function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
-  return {
-    id: row.id,
-    key: row.key,
-    name: row.name,
-    slotKind: row.slotKind,
-    weekNumber: row.weekNumber,
-    ...slotPlaceOf(row),
-    matchFormat: row.matchFormat,
-  };
-}
 
 /** A template row's own columns and its scoring, as every template read joins them. */
 type TemplateColumnsRow = {

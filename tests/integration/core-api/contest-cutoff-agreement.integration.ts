@@ -6,10 +6,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { hasSportEventStarted, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { neverOpeningDraft } from '../../../packages/core-api/src/adapters/never-opening-draft';
 import { contestCutoff, cutoffTiming } from '../../../packages/core-api/src/modules/contests/entry-window';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -17,7 +17,6 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { refreshEventLockRows } from '../../support/lock-rows';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -92,7 +91,7 @@ async function draftCovering(draft: DraftCase): Promise<{ contestId: string; lea
 describe('the computed cutoff and the never-opening draft SQL agree (#2015)', () => {
   it.each(CASES.map((draft) => [draft.name, draft] as const))('agree for a draft covering %s, past its cutoff only once its slot\'s lock has passed', async (_name, draft) => {
     const { contestId, leagueId } = await draftCovering(draft);
-    const contest = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contestId);
+    const contest = await integrationAdapters().contests.findWithDrawById(contestId);
     if (contest === null) throw new Error('The draft was not read back.');
     const [sportEventId] = contest.sportEventIds;
     const sportEvent = (await new PrismaSportEventRepository(getAppPrisma()).findContestEvents([sportEventId])).at(0);

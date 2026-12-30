@@ -41,7 +41,6 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { createContestRow } from '../../support/contest-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { inParts } from '../../support/fetch-then-write';
@@ -53,7 +52,6 @@ import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots'
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
-import { rowLocksOver } from '../../support/lock-code';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
@@ -719,7 +717,7 @@ async function playerPickContestOn(sportEventId: string, status: ContestStatus) 
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `BOX${suffix.toUpperCase()}`, name: `Box ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  return createContestRow(prisma, integrationAdapters().contests, {
     leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
@@ -1592,7 +1590,7 @@ async function contestOver(sportEventIds: string[], status: ContestStatus = Cont
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const customerLeague = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SW${suffix.toUpperCase()}`, name: `Starts ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  return createContestRow(prisma, integrationAdapters().contests, {
     leagueId: customerLeague.id, sportEventIds, name: `Playoffs ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }

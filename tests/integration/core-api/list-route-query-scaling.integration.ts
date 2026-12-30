@@ -9,7 +9,7 @@ import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poo
 import { randomUUID } from 'crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { ContestStatus, RecordType, ContestType, Sport, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition, withoutJsonBodyHeaders } from '../helpers';
+import { integrationAdapters, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, ensureSeasonCupDefinition, withoutJsonBodyHeaders } from '../helpers';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
@@ -40,7 +40,6 @@ import { crownAndCloseYears } from '../closed-league-years';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { tierSetSlotRoute } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
@@ -54,7 +53,6 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { crownSeasonCompetition } from '../../support/season-champions';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 import { type SettledPlace, writeSettledStandings, writeSquadFinishes } from '../../support/settled-standings';
 
 // No mocks.
@@ -69,7 +67,7 @@ beforeEach(() => cleanupTestData());
 /** `contests` open roster contests in one league, each on an upcoming event of its own, so a read per event scales too. */
 async function seedLeagueWithContests(contests: number, status: ContestStatus = ContestStatus.OPEN) {
   const seeded = await seedLeagueWithTeams(1);
-  const contestRows = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const contestRows = integrationAdapters().contests;
   for (let index = 0; index < contests; index += 1) {
     const { event } = await seedEventWithField(2);
     await createContestRow(getPrisma(), contestRows, {
@@ -91,7 +89,7 @@ const HOUR = 60 * 60 * 1000;
  */
 async function seedLeagueWithLivePickEms(contests: number) {
   const seeded = await seedLeagueWithTeams(1);
-  const contestRows = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const contestRows = integrationAdapters().contests;
   for (let index = 0; index < contests; index += 1) {
     const { event } = await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - HOUR), status: SportEventStatus.IN_PROGRESS, played: 1 });
     await createContestRow(getPrisma(), contestRows, {
@@ -111,7 +109,7 @@ async function seedLeagueWithLivePickEms(contests: number) {
  */
 async function seedLeagueWithLiveTwoSlotContests(contests: number) {
   const seeded = await seedLeagueWithTeams(1);
-  const contestRows = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+  const contestRows = integrationAdapters().contests;
   const prisma = getPrisma();
   const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
   for (let index = 0; index < contests; index += 1) {

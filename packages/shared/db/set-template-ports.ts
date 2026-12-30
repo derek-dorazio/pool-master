@@ -11,7 +11,7 @@ export interface SetTemplateReader {
    * Returns: each template's id, coverage and contest type, which the choice of the slots that hold
    * a set reads.
    * Called by: `EventSetSlotReader`.
-   * Don't use for: a league's setups as they are offered (`ContestConfigTemplateRepository`).
+   * Don't use for: a league's setups as they are offered (`ContestSetupRepository`).
    * Cases: an inactive template and one of a contest type that picks from no set are left out.
    */
   findListings(slotDefinitionIds: readonly string[]): Promise<ReadonlyMap<string, SetTemplateListing[]>>;

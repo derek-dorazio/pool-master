@@ -7,7 +7,7 @@
  * fixed number of reads however many runs, events, participants and slots there are.
  */
 import type {
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   PlatformTierProfileRepository,
   ProviderDefinitionMappingRepository,
   ProviderSettingsRepository,
@@ -69,7 +69,7 @@ export interface SportLeaguePageReaderDeps {
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findSlotValuesOfLeague' | 'findPositionCodesOfLeague' | 'findConferenceCodesOfLeague' | 'findLeaguesNamingPositions' | 'findEventsPlacements'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findLatestOfLeague' | 'findLatestOfEvents'>;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findSources'>;
-  templates: Pick<ContestConfigTemplateRepository, 'offersPlayerPicks'>;
+  templates: Pick<ContestSetupRepository, 'hasSetupPickingPlayers'>;
   eventPages: Pick<EventPageReader, 'findActiveOfEvents'>;
 }
 
@@ -135,7 +135,7 @@ export class SportLeaguePageReader {
       this.withProviders(row),
       this.deps.syncRuns.findLatestOfLeague(sportLeagueId),
       this.deps.definitionMappings.findLeaguesNamingPositions(rosterMappingIds),
-      this.deps.templates.offersPlayerPicks(sportLeagueId),
+      this.deps.templates.hasSetupPickingPlayers(sportLeagueId),
     ]);
     return { league, latestRuns, syncsRoster: namingPositions.has(sportLeagueId), readsBoxScores };
   }

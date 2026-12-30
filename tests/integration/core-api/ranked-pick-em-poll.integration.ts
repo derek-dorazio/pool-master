@@ -20,7 +20,6 @@ import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
 import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { seedLeagueWithTeams } from '../list-route-seeds';
 import { predictionService } from '../season-of-two-weeks';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
@@ -29,7 +28,6 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests, integrationEventResults, asWriteRoute } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
-import { rowLocksOver } from '../../support/lock-code';
 import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { selectSyncProvider } from '../../support/league-sync';
 import { feedWrite } from '../../support/feed-bracket-load';
@@ -460,7 +458,7 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
         rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 }),
       },
     });
-    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(created.id));
+    const contest = expectDefined(await integrationAdapters().contests.findWithDrawById(created.id));
     const entry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
     });
