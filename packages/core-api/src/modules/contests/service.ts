@@ -274,7 +274,7 @@ function createNoopLogger(): LifecycleLogger {
 export interface ContestServiceDeps {
   contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
   configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
-  entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'findByContestAndSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
+  entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
   /** The contest's entries with their teams' names (#3995). */
   entriesWithSquads: EntryWithSquadReads;
   picks: Pick<RosterPickReads, 'findByEntriesAndEvents' | 'findByEntriesWithParticipant'>;

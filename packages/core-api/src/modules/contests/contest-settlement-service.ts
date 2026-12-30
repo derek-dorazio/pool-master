@@ -146,7 +146,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   contests: Pick<ContestRepository, 'findIdsCoveringSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
-  standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findSettledChampions' | 'upsertMany'>;
+  standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'upsertMany'>;
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'sumByEntryOfContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;

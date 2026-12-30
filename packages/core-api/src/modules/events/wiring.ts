@@ -124,7 +124,7 @@ import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-re
 export interface EventPorts {
   readonly adminOverrides: Pick<AdminOverrideRepository,
     | 'closeByAdmin' | 'closeManyByAdmin' | 'lockScope' | 'deleteOfSportLeague' | 'open' | 'openMany' | 'overridesOnGames' | 'standingOverride' | 'standingOverridesForFieldRows'
-    | 'standingOverridesOf' | 'standingOverridesOfLeague' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf' | 'standingOverridesToWrite' | 'standingTierPlacementsIn'>;
+    | 'standingOverridesOf' | 'standingOverridesOfLeague' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf' | 'standingOverridesToWrite'>;
   /** What a list of standing overrides names each one's place by (#3975), joined from the owners of those rows. */
   readonly adminOverridePlaces: AdminOverridePlaces;
   readonly backgroundJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
@@ -165,7 +165,7 @@ export interface EventPorts {
   readonly playerPickContests: Pick<PlayerPickContestReader, 'findSettledSlotIds'>;
   readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent' | 'findOfKindInLeague'>;
   readonly participants: Pick<SportLeagueParticipantRepository, 'countBySportLeagues' | 'findByIds' | 'findBySportLeague' | 'findIdsInLeague' | 'updateRankings'>;
-  readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'exists' | 'findById' | 'findBySportLeague'>;
+  readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findById' | 'findBySportLeague'>;
   readonly platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
   readonly platformLockProfiles: Pick<PlatformLockProfileRepository, 'findById'>;
   readonly platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
@@ -460,7 +460,7 @@ export function createEventGamesReader(ports: { readonly sportEventRoundMatches:
 }
 
 /** A Game's score as other modules ask about it (#4052): one slot's results, the Games a row names, or the one match an edit changed. */
-export function createGameResultsReader(ports: { readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'findGameInEvent' | 'findResultsByGameIds' | 'findResultsInSeasonSlot' | 'roundHoldsPeriodScore'>; readonly slotResultsBatch: SlotResultsBatchRepository }): GameResultsReader {
+export function createGameResultsReader(ports: { readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'findGameInEvent' | 'findMatchResults' | 'findResultsByGameIds' | 'findResultsInSeasonSlot' | 'roundHoldsPeriodScore'>; readonly slotResultsBatch: SlotResultsBatchRepository }): GameResultsReader {
   return new GameResultsReader({ matches: ports.sportEventRoundMatches, slotsBatch: ports.slotResultsBatch });
 }
 
