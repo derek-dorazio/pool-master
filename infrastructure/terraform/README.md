@@ -93,11 +93,15 @@ and the reads can be up to an hour old. The admin distribution keeps nothing.
 
 ## Redirect Domains
 
-`redirect_domains` (set per environment in `envs/<env>.tfvars`) lists every other domain we own.
+`redirect_domains` (set per environment in `envs/<env>.tfvars`) lists every domain we own.
 `redirects.tf` sends each one's bare name, `www.` and, outside prod, the environment's prefix
 (`qa.`) to the environment's site with a 301 that keeps the path and query string. The answer
 comes from a CloudFront Function (`cloudfront-functions/domain-redirect.js`), so no origin is
 involved, and the target is `app_domain`: when `domain_name` changes, every redirect follows it.
+
+`domain_name` may be on its own environment's list. The host that serves the site never redirects,
+so listing it covers the rest: on QA, the bare name and `www.` go to `qa.` until prod exists; on
+prod, `www.` goes to the bare name.
 
 Each domain has its own certificate and distribution, because an ACM certificate holds 10 names by
 default and one shared certificate would be reissued every time the list changed. Distributions
@@ -108,9 +112,28 @@ and apply. A domain registered elsewhere needs a hosted zone here and its regist
 pointed at it first; without that the certificate never validates and the apply waits until it
 times out.
 
-CloudFront refuses one name on two distributions. So a domain that is to become `domain_name`, or
-move to another environment, leaves the list in one apply and takes its new role in the next.
+CloudFront refuses one name on two distributions. So a domain that is to move to another
+environment leaves this one's list in one apply and joins the other's in the next.
 Browsers may keep a redirect for an hour, so allow that long before relying on a new target.
+
+## Moving to Another Domain
+
+An environment changes `domain_name` in two applies with a deploy between, so the site answers
+throughout.
+
+1. **Both hosts serve.** Set `domain_name` to the new domain and `previous_domain_name` to the one
+   it leaves, list both in `redirect_domains`, and apply. The certificate covers both, the site
+   answers on both hosts, redirects point at the new one, and the old email identity stays, because
+   the running core-api still sends from it. The new domain's hosted zone must be the one its
+   registrar's name servers point at, or the certificate never validates and the apply times out
+   with the site untouched.
+2. **Deploy.** The running core-api takes its new `APP_BASE_URL` and `SES_FROM_EMAIL` only then.
+   Wait for the new SES identity to show DKIM *Successful* first, or its email is refused.
+3. **The old host redirects.** Move whatever posts to the old host (the BALLDONTLIE webhook):
+   a redirect answers GET and HEAD only. Then remove `previous_domain_name` and apply. The old host
+   shows errors for the few minutes between the site letting go of it and its redirect taking it.
+
+Everyone signs in again on the new host, because a session cookie belongs to one host.
 
 ## Database Connection Pool
 

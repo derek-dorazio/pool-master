@@ -8,28 +8,32 @@
 # -----------------------------------------------------------------------------
 
 locals {
-  # The hosts each domain answers on: bare, www. and, outside prod, the environment's prefix.
+  # The hosts each domain answers on: bare, www. and, outside prod, the environment's prefix, less
+  # any that serves the site.
   redirect_hosts = {
-    for domain in var.redirect_domains : domain => distinct([
+    for domain in var.redirect_domains : domain => setsubtract([
       domain,
       "www.${domain}",
       "${local.env_subdomain_prefix[var.environment]}${domain}",
-    ])
+    ], keys(local.site_hosts))
   }
 
-  redirect_records = {
-    for pair in setproduct(flatten(values(local.redirect_hosts)), ["A", "AAAA"]) :
-    "${pair[0]} ${pair[1]}" => { host = pair[0], type = pair[1] }
-  }
+  # A site that is moving still answers on its old host. That host's records live here from the
+  # start, so handing it over changes where they point rather than deleting and creating them.
+  previous_hosts = { for host, domain in local.site_hosts : host => domain if host != local.app_domain }
 
-  redirect_domain_of_host = merge([
+  redirect_domain_of_host = merge(local.previous_hosts, [
     for domain, hosts in local.redirect_hosts : { for host in hosts : host => domain }
   ]...)
-}
 
-data "aws_route53_zone" "redirect" {
-  for_each = var.redirect_domains
-  name     = each.key
+  redirect_records = {
+    for pair in setproduct(keys(local.redirect_domain_of_host), ["A", "AAAA"]) :
+    "${pair[0]} ${pair[1]}" => {
+      host         = pair[0]
+      type         = pair[1]
+      distribution = contains(keys(local.previous_hosts), pair[0]) ? aws_cloudfront_distribution.webapp : aws_cloudfront_distribution.redirect[local.redirect_domain_of_host[pair[0]]]
+    }
+  }
 }
 
 resource "aws_acm_certificate" "redirect" {
@@ -44,25 +48,12 @@ resource "aws_acm_certificate" "redirect" {
     create_before_destroy = true
 
     precondition {
-      condition     = var.domain_name != "" && each.key != var.domain_name
-      error_message = "redirect_domains needs domain_name set, and must not list it: ${each.key} would redirect to itself."
+      condition     = var.domain_name != ""
+      error_message = "redirect_domains needs domain_name set: ${each.key} has no site to redirect to."
     }
   }
 
   tags = { Name = "${local.name_prefix}-redirect-${each.key}" }
-}
-
-# ACM asks for the same record for a domain and its wildcard, so one record validates both.
-resource "aws_route53_record" "redirect_cert_validation" {
-  for_each = var.redirect_domains
-
-  zone_id = data.aws_route53_zone.redirect[each.key].zone_id
-  name    = one([for o in aws_acm_certificate.redirect[each.key].domain_validation_options : o.resource_record_name if o.domain_name == each.key])
-  type    = one([for o in aws_acm_certificate.redirect[each.key].domain_validation_options : o.resource_record_type if o.domain_name == each.key])
-  ttl     = 60
-  records = [one([for o in aws_acm_certificate.redirect[each.key].domain_validation_options : o.resource_record_value if o.domain_name == each.key])]
-
-  allow_overwrite = true
 }
 
 resource "aws_acm_certificate_validation" "redirect" {
@@ -70,7 +61,7 @@ resource "aws_acm_certificate_validation" "redirect" {
   provider = aws.us_east_1
 
   certificate_arn         = aws_acm_certificate.redirect[each.key].arn
-  validation_record_fqdns = [aws_route53_record.redirect_cert_validation[each.key].fqdn]
+  validation_record_fqdns = [aws_route53_record.cert_validation[each.key].fqdn]
 }
 
 resource "aws_cloudfront_function" "domain_redirect" {
@@ -81,6 +72,10 @@ resource "aws_cloudfront_function" "domain_redirect" {
   comment = "301 from every redirect domain to the site"
   publish = true
   code    = templatefile("${path.module}/cloudfront-functions/domain-redirect.js", { target_host = local.app_domain })
+
+  # When the site moves, its new host serves it before anything redirects there, and the site lets
+  # go of the old host before that host's redirect takes the name (CloudFront refuses it on two).
+  depends_on = [aws_route53_record.app_host]
 }
 
 resource "aws_cloudfront_distribution" "redirect" {
@@ -143,13 +138,13 @@ resource "aws_cloudfront_distribution" "redirect" {
 resource "aws_route53_record" "redirect" {
   for_each = local.redirect_records
 
-  zone_id = data.aws_route53_zone.redirect[local.redirect_domain_of_host[each.value.host]].zone_id
+  zone_id = data.aws_route53_zone.domain[local.redirect_domain_of_host[each.value.host]].zone_id
   name    = each.value.host
   type    = each.value.type
 
   alias {
-    name                   = aws_cloudfront_distribution.redirect[local.redirect_domain_of_host[each.value.host]].domain_name
-    zone_id                = aws_cloudfront_distribution.redirect[local.redirect_domain_of_host[each.value.host]].hosted_zone_id
+    name                   = each.value.distribution.domain_name
+    zone_id                = each.value.distribution.hosted_zone_id
     evaluate_target_health = false
   }
 }
