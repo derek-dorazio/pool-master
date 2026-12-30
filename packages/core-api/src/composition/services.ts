@@ -9,7 +9,6 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../core/clock';
-import type { Adapters } from './adapters';
 import type { Owners } from './owners';
 import { LeagueDelete } from '../modules/leagues/league-delete';
 import { AuthService } from '../modules/auth/auth-service';
@@ -401,7 +400,7 @@ export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeS
   return new LockTimeService({ ...deps, years: adapters.championshipYears, eventLocks: adapters.eventLocks, slotPlayWriter: adapters.slotPlayWriter, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, eventRows: adapters.sportEvents });
 }
 
-export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
+export function buildDrawReceipts(adapters: ModulePorts, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
   return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
@@ -502,8 +501,8 @@ function buildAdminOverridePlaces(owners: Owners): AdminOverridePlaces {
 }
 
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
-function buildEventPageReader(adapters: Adapters, owners: Owners): EventPageReader {
-  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: owners.sportCatalog.sportLeagues, templates: adapters.contestConfigTemplates });
+function buildEventPageReader(owners: Owners): EventPageReader {
+  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: owners.sportCatalog.sportLeagues, templates: owners.contests.contestSetups });
 }
 
 /** Which contests a league's cups count (#3998): joined from the contests', the sport catalog's, the events' and the cups' owners. */
@@ -557,13 +556,13 @@ function buildSeasonSlotEvents(owners: Owners): SeasonSlotEventsReader {
 }
 
 /** A Season's slots as its events sync places games in them (#3994): joined from the sport catalog's, the events', the providers', the participants' and the contests' owners. */
-function buildSyncSlots(adapters: Adapters, owners: Owners): SyncSlotsReader {
+function buildSyncSlots(owners: Owners): SyncSlotsReader {
   return new SyncSlotsReader({
     seasons: owners.sportCatalog.sportLeagueSeasons,
     slotPlays: owners.events.slotPlays,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     participantMappings: owners.participants.participantProviderMappings,
-    templates: adapters.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
   });
 }
 
@@ -582,13 +581,13 @@ function buildUpcomingStarts(owners: Owners): UpcomingStartsReader {
 }
 
 /** What the sync tick, the findings check and the rating backfill find due (#3994): each owner's own rows. */
-function buildSyncDueWork(adapters: Adapters, owners: Owners): SyncDueWorkReader {
+function buildSyncDueWork(owners: Owners): SyncDueWorkReader {
   return new SyncDueWorkReader({
     catalog: owners.sportCatalog.syncDueCatalog,
     events: owners.events.syncDueEvents,
     slotPlays: owners.events.slotPlays,
     contests: owners.contests.sportEventContests,
-    templates: adapters.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     syncRuns: owners.ingestion.providerSyncRuns,
     providers: owners.ingestion.providerSettings,
@@ -612,7 +611,7 @@ function buildProviderRemap(owners: Owners): ProviderRemapRows {
 }
 
 /** What every sport league's overview is computed from (#3994): joined from the sport catalog's, the events', the providers' and the contests' owners. */
-function buildSportLeagueOverviews(adapters: Adapters, owners: Owners): SportLeagueOverviewReader {
+function buildSportLeagueOverviews(owners: Owners): SportLeagueOverviewReader {
   return new SportLeagueOverviewReader({
     sportLeagues: owners.sportCatalog.sportLeagues,
     sportLeagueSyncs: buildSportLeagueSyncs(owners),
@@ -621,12 +620,12 @@ function buildSportLeagueOverviews(adapters: Adapters, owners: Owners): SportLea
     sportEvents: owners.events.sportEvents,
     findings: owners.ingestion.providerSyncFindings,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
-    templates: adapters.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
   });
 }
 
 /** What the root admin's League and Event pages are computed from (#3994): joined from the owners of each part. */
-function buildSportLeaguePages(adapters: Adapters, owners: Owners): SportLeaguePageReader {
+function buildSportLeaguePages(owners: Owners): SportLeaguePageReader {
   return new SportLeaguePageReader({
     sportLeagues: owners.sportCatalog.sportLeagues,
     structure: owners.sportCatalog.sportLeagueStructure,
@@ -642,8 +641,8 @@ function buildSportLeaguePages(adapters: Adapters, owners: Owners): SportLeagueP
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     syncRuns: owners.ingestion.providerSyncRuns,
     tierProfiles: owners.profiles.platformTierProfiles,
-    templates: adapters.contestConfigTemplates,
-    eventPages: buildEventPageReader(adapters, owners),
+    templates: owners.contests.contestSetups,
+    eventPages: buildEventPageReader(owners),
   });
 }
 
@@ -696,13 +695,11 @@ function buildSeasonSlotSeats(owners: Owners): SeasonSlotSeatsReader {
 
 /**
  * What a module factory that reads its ports by name is handed (`createContestService(ports, ...)`):
- * the ports with no owner builder yet, and beside them the named readers and writers of the data
- * that has one (#3975). A key here is a port only while its kind of data waits for its owner; it
- * then becomes that owner's reader under a name of its own, never the adapter again.
+ * every owner's named readers and writers (#3975), and beside them the readers that join several
+ * owners' answers.
  */
-export function modulePorts(adapters: Adapters, owners: Owners) {
+export function modulePorts(owners: Owners) {
   return {
-    ...adapters,
     ...owners.participants,
     ...owners.events,
     ...owners.championship,
@@ -725,7 +722,7 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     adminOverrides: owners.adminOverrides.adminOverrides,
     adminOverridePlaces: buildAdminOverridePlaces(owners),
     leaguePollSizes: buildLeaguePollSizes(owners),
-    eventPageReader: buildEventPageReader(adapters, owners),
+    eventPageReader: buildEventPageReader(owners),
     cupContests: buildCupContests(owners),
     trophyContests: buildTrophyContests(owners),
     clutchCardOfferings: buildClutchCardOfferings(owners),
@@ -736,12 +733,12 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     eventSetSlots: buildEventSetSlots(owners),
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(owners),
-    syncSlots: buildSyncSlots(adapters, owners),
+    syncSlots: buildSyncSlots(owners),
     upcomingStarts: buildUpcomingStarts(owners),
     providerRemap: buildProviderRemap(owners),
-    syncDueWork: buildSyncDueWork(adapters, owners),
-    sportLeagueOverviews: buildSportLeagueOverviews(adapters, owners),
-    sportLeaguePages: buildSportLeaguePages(adapters, owners),
+    syncDueWork: buildSyncDueWork(owners),
+    sportLeagueOverviews: buildSportLeagueOverviews(owners),
+    sportLeaguePages: buildSportLeaguePages(owners),
     compositeTotals: new CompositeTotalsReader({ contests: owners.contests.playerPickContests, profiles: owners.profiles.platformScoringProfiles, scores: owners.playerScores.gamePlayerScores, stats: owners.events.gamePlayerStats }),
     ratingFacts: buildRatingFacts(owners),
     fieldRatings: new FieldRatingsReader({ sportEvents: owners.events.sportEvents, ratings: owners.participants.playerRatings }),

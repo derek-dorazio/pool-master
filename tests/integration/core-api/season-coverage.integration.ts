@@ -9,15 +9,13 @@ import { randomUUID } from 'node:crypto';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { ContestType, ParticipantType, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, withFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { rowLocksOver } from '../../support/lock-code';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { createEventOnSlots, createSlottedEvent } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationPickWrites, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, integrationPickWrites, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { loadSurvivorRecords, openWeekShapes } from '../../../packages/core-api/src/modules/contests/survivor-standings';
 import { createEventGamesReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { recordStatements, statementCounts } from '../statement-log';
@@ -285,7 +283,6 @@ describe('a board\'s key when an event comes to hold a covered slot (#2971)', ()
 });
 
 describe('removals take an entry\'s Season-team picks (#2971)', () => {
-  const locks = () => rowLocksOver(getAppPrisma());
   /** Two drawn whole-Season contests: the one a removal acts on and one it must leave alone. */
   async function drawnPair() {
     const [target, other] = [await seedSeasonContest(), await seedSeasonContest()];
@@ -297,7 +294,7 @@ describe('removals take an entry\'s Season-team picks (#2971)', () => {
   it('[leaves-others] PrismaContestRepository.delete deletes a contest with its entries\' Season-team picks, leaving another contest\'s', async () => {
     const { target, other } = await drawnPair();
 
-    await new PrismaContestRepository(getAppPrisma(), locks()).delete(target.contestId);
+    await integrationAdapters().contests.delete(target.contestId);
 
     await expect(seasonPicksOf(target.contestId)).resolves.toEqual([]);
     await expect(getPrisma().contest.findUnique({ where: { id: target.contestId } })).resolves.toBeNull();
@@ -388,13 +385,13 @@ describe('the reads a whole-Season contest adds (#2971)', () => {
     await expect(integrationAdapters().bracketSeats.findSeasonTeamIds(randomUUID())).resolves.toEqual([]);
   });
 
-  it('ContestConfigTemplateRepository.hasContests is true once a contest\'s configuration names the template, and false for a template none names', async () => {
+  it('ContestSetupRepository.setupHasContests is true once a contest\'s configuration names the template, and false for a template none names', async () => {
     const fixture = await seedSeasonContest();
-    const templates = integrationAdapters().contestConfigTemplates;
+    const templates = integrationAdapters().contestSetups;
     const { templateId } = await withFixtureConfiguration(getPrisma(), { id: fixture.contestId, contestType: ContestType.RANDOM_DRAW });
 
-    await expect(templates.hasContests(templateId)).resolves.toBe(true);
-    await expect(templates.hasContests(randomUUID())).resolves.toBe(false);
+    await expect(templates.setupHasContests(templateId)).resolves.toBe(true);
+    await expect(templates.setupHasContests(randomUUID())).resolves.toBe(false);
   });
 });
 

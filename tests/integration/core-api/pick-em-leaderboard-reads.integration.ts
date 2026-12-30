@@ -20,9 +20,6 @@ import {
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchResults } from '@poolmaster/shared/domain';
-import {
-  PrismaContestRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createContestService, createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { pickEmLeaderboardSchema } from '../../support/registered-schema';
 import { refreshEventLocks } from '../event-locks';
@@ -32,7 +29,7 @@ import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { writePicks } from '../../support/prediction-writes';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { recordStatements, statementCounts, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -45,7 +42,6 @@ import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { singleGameResult } from '../../support/match-rows';
 import { PICK_EM_SCORING } from '../../support/scoring-fixtures';
-import { rowLocksOver } from '../../support/lock-code';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 // The pick'em season leaderboard's reads against real Postgres (#762): however many weeks the
@@ -151,7 +147,7 @@ async function createPickEmContest(sportEventIds: string[]) {
     data: { leagueId: league.id, userId: owner.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() },
   });
   const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Pickers ${suffix}` } });
-  const contest = await createContestRow(getPrisma(), new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  const contest = await createContestRow(getPrisma(), integrationAdapters().contests, {
     leagueId: league.id,
     sportEventIds,
     name: `Season ${suffix}`,

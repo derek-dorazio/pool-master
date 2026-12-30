@@ -16,7 +16,6 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, LiveScoreResult, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
-import { PrismaContestConfigurationRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -54,7 +53,6 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testCurrentJobStart, withTestJobStart, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
-import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
@@ -1473,8 +1471,8 @@ describe('period scores from the feed (#2476)', () => {
     const squaresAt = (now: Date) => {
       const prisma = getAppPrisma();
       return new SquaresService({
-        contests: new PrismaContestRepository(prisma, rowLocksOver(prisma)),
-        configurations: new PrismaContestConfigurationRepository(prisma),
+        contests: integrationAdapters().contests,
+        configurations: integrationAdapters().contestConfigurations,
         entries: integrationAdapters(prisma).contestEntries,
         entriesWithSquads: integrationAdapters(prisma).entriesWithSquads,
         memberships: integrationAdapters(prisma).leagueMemberships,

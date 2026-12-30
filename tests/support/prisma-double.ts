@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { Owner } from '@poolmaster/shared/db';
-import type { ClientFor } from '../../packages/core-api/src/composition/model-owners';
+import type { ClientFor, TransactionClientFor } from '../../packages/core-api/src/composition/model-owners';
 import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 
 /**
@@ -18,7 +18,7 @@ import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/
  *
  *     const prisma = createPrismaMock();
  *     prisma.league.findUnique.mockResolvedValue(row);   // a jest.Mock, not `any`
- *     const ports = buildAdapters(asAppClient(prisma));
+ *     const owners = buildOwners(asAppClient(prisma), { leagueMembershipCache });
  *
  * What this does NOT check: a bare `jest.fn()` delegate is still `jest.Mock<any, any>`, so
  * `mockResolvedValue(row)` says nothing about `row`. The parameter type rejects a double
@@ -50,4 +50,12 @@ export function asAppClient(double: { [K in keyof PrismaClient]?: unknown }): Ap
  */
 export function asOwnerClient<O extends Owner>(double: { [K in keyof ClientFor<O>]?: unknown }): ClientFor<O> {
   return double as ClientFor<O>;
+}
+
+/**
+ * A test's own transaction as one owner's adapter code takes it: what `clientFor` narrows in the
+ * composition root, for a test that calls an adapter's helper on rows it set up itself.
+ */
+export function asOwnerTransaction<O extends Owner>(tx: { [K in keyof TransactionClientFor<O>]?: unknown }): TransactionClientFor<O> {
+  return tx as TransactionClientFor<O>;
 }

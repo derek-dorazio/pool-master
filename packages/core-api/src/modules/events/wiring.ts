@@ -72,7 +72,7 @@ import type { LockRuleReader } from '../sport-catalog/lock-rule-reader';
 import type {
   BackgroundJobRepository,
   BracketSeatRepository,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
@@ -152,7 +152,7 @@ export interface EventPorts {
   readonly championshipYears: ChampionshipYearFrozenRead;
   /** A league's unfinished player-pick contests, which a profile edit may not strand (#3520). */
   readonly clutchCardOfferings: ClutchCardOfferingReader;
-  readonly contestConfigTemplates: ContestConfigTemplateRepository;
+  readonly contestSetups: ContestSetupRepository;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository;
   readonly contests: ContestRepository;
@@ -483,7 +483,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'eventSeasons' | 'playedSessions' | 'slotStartTargets' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'eventSetSlots' | 'eventLocks' | 'lockRules' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'fieldRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'syncSlots' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'slotPlays' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports' | 'playerPickContests' | 'leagues'>,
+  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'eventSeasons' | 'playedSessions' | 'slotStartTargets' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'eventBracketSeats' | 'eventSetSlots' | 'eventLocks' | 'lockRules' | 'championshipYears' | 'clutchCardOfferings' | 'contestSetups' | 'contestEntryRoundMatchPredictions' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'fieldRatings' | 'leaguePollSizes' | 'weekPollWriter' | 'weekPolls' | 'providerSettings' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSyncFindings' | 'slotResultsBatch' | 'seasonSlotSeats' | 'syncSlots' | 'seatPickVoids' | 'slotPlayWriter' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'slotPlays' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports' | 'playerPickContests' | 'leagues'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,
@@ -565,7 +565,7 @@ export function createSportEventServices(
     unitOfWork: boxScoreScoring.unitOfWork,
     derivations,
     sportLeagues,
-    templates: ports.contestConfigTemplates,
+    templates: ports.contestSetups,
     seasons: ports.sportLeagueSeasons,
     playedSessions: ports.playedSessions,
     syncSlots: ports.syncSlots,
@@ -573,7 +573,7 @@ export function createSportEventServices(
     rounds,
     tiers,
     bracket,
-    releaseFacts: new EventReleaseFactsReader({ contests: ports.sportEventContests, seasons: ports.eventSeasons }),
+    releaseFacts: new EventReleaseFactsReader({ setups: ports.contestSetups, seasons: ports.eventSeasons }),
     bracketSeats: ports.bracketSeats,
     eventContests: ports.sportEventContests,
     seats,
@@ -756,7 +756,7 @@ export function createSportEventServices(
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */
 function buildSportLeagueService(
-  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'adminOverridePlaces' | 'adminOverrides' | 'championshipYears' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'contests' | 'platformTierProfiles' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSettings' | 'providerSyncFindings' | 'slotPlays' | 'sportEventContests' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports'>,
+  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'adminOverridePlaces' | 'adminOverrides' | 'championshipYears' | 'clutchCardOfferings' | 'contestSetups' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'contests' | 'platformTierProfiles' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSettings' | 'providerSyncFindings' | 'slotPlays' | 'sportEventContests' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
@@ -775,7 +775,7 @@ function buildSportLeagueService(
     sportEvents: ports.sportEvents,
     sportEventContests: ports.sportEventContests,
     participants: ports.participants,
-    templates: ports.contestConfigTemplates,
+    templates: ports.contestSetups,
     eventPages: ports.eventPages,
     cups: ports.cups,
     definitionMappings: ports.providerDefinitionMappings,

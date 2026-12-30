@@ -28,9 +28,6 @@ import {
   StartPrecision,
   contestEntryStatusMoveTo,
 } from '@poolmaster/shared/domain';
-import {
-  PrismaContestRepository,
-} from '../../../packages/core-api/src/adapters';
 import { createContestRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -44,7 +41,6 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
-import { rowLocksOver } from '../../support/lock-code';
 import { feedWrite } from '../../support/feed-bracket-load';
 
 interface Week {
@@ -94,7 +90,7 @@ function entryOf(contest: ContestWithDraw, entryId: string): Entry {
 async function postgresWorld(): Promise<PicksWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
+  const contests = asWriteRouteCalls(integrationAdapters().contests);
   const entries = asWriteRouteCalls(integrationAdapters(app).contestEntries);
   const matchRepo = asWriteRouteCalls(integrationOwners(app).events.sportEventRoundMatches);
   const field = asWriteRouteCalls(integrationOwners(app).events.sportEventParticipants);

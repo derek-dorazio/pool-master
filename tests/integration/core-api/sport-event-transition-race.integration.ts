@@ -3,19 +3,14 @@ import { EventGamesReader } from '../../../packages/core-api/src/modules/events/
 import { testDomainEvents } from '../../support/domain-events';
 import { SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
-  PrismaContestConfigurationRepository,
-  PrismaContestRepository,
-} from '../../../packages/core-api/src/adapters';
-import {
   EventLifecycleService,
   type FinishedSportEventSettlement,
 } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { asJobUnit, asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest, integrationOwners } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest, integrationOwners, integrationAdapters } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
-import { rowLocksOver } from '../../support/lock-code';
 
 // Two server tasks (prod runs two) can each try the same status change at once (#1159). Only
 // one write may win, and only the winner may run the side effects, settlement above all.
@@ -42,8 +37,8 @@ function lifecycleCountingSettlements() {
   const { queue } = integrationBackgroundJobs();
   const service = new EventLifecycleService(
     {
-      contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
+      contests: integrationAdapters().contests,
+      configurations: integrationAdapters().contestConfigurations,
       eventGames: new EventGamesReader({ matches: integrationOwners().events.sportEventRoundMatches, games: integrationOwners().events.sportEventRoundMatchGames }),
       findings: integrationSyncFindings(),
       goLiveJobs: queue,

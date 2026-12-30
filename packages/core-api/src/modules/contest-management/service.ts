@@ -2,10 +2,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { isLeagueReadOnly, LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type {
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  ContestSquadYetToEnter,
   CoverableSeasonSlotRow,
   EventMatchStructures,
   ContestYearLimits,
@@ -17,6 +16,7 @@ import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader'
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
+import type { ContestSquadYetToEnter, SquadsYetToEnterReader } from './squads-yet-to-enter';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import { batchedCoverageReads, type CoverageCheckReads } from './coverage-check-reads';
@@ -325,7 +325,9 @@ export interface ContestManagementServiceDeps {
   contests: ContestRepository;
   /** A contest's league, for whether it still takes changes where the contest is read by its row alone. */
   leagues: Pick<LeagueRepository, 'findById'>;
-  configTemplates: ContestConfigTemplateRepository;
+  /** The teams an Open contest is still waiting on (#3437). */
+  squadsYetToEnter: Pick<SquadsYetToEnterReader, 'ofContest' | 'ofContestJustOpened'>;
+  contestSetups: ContestSetupRepository;
   configurations: ContestConfigurationRepository;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
@@ -469,8 +471,9 @@ function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlot
 
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
+  private readonly squadsYetToEnter: ContestManagementServiceDeps['squadsYetToEnter'];
   private readonly leagues: ContestManagementServiceDeps['leagues'];
-  private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
+  private readonly contestConfigTemplateRepo: ContestSetupRepository;
   private readonly contestConfigurationRepo: ContestConfigurationRepository;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
@@ -493,8 +496,9 @@ export class ContestManagementService {
 
   constructor(deps: ContestManagementServiceDeps) {
     this.contestRepo = deps.contests;
+    this.squadsYetToEnter = deps.squadsYetToEnter;
     this.leagues = deps.leagues;
-    this.contestConfigTemplateRepo = deps.configTemplates;
+    this.contestConfigTemplateRepo = deps.contestSetups;
     this.contestConfigurationRepo = deps.configurations;
     this.sportEventTierService = deps.tiers;
     this.sportEventReader = deps.sportEventReader;
@@ -510,7 +514,7 @@ export class ContestManagementService {
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now;
     this.eventLists = deps.eventLists;
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.configTemplates, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
   }
 
   /**
@@ -593,7 +597,7 @@ export class ContestManagementService {
    * (#3960). The template, the offerings' reads, and the league's current contests.
    */
   async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; overPlanCap: boolean } & OfferingRunning> {
-    const template = await this.contestConfigTemplateRepo.findById(input.templateId);
+    const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
       return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
@@ -919,11 +923,11 @@ export class ContestManagementService {
       contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
-    return this.detailOf(contest, configuration);
+    return this.detailOf(contest, configuration, await this.squadsYetToEnterOf(contest));
   }
 
-  /** The commissioner's view of a contest whose configuration the caller has already read. */
-  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration): Promise<ContestManagementDetailDto> {
+  /** The commissioner's view of a contest whose configuration, and teams yet to enter, the caller has already read. */
+  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, squadsYetToEnter: readonly ContestSquadYetToEnter[]): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
@@ -931,7 +935,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, configuration),
       await this.pollRankCountOf(contest),
-      await this.squadsYetToEnterOf(contest),
+      squadsYetToEnter,
     );
   }
 
@@ -1075,7 +1079,7 @@ export class ContestManagementService {
     if (!openContest) {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    return this.detailOf(openContest, configuration);
+    return this.detailOf(openContest, configuration, await this.squadsYetToEnter.ofContestJustOpened(openContest.leagueId));
   }
 
   /**
@@ -1314,11 +1318,11 @@ export class ContestManagementService {
   }
 
   /**
-   * The teams an Open contest is still waiting on (#3437), as the repository reads them; none for
-   * a contest in any other status, where nobody can enter. One read, for an Open contest only.
+   * The teams an Open contest is still waiting on (#3437); none for a contest in any other status,
+   * where nobody can enter, so nothing is read there.
    */
   private async squadsYetToEnterOf(contest: ContestRow): Promise<ContestSquadYetToEnter[]> {
-    return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest) : [];
+    return contest.status === ContestStatus.OPEN ? this.squadsYetToEnter.ofContest(contest) : [];
   }
 
   /**
@@ -1520,7 +1524,7 @@ export class ContestManagementService {
    */
   /** The template a contest's configuration was made from: its slots, and whether its setup offers a spread. */
   private async templateOf(contestId: string, configuration: Pick<ContestConfiguration, 'templateId'>): Promise<ContestConfigTemplate> {
-    const template = await this.contestConfigTemplateRepo.findById(configuration.templateId);
+    const template = await this.contestConfigTemplateRepo.findSetupById(configuration.templateId);
     if (!template) {
       this.logger.error({ contestId, templateId: configuration.templateId }, 'contest management configuration template missing');
       throw new ContestManagementError('Contest configuration template not found', 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', 404);
@@ -2192,7 +2196,7 @@ function buildContestManagementDetail(
  */
 async function resolveCreateConfiguration(
   input: CreateContestRequest,
-  templateRepo: ContestConfigTemplateRepository,
+  templateRepo: ContestSetupRepository,
 ): Promise<{
   template: ContestConfigTemplate;
   configuration: ContestConfigurationRequest;
@@ -2207,7 +2211,7 @@ async function resolveCreateConfiguration(
     );
   }
 
-  const template = await templateRepo.findById(input.templateId);
+  const template = await templateRepo.findSetupById(input.templateId);
   if (!template || !template.active) {
     throw new ContestManagementError('Contest configuration template not found');
   }

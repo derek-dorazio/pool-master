@@ -11,7 +11,10 @@ import type {
   ChampionshipYearRepository,
   ClosedYearReader,
   ClutchCardLeagueRepository,
+  ContestSetupRepository,
+  ContestConfigurationRepository,
   ContestDeletes,
+  ContestRepository,
   ContestEntryPickRepository,
   ContestEntryRepository,
   ContestEntryPickWriter,
@@ -114,7 +117,9 @@ import { PrismaChampionshipSeasonReader } from '../adapters/prisma-championship-
 import { PrismaChampionshipYearRepository } from '../adapters/prisma-championship-year-repository';
 import { PrismaClosedYearReader } from '../adapters/prisma-closed-year-reader';
 import { PrismaClutchCardLeagueRepository } from '../adapters/prisma-clutch-card-league-repository';
+import { PrismaContestSetupRepository, PrismaContestConfigurationRepository } from '../adapters/prisma-contest-management-repositories';
 import { PrismaContestDeletes } from '../adapters/prisma-contest-deletes';
+import { PrismaContestRepository, type ContestRepositoryDeps } from '../adapters/prisma-contest-repository';
 import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-contest-entry-reminder-send-repository';
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
@@ -462,24 +467,28 @@ function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, '
 
 /** What the contests owner is handed besides its client. */
 export interface ContestsOwnerDeps {
-  readonly locks: Pick<RowLocks, 'contest' | 'contestEntry' | 'contests' | 'squadForEntry' | 'leagueAndTeams'>;
+  readonly locks: Pick<RowLocks, 'contest' | 'contestEntry' | 'contests' | 'contestsAtOnce' | 'league' | 'squadForEntry' | 'leagueAndTeams'>;
   /** The job queue owner's write of the jobs that follow a contest's settlement or Re-settle. */
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
   /** The billing owner's read of how far a contest is expanded, which its entry cap goes by. */
   readonly expansions: ContestEntryRepositoryDeps['expansions'];
+  /** The sport catalog owner's read of the slots a league's listed contests cover. */
+  readonly seasons: ContestRepositoryDeps['seasons'];
 }
 
 /**
- * The contests owner: so far, a league's contests as its championship, history and cups ask about
- * them (#3998), the unfinished player-pick contests of a league and the picks a play-in link's
- * correction voids (#3994), the setups that list a slot and pick from its
- * tier set (#3993), what a league's or a squad's delete does to them (#3997), a
- * contest's saved results, squares and Re-settle with the contests on an event (#3995), and
- * the entry reminders commissioners send by hand (#4109). A league or
- * a competitor these name is asked of its owner by id. Every other contest table's port moves here
- * by the rest of #3995.
+ * The contests owner: contests, their rules and scoring, the setups they are made from, their
+ * entries, picks and squares, and the results saved for them (#3995), with what the championship,
+ * history and cups ask of them (#3998), the picks a play-in link's correction voids (#3994), what a
+ * league's or a squad's delete does to them (#3997) and the entry reminders commissioners send by
+ * hand (#4109). A setup's reads and writes are named for setups, so none is taken for a contest's own
+ * rules. A league, squad, event or competitor these name is asked of its owner by id, or joined
+ * through a select that owner exports, up from the contest's or setup's own row to its parent's.
  */
-function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, expansions }: ContestsOwnerDeps) {
+function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
+  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(client);
+  const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client);
+  const contests: ContestRepository = new PrismaContestRepository(client, { locks, jobQueue, seasons });
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
@@ -498,7 +507,7 @@ function buildContestsOwner(client: ClientFor<'contests'>, { locks, jobQueue, ex
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(client);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(client, locks, jobQueue);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
-  return { contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, setTemplates, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { contests, contestConfigurations, contestSetups, setTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */
@@ -557,7 +566,6 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);
   const billing = buildBillingOwner(clientFor<'billing'>(repositoryClient), locks);
-  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, expansions: billing.contestExpansions });
   const users = buildUsersOwner(clientFor<'users'>(repositoryClient), locks);
   const auth = buildAuthOwner(clientFor<'auth'>(repositoryClient));
   const leagues = buildLeaguesOwner(clientFor<'leagues'>(repositoryClient), { locks, leagueMembershipCache, jobQueue: jobQueue.backgroundJobs });
@@ -571,6 +579,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const eventNames: EventNameReader = new PrismaEventNameReader(clientFor<'events'>(repositoryClient));
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, eventNames });
   const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, findings: ingestion.providerSyncFindings, overrideSyncEffects: adminOverrides.syncEffects, championshipYears: championship.championshipYears });
+  const contests = buildContestsOwner(clientFor<'contests'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, expansions: billing.contestExpansions, seasons: sportCatalog.sportLeagueSeasons });
   // Last: an event is answered with its Season's, its providers', its participants' and its contests' facts.
   const events = buildEventsOwner(clientFor<'events'>(repositoryClient), {
     locks,
@@ -588,8 +597,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
 }
 
 /**
- * What the composition root hands a module's factory or a route plugin of the data that has an
- * owner: each owner's named readers and writers. It grows by an owner (or a reader) per ticket as
- * the flat `Adapters` type shrinks, and replaces it when that type is empty (#3975).
+ * What the composition root hands a module's factory or a route plugin: each owner's named readers
+ * and writers (#3975). Nothing else of an adapter leaves the root.
  */
 export type Owners = Readonly<ReturnType<typeof buildOwners>>;

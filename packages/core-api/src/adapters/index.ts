@@ -14,7 +14,7 @@ export { PrismaSquadMembershipRepository } from './prisma-squad-membership-repos
 export { PrismaSquadOwnerInvitationRepository } from './prisma-squad-owner-invitation-repository';
 export { PrismaContestRepository, coversEventWhere } from './prisma-contest-repository';
 export { PrismaEmailMessageRepository } from './prisma-email-message-repository';
-export { PrismaBackgroundJobRepository, insertBackgroundJobs } from './prisma-background-job-repository';
+export { PrismaBackgroundJobRepository } from './prisma-background-job-repository';
 export { PrismaEmailOptOutRepository } from './prisma-email-opt-out-repository';
 export { PrismaEmailSuppressionRepository } from './prisma-email-suppression-repository';
 export { PrismaPlatformRuntimeConfigRepository } from './prisma-platform-runtime-config-repository';
@@ -23,7 +23,7 @@ export { PrismaContestEntryRepository } from './prisma-contest-entry-repository'
 export { PrismaContestEntryPickRepository } from './prisma-contest-entry-pick-repository';
 export { PrismaContestEntryRoundMatchPredictionRepository } from './prisma-contest-entry-round-match-prediction-repository';
 export {
-  PrismaContestConfigTemplateRepository,
+  PrismaContestSetupRepository,
   PrismaContestConfigurationRepository,
 } from './prisma-contest-management-repositories';
 export {

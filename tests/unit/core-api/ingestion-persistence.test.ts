@@ -15,7 +15,6 @@ import type {
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeLogger } from '../../support/fake-logger';
 import { asAppClient } from '../../support/prisma-double';
-import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { modulePorts } from '../../../packages/core-api/src/composition/services';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
@@ -32,7 +31,7 @@ const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
 /** The persistence over a Prisma double as the app's client, called as a job calls it: in the job's unit of work, open over that client. */
 const persistenceOver = (prisma: object, ...rest: ConstructorParameters<typeof IngestionPersistence> extends [unknown, ...infer Rest] ? Rest : never) => {
   const client = asAppClient(withUnitOfWork(prisma));
-  const ports = modulePorts(buildAdapters(client), buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
+  const ports = modulePorts(buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   return calledVia(new IngestionPersistence(ports, ...rest), viaJobUnitOfWorkOver(client));
 };
 

@@ -1,11 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { RepositoryTransactionClient } from '../core/repository-client';
-
-/**
- * What this delete calls of one table: the contests owner's narrowed client has it, and so has the
- * whole client the contest repository still holds.
- */
-type FindAndDeleteDelegate<Table extends 'contestConfiguration' | 'contestScoringConfiguration' | 'contestRulesConfiguration'> = Pick<RepositoryTransactionClient[Table], 'findMany' | 'deleteMany'>;
+import type { TransactionClientFor } from '../composition/model-owners';
 
 /**
  * Deletes contests' configurations with their scoring and rules configurations (#2018, #2120),
@@ -14,11 +8,7 @@ type FindAndDeleteDelegate<Table extends 'contestConfiguration' | 'contestScorin
  * settings rows (and a scoring's tiebreaker) cascade with it. One path for every contest delete.
  */
 export async function deleteContestConfigurations(
-  tx: {
-    readonly contestConfiguration: FindAndDeleteDelegate<'contestConfiguration'>;
-    readonly contestScoringConfiguration: FindAndDeleteDelegate<'contestScoringConfiguration'>;
-    readonly contestRulesConfiguration: FindAndDeleteDelegate<'contestRulesConfiguration'>;
-  },
+  tx: Pick<TransactionClientFor<'contests'>, 'contestConfiguration' | 'contestScoringConfiguration' | 'contestRulesConfiguration'>,
   where: Prisma.ContestConfigurationWhereInput,
 ): Promise<void> {
   const configurations = await tx.contestConfiguration.findMany({ where, select: { scoringConfigurationId: true, rulesConfigurationId: true } });

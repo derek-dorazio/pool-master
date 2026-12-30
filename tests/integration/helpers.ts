@@ -34,7 +34,6 @@ import { disconnectPlanPrisma } from './index-plan-database';
 import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 // #218 — the squad-owner invitation ACCEPT route lives here. It was missing from this harness,
 // so no integration test could exercise the only flow that produces a squad co-owner.
-import { buildAdapters } from '../../packages/core-api/src/composition/adapters';
 import type { ContestEntryPickService } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { composeApp } from '../../packages/core-api/src/composition/app';
 import { buildOwners, type Owners } from '../../packages/core-api/src/composition/owners';
@@ -272,7 +271,7 @@ export function integrationSeasonSchedule(prisma: AppDatabase, registry?: Constr
  * (`modulePorts`): the ports with no owner builder yet, and the owners' named readers and writers.
  */
 export function integrationAdapters(prisma: AppDatabase = getAppPrisma()) {
-  return modulePorts(buildAdapters(prisma), integrationOwners(prisma));
+  return modulePorts(integrationOwners(prisma));
 }
 
 /**
@@ -685,10 +684,10 @@ const REFRESH_TELLS_NO_ONE_BY_HAND = { lockMovedReach: unexercised('SportEventCh
 
 /** What an event's release asks about it (#3993), as the app builds it: with the slot definitions the event plays, which its release has read: `slotDefinitionIds` where a test counts the reader's own statements. */
 export async function integrationReleaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null; slotDefinitionIds?: readonly string[] }): Promise<SportEventReleaseFacts> {
-  const { sportEventContests, eventSeasons } = integrationAdapters();
+  const { contestSetups, eventSeasons } = integrationAdapters();
   const slotDefinitionIds = event.slotDefinitionIds
     ?? (await getPrisma().sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } })).map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId);
-  return new EventReleaseFactsReader({ contests: sportEventContests, seasons: eventSeasons }).read({ ...event, slotDefinitionIds });
+  return new EventReleaseFactsReader({ setups: contestSetups, seasons: eventSeasons }).read({ ...event, slotDefinitionIds });
 }
 
 /** Each event's slot its own team set is on, by event, as the field's readers name it to the field (#3993). */
@@ -957,7 +956,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   });
   const now = (): Date => new Date();
   const adapters = integrationAdapters(prisma);
-  const parts = composeApp(testApp, adapters, integrationOwners(prisma), {
+  const parts = composeApp(testApp, integrationOwners(prisma), {
     prisma,
     now,
     env: process.env,

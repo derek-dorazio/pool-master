@@ -38,7 +38,6 @@ import { JOB_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../../package
 import { eventSlotRowStub, playedSlotRowStub } from '../../support/round-slots';
 import { selectedMappingRow, syncProviderRowsOf } from '../../support/selected-mapping';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
-import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { modulePorts } from '../../../packages/core-api/src/composition/services';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
@@ -116,7 +115,7 @@ const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => {
 const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => {
   // The sport catalog's answer to how the event's league is synced (#3993): by nothing, unless the test says otherwise.
   const client = asAppClient(withUnitOfWork(Object.assign({ sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) } }, prisma)));
-  const ports = modulePorts(buildAdapters(client), buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
+  const ports = modulePorts(buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   clientOfPorts.set(ports, client);
   return { ports, derivations: recordingDerivations() };
 };

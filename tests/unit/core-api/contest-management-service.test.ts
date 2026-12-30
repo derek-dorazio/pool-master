@@ -1,3 +1,4 @@
+import type { SquadsYetToEnterReader } from '../../../packages/core-api/src/modules/contest-management/squads-yet-to-enter';
 import type { ClutchCardOfferingReader } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { countWeekGames, gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
@@ -65,7 +66,7 @@ import {
   type CreateContestRequest,
 } from '@poolmaster/shared/dto';
 import type {
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestConfigurationRepository,
   ContestRepository,
   EventMatchStructures,
@@ -154,6 +155,10 @@ function pollRankCounts(counts: Readonly<Record<string, number>> = {}): LeaguePo
   return leaguePollSizesOf(counts);
 }
 
+/** No team yet to enter a contest. */
+function noneYetToEnter(): { ofContest: jest.MockedFunction<SquadsYetToEnterReader['ofContest']>; ofContestJustOpened: jest.MockedFunction<SquadsYetToEnterReader['ofContestJustOpened']> } {
+  return { ofContestJustOpened: jest.fn<ReturnType<SquadsYetToEnterReader['ofContestJustOpened']>, Parameters<SquadsYetToEnterReader['ofContestJustOpened']>>().mockResolvedValue([]), ofContest: jest.fn<ReturnType<SquadsYetToEnterReader['ofContest']>, Parameters<SquadsYetToEnterReader['ofContest']>>().mockResolvedValue([]) };
+}
 
 /** No championship year of the league is closed (#2021). */
 const noClosedYears = { findYearNumbers: jest.fn().mockResolvedValue([]) };
@@ -322,7 +327,7 @@ const TEMPLATE_TIEBREAKER = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -4
 type FixtureTiebreaker = { kind: TiebreakerKind; min: number; max: number } | null;
 
 /** The fixture templates, presetting the scoring of the sport the test's contests are in: golf's, else none; the golf tiered template carries the given tiebreaker, none by default. */
-function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_TEMPLATE_SCORING, tiebreaker: FixtureTiebreaker = null): ContestConfigTemplateRepository {
+function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_TEMPLATE_SCORING, tiebreaker: FixtureTiebreaker = null): ContestSetupRepository {
   const template = {
     id: '11111111-1111-4111-8111-111111111111',
     sportLeagueId: PGA_TOUR_LEAGUE_ID,
@@ -362,26 +367,26 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
       : { ...template, id, contestType, templateKey: id, tiebreaker: null, scoring: PREDICTION_TEMPLATE_SCORING[contestType] ?? template.scoring };
   };
   return {
-    countOfSportLeague: jest.fn(async () => 0),
+    countSetupsOfSportLeague: jest.fn(async () => 0),
+    countSetups: jest.fn(async () => ({ contestSetupCount: 0, rosterSetupCount: 0 })),
     findPlayerPickLeagueIdsOf: jest.fn(async () => new Set<string>()),
-    findListedSlotDefinitionIds: jest.fn(async () => new Set<string>()),
-    findById: jest.fn(async (id: string) => templateOf(id)),
-    findByIds: jest.fn(async (ids: readonly string[]) => ids.map(templateOf)),
-    findOfferedContestTypes: jest.fn(async () => new Map()),
-    offersPlayerPicks: jest.fn().mockResolvedValue(false),
+    findSlotDefinitionIdsOfSetups: jest.fn(async () => new Set<string>()),
+    findSetupById: jest.fn(async (id: string) => templateOf(id)),
+    findSetupsByIds: jest.fn(async (ids: readonly string[]) => ids.map(templateOf)),
+    findContestTypesOfSetups: jest.fn(async () => new Map()),
+    hasSetupPickingPlayers: jest.fn().mockResolvedValue(false),
     findPlayerPickLeagueIds: async () => new Set(),
-    findOfLeague: jest.fn().mockResolvedValue([template]),
-    findCatalogEntries: jest.fn().mockResolvedValue([]),
-    findActiveOfLeagues: jest.fn().mockResolvedValue([template]),
-    findActiveDefaultsListing: jest.fn().mockResolvedValue([template]),
-    findActiveCoveringSlotDefinitions: jest.fn().mockResolvedValue([template]),
-    edit: mockFn<ContestConfigTemplateRepository['edit']>(async (_id, updates) => ({
+    findSetupsOfSportLeague: jest.fn().mockResolvedValue([template]),
+    findSetupCatalogEntries: jest.fn().mockResolvedValue([]),
+    findActiveSetupsOfLeagues: jest.fn().mockResolvedValue([template]),
+    findDefaultSetupsListing: jest.fn().mockResolvedValue([template]),
+    findSetupChoicesCovering: jest.fn().mockResolvedValue([template]),
+    editSetup: mockFn<ContestSetupRepository['editSetup']>(async (_id, updates) => ({
       ...template,
       ...updates,
       updatedAt: new Date('2026-04-07T12:00:01.000Z'),
     })),
-    findSlotDefinitions: jest.fn().mockResolvedValue([]),
-    hasContests: jest.fn().mockResolvedValue(false),
+    setupHasContests: jest.fn().mockResolvedValue(false),
   };
 }
 
@@ -531,9 +536,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: contestConfigTemplateRepo,
+      contestSetups: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -594,9 +600,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
@@ -639,9 +646,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       // Two tiers of one participant each: one pick per tier is the most an entry can make.
       tiers: createSportEventTierServiceStub(2, true),
@@ -686,9 +694,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers,
       seasons: coverableSeasons(),
@@ -723,9 +732,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
@@ -782,9 +792,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -808,16 +819,17 @@ describe('ContestManagementService', () => {
     async function createFromLeagueTemplate(templateLeagueId: string, eventLeagueId: string) {
       const contestCoreRepo = createContestRepo();
       const templateRepo = createContestConfigTemplateRepo();
-      const template = await templateRepo.findById('11111111-1111-4111-8111-111111111111');
+      const template = await templateRepo.findSetupById('11111111-1111-4111-8111-111111111111');
       if (!template) throw new Error('The template fake holds one template');
-      jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, sportLeagueId: templateLeagueId });
+      jest.mocked(templateRepo.findSetupById).mockResolvedValue({ ...template, sportLeagueId: templateLeagueId });
       const service = calledVia(new ContestManagementService({
         now: () => new Date(),
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
         contests: contestCoreRepo,
-        configTemplates: templateRepo,
+        contestSetups: templateRepo,
         configurations: createContestConfigurationRepo(),
         tiers: createSportEventTierServiceStub(),
         seasons: coverableSeasons(),
@@ -895,12 +907,14 @@ describe('ContestManagementService', () => {
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
       const configurations = options?.configuration === undefined ? createContestConfigurationRepo() : createContestConfigurationRepo(options.configuration.scoring, options.configuration.rules);
       const polls = seasonPollSizeOf(options?.seasonPollRankCount ?? null);
+      const squadsYetToEnter = noneYetToEnter();
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter,
       pollSizes: polls.pollSizes,
         contests: contestCoreRepo,
-        configTemplates: createContestConfigTemplateRepo(),
+        contestSetups: createContestConfigTemplateRepo(),
         configurations,
         tiers,
         seasons: coverableSeasons(),
@@ -913,7 +927,7 @@ describe('ContestManagementService', () => {
         leagues: leaguesOf(),
         eventLists: eventLists(),
       }), COMMISSIONER_ROUTES);
-      return { service, contestCoreRepo, configurations, tiers, polls };
+      return { squadsYetToEnter, service, contestCoreRepo, configurations, tiers, polls };
     }
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
@@ -1023,11 +1037,16 @@ describe('ContestManagementService', () => {
       expect(jest.mocked(tiers.tierSizes).mock.calls[0]?.[0]).toEqual([masters, pga]);
     });
 
-    it('moves a DRAFT contest to OPEN with a compare-and-set from DRAFT, records when it opened, has the reminder sweep look at it next (#1170), and returns it open', async () => {
-      const { service, contestCoreRepo } = buildService();
+    it('moves a DRAFT contest to OPEN with a compare-and-set from DRAFT, records when it opened, has the reminder sweep look at it next (#1170), and returns it open with every active team yet to enter', async () => {
+      const { service, contestCoreRepo, squadsYetToEnter } = buildService();
+      const waiting = [{ squadId: 'squad-a', name: 'Ants', hasUnsubmittedEntry: false }];
+      squadsYetToEnter.ofContestJustOpened.mockResolvedValue(waiting);
 
       const opened = await service.openContest('league-1', 'contest-1');
 
+      expect(opened.squadsYetToEnter).toEqual(waiting);
+      expect(squadsYetToEnter.ofContestJustOpened).toHaveBeenCalledWith('league-1');
+      expect(squadsYetToEnter.ofContest).not.toHaveBeenCalled();
       expect(contestCoreRepo.moveStatus).toHaveBeenCalledWith(['contest-1'], expect.objectContaining({
         from: [ContestStatus.DRAFT],
         to: ContestStatus.OPEN,
@@ -1115,23 +1134,23 @@ describe('ContestManagementService', () => {
       expect(tiered.polls.seasonRead).not.toHaveBeenCalled();
     });
 
-    it('names the teams an Open contest is still waiting on, as its repository reads them, so the manage page shows who is yet to enter (#3437)', async () => {
+    it('names the teams an Open contest is still waiting on, as its reader answers them, so the manage page shows who is yet to enter (#3437)', async () => {
       const waiting = [
         { squadId: 'squad-a', name: 'Absent Ants', hasUnsubmittedEntry: false },
         { squadId: 'squad-s', name: 'Started Sharks', hasUnsubmittedEntry: true },
       ];
-      const { service, contestCoreRepo } = buildService({ status: ContestStatus.OPEN });
-      jest.mocked(contestCoreRepo.findSquadsYetToEnter).mockResolvedValue(waiting);
+      const { service, squadsYetToEnter } = buildService({ status: ContestStatus.OPEN });
+      squadsYetToEnter.ofContest.mockResolvedValue(waiting);
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting });
-      expect(contestCoreRepo.findSquadsYetToEnter).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }));
+      expect(squadsYetToEnter.ofContest).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1', leagueId: 'league-1' }));
     });
 
     it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest, where nobody can enter, and reads none', async (status) => {
-      const { service, contestCoreRepo } = buildService({ status });
+      const { service, squadsYetToEnter } = buildService({ status });
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: [] });
-      expect(contestCoreRepo.findSquadsYetToEnter).not.toHaveBeenCalled();
+      expect(squadsYetToEnter.ofContest).not.toHaveBeenCalled();
     });
 
     it('tells the manage page its rules can be edited only in Set up, by the rule updateContestConfiguration applies (#2873)', async () => {
@@ -1276,9 +1295,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1322,9 +1342,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1359,9 +1380,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
@@ -1395,9 +1417,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(2),
       seasons: coverableSeasons(),
@@ -1430,9 +1453,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1463,9 +1487,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: golfTierService,
       seasons: coverableSeasons(),
@@ -1526,9 +1551,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers,
       seasons: coverableSeasons(),
@@ -1561,9 +1587,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: contestConfigTemplateRepo,
+      contestSetups: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1585,7 +1612,7 @@ describe('ContestManagementService', () => {
       },
     );
 
-    expect(contestConfigTemplateRepo.findById).toHaveBeenCalledWith(
+    expect(contestConfigTemplateRepo.findSetupById).toHaveBeenCalledWith(
       '11111111-1111-4111-8111-111111111111',
     );
     expect(configurationWrites).toHaveBeenCalledWith(
@@ -1612,9 +1639,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 }),
+      contestSetups: createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 }),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1645,9 +1673,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: contestConfigTemplateRepo,
+      contestSetups: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1690,9 +1719,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1722,8 +1752,8 @@ describe('ContestManagementService', () => {
   // type is refused rather than silently winning.
   it('rejects a template whose contest type differs from the request', async () => {
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
-    const template = await contestConfigTemplateRepo.findById('any');
-    (contestConfigTemplateRepo.findById as jest.Mock).mockResolvedValueOnce({
+    const template = await contestConfigTemplateRepo.findSetupById('any');
+    (contestConfigTemplateRepo.findSetupById as jest.Mock).mockResolvedValueOnce({
       ...template,
       contestType: 'BUDGET_PICK',
     });
@@ -1732,9 +1762,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: contestConfigTemplateRepo,
+      contestSetups: contestConfigTemplateRepo,
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1765,15 +1796,16 @@ describe('ContestManagementService', () => {
 
   it('throws when a seeded template cannot be found', async () => {
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
-    (contestConfigTemplateRepo.findById as jest.Mock).mockResolvedValueOnce(null);
+    (contestConfigTemplateRepo.findSetupById as jest.Mock).mockResolvedValueOnce(null);
 
     const service = calledVia(new ContestManagementService({
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: contestConfigTemplateRepo,
+      contestSetups: contestConfigTemplateRepo,
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1812,9 +1844,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: createContestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1844,9 +1877,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1900,9 +1934,10 @@ describe('ContestManagementService', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -1937,9 +1972,10 @@ describe('ContestManagementService', () => {
     const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -2001,9 +2037,10 @@ describe('ContestManagementService', () => {
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
         contests: contestCoreRepo,
-        configTemplates: createContestConfigTemplateRepo(),
+        contestSetups: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
         tiers: createSportEventTierServiceStub(),
         seasons: coverableSeasons(),
@@ -2046,9 +2083,10 @@ describe('ContestManagementService', () => {
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
         clutchCardOffering: offeringLeagues(),
+        squadsYetToEnter: noneYetToEnter(),
         pollSizes: pollRankCounts(),
         contests: contestCoreRepo,
-        configTemplates: createContestConfigTemplateRepo(),
+        contestSetups: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
         tiers: createSportEventTierServiceStub(),
         seasons,
@@ -2087,7 +2125,7 @@ describe('ContestManagementService', () => {
       reader?: ReturnType<typeof createSportEventReader>;
       contestRepo?: ContestRepository;
       configurationRepo?: ContestConfigurationRepository;
-      templateRepo?: ContestConfigTemplateRepository;
+      templateRepo?: ContestSetupRepository;
       closedYears?: ContestManagementServiceDeps['closedYears'];
     } = {}) {
       const contestRepo = options.contestRepo ?? createContestRepo();
@@ -2095,9 +2133,10 @@ describe('ContestManagementService', () => {
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
         contests: contestRepo,
-        configTemplates: options.templateRepo ?? createContestConfigTemplateRepo(),
+        contestSetups: options.templateRepo ?? createContestConfigTemplateRepo(),
         configurations: configurationRepo,
         tiers: createSportEventTierServiceStub(),
         seasons: coverableSeasons(),
@@ -2141,8 +2180,8 @@ describe('ContestManagementService', () => {
 
     it('refuses an inactive template as not found', async () => {
       const templateRepo = createContestConfigTemplateRepo();
-      const template = await templateRepo.findById('any');
-      (templateRepo.findById as jest.Mock).mockResolvedValue({ ...template, active: false });
+      const template = await templateRepo.findSetupById('any');
+      (templateRepo.findSetupById as jest.Mock).mockResolvedValue({ ...template, active: false });
       const { service, contestRepo } = build({ templateRepo });
 
       await expect(service.createContest({ leagueId: 'league-1' }, { ...CREATE, templateId: expectDefined(template).id }))
@@ -2239,8 +2278,8 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
     const contests = createContestRepo();
     const templates = createContestConfigTemplateRepo();
     const seeded = createContestConfigTemplateRepo();
-    jest.mocked(templates.findById).mockImplementation(async (id: string) => {
-      const template = expectDefined(await seeded.findById(id));
+    jest.mocked(templates.findSetupById).mockImplementation(async (id: string) => {
+      const template = expectDefined(await seeded.findSetupById(id));
       return { ...template, coverageMode: TemplateCoverageMode.SEASON };
     });
     const tiers = createSportEventTierServiceStub();
@@ -2251,9 +2290,10 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
-      configTemplates: templates,
+      contestSetups: templates,
       configurations: createContestConfigurationRepo(),
       tiers,
       seasons: coverableSeasons(),
@@ -2331,9 +2371,10 @@ describe('ContestManagementService budget rules (#93)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(0, false, { [BUDGET_EVENT_ID]: salaryCap }),
       seasons: coverableSeasons(),
@@ -2511,9 +2552,10 @@ describe('ContestManagementService random-draw rules (#601)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -2577,7 +2619,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
   function raceService(storedScoring: ContestScoringSettings = WIN_PLACE_SHOW) {
     const contestCoreRepo = createContestRepo();
     const templateRepo = createContestConfigTemplateRepo(WIN_PLACE_SHOW);
-    jest.mocked(templateRepo.findById).mockResolvedValue({
+    jest.mocked(templateRepo.findSetupById).mockResolvedValue({
       id: '99999999-9999-4999-8999-999999999999',
       sportLeagueId: PGA_TOUR_LEAGUE_ID,
       coverageMode: TemplateCoverageMode.ONE_SLOT,
@@ -2601,9 +2643,10 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: templateRepo,
+      contestSetups: templateRepo,
       configurations,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -2651,8 +2694,8 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
 
   it('refuses to create a roster contest from a setup that scores no participant, an invariant every migration and write keeps, writing nothing', async () => {
     const { contestCoreRepo, service, templateRepo } = raceService();
-    const template = expectDefined(await templateRepo.findById('99999999-9999-4999-8999-999999999999'), 'the race template');
-    jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
+    const template = expectDefined(await templateRepo.findSetupById('99999999-9999-4999-8999-999999999999'), 'the race template');
+    jest.mocked(templateRepo.findSetupById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
 
     await expect(service.createContest({ leagueId: 'league-1' }, raceRequest({
       templateId: '99999999-9999-4999-8999-999999999999',
@@ -2669,9 +2712,10 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 })),
+      contestSetups: createContestConfigTemplateRepo(knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 })),
       configurations,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -2830,8 +2874,8 @@ describe('ContestManagementService — a contest of several events', () => {
   /** The fixture templates, covering all their listed slots: every slot of the chosen events. */
   const allListedTemplates = () => {
     const templates = createContestConfigTemplateRepo();
-    const one = jest.mocked(templates.findById).getMockImplementation();
-    jest.mocked(templates.findById).mockImplementation(async (id: string) => {
+    const one = jest.mocked(templates.findSetupById).getMockImplementation();
+    jest.mocked(templates.findSetupById).mockImplementation(async (id: string) => {
       const template = await expectDefined(one)(id);
       return template && { ...template, coverageMode: TemplateCoverageMode.ALL_LISTED };
     });
@@ -2853,7 +2897,7 @@ describe('ContestManagementService — a contest of several events', () => {
     storedConfigJson?: { contestType: typeof ContestType.BUDGET_PICK; rosterSize: number; countedScores: number };
     /** Each event's salary cap, its covered slot's pricing (#2050). */
     salaryCaps?: Readonly<Record<string, number | null>>;
-    configTemplates?: ContestManagementServiceDeps['configTemplates'];
+    contestSetups?: ContestManagementServiceDeps['contestSetups'];
     seasons?: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
     clutchCardOffering?: ReturnType<typeof offeringLeagues>;
   } = {}) {
@@ -2901,9 +2945,10 @@ describe('ContestManagementService — a contest of several events', () => {
     const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: options.clutchCardOffering ?? offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestRepo,
-      configTemplates: options.configTemplates ?? allListedTemplates(),
+      contestSetups: options.contestSetups ?? allListedTemplates(),
       configurations: configurationRepo,
       tiers: createSportEventTierServiceStub(0, false, options.salaryCaps),
       seasons: options.seasons ?? eachEventsSlot(),
@@ -2954,9 +2999,9 @@ describe('ContestManagementService — a contest of several events', () => {
   });
 
   it('refuses changing the event of a contest whose template is gone with 404 CONTEST_CONFIG_TEMPLATE_NOT_FOUND, changing nothing', async () => {
-    const configTemplates = createContestConfigTemplateRepo();
-    jest.mocked(configTemplates.findById).mockResolvedValue(null);
-    const { service, contestRepo } = build({ contest: { status: ContestStatus.DRAFT }, configTemplates });
+    const contestSetups = createContestConfigTemplateRepo();
+    jest.mocked(contestSetups.findSetupById).mockResolvedValue(null);
+    const { service, contestRepo } = build({ contest: { status: ContestStatus.DRAFT }, contestSetups });
 
     await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
       .rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', statusCode: 404 });
@@ -3241,9 +3286,10 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(options.pollRankCount === undefined ? {} : { [PGA_TOUR_LEAGUE_ID]: options.pollRankCount }),
       contests: contestCoreRepo,
-      configTemplates: templateRepo,
+      contestSetups: templateRepo,
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -3264,7 +3310,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     ['its games stated with their spreads, against the spread', { gameCount: 3 }, PICK_EM_ATS_TEMPLATE_ID],
   ] as const)('on a released week with %s, refuses a pick\'em exactly when the opening rule the offerings and event pages ask is not OPEN', async (_name, games, templateId) => {
     const { reader, service, templateRepo } = pickEmService(games);
-    const template = expectDefined(await templateRepo.findById(templateId ?? templateIdFor(ContestType.PICK_EM)), 'the pick\'em template');
+    const template = expectDefined(await templateRepo.findSetupById(templateId ?? templateIdFor(ContestType.PICK_EM)), 'the pick\'em template');
     const window = await contestOpening(
       { ...reader, nextSquaresLock: jest.fn().mockResolvedValue(null) },
       '11111111-1111-1111-1111-111111111111',
@@ -3300,8 +3346,8 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
   it('refuses to create a pick\'em contest from a setup with no pick\'em settings, an invariant every migration and write keeps, writing nothing', async () => {
     const { contestCoreRepo, service, templateRepo } = pickEmService({ gameCount: 3 });
-    const template = expectDefined(await templateRepo.findById(templateIdFor(ContestType.PICK_EM)), 'the pick\'em template');
-    jest.mocked(templateRepo.findById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
+    const template = expectDefined(await templateRepo.findSetupById(templateIdFor(ContestType.PICK_EM)), 'the pick\'em template');
+    jest.mocked(templateRepo.findSetupById).mockResolvedValue({ ...template, scoring: CORRECT_PICK_SCORING });
 
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest())).rejects.toThrow('with no pick\'em settings');
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
@@ -3546,9 +3592,10 @@ describe('ContestManagementService bracket rules (#721)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -3635,9 +3682,10 @@ describe('ContestManagementService — a bracket on a knockout already under way
     const service = calledVia(new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: world.contestRepo(),
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: configurationRepo,
       tiers: createSportEventTierServiceStub(),
       // The covered slot, locked at the event's start (#3078).
@@ -3713,11 +3761,11 @@ describe('ContestManagementService squares rules (#711)', () => {
 
   function squaresService(
     gameStatus: MatchStatus | null = MatchStatus.SCHEDULED,
-    { squaresEligible = true, gameSlotDefinitionId = EVENT_SLOT_DEFINITION_ID, configTemplates = createContestConfigTemplateRepo() }: {
+    { squaresEligible = true, gameSlotDefinitionId = EVENT_SLOT_DEFINITION_ID, contestSetups = createContestConfigTemplateRepo() }: {
       /** Whether the Game's slot takes squares: a two-legged tie's does not. */
       squaresEligible?: boolean;
       gameSlotDefinitionId?: string;
-      configTemplates?: ContestConfigTemplateRepository;
+      contestSetups?: ContestSetupRepository;
     } = {},
   ) {
     const contestCoreRepo = createContestRepo();
@@ -3737,9 +3785,10 @@ describe('ContestManagementService squares rules (#711)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests: contestCoreRepo,
-      configTemplates,
+      contestSetups,
       configurations: contestConfigurationRepo,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -3769,11 +3818,11 @@ describe('ContestManagementService squares rules (#711)', () => {
   });
 
   it('covers the slot its game is played in when its event holds several slots its one-slot template lists, so no starting slot need be chosen', async () => {
-    const configTemplates = createContestConfigTemplateRepo();
+    const contestSetups = createContestConfigTemplateRepo();
     const finalSlot = { ...EVENT_SLOT, id: 'definition-final', key: 'FINAL', slotKind: SlotKind.FINAL };
-    const listed = await configTemplates.findById(templateIdFor(ContestType.SQUARES));
-    configTemplates.findById = jest.fn().mockResolvedValue({ ...expectDefined(listed), coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [EVENT_SLOT, finalSlot] });
-    const { contestCoreRepo, service } = squaresService(MatchStatus.SCHEDULED, { gameSlotDefinitionId: finalSlot.id, configTemplates });
+    const listed = await contestSetups.findSetupById(templateIdFor(ContestType.SQUARES));
+    contestSetups.findSetupById = jest.fn().mockResolvedValue({ ...expectDefined(listed), coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [EVENT_SLOT, finalSlot] });
+    const { contestCoreRepo, service } = squaresService(MatchStatus.SCHEDULED, { gameSlotDefinitionId: finalSlot.id, contestSetups });
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
@@ -3781,11 +3830,11 @@ describe('ContestManagementService squares rules (#711)', () => {
   });
 
   it('covers its game\'s slot, not a different starting slot the commissioner sent, so a squares contest never covers a slot its game is not in', async () => {
-    const configTemplates = createContestConfigTemplateRepo();
+    const contestSetups = createContestConfigTemplateRepo();
     const finalSlot = { ...EVENT_SLOT, id: 'definition-final', key: 'FINAL', slotKind: SlotKind.FINAL };
-    const listed = await configTemplates.findById(templateIdFor(ContestType.SQUARES));
-    configTemplates.findById = jest.fn().mockResolvedValue({ ...expectDefined(listed), coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [EVENT_SLOT, finalSlot] });
-    const { contestCoreRepo, service } = squaresService(MatchStatus.SCHEDULED, { gameSlotDefinitionId: finalSlot.id, configTemplates });
+    const listed = await contestSetups.findSetupById(templateIdFor(ContestType.SQUARES));
+    contestSetups.findSetupById = jest.fn().mockResolvedValue({ ...expectDefined(listed), coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [EVENT_SLOT, finalSlot] });
+    const { contestCoreRepo, service } = squaresService(MatchStatus.SCHEDULED, { gameSlotDefinitionId: finalSlot.id, contestSetups });
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest({ startingSlotId: `season-slot-${EVENT_SLOT.id}` }));
 
@@ -3957,9 +4006,10 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations,
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),
@@ -4050,9 +4100,10 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
       pollSizes: pollRankCounts(),
       contests,
-      configTemplates: createContestConfigTemplateRepo(),
+      contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
       tiers: createSportEventTierServiceStub(),
       seasons: coverableSeasons(),

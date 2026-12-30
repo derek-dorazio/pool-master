@@ -10,8 +10,8 @@ const { ACTIVE, WITHDRAWN } = SportEventParticipantStatus;
 /** The field sync's ports for one event: its rows, the Season's roster, and whether the league offers a Clutch Card. */
 function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[]; roster: { participantId: string; teamId: string }[]; notInSeason?: string[] }) {
   return {
-    contestConfigTemplates: {
-      findOfferedContestTypes: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.offersClutchCard === false ? [ContestType.BRACKET] : [ContestType.CLUTCH_CARD]]))),
+    contestSetups: {
+      findContestTypesOfSetups: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.offersClutchCard === false ? [ContestType.BRACKET] : [ContestType.CLUTCH_CARD]]))),
     },
     sportEventParticipants: {
       findRowLinks: jest.fn(async (_sportEventId: string) => options.rows),

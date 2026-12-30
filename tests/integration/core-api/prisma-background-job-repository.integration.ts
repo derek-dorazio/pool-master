@@ -8,8 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, JobTrigger, Sport } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testCurrentJobStart, asTestLaidJob } from '../../support/in-memory-background-jobs';
-import { insertBackgroundJobs } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
-import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -173,9 +172,9 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
   });
 });
 
-describe('insertBackgroundJobs', () => {
+describe('PrismaBackgroundJobRepository.enqueueAll', () => {
   it('writes nothing and counts none for no requests', async () => {
-    await expect(insertBackgroundJobs(getAppPrisma(), [])).resolves.toBe(0);
+    await expect(repository().enqueueAll([])).resolves.toBe(0);
   });
 });
 

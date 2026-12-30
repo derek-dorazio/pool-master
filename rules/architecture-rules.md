@@ -931,7 +931,7 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 | `core-api/src/mappers` | One projection per contract shape, the Detail's calling the Summary's: field selection and `Date → ISO string` | Anything conditional on the caller | The contract-verification suites, which parse real responses against the DTO schema — a stronger check than asserting a mapper's return against a literal |
 | `shared/dto` | Zod schemas, their inferred types, and the `registerSchema` call that publishes each as a named OpenAPI component | Viewer context (below); per-caller variants | Unit tests over the generated artifacts: that every registered component is published, and that the generator emits `| null` where the schema says nullable |
 | `<object>/routes.ts` | Path, method, schema refs and the route's declared `access`. It receives its services | Logic, and construction: a route file builds no adapter and imports neither the Prisma client nor an adapter (the dependency-direction block in `eslint.config.js`). A route declares; it does not decide or wire | Contract-verification integration (does the response still match its schema) and functional suites driven through the **generated SDK** (does the published contract and the client still agree) |
-| The composition root (`core-api/src/composition/`: `adapters.ts`, `owners.ts`, `model-owners.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once: in its owner's builder in `owners.ts` where its data has one (*One owner loads each kind of data* below), otherwise in `buildAdapters`, whose result `Adapters` names each one by its port; `buildAdapters` hands each adapter the client without raw statements (`RepositoryClient`, `core/repository-client.ts`) and builds the lock code (`RowLocks`, `DueRowClaims`) with the full client, handing it to the adapters that take a lock or claim due rows (`service-rules.md` §5 *Prisma and Persistence*); building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, adapters, owners, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/adapters.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
+| The composition root (`core-api/src/composition/`: `owners.ts`, `model-owners.ts`, `services.ts`, `app.ts`, called by `index.ts`) | Building every adapter once, in its owner's builder in `owners.ts` (*One owner loads each kind of data* below), whose result names each one by its port; `buildOwners` hands each builder the client without raw statements (`RepositoryClient`, `core/repository-client.ts`) and builds the lock code (`RowLocks`, `DueRowClaims`) with the full client, handing it to the builders whose adapters take a lock or claim due rows (`service-rules.md` §5 *Prisma and Persistence*); building every service, job handler and scheduler and registering every plugin and module, in `composeApp(app, owners, edges)`, which starts nothing and takes every edge of the process (the clock, the environment, the job lock, the provider registry, the process-wide caches) as a required argument; and handing ports, the clock, the domain events and, to sweeps and the admin and webhook routes only, a job starter. The only place that knows both an interface and its implementation. The root calls a service's constructor itself, in one place per service: `composeApp`, or for a service a test also builds by itself an assembly function in `composition/services.ts` (`buildXService(adapters, deps)`, where `deps` is the service's own `Deps` type without its ports) that `composeApp` and the test both call, the test with the doubles it needs. `index.ts` builds the process's edges, calls `composeApp`, and alone starts the job runner, the schedulers and the listener; the integration suite's app (`tests/integration/helpers.ts`) calls the same `composeApp` with test edges and runs the handlers it lists from the map `composeApp` returns. Neither file constructs a service or an adapter. A read cache a route keeps is built by the root and handed in as a required option, keyed from the route's typed query. A module keeps a `wiring.ts` only where it assembles something of the module's own from ports (several services that share dependencies, or a closure over a reader); it takes the service's own `Deps` type, builds no adapter, and imports nothing from `adapters/`, `composition/` or `@prisma/client`. A module that needs another module's service receives it as an argument | Logic. `composition/owners.ts` holds constructions only, one per adapter class, each declared as its port | The app starting: every suite that boots the real app (functional, browser, full season) fails if a service is handed the wrong thing, and the compiler refuses a missing or mistyped port |
 | `plugins/` and `core/` | Cross-cutting Fastify plugins; process-level helpers with no domain content | Domain content. Root-admin operations live in the module of what they administer — `admin` is a permission, not a place | The suites of whatever they cut across |
 
 **One owner loads each kind of data (#3975).** Every Prisma model has exactly one owner, named in
@@ -953,27 +953,27 @@ the providers each one's poll size); a return type carries another owner's ids, 
 A reader reaches another owner's table in a query only in these three ways. Everything else that
 crosses owners is asked of that owner by id.
 
-1. **Up to a parent.** A reader may join up from its own row along a required many-to-one relation
-   to its parent's row in another owner's table, through a select fragment that owner exports,
-   mapped by that owner's function. The fragment holds only that parent row's own columns, and no
-   relation beyond the next required parent. Up only (an event to its Season and sport league; an
-   event slot to its Season slot and slot definition; a field row to its competitor), never down
-   to children and never sideways.
-2. **The ids of a linked row.** A reader may read, through a fragment the other owner exports, the
-   ids only of a row linked one-to-one (or zero-or-one) to a row it already reads (a Season slot's
-   event slot and its event id). No other column of that row.
+1. **Up to a parent.** A reader may join up from its own row along a required many-to-one
+   relation to its parent's row in another owner's table, through a select fragment that owner
+   exports, mapped by that owner's function. The fragment holds only that parent row's own
+   columns, and no relation beyond the next required parent. Up only (an event to its Season and
+   sport league; an event slot to its Season slot and slot definition; a field row to its
+   competitor), never down to children and never sideways.
+2. **The ids of a linked row.** A reader may read, through a fragment the other owner exports,
+   the ids only of a row linked one-to-one (or zero-or-one) to a row it already reads (a Season
+   slot's event slot and its event id). No other column of that row.
 3. **Filters, orders and counts.** A reader may filter on another owner's keys (its id, or a
    foreign key column) inline. A filter, an order or a count on any other column of another
    owner's table is written by that owner and exported by name (a `where` or `orderBy` fragment
    with its purpose comment), so the meaning of the condition lives in one place.
 
-Each exported fragment's comment gives its purpose and "Don't use for". Anything else that crosses
-owners in one statement needs a time measurement on a realistic size, joined against asked apart,
-with the numbers in the PR and in the read's comment; a count of database calls alone does not
-justify it. The sport catalog's fragments (`adapters/event-season-select.ts`) are the built
-example (#3993). Review holds this, with the list `scripts/data-access-scan/foreign-joins.mjs`
-prints; `ClientFor` holds which tables a reader may query directly and does not see a nested
-select.
+Each exported fragment's comment gives its purpose and "Don't use for". Anything else that
+crosses owners in one statement needs a time measurement on a realistic size, joined against
+asked apart, with the numbers in the PR and in the read's comment; a count of database calls
+alone does not justify it. The sport catalog's fragments (`adapters/event-season-select.ts`) are
+the built example (#3993). Review holds this, with the list
+`scripts/data-access-scan/foreign-joins.mjs` prints; `ClientFor` holds which tables a reader may
+query directly and does not see a nested select.
 
 **An adapter writes only its owner's tables: it
 names another owner's row by id, and never creates, connects, updates or deletes it through a
@@ -989,12 +989,10 @@ that must change another owner's table in the same unit of work is handed that o
 by the root. The narrowed client is derived from `RepositoryClient` by mapping, so it only takes
 abilities away; the root makes it with the one cast of the hold (`clientFor` in
 `composition/owners.ts`), and no adapter or owner builder casts. An owner that asks another is built
-after it, so two owners cannot need each other. The move is per kind of data: each ticket takes its
-ports' keys off the flat `Adapters` type, whose remaining keys are the work left, and there is no
-list of exceptions. Until that type is empty the block is one-sided for a moved table: its owner's
-adapters cannot reach out and nobody else can hold its port, but an adapter still built on the whole
-`RepositoryClient` can still query it, and review refuses a new one. The week's stored poll (the
-events owner's `weekPolls` and `weekPollWriter`) is the built example.
+after it, so two owners cannot need each other. Every repository, reader and writer is built by its
+owner's builder and nowhere else, with no list of exceptions; review refuses a new adapter built on
+the whole `RepositoryClient`, which could query any table. The week's stored poll (the events
+owner's `weekPolls` and `weekPollWriter`) is the built example.
 
 ### Traps in the service layers
 
@@ -1301,7 +1299,7 @@ when it answers and roll back together when it throws, so no failure leaves half
   row.
 - **The app's client is its own type** (#3697). `unitOfWorkClient` answers an `AppDatabase`, and
   nothing else makes one: no cast, no second constructor. Every adapter, the row locks, the
-  due-row claims, `PrismaUnitOfWork` and `buildAdapters` take that type, so a plain
+  due-row claims, `PrismaUnitOfWork` and `buildOwners` take that type, so a plain
   `PrismaClient`, which would let a stray write through, does not compile where a write could
   go through it. Code that starts its own work (a sweep, the job runner, a watch on a timer) is
   given its `UnitOfWork` by the composition root as a constructor argument and opens none any

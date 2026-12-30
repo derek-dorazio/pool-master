@@ -1,8 +1,9 @@
 /** Prisma adapter for SlotDefinitionReader (#2011): what a league's slot definitions are called, and the mapping its events sync reads. */
 
 import type { SlotDefinitionName, SlotDefinitionReader } from '@poolmaster/shared/db';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ProviderSyncKind, type ContestTemplateSlot } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { mapTemplateSlot, TEMPLATE_SLOT_DEFINITION_SELECT } from './template-slot-select';
 
 export class PrismaSlotDefinitionReader implements SlotDefinitionReader {
   constructor(private readonly prisma: ClientFor<'sportCatalog'>) {}
@@ -23,5 +24,14 @@ export class PrismaSlotDefinitionReader implements SlotDefinitionReader {
       orderBy: { key: 'asc' },
     });
     return rows.map(({ id, ...row }) => ({ slotDefinitionId: id, ...row }));
+  }
+
+  async findOfSportLeague(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestTemplateSlot[]> {
+    if (slotDefinitionIds.length === 0) return [];
+    const rows = await this.prisma.sportLeagueCompetitionSlot.findMany({
+      where: { sportLeagueId, id: { in: [...slotDefinitionIds] } },
+      select: TEMPLATE_SLOT_DEFINITION_SELECT,
+    });
+    return rows.map(mapTemplateSlot).sort(compareCoveredSlots);
   }
 }

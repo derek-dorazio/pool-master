@@ -4,6 +4,7 @@
  * (rules/testing-rules.md §2 *In-memory fakes*). Entries are made through the port's own create on
  * both targets. Reads that span every league (active leagues) are asserted on this case's rows.
  */
+import { asOwnerTransaction } from '../../support/prisma-double';
 import { randomUUID } from 'node:crypto';
 import type {
   ContestEntryRepository,
@@ -34,7 +35,6 @@ import { LeagueStatus,
   type ContestWithDraw,
   type SettledSurvivorWeekOutcome,
 } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -46,7 +46,6 @@ import { seedContest, seedEvent } from './postgres-rows';
 import { seasonTeamIdOf } from '../../support/season-team';
 import type { EntriesWithSquads } from '../../../packages/core-api/src/modules/contest-entries';
 import type { RosterPicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
-import { rowLocksOver } from '../../support/lock-code';
 
 interface EntriesWorld {
   contests: Pick<ContestRepository, 'findCurrentEnteredBySquad'>;
@@ -91,7 +90,7 @@ const byId = <Row extends { id: string }>(rows: readonly Row[]) => [...rows].sor
 async function postgresWorld(): Promise<EntriesWorld> {
   const prisma = getPrisma();
   const app = getAppPrisma();
-  const contests = asWriteRouteCalls(new PrismaContestRepository(app, rowLocksOver(app)));
+  const contests = asWriteRouteCalls(integrationAdapters().contests);
   return {
     contests,
     entries: asWriteRouteCalls(integrationAdapters(app).contestEntries),
@@ -1103,7 +1102,7 @@ describe('the entry slot tiebreaker writer', () => {
     const mine = await enter(w, contest, squad);
     const other = await enter(w, contest, squad);
 
-    await asWriteRoute(() => writeEntryTiebreaker(getAppPrisma(), mine, 42));
+    await asWriteRoute(() => writeEntryTiebreaker(asOwnerTransaction<'contests'>(getAppPrisma()), mine, 42));
 
     const rows = await getPrisma().contestEntrySlot.findMany({ where: { contestEntryId: { in: [mine, other] } }, select: { contestEntryId: true, status: true, tiebreakerValue: true } });
     expect(rows.filter((row) => row.contestEntryId === mine).map((row) => [row.status, row.tiebreakerValue])).toEqual(entrySlotIdsOf(contest).map(() => [ContestEntryStatus.DRAFT, 42]));

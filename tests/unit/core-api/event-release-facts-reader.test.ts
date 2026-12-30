@@ -6,10 +6,10 @@ import { EventReleaseFactsReader, type EventReleaseFactsReaderDeps } from '../..
 const EVENT = { id: 'event-1', sportLeagueId: 'league-1', slotDefinitionIds: ['week-1'] };
 
 function readerOver() {
-  const countSetups = jest.fn<EventReleaseFactsReaderDeps['contests']['countSetups']>().mockResolvedValue({ contestSetupCount: 3, rosterSetupCount: 1 });
+  const countSetups = jest.fn<EventReleaseFactsReaderDeps['setups']['countSetups']>().mockResolvedValue({ contestSetupCount: 3, rosterSetupCount: 1 });
   const findSeating = jest.fn<EventReleaseFactsReaderDeps['seasons']['findSeating']>().mockResolvedValue({ emptySeatCount: 2, unnamedSeedGroups: [] });
   const scoresFormat = jest.fn<EventReleaseFactsReaderDeps['seasons']['scoresFormat']>().mockResolvedValue(false);
-  return { countSetups, scoresFormat, reader: new EventReleaseFactsReader({ contests: { countSetups }, seasons: { findSeating, scoresFormat } }) };
+  return { countSetups, scoresFormat, reader: new EventReleaseFactsReader({ setups: { countSetups }, seasons: { findSeating, scoresFormat } }) };
 }
 
 describe('EventReleaseFactsReader.read', () => {

@@ -62,7 +62,7 @@ function readerOf(given: { [Dep in keyof SportLeaguePageReaderDeps]?: Partial<Sp
     },
     syncRuns: { findLatestOfLeague: none(), findLatestOfEvents: nothing(), ...given.syncRuns },
     tierProfiles: { findSources: jest.fn().mockResolvedValue(['ODDS', 'SEED']), ...given.tierProfiles },
-    templates: { offersPlayerPicks: jest.fn().mockResolvedValue(false), ...given.templates },
+    templates: { hasSetupPickingPlayers: jest.fn().mockResolvedValue(false), ...given.templates },
     eventPages: { findActiveOfEvents: none(), ...given.eventPages },
   });
 }
@@ -92,7 +92,7 @@ describe('SportLeaguePageReader.readSyncFacts', () => {
   it('gives each synced kind its provider league, and asks the roster sync\'s own mapping whether it names positions', async () => {
     const findLeaguesNamingPositions = jest.fn().mockResolvedValue(new Set(['league']));
 
-    const facts = await readerOf({ definitionMappings: { findLeaguesNamingPositions }, templates: { offersPlayerPicks: jest.fn().mockResolvedValue(true) } }).readSyncFacts('league');
+    const facts = await readerOf({ definitionMappings: { findLeaguesNamingPositions }, templates: { hasSetupPickingPlayers: jest.fn().mockResolvedValue(true) } }).readSyncFacts('league');
 
     expect(findLeaguesNamingPositions).toHaveBeenCalledWith(['m-nfl']);
     expect(facts).toMatchObject({ syncsRoster: true, readsBoxScores: true, latestRuns: [], league: { id: 'league', sport: Sport.FOOTBALL } });

@@ -724,10 +724,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   // The contests' own read of the Season slots they cover (#2014).
   ['SELECT contest_season_slots', 1],
   // The contests told, and the answer's consequence (#3300): the contests the slot settles and
-  // those that finish with it, two bounded counts.
+  // those that finish with it, two counts grouped by league, which answer the leagues too (#3995).
   ['SELECT contests', 3],
-  // The consequence's leagues, two bounded counts (#3300).
-  ['SELECT leagues', 2],
   // Each read of an event (the event, and the contests' other events, to tell which contests the
   // cancellation leaves a week to play) joins its provider ids, Round rows, slots, their
   // definitions and places in play, Season, league and sport into its own statement (#3290). No

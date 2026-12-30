@@ -6,7 +6,6 @@
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { BackgroundJobType, ContestStatus, ContestType, PickEmMode, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
@@ -22,7 +21,6 @@ import { integrationPlanEntitlements } from '../plan-entitlements';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { rowLocksOver } from '../../support/lock-code';
 
 /** A week far ahead, so no game has started. */
 const WEEK = new Date('2099-10-04T17:00:00.000Z');
@@ -62,7 +60,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
     await prisma.contestConfiguration.create({
       data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null })},
     });
-    const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id)), week.event.id));
+    const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(expectDefined(await integrationAdapters().contests.findWithDrawById(contest.id)), week.event.id));
     const [guessing, silent] = seeded.squads;
     const guesserEntry = await prisma.contestEntry.create({
       data: { contestId: contest.id, squadId: expectDefined(guessing).id, entryNumber: 1, name: 'Guesser', slots: { create: [{ contestSeasonSlotId, tiebreakerValue: 41 }] } },

@@ -4,8 +4,8 @@
  * contest, however many there are. The count filters by contest id, so it reads only those
  * contests' entries; a nested `_count` would group every entry in the table.
  */
-import type { EventSetupCounts, SportEventContestReader, SportEventContestRow } from '@poolmaster/shared/db';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, TierSetKind, tierSetContestTypes } from '@poolmaster/shared/domain';
+import type { SportEventContestReader, SportEventContestRow } from '@poolmaster/shared/db';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { coversEventWhere } from './prisma-contest-repository';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -86,15 +86,5 @@ export class PrismaSportEventContestReader implements SportEventContestReader {
     if (sportEventParticipantIds.length === 0) return [];
     const rows = await this.prisma.contestEntryPick.findMany({ where: { sportEventParticipantId: { in: [...sportEventParticipantIds] } }, distinct: ['sportEventParticipantId'], select: { sportEventParticipantId: true } });
     return rows.map((row) => row.sportEventParticipantId);
-  }
-
-  async countSetups({ sportLeagueId, slotDefinitionIds }: { sportLeagueId: string; slotDefinitionIds: readonly string[] }): Promise<EventSetupCounts> {
-    const setups = await this.prisma.contestConfigTemplate.findMany({
-      where: { active: true, sportLeagueId },
-      select: { contestType: true, _count: { select: { slots: { where: { sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] } } } } } },
-    });
-    // Those that pick from its tiers or under its price cap: tiered and budget, over one of its slots.
-    const rosterTypes: readonly string[] = tierSetContestTypes(TierSetKind.FIELD);
-    return { contestSetupCount: setups.length, rosterSetupCount: setups.filter((setup) => rosterTypes.includes(setup.contestType) && setup._count.slots > 0).length };
   }
 }

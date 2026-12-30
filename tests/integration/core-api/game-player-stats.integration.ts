@@ -14,7 +14,6 @@ import { randomUUID } from 'node:crypto';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, ContestStatus, ContestType, JobTrigger, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ScoringDefinition, Sport, SportStat, SeasonSlotStatus, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
@@ -38,7 +37,6 @@ import { createSlottedEvent, createEventRounds } from '../../support/slotted-eve
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
-import { rowLocksOver } from '../../support/lock-code';
 import { recordStatements } from '../statement-log';
 import { eventsReadBy } from '../../support/event-read-id';
 import { playerStatOnAnotherMatchSide } from '../../support/unreachable-states';
@@ -466,7 +464,7 @@ async function playerPickContestOnWeek(sportEventId: string, status: ContestStat
   if (await prisma.contestConfigTemplate.count({ where: { sportLeagueId, contestType: ContestType.CLUTCH_CARD } }) === 0) await playerPickTemplate(prisma, sportLeagueId);
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `CLUTCH${suffix.toUpperCase()}`, name: `Clutch ${suffix}` } });
-  return createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  return createContestRow(prisma, integrationAdapters().contests, {
     leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
@@ -814,7 +812,7 @@ async function contestOnWeek(sportEventIds: readonly string[], status: ContestSt
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SCORE${suffix.toUpperCase()}`, name: `Scores ${suffix}` } });
-  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  const contest = await createContestRow(prisma, integrationAdapters().contests, {
     leagueId: league.id, sportEventIds, name: `Card ${suffix}`, status, contestType: ContestType.TIERED,
   });
   // The contest type that names a composite is #2030's; the fixture records one as it will.

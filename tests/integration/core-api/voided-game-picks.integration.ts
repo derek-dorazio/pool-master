@@ -38,7 +38,6 @@ import { zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/sch
 import { sideLineBody } from '../../support/match-requests';
 import type { AdminOverrideResponse, CallOffEventRoundResponse, EnterGameStatusResponse, GameScoreUpdate, RoundCallOffResponse } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
@@ -69,7 +68,6 @@ import { expectSameStatementCount } from '../query-scaling';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { rowLocksOver } from '../../support/lock-code';
 import { resultsVersionsSince } from '../results-version';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -142,7 +140,7 @@ async function enteredContest(contestType: typeof ContestType.PICK_EM | typeof C
         : { contestType, lives: 1, reuseTeamsOnceAllUsed: true }),
     },
   });
-  const stored = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
+  const stored = expectDefined(await integrationAdapters().contests.findWithDrawById(contest.id));
   const slotOf = (week: Week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id));
   const entry = await prisma.contestEntry.create({
     data: {

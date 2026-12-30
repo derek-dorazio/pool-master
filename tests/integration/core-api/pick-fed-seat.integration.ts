@@ -1,8 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest, integrationOwners } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, asRootAdminRequest, integrationOwners } from '../helpers';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -12,7 +11,6 @@ import { KICKOFF, playInPlayoff, toSeat } from '../play-in-playoff';
 import { moveEventStart } from '../../support/clock-passes';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { rescheduleEventRounds } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 import { resultsVersionsSince } from '../results-version';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -40,7 +38,7 @@ async function seatPickBracket() {
   const owner = await createTestUser({ displayName: `Seat Picker ${suffix}` });
   const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SEAT${suffix.toUpperCase()}`, name: `Seat Pick League ${suffix}` } });
   const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: `Seat Pickers ${suffix}` } });
-  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  const contest = await createContestRow(prisma, integrationAdapters().contests, {
     leagueId: league.id, sportEventIds: [fixture.event.id], name: `Bracket ${suffix}`, status: ContestStatus.OPEN, contestType: ContestType.BRACKET,
   });
   const created = await integrationAdapters().contestEntries.create(

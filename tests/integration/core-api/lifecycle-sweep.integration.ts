@@ -8,7 +8,6 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -57,7 +56,6 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { rowLocksOver } from '../../support/lock-code';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 
@@ -481,7 +479,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await sweep();
     await expect(reminders()).resolves.toEqual([]);
 
-    await asJobUnit(() => recheckEventRemindersJobHandler(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), () => now)({ sportEventId: weekTwo.event.id }));
+    await asJobUnit(() => recheckEventRemindersJobHandler(integrationAdapters().contests, () => now)({ sportEventId: weekTwo.event.id }));
     await sweep();
     await sweep();
 
