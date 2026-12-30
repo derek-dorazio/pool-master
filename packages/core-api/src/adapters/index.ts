@@ -23,7 +23,7 @@ export { PrismaContestEntryRepository } from './prisma-contest-entry-repository'
 export { PrismaContestEntryPickRepository } from './prisma-contest-entry-pick-repository';
 export { PrismaContestEntryRoundMatchPredictionRepository } from './prisma-contest-entry-round-match-prediction-repository';
 export {
-  PrismaContestConfigTemplateRepository,
+  PrismaContestSetupRepository,
   PrismaContestConfigurationRepository,
 } from './prisma-contest-management-repositories';
 export {

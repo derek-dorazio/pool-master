@@ -719,6 +719,14 @@ export interface SquadRepository {
    */
   findAllOfLeague(leagueId: string): Promise<Squad[]>;
   /**
+   * The league's active squads by name, each its id and what it is called: the teams a contest can
+   * still wait on (#3437).
+   * Called by: `SquadsYetToEnterReader`.
+   * Don't use for: the squads named by id (`findNames`), or a league's whole team list, inactive ones
+   * too (`findAllOfLeague`).
+   */
+  findActiveNames(leagueId: string): Promise<Pick<Squad, 'id' | 'name'>[]>;
+  /**
    * What one squad is called and its active seats in join order, in one read: who an entry's receipt
    * names and goes to.
    * Called by: `PredictionService`, for a submit.
@@ -1316,14 +1324,6 @@ export interface SeasonSlotOfSeason {
   sportLeagueSeasonId: string;
 }
 
-/** A team of a contest's league that has not entered it (#3437): no entry of it submitted. */
-export interface ContestSquadYetToEnter {
-  squadId: string;
-  name: string;
-  /** It holds an entry with nothing submitted yet: started, not entered. */
-  hasUnsubmittedEntry: boolean;
-}
-
 /** What one contest's leaderboard is computed from, as versions (`ContestRepository.findLeaderboardInputVersions`). */
 export interface ContestLeaderboardInputVersions {
   contestId: string;
@@ -1411,10 +1411,13 @@ export interface ContestRepository {
    */
   findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
-   * The active teams of the contest's league that have not entered it (#3437), by name: entered
-   * is what `enteredBy` says of the contest's type, the rule the entry list counts entered teams by (#4151). Each says whether it holds an entry that has yet to enter: a draft, or a squares entry with no box. One read; empty for a contest that is gone.
+   * The teams holding an entry in the contest, by squad id, each with whether one of its entries has
+   * entered (#3437): entered is what `enteredBy` says of the contest's type, the rule the entry list
+   * counts entered teams by (#4151). Two reads, however many entries; empty for a contest that is gone.
+   * Called by: `SquadsYetToEnterReader`, which names the teams still to enter.
+   * Don't use for: the entries themselves (`ContestEntryRepository.findListedTo`).
    */
-  findSquadsYetToEnter(contest: Pick<ContestRow, 'id' | 'contestType'>): Promise<ContestSquadYetToEnter[]>;
+  findSquadsHoldingEntries(contest: Pick<ContestRow, 'id' | 'contestType'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>>;
   /**
    * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for the
    * payment history, which names the contest each expansion was for.
@@ -1552,32 +1555,29 @@ export interface ContestRepository {
   /**
    * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
    * first: those covering it, but a contest played on one Game (squares), which goes live and
-   * settles with that Game. A finished slot's settle job fans out over them, in two reads (the
-   * slot's Season, then its contests) however many cover it. None for a slot that does not exist.
+   * settles with that Game. A finished slot's settle job fans out over them, in one read however
+   * many cover it. None for a slot that does not exist.
    */
   findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
   /**
    * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
-   * leagues they are in: what a root admin is told a slot's start takes live (#3300). The slot is
-   * named with its Season, which the caller read it with. Counts only, two reads however many
-   * cover it.
+   * leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
+   * however many cover it.
    * Don't use for: the boards a field row's change moves (`countOnEvent`).
    */
-  countCoveringSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<ContestReach>;
+  countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * How many contests in one of `statuses` cover a slot the event is played in, and how many
-   * leagues they are in: the boards a field row's change moves (#3300, #3114). Counts only, two
-   * reads.
+   * leagues they are in: the boards a field row's change moves (#3300, #3114). One count.
    * Don't use for: what a slot's start takes live (`countCoveringSeasonSlot`).
    */
   countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
    * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
-   * covered slot is already over, so they go final with it. Counts only, four reads however many
-   * cover it.
+   * covered slot is already over, so they go final with it. Two counts, however many cover it.
    */
-  countFinishingWithSeasonSlot(slot: SeasonSlotOfSeason, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
+  countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;
   /**
    * The contests on any of the events, each once with its coverage, oldest first (#1255): for the
    * commissioner notices sweep, which leagues already run a contest on a set of slots.

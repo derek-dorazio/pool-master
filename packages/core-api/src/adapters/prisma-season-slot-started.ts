@@ -87,6 +87,32 @@ function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionS
 }
 
 /**
+ * A slot whose play is still to finish: not completed or cancelled. For a reader of another owner's
+ * rows that asks which of them wait on a slot (the contests a slot's finish leaves unfinished, #3300).
+ * Don't use for: whether a slot is in play now (`seasonSlotInProgressWhere`).
+ */
+export const SEASON_SLOT_NOT_OVER_WHERE = { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } } satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;
+
+/**
+ * A slot that started before `cutoff`, long past, whatever its status (#1195, #2976): a synced slot
+ * goes by its own start, since one in play, decided or called off that long ago can never open a
+ * contest, and one the sync has given no start yet has no date to age by, so it does not match. A
+ * test slot, which the sync never schedules, goes by its event's start, as the one slot rule
+ * (`hasSeasonSlotStarted`) reads it. For the drafts too old to open (`abandonedDraftWhere`).
+ * Don't use for: whether a slot has started now (`seasonSlotDueWhere`), which reads its precision.
+ */
+export function seasonSlotStartedBeforeWhere(cutoff: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return {
+    OR: [
+      // Not null said out loud: under `every`, a NOT EXISTS of the slots failing this, SQL reads
+      // `NULL < cutoff` as unknown, so a slot with no start would not fail it.
+      { isTestData: false, startsAt: { not: null, lt: cutoff } },
+      { isTestData: true, eventSlot: { sportEvent: { startDate: { lt: cutoff } } } },
+    ],
+  };
+}
+
+/**
  * A slot due to start by `now` (`isSeasonSlotDue`): started, or a day-only start whose day has begun:
  * one stored before the band, or one of the band's `dueInBand` (`dayOnlySlotsDueInBand`).
  */

@@ -167,15 +167,15 @@ describe('the event slots recording a profile', () => {
   });
 });
 
-describe('PrismaContestConfigTemplateRepository.findByIds', () => {
+describe('PrismaContestSetupRepository.findSetupsByIds', () => {
   it('reads the setups with these ids, switched off or on, with an unknown id left out, and none for no ids', async () => {
     const stored = await getPrisma().contestConfigTemplate.findMany({ take: 2, select: { id: true, templateKey: true } });
-    const { contestConfigTemplates } = integrationAdapters();
+    const { contestSetups } = integrationAdapters();
 
-    const found = await contestConfigTemplates.findByIds([...stored.map((row) => row.id), randomUUID()]);
+    const found = await contestSetups.findSetupsByIds([...stored.map((row) => row.id), randomUUID()]);
 
     expect(new Map(found.map((row) => [row.id, row.templateKey]))).toEqual(new Map(stored.map((row) => [row.id, row.templateKey])));
     expect(found).toHaveLength(2);
-    await expect(contestConfigTemplates.findByIds([])).resolves.toEqual([]);
+    await expect(contestSetups.findSetupsByIds([])).resolves.toEqual([]);
   });
 });

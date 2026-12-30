@@ -6,7 +6,7 @@
  * count, tier and price read the rows with no team row; these rows never enter them.
  */
 
-import type { BracketSeatRepository, ContestConfigTemplateRepository, SportEventParticipantRepository, SportLeagueRosterRepository } from '@poolmaster/shared/db';
+import type { BracketSeatRepository, ContestSetupRepository, SportEventParticipantRepository, SportLeagueRosterRepository } from '@poolmaster/shared/db';
 import { PLAYER_PICK_CONTEST_TYPES, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../../domain-events/domain-event';
 import type { DomainEvents } from '../../domain-events/domain-events';
@@ -22,7 +22,7 @@ const NOTHING: PlayerFieldRowWrite = { created: 0, moved: 0, withdrawn: 0 };
 
 /** What a player row write reads and writes through. */
 export interface PlayerFieldRowPorts {
-  contestConfigTemplates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
+  contestSetups: Pick<ContestSetupRepository, 'findContestTypesOfSetups'>;
   sportEventParticipants: Pick<SportEventParticipantRepository, 'findRowLinks' | 'writePlayerRows'>;
   sportLeagueRosters: Pick<SportLeagueRosterRepository, 'findFieldPlayersOfSeasonTeams'>;
   /** The field teams' rows in the Season's team list, which the roster rows name. */
@@ -35,7 +35,7 @@ export interface PlayerFieldRowPorts {
  * sync asks it once per event.
  */
 async function leagueBuildsPlayerFieldRows(ports: PlayerFieldRowPorts, sportLeagueId: string): Promise<boolean> {
-  const offered = (await ports.contestConfigTemplates.findOfferedContestTypes([sportLeagueId])).get(sportLeagueId) ?? [];
+  const offered = (await ports.contestSetups.findContestTypesOfSetups([sportLeagueId])).get(sportLeagueId) ?? [];
   return offered.some((contestType) => PLAYER_PICK_CONTEST_TYPES.includes(contestType));
 }
 

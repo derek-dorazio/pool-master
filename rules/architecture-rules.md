@@ -948,8 +948,34 @@ its methods already answers one question with a type shaped for it; a reader cla
 where the answer is computed from rows or joins reads, never to forward a call. A read that needs
 another owner's facts asks that owner by id and joins the answers in a service or reader class
 (`LeaguePollSizes` asks the sport catalog which provider league a league's events come from, and
-the providers each one's poll size); a return type carries another owner's ids, never its rows. A
-`where` filter on another owner's column is fine. **An adapter writes only its owner's tables: it
+the providers each one's poll size); a return type carries another owner's ids, never its rows.
+
+A reader reaches another owner's table in a query only in these three ways. Everything else that
+crosses owners is asked of that owner by id.
+
+1. **Up to a parent.** A reader may join up from its own row along a required many-to-one
+   relation to its parent's row in another owner's table, through a select fragment that owner
+   exports, mapped by that owner's function. The fragment holds only that parent row's own
+   columns, and no relation beyond the next required parent. Up only (an event to its Season and
+   sport league; an event slot to its Season slot and slot definition; a field row to its
+   competitor), never down to children and never sideways.
+2. **The ids of a linked row.** A reader may read, through a fragment the other owner exports,
+   the ids only of a row linked one-to-one (or zero-or-one) to a row it already reads (a Season
+   slot's event slot and its event id). No other column of that row.
+3. **Filters, orders and counts.** A reader may filter on another owner's keys (its id, or a
+   foreign key column) inline. A filter, an order or a count on any other column of another
+   owner's table is written by that owner and exported by name (a `where` or `orderBy` fragment
+   with its purpose comment), so the meaning of the condition lives in one place.
+
+Each exported fragment's comment gives its purpose and "Don't use for". Anything else that
+crosses owners in one statement needs a time measurement on a realistic size, joined against
+asked apart, with the numbers in the PR and in the read's comment; a count of database calls
+alone does not justify it. The sport catalog's fragments (`adapters/event-season-select.ts`) are
+the built example (#3993). Review holds this, with the list
+`scripts/data-access-scan/foreign-joins.mjs` prints; `ClientFor` holds which tables a reader may
+query directly and does not see a nested select.
+
+**An adapter writes only its owner's tables: it
 names another owner's row by id, and never creates, connects, updates or deletes it through a
 relation.** `ClientFor` holds that too: in the data of every write of an owned model, a relation
 field that leads to another owner's model is `never`, at any depth, so the nested write does not

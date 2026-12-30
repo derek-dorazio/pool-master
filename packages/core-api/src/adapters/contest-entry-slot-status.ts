@@ -9,13 +9,9 @@
 import type { Prisma } from '@prisma/client';
 import { CONTEST_ENTRY_INITIAL_STATUS, ContestEntryStatus, type ContestEntryStatusMove, type EnteredBy } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
-import type { RepositoryClient } from '../core/repository-client';
 
-/**
- * The one table these write, on the client or on the caller's own transaction. The whole client's
- * table goes from here when the last adapter that passes it is built by the contests owner (#3995).
- */
-type EntrySlotTable = Pick<RepositoryClient, 'contestEntrySlot'> | Pick<ClientFor<'contests'>, 'contestEntrySlot'>;
+/** The one table these write, on the contests owner's client or on the caller's own transaction. */
+type EntrySlotTable = Pick<ClientFor<'contests'>, 'contestEntrySlot'>;
 
 /**
  * An entry that has entered its contest: one of its slots is submitted. A draft is not an entry

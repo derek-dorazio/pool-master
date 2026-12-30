@@ -3,6 +3,7 @@
  * own contest types and ranges, a template to rules of its own contest type, and the template API
  * answers a survivor's rules with their lives and team reuse stored. No mocks.
  */
+import { asOwnerTransaction } from '../../support/prisma-double';
 import { expect } from '@jest/globals';
 import { ContestType, PickEmMode, ScoringDefinition, SurvivorTeamReuse, type ContestRules } from '@poolmaster/shared/domain';
 import { ContestConfigTemplateResponseSchema, type ContestConfigTemplateResponse } from '@poolmaster/shared/dto';
@@ -79,7 +80,7 @@ describe('replacing a rules configuration\'s settings in place (#2120)', () => {
     const prisma = getPrisma();
     const rulesConfigurationId = await newRulesConfigurationId(prisma, testRules(rules.contestType));
 
-    await prisma.$transaction((tx) => replaceRules(tx, rulesConfigurationId, rules));
+    await prisma.$transaction((tx) => replaceRules(asOwnerTransaction<'contests'>(tx), rulesConfigurationId, rules));
 
     await expect(storedRulesOf(prisma, rulesConfigurationId)).resolves.toEqual(rules);
   });
@@ -88,7 +89,7 @@ describe('replacing a rules configuration\'s settings in place (#2120)', () => {
     const prisma = getPrisma();
     const rulesConfigurationId = await newRulesConfigurationId(prisma, testRules(ContestType.TIERED));
 
-    await expect(prisma.$transaction((tx) => replaceRules(tx, rulesConfigurationId, testRules(ContestType.BUDGET_PICK)))).rejects.toThrow();
+    await expect(prisma.$transaction((tx) => replaceRules(asOwnerTransaction<'contests'>(tx), rulesConfigurationId, testRules(ContestType.BUDGET_PICK)))).rejects.toThrow();
 
     await expect(storedRulesOf(prisma, rulesConfigurationId)).resolves.toEqual(testRules(ContestType.TIERED));
   });

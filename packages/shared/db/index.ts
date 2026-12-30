@@ -12,8 +12,8 @@ export type {
 } from './account-access-ports';
 export type {
   ContestCatalogEntry,
-  ContestConfigTemplateRepository,
-  ContestConfigTemplateEdit,
+  ContestSetupRepository,
+  ContestSetupEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryLimit,
@@ -99,7 +99,6 @@ export type {
   SquaresContestOnGame,
   ContestRepository,
   UnfinishedRankedContest,
-  ContestSquadYetToEnter,
   ContestLeaderboardInputVersions,
   SeasonSlotOfSeason,
   LeagueInvitationRepository,
@@ -329,6 +328,7 @@ export type {
   SyncableSportLeagueSeason,
   FirstGameCompetition,
   SportLeagueCurrentSeasonFacts,
+  ListedSeasonSlot,
   SportLeagueSeasonRepository,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,

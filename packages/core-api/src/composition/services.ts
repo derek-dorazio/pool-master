@@ -400,7 +400,7 @@ export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeS
   return new LockTimeService({ ...deps, years: adapters.championshipYears, eventLocks: adapters.eventLocks, slotPlayWriter: adapters.slotPlayWriter, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, locks: adapters.scopeLocks });
 }
 
-export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
+export function buildDrawReceipts(adapters: ModulePorts, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
   return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
@@ -501,8 +501,8 @@ function buildAdminOverridePlaces(owners: Owners): AdminOverridePlaces {
 }
 
 /** The event pages as the public pages show them (#3975): joined from the pages', the sport catalog's and the contest setups' owners. */
-function buildEventPageReader(adapters: Adapters, owners: Owners): EventPageReader {
-  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: owners.sportCatalog.sportLeagues, templates: adapters.contestConfigTemplates });
+function buildEventPageReader(owners: Owners): EventPageReader {
+  return new EventPageReader({ pages: owners.eventPages.eventPages, sportLeagues: owners.sportCatalog.sportLeagues, templates: owners.contests.contestSetups });
 }
 
 /** Which contests a league's cups count (#3998): joined from the contests', the sport catalog's, the events' and the cups' owners. */
@@ -556,13 +556,13 @@ function buildSeasonSlotEvents(owners: Owners): SeasonSlotEventsReader {
 }
 
 /** A Season's slots as its events sync places games in them (#3994): joined from the sport catalog's, the events', the providers', the participants' and the contests' owners. */
-function buildSyncSlots(adapters: Adapters, owners: Owners): SyncSlotsReader {
+function buildSyncSlots(owners: Owners): SyncSlotsReader {
   return new SyncSlotsReader({
     seasons: owners.sportCatalog.sportLeagueSeasons,
     slotPlays: owners.events.slotPlays,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     participantMappings: owners.participants.participantProviderMappings,
-    templates: adapters.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
   });
 }
 
@@ -581,13 +581,13 @@ function buildUpcomingStarts(owners: Owners): UpcomingStartsReader {
 }
 
 /** What the sync tick, the findings check and the rating backfill find due (#3994): each owner's own rows. */
-function buildSyncDueWork(adapters: Adapters, owners: Owners): SyncDueWorkReader {
+function buildSyncDueWork(owners: Owners): SyncDueWorkReader {
   return new SyncDueWorkReader({
     catalog: owners.sportCatalog.syncDueCatalog,
     events: owners.events.syncDueEvents,
     slotPlays: owners.events.slotPlays,
     contests: owners.contests.sportEventContests,
-    templates: adapters.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     syncRuns: owners.ingestion.providerSyncRuns,
     providers: owners.ingestion.providerSettings,
@@ -620,7 +620,7 @@ function buildSportLeagueOverviews(adapters: Adapters, owners: Owners): SportLea
     sportEvents: adapters.sportEvents,
     findings: owners.ingestion.providerSyncFindings,
     definitionMappings: owners.ingestion.providerDefinitionMappings,
-    templates: adapters.contestConfigTemplates,
+    templates: owners.contests.contestSetups,
   });
 }
 
@@ -641,8 +641,8 @@ function buildSportLeaguePages(adapters: Adapters, owners: Owners): SportLeagueP
     definitionMappings: owners.ingestion.providerDefinitionMappings,
     syncRuns: owners.ingestion.providerSyncRuns,
     tierProfiles: owners.profiles.platformTierProfiles,
-    templates: adapters.contestConfigTemplates,
-    eventPages: buildEventPageReader(adapters, owners),
+    templates: owners.contests.contestSetups,
+    eventPages: buildEventPageReader(owners),
   });
 }
 
@@ -723,7 +723,7 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     adminOverrides: owners.adminOverrides.adminOverrides,
     adminOverridePlaces: buildAdminOverridePlaces(owners),
     leaguePollSizes: buildLeaguePollSizes(owners),
-    eventPageReader: buildEventPageReader(adapters, owners),
+    eventPageReader: buildEventPageReader(owners),
     cupContests: buildCupContests(owners),
     trophyContests: buildTrophyContests(owners),
     clutchCardOfferings: buildClutchCardOfferings(owners),
@@ -734,10 +734,10 @@ export function modulePorts(adapters: Adapters, owners: Owners) {
     eventSetSlots: buildEventSetSlots(owners),
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(owners),
-    syncSlots: buildSyncSlots(adapters, owners),
+    syncSlots: buildSyncSlots(owners),
     upcomingStarts: buildUpcomingStarts(owners),
     providerRemap: buildProviderRemap(owners),
-    syncDueWork: buildSyncDueWork(adapters, owners),
+    syncDueWork: buildSyncDueWork(owners),
     sportLeagueOverviews: buildSportLeagueOverviews(adapters, owners),
     sportLeaguePages: buildSportLeaguePages(adapters, owners),
     ratingFacts: buildRatingFacts(adapters, owners),

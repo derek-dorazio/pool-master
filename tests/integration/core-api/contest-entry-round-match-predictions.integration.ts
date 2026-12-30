@@ -1,3 +1,4 @@
+import { asOwnerTransaction } from '../../support/prisma-double';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { ContestEntrySeasonPrediction, LockedPredictionWeek } from '@poolmaster/shared/db';
@@ -5,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, HomeAway, PickOutcome, PredictionVoidReason, Sport, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotIdsOf, sideOf, sideParticipantId, StartPrecision, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import type { Contest, SettledPickResult, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import {
-  PrismaContestRepository,
   PrismaSportEventRoundMatchRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -24,7 +24,6 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { rowLocksOver } from '../../support/lock-code';
 import { seedSquaresContest } from '../squares-fixture';
 import { feedWrite } from '../../support/feed-bracket-load';
 
@@ -42,7 +41,7 @@ beforeEach(() => cleanupTestData());
 
 function repos() {
   return {
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    contests: integrationAdapters().contests,
     entries: integrationAdapters().contestEntries,
     entriesWithSquads: integrationAdapters().entriesWithSquads,
     predictions: asWriteRouteCalls(integrationAdapters().contestEntryRoundMatchPredictions),
@@ -1087,21 +1086,21 @@ describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSl
     const { contest, entry } = await createPickEmEntry([event.id]);
     const slotId = slotOf(event.id);
 
-    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, AT));
+    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatus(asOwnerTransaction<'contests'>(tx), [entry.id], SUBMIT, AT));
 
     expect(moved).toEqual([{ contestEntryId: entry.id, contestSeasonSlotId: slotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
     expect(await rowsOf(entry.id)).toEqual([{ contestSeasonSlotId: slotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
 
-    const back = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(tx, { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotId }, TO_DRAFT, LATER));
+    const back = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(asOwnerTransaction<'contests'>(tx), { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotId }, TO_DRAFT, LATER));
     expect(back).toEqual({ contestEntryId: entry.id, contestSeasonSlotId: slotId, status: ContestEntryStatus.DRAFT, submittedAt: null });
   });
 
   it('neither moves nor answers a row another caller already moved, so its first submit time stands', async () => {
     const { event } = await createWeek('Week 1', AT);
     const { entry } = await createPickEmEntry([event.id]);
-    await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, AT));
+    await getPrisma().$transaction((tx) => moveEntrySlotStatus(asOwnerTransaction<'contests'>(tx), [entry.id], SUBMIT, AT));
 
-    const second = await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, LATER));
+    const second = await getPrisma().$transaction((tx) => moveEntrySlotStatus(asOwnerTransaction<'contests'>(tx), [entry.id], SUBMIT, LATER));
 
     expect(second).toEqual([]);
     expect(await rowsOf(entry.id)).toEqual([{ contestSeasonSlotId: slotOf(event.id), status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
@@ -1116,7 +1115,7 @@ describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSl
     const { entry: other } = await createPickEmEntry([week1.event.id]);
     const otherBefore = await rowsOf(other.id);
 
-    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(tx, { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: firstSlotId }, SUBMIT, AT));
+    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(asOwnerTransaction<'contests'>(tx), { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: firstSlotId }, SUBMIT, AT));
 
     expect(moved?.contestSeasonSlotId).toBe(firstSlotId);
     expect(await rowsOf(entry.id)).toEqual([
@@ -1133,7 +1132,7 @@ describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSl
     const { entry: other } = await createPickEmEntry([week1.event.id]);
     const otherBefore = await rowsOf(other.id);
 
-    await getPrisma().$transaction((tx) => moveEntrySlotStatus(tx, [entry.id], SUBMIT, AT));
+    await getPrisma().$transaction((tx) => moveEntrySlotStatus(asOwnerTransaction<'contests'>(tx), [entry.id], SUBMIT, AT));
 
     expect((await rowsOf(entry.id)).map((row) => row.status)).toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.SUBMITTED]);
     expect(await rowsOf(other.id)).toEqual(otherBefore);
@@ -1145,7 +1144,7 @@ describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSl
     const slotId = slotOf(event.id);
     await getPrisma().contestEntrySlot.deleteMany({ where: { contestEntryId: entry.id } });
 
-    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(tx, { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotId }, SUBMIT, AT));
+    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(asOwnerTransaction<'contests'>(tx), { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotId }, SUBMIT, AT));
 
     expect(moved).toEqual({ contestEntryId: entry.id, contestSeasonSlotId: slotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT });
     expect(await rowsOf(entry.id)).toEqual([{ contestSeasonSlotId: slotId, status: ContestEntryStatus.SUBMITTED, submittedAt: AT }]);
@@ -1156,7 +1155,7 @@ describe('moveEntrySlotStatus and moveEntrySlotStatusOf, whose one write (moveSl
     const { contest, entry } = await createPickEmEntry([event.id]);
     await getPrisma().contestEntrySlot.deleteMany({ where: { contestEntryId: entry.id } });
 
-    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(tx, { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotOf(event.id) }, TO_DRAFT, AT));
+    const moved = await getPrisma().$transaction((tx) => moveEntrySlotStatusOf(asOwnerTransaction<'contests'>(tx), { contestEntryId: entry.id, contestId: contest.id, contestSeasonSlotId: slotOf(event.id) }, TO_DRAFT, AT));
 
     expect(moved).toBeNull();
     expect(await rowsOf(entry.id)).toEqual([]);

@@ -2,9 +2,6 @@
 
 import type { AppDatabase } from '../core/unit-of-work';
 import type {
-  ContestConfigTemplateRepository,
-  ContestConfigurationRepository,
-  ContestRepository,
   FieldGameRepository,
   GamePlayerScoreRepository,
   ScopeLocks,
@@ -15,8 +12,6 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundRepository,
 } from '@poolmaster/shared/db';
-import { PrismaContestConfigurationRepository, PrismaContestConfigTemplateRepository } from '../adapters/prisma-contest-management-repositories';
-import { PrismaContestRepository } from '../adapters/prisma-contest-repository';
 import { PrismaFieldGameRepository } from '../adapters/prisma-field-game-repositories';
 import { PrismaGamePlayerScoreRepository } from '../adapters/prisma-game-player-score-repository';
 import { PrismaSlotResultsBatchRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundMatchGameRepository } from '../adapters/prisma-match-repositories';
@@ -37,9 +32,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   // Every adapter holds the client without raw statements; only the locks hold the full one (#3154).
   const prisma: RepositoryClient = fullClient;
   const locks = new RowLocks(fullClient);
-  const contests: ContestRepository = new PrismaContestRepository(prisma, locks);
-  const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(prisma);
-  const contestConfigTemplates: ContestConfigTemplateRepository = new PrismaContestConfigTemplateRepository(prisma);
   const gamePlayerScores: GamePlayerScoreRepository = new PrismaGamePlayerScoreRepository(prisma);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(prisma);
   const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(prisma);
@@ -51,9 +43,6 @@ export function buildAdapters(fullClient: AppDatabase) {
   // The one way a scope's row is locked (#3555): the services' port, and the standing-override read's lock.
   const scopeLocks: ScopeLocks = new PrismaScopeLocks(locks);
   return {
-    contests,
-    contestConfigurations,
-    contestConfigTemplates,
     gamePlayerScores,
     sportEvents,
     sportEventRounds,

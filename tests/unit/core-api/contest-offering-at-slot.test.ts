@@ -42,7 +42,7 @@ import { ContestManagementService, type ContestCreateSportEventState, type Conte
 import { buildContest } from '../../factories';
 import { testRules } from '../../support/rules-configuration';
 import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
-import { fakeContestConfigTemplateRepo, fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
+import { fakeContestSetupRepo, fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { platinumEntitlements } from '../../support/plan-entitlements';
 import { testDomainEvents } from '../../support/domain-events';
@@ -259,9 +259,9 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findWithSportById: jest.fn(async (_id: string) => options.found ?? null),
       findSportLeagueIdsByYear: jest.fn(async (_leagueId: string, _championshipYear: number) => options.sportLeaguesUsed ?? []),
     }),
-    configTemplates: fakeContestConfigTemplateRepo({
-      findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
-      findActiveOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
+    contestSetups: fakeContestSetupRepo({
+      findSetupById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
+      findActiveSetupsOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
     }),
     configurations: fakeContestConfigurationRepo({
       findForEditByContest: jest.fn(async (contestId: string) => ({ id: 'configuration-1', contestId, templateId: FROM_ROUND_CARD.id, rules: testRules(ContestType.CLUTCH_CARD), ...options.configured, maxEntriesPerSquad: 1, scoring: CLUTCH_SCORING, tiebreaker: null, coverageMode: TemplateCoverageMode.FROM_SLOT, createdAt: NOW, updatedAt: NOW })),
@@ -289,6 +289,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     cups: { ensureCups: async () => undefined },
     planEntitlements: platinumEntitlements(),
     clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
+    squadsYetToEnter: { ofContest: async () => [], ofContestJustOpened: async () => [] },
     pollSizes: NO_POLL_SIZES,
     closedYears: { findYearNumbers: async () => [] },
     eventLists: new ReadCache<ContestEventList>(30_000),
@@ -308,8 +309,8 @@ describe('ContestManagementService.offeringAtSlot', () => {
     expect(read.offering?.seasonSlotIds).toEqual(['slot-super-bowl']);
     expect(read.existingContestId).toBeNull();
     // The one template asked about is read, never the league's others.
-    expect(deps.configTemplates.findById).toHaveBeenCalledWith(SUPER_BOWL_CARD.id);
-    expect(deps.configTemplates.findActiveOfLeagues).not.toHaveBeenCalled();
+    expect(deps.contestSetups.findSetupById).toHaveBeenCalledWith(SUPER_BOWL_CARD.id);
+    expect(deps.contestSetups.findActiveSetupsOfLeagues).not.toHaveBeenCalled();
     expect(deps.contests.findRunningShapesByLeague).toHaveBeenCalledWith('league-1', NOW);
   });
 
@@ -446,7 +447,7 @@ describe('ContestManagementService.listContestStarts', () => {
       const { deps, service: management } = service([], [FROM_ROUND_CARD], { found });
 
       expect(await management.listContestStarts('league-1', 'contest-moving')).toEqual([]);
-      expect(deps.configTemplates.findActiveOfLeagues).not.toHaveBeenCalled();
+      expect(deps.contestSetups.findActiveSetupsOfLeagues).not.toHaveBeenCalled();
     }
   });
 
@@ -472,7 +473,7 @@ describe('ContestManagementService.listContestEvents', () => {
     const first = await management.listContestEvents('league-1', NFL);
     const second = await management.listContestEvents('league-2', NFL);
 
-    expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledTimes(1);
+    expect(deps.contestSetups.findActiveSetupsOfLeagues).toHaveBeenCalledTimes(1);
     expect(first.listings.map((listing) => [listing.event.id, listing.group])).toEqual([[PLAYOFFS, ContestEventGroup.READY]]);
     expect(marks(first)).toEqual([[ContestType.CLUTCH_CARD, ['contest-sb']]]);
     expect(marks(second)).toEqual([[ContestType.CLUTCH_CARD, []]]);
@@ -487,7 +488,7 @@ describe('ContestManagementService.listContestEvents', () => {
     });
     await management.listContestEvents('league-1', NFL);
 
-    expect(deps.configTemplates.findActiveOfLeagues).toHaveBeenCalledTimes(3);
+    expect(deps.contestSetups.findActiveSetupsOfLeagues).toHaveBeenCalledTimes(3);
   });
 
   it('marks no running contest on an event that is only coming soon, where no contest can be set up yet', async () => {

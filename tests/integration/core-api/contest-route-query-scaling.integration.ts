@@ -40,7 +40,6 @@ import {
   SquaresBoardResponseSchema,
 } from '@poolmaster/shared/dto';
 import type { ContestConfigTemplateChoiceListResponse, ContestTypesCatalogResponse, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { expectDefined } from '../../support/expect-defined';
@@ -84,7 +83,6 @@ import { squaresGameCreate } from '../../support/squares-game-row';
 import { newScoringConfigurationId, newScoringConfigurationIds, PICK_EM_SCORING, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 import { scoreOfText } from '../../support/score-text';
 import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
 
@@ -639,7 +637,7 @@ async function seedPredictionContest(contestType: PredictionType, { entries, wee
   await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, RULES_OF[contestType])} });
   const gamePicks = asWriteRouteCalls(integrationAdapters().gamePicks);
   // Each week's entry slot (#2016): where an entry's status for the week is kept.
-  const covering = expectDefined(await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id));
+  const covering = expectDefined(await integrationAdapters().contests.findWithDrawById(contest.id));
   const contestEntries = [];
   for (const squad of seeded.squads) {
     const entry = await prisma.contestEntry.create({
@@ -919,7 +917,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     const { result, statements } = await recordStatements(() => get(`/api/v1/contests/${contest.id}${path}`, commissioner));
 
     expect(result.statusCode).toBe(200);
-    expect(statements.map(({ sql }) => sql).filter((sql) => sql.includes('"sport_events"'))).not.toEqual([]);
+    expect(statements.map(({ sql }) => sql).filter((sql) => sql.includes('"sport_event_slots"'))).not.toEqual([]);
     expect(statements.map(({ sql }) => sql).filter((sql) => /"(?:sport_event_provider_mappings|sport_league_sync_providers|sport_league_provider_mappings)"/.test(sql))).toEqual([]);
   });
 

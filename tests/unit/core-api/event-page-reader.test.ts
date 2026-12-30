@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import type { ContestConfigTemplateRepository, EventPageRepository, EventPageRow, SportLeagueAddress } from '@poolmaster/shared/db';
+import type { ContestSetupRepository, EventPageRepository, EventPageRow, SportLeagueAddress } from '@poolmaster/shared/db';
 import { ContestType, Sport, TemplateCoverageMode, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import { EventPageReader } from '../../../packages/core-api/src/modules/event-pages/event-page-reader';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
@@ -26,8 +26,8 @@ function setup(id: string): ContestConfigTemplate {
 function build(rows: Partial<EventPageRepository>, leagues: Record<string, SportLeagueAddress> = { 'league-nfl': NFL, 'league-pga': PGA }) {
   const pages: EventPageRepository = { findByUrlSegments: async () => null, findActive: async () => [], findActiveOfEvents: async () => [], findOffers: async () => [], countOfSportLeague: async () => 0, ...rows };
   const findAddresses = jest.fn(async (ids: readonly string[]) => new Map(Object.entries(leagues).filter(([id]) => ids.includes(id))));
-  const findByIds = jest.fn<ReturnType<ContestConfigTemplateRepository['findByIds']>, [readonly string[]]>(async (ids) => [...ids].reverse().map(setup));
-  return { findAddresses, findByIds, reader: new EventPageReader({ pages, sportLeagues: { findAddresses }, templates: { findByIds } }) };
+  const findByIds = jest.fn<ReturnType<ContestSetupRepository['findSetupsByIds']>, [readonly string[]]>(async (ids) => [...ids].reverse().map(setup));
+  return { findAddresses, findByIds, reader: new EventPageReader({ pages, sportLeagues: { findAddresses }, templates: { findSetupsByIds: findByIds } }) };
 }
 
 describe('EventPageReader', () => {

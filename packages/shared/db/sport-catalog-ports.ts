@@ -72,6 +72,8 @@ import type {
   SlotTierSettings,
   SportLeague,
   SportLeagueSyncProviders,
+  ContestTemplateSlot,
+  LeaguePhase,
   TierProfileValues,
   PlatformTierProfile,
   TierProfileLayout,
@@ -2646,7 +2648,25 @@ export interface SeasonScheduleStateWrite {
   enterableFacts: EnterableFactsWrite;
 }
 
+/** A Season slot as a listed contest shows it: its status and times, the event playing it, and where it sits in the Season's play. */
+export interface ListedSeasonSlot extends Pick<SportLeagueSeasonSlot, 'id' | 'status' | 'startsAt' | 'locksAt' | 'isTestData' | 'key' | 'slotKind' | 'weekNumber'> {
+  /** Null while no event plays the slot. */
+  sportEventId: string | null;
+  sportLeagueCompetitionId: string;
+  competitionCode: string;
+  competitionOrderIndex: number;
+  phase: LeaguePhase;
+}
+
 export interface SportLeagueSeasonRepository {
+  /**
+   * The Season slots with these ids, in no order, each once however often it is named (#4146): the
+   * weeks a league's listed contests cover, which cover the same ones many times over. One read, the
+   * event of each slot joined.
+   * Called by: `ContestRepository.findCurrentByLeague`.
+   * Don't use for: one contest's covered slots, which are read with it.
+   */
+  findListedSlots(seasonSlotIds: readonly string[]): Promise<ListedSeasonSlot[]>;
   /**
    * The span of a Season's date windows its league mapping places games by (#2155): from the earliest
    * start to the latest end of the windows of the Season's real slots a date-window mapping of that
@@ -3128,6 +3148,15 @@ export interface SlotDefinitionReader {
    * Don't use for: a Season's slots (`SportLeagueSeasonRepository`).
    */
   findNames(slotDefinitionIds: readonly string[]): Promise<SlotDefinitionName[]>;
+  /**
+   * The sport league's slot definitions with these ids, in play order, as a contest setup lists them
+   * (#2010); another league's are left out, so a setup can list only its own league's. One read; none
+   * for no ids.
+   * Called by: `ContestConfigTemplateService`, for the slots a root admin's edit asks for.
+   * Don't use for: the slots a setup lists already, which are read with it, or what definitions are
+   * called (`findNames`).
+   */
+  findOfSportLeague(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestTemplateSlot[]>;
 }
 
 /** One definition a tournament can be linked to, with the names that already place tournaments on it. */

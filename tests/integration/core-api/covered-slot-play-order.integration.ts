@@ -6,14 +6,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationAdapters, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -69,7 +67,7 @@ describe('ContestRepository covered slots in play order', () => {
     const definitionIds = await Promise.all(inPlay.map(async (id) => (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId));
     const contest = await survivorCovering(event, [...inPlay].reverse());
 
-    const read = await new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findWithDrawById(contest.id);
+    const read = await integrationAdapters().contests.findWithDrawById(contest.id);
 
     expect(read?.coveredSeasonSlotIds).toEqual(inPlay);
     expect(read?.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(inPlay);

@@ -1,6 +1,6 @@
 import { ContestType, PickEmMode, SurvivorTeamReuse, type ContestRules } from '@poolmaster/shared/domain';
 import { replaceRules, rulesConfigurationCreate, toContestRules, type RulesConfigurationRow } from '../../../packages/core-api/src/adapters/contest-rules-rows';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asOwnerClient } from '../../support/prisma-double';
 
 /** A rules row of `contestType` with no settings rows, to which a test adds its type's one. */
 function row(contestType: ContestType, settings: Partial<RulesConfigurationRow> = {}): RulesConfigurationRow {
@@ -66,7 +66,7 @@ describe('contest rules rows (#2120)', () => {
         contestRulesSquares: table('squares'),
         contestRulesConfiguration: { update },
       };
-      return { tx: asPrismaClient(tx), calls, update };
+      return { tx: asOwnerClient<'contests'>(tx), calls, update };
     }
 
     it.each<{ name: string; rules: ContestRules; deletes: string[]; settings: Record<string, unknown> }>([

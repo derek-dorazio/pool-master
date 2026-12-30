@@ -569,7 +569,7 @@ export class InMemoryContestWorld {
         }];
       }),
       countActiveByLeagues: unexercised('ContestRepository.countActiveByLeagues'),
-      findSquadsYetToEnter: unexercised('ContestRepository.findSquadsYetToEnter'),
+      findSquadsHoldingEntries: unexercised('ContestRepository.findSquadsHoldingEntries'),
       findOpenWindowsByLeague: async (leagueId) =>
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId && contest.status === ContestStatus.OPEN)
           .sort(newestFirst).map(openWindowOf),
@@ -965,6 +965,7 @@ export class InMemoryContestWorld {
       findById: async (id) => this.squads.get(id) ?? null,
       findByIds: unexercised('SquadRepository.findByIds'),
       findNames: async (ids) => new Map([...this.squads.values()].filter((squad) => ids.includes(squad.id)).map((squad) => [squad.id, squad.name])),
+      findActiveNames: unexercised('SquadRepository.findActiveNames'),
       findAllOfLeague: unexercised('SquadRepository.findAllOfLeague'),
       findNameWithOwners: async (id) => {
         const squad = this.squads.get(id);

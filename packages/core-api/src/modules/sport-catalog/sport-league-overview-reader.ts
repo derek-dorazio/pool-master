@@ -5,7 +5,7 @@
  * them, in a fixed number of grouped reads however many leagues, events and runs there are.
  */
 import type {
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ProviderDefinitionMappingRepository,
   ProviderSyncFindingRepository,
   SlotPlayReader,
@@ -27,7 +27,7 @@ export interface SportLeagueOverviewReaderDeps {
   sportEvents: Pick<SportEventRepository, 'countBySportLeagues' | 'findHeldDrafts'>;
   findings: Pick<ProviderSyncFindingRepository, 'findFailedSyncs' | 'countOpenByLeagueAndSeverity'>;
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findLeaguesSyncingRoster'>;
-  templates: Pick<ContestConfigTemplateRepository, 'findPlayerPickLeagueIds'>;
+  templates: Pick<ContestSetupRepository, 'findPlayerPickLeagueIds'>;
 }
 
 /**

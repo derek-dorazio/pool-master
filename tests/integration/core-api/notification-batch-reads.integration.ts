@@ -6,12 +6,10 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { cleanupTestData, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
-import { rowLocksOver } from '../../support/lock-code';
 import { writeSettledStandings } from '../../support/settled-standings';
 
 beforeAll(() => setupIntegrationTests());
@@ -43,7 +41,7 @@ describe('notification batch reads (#1255)', () => {
     const season = await contestOn(league.id, [first.event.id, second.event.id]);
     const draft = await contestOn(league.id, [second.event.id], ContestStatus.DRAFT);
     await contestOn(league.id, [other.event.id]);
-    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const contests = integrationAdapters().contests;
 
     const all = await contests.findBySportEvents([first.event.id, second.event.id]);
 
