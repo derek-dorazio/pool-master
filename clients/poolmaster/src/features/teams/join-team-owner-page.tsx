@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { acceptTeamOwnerInvitation } from '@/lib/api';
+import { acceptTeamOwnerInvitationMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { useAuth } from '@/features/auth/auth-context';
 import { SignUpForm } from '@/features/auth/sign-up-form';
 import { InvitationCard } from '@/features/leagues/invitation-card';
@@ -25,9 +26,19 @@ import {
 import { useTeamOwnerInvitationPreviewQuery } from './use-team-owner-invitation-preview-query';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
+
+const acceptTeamInviteWrite = apiWrite(acceptTeamOwnerInvitationMutation, {
+  // The invitee joins the invitation's league and its team, and the invitation is accepted.
+  invalidates: (answer) => [
+    ...leagueListReads(),
+    ...teamReads(answer.invitation.leagueId),
+    ...teamOwnerInvitationReads(answer.invitation.leagueId),
+  ],
+  saved: (answer) => ({ title: displayString('page.teams.joinTeamJoined', { team: answer.invitation.team.name }), tone: 'success' }),
+  log: { feature: 'join-team-owner-page', action: 'teamInvite.accept' },
+});
 
 export function JoinTeamOwnerPage() {
   // Memoised: `child()` returns a new logger on every call, and the effects below depend on it,
@@ -89,67 +100,16 @@ export function JoinTeamOwnerPage() {
     }
   }
 
-  const acceptMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await acceptTeamOwnerInvitation({ body: { inviteCode } });
-      return response.data.invitation;
-    },
-    onMutate: () => {
-      logger.debug(
-        {
-          action: 'teamInvite.accept.started',
-          data: {
-            inviteCode,
-          },
-        },
-        'Starting team-owner invitation acceptance',
-      );
-    },
-    onSuccess: () => {
-      logger.info(
-        {
-          action: 'teamInvite.accept.succeeded',
-          data: {
-            inviteCode,
-            leagueCode: invitationQuery.data?.league.leagueCode ?? null,
-            teamId: invitationQuery.data?.team.id ?? null,
-          },
-        },
-        'Accepted team-owner invitation',
-      );
-      const leagueCode = invitationQuery.data?.league.leagueCode;
-      if (leagueCode) {
-        rememberRecentLeagueCode(leagueCode);
-        void navigate(buildLeagueTeamPath(leagueCode));
-      }
-    },
-    // The invitee joins the invitation's league and its team, and the invitation is accepted.
-    invalidates: (invitation) => [
-      ...leagueListReads(),
-      ...teamReads(invitation.leagueId),
-      ...teamOwnerInvitationReads(invitation.leagueId),
-    ],
-    onError: (error) => {
-      const payload = {
-        action: 'teamInvite.accept.failed',
-        data: {
-          inviteCode,
-        },
-        err: error,
-      };
+  const accept = useWrite(acceptTeamInviteWrite);
 
-      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
-      // always `instanceof Error`; check for it explicitly rather than
-      // `error instanceof Error` to keep distinguishing an expected API
-      // rejection from a genuine unexpected exception.
-      if (!(error instanceof ApiError)) {
-        logger.error(payload, 'Team-owner invitation acceptance failed unexpectedly');
-      } else {
-        logger.warn(payload, 'Team-owner invitation acceptance was rejected');
-      }
-    },
-  });
-
+  async function acceptInvitation() {
+    const outcome = await accept.run({ body: { inviteCode } });
+    const leagueCode = invitationQuery.data?.league.leagueCode;
+    if (outcome.saved && leagueCode) {
+      rememberRecentLeagueCode(leagueCode);
+      void navigate(buildLeagueTeamPath(leagueCode));
+    }
+  }
 
   // A link with no code is as unusable as one the server doesn't know.
   const unusableInvitation = !inviteCode || hasErrorCode(invitationQuery.error, 'SQUAD_OWNER_INVITATION_NOT_FOUND')
@@ -228,9 +188,9 @@ export function JoinTeamOwnerPage() {
     <PublicInviteJoinPage
       primaryAction={invitation ? {
         disabled: false,
-        isBusy: acceptMutation.isPending,
-        label: acceptMutation.isPending ? displayString('page.teams.joinTeamJoining') : displayString('page.teams.joinTeamJoinAsCo'),
-        onClick: () => acceptMutation.mutate(),
+        isBusy: accept.isPending,
+        label: accept.isPending ? displayString('page.teams.joinTeamJoining') : displayString('page.teams.joinTeamJoinAsCo'),
+        onClick: () => void acceptInvitation(),
         testId: 'team-invite-accept',
       } : null}
       secondaryAction={invitation ? (
@@ -242,17 +202,17 @@ export function JoinTeamOwnerPage() {
           {displayString('page.teams.joinTeamNotNow')}
         </LinkButton>
       ) : null}
+      refusal={accept.error ? (
+        <Notice data-testid="team-owner-invite-accept-error" tone="danger">
+          {extractErrorMessage(accept.error, { fallback: displayString('page.teams.joinTeamWeCouldNot2') })}
+        </Notice>
+      ) : null}
       testId="team-owner-invite-page"
       title={title}
     >
       <div className="space-y-5">
         {invitationState}
         {invitationCard}
-        {acceptMutation.isError ? (
-          <Notice data-testid="team-owner-invite-accept-error" tone="danger">
-            {extractErrorMessage(acceptMutation.error, { fallback: displayString('page.teams.joinTeamWeCouldNot2') })}
-          </Notice>
-        ) : null}
       </div>
     </PublicInviteJoinPage>
   );

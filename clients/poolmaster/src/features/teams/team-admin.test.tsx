@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -26,7 +27,7 @@ import { AdminEditTeamPage } from './admin-edit-team-page';
 import { InvitesPage } from './invites-page';
 import { ManageTeamPage } from './manage-team-page';
 import { ManageTeamsPage } from './manage-teams-page';
-import { getLeagueByCodeQueryKey } from '@/lib/api';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 
 const deleteLeagueSquadMock = vi.fn();
 const getCurrentUserMock = vi.fn();
@@ -357,7 +358,7 @@ describe('Commissioner tools › Manage team', () => {
 
     await screen.findByTestId('admin-teams-page');
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }) }),
+      expect.objectContaining({ queryKey: leagueContextReadsOfEveryLeague()[0] }),
     ));
   });
 
@@ -400,7 +401,7 @@ describe('Commissioner tools › Edit team', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'Team name' }), { target: { value: '   ' } });
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
-    expect(await screen.findByText('Name is required')).toBeInTheDocument();
+    expect(await screen.findByText(displayString('page.teams.teamNameRequired'))).toBeInTheDocument();
     expect(updateLeagueSquadMock).not.toHaveBeenCalled();
   });
 

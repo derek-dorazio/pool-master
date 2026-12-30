@@ -1747,7 +1747,10 @@ describe('ContestSetupRepository', () => {
     const competitionIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonCompetitionId))];
     const repository = integrationAdapters(getAppPrisma()).sportLeagueSeasons;
 
-    const first = await repository.findFirstSetUpWeekSlotIds(competitionIds);
+    const { result: first, statements } = await recordStatements(() => repository.findFirstSetUpWeekSlotIds(competitionIds));
+    // One week slot of each competition leaves the database: the read is joined and limited.
+    expect(statements).toHaveLength(1);
+    expect(statements[0].sql).toMatch(/LEFT JOIN LATERAL[\s\S]*LIMIT/);
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotOfWeek(2) }, data: { status: 'CANCELLED' } });
     const afterCancelling = await repository.findFirstSetUpWeekSlotIds(competitionIds);
 

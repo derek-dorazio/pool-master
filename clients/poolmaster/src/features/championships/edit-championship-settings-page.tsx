@@ -40,7 +40,9 @@ function championshipSettingsFormSchema(limits: CustomPointsLimits) {
   return z.object({
     isChampionshipOn: z.boolean(),
     areCupsOn: z.boolean(),
-    cupName: formText().min(1, 'Championship name is required').max(CUP_NAME_MAX, `Championship name must be ${String(CUP_NAME_MAX)} characters or fewer`),
+    cupName: formText()
+      .min(1, { error: () => displayString('page.championships.championshipSettingsNameRequired') })
+      .max(CUP_NAME_MAX, { error: () => displayString('page.championships.championshipSettingsNameTooLong', { max: CUP_NAME_MAX }) }),
     pointsChoice: z.string().min(1),
     customPoints: z.string(),
     platformChampionshipProfileId: z.string().min(1),

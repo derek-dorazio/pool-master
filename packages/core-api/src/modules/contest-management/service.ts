@@ -15,7 +15,7 @@ import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader'
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import type { ContestSquadYetToEnter, SquadsYetToEnterReader } from './squads-yet-to-enter';
+import type { ContestTurnout, SquadsYetToEnterReader } from './squads-yet-to-enter';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
@@ -318,7 +318,7 @@ export interface ContestManagementServiceDeps {
   contests: Pick<ContestRepository, 'create' | 'findRowById' | 'findRunningShapesByLeague' | 'findSportLeagueIdsByYear' | 'findSportLeagueIdsOfEveryYear' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus' | 'replaceCoveredSlots'>;
   /** A contest's league, for whether it still takes changes where the contest is read by its row alone. */
   leagues: Pick<LeagueRepository, 'findById'>;
-  /** The teams an Open contest is still waiting on (#3437). */
+  /** The teams an Open contest is still waiting on (#3437), and whether nobody has entered it (#3455). */
   squadsYetToEnter: Pick<SquadsYetToEnterReader, 'ofContest' | 'ofContestJustOpened'>;
   contestSetups: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues' | 'findSetupById'>;
   configurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
@@ -938,11 +938,11 @@ export class ContestManagementService {
       contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
-    return this.detailOf(contest, configuration, await this.squadsYetToEnterOf(contest));
+    return this.detailOf(contest, configuration, await this.turnoutOf(contest));
   }
 
-  /** The commissioner's view of a contest whose configuration, and teams yet to enter, the caller has already read. */
-  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, squadsYetToEnter: readonly ContestSquadYetToEnter[]): Promise<ContestManagementDetailDto> {
+  /** The commissioner's view of a contest whose configuration and turnout the caller has already read. */
+  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, turnout: ContestTurnout): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
@@ -950,7 +950,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, configuration),
       await this.pollRankCountOf(contest),
-      squadsYetToEnter,
+      turnout,
     );
   }
 
@@ -1018,7 +1018,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, refreshedConfiguration),
       await this.pollRankCountOf(contest),
-      await this.squadsYetToEnterOf(contest),
+      await this.turnoutOf(contest),
     );
   }
 
@@ -1333,11 +1333,13 @@ export class ContestManagementService {
   }
 
   /**
-   * The teams an Open contest is still waiting on (#3437); none for a contest in any other status,
-   * where nobody can enter, so nothing is read there.
+   * The teams an Open contest is still waiting on (#3437) and whether nobody has entered it (#3455);
+   * neither is said of a contest in any other status, where nobody can enter, so nothing is read there.
    */
-  private async squadsYetToEnterOf(contest: ContestRow): Promise<ContestSquadYetToEnter[]> {
-    return contest.status === ContestStatus.OPEN ? this.squadsYetToEnter.ofContest(contest) : [];
+  private async turnoutOf(contest: ContestRow): Promise<ContestTurnout> {
+    return contest.status === ContestStatus.OPEN
+      ? this.squadsYetToEnter.ofContest(contest)
+      : { squadsYetToEnter: [], nobodyHasEntered: false };
   }
 
   /**
@@ -2166,7 +2168,7 @@ function buildContestManagementDetail(
   openBlockedBy: ContestOpenRefusal | null,
   /** How many teams the contest's league's weekly poll ranks (#2165); null with no poll. */
   pollRankCount: number | null,
-  squadsYetToEnter: readonly ContestSquadYetToEnter[],
+  { squadsYetToEnter, nobodyHasEntered }: ContestTurnout,
 ): ContestManagementDetailDto {
   // Every event of a contest that picks by tier has the same number of tiers (the set it picks
   // from is checked equal across them), so the first event's tiers are the contest's.
@@ -2185,6 +2187,7 @@ function buildContestManagementDetail(
     salaryCap,
     openBlockedBy,
     squadsYetToEnter: squadsYetToEnter.map(({ squadId, name, hasUnsubmittedEntry }) => ({ squadId, name, hasUnsubmittedEntry })),
+    nobodyHasEntered,
     canEditRules: canChangeRules(contest),
     canChangeCoverage: coverageChangeRefusal(contest) === null,
     canChangeBoxLimit: canChangeBoxLimitOnly(contest),

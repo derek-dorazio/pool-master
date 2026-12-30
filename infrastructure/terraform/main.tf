@@ -58,11 +58,16 @@ locals {
   }
   app_domain = var.domain_name != "" ? "${local.env_subdomain_prefix[var.environment]}${var.domain_name}" : ""
   app_url    = local.app_domain != "" ? "https://${local.app_domain}" : "https://${aws_cloudfront_distribution.webapp.domain_name}"
-  # System email: each environment sends from its own subdomain identity (#844), like the app.
-  mail_domain        = local.app_domain
-  mail_from_domain   = local.mail_domain != "" ? "bounce.${local.mail_domain}" : ""
-  manage_mail_dns    = local.mail_domain != "" && var.route53_zone_id != ""
-  ses_sending_domain = local.mail_domain != "" ? local.mail_domain : "poolmaster.dev"
+  # Every host that serves the site, with the domain whose zone holds it: app_domain, and the old
+  # host while the site is moving (previous_domain_name).
+  site_domains = toset(compact([var.domain_name, var.previous_domain_name]))
+  site_hosts   = { for domain in local.site_domains : "${local.env_subdomain_prefix[var.environment]}${domain}" => domain }
+
+  # System email: each environment sends from its own subdomain identity (#844), like the app. The
+  # old host keeps its identity while the site is moving, because the running core-api sends from it
+  # until the next deploy.
+  mail_domains       = local.site_hosts
+  ses_sending_domain = local.app_domain != "" ? local.app_domain : "poolmaster.dev"
   ses_from_email     = "noreply@${local.ses_sending_domain}"
 
   # Port mapping for backend services
@@ -617,21 +622,21 @@ resource "aws_iam_role_policy" "ecs_task_ses_send" {
           "ses:SendRawEmail",
         ]
         Resource = concat(
-          aws_ses_domain_identity.mail[*].arn,
+          values(aws_ses_domain_identity.mail)[*].arn,
           aws_ses_email_identity.sender[*].arn,
           [aws_sesv2_configuration_set.mail.arn],
         )
       },
       # In the SES sandbox, AWS also checks the send against the recipient's verified identity
       # (e.g. identity/tester@gmail.com), so without this every send is AccessDenied. It still
-      # only allows mail from this environment's sending domain.
+      # only allows mail from this environment's sending domains.
       # core-api calls only the SESv2 SendEmail API.
       {
         Effect   = "Allow"
         Action   = "ses:SendEmail"
         Resource = "arn:aws:ses:${var.region}:${data.aws_caller_identity.current.account_id}:identity/*"
         Condition = {
-          StringLike = { "ses:FromAddress" = "*@${local.ses_sending_domain}" }
+          StringLike = { "ses:FromAddress" = [for domain in distinct(concat([local.ses_sending_domain], keys(local.mail_domains))) : "*@${domain}"] }
         }
       },
     ]
@@ -646,49 +651,52 @@ data "aws_caller_identity" "current" {}
 # AWS console (production access) are in README.md, "System email (SES)".
 
 resource "aws_ses_domain_identity" "mail" {
-  count  = local.mail_domain != "" ? 1 : 0
-  domain = local.mail_domain
+  for_each = local.mail_domains
+  domain   = each.key
 }
 
 resource "aws_ses_domain_dkim" "mail" {
-  count  = local.mail_domain != "" ? 1 : 0
-  domain = aws_ses_domain_identity.mail[0].domain
+  for_each = local.mail_domains
+  domain   = aws_ses_domain_identity.mail[each.key].domain
 }
 
-# Easy DKIM always issues three tokens. A count of three (not a for_each over the tokens, which
-# are unknown until the identity exists) lets one apply create the identity and its records (#120).
+# Easy DKIM always issues three tokens. Keyed by domain and position (not by the token, which
+# is unknown until the identity exists), so one apply creates the identity and its records (#120).
 resource "aws_route53_record" "ses_dkim" {
-  count = local.manage_mail_dns ? 3 : 0
+  for_each = {
+    for pair in setproduct(keys(local.mail_domains), [0, 1, 2]) :
+    "${pair[0]} ${pair[1]}" => { domain = pair[0], token = pair[1] }
+  }
 
-  zone_id = var.route53_zone_id
-  name    = "${aws_ses_domain_dkim.mail[0].dkim_tokens[count.index]}._domainkey.${local.mail_domain}"
+  zone_id = data.aws_route53_zone.domain[local.mail_domains[each.value.domain]].zone_id
+  name    = "${aws_ses_domain_dkim.mail[each.value.domain].dkim_tokens[each.value.token]}._domainkey.${each.value.domain}"
   type    = "CNAME"
   ttl     = 600
-  records = ["${aws_ses_domain_dkim.mail[0].dkim_tokens[count.index]}.dkim.amazonses.com"]
+  records = ["${aws_ses_domain_dkim.mail[each.value.domain].dkim_tokens[each.value.token]}.dkim.amazonses.com"]
 }
 
 # Custom MAIL FROM, so SPF passes for our own domain and counts toward DMARC.
 resource "aws_ses_domain_mail_from" "mail" {
-  count            = local.mail_domain != "" ? 1 : 0
-  domain           = aws_ses_domain_identity.mail[0].domain
-  mail_from_domain = local.mail_from_domain
+  for_each         = local.mail_domains
+  domain           = aws_ses_domain_identity.mail[each.key].domain
+  mail_from_domain = "bounce.${each.key}"
 }
 
 resource "aws_route53_record" "ses_mail_from_mx" {
-  count = local.manage_mail_dns ? 1 : 0
+  for_each = local.mail_domains
 
-  zone_id = var.route53_zone_id
-  name    = local.mail_from_domain
+  zone_id = data.aws_route53_zone.domain[each.value].zone_id
+  name    = aws_ses_domain_mail_from.mail[each.key].mail_from_domain
   type    = "MX"
   ttl     = 600
   records = ["10 feedback-smtp.${var.region}.amazonses.com"]
 }
 
 resource "aws_route53_record" "ses_mail_from_spf" {
-  count = local.manage_mail_dns ? 1 : 0
+  for_each = local.mail_domains
 
-  zone_id = var.route53_zone_id
-  name    = local.mail_from_domain
+  zone_id = data.aws_route53_zone.domain[each.value].zone_id
+  name    = aws_ses_domain_mail_from.mail[each.key].mail_from_domain
   type    = "TXT"
   ttl     = 600
   records = ["v=spf1 include:amazonses.com ~all"]
@@ -696,10 +704,10 @@ resource "aws_route53_record" "ses_mail_from_spf" {
 
 # DMARC starts at p=none; move to p=quarantine after a few weeks of clean aggregate reports.
 resource "aws_route53_record" "ses_dmarc" {
-  count = local.manage_mail_dns ? 1 : 0
+  for_each = local.mail_domains
 
-  zone_id = var.route53_zone_id
-  name    = "_dmarc.${local.mail_domain}"
+  zone_id = data.aws_route53_zone.domain[each.value].zone_id
+  name    = "_dmarc.${each.key}"
   type    = "TXT"
   ttl     = 600
   records = [
@@ -710,7 +718,7 @@ resource "aws_route53_record" "ses_dmarc" {
 }
 
 resource "aws_ses_email_identity" "sender" {
-  count = local.mail_domain == "" ? 1 : 0
+  count = local.app_domain == "" ? 1 : 0
   email = local.ses_from_email
 }
 
@@ -793,6 +801,9 @@ resource "aws_sns_topic_subscription" "ses_events" {
   endpoint               = "${local.app_url}/api/v1/email/ses-events"
   endpoint_auto_confirms = true
   raw_message_delivery   = false
+
+  # A new endpoint is confirmed by a post to it, so its host must already resolve.
+  depends_on = [aws_route53_record.app_host]
 }
 
 # --- CloudWatch Log Groups ---

@@ -138,7 +138,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
 
   it('removes an owner from a squad that has another owner, warning it also removes them from the league', async () => {
     mockApi.removeSquadOwner.mockResolvedValue(apiSuccess({
-      membership: buildLeagueSquadMember({ userId: 'user-2' }),
+      membership: buildLeagueSquadMember({ userId: 'user-2', user: { id: 'user-2', name: 'Jordan Rivers' } }),
     }));
     renderMenu({ activeOwnerCount: 2 });
 

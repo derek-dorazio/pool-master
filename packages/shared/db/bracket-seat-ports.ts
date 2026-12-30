@@ -211,7 +211,10 @@ export interface BracketSeatRepository {
    * Don't use for: a Season's teams by participant (`findSeasonTeamIdsOf`).
    */
   findParticipantIdsOfTeams(sportLeagueSeasonTeamIds: readonly string[]): Promise<Map<string, string>>;
-  /** Whether the Season has any team row yet (#2907). */
+  /**
+   * Whether the Season has any team row yet (#2907).
+   * Don't use for: whether an event's field comes from its seats (`isEventSeatsFed`).
+   */
   hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean>;
   /**
    * Writes these seed groups' names this Season, all or none (10h.2f): a name set or replaced, a

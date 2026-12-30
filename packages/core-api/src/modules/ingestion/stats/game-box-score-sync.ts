@@ -28,7 +28,7 @@ export interface GameBoxScoreSyncOptions {
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findFeedReference' | 'findFeedScope'>;
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
-  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findPlayerLine' | 'findGameStats' | 'emptyStatValue' | 'replaceGameStats'>;
+  stats: Pick<GamePlayerStatRepository, 'findStatGames' | 'findProviderGameIds' | 'findPlayerLine' | 'findGameStats' | 'emptyStatValue' | 'replaceGameStats'>;
   mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findOfKindInLeague'>;
   playerPickContests: GamePlayerStatWriterOptions['playerPickContests'];
   /** The event's lock, taken by the write before it reads the Games it decides on: score writers and an admin's corrections write those Game facts under it. */
@@ -115,9 +115,8 @@ export class GameBoxScoreSync {
 
     // A Game final before the read began is read after its final (#2670).
     const readStartedAt = this.options.now();
-    // Read only to know which Games to ask the provider for: the write reads them again.
-    const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
-    const providerGameIds = games.flatMap((game) => (game.providerGameId === null ? [] : [game.providerGameId]));
+    // Only which Games to ask the provider for: the write reads the Games themselves.
+    const providerGameIds = await this.options.stats.findProviderGameIds({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
     const eventReadId = await this.eventReadIdOf(sportEventId);
     try {
       const lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);

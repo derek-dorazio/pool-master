@@ -37,14 +37,14 @@ describe('invite page helpers', () => {
     expect(isExpiredInvitation(invite({ status: 'PENDING', expiresAt: null }))).toBe(false);
   });
 
-  it('confirms one sent invite with a toast naming the address, and keeps a notice on the page when no email went out', () => {
-    expect(describeInviteResults(sent({ emailStatus: 'QUEUED' }))).toEqual({ toast: 'Invitation sent to friend@example.com', notices: [] });
+  it('confirms one sent invite with a toast naming the address, and says no one was emailed, with a notice kept on the page, when no email went out', () => {
+    expect(describeInviteResults(sent({ emailStatus: 'QUEUED' }))).toEqual({ toast: { title: 'Invitation sent to friend@example.com', tone: 'success' }, notices: [] });
     expect(describeInviteResults(sent({ emailStatus: 'SKIPPED' }))).toEqual({
-      toast: null,
+      toast: { title: 'No invitations were emailed' },
       notices: [{ message: 'Invitation made for friend@example.com, but no email was sent. Copy its link below to share it.', tone: 'warning' }],
     });
     expect(describeInviteResults(sent({ emailSkipReason: 'SUPPRESSED', emailStatus: 'SKIPPED' }))).toEqual({
-      toast: null,
+      toast: { title: 'No invitations were emailed' },
       notices: [{ message: 'Invitation made for friend@example.com, but we can\'t email that address. Copy its link below to share it.', tone: 'warning' }],
     });
   });
@@ -60,7 +60,7 @@ describe('invite page helpers', () => {
       skippedMembers: ['pat@example.com', 'lee@example.com'],
     };
     expect(describeInviteResults(result)).toEqual({
-      toast: 'Invitations sent to 2 people',
+      toast: { title: 'Invitations sent to 2 people', tone: 'success' },
       notices: [
         { message: 'Invitation made for c@example.com, but no email was sent. Copy its link below to share it.', tone: 'warning' },
         { message: 'pat@example.com is already a member of this league.', tone: 'info' },
@@ -68,7 +68,7 @@ describe('invite page helpers', () => {
         { message: 'sam@example.com already has a pending invitation.', tone: 'info' },
       ],
     });
-    expect(describeInviteResults({ sent: [], skippedDuplicates: [], skippedMembers: [] })).toEqual({ toast: null, notices: [] });
+    expect(describeInviteResults({ sent: [], skippedDuplicates: [], skippedMembers: [] })).toEqual({ toast: { title: 'No invitations were emailed' }, notices: [] });
   });
 
   it('splits a pasted list into addresses on commas, semicolons, spaces and new lines, dropping blanks and leaving each address for the API to check', () => {

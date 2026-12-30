@@ -38,15 +38,37 @@ provider "aws" {
   }
 }
 
+# --- Domains: every one the environment uses, its hosted zone found by name ---
+
+locals {
+  domains = setunion(local.site_domains, var.redirect_domains)
+
+  cert_validation_options = {
+    for domain in local.domains : domain => (
+      contains(var.redirect_domains, domain)
+      ? aws_acm_certificate.redirect[domain].domain_validation_options
+      : aws_acm_certificate.cloudfront[0].domain_validation_options
+    )
+  }
+}
+
+data "aws_route53_zone" "domain" {
+  for_each = local.domains
+  name     = each.key
+}
+
 # --- ACM Certificate for CloudFront (must be in us-east-1) ---
 
 resource "aws_acm_certificate" "cloudfront" {
   count    = var.domain_name != "" ? 1 : 0
   provider = aws.us_east_1
 
-  domain_name               = "*.${var.domain_name}"
-  subject_alternative_names = [var.domain_name]
-  validation_method         = "DNS"
+  domain_name = "*.${var.domain_name}"
+  subject_alternative_names = concat(
+    [var.domain_name],
+    var.previous_domain_name != "" ? ["*.${var.previous_domain_name}", var.previous_domain_name] : [],
+  )
+  validation_method = "DNS"
 
   lifecycle {
     create_before_destroy = true
@@ -55,20 +77,16 @@ resource "aws_acm_certificate" "cloudfront" {
   tags = { Name = "${local.name_prefix}-cloudfront-cert" }
 }
 
-resource "aws_route53_record" "cloudfront_cert_validation" {
-  for_each = var.domain_name != "" ? {
-    for dvo in aws_acm_certificate.cloudfront[0].domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      record = dvo.resource_record_value
-      type   = dvo.resource_record_type
-    }
-  } : {}
+# ACM asks for the same record for a domain and its wildcard, and for every certificate the account
+# holds on that domain. So there is one record per domain, whichever certificates need it.
+resource "aws_route53_record" "cert_validation" {
+  for_each = local.domains
 
-  zone_id = var.route53_zone_id
-  name    = each.value.name
-  type    = each.value.type
+  zone_id = data.aws_route53_zone.domain[each.key].zone_id
+  name    = one([for o in local.cert_validation_options[each.key] : o.resource_record_name if o.domain_name == each.key])
+  type    = one([for o in local.cert_validation_options[each.key] : o.resource_record_type if o.domain_name == each.key])
   ttl     = 60
-  records = [each.value.record]
+  records = [one([for o in local.cert_validation_options[each.key] : o.resource_record_value if o.domain_name == each.key])]
 
   allow_overwrite = true
 }
@@ -78,7 +96,7 @@ resource "aws_acm_certificate_validation" "cloudfront" {
   provider = aws.us_east_1
 
   certificate_arn         = aws_acm_certificate.cloudfront[0].arn
-  validation_record_fqdns = [for record in aws_route53_record.cloudfront_cert_validation : record.fqdn]
+  validation_record_fqdns = [for domain in local.site_domains : aws_route53_record.cert_validation[domain].fqdn]
 }
 
 # =============================================================================
@@ -222,7 +240,7 @@ resource "aws_cloudfront_distribution" "webapp" {
   comment             = "${local.name_prefix} webapp"
   price_class         = "PriceClass_100" # US, Canada, Europe
 
-  aliases = local.app_domain != "" ? [local.app_domain] : []
+  aliases = keys(local.site_hosts)
 
   viewer_certificate {
     acm_certificate_arn            = var.domain_name != "" ? aws_acm_certificate.cloudfront[0].arn : null
@@ -520,9 +538,11 @@ resource "aws_s3_bucket_policy" "admin" {
 # Route 53 DNS — point domains to CloudFront (replaces ALB record for webapp)
 # =============================================================================
 
-resource "aws_route53_record" "webapp_cdn" {
-  count   = var.route53_zone_id != "" && local.app_domain != "" ? 1 : 0
-  zone_id = var.route53_zone_id
+# The old host of a site that is moving has its record in redirects.tf, which it stays in once it
+# redirects.
+resource "aws_route53_record" "app_host" {
+  count   = local.app_domain != "" ? 1 : 0
+  zone_id = data.aws_route53_zone.domain[var.domain_name].zone_id
   name    = local.app_domain
   type    = "A"
 
@@ -534,8 +554,8 @@ resource "aws_route53_record" "webapp_cdn" {
 }
 
 resource "aws_route53_record" "admin_cdn" {
-  count   = var.route53_zone_id != "" && local.app_domain != "" ? 1 : 0
-  zone_id = var.route53_zone_id
+  count   = local.app_domain != "" ? 1 : 0
+  zone_id = data.aws_route53_zone.domain[var.domain_name].zone_id
   name    = "${var.environment}-admin.${var.domain_name}"
   type    = "A"
 

@@ -1,3 +1,4 @@
+import { displayString } from "@poolmaster/contract/display-strings";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Countdown } from "./countdown";
@@ -27,9 +28,9 @@ describe("Countdown", () => {
     expect(screen.getByText("02")).toBeInTheDocument();
     expect(screen.getByText("03")).toBeInTheDocument();
     expect(screen.getByText("04")).toBeInTheDocument();
-    expect(screen.getByText("Days")).toBeInTheDocument();
-    expect(screen.getByText("Hours")).toBeInTheDocument();
-    expect(screen.getByText("Min")).toBeInTheDocument();
+    expect(screen.getByText(displayString("page.shared.countdownDays"))).toBeInTheDocument();
+    expect(screen.getByText(displayString("page.shared.countdownHours"))).toBeInTheDocument();
+    expect(screen.getByText(displayString("page.shared.countdownMinutes"))).toBeInTheDocument();
   });
 
   it("reads to a screen reader as one timer, the caller's label first", () => {

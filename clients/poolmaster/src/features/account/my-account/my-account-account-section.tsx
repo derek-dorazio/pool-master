@@ -96,7 +96,7 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
                 {isInactive ? displayString('page.account.accountReactivate') : displayString('page.account.accountInactivate')}
               </Button>
             )}
-            name={isInactive ? 'Show me in my leagues' : 'Hide me from my leagues'}
+            name={isInactive ? displayString('page.account.accountShowMeInLeagues') : displayString('page.account.accountHideMeFromLeagues')}
             testId="my-account-lifecycle"
           />
           <SectionRow

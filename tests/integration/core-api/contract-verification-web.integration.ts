@@ -622,8 +622,9 @@ describe('Contract verification (web)', () => {
     expect(openRes.statusCode).toBe(200);
     const openParsed = ContestManagementResponseSchema.safeParse(openRes.json());
     expect(openParsed.success).toBe(true);
-    // Open, it names the league's teams yet to enter (#3437): the owner's own team, not started.
+    // Open, it names the league's teams yet to enter (#3437): the owner's own team, not started; and nobody has entered (#3455).
     expect(openParsed.data?.contest.squadsYetToEnter).toEqual([expect.objectContaining({ hasUnsubmittedEntry: false })]);
+    expect(openParsed.data?.contest.nobodyHasEntered).toBe(true);
 
     // The page's status check (#4095): a month from its lock, the server asks for the next one half an hour before it.
     const statusRes = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}/status`, headers: withoutJsonBodyHeaders(owner.headers) });

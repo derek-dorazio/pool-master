@@ -42,7 +42,7 @@ export function MyTeamPage() {
   const leagueId = league?.id ?? '';
   const myTeamQuery = useLeagueSquadQuery(leagueId, viewer.mySquadId);
   const myTeam = myTeamQuery.data ?? null;
-  const owners = useMyTeamOwners({ leagueCode, leagueId, selectedTeam: myTeam });
+  const owners = useMyTeamOwners({ leagueId });
 
   useEffect(() => {
     if (!leagueQuery.isError) {

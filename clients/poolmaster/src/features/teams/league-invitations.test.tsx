@@ -521,6 +521,7 @@ describe('Commissioner tools › Invites: invite people', () => {
     expect(await screen.findByText(
       'Invitation made for friend@example.com, but no email was sent. Copy its link below to share it.',
     )).toBeInTheDocument();
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('No invitations were emailed');
   });
 
   it('tells the commissioner the address can\'t be emailed, without saying it bounced or complained, since that may have been another league\'s email', async () => {
@@ -625,7 +626,7 @@ describe('Commissioner tools › Invites: invite people', () => {
     expect(screen.getByTestId('league-create-join-url')).toHaveTextContent('New link');
   });
 
-  it('creates a join link, shows it in the field and copies it', async () => {
+  it('creates a join link, confirms it with a toast, shows it in the field and copies it', async () => {
     listLeagueInvitationsMock
       .mockResolvedValueOnce({ data: { joinLinkId: null, invitations: [] } })
       .mockResolvedValue({ data: { joinLinkId: 'link-1', invitations: [joinLink({ inviteCode: 'invite-abc', currentUses: 0 })] } });
@@ -640,6 +641,7 @@ describe('Commissioner tools › Invites: invite people', () => {
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Join link' })).toHaveValue(`${window.location.origin}/invite/invite-abc`),
     );
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Join link created');
     fireEvent.click(screen.getByRole('button', { name: 'Copy join link' }));
     await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/invite/invite-abc`));
   });

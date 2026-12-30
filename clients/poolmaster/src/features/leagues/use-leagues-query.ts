@@ -1,10 +1,24 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { listLeaguesOptions, listLeaguesQueryKey } from '@/lib/api';
 
 /** The viewer's leagues list: what joining, leaving, creating, renaming or deleting a league makes stale. */
 export function leagueListReads() {
   return [listLeaguesQueryKey()];
+}
+
+/**
+ * The viewer's leagues once a write took one away (they left it, or deleted it): the list read
+ * again, joining the re-read the write already started. A page that sends them on from here waits
+ * for it, because the list still in the cache offers the league that is gone. Undefined when it
+ * could not be read, which the welcome page then says, with Retry.
+ */
+export async function leagueListAfterLeagueGone(queryClient: QueryClient) {
+  try {
+    return await queryClient.query(listLeaguesOptions());
+  } catch {
+    return undefined;
+  }
 }
 
 /**

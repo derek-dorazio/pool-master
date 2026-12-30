@@ -2,6 +2,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { LeagueSetupStep } from '@poolmaster/contract';
 import { useState } from 'react';
 import type { LeagueSetupGuideStepDto } from '@/lib/api';
+import { useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
 import {
   Button,
@@ -23,7 +24,7 @@ import {
   buildLeagueAdminPath,
   OPENED_FROM_SETUP_GUIDE_STATE,
 } from './league-routing';
-import { useDismissLeagueSetupGuide, useLeagueSetupGuideQuery } from './use-league-setup-guide';
+import { dismissSetupGuideWrite, useLeagueSetupGuideQuery } from './use-league-setup-guide';
 
 /** Where a step is done, and what its row says while it is not: navigation and words only. */
 function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): { to: string; state?: typeof OPENED_FROM_SETUP_GUIDE_STATE; body: string; action: string } {
@@ -49,9 +50,13 @@ function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): 
  */
 export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }) {
   const guideQuery = useLeagueSetupGuideQuery(leagueId, { enabled: true });
-  const dismissMutation = useDismissLeagueSetupGuide(leagueId);
+  const dismiss = useWrite(dismissSetupGuideWrite);
   const [isConfirmingHide, setIsConfirmingHide] = useState(false);
   const guide = guideQuery.data;
+  const hideNow = async () => {
+    const outcome = await dismiss.run({ path: { id: leagueId } });
+    if (outcome.saved) setIsConfirmingHide(false);
+  };
   if (!guide?.isShown) {
     return null;
   }
@@ -92,12 +97,10 @@ export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: str
         confirmLabel={displayString('page.setupGuide.hideConfirm')}
         confirmTestId="league-setup-guide-hide-confirm"
         description={displayString('page.setupGuide.hideDescription')}
-        error={dismissMutation.isError ? extractErrorMessage(dismissMutation.error, { fallback: displayString('page.setupGuide.hideFailed') }) : undefined}
-        isPending={dismissMutation.isPending}
+        error={dismiss.error !== null ? extractErrorMessage(dismiss.error, { fallback: displayString('page.setupGuide.hideFailed') }) : undefined}
+        isPending={dismiss.isPending}
         onCancel={() => setIsConfirmingHide(false)}
-        onConfirm={() => {
-          void dismissMutation.mutateAsync().then(() => setIsConfirmingHide(false), () => undefined);
-        }}
+        onConfirm={() => void hideNow()}
         onOpenChange={setIsConfirmingHide}
         open={isConfirmingHide}
         title={displayString('page.setupGuide.hideTitle')}

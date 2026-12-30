@@ -15,7 +15,7 @@ import {
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
-import { MyTeamLifecycleDialogs, MyTeamLifecycleNotices } from './my-team-lifecycle';
+import { MyTeamLifecycleDialogs } from './my-team-lifecycle';
 import { TeamAvatar } from './team-avatar';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { formatOwnerCount } from './team-directory';
@@ -38,13 +38,11 @@ export function ManageTeamPage() {
   const teamsPath = buildLeagueAdminTeamsPath(leagueCode);
 
   const [activeDialog, setActiveDialog] = useState<ActiveTeamDialog>(null);
-  const owners = useMyTeamOwners({ leagueCode, leagueId, selectedTeam: team });
+  const owners = useMyTeamOwners({ leagueId });
   const lifecycle = useMyTeamLifecycle({
     afterDeletePath: teamsPath,
-    leagueCode,
     leagueId,
     resetOwnerForms: owners.resetOwnerForms,
-    selectedTeam: team,
     setActiveDialog,
   });
 
@@ -112,8 +110,6 @@ export function ManageTeamPage() {
         testId="manage-team-owners"
       />
 
-      <MyTeamLifecycleNotices lifecycle={lifecycle} />
-
       <SectionCard testId="manage-team-danger-zone" tone="danger">
         <SectionRows>
           {isInactiveTeam ? (
@@ -148,7 +144,7 @@ export function ManageTeamPage() {
                 </Button>
               )}
               facts={displayString('page.teams.manageTeamInactivateFacts')}
-              name={`Inactivate ${team.name}`}
+              name={displayString('page.teams.manageTeamInactivate', { team: team.name })}
             />
           )}
         </SectionRows>

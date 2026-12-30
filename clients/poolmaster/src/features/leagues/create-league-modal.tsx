@@ -5,10 +5,9 @@ import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useQueryClient } from "@tanstack/react-query";
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
-import { createLeague } from "@/lib/api";
-import { getLogger } from "@/lib/logger";
+import { createLeagueMutation, getLeagueByCodeOptions, getLeagueOptions } from "@/lib/api";
+import { apiWrite, useWrite } from "@/lib/api-writes";
 import {
   FormField,
   FormModal,
@@ -18,10 +17,8 @@ import {
 } from "@/features/shared/ui";
 import { buildLeagueWebAddress, rememberRecentLeagueCode } from "./league-routing";
 import { suggestLeagueCode } from "./create-league-form";
-import { seedLeagueContext } from "./league-cache";
 import { leagueListReads } from "./use-leagues-query";
-import { ApiError, hasErrorCode } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { hasErrorCode } from '@/lib/errors';
 
 const LEAGUE_CODE_PATTERN = /^[A-Z0-9]{3,16}$/;
 
@@ -45,6 +42,20 @@ const createLeagueFormSchema = z.object({
 
 type CreateLeagueFormValues = z.infer<typeof createLeagueFormSchema>;
 
+const createLeagueWrite = apiWrite(createLeagueMutation, {
+  // #215 — the answer is the whole league context, not just the league: creating a league also
+  // creates the creator's COMMISSIONER membership. So it fills both context reads, and the page
+  // this opens next needs no second fetch.
+  caches: (answer, _request, fill) => [
+    fill(getLeagueByCodeOptions({ path: { leagueCode: answer.league.leagueCode } }), answer),
+    fill(getLeagueOptions({ path: { id: answer.league.id } }), answer),
+  ],
+  // The leagues list is read again: the API, not this form, says which lists the new league is on (#3169).
+  invalidates: () => leagueListReads(),
+  saved: (answer) => ({ title: displayString('page.leagues.createLeagueCreated', { name: answer.league.name }), tone: 'success' }),
+  log: { feature: 'create-league-modal', action: 'league.create' },
+});
+
 function normalizeLeagueCode(value: string) {
   return value
     .toUpperCase()
@@ -66,10 +77,6 @@ export function CreateLeagueModal({
   onCreated,
   nextStep,
 }: CreateLeagueModalProps) {
-  const logger = getLogger().child({
-    feature: "create-league-modal",
-  });
-  const queryClient = useQueryClient();
   const hasEditedLeagueCodeRef = useRef(false);
   const form = useForm<CreateLeagueFormValues>({
     resolver: zodResolver(createLeagueFormSchema),
@@ -98,97 +105,38 @@ export function CreateLeagueModal({
     }
   }
 
-  const createLeagueMutation = useInvalidatingMutation({
-    mutationFn: async (values: CreateLeagueFormValues) => {
-      const response = await createLeague({
-        body: {
-          name: values.name,
-          leagueCode: values.leagueCode,
-          ...(values.description ? { description: values.description } : {}),
-        },
-      });
-
-      // #215 — the whole league context, not just the league. Creating a league also creates
-      // the creator's COMMISSIONER membership, so the 201 carries the same shape the two
-      // league reads carry and the page we are about to navigate to needs no second fetch.
-      return response.data;
-    },
-    onMutate: (values) => {
-      logger.debug(
-        {
-          action: "league.create.started",
-          data: {
-            leagueCode: values.leagueCode,
-            hasDescription: Boolean(values.description),
-          },
-        },
-        "Starting league creation flow",
-      );
-    },
-    onSuccess: (context) => {
-      const league = context.league;
-      logger.info(
-        {
-          action: "league.create.succeeded",
-          data: {
-            leagueCode: league.leagueCode,
-          },
-        },
-        "Created league successfully",
-      );
-      // The new league's page reads this cache on arrival and now finds it populated.
-      seedLeagueContext(queryClient, context);
-      rememberRecentLeagueCode(league.leagueCode);
-      hasEditedLeagueCodeRef.current = false;
-      form.reset();
-      onCreated(league.leagueCode);
-    },
-    // The leagues list is read again: the API, not this form, says which lists the new league is on (#3169).
-    invalidates: leagueListReads(),
-    onError: (error, values) => {
-      const payload = {
-        action: "league.create.failed",
-        data: {
-          leagueCode: values.leagueCode,
-          hasDescription: Boolean(values.description),
-        },
-        err: error,
-      };
-
-      // ApiError wraps every SDK rejection (the client's error interceptor, lib/api.ts) so it is
-      // always `instanceof Error`; check for it explicitly rather than
-      // `error instanceof Error` to keep distinguishing an expected API
-      // rejection from a genuine unexpected exception.
-      if (!(error instanceof ApiError)) {
-        logger.error(payload, "League creation failed unexpectedly");
-      } else {
-        logger.warn(payload, "League creation was rejected");
-      }
-    },
-  });
+  const create = useWrite(createLeagueWrite);
 
   function handleClose() {
-    if (createLeagueMutation.isPending) {
+    if (create.isPending) {
       return;
     }
 
     form.reset();
-    createLeagueMutation.reset();
+    create.reset();
     hasEditedLeagueCodeRef.current = false;
     onClose();
   }
 
   async function handleSubmit(values: CreateLeagueFormValues) {
-    try {
-      await createLeagueMutation.mutateAsync(values);
-    } catch {
-      // Mutation state drives the error UI for expected create failures.
-    }
+    const outcome = await create.run({
+      body: {
+        name: values.name,
+        leagueCode: values.leagueCode,
+        ...(values.description ? { description: values.description } : {}),
+      },
+    });
+    if (!outcome.saved) return;
+    const { leagueCode: createdCode } = outcome.answer.league;
+    rememberRecentLeagueCode(createdCode);
+    hasEditedLeagueCodeRef.current = false;
+    form.reset();
+    onCreated(createdCode);
   }
 
   const isTakenAddress =
-    hasErrorCode(createLeagueMutation.error, "LEAGUE_CODE_CONFLICT") ||
-    hasErrorCode(createLeagueMutation.error, "LEAGUE_CODE_RESERVED");
+    hasErrorCode(create.error, "LEAGUE_CODE_CONFLICT") ||
+    hasErrorCode(create.error, "LEAGUE_CODE_RESERVED");
   const leagueCodeError = form.formState.errors.leagueCode?.message
     ?? (isTakenAddress ? displayString('page.leagues.createLeagueAddressTaken') : undefined);
 
@@ -199,10 +147,10 @@ export function CreateLeagueModal({
   return (
     <FormModal
       description={nextStep ? displayString('page.leagues.createLeagueThenSetUp', { nextStep }) : undefined}
-      error={createLeagueMutation.isError && !isTakenAddress ? createLeagueMutation.error : null}
+      error={isTakenAddress ? null : create.error}
       errorFallback={displayString('page.leagues.createLeagueWeCouldNot')}
       errorTitle={displayString('page.leagues.createLeagueLeagueNotCreated')}
-      isPending={createLeagueMutation.isPending}
+      isPending={create.isPending}
       onCancel={handleClose}
       onOpenChange={(open) => {
         if (!open) handleClose();
@@ -223,7 +171,7 @@ export function CreateLeagueModal({
         >
           <Input
             data-testid="create-league-name"
-            disabled={createLeagueMutation.isPending}
+            disabled={create.isPending}
             id="create-league-name"
             {...registeredName}
             // The address is suggested as the name is typed (#3435), not when the name loses focus:
@@ -247,11 +195,11 @@ export function CreateLeagueModal({
             <Input
               className="font-mono uppercase"
               data-testid="create-league-code"
-              disabled={createLeagueMutation.isPending}
+              disabled={create.isPending}
               id="create-league-code"
               onChange={(event) => {
                 hasEditedLeagueCodeRef.current = true;
-                if (isTakenAddress) createLeagueMutation.reset();
+                if (isTakenAddress) create.reset();
                 form.setValue(
                   "leagueCode",
                   normalizeLeagueCode(event.target.value),
@@ -279,7 +227,7 @@ export function CreateLeagueModal({
         >
           <Textarea
             data-testid="create-league-description"
-            disabled={createLeagueMutation.isPending}
+            disabled={create.isPending}
             id="create-league-description"
             {...registeredDescription}
             placeholder={displayString('page.leagues.createLeagueWeekendPoolFor')}

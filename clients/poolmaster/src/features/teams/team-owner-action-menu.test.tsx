@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
 import { teamReads } from './use-league-squads-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
@@ -158,7 +158,7 @@ describe('TeamOwnerActionMenu', () => {
     );
     expect(invalidatedKeys(invalidateSpy)).toEqual(
       expect.arrayContaining([
-        ...leagueContextReads('BIGDAWGS'),
+        ...leagueContextReadsOfEveryLeague(),
         ...leagueListReads(),
         ...teamReads('league-1'),
       ]),
@@ -213,7 +213,7 @@ describe('TeamOwnerActionMenu', () => {
     });
     expect(invalidatedKeys(invalidateSpy)).toEqual(
       expect.arrayContaining([
-        ...leagueContextReads('BIGDAWGS'),
+        ...leagueContextReadsOfEveryLeague(),
         ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
       ]),

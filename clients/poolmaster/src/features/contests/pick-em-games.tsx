@@ -14,6 +14,7 @@ import { describePickOutcome } from './bracket-layout';
 import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
+import { matchupLine } from './pick-em-board';
 import { PickedLine, PickOption } from './pick-option';
 import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
@@ -144,6 +145,10 @@ function PickEmGameCard({
       label={<span data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-kickoff`}>{formatDateTimeDisplay(game.kickoff, displayPreferences)}</span>}
       testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}`}
     >
+      {/* Who is at home, by the function the contest page names the game with (#3459). */}
+      <Text as="p" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-matchup`} variant="caption">
+        {matchupLine(game)}
+      </Text>
       <div className="grid gap-2 sm:grid-cols-2">
         {gameTeams(game).map((team, index) => {
           if (!team) {
