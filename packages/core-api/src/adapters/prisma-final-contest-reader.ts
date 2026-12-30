@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import type { FinalContest, FinalContestReader, FinalContestSetup, FinalContestSetupWithEntries, FinalContestWithEntryCount, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType } from '@poolmaster/shared/domain';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 import { TEMPLATE_COVERAGE_MODE_SELECT } from './prisma-contest-repository';
 
 const FINAL_CONTEST_SELECT = {
@@ -32,7 +32,7 @@ const CONTEST_SETUP_SELECT = {
 const SETTLED_ORDER = [{ settledAt: 'asc' }, { id: 'asc' }] as const satisfies Prisma.ContestFindManyArgs['orderBy'];
 
 export class PrismaFinalContestReader implements FinalContestReader {
-  constructor(private readonly prisma: ClientFor<'contests'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findOfYear(leagueId: string, championshipYear: number): Promise<FinalContest[]> {
     return this.findCompleted({ leagueId, championshipYear });

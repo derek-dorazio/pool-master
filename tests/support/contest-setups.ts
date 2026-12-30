@@ -5,8 +5,8 @@
  * deletes the league: a league with setups cannot be deleted.
  */
 import type { PrismaClient } from '@prisma/client';
-import { copiedScoringConfigurationId } from './scoring-configuration';
-import { copiedRulesConfigurationId } from './rules-configuration';
+import { copiedTemplateScoringConfigurationId } from './scoring-configuration';
+import { copiedTemplateRulesConfigurationId } from './rules-configuration';
 
 export async function copyContestSetups(
   db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate' | 'contestScoringConfiguration' | 'contestScoringTiebreaker' | 'contestRulesConfiguration'>,
@@ -22,8 +22,8 @@ export async function copyContestSetups(
   // and rules of its own (#2120).
   const rulesConfigurationIds = new Map<string, string>();
   for (const template of from.contestConfigTemplates) {
-    scoringConfigurationIds.set(template.id, await copiedScoringConfigurationId(db, template.scoringConfigurationId));
-    rulesConfigurationIds.set(template.id, await copiedRulesConfigurationId(db, template.rulesConfigurationId));
+    scoringConfigurationIds.set(template.id, await copiedTemplateScoringConfigurationId(db, template.scoringConfigurationId));
+    rulesConfigurationIds.set(template.id, await copiedTemplateRulesConfigurationId(db, template.rulesConfigurationId));
   }
   await db.contestConfigTemplate.createMany({
     data: from.contestConfigTemplates.map(({ id, createdAt: _createdAt, updatedAt: _updatedAt, scoringConfigurationId: _scoringConfigurationId, rulesConfigurationId: _rulesConfigurationId, ...template }) => ({

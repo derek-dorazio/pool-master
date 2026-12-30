@@ -49,8 +49,8 @@ import { expectSameStatementCount } from '../query-scaling';
 import { CommissionerNoticesDue } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-due';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
-import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { PICK_EM_SCORING, newScoringConfigurationId, newTemplateScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, newTemplateRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -88,7 +88,7 @@ async function offerDefaultSetup(event: { id: string; sportLeagueId: string; spo
     where: { id: await oneEventSlotId(prisma, event.id) },
     select: { seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } },
   });
-  const [scoringConfigurationId] = await newScoringConfigurationIds(prisma, 1);
+  const [scoringConfigurationId] = await newTemplateScoringConfigurationIds(prisma, 1);
   await prisma.contestConfigTemplate.create({
     data: {
       scoringConfigurationId: expectDefined(scoringConfigurationId),
@@ -100,7 +100,7 @@ async function offerDefaultSetup(event: { id: string; sportLeagueId: string; spo
       description: 'Pick a golfer from each tier.',
       sortOrder: 0,
       isDefault: true,
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
       slots: { create: [{ sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId }] },
     },
   });

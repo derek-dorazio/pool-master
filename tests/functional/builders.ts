@@ -14,8 +14,8 @@ import {
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-order';
 import { COVERED_SLOT_PLAY_ORDER_SELECT } from '../../packages/core-api/src/adapters/season-slot-select';
-import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
-import { copiedRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
+import { copiedTemplateScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
+import { copiedTemplateRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -287,8 +287,8 @@ async function copiedTemplate(
     data: {
       ...source, sportLeagueId, active: true,
       // The copy keeps the seeded template's tiebreaker and rules, on configurations of its own (#2018, #2120).
-      scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
-      rulesConfigurationId: await copiedRulesConfigurationId(prisma, source.rulesConfigurationId),
+      scoringConfigurationId: await copiedTemplateScoringConfigurationId(prisma, source.scoringConfigurationId),
+      rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, source.rulesConfigurationId),
       ...(sportEventIds.length > 1 && { coverageMode: TemplateCoverageMode.ALL_LISTED }),
     },
     select: { id: true },

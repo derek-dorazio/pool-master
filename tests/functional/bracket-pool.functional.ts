@@ -48,8 +48,8 @@ import { readHomeAway } from '../support/match-requests';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedKnockout } from './loaded-knockout';
-import { scoringConfigurationIdWithTiebreaker } from '../support/scoring-configuration';
-import { newRulesConfigurationId, storedRulesOf } from '../support/rules-configuration';
+import { templateScoringConfigurationIdWithTiebreaker } from '../support/scoring-configuration';
+import { newTemplateRulesConfigurationId, storedRulesOf } from '../support/rules-configuration';
 
 // Bracket pools end to end over HTTP (#721). An admin releases a knockout; a commissioner runs a
 // BRACKET contest on it scored by knockout round points; each team fills in the winner of every
@@ -538,7 +538,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // Like every seeded bracket template, it takes a guess at the tiebreaker game's total points.
     const template = await db.contestConfigTemplate.create({
       data: {
-        scoringConfigurationId: await scoringConfigurationIdWithTiebreaker(db, { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 }, {
+        scoringConfigurationId: await templateScoringConfigurationIdWithTiebreaker(db, { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 }, {
           scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS,
           settings: { pointsPerWin: 1, roundMultiplier: 4, upsetBonusPerSeed: 0 },
         }),
@@ -549,7 +549,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
         description: 'Pick every game from the semi-finals on.',
         sortOrder: 1,
         coverageMode: 'ALL_LISTED',
-        rulesConfigurationId: await newRulesConfigurationId(db, { contestType: ContestType.BRACKET }),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(db, { contestType: ContestType.BRACKET }),
         maxEntriesPerSquad: 1,
       },
     });

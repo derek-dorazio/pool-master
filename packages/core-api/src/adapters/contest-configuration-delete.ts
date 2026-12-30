@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
-import type { TransactionClientFor } from '../composition/model-owners';
+import type { ContestTransactionClient } from '../composition/model-owners';
+import type { ContestConfigurationRows } from './configuration-rows';
 
 /**
  * Deletes contests' configurations with their scoring and rules configurations (#2018, #2120),
@@ -8,16 +9,12 @@ import type { TransactionClientFor } from '../composition/model-owners';
  * settings rows (and a scoring's tiebreaker) cascade with it. One path for every contest delete.
  */
 export async function deleteContestConfigurations(
-  tx: Pick<TransactionClientFor<'contests'>, 'contestConfiguration' | 'contestScoringConfiguration' | 'contestRulesConfiguration'>,
+  tx: Pick<ContestTransactionClient, 'contestConfiguration'>,
+  configurationRows: ContestConfigurationRows,
   where: Prisma.ContestConfigurationWhereInput,
 ): Promise<void> {
   const configurations = await tx.contestConfiguration.findMany({ where, select: { scoringConfigurationId: true, rulesConfigurationId: true } });
   if (configurations.length === 0) return;
   await tx.contestConfiguration.deleteMany({ where });
-  await tx.contestScoringConfiguration.deleteMany({
-    where: { id: { in: configurations.map((configuration) => configuration.scoringConfigurationId) } },
-  });
-  await tx.contestRulesConfiguration.deleteMany({
-    where: { id: { in: configurations.map((configuration) => configuration.rulesConfigurationId) } },
-  });
+  await configurationRows.delete(configurations);
 }

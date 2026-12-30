@@ -19,7 +19,7 @@ import {
 import { toEntrySlotStatus } from './prisma-contest-entry-repository';
 import { moveEntrySlotStatusOf, writeEntrySlotTiebreaker } from './contest-entry-slot-status';
 import { BY_MATCH_LIST_ORDER } from './match-order';
-import type { ClientFor } from '../composition/model-owners';
+import type { ContestClient } from '../composition/model-owners';
 
 type PredictionRow = Prisma.ContestEntryRoundMatchPredictionGetPayload<object>;
 
@@ -69,7 +69,7 @@ function batchesOf(ids: readonly string[]): string[][] {
  * are held to the settled games of the contest, so a stray id writes nothing.
  */
 function settledGroupUpdate(
-  prisma: ClientFor<'contests'>,
+  prisma: ContestClient,
   settledGames: Prisma.ContestEntryRoundMatchPredictionWhereInput,
   { settled, predictionIds }: { settled: SettledPick; predictionIds: readonly string[] },
 ) {
@@ -81,7 +81,7 @@ function settledGroupUpdate(
 
 /** A prediction contest entry's game picks (#716). */
 export class PrismaContestEntryRoundMatchPredictionRepository implements ContestEntryRoundMatchPredictionRepository {
-  constructor(private readonly prisma: ClientFor<'contests'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
+  constructor(private readonly prisma: ContestClient, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
 
   async findByEntryAndEvent(contestEntryId: string, sportEventId: string): Promise<ContestEntryRoundMatchPrediction[]> {
     const rows = await this.prisma.contestEntryRoundMatchPrediction.findMany({

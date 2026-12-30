@@ -80,6 +80,7 @@ function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
     listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true }])),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
+    getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
       contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
@@ -397,7 +398,7 @@ describe('contest create handler', () => {
   });
 
   it('answers a created contest with no entry cap with none', async () => {
-    const reply = await callHandler(createOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ entriesPerContest: null })) })), stubRequest({ params: { id: 'league-1' }, body: valid }));
+    const reply = await callHandler(createOver(contestService({ getCreatedContestDetail: () => Promise.resolve(contestDetail({ entriesPerContest: null })) })), stubRequest({ params: { id: 'league-1' }, body: valid }));
 
     expect(reply.body).toMatchObject({ contest: { entriesPerContest: null } });
   });
@@ -446,7 +447,7 @@ describe('contest create handler', () => {
   it('passes a created contest that cannot be read back, and any unexpected failure, on to the global error handler', async () => {
     const request = () => stubRequest({ params: { id: 'league-1' }, body: valid });
 
-    await expect(callHandler(createOver(contestService({ getContestDetail: () => Promise.resolve(null) })), request())).rejects.toBeInstanceOf(ContestNotFoundError);
+    await expect(callHandler(createOver(contestService({ getCreatedContestDetail: () => Promise.resolve(null) })), request())).rejects.toBeInstanceOf(ContestNotFoundError);
     await expect(callHandler(createOver(contestService(), managementService({ createContest: () => Promise.reject(boom) })), request())).rejects.toBe(boom);
   });
 });

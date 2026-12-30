@@ -17,8 +17,8 @@ import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../supp
 import { moveEventStart } from '../../support/clock-passes';
 import { FIXTURE_TOUR_NAME } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
-import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { newScoringConfigurationId, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, newTemplateRulesConfigurationId } from '../../support/rules-configuration';
+import { newScoringConfigurationId, newTemplateScoringConfigurationId, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
 import {
   authHeaders,
   cleanupTestData,
@@ -53,8 +53,8 @@ async function cupCountingTemplateId(fixtureTemplateId: string): Promise<string>
     data: {
       sportLeagueId: template.sportLeagueId, contestType: template.contestType, templateKey: COVERING_TEMPLATE_KEY, name: 'Cup counting golf',
       description: 'A test golf setup that counts in cups.', sortOrder: template.sortOrder + 100, active: true, coverageMode: template.coverageMode, countsInCups: true,
-      scoringConfigurationId: await newScoringConfigurationId(prisma),
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
     },
     select: { id: true },
   });

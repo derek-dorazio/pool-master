@@ -103,7 +103,7 @@ export type OwnedTransactionClient<Models extends Prisma.ModelName> = NotDelegat
  * out does not compile, and neither does a write whose data creates, connects, updates or deletes a
  * row of a model left out through a relation (#4020). It is derived from `RepositoryClient` by
  * mapping, so it names nothing the real client lacks; Prisma's generic write methods are not
- * assignable to the narrowed ones, so the composition root casts once (`clientFor`).
+ * assignable to the narrowed ones, so the composition root casts once (`ownedClient`).
  *
  * The composition root names an owner's models and hands its adapters this type as
  * `ClientFor<owner>` (`composition/model-owners.ts`); an adapter takes that, never this type with

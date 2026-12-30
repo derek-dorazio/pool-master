@@ -19,8 +19,8 @@ import { freshEventEdition } from '../../support/event-edition';
 import { LEVEL_TEST_DEFINITION_KEY, linkTestSlot, testSlotIdIn, withTestDefinition } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { copiedRulesConfigurationId } from '../../support/rules-configuration';
-import { copiedScoringConfigurationId, newScoringConfigurationId } from '../../support/scoring-configuration';
+import { copiedTemplateRulesConfigurationId } from '../../support/rules-configuration';
+import { copiedTemplateScoringConfigurationId, newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { createMatchRow } from '../../support/match-rows';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -74,8 +74,8 @@ async function coveringLeague(input: { sport?: Sport; contestType: ContestType; 
     data: {
       sportLeagueId: sportLeague.id, contestType: input.contestType, coverageMode: input.coverageMode, active: true,
       templateKey: COVERING_TEMPLATE_KEY, name: 'Covering', description: 'A test setup.', sortOrder: 1,
-      scoringConfigurationId: await copiedScoringConfigurationId(prisma, seeded.scoringConfigurationId),
-      rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
+      scoringConfigurationId: await copiedTemplateScoringConfigurationId(prisma, seeded.scoringConfigurationId),
+      rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, seeded.rulesConfigurationId),
     },
     select: { id: true },
   });
@@ -97,8 +97,8 @@ async function knockoutTieredLeague() {
     data: {
       sportLeagueId: sportLeague.id, contestType: ContestType.TIERED, coverageMode: TemplateCoverageMode.FROM_SLOT, active: true,
       templateKey: COVERING_TEMPLATE_KEY, name: 'Knockout tiered', description: 'A test tiered setup scored by knockout round points.', sortOrder: 1,
-      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
-      rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
+      rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, seeded.rulesConfigurationId),
     },
     select: { id: true },
   });
