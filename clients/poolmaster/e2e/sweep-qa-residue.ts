@@ -17,7 +17,7 @@ import { assertSweepableBaseUrl, describeSweepReport, sweepE2eResidue } from './
  * removal failed, so the workflow run shows red.
  */
 
-const DEFAULT_BASE_URL = 'https://qa.ultimateofficepoolmanager.com';
+const DEFAULT_BASE_URL = 'https://qa.primetimecommissioner.com';
 const DEFAULT_MIN_AGE_HOURS = 2;
 const HOUR_MS = 60 * 60 * 1000;
 

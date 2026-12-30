@@ -28,7 +28,7 @@ export default defineConfig({
     ? [['list'], ['html', { open: 'never' }]]
     : [['list']],
   use: {
-    baseURL: process.env.POOLMASTER_E2E_BASE_URL ?? 'https://qa.ultimateofficepoolmanager.com',
+    baseURL: process.env.POOLMASTER_E2E_BASE_URL ?? 'https://qa.primetimecommissioner.com',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
