@@ -616,7 +616,7 @@ describe('ContestService', () => {
       expect((await askedAt(beforeLock(1))).map((answer) => answer?.openingGameOff)).toEqual([null, null]);
       expect(openingGamesOff).not.toHaveBeenCalled();
       expect((await askedAt(beforeLock(0))).map((answer) => answer?.openingGameOff)).toEqual([PredictionVoidReason.GAME_POSTPONED, PredictionVoidReason.GAME_POSTPONED]);
-      expect(openingGamesOff.mock.calls).toEqual([['event-1', [slot.seasonSlotId]], ['event-1', [slot.seasonSlotId]]]);
+      expect(openingGamesOff.mock.calls).toEqual([['event-1', [slot.seasonSlotId], LOCK], ['event-1', [slot.seasonSlotId], LOCK]]);
     });
 
     it('answers a member a draft as missing even after its commissioner\'s check was kept', async () => {

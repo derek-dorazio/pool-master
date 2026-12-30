@@ -110,9 +110,9 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`outOfSlot:${sportEventId}`);
         return stored.findPostponedOrMoved(sportEventId);
       },
-      findFirstLockingGames: async (sportEventId, seasonSlotIds) => {
-        reads.push(`firstLocking:${sportEventId}:${seasonSlotIds.join(',')}`);
-        return stored.findFirstLockingGames(sportEventId, seasonSlotIds);
+      findGamesLockingAt: async (sportEventId, seasonSlotIds, locksAt) => {
+        reads.push(`lockingAt:${sportEventId}:${seasonSlotIds.join(',')}:${locksAt.toISOString()}`);
+        return stored.findGamesLockingAt(sportEventId, seasonSlotIds, locksAt);
       },
       findGamesInSlot: async (gameIds) => {
         reads.push(`gamesInSlot:${gameIds.join(',')}`);
@@ -311,19 +311,21 @@ describe('EventGamesReader', () => {
     expect(reads).toEqual(['outOfSlot:event-1']);
   });
 
-  it('says why a slot\'s first games to lock are not played there, asking only for those: not while one that locked with them is on, and never for a later game that is postponed', async () => {
+  it('says why the games a slot closed at are not played there, asking only for those: not while one that locked with them is on, and never for a game of another lock that is postponed', async () => {
     const [first, later] = ['2026-01-10T18:00:00.000Z', '2026-01-11T18:00:00.000Z'].map((at) => new Date(at));
     const at = (id: string, matchNumber: number, scheduledDate: Date, status: MatchStatus) => legacyMatch({ id, sportEventId: 'event-1', matchNumber, slot: WILD_CARD, scheduledDate, status });
     const opener = at('opener', 1, first, MatchStatus.POSTPONED);
     const laterOn = at('later', 2, later, MatchStatus.SCHEDULED);
 
     const alone = reader([opener, laterOn]);
-    expect(await alone.games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId])).toBe(PredictionVoidReason.GAME_POSTPONED);
-    expect(alone.reads).toEqual([`firstLocking:event-1:${WILD_CARD.seasonSlotId}`]);
+    expect(await alone.games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId], first)).toBe(PredictionVoidReason.GAME_POSTPONED);
+    expect(alone.reads).toEqual([`lockingAt:event-1:${WILD_CARD.seasonSlotId}:${first.toISOString()}`]);
 
-    expect(await reader([opener, at('beside', 3, first, MatchStatus.SCHEDULED), laterOn]).games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId])).toBeNull();
-    expect(await reader([at('opener', 1, first, MatchStatus.SCHEDULED), at('later', 2, later, MatchStatus.POSTPONED)]).games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId])).toBeNull();
-    expect(await alone.games.openingGamesOff('event-1', [DIVISIONAL.seasonSlotId])).toBeNull();
+    expect(await reader([opener, at('beside', 3, first, MatchStatus.SCHEDULED), laterOn]).games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId], first)).toBeNull();
+    expect(await reader([at('opener', 1, first, MatchStatus.SCHEDULED), at('later', 2, later, MatchStatus.POSTPONED)]).games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId], first)).toBeNull();
+    expect(await alone.games.openingGamesOff('event-1', [DIVISIONAL.seasonSlotId], first)).toBeNull();
+    // Postponed, but the slot closed at the later game.
+    expect(await alone.games.openingGamesOff('event-1', [WILD_CARD.seasonSlotId], later)).toBeNull();
   });
 
   it('says why a named Game is not played in its slot, asking about that Game alone, and nothing for one still on', async () => {

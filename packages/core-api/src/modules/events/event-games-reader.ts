@@ -72,21 +72,21 @@ export interface EventGamesReads {
    */
   gamesOutOfSlot(sportEventId: string): Promise<GameOutOfSlot[]>;
   /**
-   * Why the first Games to lock of the event's named Season slots are not played there
-   * (`gamesOffReasonOf`, #3440): null while any of them still is, and for slots with no Game that
-   * locks (a golf round). Only the Games holding the slots' earliest lock are read. Called by the
-   * contests module, for the word beside "Entries closed" once those slots have locked.
+   * Why the Games the event's named Season slots closed at, those whose lock is `locksAt`, are not
+   * played there (`gamesOffReasonOf`, #3440): null while any of them still is, and when no Game holds
+   * that lock (one a root admin set, or a golf round's). Only those Games are read. Called by the
+   * contests module with the contest's own lock, for the word beside "Entries closed".
    *
    * Don't use for: a squares contest, which closes at its own Game (use `namedGamesOff`); which of
    * the event's games are off (use `gamesOutOfSlot`).
    */
-  openingGamesOff(sportEventId: string, seasonSlotIds: readonly string[]): Promise<PredictionVoidReason | null>;
+  openingGamesOff(sportEventId: string, seasonSlotIds: readonly string[], locksAt: Date): Promise<PredictionVoidReason | null>;
   /**
    * Why the named Games are not played in their slot (`gamesOffReasonOf`, #3440): null while any
    * still is. The ids come from the caller's own rows. Called by the contests module, with the one
    * Game a squares contest closed at.
    *
-   * Don't use for: the Games a slot opened with (use `openingGamesOff`).
+   * Don't use for: the Games a slot closed at (use `openingGamesOff`).
    */
   namedGamesOff(gameIds: readonly string[]): Promise<PredictionVoidReason | null>;
   /**
@@ -314,7 +314,7 @@ export interface EventGamesReads {
 export type LeaderboardGamesReads = Pick<EventGamesReads, 'eventShapes' | 'slotShapes' | 'slotSchedules' | 'matchSchedules'>;
 
 export interface EventGamesReaderDeps {
-  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findPostponedOrMoved' | 'findFirstLockingGames' | 'findGamesInSlot' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
+  matches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findPostponedOrMoved' | 'findGamesLockingAt' | 'findGamesInSlot' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt' | 'findSeatedFieldRowIds' | 'findShapesInSeasonSlots' | 'findShapesBySportEvents' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findGameLocks' | 'findGameTimes' | 'findScheduledGames' | 'findShapeAtPlace' | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
 }
 
@@ -341,8 +341,8 @@ export class EventGamesReader implements EventGamesReads {
     });
   }
 
-  async openingGamesOff(sportEventId: string, seasonSlotIds: readonly string[]): Promise<PredictionVoidReason | null> {
-    return gamesOffReasonOf(await this.deps.matches.findFirstLockingGames(sportEventId, seasonSlotIds));
+  async openingGamesOff(sportEventId: string, seasonSlotIds: readonly string[], locksAt: Date): Promise<PredictionVoidReason | null> {
+    return gamesOffReasonOf(await this.deps.matches.findGamesLockingAt(sportEventId, seasonSlotIds, locksAt));
   }
 
   async namedGamesOff(gameIds: readonly string[]): Promise<PredictionVoidReason | null> {

@@ -158,27 +158,27 @@ export function cutoffFirstStart(
   }
 }
 
-/** The Games a contest's entries closed at (#3440): a squares contest's own Game, or the first to lock of the slots it closed at. */
+/** The Games a contest's entries closed at (#3440): a squares contest's own Game, or those of the slots it closed at whose lock is the contest's. */
 export type ContestOpeningGames =
-  | { kind: typeof ContestCutoffKind.FIRST_COVERED_GAME; sportEventId: string; seasonSlotIds: string[] }
+  | { kind: typeof ContestCutoffKind.FIRST_COVERED_GAME; sportEventId: string; seasonSlotIds: string[]; locksAt: Date }
   | { kind: typeof ContestCutoffKind.GAME_START; sportEventRoundMatchGameId: string };
 
 /**
  * The Games a contest closed at on its first event (#3440), whose feed status is shown beside
  * "Entries closed", or null when there is nothing to ask: its lock has not passed, or the slot it
  * closed at is over or called off, so a season contest stops naming its first week's game. The
- * slots are those of the event still to finish that hold the contest's own lock.
+ * slots are those of the event still to finish that hold the contest's own lock, given with them.
  *
  * Don't use for: whether entries or picks are closed (`areContestEntriesOpen`, `slotPicksRefusal`):
  * the feed's status never decides it.
  */
 export function contestOpeningGames(cutoff: ContestCutoff, coveredSlots: readonly CoveredSlotTiming[], sportEventId: string, locksAt: Date | null, now: Date): ContestOpeningGames | null {
-  if (!isLocked({ locksAt }, now)) return null;
+  if (locksAt === null || !isLocked({ locksAt }, now)) return null;
   const unfinished = coveredSlots.filter((slot) => slot.sportEventId === sportEventId && NOT_OVER_SEASON_SLOT_STATUSES.includes(slot.status));
   switch (cutoff.kind) {
     case ContestCutoffKind.FIRST_COVERED_GAME: {
-      const seasonSlotIds = unfinished.filter((slot) => slot.locksAt?.getTime() === locksAt?.getTime()).map((slot) => slot.seasonSlotId);
-      return seasonSlotIds.length === 0 ? null : { kind: cutoff.kind, sportEventId, seasonSlotIds };
+      const seasonSlotIds = unfinished.filter((slot) => slot.locksAt?.getTime() === locksAt.getTime()).map((slot) => slot.seasonSlotId);
+      return seasonSlotIds.length === 0 ? null : { kind: cutoff.kind, sportEventId, seasonSlotIds, locksAt };
     }
     case ContestCutoffKind.GAME_START:
       return unfinished.length === 0 ? null : { kind: cutoff.kind, sportEventRoundMatchGameId: cutoff.sportEventRoundMatchGameId };

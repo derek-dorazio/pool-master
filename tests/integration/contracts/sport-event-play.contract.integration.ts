@@ -322,8 +322,8 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.findFirstLockingGames', () => {
-      it('answers the Games holding the earliest lock of the named slots on the event, with each one\'s status and where it moved, and no Game locking later, with no lock, or of another event or slot', async () => {
+    describe('SportEventRoundMatchRepository.findGamesLockingAt', () => {
+      it('answers the Games of the named slots on the event whose lock is the one given, with each one\'s status and where it moved, and no Game locking earlier or later, with no lock, or of another event or slot', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D', 'E', 'F', 'I', 'J']);
@@ -341,12 +341,15 @@ describeRepositoryContract<PlayWorld>(
         const [mySlot, theirSlot] = [first.slot.seasonSlotId, (await w.matches.findResultsBySportEvent(theirs.event))[0].slot.seasonSlotId];
         await w.games.applySync({ enterableFacts: FED_FACTS, sportEventId: mine.event, providerCode: ProviderCode.BALLDONTLIE, created: [], mapped: [], moved: [{ id: first.games[0].id, movedToGameId: third.games[0].id }], rescheduled: [], scores: [], periods: [] });
 
-        expect(await w.matches.findFirstLockingGames(mine.event, [mySlot, theirSlot])).toEqual([
+        expect(await w.matches.findGamesLockingAt(mine.event, [mySlot, theirSlot], at(7))).toEqual([
           { id: first.games[0].id, status: MatchStatus.SCHEDULED, movedToGameId: third.games[0].id },
           { id: second.games[0].id, status: MatchStatus.SCHEDULED, movedToGameId: null },
         ].sort((left, right) => (left.id < right.id ? -1 : 1)));
-        expect(await w.matches.findFirstLockingGames(mine.event, [theirSlot])).toEqual([]);
-        expect(await w.matches.findFirstLockingGames(mine.event, [])).toEqual([]);
+        // The slot closing at the later Game: the one that moved out keeps its earlier lock and is not answered.
+        expect(await w.matches.findGamesLockingAt(mine.event, [mySlot], at(8))).toEqual([{ id: third.games[0].id, status: MatchStatus.SCHEDULED, movedToGameId: null }]);
+        expect(await w.matches.findGamesLockingAt(mine.event, [mySlot], at(7.5))).toEqual([]);
+        expect(await w.matches.findGamesLockingAt(mine.event, [theirSlot], at(7))).toEqual([]);
+        expect(await w.matches.findGamesLockingAt(mine.event, [], at(7))).toEqual([]);
       });
     });
 

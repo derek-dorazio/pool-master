@@ -115,12 +115,13 @@ export function gamePickVoidReasonOf(match: Pick<SportEventRoundMatchSchedule, '
 }
 
 /**
- * Why none of these Games is played in its slot (#3440), or null when one still is, or there is
- * none: each is off by the rule above, postponed if any is. What a contest page shows beside
- * "Entries closed" of the Games the contest closed at.
+ * Why none of these Games is played in its slot (#3440), or null when one still is: each is off by
+ * the rule above, postponed if any is. A cancelled Game is not played and gives no reason of its own,
+ * so it is left out; null too when no other is given. What a contest page shows beside "Entries
+ * closed" of the Games the contest closed at.
  */
 export function gamesOffReasonOf(games: readonly Pick<SportEventRoundMatchScheduledGame, 'status' | 'movedToGameId'>[]): PredictionVoidReason | null {
-  const reasons = games.map((game) => gamePickVoidReasonOf({ status: game.status, games: [game] }));
+  const reasons = games.filter((game) => game.status !== MatchStatus.CANCELLED).map((game) => gamePickVoidReasonOf({ status: game.status, games: [game] }));
   if (reasons.length === 0 || reasons.includes(null)) return null;
   return reasons.includes(PredictionVoidReason.GAME_POSTPONED) ? PredictionVoidReason.GAME_POSTPONED : PredictionVoidReason.GAME_MOVED;
 }

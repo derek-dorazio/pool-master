@@ -492,7 +492,7 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     expect(statementsNamingScores(statements)).toEqual([]);
   });
 
-  it('findFirstLockingGames asks when the first Game locks and then for the Games locking then, two statements of the Games however many the event has, and findGamesInSlot one; neither names a score, and a golf round\'s FIELD Game is never answered (#3440)', async () => {
+  it('findGamesLockingAt and findGamesInSlot each read their Games in one statement, however many the event has, that names no score, and a golf round\'s FIELD Game is never answered (#3440)', async () => {
     const prisma = getPrisma();
     const { eventIds } = await seedWeeks(1);
     const sportEventId = expectDefined(eventIds[0]);
@@ -503,15 +503,15 @@ describe('the narrow asks of an event\'s games (#4064)', () => {
     await prisma.sportEventRoundMatchGame.update({ where: { id: opener.id }, data: { locksAt, status: MatchStatus.POSTPONED } });
 
     const slotIds = await slotsOf([sportEventId]);
-    const first = await recordStatements(() => repository().findFirstLockingGames(sportEventId, slotIds));
+    const first = await recordStatements(() => repository().findGamesLockingAt(sportEventId, slotIds, locksAt));
     const named = await recordStatements(() => repository().findGamesInSlot([opener.id]));
 
     const off = [{ id: opener.id, status: MatchStatus.POSTPONED, movedToGameId: null }];
     expect([first.result, named.result]).toEqual([off, off]);
-    expect(statementCounts(first.statements)).toEqual([['SELECT sport_event_round_match_games', 2]]);
+    expect(statementCounts(first.statements)).toEqual([['SELECT sport_event_round_match_games', 1]]);
     expect(statementCounts(named.statements)).toEqual([['SELECT sport_event_round_match_games', 1]]);
     expect(statementsNamingScores([...first.statements, ...named.statements])).toEqual([]);
-    expect(await repository().findFirstLockingGames(golf, await slotsOf([golf]))).toEqual([]);
+    expect(await repository().findGamesLockingAt(golf, await slotsOf([golf]), new Date(locksAt.getTime() + DAY))).toEqual([]);
   });
 
   it('findSquaresGames, findSquaresGameSlot and findNextSquaresLocks each answer in one statement that reads no score, leaving out a slot that takes no squares, a Game with no lock and a golf round\'s FIELD Game, and keeping one with only a shoot-out scored', async () => {

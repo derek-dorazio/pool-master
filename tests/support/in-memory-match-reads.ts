@@ -18,7 +18,7 @@ export type StoredMatches = () => Promise<readonly SportEventRoundMatchResults[]
 
 export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'countBySportEvents' | 'findSlotsWithMatchupsKnown' | 'findSeatedFieldRowIds' | 'findGameLocks' | 'findGameTimes'
-  | 'findPostponedOrMoved' | 'findFirstLockingGames' | 'findGamesInSlot' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
+  | 'findPostponedOrMoved' | 'findGamesLockingAt' | 'findGamesInSlot' | 'findSquaresGames' | 'findSquaresGameSlot' | 'findNextSquaresLocks' | 'findSlotsStillToLock' | 'findRoundCompletedAt'
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent'
@@ -57,11 +57,9 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
     findPostponedOrMoved: async (sportEventId) => (await ofEvents([sportEventId]))
       .filter((match) => match.status === MatchStatus.POSTPONED || match.games.some((game) => game.movedToGameId !== null))
       .map((match) => ({ id: match.id, seasonSlotId: match.slot.seasonSlotId, status: match.status, games: match.games.map(({ movedToGameId }) => ({ movedToGameId })) })),
-    findFirstLockingGames: async (sportEventId, seasonSlotIds) => {
-      const games = (await inSlots([sportEventId], seasonSlotIds)).flatMap((match) => match.games);
-      const first = Math.min(...games.flatMap((game) => (game.locksAt === null ? [] : [game.locksAt.getTime()])));
-      return games.filter((game) => game.locksAt?.getTime() === first).map(inSlotOf).sort((left, right) => (left.id < right.id ? -1 : 1));
-    },
+    findGamesLockingAt: async (sportEventId, seasonSlotIds, locksAt) => (await inSlots([sportEventId], seasonSlotIds))
+      .flatMap((match) => match.games.filter((game) => game.locksAt?.getTime() === locksAt.getTime()).map(inSlotOf))
+      .sort((left, right) => (left.id < right.id ? -1 : 1)),
     findGamesInSlot: async (gameIds) => {
       const games = (await stored()).flatMap((match) => match.games);
       return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter((game) => game.id === gameId).map(inSlotOf));

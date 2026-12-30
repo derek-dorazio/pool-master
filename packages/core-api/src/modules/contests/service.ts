@@ -463,7 +463,7 @@ export class ContestService {
       case undefined:
         return null;
       case ContestCutoffKind.FIRST_COVERED_GAME:
-        return this.deps.eventGames.openingGamesOff(opening.sportEventId, opening.seasonSlotIds);
+        return this.deps.eventGames.openingGamesOff(opening.sportEventId, opening.seasonSlotIds, opening.locksAt);
       case ContestCutoffKind.GAME_START:
         return this.deps.eventGames.namedGamesOff([opening.sportEventRoundMatchGameId]);
     }

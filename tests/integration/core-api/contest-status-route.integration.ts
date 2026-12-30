@@ -85,6 +85,29 @@ describe('GET /api/v1/contests/:contestId/status', () => {
     expect(await answersOf(await seedOn(new Date(Date.now() + DAY)))).toEqual([null, null]);
   });
 
+  it.each([
+    ['nothing, when a game moved out before its lock and the one the contest closed at is on', { leaves: 'moved', closedAt: MatchStatus.SCHEDULED }, null],
+    ['that the game it closed at is postponed, when an earlier one was cancelled before its lock', { leaves: 'cancelled', closedAt: MatchStatus.POSTPONED }, PredictionVoidReason.GAME_POSTPONED],
+  ] as const)('takes no game that left the slot before its lock for the one the contest closed at: it says %s (#3440)', async (_says, { leaves, closedAt }, reason) => {
+    const prisma = getPrisma();
+    const { league, commissioner, suffix } = await seedLeagueWithTeams(0);
+    const { event, games } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - 60_000), status: SportEventStatus.SCHEDULED });
+    const [left, closing] = await Promise.all([games[0], games[1]].map((match) => prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: expectDefined(match).id } })));
+    // The game that left keeps the lock it had, two days before the one the slot closed at.
+    await prisma.sportEventRoundMatchGame.update({
+      where: { id: expectDefined(left).id },
+      data: { locksAt: new Date(Date.now() - 2 * DAY), ...(leaves === 'moved' ? { movedToGameId: expectDefined(closing).id } : { status: MatchStatus.CANCELLED }) },
+    });
+    const slot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: event.id } }, select: { locksAt: true } });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: expectDefined(closing).id }, data: { status: closedAt, locksAt: expectDefined(slot.locksAt) } });
+    const contest = await prisma.contest.create({
+      data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Left ${suffix}`, status: ContestStatus.OPEN, contestType: ContestType.PICK_EM },
+    });
+    await asWriteRoute(() => withFixtureConfiguration(prisma, contest));
+
+    expect(okBody(await checkStatus(contest.id, commissioner), ContestStatusResponseSchema).contestStatus.openingGameOff).toBe(reason);
+  });
+
   it('answers a contest still in Set up to its commissioner, and as missing to a member', async () => {
     const { contestId, commissioner, member } = await seedContest(ContestStatus.DRAFT);
 

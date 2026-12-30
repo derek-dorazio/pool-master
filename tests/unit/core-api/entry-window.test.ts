@@ -503,10 +503,10 @@ describe('contestOpeningGames — the games a contest closed at, whose feed stat
   const openingOf = (coveredSlots: ReturnType<typeof slot>[], locksAt: Date | null = LOCKED) =>
     contestOpeningGames({ kind: ContestCutoffKind.FIRST_COVERED_GAME, coveredSlots }, coveredSlots, 'week-1', locksAt, NOW);
 
-  it('names the slots of the event asked about that hold the contest\'s lock, leaving out one locking later and another event\'s', () => {
+  it('names that lock and the slots of the event asked about that hold it, leaving out one locking later and another event\'s', () => {
     const slots = [slot('east', LOCKED), slot('west', LOCKED), slot('final', new Date(NOW.getTime() + HOUR)), slot('elsewhere', LOCKED, SeasonSlotStatus.SCHEDULED, 'week-2')];
 
-    expect(openingOf(slots)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, sportEventId: 'week-1', seasonSlotIds: ['east', 'west'] });
+    expect(openingOf(slots)).toEqual({ kind: ContestCutoffKind.FIRST_COVERED_GAME, sportEventId: 'week-1', seasonSlotIds: ['east', 'west'], locksAt: LOCKED });
   });
 
   it('names nothing before the lock, at a contest with no lock, or once the slot it closed at is over or called off, so a later week never brings the first week\'s game back', () => {
