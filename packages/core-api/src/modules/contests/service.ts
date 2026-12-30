@@ -107,6 +107,7 @@ import {
   entrySlotOfCoveredSlot,
   squadHasEntryRoom,
   soleItem,
+  startingSlotOf,
   PickWindowScope,
   eventNameOf,
 } from '@poolmaster/shared/domain';
@@ -700,8 +701,8 @@ export class ContestService {
   }
 
   /**
-   * When each contest closes and starts, by contest id (#2015, #3079), on its first event in play
-   * order: `locksAt`, its lock (the earliest lock of its covered slots there, or a squares grid's
+   * When each contest closes and starts, by contest id (#2015, #3079), on the event it starts on
+   * (`startingSlotOf`): `locksAt`, its lock (the earliest lock of its covered slots there, or a squares grid's
    * own Game's lock), when entries close and the lifecycle takes it live; `startsAt`, the real first
    * start it covers there, from the feed. Each null until set. Read from the slots and Games, never
    * stored on the contest; do not add a column. The same few reads however many contests: a squares
@@ -743,7 +744,7 @@ export class ContestService {
     const now = this.now();
     // A contest picked once (a bracket, a field contest) has one window, its first slot's under the
     // whole contest's cutoff, which every slot shares; a weekly one gives each slot its own.
-    const first = contest.coveredSlots.at(0);
+    const first = startingSlotOf(contest);
     const cutoff = (await this.findCutoffs([contest])).get(contest.id) ?? contestCutoff(undefined, contest);
     const locks = await readCutoffLocks(this.deps.eventGames, [cutoff]);
     const matchupsKnown = await this.findMatchupsKnown(picksSlotBySlot(contest)
@@ -2317,9 +2318,9 @@ export class ContestService {
     };
   }
 
-  /** An entry waits on its contest's first event's field: entering before any golfer is known is refused. */
+  /** An entry waits on the field of the event its contest starts on (`startingSlotOf`): entering before any golfer is known is refused. */
   private async assertEntryFieldReady(contest: ContestWithCoverage, userId: string): Promise<void> {
-    const firstSportEventId = contest.sportEventIds.at(0);
+    const firstSportEventId = startingSlotOf(contest)?.sportEventId;
     if (!firstSportEventId) {
       return;
     }
@@ -2409,7 +2410,7 @@ export function leaderboardScoringRefusal(contestId: string, reason: ContestScor
 function coversSeveralEvents(contest: Pick<ListedContest, 'coveredSlots' | 'coverageMode'>): boolean {
   if (contest.coverageMode === TemplateCoverageMode.SEASON) return true;
   if (contest.coverageMode === TemplateCoverageMode.ONE_SLOT || contest.coverageMode === TemplateCoverageMode.ALL_LISTED) return false;
-  const first = contest.coveredSlots.at(0)?.sportEventId ?? null;
+  const first = startingSlotOf(contest)?.sportEventId ?? null;
   return contest.coveredSlots.some((slot) => slot.sportEventId === null || slot.sportEventId !== first);
 }
 
@@ -2430,17 +2431,18 @@ function contestEventName(
 }
 
 /**
- * A contest's lock and first start on its first event (`ContestTimes`), the one computation behind
+ * A contest's lock and first start on the event it starts on (`startingSlotOf`; `ContestTimes`), the one computation behind
  * both a list row and the one-contest read (#3980): `cutoffLock` and `cutoffFirstStart` over the
  * contest's cutoff. Both null for a contest with no event, or whose first event was not given.
  */
 function contestTimesOf(
-  contest: Pick<ListedContest, 'sportEventIds' | 'coveredSlots'>,
+  contest: Pick<ListedContest, 'coveredSlots'>,
   cutoff: ContestCutoff,
   eventsById: ReadonlyMap<string, Pick<EventTiming, 'startDate'> & { id: string }>,
   gameTimes: readonly GameTimes[],
 ): ContestTimes {
-  const first = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []).at(0);
+  const startingEventId = startingSlotOf(contest)?.sportEventId ?? null;
+  const first = startingEventId === null ? undefined : eventsById.get(startingEventId);
   if (first === undefined) return { locksAt: null, startsAt: null };
   return { locksAt: cutoffLock(cutoff, first, gameTimes), startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, first, gameTimes) };
 }
@@ -2546,7 +2548,7 @@ function buildEntryTierSelections(
  */
 function withContestSlotOrder<Entry extends ContestEntry>(
   entry: Entry,
-  contest: Pick<Contest, 'contestType'> & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId'>[] },
+  contest: Pick<Contest, 'contestType'> & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] },
 ): Entry & { tiebreakerValue: number | null } {
   const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
   const order = (contestSeasonSlotId: string) => {

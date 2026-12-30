@@ -2,7 +2,7 @@ import { seedContest as seedContestRow, seedEvent as seedEventRow, seedLeague as
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause, onlyOne, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
 import { RosterPickPool, type ContestCreate, type ContestEntrySlotStandingWrite, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   
@@ -165,6 +165,18 @@ async function createContest(
   });
 }
 
+/** Stores these contests' covered slots again latest first (the fixture stores them by start), so the order a read answers is its own. */
+async function storeSlotsLatestFirst(contest: { id: string } | { leagueId: string }): Promise<void> {
+  const prisma = getPrisma();
+  const stored = await prisma.contestSeasonSlot.findMany({
+    where: { contest },
+    orderBy: { seasonSlot: { startsAt: 'desc' } },
+    select: { id: true, contestId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionSlotId: true },
+  });
+  await prisma.contestSeasonSlot.deleteMany({ where: { id: { in: stored.map(({ id }) => id) } } });
+  await prisma.contestSeasonSlot.createMany({ data: stored });
+}
+
 /** A contest expansion to `entriesPerContest` with its $0 payment history line, as a root admin grant writes them (#980). */
 async function addExpansion(leagueId: string, contestId: string, entriesPerContest: number) {
   const prisma = getPrisma();
@@ -290,7 +302,7 @@ describe('ContestRepository', () => {
       expect([row.join().includes('JOIN'), page.join().includes('JOIN')]).toEqual([false, true]);
     });
 
-    it('findStatusSourceById reads what the status check needs in one joined statement that loads no event and no entry, its events in play order (#4095)', async () => {
+    it('findStatusSourceById reads what the status check needs in one joined statement that loads no event and no entry, its slots in play order (#4095)', async () => {
       const { league, squads, event, suffix } = await createLeagueAndEvent();
       const later = await createLaterEvent(suffix);
       const contest = await createContest(league.id, [later.event.id, event.id], 'Watched', ContestStatus.OPEN);
@@ -306,10 +318,48 @@ describe('ContestRepository', () => {
         contestType: ContestType.TIERED,
         drawnAt: undefined,
         squaresGame: undefined,
-        sportEventIds: [event.id, later.event.id],
-        coveredSlots: stored.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt })),
+        coveredSlots: stored.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder })),
       });
+      expect(result?.coveredSlots.map(({ sportEventId }) => sportEventId)).toEqual([event.id, later.event.id]);
       await expect(contests.findStatusSourceById(randomUUID())).resolves.toBeNull();
+    });
+  });
+
+  describe('where a contest starts (#4211)', () => {
+    /** Every read that answers a contest's slots with their play order, each answering the one contest asked about. */
+    const READS: Record<string, (asked: { contestId: string; leagueId: string; squadId: string; eventId: string; now: Date }) => Promise<{ coveredSlots: readonly Pick<ContestCoveredSlot, 'sportEventId' | 'playOrder'>[] } | null | undefined>> = {
+      findWithCoverageById: ({ contestId }) => repos().contests.findWithCoverageById(contestId),
+      findWithDrawById: ({ contestId }) => repos().contests.findWithDrawById(contestId),
+      findWithSportById: ({ contestId }) => repos().contests.findWithSportById(contestId),
+      findStatusSourceById: ({ contestId }) => repos().contests.findStatusSourceById(contestId),
+      findWithDrawByIds: async ({ contestId }) => onlyOne(await repos().contests.findWithDrawByIds([contestId]), 'contest'),
+      findCurrentEnteredBySquad: async ({ squadId }) => onlyOne(await repos().contests.findCurrentEnteredBySquad(squadId), 'contest'),
+      findCurrentByLeague: async ({ leagueId, now }) => onlyOne(await repos().contests.findCurrentByLeague(leagueId, now), 'contest'),
+      findBySportEvent: async ({ eventId }) => onlyOne(await repos().contests.findBySportEvent(eventId, [ContestStatus.OPEN]), 'contest'),
+      findCoveringEvent: async ({ eventId }) => onlyOne(await repos().contests.findCoveringEvent(eventId, [ContestStatus.OPEN]), 'contest'),
+      findBySportEvents: async ({ eventId }) => onlyOne(await repos().contests.findBySportEvents([eventId]), 'contest'),
+      findLeagueContestsOnSportEvents: async ({ leagueId, eventId }) => onlyOne(await repos().contests.findLeagueContestsOnSportEvents(leagueId, [eventId]), 'contest'),
+      findDraftsLockingBy: async ({ contestId }) => (await repos().contests.findDraftsLockingBy(EVERY_DRAFT)).find(({ id }) => id === contestId),
+      findLeagueDraftsLockingBy: async ({ leagueId }) => onlyOne(await repos().contests.findLeagueDraftsLockingBy(leagueId, EVERY_DRAFT), 'contest'),
+      findReminderCheckDue: ({ contestId, now }) => repos().contests.findReminderCheckDue(contestId, now),
+    };
+    const EVERY_DRAFT = { locksAfter: new Date('2026-01-01T00:00:00.000Z'), locksBy: new Date('2027-01-01T00:00:00.000Z'), createdBy: new Date('2100-01-01T00:00:00.000Z') };
+
+    it.each(Object.keys(READS))('%s answers the covered slots in play order, each with its place in it, when the later one was stored first', async (read) => {
+      const { league, squads, event, suffix } = await createLeagueAndEvent();
+      const later = await createLaterEvent(suffix);
+      // The drafts reads ask only for drafts; every other read reaches an open contest.
+      const contest = await createContest(league.id, [event.id, later.event.id], 'Starts First', read.includes('Drafts') ? ContestStatus.DRAFT : ContestStatus.OPEN);
+      await createEntry(contest.id, squads[0].id, 1, 'Entered');
+      const now = new Date('2026-06-01T12:00:00.000Z');
+      const prisma = getPrisma();
+      await prisma.contest.update({ where: { id: contest.id }, data: { nextReminderAt: now } });
+      await storeSlotsLatestFirst({ id: contest.id });
+
+      const answered = expectDefined(await expectDefined(READS[read])({ contestId: contest.id, leagueId: league.id, squadId: squads[0].id, eventId: event.id, now }));
+
+      expect(answered.coveredSlots.map(({ sportEventId, playOrder }) => [sportEventId, playOrder])).toEqual([[event.id, 0], [later.event.id, 1]]);
+      expect(startingSlotOf(answered)?.sportEventId).toBe(event.id);
     });
   });
 
@@ -683,15 +733,7 @@ describe('ContestRepository', () => {
     const later = await createLaterEvent(suffix);
     const now = new Date('2026-06-01T12:00:00.000Z');
     for (const name of ['First', 'Second', 'Third']) await createContest(league.id, [event.id, later.event.id], name, ContestStatus.OPEN);
-    // The fixture stores covered slots by start: stored again latest first, so the order answered is the read's own.
-    const prisma = getPrisma();
-    const stored = await prisma.contestSeasonSlot.findMany({
-      where: { contest: { leagueId: league.id } },
-      orderBy: { seasonSlot: { startsAt: 'desc' } },
-      select: { id: true, contestId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionSlotId: true },
-    });
-    await prisma.contestSeasonSlot.deleteMany({ where: { id: { in: stored.map(({ id }) => id) } } });
-    await prisma.contestSeasonSlot.createMany({ data: stored });
+    await storeSlotsLatestFirst({ leagueId: league.id });
 
     const { result, statements } = await recordStatements(() => repos().contests.findCurrentByLeague(league.id, now));
 

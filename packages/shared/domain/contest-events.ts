@@ -4,6 +4,7 @@
  */
 import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import type { Contest, ContestCoveredSlot, ContestEntry } from './types';
+import { firstAndLastBy } from './list-picks';
 import type { ContestRoundCoverage } from './template-coverage';
 
 /**
@@ -23,15 +24,28 @@ const ENTRY_SLOT_ROWS_BY_CONTEST_TYPE = {
   [ContestType.CLUTCH_CARD]: 'FIRST_SLOT',
 } as const satisfies Readonly<Record<ContestType, 'EVERY_SLOT' | 'FIRST_SLOT'>>;
 
-type EntrySlotContest = Pick<Contest, 'contestType'> & { coveredSlots: readonly Pick<ContestCoveredSlot, 'contestSeasonSlotId'>[] };
+type EntrySlotContest = Pick<Contest, 'contestType'> & { coveredSlots: readonly Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] };
+
+/**
+ * The covered slot a contest starts on: the first by `playOrder`, whatever order the list is in.
+ * Its event (`sportEventId`) is the one the contest starts on, null while no event plays the slot:
+ * a later slot's event never stands in for it. Undefined for a contest that covers no slot. The
+ * one pick of where a contest starts: its lock and first start, the event it goes live on, its
+ * salary cap, and the one slot a contest picked once keeps its entries' rows on.
+ * Don't use for: the slot a page opens on now (`currentCoveredSlot`), or an event's own first
+ * covered slot (`firstCoveredSlotOfEvent`).
+ */
+export function startingSlotOf<Slot extends Pick<ContestCoveredSlot, 'playOrder'>>(contest: { readonly coveredSlots: readonly Slot[] }): Slot | undefined {
+  return firstAndLastBy(contest.coveredSlots, (left, right) => left.playOrder - right.playOrder)?.first;
+}
 
 /**
  * The one slot an entry has a row for, in a contest whose entries have one (`FIRST_SLOT`): its
- * first covered slot. Null in a contest with a row per slot, or one that covers none.
+ * starting slot (`startingSlotOf`). Null in a contest with a row per slot, or one that covers none.
  */
 export function entryOnlySlotOf(contest: EntrySlotContest): string | null {
   if (ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] !== 'FIRST_SLOT') return null;
-  return contest.coveredSlots.at(0)?.contestSeasonSlotId ?? null;
+  return startingSlotOf(contest)?.contestSeasonSlotId ?? null;
 }
 
 /**

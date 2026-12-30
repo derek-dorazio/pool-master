@@ -56,6 +56,7 @@ import {
   type SquaresMoment,
   matchParticipantIds,
   sideParticipantId,
+  startingSlotOf,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
@@ -390,8 +391,8 @@ export class SquaresService {
   /** The contest with its box limit, its one Game and the periods it is played in, a 500 when any is missing. */
   private async gameContextOf(contest: ContestWithDraw): Promise<SquaresGameContext> {
     const contestId = contest.id;
-    const sportEventId = contest.sportEventIds.at(0);
-    if (sportEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
+    const sportEventId = startingSlotOf(contest)?.sportEventId ?? null;
+    if (sportEventId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [rules, matched] = await Promise.all([
       this.deps.configurations.findRulesByContest(contestId),
       // The grid's one Game and its match's shape, not its event's every match (#1201, #2019).

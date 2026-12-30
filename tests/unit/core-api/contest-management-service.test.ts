@@ -2416,7 +2416,7 @@ describe('ContestManagementService budget rules (#93)', () => {
       status: ContestStatus.DRAFT,
       contestType,
       coveredSeasonSlotIds: ['season-slot-1'],
-      coveredSlots: [],
+      coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', slotDefinitionId: EVENT_SLOT_DEFINITION_ID, sportEventId: BUDGET_EVENT_ID })],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),

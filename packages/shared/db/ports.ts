@@ -910,6 +910,7 @@ export interface SquadOwnerInvitationRepository {
   /**
    * One team's owner invitations, whatever their status, newest first: what an owner sees of
    * their own team.
+   * Don't use for: every team's in the league (`findByLeague`), or one invitation (`findById`).
    */
   findBySquad(squadId: string): Promise<SquadOwnerInvitation[]>;
   /**
