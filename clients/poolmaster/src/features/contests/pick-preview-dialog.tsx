@@ -94,7 +94,8 @@ function RosterPickPreview({
           const standing = new Set(selectionGroups.flatMap((candidate) => candidate.selectedParticipantIds));
           setTrialIds(nextTrialIds(preview, group, participantId, trialIds.filter((id) => standing.has(id))));
         }
-        return Promise.resolve();
+        // A preview saves nothing, so no tap is refused.
+        return Promise.resolve({ saved: true });
       }}
       pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: previewError() }) : null}
       pickedAtById={trialPickedAtById(trialIds)}

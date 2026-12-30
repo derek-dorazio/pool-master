@@ -47,6 +47,26 @@ function renderPicks() {
   render(<QueryClientProvider client={queryClient}><Picks /></QueryClientProvider>);
 }
 
+const clearPickWrite = apiSaveOnPress(pickMutation, {
+  invalidates: () => [],
+  toastWhen: () => null,
+  log: { feature: 'saved-line-test', action: 'pick.clear' },
+});
+
+/** A choice that is two operations: one line for both writes. */
+function Toggle() {
+  const pick = useWrite(savePickWrite);
+  const clear = useWrite(clearPickWrite);
+  return (
+    <>
+      <button onClick={() => void pick.run({ path: { entryId: 'entry-1' }, body: { team: 'Duke' } })} type="button">Pick</button>
+      <button onClick={() => void clear.run({ path: { entryId: 'entry-1' }, body: { team: 'Duke' } })} type="button">Clear</button>
+      <SavedLine savedInPlace={[pick.savedInPlace, clear.savedInPlace]} testId="saved" />
+      {clear.error ? <p role="alert">{clear.error.message}</p> : null}
+    </>
+  );
+}
+
 describe('SavedLine beside choices that save on a press', () => {
   beforeEach(() => {
     waiting.length = 0;
@@ -82,5 +102,24 @@ describe('SavedLine beside choices that save on a press', () => {
     (await pressAtTheApi()).refused();
     expect(await screen.findByRole('alert')).toHaveTextContent('That game has started.');
     expect(screen.getByTestId('saved')).not.toHaveTextContent('Saved');
+  });
+
+  it('with two writes behind one line, shows the state of the write that ran last: a refused clear ends the Saved a pick left', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(<QueryClientProvider client={queryClient}><Toggle /></QueryClientProvider>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pick' }));
+    (await pressAtTheApi()).saved();
+    await waitFor(() => expect(screen.getByTestId('saved')).toHaveTextContent('Saved'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.getByTestId('saved')).toHaveTextContent(''));
+    (await pressAtTheApi()).refused();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('saved')).toHaveTextContent('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    (await pressAtTheApi()).saved();
+    await waitFor(() => expect(screen.getByTestId('saved')).toHaveTextContent('Saved'));
   });
 });

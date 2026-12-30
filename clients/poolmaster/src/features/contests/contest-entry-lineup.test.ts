@@ -155,11 +155,42 @@ describe('merging one pick change\'s answer into the room', () => {
       entryId: 'entry-1',
       sportEventId: 'event-1',
       entryStatus: 'DRAFT',
+      returnedToDraft: false,
       picks: picked.map((id) => pick('entry-1', id, '2026-04-15T11:00:00.000Z')),
       lineupSummary: summary ? { ...summary, cheapestFill: 40.01 } : null,
       ...overrides,
     };
   }
+
+  /**
+   * What the room read answers once entry-1 holds `selected`: its picks and summary are the ones
+   * the pick's answer carries, and the other entry is still a pick short, so the room is not complete.
+   */
+  function roomAsRead(selected: string[], status: 'DRAFT' | 'SUBMITTED'): SelectionStateResponse {
+    const after = answer(selected);
+    const room = viewedRoom(selected);
+    return {
+      ...room,
+      isComplete: false,
+      entries: room.entries.map((entry) => (entry.id === 'entry-1' ? { ...entry, status } : entry)),
+      pickHistories: [pick('entry-2', 'c', '2026-04-15T09:00:00.000Z'), ...after.picks],
+      lineupSummary: after.lineupSummary,
+    };
+  }
+
+  // The room is not read again after a pick, so what the merge leaves cached has to be the room
+  // a read would answer. Each case is one kind of change a pick's answer can carry.
+  it.each([
+    { change: 'a pick added', held: ['a'], kept: ['a', 'b'], before: 'DRAFT', after: 'DRAFT' },
+    { change: 'a pick replaced by another', held: ['a', 'b'], kept: ['a', 'c'], before: 'DRAFT', after: 'DRAFT' },
+    { change: 'a pick removed', held: ['a', 'b'], kept: ['a'], before: 'DRAFT', after: 'DRAFT' },
+    { change: 'a pick removed that sends the submitted entry back to draft', held: ['a', 'b'], kept: ['a'], before: 'SUBMITTED', after: 'DRAFT' },
+  ] as const)('leaves the cached room equal to the room a read would answer after $change', ({ held, kept, before, after }) => {
+    const cached = roomAsRead([...held], before);
+    const merged = mergePickChange(cached, answer([...kept], { entryStatus: after, returnedToDraft: before !== after }));
+
+    expect(merged).toEqual(roomAsRead([...kept], after));
+  });
 
   it('marks the entry\'s picks as the server kept them, with its status and its summary, and recounts no completeness of its own', () => {
     const room = viewedRoom(['a', 'b']);
