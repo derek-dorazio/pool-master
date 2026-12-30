@@ -6,6 +6,7 @@ import { submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, loadedFieldOf, type LoadedEventName } from './helpers/loaded-world';
+import { chooseTeamIcon } from './helpers/team-icon';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 
@@ -222,7 +223,7 @@ test('act 3: a new member joins, picks every game of week 1, saves the tiebreake
     await registerFreshUser(page, run.member);
     await expect(page.getByTestId('join-league-page')).toBeVisible();
     await page.getByTestId('join-league-team-name').fill(run.squadName);
-    await page.getByTestId('join-league-team-icon-CAPTAIN_SMILE_OCEAN').click();
+    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
     await page.getByTestId('invite-accept').click();
     await expect(page.getByTestId('league-home')).toBeVisible();
   });

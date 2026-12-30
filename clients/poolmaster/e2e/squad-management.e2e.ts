@@ -4,6 +4,7 @@ import { adminSignIn, readAdminCredentials, type AdminCredentials } from './help
 import { submitAndRead } from './helpers/browser-writes';
 import { removeSquadManagementRun, type SquadManagementRun } from './helpers/squad-management-teardown';
 import { GENERATED_PASSWORD_PREFIX } from './helpers/constants';
+import { chooseTeamIcon } from './helpers/team-icon';
 import { registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 
@@ -156,7 +157,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       const memberId = await registerFreshUser(owner, run.member);
       await expect(owner.getByTestId('join-league-page')).toBeVisible();
       await owner.getByTestId('join-league-team-name').fill(run.squadName);
-      await owner.getByTestId('join-league-team-icon-CAPTAIN_SMILE_OCEAN').click();
+      await chooseTeamIcon(owner, 'CAPTAIN_SMILE_OCEAN');
       await owner.getByTestId('invite-accept').click();
       await expect(owner.getByTestId('league-home')).toBeVisible();
 
@@ -175,7 +176,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await expect(owner.getByTestId('my-team-identity')).toContainText(run.squadName);
       await owner.getByTestId('my-team-edit').click();
       await owner.getByTestId('edit-team-name').fill(run.renamedSquadName);
-      await owner.getByTestId(`team-icon-${RENAMED_ICON_KEY}`).click();
+      await chooseTeamIcon(owner, RENAMED_ICON_KEY);
       const updated = await submitAndRead<{ squad: { name: string; iconKey: string } }>(
         owner,
         'edit-team-save',

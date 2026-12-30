@@ -9,15 +9,12 @@ import { getLogger } from '@/lib/logger';
 import {
   ErrorState,
   FormField,
-  IconPalette,
   Input,
   LinkButton,
   LoadingState,
   Notice,
   PublicInviteJoinPage,
   SectionCard,
-  Text,
-  Tile,
 } from '@/features/shared/ui';
 import { InvitationCard } from './invitation-card';
 import { describeUnusableInvitation, UNKNOWN_INVITATION } from './unusable-invitation';
@@ -28,8 +25,7 @@ import {
   rememberRecentLeagueCode,
 } from './league-routing';
 import { useInvitationPreviewQuery } from './use-invitation-preview-query';
-import { getTeamIconOption, TEAM_ICON_OPTIONS } from '@/features/teams/team-icon-catalog';
-import { TeamAvatar } from '@/features/teams/team-avatar';
+import { TeamIconField } from '@/features/teams/team-icon-field';
 import { teamReads } from '@/features/teams/use-league-squads-query';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
@@ -164,8 +160,6 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
     },
   });
 
-
-  const selectedIcon = getTeamIconOption(selectedIconKey);
   // A link with no code is as unusable as one the server doesn't know.
   const unusableInvitation = !inviteCode || hasErrorCode(invitationQuery.error, 'LEAGUE_INVITATION_NOT_FOUND')
     ? UNKNOWN_INVITATION
@@ -238,8 +232,6 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
       testId="join-league-page"
       title={title}
     >
-      {/* One column at every width: the page is a narrow card, so a side-by-side split
-          squeezed the icon palette into tiles too small for their labels. */}
       <div className="space-y-5">
         {invitationState}
         {invitationCard}
@@ -277,25 +269,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
                 value={teamName}
               />
             </FormField>
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-medium text-foreground">{displayString('page.leagues.joinLeagueYourIcon')}</legend>
-              <Tile className="flex items-center gap-4" data-testid="join-league-selected-icon" padding="sm">
-                <TeamAvatar iconKey={selectedIconKey} size="lg" />
-                <div className="min-w-0">
-                  <Text as="div" variant="caption">{displayString('page.leagues.joinLeagueSelectedIcon')}</Text>
-                  <Text as="div" size="base" variant="strong">{selectedIcon.label}</Text>
-                </div>
-              </Tile>
-              <IconPalette
-                aria-label={displayString('page.leagues.joinLeagueYourIcon')}
-                onSelect={setSelectedIconKey}
-                optionTestIdPrefix="join-league-team-icon"
-                options={TEAM_ICON_OPTIONS}
-                renderOptionIcon={(icon) => <TeamAvatar iconKey={icon.key} />}
-                testId="join-league-icon-palette"
-                value={selectedIconKey}
-              />
-            </fieldset>
+            <TeamIconField isViewerOwn onChange={setSelectedIconKey} value={selectedIconKey} />
           </div>
         </SectionCard>
       </div>
