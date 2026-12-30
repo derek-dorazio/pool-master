@@ -48,11 +48,13 @@ function readerOver(matches: readonly SportEventRoundMatchStructure[], bracketSe
 const whole = buildContestOffering({ startingSlotId: WILD_CARD, seasonSlotIds: [WILD_CARD, SEMIS, FINAL] });
 const fromSemis = buildContestOffering({ startingSlotId: SEMIS, seasonSlotIds: [SEMIS, FINAL] });
 const finalOnly = buildContestOffering({ startingSlotId: FINAL, seasonSlotIds: [FINAL] });
+/** The playoffs' three slots, with these games in them. */
+const played = (matches: readonly SportEventRoundMatchStructure[]) => ({ seasonSlotIds: new Set([WILD_CARD, SEMIS, FINAL]), shapes: matches });
 
 describe('OfferingParticipantsReader.counted', () => {
   const countsOf = async (matches: SportEventRoundMatchStructure[], bracketSeats: readonly BracketSeat[] = BYES) => {
     const { deps, reader } = readerOver(matches, bracketSeats);
-    return { deps, counts: (await reader.counted(PLAYOFFS, [whole, fromSemis, finalOnly], matches)).map((offering) => offering.participantCount) };
+    return { deps, counts: (await reader.counted(PLAYOFFS, [whole, fromSemis, finalOnly], played(matches))).map((offering) => offering.participantCount) };
   };
 
   it('counts the teams of the whole playoff once each with those on a bye, and gives a start whose teams are still to be decided no count', async () => {
@@ -101,6 +103,15 @@ describe('OfferingParticipantsReader.counted', () => {
     expect((await countsOf(playIns, seats)).counts).toEqual([6, null, null]);
   });
 
+  it('counts every team of the groups for a full tournament, as the World Cup\'s is, whose knockout is an event of its own with its seats still empty', async () => {
+    const groups = shapes([['A1', 'A2'], ['B1', 'B2']], []).filter((match) => match.roundNumber === 1);
+    const { reader } = readerOver(groups, [seat(SEMIS, null, { matchNumber: 1, startingSideNumber: 1 }), seat(SEMIS, null)]);
+
+    const tournament = await reader.counted(PLAYOFFS, [whole], { seasonSlotIds: new Set([WILD_CARD]), shapes: groups });
+
+    expect(tournament.map((offering) => offering.participantCount)).toEqual([4]);
+  });
+
   it('counts no team of a cancelled game\'s empty side as still to come', async () => {
     const { counts } = await countsOf([...AFTER, ...shapes([[null, null]], []).filter((match) => match.roundNumber === 1).map((match) => ({ ...match, status: MatchStatus.CANCELLED }))]);
 
@@ -110,7 +121,7 @@ describe('OfferingParticipantsReader.counted', () => {
   it('gives no count, not zero, while nobody is seated yet', async () => {
     const { reader } = readerOver([]);
 
-    await expect(reader.counted(PLAYOFFS, [finalOnly], [])).resolves.toEqual([{ ...finalOnly, participantCount: null }]);
+    await expect(reader.counted(PLAYOFFS, [finalOnly], played([]))).resolves.toEqual([{ ...finalOnly, participantCount: null }]);
   });
 
   it('reads who is in the slots once for all the offerings that can be counted, no names, and nothing when none can be', async () => {
@@ -121,15 +132,15 @@ describe('OfferingParticipantsReader.counted', () => {
     expect(deps.seats.findSlotSeats).toHaveBeenCalledTimes(1);
     expect(deps.participants.findNamesInOrder).not.toHaveBeenCalled();
     const undecided = readerOver(BEFORE);
-    await undecided.reader.counted(PLAYOFFS, [fromSemis, finalOnly], BEFORE);
+    await undecided.reader.counted(PLAYOFFS, [fromSemis, finalOnly], played(BEFORE));
     expect(undecided.deps.games.slotParticipants).not.toHaveBeenCalled();
   });
 
   it('counts the event\'s field for an event that plays no matches, reading nothing, and gives an empty field no count', async () => {
     const { deps, reader } = readerOver([]);
 
-    expect((await reader.counted(GOLF, [whole], [])).map((offering) => offering.participantCount)).toEqual([156]);
-    expect((await reader.counted({ ...GOLF, participantCount: 0 }, [whole], [])).map((offering) => offering.participantCount)).toEqual([null]);
+    expect((await reader.counted(GOLF, [whole], played([]))).map((offering) => offering.participantCount)).toEqual([156]);
+    expect((await reader.counted({ ...GOLF, participantCount: 0 }, [whole], played([]))).map((offering) => offering.participantCount)).toEqual([null]);
     expect(deps.games.slotParticipants).not.toHaveBeenCalled();
   });
 });

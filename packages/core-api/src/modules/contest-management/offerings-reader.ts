@@ -117,7 +117,8 @@ export class ContestOfferingsReader {
   async ofEvent(event: ContestCreateSportEventState, now: Date = this.now()): Promise<ContestOfferingsRead<CountedOffering>> {
     const templates = await offeredOf(this.deps, await this.deps.templates.findActiveSetupsOfLeagues([event.sportLeagueId]));
     const { read, shapes } = await this.checked(await this.eventLevelOf(templates, () => Promise.resolve(new Map([[event.id, event]])), now), null, now);
-    return { ...read, offerings: await this.deps.participants.counted(event, read.offerings, shapes) };
+    const seasonSlotIds = new Set(read.seasonSlots.filter((row) => row.sportEventId === event.id).map((row) => row.slot.id));
+    return { ...read, offerings: await this.deps.participants.counted(event, read.offerings, { seasonSlotIds, shapes }) };
   }
 
   /**

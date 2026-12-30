@@ -416,7 +416,7 @@ function stateOf(each: OfferableEvent): ContestCreateSportEventState {
 }
 
 describe('ContestOfferingsReader', () => {
-  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[]; bracketProblem?: string; knockoutProblem?: string; games?: { games: number; withoutSpread?: number } } = {}) {
+  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[]; bracketProblem?: string; knockoutProblem?: string; games?: { games: number; withoutSpread?: number }; emptySeatSlotId?: string } = {}) {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const templates = options.templates ?? [pickEm];
     // The events' matches as their shape: week 1's one game, both its teams known.
@@ -453,10 +453,10 @@ describe('ContestOfferingsReader', () => {
         countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
       },
       eventGames: { eventShapes: jest.fn(async (_sportEventIds: readonly string[]) => shapes) },
-      // The two teams of week 1's game, and no bracket seat.
+      // The two teams of week 1's game, and no bracket seat unless the test leaves one empty.
       participants: new OfferingParticipantsReader({
         games: { slotParticipants: jest.fn(async (_season: string, ids: readonly string[]) => ids.filter((id) => id === 'slot-week-1').flatMap((seasonSlotId) => ['team-buf', 'team-kc'].map((participantId) => ({ seasonSlotId, participantId })))) },
-        seats: { findSlotSeats: async () => [] },
+        seats: { findSlotSeats: async () => (options.emptySeatSlotId === undefined ? [] : [{ seatId: 'seat-1', slotId: options.emptySeatSlotId, seedGroupId: null, seed: 1, matchNumber: null, startingSideNumber: null, participantId: null, teamSetAt: null }]) },
         participants: { findNamesInOrder: async () => [] },
         field: { findFieldTeams: async () => null },
       }),
@@ -490,6 +490,23 @@ describe('ContestOfferingsReader', () => {
     expect(read.events.map((each) => each.sportEventId)).toEqual(['event-1']);
     expect(read.templates.map((each) => each.id)).toEqual(['pick-em']);
     expect(read.seasonSlots).toHaveLength(2);
+  });
+
+  it.each([
+    ['gives no count while a later slot of the event waits for a bye', 'event-1', null],
+    ['counts the event\'s teams though a later slot, of another event, still has an empty seat', 'event-2', 2],
+  ])('%s', async (_case, laterEventId, participantCount) => {
+    const fromWeekOne = template('from-week-1', ContestType.TIERED, TemplateCoverageMode.FROM_SLOT, [WEEK_1, WEEK_2]);
+    const { onEvent } = reader(
+      [seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() + 86_400_000) }), seasonSlot(WEEK_2, laterEventId, { startsAt: new Date(NOW.getTime() + 8 * 86_400_000) })],
+      [event('event-1', 1), event('event-2', 8)],
+      () => NOW,
+      { templates: [fromWeekOne], emptySeatSlotId: 'slot-week-2' },
+    );
+
+    const { offerings } = await onEvent();
+
+    expect(offerings.find((offering) => offering.startingSlotId === 'slot-week-1')).toMatchObject({ seasonSlotIds: ['slot-week-1', 'slot-week-2'], participantCount });
   });
 
   it('offers no Clutch Card template on a sport league that cannot score or tier players, and asks only about the leagues of player-pick templates (#2030)', async () => {
