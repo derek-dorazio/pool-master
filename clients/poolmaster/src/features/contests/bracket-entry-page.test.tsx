@@ -292,6 +292,36 @@ describe('Bracket contest entry page', () => {
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
   });
 
+  it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the submit is running', async () => {
+    const filled = filledBracketGames();
+    const complete = gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true });
+    primeMocks({ gamePicks: complete });
+    let answerTheSave: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSave = () => resolve({ data: { ...complete, returnedToDraft: false } });
+    }));
+    let answerTheSubmit: () => void = () => undefined;
+    submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSubmit = () => resolve({ data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }) });
+    }));
+    renderBracketEntry();
+
+    await waitFor(() => expect(screen.getByTestId('bracket-submit')).toBeEnabled());
+    fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('bracket-submit')).toBeDisabled();
+
+    answerTheSave();
+    await waitFor(() => expect(screen.getByTestId('bracket-submit')).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId('bracket-submit'));
+    await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
+
+    answerTheSubmit();
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+  });
+
   it.each([
     ['PREDICTION_WEEK_INCOMPLETE', 'Every game needs a pick before your bracket can be submitted.'],
     ['PREDICTION_TIEBREAKER_MISSING', 'Enter your tiebreaker, the total points of the final, before you submit.'],

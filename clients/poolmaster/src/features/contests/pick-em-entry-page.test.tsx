@@ -245,6 +245,65 @@ describe('Pick\'em contest entry page', () => {
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
   });
 
+  it('keeps Submit week off while a pick is still being saved, so the submit cannot pass the save on its way', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    const complete = pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true });
+    primeMocks({ week: complete });
+    let answerTheSave: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSave = () => resolve({ data: { ...complete, returnedToDraft: false } });
+    }));
+    renderPickEmEntry();
+
+    await waitFor(() => expect(screen.getByTestId('pick-em-submit')).toBeEnabled());
+    fireEvent.click(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId));
+
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
+
+    answerTheSave();
+    await waitFor(() => expect(screen.getByTestId('pick-em-submit')).toBeEnabled());
+  });
+
+  it('takes no press on a pick while the card\'s tiebreaker save or the submit is running, so two answers are never on their way at once', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    primeMocks({ week: pickEmWeekFixture({ games: picked }) });
+    let answerTheTiebreaker: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheTiebreaker = () => resolve({ data: { ...pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true }), returnedToDraft: false } });
+    }));
+    let answerTheSubmit: () => void = () => undefined;
+    submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSubmit = () => resolve({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
+    }));
+    renderPickEmEntry();
+
+    fireEvent.change(await screen.findByTestId('pick-em-tiebreaker-input'), { target: { value: '44' } });
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeEnabled();
+    fireEvent.click(screen.getByTestId('pick-em-submit'));
+
+    // The tiebreaker's save is on its way.
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeDisabled();
+
+    // Then the submit is.
+    answerTheTiebreaker();
+    await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeDisabled();
+    expect(saveGamePicksMock).toHaveBeenCalledTimes(1);
+
+    answerTheSubmit();
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+  });
+
   it('saves a typed tiebreaker with no picks when Submit week is pressed, then submits the week', async () => {
     const picked = week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers) },

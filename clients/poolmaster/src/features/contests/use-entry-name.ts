@@ -9,7 +9,7 @@ import { contestEntryWriteReads } from './use-contest-entries';
 const renameEntryWrite = apiWrite(updateContestEntryMutation, {
   log: { feature: 'entry-name', action: 'entry.rename' },
   invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
-  saved: () => ({ title: displayString('page.contests.entryNameSaved') }),
+  saved: () => ({ title: displayString('page.contests.entryNameSaved'), tone: 'success' }),
 });
 
 /**

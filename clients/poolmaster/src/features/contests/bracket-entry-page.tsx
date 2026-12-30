@@ -122,7 +122,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
         <BracketView
           drawing={drawBracket(gamePicks.games)}
           isOwnEntry
-          picking={canPick ? { isBusy: picks.isPending, onPick: pick } : null}
+          picking={canPick ? { isBusy: picks.isBusy, onPick: pick } : null}
           tiebreaker={canPick ? undefined : describeBracketTiebreaker(gamePicks.tiebreakerValue, scoreUnit)}
         />
       </SectionCard>

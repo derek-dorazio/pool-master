@@ -200,7 +200,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
         <PickEmGames
           canChange={canChange}
           gamePicks={gamePicks}
-          isBusy={picks.isPending}
+          isBusy={picks.isBusy}
           onConfidence={rank}
           onPick={pick}
         />

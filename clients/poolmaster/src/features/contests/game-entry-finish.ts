@@ -21,7 +21,7 @@ type FinishSteps = ReturnType<typeof useGamePicks>['finishSteps'];
 export function gameEntryFinish({
   errorMessage,
   gamePicks: { canSubmit, tiebreaker, tiebreakerValue: savedTiebreaker },
-  steps: { name, onSubmitted, submit, tiebreaker: tiebreakerWrite },
+  steps: { isPickSaving, name, onSubmitted, submit, tiebreaker: tiebreakerWrite },
   submitFallback,
   submits,
 }: {
@@ -62,7 +62,8 @@ export function gameEntryFinish({
       ?? errorMessage(tiebreakerWrite.error, displayString('page.contests.finishTiebreakerFailed'))
       ?? (name.error ? extractErrorMessage(name.error) : null),
     isChanged: name.isChanged || tiebreakerChanged,
-    isFinishing: tiebreakerWrite.isPending || name.isPending || submit.isPending,
+    /** A step is running, or a pick is still being saved: the card's button and fields wait for either. */
+    isFinishing: isPickSaving || tiebreakerWrite.isPending || name.isPending || submit.isPending,
     tiebreakerInvalid: tiebreakerDraft !== null && formText().parse(tiebreakerDraft) !== '' && typedTiebreaker === null,
     tiebreakerText: tiebreakerDraft ?? (savedTiebreaker === null ? '' : String(savedTiebreaker)),
     typedTiebreaker,

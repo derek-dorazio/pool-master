@@ -40,7 +40,7 @@ const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
       return { title: displayString('page.contests.picksBackInDraft'), description: displayString('page.contests.picksBackInDraftSubmitAgain') };
     }
     if (request.body.picks.length === 0 && answer.status === ContestEntryStatus.SUBMITTED) {
-      return { title: displayString('page.contests.tiebreakerSaved') };
+      return { title: displayString('page.contests.tiebreakerSaved'), tone: 'success' };
     }
     return null;
   },
@@ -54,7 +54,7 @@ const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.submit' },
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
-  saved: () => ({ title: displayString('page.contests.picksSubmitted') }),
+  saved: () => ({ title: displayString('page.contests.picksSubmitted'), tone: 'success' }),
 });
 
 /**
@@ -126,12 +126,23 @@ export function useGamePicks({
 
   return {
     /** What the card's one button runs, for `gameEntryFinish`. */
-    finishSteps: { name, onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contest.id)), submit, tiebreaker },
+    finishSteps: {
+      /** A pick is still being saved, so the card's button waits: a submit must not pass a save on its way. */
+      isPickSaving: pickSave.isPending,
+      name,
+      onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contest.id)),
+      submit,
+      tiebreaker,
+    },
     gamePicksQuery,
     name,
     picks: {
       error: pickSave.error,
-      isPending: pickSave.isPending,
+      /**
+       * The picks take no press: one is being saved, or the card's tiebreaker save or submit is
+       * running. Each answers with the whole set of picks, so two must never be on their way at once.
+       */
+      isBusy: pickSave.isPending || tiebreakerSave.isPending || submitWrite.isPending,
       /** Saves the picks a press made. A refusal shows by the games, from `error`. */
       save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }),
       savedInPlace: pickSave.savedInPlace,
