@@ -31,7 +31,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | The top of every page | `PageHeader` |
 | One part of a page | `SectionCard`, or `LockedSection` when the plan leaves it out |
 | Settings: see it, then Edit | `SectionCard` with `edit`, rows with `layout="setting"`, a `FormModal` |
-| An edit of up to three simple fields | `FormModal` |
+| An edit of up to three simple fields | `FormDialog`: the form in a dialog. `FormModal` is the old frame, leaving as its callers move |
 | Anything bigger | `FormPage` with `FormSection`s |
 | One action that saves at once (Start entry, Send reminder, Activate league) | `Button` with `action={{ write, request }}` |
 | An action that cannot be undone, which must ask first (Withdraw, Inactivate, Delete, Remove) | The same `Button`: the question is `asks` on the write's definition. Never a `ConfirmDialog` drawn by the page |
@@ -539,7 +539,35 @@ Every dialog is one of four types (`rules/ux-rules.md` §3 *Placement And Layout
 The dialog frame they share is private to `modal-templates.tsx`, so feature code cannot open a
 raw one.
 
+### `FormDialog` (the one form, in a dialog)
+The form is one piece with frames around it; `FormDialog` is the first frame on it, and the page,
+card and see-then-edit frames move onto it next. Every frame checks, saves, refuses and closes
+the same way, so a screen writes none of that.
+- **Use when:** up to three simple fields, opened from an Edit or Create button.
+- **Don't use when:** more than three fields, a field that needs room, or sections (`FormPage`);
+  a thing looked at before it is changed (`DetailEditModal`); a one-way action with nothing to
+  fill in (a `Button` whose write asks).
+- **A screen gives:** `schema` (the generated request schema, or a `pick` of it: every limit is
+  read from it, and a hand-written schema is never needed), `fields` (the fields as data, each
+  named by a key of the schema, made with the builder: `field.text`, `field.longText`,
+  `field.icon`), `values` (what it starts from), `write` and `request`, `title`, `open`,
+  `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
+  `-message`, each field is `-<key>`).
+- **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
+  or Cancel, a reset, a length typed by hand, a field's "required" sentence.
+- **What it does:** checks on Save and says what is wrong under the field, in the field's name
+  ("League name is required."), with the keyboard on the first one; trims text and sends an
+  optional text left empty as absent; Save can always be pressed, and with nothing changed it
+  closes and sends nothing; while saving, the button spins and every field, Cancel, the X and
+  Escape are held; refused, it stays open and says why at the top of the form, which takes the
+  keyboard; leaving with changes asks "Discard your changes?".
+- **A field kind that is missing** is raised and added to the builder in `form.tsx` first. It is
+  never drawn on the screen beside the form.
+- **Story:** [form-dialog.stories.tsx](./form-dialog.stories.tsx)
+
 ### `FormModal`
+In transition (#4236): the dialog frame before `FormDialog`. New code uses `FormDialog`; each
+caller moves in its area's rebuild, and this leaves with the last one.
 Edit or create something of up to three simple fields, opened by a query parameter so Back and
 links still work. A save closes it and confirms with a toast, never a success box.
 - **Props that matter:** `saveLabel`, `onSave`, `isPending` and `pendingLabel`, `canSave`,

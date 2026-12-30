@@ -1,0 +1,309 @@
+import { displayString } from '@poolmaster/contract/display-strings';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
+import { safeParse, type z } from "zod";
+import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { FormField, Input, Textarea } from "./form-field";
+import { IconPalette, type IconPaletteOption } from "./icon-palette";
+import { ConfirmDialog } from "./modal-templates";
+import { Notice } from "./notice";
+import { Text } from "./text";
+
+/**
+ * The one form. A frame (`FormDialog`, and the page, card and see-then-edit frames as they move
+ * onto it) is this plus its chrome, so every form checks, saves, refuses and closes the same way.
+ * Nothing here is exported from the shared UI index: a screen uses a frame.
+ *
+ * A screen gives a frame five things and nothing else:
+ *
+ * - `schema`: the API's own request schema for the write (the generated one, or a `pick` of it).
+ *   Every limit, length, range and option list is read from it. A form's schema may reshape, by
+ *   picking the fields the form edits; it never adds or changes a limit.
+ * - `fields`: the fields as data, each named by a key of that schema, so a field for a value the
+ *   write does not take does not compile.
+ * - `values`: what the form starts from.
+ * - `write` and `request`: the write's definition and how the checked values become its request.
+ *
+ * What the form then does, in every frame:
+ *
+ * - Checks on Save. A field that is wrong says so under itself and the first one takes the
+ *   keyboard; a marked field checks again as it is typed. The words are built from the field's
+ *   label ("League name is required."), never typed on a screen.
+ * - Trims text, and sends an optional text left empty as absent, so the API judges what the form judged.
+ * - Save can always be pressed. With nothing changed it closes and sends nothing.
+ * - While it saves, the button spins and every field, Cancel, the X and Escape are held.
+ * - Refused, it stays open with what was typed and says why at the top of the form, which takes
+ *   the keyboard and comes into view. Typing again clears it.
+ * - Leaving with changes asks first.
+ */
+export type FormSchema = z.ZodObject;
+
+/** What a form holds for a schema: every key, with an optional one held as its empty value. */
+export type FormValues<Schema extends FormSchema> = { [Key in keyof z.input<Schema>]-?: Exclude<z.input<Schema>[Key], null | undefined> };
+
+/** The keys of a form's values that hold free text, not one of a list. */
+type TextKey<Values> = { [Key in keyof Values & string]: string extends Values[Key] ? Key : never }[keyof Values & string];
+/** The keys that hold one of a known list. */
+type ChoiceKey<Values> = { [Key in keyof Values & string]: Values[Key] extends string ? (string extends Values[Key] ? never : Key) : never }[keyof Values & string];
+
+type FieldWords = {
+  /** The field's name, in sentence case. Its messages are built from it. */
+  label: string;
+  /** How the field works, behind a (?) after the label. */
+  help?: string;
+  /** One short line about format or result only. */
+  helperText?: string;
+};
+
+type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string };
+type LongTextField = FieldWords & { kind: "longText"; key: string };
+type IconField = FieldWords & {
+  kind: "icon";
+  key: string;
+  /** Each option with its icon already drawn. */
+  options: readonly (IconPaletteOption<string> & { icon: ReactNode })[];
+  /** `primary` for line icons that take the text colour. */
+  iconTone?: "primary";
+};
+
+/** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
+export type FormFieldEntry = TextField | LongTextField | IconField;
+
+/**
+ * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
+ * is raised and built here first, never drawn on a screen.
+ *
+ * - `text`: a name, an email, a code. One line.
+ * - `longText`: a description or a message.
+ * - `icon`: one icon out of a set, each drawn by `drawIcon`.
+ */
+export type FormFieldBuilder<Values> = {
+  text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string }) => FormFieldEntry;
+  longText: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
+  icon: <Key extends ChoiceKey<Values>>(key: Key, field: FieldWords & {
+    options: readonly IconPaletteOption<Values[Key] & string>[];
+    drawIcon: (key: Values[Key] & string) => ReactNode;
+    iconTone?: "primary";
+  }) => FormFieldEntry;
+};
+
+/** The builder holds no state; only its types differ by form. */
+function fieldBuilderOf<Values>(): FormFieldBuilder<Values> {
+  return {
+    text: (key, field) => ({ kind: "text", key, ...field }),
+    longText: (key, field) => ({ kind: "longText", key, ...field }),
+    icon: (key, { drawIcon, options, ...field }) => ({
+      kind: "icon",
+      key,
+      ...field,
+      options: options.map((option) => ({ key: option.key, label: option.label, icon: drawIcon(option.key) })),
+    }),
+  };
+}
+
+/** What every frame takes from a screen. */
+export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
+  schema: Schema;
+  fields: (field: FormFieldBuilder<FormValues<Schema>>) => readonly FormFieldEntry[];
+  /** What the form starts from. Read once, when the form opens: a background refresh never overwrites what is being typed. */
+  values: FormValues<Schema>;
+  /** The write's definition. One form, one write. */
+  write: ApiWrite<TAnswer, TRequest> & { savesOnPress?: never };
+  /** The checked values as the write's request. */
+  request: (values: z.output<Schema>) => TRequest;
+  /** What the screen does once saved, beyond what the frame does by itself. */
+  then?: (answer: TAnswer) => void;
+  /** Names the form and everything in it for tests: `-save`, `-message`, and each field by its key. */
+  testId: string;
+};
+
+/** Whether the API takes the write without this value. */
+function isOptional(schema: FormSchema, key: string): boolean {
+  const shape: Readonly<Record<string, z.core.$ZodType | undefined>> = schema.shape;
+  const field = shape[key];
+  return field !== undefined && safeParse(field, undefined).success;
+}
+
+/** The values as the API will judge them: text trimmed, and an optional text left empty sent as absent. */
+function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
+  const sent: Record<string, unknown> = { ...values };
+  for (const field of fields) {
+    if (field.kind !== "text" && field.kind !== "longText") continue;
+    const text = String(values[field.key] ?? "").trim();
+    sent[field.key] = text === "" && isOptional(schema, field.key) ? undefined : text;
+  }
+  return sent;
+}
+
+/**
+ * A failed check in words, from the kind of failure and the field's label. A kind with no words
+ * here is a gap in this table, to be added with its first field: it throws while developing and
+ * never shows the checking library's own English.
+ */
+function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: boolean): string {
+  if (isMissing || (issue.code === "too_small" && issue.origin === "string" && issue.minimum === 1)) {
+    return displayString('page.shared.formRequired', { label });
+  }
+  if (issue.code === "too_big" && issue.origin === "string") {
+    return displayString('page.shared.formTooLong', { label, max: Number(issue.maximum) });
+  }
+  if (import.meta.env.DEV) throw new Error(`The form has no words for a "${issue.code}" check on "${label}". Add them to issueWords.`);
+  return displayString('page.shared.formCheckField', { label });
+}
+
+function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly FormFieldEntry[]): Resolver<FormValues<Schema>, unknown, z.output<Schema>> {
+  return (values) => {
+    const sent = asSent(values, fields, schema);
+    const checked = schema.safeParse(sent);
+    if (checked.success) return { values: checked.data, errors: {} };
+    const errors: Record<string, FieldError> = {};
+    for (const issue of checked.error.issues) {
+      const key = String(issue.path[0]);
+      if (key in errors) continue;
+      const label = fields.find((field) => field.key === key)?.label ?? key;
+      errors[key] = { type: issue.code, message: issueWords(issue, label, sent[key] === undefined) };
+    }
+    return { values: {}, errors: errors as FieldErrors<FormValues<Schema>> };
+  };
+}
+
+/** How a frame's form ended: saved, or left without saving. */
+type FormEnd = () => void;
+
+export type FormEngine<Schema extends FormSchema> = {
+  /** The fields, drawn. A frame places this once. */
+  fields: ReactNode;
+  /** Why the last save was refused, at the top of the form. A frame places this once, above the fields. */
+  message: ReactNode;
+  /** The question asked before changes are discarded. A frame places this once. */
+  discardQuestion: ReactNode;
+  isBusy: boolean;
+  /** Checks and saves; for the frame's form element and its Save. */
+  submit: () => void;
+  /** Leaves without saving, asking first when something was changed. For Cancel, the X and Escape. */
+  leave: () => void;
+  /** For a frame that needs a value as it is typed. */
+  form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
+};
+
+/**
+ * Runs a form for a frame. `onSaved` and `onLeft` are the frame's own: what a dialog, a page or a
+ * card does when the save has landed, and when the person leaves without saving.
+ */
+export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
+  { fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
+  { onLeft, onSaved }: { onLeft: FormEnd; onSaved: FormEnd },
+): FormEngine<Schema> {
+  const fields = fieldsOf(fieldBuilderOf<FormValues<Schema>>());
+  const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
+    defaultValues: values as DefaultValues<FormValues<Schema>>,
+    resolver: resolverOf(schema, fields),
+  });
+  const save = useWrite(write);
+  const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
+  const message = useRef<HTMLDivElement>(null);
+  const { errors, isDirty } = form.formState;
+
+  // Closing the tab with changes asks too. The browser words that question itself.
+  useEffect(() => {
+    if (!isDirty) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [isDirty]);
+
+  const clearRefusal = () => {
+    if (save.error !== null) save.reset();
+  };
+
+  const submit = () => void form.handleSubmit(async (checked) => {
+    if (!form.formState.isDirty) {
+      onLeft();
+      return;
+    }
+    const outcome = await save.run(request(checked));
+    if (!outcome.saved) {
+      message.current?.focus({ preventScroll: true });
+      message.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    then?.(outcome.answer);
+    onSaved();
+  })();
+
+  const leave = () => {
+    if (save.isPending) return;
+    if (form.formState.isDirty) {
+      setIsAskingToDiscard(true);
+      return;
+    }
+    onLeft();
+  };
+
+  return {
+    form,
+    isBusy: save.isPending,
+    leave,
+    submit,
+    message: (
+      // Always there, so it can take the keyboard the moment a refusal fills it.
+      <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
+        {save.refusal === null ? null : <Notice className="mb-4" tone="danger">{save.refusal}</Notice>}
+      </div>
+    ),
+    fields: (
+      // A native group, so one switch holds every field while the save runs. The values were read before it.
+      <fieldset className="m-0 min-w-0 space-y-4 border-0 p-0" disabled={save.isPending} onChange={clearRefusal}>
+        {fields.map((field) => {
+          const id = `${testId}-${field.key}`;
+          const name = field.key as Path<FormValues<Schema>>;
+          const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message;
+          const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
+          if (field.kind === "text") {
+            return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete} data-testid={id} type="text" {...form.register(name)} /></FormField>;
+          }
+          if (field.kind === "longText") {
+            return <FormField key={field.key} {...shared}><Textarea data-testid={id} {...form.register(name)} /></FormField>;
+          }
+          return (
+            <fieldset className="space-y-2" key={field.key}>
+              <legend><Text variant="strong">{field.label}</Text></legend>
+              <IconPalette
+                aria-label={field.label}
+                iconTone={field.iconTone}
+                onSelect={(key) => {
+                  clearRefusal();
+                  form.setValue(name, key as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
+                }}
+                optionTestIdPrefix={id}
+                options={field.options}
+                renderOptionIcon={(option) => option.icon}
+                testId={id}
+                value={String(form.watch(name))}
+              />
+            </fieldset>
+          );
+        })}
+      </fieldset>
+    ),
+    discardQuestion: (
+      <ConfirmDialog
+        cancelLabel={displayString('page.shared.formKeepEditing')}
+        confirmLabel={displayString('page.shared.formDiscard')}
+        description={displayString('page.shared.formDiscardBody')}
+        onCancel={() => setIsAskingToDiscard(false)}
+        onConfirm={() => {
+          setIsAskingToDiscard(false);
+          onLeft();
+        }}
+        onOpenChange={(open) => {
+          if (!open) setIsAskingToDiscard(false);
+        }}
+        open={isAskingToDiscard}
+        testId={`${testId}-discard`}
+        title={displayString('page.shared.formDiscardTitle')}
+        tone="danger"
+      />
+    ),
+  };
+}
