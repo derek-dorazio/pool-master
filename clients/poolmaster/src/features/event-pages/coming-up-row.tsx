@@ -1,8 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useMemo } from 'react';
-import { Link } from 'react-router';
 import type { Sport } from '@poolmaster/contract';
-import { Eyebrow, Grid, Heading, SectionCard, Text, Tile } from '@/features/shared/ui';
+import { Eyebrow, Grid, Heading, LinkTile, SectionCard, Stack, Text } from '@/features/shared/ui';
 import { eventPageCopy, eventPageOfferCopy, formatStartsIn } from './event-page-copy';
 import { withPrimaryOffer } from './event-page-offers';
 import { useUpcomingEventPagesQuery } from './use-event-pages-query';
@@ -28,19 +27,14 @@ export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; te
         {upcoming.map(({ page, primary }, index) => {
           const copy = eventPageCopy(page);
           return (
-            <Link
-              className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              data-testid={`${testId}-${page.urlSegment}`}
-              key={page.id}
-              to={page.path}
-            >
-              <Tile className={index === 0 ? 'h-full space-y-2 border-primary' : 'h-full space-y-2'} padding="md" variant="interactive">
+            <LinkTile emphasis={index === 0 ? 'featured' : 'normal'} key={page.id} testId={`${testId}-${page.urlSegment}`} to={page.path}>
+              <Stack gap="tight">
                 <Eyebrow tone="muted">{formatStartsIn(primary.nextSlot, now)}</Eyebrow>
                 <Heading level={3} variant="card" size="xl">{copy.name}</Heading>
                 <Text as="p" variant="meta">{page.offers.map((offer) => eventPageOfferCopy(copy, offer).contestTypeName).join(' · ')}</Text>
                 <Text as="p" variant="strong" weight="semibold">{displayString('page.eventPages.comingUpSeeWaysTo')}</Text>
-              </Tile>
-            </Link>
+              </Stack>
+            </LinkTile>
           );
         })}
       </Grid>

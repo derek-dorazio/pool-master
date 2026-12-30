@@ -129,7 +129,9 @@ export {
 } from "./modal-templates";
 export { PublicInviteJoinPage } from "./page-templates";
 export type { PrimaryAction } from "./primary-action";
+export { LinkTile } from "./link-tile";
 export { PanelCard, Tile } from "./tile";
+export { PlainList } from "./plain-list";
 export { HeroTile } from "./hero-tile";
 export { Countdown } from "./countdown";
 export { ExpandableRow } from "./expandable-row";
