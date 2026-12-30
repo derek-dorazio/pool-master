@@ -30,9 +30,9 @@ export function Countdown({
 }) {
   const countdown = countdownUntil(until, now);
   const parts = [
-    { label: "Days", value: countdown.days },
-    { label: "Hours", value: countdown.hours },
-    { label: "Min", value: countdown.minutes },
+    { id: "days", label: displayString('page.shared.countdownDays'), value: countdown.days },
+    { id: "hours", label: displayString('page.shared.countdownHours'), value: countdown.hours },
+    { id: "min", label: displayString('page.shared.countdownMinutes'), value: countdown.minutes },
   ];
   return (
     <div
@@ -50,7 +50,7 @@ export function Countdown({
       role="timer"
     >
       {parts.map((part) => (
-        <div className={cn("min-w-16 rounded-xl border px-3 py-2 text-center", toneClassNames[tone].box)} data-testid={testId ? `${testId}-${part.label.toLowerCase()}` : undefined} key={part.label}>
+        <div className={cn("min-w-16 rounded-xl border px-3 py-2 text-center", toneClassNames[tone].box)} data-testid={testId ? `${testId}-${part.id}` : undefined} key={part.id}>
           <b className="block font-display text-xl tabular-nums">{String(part.value).padStart(2, "0")}</b>
           <span className={cn("text-xs uppercase tracking-label", toneClassNames[tone].label)}>{part.label}</span>
         </div>

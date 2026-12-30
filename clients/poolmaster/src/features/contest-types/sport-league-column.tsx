@@ -46,7 +46,7 @@ function sportLeagueColumnItems(
     }
     const shown = lines.slice(0, LINES_PER_SPORT);
     const more = lines.length - shown.length;
-    const moreLine: ChoiceListItem = { depth: 1, isChosen: false, label: `+ ${more} more`, onClick: onPick, testId: `${testId}-${urlSegment}-more`, to: sportLeagueChoiceSearch(urlSegment), tone: 'muted' };
+    const moreLine: ChoiceListItem = { depth: 1, isChosen: false, label: displayString('page.contestTypes.howToPlayMore', { more }), onClick: onPick, testId: `${testId}-${urlSegment}-more`, to: sportLeagueChoiceSearch(urlSegment), tone: 'muted' };
     return [heading, ...shown, moreLine];
   })];
 }

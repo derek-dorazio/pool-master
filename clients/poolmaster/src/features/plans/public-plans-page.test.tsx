@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -78,7 +79,7 @@ describe('PublicPlansPage', () => {
     expect(pro.getByText('Everything in Free, plus')).toBeInTheDocument();
     expect(pro.getByTestId('plan-card-PRO-highlights')).toHaveTextContent('8 more emails');
     expect(screen.getByTestId('plan-card-PREMIUM-highlights')).toHaveTextContent('All years');
-    expect(screen.getByTestId('public-plans-header')).toHaveTextContent('Premium free for 6 months · Every plan: every contest type, live leaderboards, unlimited members');
+    expect(screen.getByTestId('public-plans-header')).toHaveTextContent(`Premium free for 6 months · ${displayString('page.plans.publicPlansEveryPlan')}`);
     expect(listLeaguesMock).not.toHaveBeenCalled();
   });
 
@@ -108,7 +109,7 @@ describe('PublicPlansPage', () => {
 
     await screen.findByTestId('plan-comparison-table');
     expect(screen.getByTestId('public-plans-header')).not.toHaveTextContent(/free for/);
-    expect(screen.getByTestId('public-plans-header')).toHaveTextContent('Every plan: every contest type, live leaderboards, unlimited members');
+    expect(screen.getByTestId('public-plans-header')).toHaveTextContent(displayString('page.plans.publicPlansEveryPlan'));
     expect(screen.getByTestId('public-plans-start')).toHaveTextContent('Start free');
     for (const plan of Object.values(LeaguePlan)) {
       expect(screen.getByTestId(`plan-comparison-column-${plan}`)).not.toHaveAttribute('data-highlighted');
@@ -176,7 +177,7 @@ describe('PublicPlansPage', () => {
     const questions = within(await screen.findByRole('region', { name: 'Questions' }));
 
     expect(questions.queryByText(/choose its plan in league settings/)).not.toBeInTheDocument();
-    fireEvent.click(questions.getByRole('button', { name: 'Who chooses the plan?' }));
+    fireEvent.click(questions.getByRole('button', { name: displayString('page.plans.publicPlansWhoChoosesQuestion') }));
     expect(questions.getByText(/choose its plan in league settings/)).toBeVisible();
   });
 

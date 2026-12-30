@@ -68,7 +68,7 @@ function SportIcons({ sports, testId }: { sports: readonly Pick<HowToPlayCatalog
 /** A sport's leagues on one short line: the first three by name, then how many more. */
 function leagueSummary(leagues: readonly HowToPlayCatalogLeague[]) {
   const names = leagues.slice(0, 3).map((league) => league.name).join(' · ');
-  return leagues.length > 3 ? `${names} + ${leagues.length - 3} more` : names;
+  return leagues.length > 3 ? displayString('page.contestTypes.howToPlayMoreLeagues', { names, more: leagues.length - 3 }) : names;
 }
 
 /** A way to play's steps, numbered, in the words around them. */

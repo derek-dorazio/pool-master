@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
+import { pickEmBoardGames } from './pick-em-board';
 import { bracketLeagueContextFixture } from './test/bracket-fixtures';
 import {
   NFL_TEAMS,
@@ -16,7 +17,7 @@ import {
   week1Games,
   weekPick,
 } from './test/pick-em-fixtures';
-import { awayAtHomeSides } from './test/game-pick-sides';
+import { awayAtHomeSides, neutralSides } from './test/game-pick-sides';
 import { z } from 'zod';
 
 const {
@@ -190,6 +191,19 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick every game to submit: 3 still to pick.');
     expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
+  });
+
+  it.each([
+    ['the away team "at" the home team', false, 'BUF at KC'],
+    ['the two teams "vs" at a neutral site', true, 'BUF vs KC'],
+  ])('says who is at home above a game\'s pick buttons: %s, in the contest page\'s line for the game', async (_, isNeutralSite, line) => {
+    const week = pickEmWeekFixture({ games: week1Games(isNeutralSite ? { 2: { isNeutralSite, sides: neutralSides(NFL_TEAMS.bills, NFL_TEAMS.chiefs) } } : {}) });
+    primeMocks({ week });
+    renderPickEmEntry();
+
+    const contestPageLine = pickEmBoardGames(week.games, () => '').find((game) => game.id === 'match-2')?.matchup;
+    expect(contestPageLine).toBe(line);
+    expect(await screen.findByTestId('pick-em-game-1-2-matchup')).toHaveTextContent(line);
   });
 
   it('offers only the game\'s two teams to pick, with no tie choice', async () => {

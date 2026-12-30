@@ -13,27 +13,14 @@ import { previewOffer } from './preview-offer';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 
 /** The questions under the comparison: who picks a plan, and what a plan does and doesn't limit. */
-const QUESTIONS: readonly { question: string; answer: string }[] = [
-  {
-    question: 'Who chooses the plan?',
-    answer: 'A league\'s commissioners choose its plan in league settings. Members never need one, and never see which plan the league is on.',
-  },
-  {
-    question: 'What happens if we move to a lower plan?',
-    answer: 'Nothing you already have is removed. A full contest stops taking new entries, and features the plan doesn\'t include are locked until you move back up, with everything kept.',
-  },
-  {
-    question: 'Is there a limit on members?',
-    answer: 'No. Invite as many people as you like on every plan. Plans set how many entries each contest takes.',
-  },
-  {
-    question: 'What is a sports league?',
-    answer: 'The PGA TOUR, the NFL, the NBA and so on. Each plan sets how many sports leagues its contests can use in a year.',
-  },
-];
-
-/** What every plan has, as the header's fact line. */
-const EVERY_PLAN = 'Every plan: every contest type, live leaderboards, unlimited members';
+function planQuestions(): { question: string; answer: string }[] {
+  return [
+    { question: displayString('page.plans.publicPlansWhoChoosesQuestion'), answer: displayString('page.plans.publicPlansWhoChoosesAnswer') },
+    { question: displayString('page.plans.publicPlansLowerPlanQuestion'), answer: displayString('page.plans.publicPlansLowerPlanAnswer') },
+    { question: displayString('page.plans.publicPlansMemberLimitQuestion'), answer: displayString('page.plans.publicPlansMemberLimitAnswer') },
+    { question: displayString('page.plans.publicPlansSportsLeagueQuestion'), answer: displayString('page.plans.publicPlansSportsLeagueAnswer') },
+  ];
+}
 
 /** Where a signed-in visitor chooses a plan: the plan page of the one league they run, else their leagues. */
 function useChoosePlanPath(isAuthenticated: boolean): string {
@@ -70,12 +57,14 @@ export function PublicPlansPage() {
   );
 
   const offer = plansQuery.data ? previewOffer(plansQuery.data, locale) : null;
+  // What every plan has, as the header's fact line.
+  const everyPlan = displayString('page.plans.publicPlansEveryPlan');
 
   return (
     <section className="space-y-8" data-testid="public-plans-page">
       <PageHeader
         actions={action('public-plans-start')}
-        meta={offer ? `${offer} · ${EVERY_PLAN}` : EVERY_PLAN}
+        meta={offer ? `${offer} · ${everyPlan}` : everyPlan}
         testId="public-plans-header"
         title={displayString('page.plans.publicPlansPlans')}
       />
@@ -101,7 +90,7 @@ export function PublicPlansPage() {
       )}
 
       <SectionCard testId="public-plans-questions" title={displayString('page.plans.publicPlansQuestions')}>
-        <FaqList items={QUESTIONS} testId="public-plans-question" />
+        <FaqList items={planQuestions()} testId="public-plans-question" />
       </SectionCard>
 
       {auth.isAuthenticated ? null : (

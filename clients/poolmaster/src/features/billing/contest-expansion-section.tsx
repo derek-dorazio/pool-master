@@ -126,7 +126,7 @@ export function ContestExpansionSection({
                   </Button>
                 )}
                 key={offer.entriesPerContest}
-                name={`Up to ${offer.entriesPerContest}`}
+                name={displayString('page.billing.contestExpansionUpTo', { entries: offer.entriesPerContest })}
                 testId={`contest-expansion-offer-${offer.entriesPerContest}`}
                 value={describeOfferPrice(offer, state.paymentsEnabled, locale)}
               />
