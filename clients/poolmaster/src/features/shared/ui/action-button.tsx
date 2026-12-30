@@ -1,10 +1,10 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useWrite, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
-import { dismissToast, showToast } from "@/lib/toast-store";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
 import { cn } from "./class-names";
 import { ConfirmDialog } from "./modal-templates";
+import { useRefusalMessage } from "./use-refusal-message";
 
 /**
  * What a press sends: the write's definition, and the request built from what the person sees.
@@ -13,7 +13,7 @@ import { ConfirmDialog } from "./modal-templates";
  * the API has saved it (open the new entry's page); it gets the answer and nothing else.
  */
 export type ButtonAction<TAnswer, TRequest, TShown> = {
-  /** An `apiWrite` definition. A save on a press (`apiSaveOnPress`) is refused: only the pick choice and its `SavedLine` speak for one. */
+  /** An `apiWrite` definition. A save on a press (`apiSaveOnPress`) is refused: only `Switch` and the pick choice, with their `SavedLine`, speak for one. */
   write: ApiWrite<TAnswer, TRequest, TShown> & { savesOnPress?: never };
   request: TRequest;
   then?: (answer: TAnswer) => void;
@@ -107,21 +107,19 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   // React Query says "pending" a moment after the press, so two presses in one task would both
   // get through on that alone. The press itself marks the run as sent.
   const isSent = useRef(false);
-  // This button's last refusal, still showing: the next press takes it away, so refusals never pile up.
-  const shownRefusal = useRef<number | null>(null);
+  const refusalMessage = useRefusalMessage();
 
   const run = async () => {
     if (isSent.current) return;
     isSent.current = true;
-    if (shownRefusal.current !== null) dismissToast(shownRefusal.current);
-    shownRefusal.current = null;
+    refusalMessage.clear();
     // `run` takes `shown` only for a definition that types one; the action's own type has already held the caller to that.
     const send: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = write.run;
     const outcome = await send(action.request, shown);
     isSent.current = false;
     if (!outcome.saved) {
       // With no question open there is nowhere in place to say it: the app-level message does, and stays.
-      if (asks === undefined) shownRefusal.current = showToast({ title: outcome.refusal, tone: "danger" });
+      if (asks === undefined) refusalMessage.show(outcome.refusal);
       return;
     }
     setIsAsking(false);
