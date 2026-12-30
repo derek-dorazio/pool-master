@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import type { Sport } from '@poolmaster/contract';
-import { Eyebrow, Heading, SectionCard, Text, Tile } from '@/features/shared/ui';
+import { Eyebrow, Grid, Heading, SectionCard, Text, Tile } from '@/features/shared/ui';
 import { eventPageCopy, eventPageOfferCopy, formatStartsIn } from './event-page-copy';
 import { withPrimaryOffer } from './event-page-offers';
 import { useUpcomingEventPagesQuery } from './use-event-pages-query';
@@ -24,7 +24,7 @@ export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; te
   }
   return (
     <SectionCard bare testId={testId} title={displayString('page.eventPages.comingUpComingUp')}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <Grid columns={3}>
         {upcoming.map(({ page, primary }, index) => {
           const copy = eventPageCopy(page);
           return (
@@ -43,7 +43,7 @@ export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; te
             </Link>
           );
         })}
-      </div>
+      </Grid>
     </SectionCard>
   );
 }

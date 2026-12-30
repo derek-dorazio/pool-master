@@ -36,9 +36,7 @@ import {
   ContestType,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
-  enteredBy,
-  hasSubmittedSlot,
-  EnteredBy,
+  hasEntered,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
   contestRoundCoverage,
@@ -992,14 +990,15 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
 /**
  * The entries the room lists to a viewer (#4227): every one once the event's picks are revealed;
  * until then the viewer's own, and another team's only once it has entered, by the rule the
- * contest's entry list goes by (`enteredBy`), so a draft shows to its own team alone (#1739).
+ * contest's entry list goes by (`hasEntered`), so a draft shows to its own team alone (#1739).
  */
 function listedEntriesOf(
   { contestType, entries, picksRevealed }: Pick<SelectionContext, 'contestType' | 'entries' | 'picksRevealed'>,
   actorEntryIds: ReadonlySet<string>,
 ): ContestEntry[] {
-  if (picksRevealed || enteredBy(contestType) === EnteredBy.JOINING) return entries;
-  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasSubmittedSlot(entry));
+  if (picksRevealed) return entries;
+  // A squares contest has no room, so no entry here enters by a box.
+  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasEntered(contestType, { slots: entry.slots, holdsABox: false }));
 }
 
 /** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */

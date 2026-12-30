@@ -2110,6 +2110,13 @@ export interface ContestEntryRepository {
    */
   isEntryOfSquad(entryId: string, contestId: string, squadId: string): Promise<boolean>;
   /**
+   * Whether this entry holds a box of its squares contest, which is what enters one (#4263): asked
+   * before the entry is shown to another team. One statement, and no box is read.
+   * Don't use for: a contest's entries (`findListedOnGrid`), or which boxes an entry holds
+   * (`ContestSquaresRepository.findSquares`).
+   */
+  holdsABox(entryId: string): Promise<boolean>;
+  /**
    * The ids alone of the squad's entries in one contest, drafts included, in entry-number order (#1197).
    * Don't use for: whether one named entry is among them (`isEntryOfSquad`).
    */

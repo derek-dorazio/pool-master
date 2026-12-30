@@ -697,8 +697,9 @@ accumulate.
   hover colour. `asChild` puts the style on a `Link`. An icon is an `Icon`, whose `tone` colours
   it. Where a pattern repeats inside
   a composite (`SectionRow`, `PageHeader`'s fact line) the composite owns it, and the page
-  passes plain content. Pages keep layout classes (flex, gap, margin, width, text alignment and
-  wrapping) and never set font size, weight, family, slant, line height, case, tracking,
+  passes plain content. Space, rows and columns are `Stack`, `Row`, `Grid` and `InlinePair`, never
+  a new hand-typed flex, grid, gap or `space-y-` class; pages keep the rest of the layout classes
+  (width, text alignment, wrapping) and never set font size, weight, family, slant, line height, case, tracking,
   figures or any text colour (icons included).
   `rules:check:text-styles` counts those classes in each web source file outside
   `features/shared/ui` against `scripts/text-style-baseline.json`: a file over its entry fails,

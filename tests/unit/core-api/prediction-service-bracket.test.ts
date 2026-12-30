@@ -383,6 +383,7 @@ describe('PredictionService on a bracket — what each viewer sees, and the scor
   it('shows another team only the games\' real teams, no picks, points or tiebreaker before the event starts', async () => {
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
 
     const view = await context.service.getGamePicks({ ...context.input, actorUserId: context.bob.id });
 
