@@ -232,6 +232,18 @@ describe("SectionCard's title bar and footer around its reads", () => {
     expect(screen.getByTestId("card-footer")).toHaveAttribute("href", "/entries");
   });
 
+  it("draws neither the filter nor the footer link the data decides when the read failed, and never asks for them", async () => {
+    const footer = vi.fn(() => ({ label: "All entries", testId: "card-footer", to: "/entries" }));
+    const trailing = vi.fn(() => ({ label: "Entry", onChange: () => undefined, options: [], value: "" }));
+    inApp(<SectionCard footer={footer} reads={readOf("entries", standing("failed", []))} testId="card" title="Your entries" trailing={trailing}>{() => null}</SectionCard>);
+
+    expect(await screen.findByTestId("card-error")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("card-footer")).not.toBeInTheDocument();
+    expect(footer).not.toHaveBeenCalled();
+    expect(trailing).not.toHaveBeenCalled();
+  });
+
   it("pads a state line once: by itself in a plain card, by the body in a padded one, and in a card of its own when bare", () => {
     inApp(
       <>

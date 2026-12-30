@@ -29,10 +29,10 @@ npm run gallery:build --workspace=@poolmaster/poolmaster  # static copy in story
   out of coverage.
 - CI builds the gallery in `poolmaster-build`, so a story that no longer fits its component
   fails there, and keeps the build as the run's `component-gallery` artifact.
-- The published copy is a private Artifact,
-  https://claude.ai/artifact/6TLWdXH5ggputdaXaxD9BS. To refresh it, run `gallery:build`, then
-  `node scripts/prepare-gallery-copy.mjs <out-dir>` here, and publish `<out-dir>/index.html` to
-  that URL with `root` `<out-dir>` and the `files` listed in `<out-dir>/files.json`.
+- The published copy is on the repository's GitHub Pages site, public as the repository is and
+  marked `noindex`. `.github/workflows/gallery.yml` rebuilds and publishes it after each merge to
+  `main` that touches the web app or the contract package; it gates nothing
+  (`docs/CI-AND-QUALITY-GATES.md`, *The component gallery on GitHub Pages*).
 
 ## Build Metadata
 

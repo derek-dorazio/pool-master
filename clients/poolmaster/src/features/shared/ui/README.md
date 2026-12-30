@@ -4,7 +4,8 @@ This file is the one catalog of the web app's shared pieces: what each one is fo
 it, when to reach for something else, and the props that matter. `rules/ux-rules.md` says which
 pattern a situation calls for and links here; `rules/react-ui-rules.md` holds the rules that
 enforce them. Each entry links to its gallery story, which shows every variant in light and dark
-at phone and desktop widths: run `npm run gallery` in `clients/poolmaster`.
+at phone and desktop widths: run `npm run gallery` in `clients/poolmaster`, or open the copy
+published from `main` on the repository's GitHub Pages site (`.github/workflows/gallery.yml`).
 
 The shared layer has three levels:
 
@@ -273,7 +274,7 @@ Copy to clipboard. It says Copied, shows an inline error when the browser refuse
 - **Story:** [copy-button.stories.tsx](./copy-button.stories.tsx)
 
 ### `SavedLine`
-The quiet "Saved" beside choices that save on a press, such as a game pick.
+The quiet "Saved" beside choices that save on a press, such as a game pick. A `Switch` shows its own.
 - **Use when:** the write is an `apiSaveOnPress` (`rules/react-ui-rules.md` §4 *Writes*); put it in the section's `trailing` slot.
 - **Props that matter:** `savedInPlace`, which only `useWrite` gives, for that kind of write alone.
 - **Don't:** show a toast for each press, or build the value from a page's own state.
@@ -454,9 +455,22 @@ A labelled drop-down filter. `YearPicker` is the one season picker, the `FilterP
   [year-picker.stories.tsx](./year-picker.stories.tsx)
 
 ### `Switch`
-An on/off setting that takes effect the moment it is flipped, such as an email notification.
-- **Don't use when:** the choice is saved with a form; that is a `Checkbox`.
-- **Props that matter:** `checked`, `onCheckedChange`, `label` for a screen reader.
+The switch (a toggle): one setting that is on or off and takes effect the moment it is flipped.
+- **Use when:** the setting applies at once and has no Save, such as an email notification. It is
+  the `aside` of a `SectionRow` with `layout="setting"`.
+- **What it does for you:** give it `action={{ write, request }}` and it saves the flip itself
+  (#4254). It shows where it is going at once, with a spinner in its knob, and takes no second
+  press until the save lands. Then it says a quiet "Saved" beside itself. Refused, it goes back
+  and says its name and why in the app-level message, which stays until dismissed. Switches given the same
+  write are one group: the others wait while one saves, and "Saved" shows beside the latest.
+- **Don't use when:** the choice is saved with a form (`Checkbox`); it filters or changes the view
+  of what is on the page (`ViewFilter`); it is one of several choices (`ChoiceChips`); it is an
+  action, or should ask first (`Button`).
+- **Props that matter:** `checked` (what the API last said), `label` for a screen reader, and
+  `action`: an `apiSaveOnPress` write and the request for the value flipped to.
+- **Don't:** call `useWrite` beside it, hold the flipped value on the page, or draw its "Saved" or
+  its refusal. `onCheckedChange`, a switch that saves nothing, is in transition and takes no new
+  caller.
 - **Story:** [switch.stories.tsx](./switch.stories.tsx)
 
 ### `DateTimeField` and `TimeZoneSelect`

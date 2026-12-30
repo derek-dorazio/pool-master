@@ -1,0 +1,64 @@
+# The component gallery on GitHub Pages (#4253, epic #4236; owner 2026-12-30).
+#
+# Storybook, built from main and published where the owner and every agent can open it without
+# running anything. It is not part of the app's deploy. It gates nothing: no check, ruleset or
+# other workflow reads this run, and a failed run blocks no merge (docs/CI-AND-QUALITY-GATES.md,
+# "The component gallery on GitHub Pages"). The site is public, as the repository is; revisit
+# the hosting if the repository goes private.
+#
+# The build job has read access only and receives no secret. The deploy job alone holds the
+# Pages permissions. Shape and concurrency follow GitHub's own Pages starter workflow.
+name: gallery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'clients/poolmaster/**'
+      - 'packages/contract/**'
+      - '.github/workflows/gallery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time. A run in progress finishes; runs queued behind it collapse to the latest.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: gallery-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      # The contract package's generated output is built, never committed.
+      - name: all - contract output
+        run: npm run api:refresh
+      - name: poolmaster - build component gallery
+        run: npm run gallery:build --workspace @poolmaster/poolmaster
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: clients/poolmaster/storybook-static
+
+  deploy:
+    name: gallery-deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

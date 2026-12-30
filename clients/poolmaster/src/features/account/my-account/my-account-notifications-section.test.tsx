@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { OptionalEmailCategory } from '@poolmaster/contract';
+import { getShownToasts } from '@/lib/toast-store';
 import { mockApi } from '@/test/msw-api';
 import { buildEmailPreferences, primeMyAccount, renderMyAccount } from '@/test/my-account-harness';
 
@@ -46,14 +47,18 @@ describe('My account › Email notifications', () => {
 
     // It shows off straight away, before the answer comes back.
     await waitFor(() => expect(results).toHaveAttribute('aria-checked', 'false'));
-    expect(results).toBeDisabled();
+    expect(results).toHaveAttribute('aria-busy', 'true');
+    // The answer is the whole set, so the other switches wait for it.
+    expect(screen.getByRole('switch', { name: 'Live standings' })).toHaveAttribute('aria-disabled', 'true');
     expect(mockApi.updateUserEmailPreference).toHaveBeenCalledWith(expect.objectContaining({
       path: { userId: 'me' },
       body: { category: OptionalEmailCategory.RESULTS, enabled: false },
     }));
     answer({ data: preferencesWith(OptionalEmailCategory.RESULTS, false) });
-    await waitFor(() => expect(results).toBeEnabled());
+    expect(await screen.findByText('Saved')).toBe(screen.getByTestId('my-account-notifications-RESULTS-saved'));
+    expect(results).not.toHaveAttribute('aria-busy');
     expect(results).not.toBeChecked();
+    expect(getShownToasts()).toEqual([]);
     expect(mockApi.getUserEmailPreferences).toHaveBeenCalledTimes(1);
   });
 
@@ -68,7 +73,7 @@ describe('My account › Email notifications', () => {
     const results = await screen.findByRole('switch', { name: 'Results' });
     fireEvent.click(results);
 
-    expect(await screen.findByTestId('my-account-notifications-save-error')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Something went wrong. Please try again.');
     expect(results).toBeChecked();
   });
 

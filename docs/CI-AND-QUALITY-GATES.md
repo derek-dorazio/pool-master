@@ -84,6 +84,18 @@ log tail, and the next green run closes it. `scripts/scheduled-run-alarm.test.mj
 scheduled workflow is missing from the alarm's list. A run GitHub's scheduler skips never
 completes, so it raises nothing.
 
+### The component gallery on GitHub Pages
+
+`.github/workflows/gallery.yml` (#4253) builds Storybook from `main` and publishes it to GitHub
+Pages when a push changes `clients/poolmaster` or `packages/contract`, or when it is started by
+hand. It is not part of the app's deploy, holds no secret, and **gates nothing**: no ruleset,
+check or other workflow reads it, so a failed `gallery` run does not make `main` red and blocks
+no merge, and it is not the red main the `fix-broken-ci` skill is for. Whoever merged the change
+that broke it fixes it in their next PR; the `poolmaster-build` job already fails a PR whose
+stories do not build, so a failure here is almost always Pages itself (the repository's
+Settings, Pages, Source must be "GitHub Actions"). The site is public and carries a `noindex`
+tag; the hosting is revisited if the repository goes private.
+
 ### Why the gated jobs carry `!cancelled()`
 
 A path-filter job called `changes` classifies which areas a change touches,

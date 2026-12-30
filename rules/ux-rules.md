@@ -126,7 +126,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   `SectionRow`s with `layout="setting"` (the name left and the value right), and
   the one Edit in the title that opens the group's `FormModal`. A setting that takes effect the
   moment it is flipped, such as an email notification, is a `Switch` in its row,
-  with no Save; a refused flip goes back and says why in a `Notice`. How a group
+  with no Save. The `Switch` saves the flip, says a quiet "Saved" beside itself and,
+  refused, goes back and says why in the app-level message (#4254). How a group
   or a row works sits behind a (?) `HelpTip`, never as a sentence. Destructive
   rows go in a `SectionCard` with `tone="danger"`, last, each confirming
   first. It is a grouped list of label/value rows, so it maps one to one onto a
@@ -171,7 +172,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   phones (iOS Safari zooms in on anything smaller), cards and the page shell
   use less padding below `sm`, and dialogs size to `dvh`, not `vh`. Text
   links (the `link` button, breadcrumbs, section footer links, the footer,
-  sortable column headers) are 44px tall below `sm` and checkboxes 24px; a text
+  sortable column headers) are 44px tall below `sm` and checkboxes 24px; a
+  `Switch` is drawn 24px tall and takes a press within 44px; a text
   link a feature draws itself takes `PHONE_TAP_TARGET` (#930). A checkbox sits
   inside its `<label>` with its text, so the whole label carries the tap (a
   checkbox input can draw no larger hit area of its own).
