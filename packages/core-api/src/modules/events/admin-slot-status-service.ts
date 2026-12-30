@@ -254,7 +254,7 @@ export class AdminSlotStatusService {
    * follow it, so only the contests its finish reaches, counted once for both finishing moves.
    */
   private async unplayedConsequencesOf(slot: SeasonSlotStatusState, targets: readonly AdminSlotStatusTarget[]): Promise<SlotStatusMoveConsequence[]> {
-    const finish = targets.length === 0 ? null : await this.deps.contests.countFinishingWithSeasonSlot(slot, CONTEST_SETTLES_FROM);
+    const finish = targets.length === 0 ? null : await this.deps.contests.countFinishingWithSeasonSlot(slot.seasonSlotId, CONTEST_SETTLES_FROM);
     // Until its Season's schedule is stated complete, the feed may still list an event for it (#3505).
     const finishReach = { ...(finish ?? { settles: NO_CONTEST_REACH, finishes: NO_CONTEST_REACH }), eventMayStillBeMade: !isSeasonScheduleComplete(slot.seasonScheduleState) };
     const undoable = false;
@@ -294,9 +294,9 @@ export class AdminSlotStatusService {
   private async consequencesOf({ event, slots, slot }: EventSlot, targets: readonly AdminSlotStatusTarget[]): Promise<SlotStatusMoveConsequence[]> {
     const { sportEventId, seasonSlotId } = slot;
     const [finish, goesLive, play] = await Promise.all([
-      targets.some(isSlotStatusSettled) ? this.deps.contests.countFinishingWithSeasonSlot(slot, CONTEST_SETTLES_FROM) : null,
+      targets.some(isSlotStatusSettled) ? this.deps.contests.countFinishingWithSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM) : null,
       targets.includes(SeasonSlotStatus.IN_PROGRESS) && startsTestSlotNow(slot, SeasonSlotStatus.IN_PROGRESS)
-        ? this.deps.contests.countCoveringSeasonSlot(slot, CONTEST_GOES_LIVE_FROM)
+        ? this.deps.contests.countCoveringSeasonSlot(seasonSlotId, CONTEST_GOES_LIVE_FROM)
         : NO_CONTEST_REACH,
       targets.includes(SeasonSlotStatus.COMPLETED) ? this.deps.slotPlays.findOfSlot({ sportEventId, seasonSlotId }) : null,
     ]);

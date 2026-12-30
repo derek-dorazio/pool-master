@@ -5,17 +5,15 @@
 import { randomUUID } from 'node:crypto';
 import type { ContestRepository, ContestSquaresRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, MatchStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { InMemorySquares } from '../../support/in-memory-squares';
 import { squaresGameOf } from '../../support/match-sides';
-import { asWriteRouteCalls, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { integrationAdapters, asWriteRouteCalls, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedSquaresContest, SQUARES_KICKOFF } from '../squares-fixture';
 import { gameLocksAt, refreshEventLocks } from '../event-locks';
-import { rowLocksOver } from '../../support/lock-code';
 
 const HOUR = 60 * 60 * 1000;
 const KICKOFF = SQUARES_KICKOFF;
@@ -58,7 +56,7 @@ async function postgresWorld(): Promise<SquaresWorld> {
   const games = new Map<string, string>();
   return {
     squares: asWriteRouteCalls(integrationOwners().contests.squares),
-    contests: asWriteRouteCalls(new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))),
+    contests: asWriteRouteCalls(integrationAdapters().contests),
     board: async () => {
       const fixture = await seedSquaresContest();
       games.set(fixture.contestId, fixture.gameId);

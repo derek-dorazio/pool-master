@@ -2,7 +2,7 @@
  * Contest templates: the commissioner's list and the root admin's edits, against a stateful
  * template store that filters the way the Prisma adapter does. Tests assert the stored rows.
  */
-import type { ContestCatalogEntry, ContestConfigTemplateRepository } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestSetupRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
 import { GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import {
@@ -63,7 +63,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
 }
 
 /**
- * Mirrors PrismaContestConfigTemplateRepository: Create contest's choices are a sport league's own
+ * Mirrors PrismaContestSetupRepository: Create contest's choices are a sport league's own
  * active templates covering any of the asked slot definitions; an update takes the default off the
  * other template of its sport league and contest type, and replaces the slots it is given.
  * `definitions` are the slot definitions each sport league has.
@@ -76,23 +76,23 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
   const listed = (picks: (row: ContestConfigTemplate) => boolean) => [...store.values()]
     .filter(picks)
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name));
-  const repository: ContestConfigTemplateRepository = {
-    countOfSportLeague: () => { throw new Error('Only a league\'s delete counts its templates'); },
+  const repository: ContestSetupRepository = {
+    countSetupsOfSportLeague: () => { throw new Error('Only a league\'s delete counts its templates'); },
     findPlayerPickLeagueIdsOf: () => { throw new Error('The template service asks nothing about the sync\'s leagues'); },
-    findListedSlotDefinitionIds: () => { throw new Error('The template service asks nothing about the sync\'s slots'); },
-    findById: async (id) => store.get(id) ?? null,
-    findByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
-    hasContests: async (id) => templatesWithContests.has(id),
-    findOfferedContestTypes: async () => new Map(),
-    offersPlayerPicks: async () => false,
+    findSlotDefinitionIdsOfSetups: () => { throw new Error('The template service asks nothing about the sync\'s slots'); },
+    findSetupById: async (id) => store.get(id) ?? null,
+    findSetupsByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
+    setupHasContests: async (id) => templatesWithContests.has(id),
+    findContestTypesOfSetups: async () => new Map(),
+    hasSetupPickingPlayers: async () => false,
     findPlayerPickLeagueIds: async () => new Set(),
-    findOfLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
-    findCatalogEntries: async () => listed((row) => row.active).map(catalogEntryOf),
-    findActiveOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
-    findActiveDefaultsListing: async (slotDefinitionIds) => listed((row) => row.active && row.isDefault && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
-    findActiveCoveringSlotDefinitions: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
+    findSetupsOfSportLeague: async (sportLeagueId) => listed((row) => row.sportLeagueId === sportLeagueId),
+    findSetupCatalogEntries: async () => listed((row) => row.active).map(catalogEntryOf),
+    findActiveSetupsOfLeagues: async (sportLeagueIds) => listed((row) => row.active && sportLeagueIds.includes(row.sportLeagueId)),
+    findDefaultSetupsListing: async (slotDefinitionIds) => listed((row) => row.active && row.isDefault && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
+    findSetupChoicesCovering: async (sportLeagueId, slotDefinitionIds) => listed((row) =>
       row.active && row.sportLeagueId === sportLeagueId && row.slots.some((covered) => slotDefinitionIds.includes(covered.id))),
-    edit: async (id, { slotDefinitionIds, ...updates }) => {
+    editSetup: async (id, { slotDefinitionIds, ...updates }) => {
       const existing = store.get(id);
       if (!existing) throw new Error(`Record to update not found: template ${id}`);
       if (updates.isDefault === true) {
@@ -109,9 +109,10 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
       store.set(id, updated);
       return updated;
     },
-    findSlotDefinitions: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   };
   return { store, templatesWithContests, service: new ContestConfigTemplateService(repository, {
+    findOfSportLeague: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
+  }, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
   }, leaguePollSizesOf(pollRankCounts)) };
 }

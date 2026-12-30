@@ -21,7 +21,7 @@ import { ContestManagementService, type ContestManagementServiceDeps } from './s
 import type {
   BracketSeatRepository,
   ClosedYearReader,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   ContestConfigurationRepository,
   ContestRepository,
   LeagueRepository,
@@ -34,7 +34,9 @@ import type {
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
   SportLeagueSeasonRepository,
+  SquadRepository,
 } from '@poolmaster/shared/db';
+import { SquadsYetToEnterReader } from './squads-yet-to-enter';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
@@ -44,10 +46,11 @@ export interface ContestManagementPorts {
   /** The Seasons' teams (#3075), which a whole-Season pool must hold exactly. */
   readonly bracketSeats: Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds'>;
   readonly clutchCardOfferings: ClutchCardOfferingReader;
-  readonly contestConfigTemplates: ContestConfigTemplateRepository;
+  readonly contestSetups: ContestSetupRepository;
   readonly contestConfigurations: ContestConfigurationRepository;
   readonly contests: ContestRepository;
   readonly leagues: Pick<LeagueRepository, 'findById'>;
+  readonly squads: Pick<SquadRepository, 'findActiveNames'>;
   /** Which championship years a league has closed (#3971): the Plan page counts the others. */
   readonly closedYears: ClosedYearReader;
   readonly playerTierSets: PlayerTierSetRepository;
@@ -66,7 +69,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
+  ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestSetups' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'squads' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -86,7 +89,8 @@ export function createContestManagementService(
     now: systemClock,
     contests: ports.contests,
     leagues: ports.leagues,
-    configTemplates: ports.contestConfigTemplates,
+    squadsYetToEnter: new SquadsYetToEnterReader({ contests: ports.contests, squads: ports.squads }),
+    contestSetups: ports.contestSetups,
     configurations: ports.contestConfigurations,
     tiers: options.tiers,
     logger,
@@ -137,9 +141,9 @@ export function createContestOpeningReader(ports: Pick<ContestManagementPorts, '
  * The commissioner notices' read of the default setups' offerings (#3955): built by the steps
  * Create contest's offerings are, loading only what the notices are about.
  */
-export function createNoticeOfferingsReader(ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents' | 'sportLeagueSeasons' | 'bracketSeats'>): NoticeOfferingsReader {
+export function createNoticeOfferingsReader(ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestSetups' | 'playerTierSets' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents' | 'sportLeagueSeasons' | 'bracketSeats'>): NoticeOfferingsReader {
   return new NoticeOfferingsReader({
-    templates: ports.contestConfigTemplates,
+    templates: ports.contestSetups,
     seasons: ports.seasonSlotEvents,
     slots: ports.sportLeagueSeasons,
     sportEvents: createContestSportEventReader({

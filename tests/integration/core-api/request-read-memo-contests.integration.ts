@@ -9,7 +9,7 @@ import {
   ParticipantType,
   SeasonSlotStatus,
 } from '@poolmaster/shared/domain';
-import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
@@ -18,7 +18,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
-import { rowLocksOver } from '../../support/lock-code';
 import { expectAtMostStatements, recordStatements } from '../statement-log';
 
 // The request read memo over the contest, configuration, team membership, sport event and sport
@@ -37,8 +36,8 @@ beforeEach(async () => {
 
 function repos() {
   return {
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
+    contests: integrationAdapters().contests,
+    configurations: integrationAdapters().contestConfigurations,
     squadMemberships: integrationAdapters().squadMemberships,
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagues,

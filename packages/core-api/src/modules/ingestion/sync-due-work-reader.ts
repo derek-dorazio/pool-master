@@ -9,7 +9,7 @@ import type {
   BoxScoreGameView,
   BoxScoreLeagueRef,
   CompletedFieldEventView,
-  ContestConfigTemplateRepository,
+  ContestSetupRepository,
   CorrectionWindowLeagueRef,
   CoveredSlotAwaitingSettleView,
   CoveredSlotWithoutGamesView,
@@ -39,7 +39,7 @@ export interface SyncDueWorkReaderDeps {
   events: SyncDueEventReader;
   slotPlays: Pick<SlotPlayReader, 'findEventIdsOnSlots'>;
   contests: Pick<SportEventContestReader, 'findSlotsOfContestsCovering'>;
-  templates: Pick<ContestConfigTemplateRepository, 'findPlayerPickLeagueIdsOf'>;
+  templates: Pick<ContestSetupRepository, 'findPlayerPickLeagueIdsOf'>;
   definitionMappings: Pick<ProviderDefinitionMappingRepository, 'findLeaguesNamingPositions'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findScoresLastChanged'>;
   providers: Pick<ProviderSettingsRepository, 'findProvidersOfLeagues'>;

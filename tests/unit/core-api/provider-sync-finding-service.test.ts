@@ -1,4 +1,5 @@
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
+import { unexercised } from '../../support/unexercised';
 import { expectDefined } from '../../support/expect-defined';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 /**
@@ -202,6 +203,7 @@ function inMemorySlotPatterns() {
   const definitions: ProviderSyncFindingServiceDeps['slotDefinitions'] = {
     findEventsMappingAt: async (sportLeagueId, providerId) => (sportLeagueId === LEAGUE.id && providerId === PROVIDER.id ? mappingId : null),
     findNames: async (ids) => slots.filter((slot) => ids.includes(slot.slotDefinitionId)).map(({ patterns: _patterns, ...slot }) => slot),
+    findOfSportLeague: unexercised('SlotDefinitionReader.findOfSportLeague'),
   };
   const patterns: ProviderSyncFindingServiceDeps['slotNamePatterns'] = {
     findSlotNamePatterns: async (asked) => (asked === mappingId ? slots.flatMap(({ slotDefinitionId, patterns: of }) => of.map((pattern) => ({ slotDefinitionId, pattern }))) : []),

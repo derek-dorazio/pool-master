@@ -15,16 +15,13 @@ import { integrationJobUnitOfWork, asWriteRoute,
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import {
-  PrismaContestRepository,
-} from '../../../packages/core-api/src/adapters';
+import type { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { recordStatements } from '../statement-log';
 import { entrySlotIdsOfRow, firstCoveredSeasonSlotIdRow } from '../../support/contest-rows';
 import { seedSquaresContest, SQUARES_KICKOFF, type SquaresFixture } from '../squares-fixture';
 import { gameLocksAt, refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { rowLocksOver } from '../../support/lock-code';
 import { squaresDrawOnAnotherConnection, squaresDrawWithRepeatedDigits } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
@@ -48,7 +45,7 @@ const drawOf = (fixture: SquaresFixture) => ({
 describe('PrismaContestRepository on a squares contest', () => {
   it('reads the contest\'s Game by its id alone, and reads it as drawn once its digits are drawn', async () => {
     const fixture = await seedSquaresContest();
-    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const contests = integrationAdapters().contests;
 
     expect((await contests.findWithDrawById(fixture.contestId))?.squaresGame).toEqual({ sportEventRoundMatchGameId: fixture.gameOneId });
     expect((await contests.findWithDrawById(fixture.contestId))?.drawnAt).toBeUndefined();
@@ -88,7 +85,7 @@ describe('the squares contests played on a Game', () => {
     const settled = await seedSquaresContest();
     const prisma = getPrisma();
     await prisma.contest.update({ where: { id: settled.contestId }, data: { status: 'COMPLETED' } });
-    const contests = new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const contests = integrationAdapters().contests;
     const ids = async (gameIds: string[], statuses: Parameters<PrismaContestRepository['findSquaresOnGames']>[1]) =>
       (await contests.findSquaresOnGames(gameIds, statuses)).map((contest) => contest.id).sort();
 

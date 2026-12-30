@@ -25,7 +25,7 @@ function build(rows: SyncSlotRow[], placements: Record<string, SlotPlacement> = 
     slotPlays: { findSlotsDatedByGames: jest.fn(async (_ids: readonly string[]) => new Map([['first', { sportEventId: 'event-1', datedByGames: true }]])) },
     definitionMappings: { findSlotPlacements: jest.fn(async () => new Map(Object.entries(placements).map(([id, placement]) => [`definition-${id}`, placement] as const))) },
     participantMappings: { findEveryTeamFeedId: jest.fn(async (_teamIds: readonly string[], _mappingId: string) => [{ participantId: 'team-a', externalId: '9' }, { participantId: 'team-a', externalId: '3' }, { participantId: 'team-b', externalId: '5' }]) },
-    templates: { findListedSlotDefinitionIds: jest.fn(async (_sportLeagueId: string, _ids: readonly string[]) => new Set(['definition-first'])) },
+    templates: { findSlotDefinitionIdsOfSetups: jest.fn(async (_sportLeagueId: string, _ids: readonly string[]) => new Set(['definition-first'])) },
   };
   return { deps, reader: new SyncSlotsReader(deps) };
 }
@@ -42,7 +42,7 @@ describe('SyncSlotsReader.findSyncSlots', () => {
     ]);
     // Each owner is asked once, for every slot.
     expect(deps.slotPlays.findSlotsDatedByGames.mock.calls).toEqual([[['first', 'second']]]);
-    expect(deps.templates.findListedSlotDefinitionIds.mock.calls).toEqual([['league', ['definition-first', 'definition-second']]]);
+    expect(deps.templates.findSlotDefinitionIdsOfSetups.mock.calls).toEqual([['league', ['definition-first', 'definition-second']]]);
     expect(deps.seasons.findSyncSlotRows).toHaveBeenCalledWith('season-2026', 'mapping-1');
   });
 
@@ -99,7 +99,7 @@ describe('SyncSlotsReader.findTimedStartSlots', () => {
       { ...at, linkedCode: null, providerPlace: null },
     ]);
     expect(deps.seasons.findTimedStartSlotRows).toHaveBeenCalledWith('season-2026', 'mapping-1');
-    for (const read of [deps.slotPlays.findSlotsDatedByGames, deps.templates.findListedSlotDefinitionIds, deps.participantMappings.findEveryTeamFeedId]) expect(read).not.toHaveBeenCalled();
+    for (const read of [deps.slotPlays.findSlotsDatedByGames, deps.templates.findSlotDefinitionIdsOfSetups, deps.participantMappings.findEveryTeamFeedId]) expect(read).not.toHaveBeenCalled();
   });
 });
 
@@ -118,6 +118,6 @@ describe('SyncSlotsReader.findWeekPollSlots', () => {
     ]);
     expect(deps.seasons.findWeekPollSlotRows).toHaveBeenCalledWith('season-2026', 'mapping-1');
     expect(deps.slotPlays.findSlotsDatedByGames.mock.calls).toEqual([[['first', 'test-first', 'unnamed', 'test-unnamed']]]);
-    for (const read of [deps.templates.findListedSlotDefinitionIds, deps.participantMappings.findEveryTeamFeedId]) expect(read).not.toHaveBeenCalled();
+    for (const read of [deps.templates.findSlotDefinitionIdsOfSetups, deps.participantMappings.findEveryTeamFeedId]) expect(read).not.toHaveBeenCalled();
   });
 });

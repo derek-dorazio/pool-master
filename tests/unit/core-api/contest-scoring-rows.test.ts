@@ -1,6 +1,6 @@
 import { GamePickBasis, ScoringDefinition, TiebreakerKind, type ContestScoring } from '@poolmaster/shared/domain';
 import { mapScoring, mapTiebreaker, replaceScoring, scoringConfigurationCreate, type ScoringConfigurationRow } from '../../../packages/core-api/src/adapters/contest-scoring-rows';
-import { asPrismaClient } from '../../support/prisma-double';
+import { asOwnerClient } from '../../support/prisma-double';
 
 /** A scoring row by `scoringDefinition` with no settings rows, to which a test adds its definition's one. */
 function row(scoringDefinition: ScoringDefinition, settings: Partial<ScoringConfigurationRow> = {}): ScoringConfigurationRow {
@@ -63,7 +63,7 @@ describe('contest scoring rows (#2018)', () => {
     const calls: string[] = [];
     const table = (name: string) => ({ deleteMany: jest.fn(async () => { calls.push(`delete ${name}`); return { count: 1 }; }) });
     const update = jest.fn(async () => { calls.push('update configuration'); return {}; });
-    const tx = asPrismaClient({
+    const tx = asOwnerClient<'contests'>({
       contestScoringStrokesToPar: table('strokesToPar'),
       contestScoringFinishPoints: table('finishPoints'),
       contestScoringGamePoints: table('gamePoints'),

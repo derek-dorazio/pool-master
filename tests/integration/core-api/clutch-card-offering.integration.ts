@@ -6,11 +6,9 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, ProviderCode, ProviderSyncKind, ProviderWebhookEventSet, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { syncLeagueTo } from '../../support/league-sync';
-import { rowLocksOver } from '../../support/lock-code';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { recordStatements } from '../statement-log';
@@ -108,7 +106,7 @@ async function eventAndLeague(sportLeagueId: string): Promise<{ sportEventId: st
 async function contestOn(sportLeagueId: string, contestType: ContestType, status: ContestStatus): Promise<{ id: string; name: string }> {
   const prisma = getPrisma();
   const { sportEventId, leagueId } = await eventAndLeague(sportLeagueId);
-  const contest = await createContestRow(prisma, new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), {
+  const contest = await createContestRow(prisma, integrationAdapters().contests, {
     leagueId, sportEventIds: [sportEventId], name: `${contestType} ${status} ${randomUUID().slice(0, 8)}`, status, contestType,
   });
   return { id: contest.id, name: contest.name };

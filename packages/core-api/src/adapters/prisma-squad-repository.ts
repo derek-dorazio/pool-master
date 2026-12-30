@@ -46,6 +46,10 @@ export class PrismaSquadRepository implements SquadRepository {
     return rows.map(mapToSquad);
   }
 
+  async findActiveNames(leagueId: string): Promise<Pick<Squad, 'id' | 'name'>[]> {
+    return this.prisma.squad.findMany({ where: { leagueId, status: SquadStatus.ACTIVE }, orderBy: [{ name: 'asc' }, { id: 'asc' }], select: { id: true, name: true } });
+  }
+
   async findNameWithOwners(id: string): Promise<SquadNameWithOwners | null> {
     const row = await this.prisma.squad.findUnique({
       where: { id },

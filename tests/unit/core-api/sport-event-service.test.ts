@@ -115,7 +115,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
-    templates: { findOfferedContestTypes: async () => new Map() },
+    templates: { findContestTypesOfSetups: async () => new Map() },
     seasons: seasonRepo,
     syncSlots: store.syncSlots(),
     playedSessions: { ofMapping: unexercised('PlayedSessionsReader.ofMapping') },

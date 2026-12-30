@@ -40,7 +40,6 @@ import { newRulesConfigurationId, testRules } from '../../support/rules-configur
 import { createEventOnSlots, createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
-import { PrismaContestConfigTemplateRepository } from '../../../packages/core-api/src/adapters';
 import { eventsMappingOf } from '../../support/selected-mapping';
 import { eventOnNoSlot } from '../../support/unreachable-states';
 
@@ -748,7 +747,7 @@ describe('PrismaSportLeagueRepository.findAll', () => {
     const ours = (found: readonly string[]) => found.filter((id, at) => ids.includes(id) && found.indexOf(id) === at);
 
     const leagueOrder = ours((await repository().findAll({ sportId: golf.id })).map((row) => row.id));
-    const templateOrder = ours((await new PrismaContestConfigTemplateRepository(getAppPrisma()).findCatalogEntries()).map((row) => row.sportLeagueId));
+    const templateOrder = ours((await integrationAdapters().contestSetups.findSetupCatalogEntries()).map((row) => row.sportLeagueId));
 
     // A template, or a place among its sport's leagues, keeps a league from the cleanup: this test's go.
     await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: ids } } });
@@ -907,14 +906,14 @@ describe('removing a test slot and an unused sport league', () => {
   });
 
 
-  it('ContestConfigTemplateRepository.countOfSportLeague, EventPageRepository.countOfSportLeague and CupRepository.countOfSportLeague each count the rows that keep the sport league, and none for a league with none', async () => {
+  it('ContestSetupRepository.countSetupsOfSportLeague, EventPageRepository.countOfSportLeague and CupRepository.countOfSportLeague each count the rows that keep the sport league, and none for a league with none', async () => {
     const prisma = getPrisma();
     const sport = await golfSport();
     const unused = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Unused ${randomUUID()}`, championshipYear: 2026 });
     const paged = await prisma.eventPage.findFirstOrThrow({ select: { sportLeagueId: true } });
     const ofLeague = { where: { sportLeagueId: paged.sportLeagueId } };
-    const { contestConfigTemplates, eventPages, cups } = integrationAdapters(getAppPrisma());
-    const countsOf = async (sportLeagueId: string) => [await contestConfigTemplates.countOfSportLeague(sportLeagueId), await eventPages.countOfSportLeague(sportLeagueId), await cups.countOfSportLeague(sportLeagueId)];
+    const { contestSetups, eventPages, cups } = integrationAdapters(getAppPrisma());
+    const countsOf = async (sportLeagueId: string) => [await contestSetups.countSetupsOfSportLeague(sportLeagueId), await eventPages.countOfSportLeague(sportLeagueId), await cups.countOfSportLeague(sportLeagueId)];
 
     const counted = await countsOf(paged.sportLeagueId);
 

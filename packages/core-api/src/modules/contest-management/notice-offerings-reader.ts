@@ -10,7 +10,7 @@
  * slots: no notice shows them.
  */
 import { SlotKind, type OfferedTemplate, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
-import type { ContestConfigTemplateRepository, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ContestSetupRepository, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { eventLevelOfferingsOf, offeringEventChecks, withTeams, type ContestOffering } from './offerings';
@@ -19,7 +19,7 @@ import type { ContestCreateSportEventReader } from './service';
 import { slotSetKey } from './slot-set';
 
 export interface NoticeOfferingsReaderDeps extends OfferingStepDeps {
-  templates: Pick<ContestConfigTemplateRepository, 'findActiveDefaultsListing'>;
+  templates: Pick<ContestSetupRepository, 'findDefaultSetupsListing'>;
   seasons: Pick<SeasonSlotEventsReads, 'findDefaultListedSlotsStartingBetween' | 'findDefaultListedSlotsOfSportLeaguesStartingBetween' | 'findCurrentSeasonSlots'>;
   /** Which slot definitions slots play, and a competition's first week an active setup lists (#3955). */
   slots: Pick<SportLeagueSeasonRepository, 'findFirstSetUpWeekSlotIds' | 'findDefinitionIdsOfSlots'>;
@@ -111,7 +111,7 @@ export class NoticeOfferingsReader {
    * `ofEvent`).
    */
   async readSlotSet({ now, seasonSlotIds }: { now: Date; seasonSlotIds: readonly string[] }): Promise<NoticeSetupsRead> {
-    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveDefaultsListing(await this.deps.slots.findDefinitionIdsOfSlots(seasonSlotIds)));
+    const templates = await offeredOf(this.deps, await this.deps.templates.findDefaultSetupsListing(await this.deps.slots.findDefinitionIdsOfSlots(seasonSlotIds)));
     const seasonSlots = await this.seasonSlotsOf(templates);
     const inSet = new Set(seasonSlotIds);
     const key = slotSetKey(seasonSlotIds);
@@ -120,7 +120,7 @@ export class NoticeOfferingsReader {
 
   /** The default setups listing `starts`, offered with a start in (`now`, `startsBy`]. */
   private async readStarting(starts: CurrentSeasonSlot[], now: Date, startsBy: Date): Promise<NoticeSetupsRead> {
-    const templates = await offeredOf(this.deps, await this.deps.templates.findActiveDefaultsListing([...new Set(starts.map(({ slot }) => slot.slotDefinitionId))]));
+    const templates = await offeredOf(this.deps, await this.deps.templates.findDefaultSetupsListing([...new Set(starts.map(({ slot }) => slot.slotDefinitionId))]));
     const seasonSlots = await this.seasonSlotsOf(templates);
     return this.setupsStartingAt(templates, seasonSlots, starts, now, ({ startsAt }) => startsAt !== null && startsAt > now && startsAt <= startsBy);
   }
