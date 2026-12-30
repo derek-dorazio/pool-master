@@ -405,7 +405,8 @@ A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save foote
   `formPageSave` in `@/lib/form-page-save`.
 - **On a phone:** Save stays in the `StickyActionBar` while the footer is out of view, with its
   test id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused
-  save scrolls `errorMessage` into view and focuses it, wherever Save was pressed.
+  save scrolls `errorMessage` into view and focuses it, wherever Save was pressed. A refusal that is
+  its own notice (Create contest's full plan) is wrapped in `FormPageRefusal`, which does the same.
 - **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
 
 ### `FormSection`

@@ -184,15 +184,18 @@ describe("FormPage", () => {
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves the page where it is when a message appears while the person is typing, not saving", () => {
+  it("leaves the page and the field alone when a message appears while the person is typing, even after a save that showed no message", () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
     const { update } = renderFormPage();
+    const field = screen.getByLabelText("League name");
 
-    screen.getByLabelText("League name").focus();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    field.focus();
+    fireEvent.change(field, { target: { value: "" } });
     update({ errorMessage: "Enter a contest name." });
 
-    expect(screen.getByLabelText("League name")).toHaveFocus();
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(field).toHaveFocus();
     expect(scroll).not.toHaveBeenCalled();
   });
 });
