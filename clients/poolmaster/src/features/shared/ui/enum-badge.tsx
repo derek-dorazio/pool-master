@@ -13,8 +13,9 @@ export type EnumBadgeProps<E extends TonedEnum> = {
   /** Use the value's short words where it has them ("Out" for "Eliminated"), in a tight spot. */
   short?: boolean;
   /**
-   * One formatted figure that belongs to the status, drawn after its words: "Correct · 4 pts".
-   * It comes from the shared formatters or a display string, and never changes the colour.
+   * One figure that belongs to the status, drawn after its words: "Correct · 4 pts". The page
+   * formats it with the shared formatters or a display string; it never changes the colour, and is
+   * never a second status or a sentence.
    */
   detail?: string;
   testId?: string;

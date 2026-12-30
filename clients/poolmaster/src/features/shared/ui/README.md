@@ -201,7 +201,7 @@ words (`enumLabel`) and the colour (`enum-tones.ts`) come with it.
   it is a yes or no (`OnOffBadge`); the page would have to work the status out, which the API must
   send instead.
 - **Props that matter:** `enum` and `value`; `short` for the value's short words; `detail` for one
-  formatted figure after them ("Correct · 4 pts"). An enum it refuses has no colours yet: add its
+  formatted figure after them ("Correct · 4 pts"), never a second status or a sentence. An enum it refuses has no colours yet: add its
   table to `enum-tones.ts`, never a colour on a page.
 - **Story:** [enum-badge.stories.tsx](./enum-badge.stories.tsx)
 
