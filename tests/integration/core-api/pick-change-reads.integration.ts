@@ -14,6 +14,7 @@ import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { expectSameStatementCount } from '../query-scaling';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { holdEntryLock, waitsBehind } from '../contest-lock';
+import { readsBeyondEntry } from '../one-entry-reads';
 import { pickChangeOnAnotherConnection } from '../../support/unreachable-states';
 
 beforeAll(() => setupIntegrationTests());
@@ -142,5 +143,42 @@ describe('PUT /selections/:contestId/entries/:entryId/picks/:sportEventParticipa
     expect(answer.statusCode).toBe(200);
     const rows = await prisma.contestEntryPick.findMany({ where: { entryId: seeded.entry.id } });
     expect(rows.map((row) => row.sportEventParticipantId)).toEqual([expectDefined(seeded.field[0]).id]);
+  });
+});
+
+describe('renaming or withdrawing one of a team\'s entries reads (#4195)', () => {
+  /** The first team with a second entry beside its own, so a read of the team's entries shows. */
+  async function seedTwoEntriesOfOneTeam() {
+    const prisma = getPrisma();
+    const seeded = await seedContest({ golfers: 2, teams: 2 });
+    const second = await prisma.contestEntry.create({
+      data: {
+        contestId: seeded.contest.id, squadId: seeded.entry.squadId, entryNumber: 3, name: 'Second entry',
+        slots: await entrySlotsCreate(prisma, seeded.contest.id, { status: ContestEntryStatus.DRAFT, submittedAt: null }),
+      },
+    });
+    return { ...seeded, second, url: `/api/v1/contests/${seeded.contest.id}/entries/${seeded.entry.id}` };
+  }
+
+  it('renaming an entry reads no other entry\'s rows', async () => {
+    const seeded = await seedTwoEntriesOfOneTeam();
+
+    const { result: answer, statements } = await recordStatements(() => getApp().inject({ method: 'PATCH', url: seeded.url, headers: seeded.headers, payload: { name: 'Renamed' } }));
+
+    expect(answer.statusCode).toBe(200);
+    const { reads, beyond } = await readsBeyondEntry(statements, seeded.entry.id);
+    expect(reads).toBeGreaterThan(0);
+    // The route's league scope names the entry, as every read here must.
+    expect(beyond.map(({ sql }) => sql)).toEqual([]);
+  });
+
+  it('withdrawing an entry reads no slot row, and the other entry stays', async () => {
+    const seeded = await seedTwoEntriesOfOneTeam();
+
+    const { result: answer, statements } = await recordStatements(() => getApp().inject({ method: 'DELETE', url: seeded.url, headers: withoutJsonBodyHeaders(seeded.headers) }));
+
+    expect(answer.statusCode).toBeLessThan(300);
+    expect(statementCounts(statements).filter(([target]) => target === 'SELECT contest_entry_slots')).toEqual([]);
+    await expect(getPrisma().contestEntry.findMany({ where: { squadId: seeded.entry.squadId }, select: { id: true } })).resolves.toEqual([{ id: seeded.second.id }]);
   });
 });
