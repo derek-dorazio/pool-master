@@ -7,15 +7,15 @@ import type { MyTeamLifecycle } from './use-my-team-lifecycle';
 
 /** Why an inactivate or delete failed. Success closes the dialog and shows a toast. */
 export function MyTeamLifecycleNotices({ lifecycle }: { lifecycle: MyTeamLifecycle }) {
-  const { inactivateTeamMutation, deleteTeamMutation } = lifecycle;
+  const { inactivateError, deleteError } = lifecycle;
 
   return (
     <>
-      {inactivateTeamMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(inactivateTeamMutation.error, { fallback: teamPageFallbackError() })}</Notice>
+      {inactivateError ? (
+        <Notice tone="danger">{extractErrorMessage(inactivateError, { fallback: teamPageFallbackError() })}</Notice>
       ) : null}
-      {deleteTeamMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(deleteTeamMutation.error, { fallback: teamPageFallbackError() })}</Notice>
+      {deleteError ? (
+        <Notice tone="danger">{extractErrorMessage(deleteError, { fallback: teamPageFallbackError() })}</Notice>
       ) : null}
     </>
   );
@@ -33,15 +33,10 @@ export function MyTeamLifecycleDialogs({
   activeDialog: ActiveTeamDialog;
   setActiveDialog: (dialog: ActiveTeamDialog) => void;
 }) {
-  const { inactivateTeamMutation, deleteTeamMutation } = lifecycle;
   // Each dialog is opened by its page button, so the one change it reports is a close (Escape),
   // which Cancel shares. ConfirmDialog offers neither while its write is still running.
-  const closeInactivate = () => {
-    inactivateTeamMutation.reset();
-    setActiveDialog(null);
-  };
-  const closeDelete = () => {
-    deleteTeamMutation.reset();
+  const close = () => {
+    lifecycle.clearErrors();
     setActiveDialog(null);
   };
 
@@ -51,10 +46,10 @@ export function MyTeamLifecycleDialogs({
         confirmLabel={displayString('page.teams.lifecycleInactivate')}
         confirmTestId="my-team-confirm-inactivate"
         description={displayString('page.teams.lifecycleInactivateDesc', { team: selectedTeam.name })}
-        isPending={inactivateTeamMutation.isPending}
-        onCancel={closeInactivate}
-        onConfirm={() => void inactivateTeamMutation.mutateAsync().catch(() => undefined)}
-        onOpenChange={closeInactivate}
+        isPending={lifecycle.isInactivating}
+        onCancel={close}
+        onConfirm={() => void lifecycle.inactivateTeam(selectedTeam)}
+        onOpenChange={close}
         open={activeDialog === 'inactivate'}
         pendingLabel={displayString('page.teams.lifecycleInactivating')}
         testId="my-team-inactivate-dialog"
@@ -66,10 +61,10 @@ export function MyTeamLifecycleDialogs({
         confirmLabel={displayString('page.teams.lifecycleDelete')}
         confirmTestId="my-team-confirm-delete"
         description={displayString('page.teams.lifecycleDeleteDesc', { team: selectedTeam.name })}
-        isPending={deleteTeamMutation.isPending}
-        onCancel={closeDelete}
-        onConfirm={() => void deleteTeamMutation.mutateAsync().catch(() => undefined)}
-        onOpenChange={closeDelete}
+        isPending={lifecycle.isDeleting}
+        onCancel={close}
+        onConfirm={() => void lifecycle.deleteTeam(selectedTeam)}
+        onOpenChange={close}
         open={activeDialog === 'delete'}
         pendingLabel={displayString('page.teams.lifecycleDeleting')}
         testId="my-team-delete-dialog"

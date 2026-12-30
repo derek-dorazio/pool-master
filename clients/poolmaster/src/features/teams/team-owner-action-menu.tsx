@@ -1,26 +1,58 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueRole } from '@poolmaster/contract';
 import { useState } from 'react';
-import { changeMemberRole, removeSquadOwner } from '@/lib/api';
+import { changeMemberRoleMutation, removeSquadOwnerMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import {
   ConfirmDialog,
   LinkButton,
   ReadOnlyDetailModal,
   RowActionsMenu,
-  showToast,
   Text,
 } from '@/features/shared/ui';
 import { buildLeagueAdminTeamPath } from '@/features/leagues/league-routing';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { extractErrorMessage } from '@/lib/errors';
 import type { TeamMember } from './my-team-shared';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
 type ActiveAction = 'promote' | 'demote' | 'remove' | null;
+
+/**
+ * What a change to an owner makes stale. The league context carries the viewer's own role and the
+ * league's member count, and both change here: a commissioner may demote themselves, and removing
+ * an owner ends their membership.
+ */
+function ownerViewReads(leagueId: string) {
+  return [
+    ...leagueContextReadsOfEveryLeague(),
+    ...leagueListReads(),
+    ...leagueMemberReads(leagueId),
+    ...teamReads(leagueId),
+    ...teamOwnerInvitationReads(leagueId),
+  ];
+}
+
+const changeOwnerRoleWrite = apiWrite(changeMemberRoleMutation, {
+  invalidates: (_answer, request) => ownerViewReads(request.path.id),
+  // The answer is the seat, which names no one, so the row hands over the owner's name.
+  saved: (answer, _request, shown: { ownerName: string }) => ({
+    title: answer.membership.role === LeagueRole.COMMISSIONER
+      ? displayString('page.teams.ownerNowCommissioner', { owner: shown.ownerName })
+      : displayString('page.teams.ownerNowMember', { owner: shown.ownerName }),
+    tone: 'success',
+  }),
+  log: { feature: 'team-owner-action-menu', action: 'leagueMember.role.change' },
+});
+
+const removeOwnerWrite = apiWrite(removeSquadOwnerMutation, {
+  invalidates: (_answer, request) => ownerViewReads(request.path.id),
+  saved: (answer) => ({ title: displayString('page.teams.ownerRemoved', { owner: answer.membership.user.name }), tone: 'success' }),
+  log: { feature: 'team-owner-action-menu', action: 'teamOwner.remove' },
+});
 
 export function TeamOwnerActionMenu({
   activeOwnerCount,
@@ -50,57 +82,16 @@ export function TeamOwnerActionMenu({
   const testPrefix = 'team-home-owner-actions';
   const ownerKey = `${teamId}-${ownerUserId}`;
 
-  // The league context carries the viewer's own role and the league's member count, and both
-  // change here: a commissioner may demote themselves, and removing an owner ends their membership.
-  const ownerViewKeys = [
-    ...leagueContextReads(leagueCode),
-    ...leagueListReads(),
-    ...leagueMemberReads(leagueId),
-    ...teamReads(leagueId),
-    ...teamOwnerInvitationReads(leagueId),
-  ];
+  const changeRole = useWrite(changeOwnerRoleWrite);
+  const removeOwner = useWrite(removeOwnerWrite);
 
-  const changeRoleMutation = useInvalidatingMutation({
-    mutationFn: async (nextRole: LeagueRole) => {
-      const response = await changeMemberRole({
-        path: { id: leagueId, userId: ownerUserId },
-        body: { role: nextRole },
-      });
-
-      return response.data.membership;
-    },
-    onSuccess: (_membership, nextRole) => {
-      setActiveAction(null);
-      showToast({
-        title: nextRole === LeagueRole.COMMISSIONER ? displayString('page.teams.ownerNowCommissioner', { owner: ownerName }) : displayString('page.teams.ownerNowMember', { owner: ownerName }),
-        tone: 'success',
-      });
-    },
-    invalidates: ownerViewKeys,
-  });
-
-  const removeOwnerMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await removeSquadOwner({
-        path: { id: leagueId, squadId: teamId, userId: ownerUserId },
-      });
-
-      return response.data.membership;
-    },
-    onSuccess: () => {
-      setActiveAction(null);
-      showToast({ title: displayString('page.teams.ownerRemoved', { owner: ownerName }), tone: 'success' });
-    },
-    invalidates: ownerViewKeys,
-  });
-
-  const roleError = changeRoleMutation.error
-    ? extractErrorMessage(changeRoleMutation.error, { fallback: displayString('page.teams.teamOwnerWeCouldNot') })
+  const roleError = changeRole.error
+    ? extractErrorMessage(changeRole.error, { fallback: displayString('page.teams.teamOwnerWeCouldNot') })
     : null;
-  const removeError = removeOwnerMutation.error
-    ? extractErrorMessage(removeOwnerMutation.error, { fallback: displayString('page.teams.teamOwnerWeCouldNot2') })
+  const removeError = removeOwner.error
+    ? extractErrorMessage(removeOwner.error, { fallback: displayString('page.teams.teamOwnerWeCouldNot2') })
     : null;
-  const actionIsPending = changeRoleMutation.isPending || removeOwnerMutation.isPending;
+  const actionIsPending = changeRole.isPending || removeOwner.isPending;
   const dialogTitle =
     activeAction === 'promote'
       ? displayString('page.teams.teamOwnerMakeCommissioner')
@@ -111,8 +102,20 @@ export function TeamOwnerActionMenu({
   const closeDialog = () => {
     // A failure belongs to that attempt; the next opening starts clean.
     setActiveAction(null);
-    changeRoleMutation.reset();
-    removeOwnerMutation.reset();
+    changeRole.reset();
+    removeOwner.reset();
+  };
+  const confirmAction = async () => {
+    const outcome = activeAction === 'remove'
+      ? await removeOwner.run({ path: { id: leagueId, squadId: teamId, userId: ownerUserId } })
+      : await changeRole.run(
+        {
+          path: { id: leagueId, userId: ownerUserId },
+          body: { role: activeAction === 'promote' ? LeagueRole.COMMISSIONER : LeagueRole.MEMBER },
+        },
+        { ownerName },
+      );
+    if (outcome.saved) setActiveAction(null);
   };
 
   return (
@@ -178,14 +181,7 @@ export function TeamOwnerActionMenu({
           error={activeAction === 'remove' ? removeError : roleError}
           isPending={actionIsPending}
           onCancel={closeDialog}
-          onConfirm={() => {
-            const run = activeAction === 'promote'
-              ? changeRoleMutation.mutateAsync(LeagueRole.COMMISSIONER)
-              : activeAction === 'demote'
-                ? changeRoleMutation.mutateAsync(LeagueRole.MEMBER)
-                : removeOwnerMutation.mutateAsync();
-            void run.catch(() => undefined);
-          }}
+          onConfirm={() => void confirmAction()}
           onOpenChange={(open) => {
             if (!open) closeDialog();
           }}

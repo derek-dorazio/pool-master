@@ -38,13 +38,11 @@ export function ManageTeamPage() {
   const teamsPath = buildLeagueAdminTeamsPath(leagueCode);
 
   const [activeDialog, setActiveDialog] = useState<ActiveTeamDialog>(null);
-  const owners = useMyTeamOwners({ leagueCode, leagueId, selectedTeam: team });
+  const owners = useMyTeamOwners({ leagueId });
   const lifecycle = useMyTeamLifecycle({
     afterDeletePath: teamsPath,
-    leagueCode,
     leagueId,
     resetOwnerForms: owners.resetOwnerForms,
-    selectedTeam: team,
     setActiveDialog,
   });
 

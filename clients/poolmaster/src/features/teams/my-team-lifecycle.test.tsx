@@ -12,7 +12,7 @@ import type { ActiveTeamDialog } from './my-team-shared';
 import { useMyTeamLifecycle } from './use-my-team-lifecycle';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
-import { leagueContextReads } from '@/features/leagues/league-cache';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
@@ -49,8 +49,6 @@ function LifecycleHarness({ team }: HarnessProps) {
   const lifecycle = useMyTeamLifecycle({
     afterDeletePath: '/league/BIGDAWGS',
     leagueId: 'league-1',
-    leagueCode: 'BIGDAWGS',
-    selectedTeam: team,
     setActiveDialog,
     resetOwnerForms: () => undefined,
   });
@@ -109,7 +107,7 @@ describe('Team lifecycle dialogs', () => {
     expect(inactivateLeagueSquadMock).toHaveBeenCalledWith({ path: { id: 'league-1', squadId: 'team-1' } });
     expect(invalidatedKeys(invalidateSpy)).toEqual(
       expect.arrayContaining([
-        ...leagueContextReads('BIGDAWGS'),
+        ...leagueContextReadsOfEveryLeague(),
         ...leagueListReads(),
         ...leagueMemberReads('league-1'),
         ...teamReads('league-1'),
@@ -141,7 +139,7 @@ describe('Team lifecycle dialogs', () => {
     expect(screen.queryByText(/Appoint another active commissioner/)).not.toBeInTheDocument();
   });
 
-  it('deletes an inactive team and returns to the league page', async () => {
+  it('deletes an inactive team, returns to the league page and confirms it with a toast naming the team', async () => {
     deleteLeagueSquadMock.mockResolvedValue({ data: { success: true } });
     renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 
@@ -149,10 +147,11 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
 
     expect(await screen.findByTestId('league-route-destination')).toBeInTheDocument();
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Birdie Hunters deleted');
     expect(deleteLeagueSquadMock).toHaveBeenCalledWith({ path: { id: 'league-1', squadId: 'team-1' } });
   });
 
-  it('shows the server\'s refusal to delete and stays on the team page', async () => {
+  it('shows the server\'s refusal to delete and stays on the team page with the dialog open', async () => {
     deleteLeagueSquadMock.mockResolvedValue({
       error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', message: 'Team must already be inactive before it can be permanently deleted.' } },
     });
@@ -162,6 +161,7 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
 
     expect(await screen.findByText('This team must be inactive before it can be deleted.')).toBeInTheDocument();
+    expect(screen.getByTestId('my-team-delete-dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('league-route-destination')).not.toBeInTheDocument();
   });
 

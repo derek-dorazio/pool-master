@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type SubmitEvent } from 'react';
-import { generateInviteLink, sendLeagueInvitations, type LeagueInvitationDto } from '@/lib/api';
+import { generateInviteLinkMutation, sendLeagueInvitationsMutation, type LeagueInvitationDto } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import {
   Button,
   CopyButton,
@@ -9,15 +10,25 @@ import {
   Notice,
   SectionCard,
   SectionStack,
-  showToast,
   Text,
   Textarea,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList } from './invites-page-helpers';
+import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList, type InviteNotice } from './invites-page-helpers';
 import { leagueInvitationReads } from './use-league-invitations-query';
 import { setupGuideReads } from '@/features/leagues/use-league-setup-guide';
+
+const sendInvitesWrite = apiWrite(sendLeagueInvitationsMutation, {
+  invalidates: (_answer, request) => [...leagueInvitationReads(request.path.id), ...setupGuideReads(request.path.id)],
+  saved: (answer) => describeInviteResults(answer).toast,
+  log: { feature: 'invites-page-invite-people-section', action: 'leagueInvitations.send' },
+});
+
+const createJoinLinkWrite = apiWrite(generateInviteLinkMutation, {
+  invalidates: (_answer, request) => [...leagueInvitationReads(request.path.id), ...setupGuideReads(request.path.id)],
+  saved: () => ({ title: displayString('page.teams.invitePeopleJoinLinkCreated'), tone: 'success' }),
+  log: { feature: 'invites-page-invite-people-section', action: 'leagueInvitations.joinLink.create' },
+});
 
 type InvitesPageInvitePeopleSectionProps = {
   isInactiveLeague: boolean;
@@ -33,30 +44,10 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
   const [inviteEmails, setInviteEmails] = useState('');
   const joinUrl = joinLink ? buildInviteUrl(joinLink.inviteCode) : '';
 
-  const sendInviteMutation = useInvalidatingMutation({
-    mutationFn: async (emails: string[]) => {
-      const response = await sendLeagueInvitations({
-        path: { id: leagueId },
-        body: { emails },
-      });
-      return response.data;
-    },
-    onSuccess: (result) => {
-      const { toast } = describeInviteResults(result);
-      if (toast) {
-        showToast({ title: toast, tone: 'success' });
-      }
-    },
-    invalidates: [...leagueInvitationReads(leagueId), ...setupGuideReads(leagueId)],
-  });
-
-  const inviteLinkMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await generateInviteLink({ path: { id: leagueId }, body: {} });
-      return response.data.invitation;
-    },
-    invalidates: [...leagueInvitationReads(leagueId), ...setupGuideReads(leagueId)],
-  });
+  // What the last send leaves to do by hand, such as an address no email went out to.
+  const [inviteNotices, setInviteNotices] = useState<InviteNotice[]>([]);
+  const sendInvites = useWrite(sendInvitesWrite);
+  const createJoinLink = useWrite(createJoinLinkWrite);
 
   async function handleSendInvite(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,15 +55,14 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
     if (emails.length === 0 || isInactiveLeague) {
       return;
     }
-    try {
-      await sendInviteMutation.mutateAsync(emails);
+    setInviteNotices([]);
+    // A refusal keeps the pasted list for another try.
+    const outcome = await sendInvites.run({ path: { id: leagueId }, body: { emails } });
+    if (outcome.saved) {
       setInviteEmails('');
-    } catch {
-      // Error state is rendered from the mutation; the pasted list stays for a retry.
+      setInviteNotices(describeInviteResults(outcome.answer).notices);
     }
   }
-
-  const inviteNotices = sendInviteMutation.data ? describeInviteResults(sendInviteMutation.data).notices : [];
 
   return (
     <SectionCard testId="league-invite-people" title={displayString('page.teams.invitePeopleInvitePeople')}>
@@ -91,19 +81,19 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
               />
               <Button
                 data-testid="league-send-invite"
-                disabled={sendInviteMutation.isPending || splitEmailList(inviteEmails).length === 0 || isInactiveLeague}
+                disabled={sendInvites.isPending || splitEmailList(inviteEmails).length === 0 || isInactiveLeague}
                 type="submit"
               >
-                {sendInviteMutation.isPending ? displayString('page.teams.invitePeopleSending') : displayString('page.teams.invitePeopleSendInvites')}
+                {sendInvites.isPending ? displayString('page.teams.invitePeopleSending') : displayString('page.teams.invitePeopleSendInvites')}
               </Button>
             </div>
           </FormField>
           {inviteNotices.map((notice) => (
             <Notice data-testid="league-invite-notice" key={notice.message} tone={notice.tone}>{notice.message}</Notice>
           ))}
-          {sendInviteMutation.isError ? (
+          {sendInvites.error ? (
             <Notice data-testid="league-invite-error" tone="danger">
-              {extractErrorMessage(sendInviteMutation.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot') })}
+              {extractErrorMessage(sendInvites.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot') })}
             </Notice>
           ) : null}
         </form>
@@ -137,12 +127,12 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
                 />
                 <Button
                   data-testid="league-create-join-url"
-                  disabled={inviteLinkMutation.isPending || isInactiveLeague}
-                  onClick={() => void inviteLinkMutation.mutateAsync().catch(() => undefined)}
+                  disabled={createJoinLink.isPending || isInactiveLeague}
+                  onClick={() => void createJoinLink.run({ path: { id: leagueId }, body: {} })}
                   type="button"
                   variant="secondary"
                 >
-                  {inviteLinkMutation.isPending ? displayString('page.teams.createTeamCreating') : joinLink ? displayString('page.teams.invitePeopleNewLink') : displayString('page.teams.invitePeopleCreateJoinLink')}
+                  {createJoinLink.isPending ? displayString('page.teams.createTeamCreating') : joinLink ? displayString('page.teams.invitePeopleNewLink') : displayString('page.teams.invitePeopleCreateJoinLink')}
                 </Button>
               </div>
             </div>
@@ -152,9 +142,9 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
               {displayString('page.teams.invitePeopleInviteCode', { code: joinLink.inviteCode })}
             </Text>
           ) : null}
-          {inviteLinkMutation.isError ? (
+          {createJoinLink.error ? (
             <Notice tone="danger">
-              {extractErrorMessage(inviteLinkMutation.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot2') })}
+              {extractErrorMessage(createJoinLink.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot2') })}
             </Notice>
           ) : null}
           {isInactiveLeague ? (

@@ -721,6 +721,7 @@ describe('My team › Owners', () => {
       body: { email: 'new@example.com' },
     })));
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Replacement owner email' })).not.toBeInTheDocument());
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Owner replaced. Invite sent to new@example.com');
   });
 
   it('shows a failed replacement\'s reason and keeps the Replace owner form open with the email', async () => {
@@ -751,6 +752,17 @@ describe('My team › Owners', () => {
     expect(invite).toHaveTextContent('Pending · Replacement invite');
     expect(invite).not.toHaveTextContent('PENDING');
     expect(screen.getByTestId('my-team-member-user-1')).not.toHaveTextContent('user-1');
+  });
+
+  it('revokes a pending owner invite and says whose was cancelled', async () => {
+    primeTeam();
+    listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [pendingOwnerInvite] }));
+    revokeSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: { ...pendingOwnerInvite, status: 'REVOKED' } }));
+
+    renderTeamRoutes();
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Invite for pending@example.com cancelled');
   });
 
   it('shows the reason when revoking a pending owner invite fails', async () => {
