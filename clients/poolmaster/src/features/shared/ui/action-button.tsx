@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useWrite, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
-import { showToast } from "@/lib/toast-store";
+import { dismissToast, showToast } from "@/lib/toast-store";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
 import { cn } from "./class-names";
@@ -107,17 +107,21 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   // React Query says "pending" a moment after the press, so two presses in one task would both
   // get through on that alone. The press itself marks the run as sent.
   const isSent = useRef(false);
+  // This button's last refusal, still showing: the next press takes it away, so refusals never pile up.
+  const shownRefusal = useRef<number | null>(null);
 
   const run = async () => {
     if (isSent.current) return;
     isSent.current = true;
+    if (shownRefusal.current !== null) dismissToast(shownRefusal.current);
+    shownRefusal.current = null;
     // `run` takes `shown` only for a definition that types one; the action's own type has already held the caller to that.
     const send: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = write.run;
     const outcome = await send(action.request, shown);
     isSent.current = false;
     if (!outcome.saved) {
       // With no question open there is nowhere in place to say it: the app-level message does, and stays.
-      if (asks === undefined) showToast({ title: outcome.refusal, tone: "danger" });
+      if (asks === undefined) shownRefusal.current = showToast({ title: outcome.refusal, tone: "danger" });
       return;
     }
     setIsAsking(false);

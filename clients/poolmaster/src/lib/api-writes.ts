@@ -9,7 +9,7 @@ import {
 import { useCallback, useMemo } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { isApiErrorCode } from '@poolmaster/contract';
-import { ApiError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -205,6 +205,8 @@ export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
  * words for a failed request ("Failed to fetch") are never shown.
  */
 function refusalWords(error: Error, refused: WriteRefused): string {
+  // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
+  if (error instanceof ApiUnexpectedAnswerError) return error.message;
   if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
   const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;

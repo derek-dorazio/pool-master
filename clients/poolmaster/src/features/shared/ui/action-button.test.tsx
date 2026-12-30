@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiWrite } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
+import { ApiError, ApiUnexpectedAnswerError } from "@/lib/errors";
 import { Toaster } from "./toaster";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Button } from "./action-button";
@@ -140,6 +140,33 @@ describe("Button given an action runs the write itself", () => {
     refusedWith(new ApiError({}, 409), { fallback: "" });
 
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through."]));
+  });
+
+  it("takes its own last refusal away on the next press, so refused, refused, saved leaves only the confirmation", async () => {
+    const send = vi.fn<(request: Request) => Promise<Answer>>()
+      .mockRejectedValueOnce(new ApiError({}, 409))
+      .mockRejectedValueOnce(new ApiError({}, 409))
+      .mockResolvedValueOnce(answer);
+    const write = apiWrite(mutationOf(send), { invalidates: () => [], log });
+    inApp(<Button action={{ write, request }} data-testid="start">Start entry</Button>);
+    const titles = () => getShownToasts().map((toast) => toast.title);
+
+    fireEvent.click(screen.getByTestId("start"));
+    await waitFor(() => expect(titles()).toEqual(["That did not go through."]));
+    fireEvent.click(screen.getByTestId("start"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(titles()).toEqual(["That did not go through."]));
+    fireEvent.click(screen.getByTestId("start"));
+
+    await waitFor(() => expect(titles()).toEqual(["Saved"]));
+  });
+
+  it("keeps the words of an answer that came back empty, since the write may have been saved", async () => {
+    const empty = new ApiUnexpectedAnswerError(200);
+    refusedWith(empty, { fallback: "We could not start your entry." });
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual([empty.message]));
+    expect(empty.message).not.toContain("did not go through");
   });
 
   it("adds Try again when the API answered with a fault of its own", async () => {
