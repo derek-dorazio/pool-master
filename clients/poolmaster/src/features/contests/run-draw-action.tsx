@@ -1,15 +1,28 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { formatParticipantCount, type SportNoun } from '@poolmaster/contract';
 import { useState } from 'react';
-import { runContestDraw } from '@/lib/api';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { Notice, Button, ConfirmDialog } from '@/features/shared/ui';
-import { entryWriteReads } from './use-contest-entries';
-import { leagueContestReads } from './use-league-contests-query';
+import { runContestDrawMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
+import { extractErrorMessage } from '@/lib/errors';
+import { Button, ConfirmDialog } from '@/features/shared/ui';
+import { contestEntryWriteReads } from './use-contest-entries';
+import { leagueContestReadsOfEveryLeague } from './use-league-contests-query';
 import { managedContestReads } from './use-managed-contest-query';
 import { selectionStateReads } from './use-selection-state';
+
+const runDrawWrite = apiWrite(runContestDrawMutation, {
+  // The draw submits every entry with its dealt picks, closes entries and reveals the picks, so
+  // every entry's room, the entry list and the standings all change. The request and the answer
+  // name the contest alone, so the lists of every league are named.
+  invalidates: (_answer, request) => [
+    ...selectionStateReads(request.path.contestId),
+    ...contestEntryWriteReads(request.path.contestId),
+    ...leagueContestReadsOfEveryLeague(),
+    ...managedContestReads(request.path.contestId),
+  ],
+  saved: () => ({ title: displayString('page.contests.drawToast'), tone: 'success' }),
+  log: { feature: 'run-draw-action', action: 'contest.draw' },
+});
 
 /**
  * "Run draw": the commissioner's one-way deal of a random-draw contest. It deals every entry its
@@ -18,53 +31,26 @@ import { selectionStateReads } from './use-selection-state';
 export function RunDrawAction({
   contestId,
   entryCount,
-  leagueId,
   noun,
   picksPerEntry,
 }: {
   contestId: string;
   entryCount: number;
-  leagueId: string;
   /** What the event's sport calls a participant: "golfer", "horse". */
   noun: SportNoun;
   picksPerEntry: number;
 }) {
-  const logger = getLogger().child({ feature: 'run-draw-action' });
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-  const runDrawMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await runContestDraw({ path: { contestId } });
-      return response.data;
-    },
-    onMutate: () => {
-      logger.debug({ action: 'contest.draw.started', data: { leagueId, contestId } }, 'Running the contest draw');
-    },
-    onSuccess: () => {
-      logger.info({ action: 'contest.draw.succeeded', data: { leagueId, contestId } }, 'Ran the contest draw');
-      setIsConfirmOpen(false);
-    },
-    // The draw submits every entry with its dealt golfers, closes entries and reveals the picks,
-    // so every entry's room, the entry list and the standings all change.
-    invalidates: [
-      ...selectionStateReads(contestId),
-      ...entryWriteReads({ id: contestId, leagueId }),
-      ...leagueContestReads(leagueId),
-      ...managedContestReads(contestId),
-    ],
-    onError: (error) => {
-      const payload = { action: 'contest.draw.failed', data: { leagueId, contestId }, err: error };
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'The contest draw was rejected');
-      } else {
-        logger.error(payload, 'The contest draw failed unexpectedly');
-      }
-    },
-  });
+  const draw = useWrite(runDrawWrite);
+  const drawNow = async () => {
+    const outcome = await draw.run({ path: { contestId } });
+    if (outcome.saved) setIsConfirmOpen(false);
+  };
 
   function closeDialog() {
-    if (!runDrawMutation.isPending) {
-      runDrawMutation.reset();
+    if (!draw.isPending) {
+      draw.reset();
       setIsConfirmOpen(false);
     }
   }
@@ -78,24 +64,17 @@ export function RunDrawAction({
         confirmLabel={displayString('page.contests.drawRun')}
         confirmTestId="contest-run-draw-confirm"
         description={displayString('page.contests.drawDescription', { entries: displayString('page.contests.drawEntries', { count: entryCount }), picks: formatParticipantCount(picksPerEntry, noun) })}
-        isPending={runDrawMutation.isPending}
+        error={draw.error !== null ? extractErrorMessage(draw.error, { fallback: displayString('page.contests.drawFailed') }) : null}
+        isPending={draw.isPending}
         onCancel={closeDialog}
-        onConfirm={() => void runDrawMutation.mutateAsync().catch(() => undefined)}
+        onConfirm={() => void drawNow()}
         // Opened by its own button, so the one change the dialog reports is a close (Escape).
         onOpenChange={closeDialog}
         open={isConfirmOpen}
         pendingLabel={displayString('page.contests.drawDrawing')}
         testId="contest-run-draw-dialog"
         title={displayString('page.contests.drawTitle')}
-      >
-        {runDrawMutation.isError ? (
-          <Notice data-testid="contest-run-draw-error" tone="danger">
-            {extractErrorMessage(runDrawMutation.error, {
-              fallback: displayString('page.contests.drawFailed'),
-            })}
-          </Notice>
-        ) : null}
-      </ConfirmDialog>
+      />
     </>
   );
 }

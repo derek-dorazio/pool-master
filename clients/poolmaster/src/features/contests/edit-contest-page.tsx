@@ -11,12 +11,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import {
-  updateContestConfiguration,
-} from '@/lib/api';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { updateContestConfigurationMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
+import { extractErrorMessage } from '@/lib/errors';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
@@ -54,6 +51,16 @@ import {
   type ScoringSettingsValues,
 } from './contest-scoring-settings';
 import { leagueContestReads } from './use-league-contests-query';
+
+const saveContestWrite = apiWrite(updateContestConfigurationMutation, {
+  invalidates: (_answer, request) => [
+    ...leagueContestReads(request.path.id),
+    ...contestReads(request.path.contestId),
+    ...managedContestReads(request.path.contestId),
+  ],
+  saved: (answer) => ({ title: displayString('page.contests.editSaved', { contest: answer.contest.name }), tone: 'success' }),
+  log: { feature: 'edit-contest-page', action: 'contest.save' },
+});
 
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
@@ -104,7 +111,6 @@ function EditContestForm({
   managedContest: ContestManagementDetailDto;
 }) {
   const displayPreferences = useDisplayPreferences();
-  const logger = getLogger().child({ feature: 'edit-contest-page' });
   const navigate = useNavigate();
   const contestPath = buildLeagueAdminContestPath(leagueCode, contest.id);
   const firstEvent = managedContest.sportEvents.at(0);
@@ -149,36 +155,20 @@ function EditContestForm({
     };
   };
 
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (submitted: EditContestFormValues) => {
-      const parsed = parseRules(submitted);
-      if (parsed.error !== null) {
-        throw new Error(parsed.error);
-      }
-      // One write (#2626): the rules and the name land together or not at all.
-      await updateContestConfiguration({
-        path: { id: leagueId, contestId: contest.id },
-        body: { ...parsed.configuration, name: formText().parse(submitted.contestName) },
-      });
-    },
-    onSuccess: () => {
-      logger.info({ action: 'contest.save.succeeded', data: { leagueCode, contestId: contest.id } }, 'Saved contest');
-      void navigate(contestPath);
-    },
-    invalidates: [
-      ...leagueContestReads(leagueId),
-      ...contestReads(contest.id),
-      ...managedContestReads(contest.id),
-    ],
-    onError: (error) => {
-      const payload = { action: 'contest.save.failed', data: { leagueCode, contestId: contest.id }, err: error };
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest update was rejected');
-      } else {
-        logger.error(payload, 'Contest update failed unexpectedly');
-      }
-    },
-  });
+  const save = useWrite(saveContestWrite);
+  const saveContest = async (submitted: EditContestFormValues) => {
+    const parsed = parseRules(submitted);
+    if (parsed.error !== null) {
+      setRulesError(parsed.error);
+      return;
+    }
+    // One write (#2626): the rules and the name land together or not at all.
+    const outcome = await save.run({
+      path: { id: leagueId, contestId: contest.id },
+      body: { ...parsed.configuration, name: formText().parse(submitted.contestName) },
+    });
+    if (outcome.saved) void navigate(contestPath);
+  };
 
   const parsedPreview = parseRules(values);
   const previewRules = parsedPreview.configuration
@@ -193,8 +183,8 @@ function EditContestForm({
 
   const errorMessage = rulesError
     ?? form.formState.errors.contestName?.message
-    ?? (saveMutation.isError
-      ? scoringRefusal(saveMutation.error) ?? extractErrorMessage(saveMutation.error, {
+    ?? (save.error !== null
+      ? scoringRefusal(save.error) ?? extractErrorMessage(save.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.editSaveFailed'),
       })
@@ -218,17 +208,10 @@ function EditContestForm({
           tierCount={tierCount}
         />
       )}
-      isPending={saveMutation.isPending}
+      isPending={save.isPending}
       onSubmit={(submitEvent) => {
         setRulesError(null);
-        void form.handleSubmit((submitted) => {
-          const parsed = parseRules(submitted);
-          if (parsed.error !== null) {
-            setRulesError(parsed.error);
-            return;
-          }
-          saveMutation.mutate(submitted);
-        })(submitEvent);
+        void form.handleSubmit(saveContest)(submitEvent);
       }}
       pendingLabel={displayString('page.contests.editSaving')}
       preview={previewRules === null ? null : (

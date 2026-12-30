@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ContestType } from '@poolmaster/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { Toaster } from '@/features/shared/ui';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
 
 const { mockLogger, updateContestConfigurationMock } = vi.hoisted(() => {
@@ -27,13 +28,13 @@ function renderDialog() {
       <SquaresBoxLimitDialog
         contestId="contest-1"
         fixedEntryLimit={1}
-        leagueCode="BIGDAWGS"
         leagueId="league-1"
         maxBoxes={100}
         onOpenChange={onOpenChange}
         open
         rules={{ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }}
       />
+      <Toaster />
     </QueryClientProvider>,
   );
   return { onOpenChange };
@@ -57,6 +58,7 @@ describe('SquaresBoxLimitDialog', () => {
     fireEvent.click(screen.getByTestId('box-limit-dialog-confirm'));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Boxes per team saved');
     expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1', contestId: 'contest-1' },
       body: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 },
@@ -78,7 +80,7 @@ describe('SquaresBoxLimitDialog', () => {
     typeLimit('500');
     fireEvent.click(screen.getByTestId('box-limit-dialog-confirm'));
 
-    await waitFor(() => expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.boxLimit.failed' }), 'Squares box limit change was rejected'));
+    await waitFor(() => expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.boxLimit.failed' }), expect.any(String)));
     expect(screen.getByTestId('box-limit-dialog')).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(mockLogger.error).not.toHaveBeenCalled();
@@ -91,7 +93,7 @@ describe('SquaresBoxLimitDialog', () => {
 
     fireEvent.click(screen.getByTestId('box-limit-dialog-confirm'));
 
-    await waitFor(() => expect(mockLogger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.boxLimit.failed' }), 'Squares box limit change failed unexpectedly'));
+    await waitFor(() => expect(mockLogger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.boxLimit.failed' }), expect.any(String)));
     expect(await screen.findByTestId('box-limit-dialog-error')).toBeInTheDocument();
   });
 

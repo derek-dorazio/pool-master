@@ -1,13 +1,13 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@/lib/api';
 import { ContestType, sportVocabulary } from '@poolmaster/contract';
-import { createContest } from '@/lib/api';
-import { ApiError, extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { createContestMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
+import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueAdminContestCreatePath, buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { describeCountsToward } from '@/features/championships/championship-year';
@@ -30,14 +30,22 @@ import { contestReads } from '../use-contest-query';
 import { managedContestReads } from '../use-managed-contest-query';
 import { contestOfferingReads } from '../use-contest-offerings-query';
 
-/**
- * A pressed submit: the event it was for, and its request, built when the mutation runs so a
- * refusal of it (no setup, rules out of bounds) shows as the create's error.
- */
-interface CreateContestSubmission {
-  sportEventId: string;
-  request: () => { leagueId: string; body: CreateContestRequest };
-}
+const createContestWrite = apiWrite(createContestMutation, {
+  invalidates: (answer, request) => [
+    ...leagueContestReads(request.path.id),
+    // Start asks the league's offerings whether it already has the contest (#2693).
+    ...contestOfferingReads(request.path.id),
+    ...createContestMenuReads(request.path.id),
+    ...contestReads(answer.contest.id),
+    ...managedContestReads(answer.contest.id),
+  ],
+  saved: (answer) => ({ title: displayString('page.contests.createToast', { contest: answer.contest.name }), tone: 'success' }),
+  log: { feature: 'create-contest-page', action: 'contest.create' },
+});
+
+/** The contest a submitted form makes, or the first thing wrong with it. */
+type CreateContestParse = { body: CreateContestRequest; error: null } | { body: null; error: string };
+const refused = (error: string): CreateContestParse => ({ body: null, error });
 
 /**
  * Commissioner tools › Contests › Create contest › an event's Set up (#3960): the page event
@@ -76,25 +84,17 @@ export function CreateContestPage() {
     }
   }, [eventQuery.error, eventQuery.isError, leagueCode, logger, offeringsQuery.error, offeringsQuery.isError, sportEventId]);
 
-  // The request a submitted form makes, read from this render's league, event, setup and offering.
-  // It is built by the submit of the render the commissioner pressed in and handed to the mutation:
-  // the mutation's own options are refreshed only after that render's effects run, so a press that
-  // lands first would read the render before it, with a setup not yet chosen (#3533).
-  const contestRequestOf = (submitted: CreateContestFormValues): { leagueId: string; body: CreateContestRequest } => {
-    if (!league?.id) {
-      throw new Error(displayString('page.contests.createLeagueLoading'));
-    }
+  // The contest a submitted form makes, read from the event, setup and offering on screen when the
+  // commissioner pressed Create, never from a later render's (#3533).
+  const contestOf = (submitted: CreateContestFormValues): CreateContestParse => {
     const event = selectedEvent;
     if (event === null || event.id !== submitted.sportEventId) {
-      throw new Error(displayString('page.contests.createChooseReadyEvent'));
-    }
-    if (!submitted.selectedTemplateId) {
-      throw new Error(displayString('page.contests.createChooseSetup'));
+      return refused(displayString('page.contests.createChooseReadyEvent'));
     }
     const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
     const offering = draft.selectedOffering;
     if (template === undefined || offering === null) {
-      throw new Error(displayString('page.contests.createChooseSetup'));
+      return refused(displayString('page.contests.createChooseSetup'));
     }
     const parsed = parseContestRules(
       submitted,
@@ -104,13 +104,9 @@ export function CreateContestPage() {
       draft.rulesBounds,
       sportVocabulary(draft.sport).participant,
     );
-    if (parsed.error !== null) {
-      throw new Error(parsed.error);
-    }
+    if (parsed.error !== null) return refused(parsed.error);
     const scoring = scoringSettingsUiFor(template.configuration.scoring).parse(submitted, template.configuration.scoring);
-    if (scoring.error !== null) {
-      throw new Error(scoring.error);
-    }
+    if (scoring.error !== null) return refused(scoring.error);
     // A preset is an optional starting point; the configuration the form holds is always sent
     // and, with a preset, replaces the preset's (#245).
     const body: CreateContestRequest = {
@@ -119,54 +115,18 @@ export function CreateContestPage() {
       sportEventIds: [event.id],
       contestType: submitted.contestType,
       ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
-      templateId: submitted.selectedTemplateId,
+      templateId: template.id,
       // The offering's own start (#2020): the slots the API offered are the ones it covers.
       startingSlotId: offering.startingSlotId,
       // A definition that takes settings sends them; one that takes none leaves the template's
       // to apply.
       configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
     };
-    return { leagueId: league.id, body };
+    return { body, error: null };
   };
 
-  const createMutation = useInvalidatingMutation({
-    mutationFn: async (submission: CreateContestSubmission) => {
-      const { leagueId, body } = submission.request();
-      const response = await createContest({ path: { id: leagueId }, body });
-      return response.data.contest.id;
-    },
-    onMutate: (submission) => {
-      logger.debug(
-        { action: 'contest.create.started', data: { leagueCode, sportEventId: submission.sportEventId } },
-        'Starting contest create flow',
-      );
-    },
-    onSuccess: (savedContestId: string) => {
-      logger.info(
-        { action: 'contest.create.succeeded', data: { leagueCode, contestId: savedContestId, sportEventId } },
-        'Created contest successfully',
-      );
-      // A new contest is not open yet (#117): the commissioner lands on its page, where they can
-      // still edit or delete it and open it to the league when it is ready.
-      void navigate(buildLeagueAdminContestPath(leagueCode, savedContestId));
-    },
-    invalidates: (savedContestId) => [
-      ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id), ...createContestMenuReads(league.id)] : []),
-      ...contestReads(savedContestId),
-      ...managedContestReads(savedContestId),
-      // Start asks the league's offerings whether it already has the contest (#2693): its offerings above.
-    ],
-    onError: (error) => {
-      const payload = { action: 'contest.create.failed', data: { leagueCode, sportEventId }, err: error };
-      // ApiError wraps every SDK rejection, so it is checked explicitly to tell an expected API
-      // rejection from a genuine unexpected exception.
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest create was rejected');
-      } else {
-        logger.error(payload, 'Contest create failed unexpectedly');
-      }
-    },
-  });
+  const create = useWrite(createContestWrite);
+  const [formRefusal, setFormRefusal] = useState<string | null>(null);
 
   if (!league) {
     return null;
@@ -188,15 +148,27 @@ export function CreateContestPage() {
     return <LoadingState body={displayString('page.contests.createLoadingEvents')} rows={4} testId="create-contest-page-loading" />;
   }
 
+  const createNow = async (submitted: CreateContestFormValues) => {
+    const contest = contestOf(submitted);
+    setFormRefusal(contest.error);
+    if (contest.error !== null) return;
+    const outcome = await create.run({ path: { id: league.id }, body: contest.body });
+    if (!outcome.saved) return;
+    // A new contest is not open yet (#117): the commissioner lands on its page, where they can
+    // still edit or delete it and open it to the league when it is ready.
+    void navigate(buildLeagueAdminContestPath(leagueCode, outcome.answer.contest.id));
+  };
+
   const { errors } = form.formState;
   // A refusal of the scoring settings is shown on them; any other, on the page.
-  const scoringRefused = createMutation.isError ? scoringRefusal(createMutation.error) : null;
+  const scoringRefused = scoringRefusal(create.error);
   // A plan with no room for the event's sports league this year sells the upgrade instead (#3960).
-  const planRefused = createMutation.isError && hasErrorCode(createMutation.error, 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
+  const planRefused = hasErrorCode(create.error, 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
   const errorMessage = errors.contestName?.message
     ?? errors.sportEventId?.message
-    ?? (createMutation.isError && scoringRefused === null && !planRefused
-      ? extractErrorMessage(createMutation.error, {
+    ?? formRefusal
+    ?? (create.error !== null && scoringRefused === null && !planRefused
+      ? extractErrorMessage(create.error, {
         context: 'contestSetup',
         fallback: displayString('page.contests.createFailed'),
       })
@@ -229,7 +201,7 @@ export function CreateContestPage() {
           tierCount={draft.tierCount}
         />
       ) : null}
-      isPending={createMutation.isPending}
+      isPending={create.isPending}
       // The event's presets are still loading: a contest sent now would skip its default preset.
       isSubmitDisabled={!isFormatChosen
         || draft.selectedOffering === null
@@ -239,10 +211,8 @@ export function CreateContestPage() {
         || draft.scoringError !== null
         || (values.contestType === ContestType.BUDGET_PICK && draft.isBudgetUnavailable)}
       onSubmit={(submitEvent) => {
-        createMutation.reset();
-        void form.handleSubmit((submitted) => {
-          createMutation.mutate({ sportEventId: submitted.sportEventId, request: () => contestRequestOf(submitted) });
-        })(submitEvent);
+        create.reset();
+        void form.handleSubmit(createNow)(submitEvent);
       }}
       pendingLabel={displayString('page.contests.createCreating')}
       meta={[
@@ -297,7 +267,8 @@ export function CreateContestPage() {
         salaryCap={draft.salaryCap}
         ScoringFields={draft.scoringSettingsUi.Fields}
         scoringBounds={draft.scoringBounds}
-        scoringError={draft.scoringError ?? scoringRefused}
+        scoringError={draft.scoringError}
+        scoringRefusal={scoringRefused}
         scoresPicks={draft.scoresPicks}
         sport={draft.sport}
         tierCount={draft.tierCount}

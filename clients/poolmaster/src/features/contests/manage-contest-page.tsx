@@ -356,7 +356,6 @@ export function ManageContestPage() {
           contestId={contestId}
           fixedEntryLimit={managedContest.fixedEntryLimit}
           key={configuration.maxSquaresPerEntry}
-          leagueCode={leagueCode}
           leagueId={leagueId}
           maxBoxes={managedContest.rulesLimits.maxSquaresPerEntryMax}
           onOpenChange={setIsBoxLimitOpen}
@@ -368,8 +367,6 @@ export function ManageContestPage() {
       <DeleteContestDialog
         contestId={contestId}
         contestName={contest.name}
-        leagueCode={leagueCode}
-        leagueId={leagueId}
         onDeleted={() => void navigate(contestsPath)}
         onOpenChange={setIsDeleteOpen}
         open={isDeleteOpen}

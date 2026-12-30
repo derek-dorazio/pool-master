@@ -1,12 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { EntryReminderBlock, PlanFeature } from '@poolmaster/contract';
 import { useState } from 'react';
-import { sendContestEntryReminder, type ContestDetailDto } from '@/lib/api';
+import { sendContestEntryReminderMutation, type ContestDetailDto } from '@/lib/api';
 import { PlanNote } from '@/features/plans/plan-note';
+import { apiWrite, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { Button, ConfirmDialog, DateDisplay, showToast, Text } from '@/features/shared/ui';
+import { Button, ConfirmDialog, DateDisplay, Text } from '@/features/shared/ui';
 import { contestReads } from './use-contest-query';
+
+const sendReminderWrite = apiWrite(sendContestEntryReminderMutation, {
+  invalidates: (_answer, request) => contestReads(request.path.contestId),
+  saved: ({ consequence }) => ({ title: displayString('page.contests.sendReminderDone', { count: consequence.peopleCount }), tone: 'success' }),
+  log: { feature: 'send-reminder-action', action: 'contest.entryReminder.send' },
+});
 
 /**
  * "Send reminder": the commissioner emails the members of teams not entered yet, once. Whether
@@ -20,17 +26,11 @@ export function SendReminderAction({ contest, leagueCode, offer }: {
   offer: NonNullable<ContestDetailDto['entryReminder']>;
 }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const send = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await sendContestEntryReminder({ path: { id: contest.leagueId, contestId: contest.id } });
-      return response.data;
-    },
-    onSuccess: ({ consequence }) => {
-      setIsDialogOpen(false);
-      showToast({ title: displayString('page.contests.sendReminderDone', { count: consequence.peopleCount }), tone: 'success' });
-    },
-    invalidates: contestReads(contest.id),
-  });
+  const send = useWrite(sendReminderWrite);
+  const sendNow = async () => {
+    const outcome = await send.run({ path: { id: contest.leagueId, contestId: contest.id } });
+    if (outcome.saved) setIsDialogOpen(false);
+  };
 
   // Entries that take nobody more leave nobody to remind.
   if (offer.block === EntryReminderBlock.ENTRIES_CLOSED) {
@@ -64,12 +64,12 @@ export function SendReminderAction({ contest, leagueCode, offer }: {
         confirmLabel={displayString('page.contests.sendReminder')}
         confirmTestId="contest-board-send-reminder-confirm"
         description={displayString('page.contests.sendReminderFacts')}
-        error={send.isError
+        error={send.error !== null
           ? extractErrorMessage(send.error, { fallback: displayString('page.contests.sendReminderFailed') })
           : null}
         isPending={send.isPending}
         onCancel={() => setIsDialogOpen(false)}
-        onConfirm={() => send.mutate()}
+        onConfirm={() => void sendNow()}
         // Opened by its button, so the one change the dialog reports is a close (Escape).
         onOpenChange={() => setIsDialogOpen(false)}
         open={isDialogOpen}

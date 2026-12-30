@@ -1,12 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { deleteContest } from '@/lib/api';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ConfirmDialog, showToast } from '@/features/shared/ui';
-import { createContestMenuReads } from './create-contest/use-create-contest-menu-query';
-import { leagueContestReads } from './use-league-contests-query';
-import { managedContestReads } from './use-managed-contest-query';
+import { deleteContestMutation } from '@/lib/api';
+import { apiWrite, useWrite } from '@/lib/api-writes';
+import { extractErrorMessage } from '@/lib/errors';
+import { ConfirmDialog } from '@/features/shared/ui';
+import { createContestMenuReadsOfEveryLeague } from './create-contest/use-create-contest-menu-query';
+import { leagueContestReadsOfEveryLeague } from './use-league-contests-query';
+
+const deleteContestWrite = apiWrite(deleteContestMutation, {
+  // Neither the request nor the answer names the league. The contest's own reads are left alone:
+  // there is nothing left to read.
+  invalidates: () => [...leagueContestReadsOfEveryLeague(), ...createContestMenuReadsOfEveryLeague()],
+  saved: (_answer, _request, shown: { contestName: string }) => ({ title: displayString('page.contests.deleteToast', { contest: shown.contestName }), tone: 'success' }),
+  log: { feature: 'delete-contest-dialog', action: 'contest.delete' },
+});
 
 /**
  * "Delete this contest?": removes a contest that was never opened to the league, for good, once
@@ -16,46 +22,28 @@ import { managedContestReads } from './use-managed-contest-query';
 export function DeleteContestDialog({
   contestId,
   contestName,
-  leagueCode,
-  leagueId,
   onDeleted,
   onOpenChange,
   open,
 }: {
   contestId: string;
   contestName: string;
-  leagueCode: string;
-  leagueId: string;
   /** Where to go once it is gone, such as back to the list from the contest's own page. */
   onDeleted?: () => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) {
-  const logger = getLogger().child({ feature: 'delete-contest-dialog' });
-  const deleteContestMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      await deleteContest({ path: { contestId } });
-    },
-    onSuccess: () => {
-      logger.info({ action: 'contest.delete.succeeded', data: { leagueCode, contestId } }, 'Deleted contest');
-      onOpenChange(false);
-      showToast({ title: displayString('page.contests.deleteToast', { contest: contestName }), tone: 'success' });
-      onDeleted?.();
-    },
-    invalidates: [...leagueContestReads(leagueId), ...managedContestReads(contestId), ...createContestMenuReads(leagueId)],
-    onError: (error) => {
-      const payload = { action: 'contest.delete.failed', data: { leagueCode, contestId }, err: error };
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest delete was rejected');
-      } else {
-        logger.error(payload, 'Contest delete failed unexpectedly');
-      }
-    },
-  });
+  const remove = useWrite(deleteContestWrite);
+  const deleteNow = async () => {
+    const outcome = await remove.run({ path: { contestId } }, { contestName });
+    if (!outcome.saved) return;
+    onOpenChange(false);
+    onDeleted?.();
+  };
 
   function closeDialog() {
-    if (!deleteContestMutation.isPending) {
-      deleteContestMutation.reset();
+    if (!remove.isPending) {
+      remove.reset();
       onOpenChange(false);
     }
   }
@@ -63,15 +51,15 @@ export function DeleteContestDialog({
   return (
     <ConfirmDialog
       confirmLabel={displayString('page.contests.deleteConfirm')}
-      error={deleteContestMutation.isError
-        ? extractErrorMessage(deleteContestMutation.error, {
+      error={remove.error !== null
+        ? extractErrorMessage(remove.error, {
           fallback: displayString('page.contests.deleteFailed'),
         })
         : null}
       description={displayString('page.contests.deleteDescription', { contest: contestName })}
-      isPending={deleteContestMutation.isPending}
+      isPending={remove.isPending}
       onCancel={closeDialog}
-      onConfirm={() => void deleteContestMutation.mutateAsync().catch(() => undefined)}
+      onConfirm={() => void deleteNow()}
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}
       open={open}

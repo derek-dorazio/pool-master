@@ -192,7 +192,6 @@ function DrawOpenCard({
             <RunDrawAction
               contestId={contest.id}
               entryCount={entryCount}
-              leagueId={contest.leagueId}
               noun={participant}
               picksPerEntry={drawState.data.rosterSize}
             />

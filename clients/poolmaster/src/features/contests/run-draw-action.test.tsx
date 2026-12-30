@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { Toaster } from '@/features/shared/ui';
 import { RunDrawAction } from './run-draw-action';
 
 const { mockLogger, runContestDrawMock } = vi.hoisted(() => {
@@ -23,7 +24,8 @@ function renderAction() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <RunDrawAction contestId="contest-1" entryCount={3} leagueId="league-1" noun={{ one: 'golfer', many: 'golfers' }} picksPerEntry={2} />
+      <RunDrawAction contestId="contest-1" entryCount={3} noun={{ one: 'golfer', many: 'golfers' }} picksPerEntry={2} />
+      <Toaster />
     </QueryClientProvider>,
   );
 }
@@ -48,6 +50,7 @@ describe('RunDrawAction', () => {
     fireEvent.click(screen.getByTestId('contest-run-draw-confirm'));
 
     await waitFor(() => expect(screen.queryByTestId('contest-run-draw-dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Draw done. Every entry has its picks');
     expect(runContestDrawMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } }));
     expect(mockLogger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.draw.succeeded' }), expect.any(String));
   });
@@ -58,12 +61,12 @@ describe('RunDrawAction', () => {
 
     openAndConfirm();
 
-    expect(await screen.findByTestId('contest-run-draw-error')).toBeInTheDocument();
+    expect(await within(screen.getByTestId('contest-run-draw-dialog')).findByRole('alert')).toBeInTheDocument();
     expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.draw.failed' }), expect.any(String));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('contest-run-draw-dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('contest-run-draw'));
-    expect(screen.queryByTestId('contest-run-draw-error')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('contest-run-draw-dialog')).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('logs a request that never got a response as unexpected', async () => {

@@ -252,7 +252,6 @@ export function ManageContestsPage() {
             <ManageContestsRowActions
               contest={row.contest}
               leagueCode={leagueCode}
-              leagueId={leagueId}
             />
           )}
           rowTestId={(row) => `manage-contests-row-${row.contest.id}`}

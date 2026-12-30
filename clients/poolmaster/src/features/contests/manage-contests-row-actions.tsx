@@ -18,11 +18,9 @@ type RowDialog = 'open' | 'delete' | null;
 export function ManageContestsRowActions({
   contest,
   leagueCode,
-  leagueId,
 }: {
   contest: ContestSummaryDto;
   leagueCode: string;
-  leagueId: string;
 }) {
   const [dialog, setDialog] = useState<RowDialog>(null);
   const isNotOpen = contest.status === ContestStatus.DRAFT;
@@ -49,8 +47,6 @@ export function ManageContestsRowActions({
           <DeleteContestDialog
             contestId={contest.id}
             contestName={contest.name}
-            leagueCode={leagueCode}
-            leagueId={leagueId}
             onOpenChange={setDialogOpen('delete')}
             open={dialog === 'delete'}
           />

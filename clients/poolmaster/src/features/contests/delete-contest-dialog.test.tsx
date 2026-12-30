@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getCreateContestMenuQueryKey } from '@/lib/api';
@@ -32,8 +32,6 @@ function renderDialog() {
       <DeleteContestDialog
         contestId="contest-1"
         contestName="Masters Pool"
-        leagueCode="BIGDAWGS"
-        leagueId="league-1"
         onDeleted={onDeleted}
         onOpenChange={onOpenChange}
         open
@@ -55,7 +53,7 @@ describe('DeleteContestDialog', () => {
   });
 
   it('deletes the contest, closes, says so in a toast and goes where the caller asked', async () => {
-    deleteContestMock.mockResolvedValue({ data: undefined });
+    deleteContestMock.mockResolvedValue({ data: { success: true } });
     const { onDeleted, onOpenChange } = renderDialog();
 
     confirmDelete();
@@ -67,7 +65,7 @@ describe('DeleteContestDialog', () => {
   });
 
   it('marks Create contest\'s menu stale once the contest is deleted, since deleting it can free its sports league\'s place in the year', async () => {
-    deleteContestMock.mockResolvedValue({ data: undefined });
+    deleteContestMock.mockResolvedValue({ data: { success: true } });
     const { onDeleted, queryClient } = renderDialog();
 
     confirmDelete();
@@ -82,7 +80,8 @@ describe('DeleteContestDialog', () => {
 
     confirmDelete();
 
-    await waitFor(() => expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.delete.failed' }), 'Contest delete was rejected'));
+    expect(await within(screen.getByTestId('contest-delete-dialog')).findByRole('alert')).toBeInTheDocument();
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.delete.failed' }), expect.any(String));
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(mockLogger.error).not.toHaveBeenCalled();
   });
@@ -94,11 +93,11 @@ describe('DeleteContestDialog', () => {
 
     confirmDelete();
 
-    await waitFor(() => expect(mockLogger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.delete.failed' }), 'Contest delete failed unexpectedly'));
+    await waitFor(() => expect(mockLogger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'contest.delete.failed' }), expect.any(String)));
   });
 
   it('stays open on Escape while the delete is still running', async () => {
-    let finish: (value: { data: undefined }) => void = () => undefined;
+    let finish: (value: { data: { success: boolean } }) => void = () => undefined;
     deleteContestMock.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     const { onOpenChange } = renderDialog();
 
@@ -107,7 +106,7 @@ describe('DeleteContestDialog', () => {
     await userEvent.keyboard('{Escape}');
     expect(onOpenChange).not.toHaveBeenCalled();
 
-    finish({ data: undefined });
+    finish({ data: { success: true } });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 

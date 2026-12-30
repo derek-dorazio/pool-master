@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { type Sport, sportVocabulary } from '@poolmaster/contract';
 import type { ReactElement } from 'react';
-import { FormSection, InlineError, LoadingState } from '@/features/shared/ui';
+import { FormPageRefusal, FormSection, InlineError, LoadingState } from '@/features/shared/ui';
 import { ContestRulesFields } from '../contest-rules-fields';
 import type { ContestRulesBounds } from '../contest-rules-form';
 import type { ContestScoringBoundsDto } from '@/lib/api';
@@ -23,6 +23,7 @@ export function CreateContestRulesSection({
   ScoringFields,
   scoringBounds,
   scoringError,
+  scoringRefusal,
   scoresPicks,
   sport,
   tierCount,
@@ -39,7 +40,10 @@ export function CreateContestRulesSection({
   ScoringFields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
   /** The range of each scoring setting, from the chosen template; null before one is chosen. */
   scoringBounds: ContestScoringBoundsDto | null;
+  /** The first thing wrong with the scoring settings as typed. */
   scoringError: string | null;
+  /** Why the API refused them, on the last Create: it comes into view, since Create can be pressed far from here. */
+  scoringRefusal: string | null;
   /** Whether the contest type scores an entry's picks, as the API says (`contestFormat`). */
   scoresPicks: boolean;
   /** The contest's sport, or null while none is on offer. */
@@ -77,7 +81,11 @@ export function CreateContestRulesSection({
               vocabulary={sportVocabulary(sport)}
             />
           ) : null}
-          {scoringError !== null ? <InlineError testId="contest-scoring-error">{scoringError}</InlineError> : null}
+          {scoringError !== null ? (
+            <InlineError testId="contest-scoring-error">{scoringError}</InlineError>
+          ) : scoringRefusal !== null ? (
+            <FormPageRefusal><InlineError testId="contest-scoring-error">{scoringRefusal}</InlineError></FormPageRefusal>
+          ) : null}
         </>
       )}
     </FormSection>

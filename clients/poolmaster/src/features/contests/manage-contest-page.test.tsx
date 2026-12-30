@@ -736,7 +736,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Run draw' }));
     fireEvent.click(await screen.findByTestId('contest-run-draw-confirm'));
 
-    expect(await screen.findByTestId('contest-run-draw-error')).toHaveTextContent(
+    expect(await within(screen.getByTestId('contest-run-draw-dialog')).findByRole('alert')).toHaveTextContent(
       'The field isn’t big enough to deal every entry its share, so nothing was dealt.',
     );
     expect(screen.getByTestId('contest-run-draw-dialog')).toBeInTheDocument();
@@ -1025,7 +1025,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
         configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4, scoring: GOLF_SCORING },
       }),
     });
-    updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
+    updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest({ name: 'Masters Best Four' }) }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
@@ -1049,6 +1049,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
       }),
     ));
     expect(await screen.findByTestId('manage-contest-page')).toBeInTheDocument();
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Masters Best Four saved');
   });
 
   it('previews the picks page from the rules as edited, unsaved, beside the form\'s buttons, and saves nothing', async () => {

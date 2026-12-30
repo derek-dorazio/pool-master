@@ -1,16 +1,27 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { listContestStartsOptions, setContestCoverage, type ContestStartDto, type SportEventDto } from '@/lib/api';
+import { listContestStartsOptions, setContestCoverageMutation, type ContestStartDto, type SportEventDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
+import { apiWrite, useWrite } from '@/lib/api-writes';
+import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ConfirmDialog, FormField, QueryState, Select, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
+import { ConfirmDialog, FormField, QueryState, Select, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { leagueContestReads } from './use-league-contests-query';
 import { contestReads } from './use-contest-query';
 import { managedContestReads } from './use-managed-contest-query';
 import { contestStartReads } from './use-contest-offerings-query';
+
+const changeEventWrite = apiWrite(setContestCoverageMutation, {
+  invalidates: (_answer, request) => [
+    ...contestStartReads(request.path.id),
+    ...leagueContestReads(request.path.id),
+    ...contestReads(request.path.contestId),
+    ...managedContestReads(request.path.contestId),
+  ],
+  saved: () => ({ title: displayString('page.contests.changeEventDone'), tone: 'success' }),
+  log: { feature: 'change-contest-event-dialog', action: 'contest.event.change' },
+});
 
 /**
  * "Change event": moves a contest still in Set up to another start of its contest type in its
@@ -52,38 +63,20 @@ export function ChangeContestEventDialog({
     }
   }, [contestId, startsQuery.error, startsQuery.isError, leagueCode, logger]);
 
-  const changeMutation = useInvalidatingMutation({
-    mutationFn: async (offering: ContestStartDto) => {
-      await setContestCoverage({
-        path: { id: leagueId, contestId },
-        body: { sportEventIds: [offering.sportEventId], startingSlotId: offering.startingSlotId },
-      });
-    },
-    onSuccess: (_data, offering) => {
-      logger.info({ action: 'contest.event.change.succeeded', data: { leagueCode, contestId, sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId } }, 'Changed contest event');
-      setChosenId('');
-      onOpenChange(false);
-      showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
-    },
-    invalidates: [
-      ...contestStartReads(leagueId),
-      ...leagueContestReads(leagueId),
-      ...contestReads(contestId),
-      ...managedContestReads(contestId),
-    ],
-    onError: (error) => {
-      const payload = { action: 'contest.event.change.failed', data: { leagueCode, contestId }, err: error };
-      if (error instanceof ApiError) {
-        logger.warn(payload, 'Contest event change was rejected');
-      } else {
-        logger.error(payload, 'Contest event change failed unexpectedly');
-      }
-    },
-  });
+  const change = useWrite(changeEventWrite);
+  const changeTo = async (start: ContestStartDto) => {
+    const outcome = await change.run({
+      path: { id: leagueId, contestId },
+      body: { sportEventIds: [start.sportEventId], startingSlotId: start.startingSlotId },
+    });
+    if (!outcome.saved) return;
+    setChosenId('');
+    onOpenChange(false);
+  };
 
   function closeDialog() {
-    if (!changeMutation.isPending) {
-      changeMutation.reset();
+    if (!change.isPending) {
+      change.reset();
       setChosenId('');
       onOpenChange(false);
     }
@@ -93,18 +86,18 @@ export function ChangeContestEventDialog({
     <ConfirmDialog
       confirmLabel={displayString('page.contests.changeEvent')}
       description={displayString('page.contests.changeEventDescription', { event: eventNameLabel(currentEvent) })}
-      error={changeMutation.isError
-        ? extractErrorMessage(changeMutation.error, {
+      error={change.error !== null
+        ? extractErrorMessage(change.error, {
           context: ['contestEvents', 'contestSetup'],
           fallback: displayString('page.contests.changeEventFailed'),
         })
         : null}
       isConfirmDisabled={chosenId === ''}
-      isPending={changeMutation.isPending}
+      isPending={change.isPending}
       onCancel={closeDialog}
       onConfirm={() => {
         const chosen = startsBySlot.get(chosenId);
-        if (chosen !== undefined) void changeMutation.mutateAsync(chosen).catch(() => undefined);
+        if (chosen !== undefined) void changeTo(chosen);
       }}
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}

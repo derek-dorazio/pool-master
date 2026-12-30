@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { stubIntersectionObserver } from '@/test/intersection-observer';
 import { bindApiMocks } from '@/test/msw-api';
+import { Toaster } from '@/features/shared/ui';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
@@ -167,6 +169,7 @@ function renderCreateContestPage(path = setUpPath('event-1')) {
           <Route element={<CreateContestPage />} path="/league/:leagueCode/admin/contests/new/:sportEventId" />
           <Route element={<AdminContestDestination />} path="/league/:leagueCode/admin/contests/:contestId" />
         </Routes>
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -528,7 +531,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
   it('creates the contest from the chosen event, preset and rules, then lands on the new contest\'s page', async () => {
     primeCommonMocks();
-    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-90' } } });
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-90', name: 'Masters Tournament Tiered' } } });
 
     renderCreateContestPage();
 
@@ -536,6 +539,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     await submitOnceReady();
 
     expect(await screen.findByTestId('admin-contest-destination')).toHaveTextContent('contest-90');
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('Masters Tournament Tiered created');
     expect(createContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
     expect(submittedBody()).toEqual({
       name: 'Masters Tournament Tiered',
@@ -1560,6 +1564,34 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
 
     fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: 'win, place' } });
     expect(screen.getByTestId('contest-scoring-error')).toHaveTextContent('Enter the points for each place as whole numbers');
+  });
+
+  it('brings a refused scoring setting into view and focuses it, when Create was pressed from the phone\'s bar', async () => {
+    const { scroll } = stubIntersectionObserver();
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    primeRacingMocks();
+    createContestMock.mockResolvedValue({
+      error: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+    });
+    renderCreateContestPage(setUpPath('race-1'));
+    await chooseFormat(ContestType.TIERED);
+    await waitFor(() => expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1'));
+    fireEvent.change(screen.getByTestId('contest-scoring-place-points'), { target: { value: '3, 5, 1' } });
+    scroll(false);
+    await waitFor(() => expect(screen.getByTestId('create-contest-submit-sticky')).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId('create-contest-submit-sticky'));
+
+    const refusal = await screen.findByTestId('contest-scoring-error');
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(refusal);
+    expect(scrollIntoView.mock.contexts[0]).toHaveFocus();
+
+    // Refused again, it comes into view again.
+    fireEvent.click(screen.getByTestId('create-contest-submit-sticky'));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+    scrollIntoView.mockRestore();
+    vi.unstubAllGlobals();
   });
 });
 

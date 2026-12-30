@@ -22,6 +22,15 @@ export function leagueContestReads(leagueId: string) {
 }
 
 /**
+ * The contest list reads of every league, for a write whose request names its contest alone (the
+ * delete). It is wide because neither that request nor its answer names the league; only the
+ * league on screen reads again.
+ */
+export function leagueContestReadsOfEveryLeague() {
+  return [readsOf(listCurrentContestsQueryKey), readsOf(listContestFinishedYearsQueryKey), readsOf(listYearFinishedContestsQueryKey)];
+}
+
+/**
  * A league's current contests (#1161): in setup, open and live. One query and one cache entry for
  * every page. A finished contest is on `useLeagueFinishedContestsQuery`, one year at a time.
  */
