@@ -9,14 +9,32 @@ import {
 import { useCallback, useMemo } from 'react';
 import { ApiError } from './errors';
 import { getLogger } from './logger';
-import { refreshAfterWrite } from './mutation-hooks';
 import { showToast, type ToastMessage } from './toast-store';
 
 /** What a generated `xMutation` is: a module-level function, so its request can only arrive as the variables. */
 type GeneratedMutation<TAnswer, TRequest> = () => Pick<UseMutationOptions<TAnswer, never, TRequest>, 'mutationFn'>;
 
-/** The ids a request names, which is all of a request that a log line carries. */
+/** A request as the generated SDK takes it; its path's ids are all of it that a log line carries. */
 type NamesItsPath = { path?: object };
+
+/**
+ * The ids a request's path names, for the log: the values under `id` and names ending in `Id`.
+ * Nothing else in a path is logged, since a path can carry a value that works as a credential
+ * (an invite link's join code), and nothing of the body or query ever is.
+ */
+function idsOf(request: NamesItsPath): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(request.path ?? {}).filter(([name]) => name === 'id' || name.endsWith('Id')));
+}
+
+/**
+ * Marks the reads stale and starts reading the shown ones again, cancelling first any read
+ * already in flight: it may have left before the write, and its answer must not land as fresh.
+ * The reads are stale when this answers; what it answers is their re-reads, still running.
+ */
+async function markStale(queryClient: QueryClient, queryKeys: readonly QueryKey[]): Promise<{ rereads: Promise<unknown> }> {
+  await Promise.all(queryKeys.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+  return { rereads: Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))) };
+}
 
 /** One read's cache entry filled with a write's answer. Made only by the `fill` handed to `caches`. */
 type FilledRead = { readonly queryKey: QueryKey; readonly data: unknown };
@@ -79,10 +97,11 @@ export function apiWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
 }
 
 /**
- * Defines a step: a write whose result is the next page, so it says nothing of its own. There
- * are four: sign in, sign out, the token refresh, and an unsubscribe link. A save is never a
- * step, and nothing in the types stops one being written as a step, so a fifth step is a review
- * trigger (`rules/react-ui-rules.md` §4 *Writes*).
+ * Defines a step: a write whose result is a page, so it says nothing of its own. There are
+ * seven: sign in, sign out, the token refresh, an unsubscribe link, forgot password, reset
+ * password and undo email change. A save is never a step, and nothing in the types stops one
+ * being written as a step, so an eighth step is a review trigger (`rules/react-ui-rules.md` §4
+ * *Writes*).
  */
 export function apiStep<TAnswer, TRequest extends NamesItsPath>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
@@ -91,8 +110,12 @@ export function apiStep<TAnswer, TRequest extends NamesItsPath>(
   return { mutationOf, effects: does, saved: null };
 }
 
-/** How a run ended. A refusal and a failure to reach the API are both `saved: false`, with the reason in `error`. */
-export type WriteOutcome<TAnswer> = { saved: true; answer: TAnswer } | { saved: false };
+/**
+ * How a run ended. A refusal and a failure to reach the API are both `saved: false`, with the
+ * reason: the hook's `error` shows it in place, and `error` here is for a handler whose place is
+ * gone by then (a row the refusal removed) or which puts it on the form's fields.
+ */
+export type WriteOutcome<TAnswer> = { saved: true; answer: TAnswer } | { saved: false; error: Error };
 
 type Run<TAnswer, TRequest, TShown> = undefined extends TShown
   ? (request: TRequest) => Promise<WriteOutcome<TAnswer>>
@@ -101,18 +124,20 @@ type Run<TAnswer, TRequest, TShown> = undefined extends TShown
 export type WriteAction<TAnswer, TRequest, TShown = undefined> = {
   /** Why the last run did not save, for the form, dialog or bar that shows it in place. Null otherwise. */
   error: Error | null;
+  /** True from the press until the reads the write made stale are back, so a Save is not live again before its page changes. */
   isPending: boolean;
   /** Forgets the last run's failure: a dialog opened again starts clean. */
   reset: () => void;
   /**
    * Sends the request, built in the press handler from what the person sees. It never rejects:
    * what the screen does next (close, navigate, clear a draft) follows `await run(...)` on
-   * `saved`. By then the reads are refreshed and the confirmation is showing.
+   * `saved`. It answers as soon as the API does: by then the caches are filled, the reads are
+   * marked stale and the confirmation is showing. It does not wait for the re-reads.
    */
   run: Run<TAnswer, TRequest, TShown>;
 };
 
-type Sent<TRequest, TShown> = { request: TRequest; shown: TShown };
+type Sent<TAnswer, TRequest, TShown> = { request: TRequest; shown: TShown; settle: (outcome: WriteOutcome<TAnswer>) => void };
 
 /**
  * The one way a screen writes. It takes the write's definition and nothing else, so no function
@@ -123,46 +148,51 @@ export function useWrite<TAnswer, TRequest extends NamesItsPath, TShown = undefi
   write: ApiWrite<TAnswer, TRequest, TShown>,
 ): WriteAction<TAnswer, TRequest, TShown> {
   const queryClient = useQueryClient();
-  const options = useMemo((): UseMutationOptions<TAnswer, Error, Sent<TRequest, TShown>, (() => void) | undefined> => {
+  const options = useMemo((): UseMutationOptions<TAnswer, Error, Sent<TAnswer, TRequest, TShown>, (() => void) | undefined> => {
     const { effects, saved } = write;
     const send = write.mutationOf().mutationFn;
     const logger = getLogger().child({ feature: effects.log.feature });
-    const named = (request: TRequest) => ({ data: { ...request.path } });
     return {
       mutationFn: ({ request }, context) => {
         if (send === undefined) return Promise.reject(new Error(`${effects.log.action} has no generated mutation function`));
         return send(request, context);
       },
       onMutate: async ({ request }) => {
-        logger.debug({ action: `${effects.log.action}.started`, ...named(request) }, 'Write started');
+        logger.debug({ action: `${effects.log.action}.started`, data: idsOf(request) }, 'Write started');
         return effects.before?.(queryClient, request);
       },
-      onSuccess: async (answer, { request, shown }) => {
-        logger.info({ action: `${effects.log.action}.succeeded`, ...named(request) }, 'Write succeeded');
+      onSuccess: async (answer, { request, shown, settle }) => {
+        logger.info({ action: `${effects.log.action}.succeeded`, data: idsOf(request) }, 'Write succeeded');
         for (const filled of effects.caches?.(answer, request, fillRead) ?? []) {
+          // A read of it already in flight left before the write: its answer must not land on top.
+          await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
           queryClient.setQueryData(filled.queryKey, filled.data);
         }
-        await refreshAfterWrite(queryClient, effects.invalidates(answer, request));
+        const { rereads } = await markStale(queryClient, effects.invalidates(answer, request));
         if (saved !== null) showToast(saved(answer, request, shown));
+        settle({ saved: true, answer });
+        // The write stays pending until the reads are back, though `run` has answered.
+        await rereads;
       },
-      onError: async (error, { request }, undo) => {
-        const payload = { action: `${effects.log.action}.failed`, ...named(request), err: error };
+      onError: async (error, { request, settle }, undo) => {
+        const payload = { action: `${effects.log.action}.failed`, data: idsOf(request), err: error };
         // A refusal is the API's answer; anything else is a fault.
         if (error instanceof ApiError) logger.warn(payload, 'Write was refused');
         else logger.error(payload, 'Write failed unexpectedly');
         undo?.();
-        await refreshAfterWrite(queryClient, effects.rereadsWhenRefused?.(request) ?? []);
+        const { rereads } = await markStale(queryClient, effects.rereadsWhenRefused?.(request) ?? []);
+        settle({ saved: false, error });
+        await rereads;
       },
     };
   }, [queryClient, write]);
 
-  const { error, isPending, mutateAsync, reset } = useMutation(options);
+  const { error, isPending, mutate, reset } = useMutation(options);
   const run = useCallback(
-    (request: TRequest, shown: TShown) => mutateAsync({ request, shown }).then(
-      (answer): WriteOutcome<TAnswer> => ({ saved: true, answer }),
-      (): WriteOutcome<TAnswer> => ({ saved: false }),
-    ),
-    [mutateAsync],
+    (request: TRequest, shown: TShown) => new Promise<WriteOutcome<TAnswer>>((settle) => {
+      mutate({ request, shown, settle });
+    }),
+    [mutate],
   );
 
   return { error, isPending, reset, run: run as Run<TAnswer, TRequest, TShown> };

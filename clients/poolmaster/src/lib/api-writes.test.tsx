@@ -1,10 +1,18 @@
-import { QueryClient, QueryClientProvider, queryOptions } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, queryOptions, useQuery } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiStep, apiWrite, useWrite } from './api-writes';
 import { ApiError } from './errors';
 import { getShownToasts } from './toast-store';
+
+const { logged } = vi.hoisted(() => ({ logged: [] as unknown[] }));
+
+vi.mock('./logger', () => {
+  const keep = (payload: unknown) => { logged.push(payload); };
+  const logger = { debug: keep, info: keep, warn: keep, error: keep, fatal: keep, child: () => logger };
+  return { getLogger: () => logger };
+});
 
 type TeamRequest = { path: { teamId: string }; body: { name: string } };
 type TeamAnswer = { team: { id: string; name: string } };
@@ -81,6 +89,91 @@ describe('useWrite runs one defined write', () => {
     expect(queryClient.getQueryData(teamRead('team-1').queryKey)).toEqual({ team: { id: 'team-1', name: 'Big Dawgs' } });
   });
 
+  it('a read of the filled entry that left before the save does not put its older answer back', async () => {
+    const queryClient = newClient();
+    let answerOldRead: (answer: TeamAnswer) => void = () => undefined;
+    const read = queryOptions({
+      queryKey: ['getTeam', { path: { teamId: 'team-1' } }],
+      queryFn: () => new Promise<TeamAnswer>((resolve) => { answerOldRead = resolve; }),
+    });
+    // A poll leaves for the server before the save does.
+    void queryClient.query(read).catch(() => undefined);
+    const write = apiWrite(generatedMutation(savesTheName), {
+      invalidates: () => [],
+      caches: (answer, _sent, fill) => [fill(read, answer)],
+      saved: () => ({ title: 'Team saved' }),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(queryClient) });
+
+    await act(async () => { await result.current.run(request); });
+    // The poll's answer, read before the save, arrives after it.
+    await act(async () => {
+      answerOldRead({ team: { id: 'team-1', name: 'old' } });
+      await Promise.resolve();
+    });
+
+    expect(queryClient.getQueryData(read.queryKey)).toEqual({ team: { id: 'team-1', name: 'Big Dawgs' } });
+  });
+
+  it('answers once the API does, with the reads marked stale and the confirmation showing, and stays pending until the re-reads are back', async () => {
+    const queryClient = newClient();
+    let answerReread: (list: string[]) => void = () => undefined;
+    let reads = 0;
+    function ShowsTheList() {
+      useQuery({
+        queryKey: teamListKey,
+        queryFn: () => {
+          reads += 1;
+          // The first read answers; the re-read after the save is held.
+          return reads === 1 ? Promise.resolve(['first']) : new Promise<string[]>((resolve) => { answerReread = resolve; });
+        },
+      });
+      return null;
+    }
+    const write = apiWrite(generatedMutation(savesTheName), { invalidates: () => [teamListKey], saved: () => ({ title: 'Team saved' }), log });
+    const { result } = renderHook(() => useWrite(write), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}><ShowsTheList />{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(queryClient.getQueryData(teamListKey)).toEqual(['first']));
+
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => { outcome = await result.current.run(request); });
+
+    expect(outcome?.saved).toBe(true);
+    expect(queryClient.getQueryState(teamListKey)?.isInvalidated).toBe(true);
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(['Team saved']);
+    expect(reads).toBe(2);
+    // TanStack tells the hook on its own timer, so the render follows.
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+
+    await act(async () => {
+      answerReread(['second']);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+  });
+
+  it('logs the ids a request\'s path names and nothing else of the request', async () => {
+    logged.length = 0;
+    const revoke = apiWrite(
+      () => ({ mutationFn: (_sent: { path: { id: string; squadId: string; code: string }; query: { token: string }; body: { name: string } }) => Promise.resolve({ revoked: true }) }),
+      { invalidates: () => [], saved: () => ({ title: 'Link cancelled' }), log },
+    );
+    const { result } = renderHook(() => useWrite(revoke), { wrapper: within(newClient()) });
+
+    await act(async () => {
+      await result.current.run({ path: { id: 'league-1', squadId: 'team-1', code: 'JOIN-ME-1234' }, query: { token: 'secret-token' }, body: { name: 'Private' } });
+    });
+
+    expect(logged).toEqual([
+      expect.objectContaining({ action: 'team.rename.started', data: { id: 'league-1', squadId: 'team-1' } }),
+      expect.objectContaining({ action: 'team.rename.succeeded', data: { id: 'league-1', squadId: 'team-1' } }),
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/JOIN-ME-1234|secret-token|Private/);
+  });
+
   it('hands the confirmation the words only the pressed row carries', async () => {
     const write = apiWrite(generatedMutation(savesTheName), {
       invalidates: () => [],
@@ -110,7 +203,7 @@ describe('useWrite runs one defined write', () => {
     let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
     await act(async () => { outcome = await result.current.run(request); });
 
-    expect(outcome).toEqual({ saved: false });
+    expect(outcome).toEqual({ saved: false, error: refusal });
     await waitFor(() => expect(result.current.error).toBe(refusal));
     expect(getShownToasts()).toHaveLength(0);
     expect(queryClient.getQueryState(teamRead('team-1').queryKey)?.isInvalidated).toBe(true);
@@ -125,7 +218,7 @@ describe('useWrite runs one defined write', () => {
     let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
     await act(async () => { outcome = await result.current.run(request); });
 
-    expect(outcome).toEqual({ saved: false });
+    expect(outcome).toEqual({ saved: false, error: offline });
     await waitFor(() => expect(result.current.error).toBe(offline));
   });
 

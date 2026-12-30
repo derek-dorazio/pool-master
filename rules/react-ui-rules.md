@@ -231,7 +231,9 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   never defined inside a component or a hook.
 - **Every function of a definition takes only the answer and the request.** `invalidates` names
   the stale reads with `readsOf` over generated keys or a feature's named list, never a key by
-  hand. `caches` fills a read with `fill(xOptions(...), answer)`, which compiles only when the
+  hand. Where a read is keyed by a value neither carries, the write names that read for every
+  key, through a named list whose comment says why it is wide; that is not a pattern for a page
+  that shows several of them at once. `caches` fills a read with `fill(xOptions(...), answer)`, which compiles only when the
   answer is that read's whole data: an answer is never reshaped to fit a cache, so a write whose
   answer is part of a read invalidates that read instead. `rereadsWhenRefused` names what to ask
   again when the write is refused. `log` names it in the log; the helper writes the started,
@@ -241,15 +243,27 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   third parameter and the press hands it over. Display values only.
 - **A screen runs it with `useWrite(definition)`, which takes nothing else.** The press handler
   builds the request from the render the person pressed in and calls `run(request)`. `run` never
-  rejects: it answers `{ saved: true, answer }` or `{ saved: false }`, and what the screen does
-  next (close, navigate, clear a draft) follows the `await`. A failure is in `error`, shown in
-  place. No `mutateAsync().catch(() => undefined)`, no per-screen `onSuccess`.
+  rejects: it answers `{ saved: true, answer }` or `{ saved: false, error }`, and what the screen
+  does next (close, navigate, clear a draft) follows the `await`. No
+  `mutateAsync().catch(() => undefined)`, no per-screen `onSuccess`.
+- **`run` answers when the API does, not when the page has re-read.** By then the caches are
+  filled, the stale reads are marked and the toast is showing, so a dialog closes and a page
+  navigates at once. `isPending` stays true until the re-reads are back, so a Save is not live
+  again before its page changes.
+- **A failure shows in place, from the hook's `error`**: the form, dialog or bar that was
+  pressed. The `error` on the outcome is for a handler whose place is gone by then (a row the
+  refusal removed), which shows the reason in a danger toast with `showToast`, or one that puts
+  the refusal on the form's fields. Never both.
+- **The log carries only the ids a request's path names** (`id` and names ending in `Id`). No
+  other path value, and nothing of a body or a query: a path can carry a working code.
 - **A form page saves through `formPageSave(form, save, { request, then })`.** A page that stays
   open after a save gives `staysWith`, the form's values from the API's answer; if the answer does
-  not carry them, raise the contract gap, never reset from what was sent.
-- **A step is not a save.** `apiStep` defines a write whose result is the next page and which
-  says nothing: sign in, sign out, the token refresh, an unsubscribe link. Those four are all
-  there are. A fifth is a review trigger, since the types cannot tell a step from a save.
+  not carry them, raise the contract gap, never reset from what was sent. Neither is given only
+  where the save itself replaces the page.
+- **A step is not a save.** `apiStep` defines a write whose result is a page and which says
+  nothing of its own: sign in, sign out, the token refresh, an unsubscribe link, forgot password,
+  reset password, undo email change. Those seven are all there are. An eighth is a review
+  trigger, since the types cannot tell a step from a save.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a
   review trigger: it shows the member something the API has not decided.
 - **`lib/api-writes.ts` exports `apiWrite`, `apiStep` and `useWrite`** (with the types of their

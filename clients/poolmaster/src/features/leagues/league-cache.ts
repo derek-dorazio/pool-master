@@ -91,8 +91,10 @@ export function syncLeagueCaches(queryClient: QueryClient, league: LeagueDto) {
 }
 
 /**
- * The context read of every league, for a write whose request names its league by id alone:
- * only the league on screen reads again.
+ * The context read of every league, for a write whose request names its league by id alone. It
+ * is wide because the context read is keyed by league code, which neither that request nor its
+ * answer carries; only the league on screen reads again. Not a pattern for a page that shows
+ * several leagues at once: there the answer must carry the code.
  */
 export function leagueContextReadsOfEveryLeague() {
   return [readsOf(getLeagueByCodeQueryKey)];

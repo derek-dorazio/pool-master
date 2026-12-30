@@ -501,7 +501,8 @@ function sdkImports(source, operationIds) {
     for (const element of bindings.elements) {
       const imported = (element.propertyName ?? element.name).text;
       // A read's generated query options (`listCupsOptions`) take the same options as its SDK function.
-      const operationId = operationIds.has(imported) ? imported : imported.replace(/Options$/, '');
+      // So do its generated mutation options (`unsubscribeFromEmailMutation`), whose request is sent by `run` (below).
+      const operationId = operationIds.has(imported) ? imported : imported.replace(/(Options|Mutation)$/, '');
       if (operationIds.has(operationId)) names.set(element.name.text, operationId);
     }
   }
@@ -533,7 +534,20 @@ export function queryKeysOfSource(fileName, text, routes, { operational = false 
   const imports = sdkImports(source, operationIds);
   const gets = operational ? routes.filter((route) => route.method === 'GET').map((route) => ({ route, pattern: pathPattern(route.path) })) : [];
   const visit = (node) => {
+    // A write is defined from its generated mutation and run from the definition
+    // (`const stop = apiStep(xMutation, ...)`, `const action = useWrite(stop)`, `action.run({ query })`):
+    // a name set from a call that is handed an operation's name stands for that operation, so the
+    // request `run` sends is counted. Followed within one file only: a definition run from another
+    // file sends nothing here, and a route parameter it alone sends is then reported.
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isCallExpression(node.initializer)) {
+      const handedOperation = node.initializer.arguments.find((argument) => ts.isIdentifier(argument) && imports.has(argument.text));
+      if (handedOperation) imports.set(node.name.text, imports.get(handedOperation.text));
+    }
     if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'run' && ts.isIdentifier(callee.expression) && imports.has(callee.expression.text)) {
+        add(imports.get(callee.expression.text), queryKeys(node.arguments[0]));
+      }
       if (ts.isIdentifier(node.expression) && imports.has(node.expression.text)) add(imports.get(node.expression.text), queryKeys(node.arguments[0]));
       // A read that waits (`readWhenKnown(listCupsOptions, year === null ? null : { ... })`): the options are the second argument.
       const [handed, handedOptions] = node.arguments;

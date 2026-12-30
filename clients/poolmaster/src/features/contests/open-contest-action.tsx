@@ -4,7 +4,7 @@ import { openContestMutation } from '@/lib/api';
 import { apiWrite, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
 import { Button, ConfirmDialog } from '@/features/shared/ui';
-import { contestEntryWriteReads } from './use-contest-entries';
+import { entryWriteReads } from './use-contest-entries';
 import { leagueContestReads } from './use-league-contests-query';
 import { managedContestReads } from './use-managed-contest-query';
 
@@ -12,7 +12,7 @@ const openContestWrite = apiWrite(openContestMutation, {
   invalidates: (_answer, request) => [
     ...leagueContestReads(request.path.id),
     ...managedContestReads(request.path.contestId),
-    ...contestEntryWriteReads(request.path.contestId),
+    ...entryWriteReads({ id: request.path.contestId, leagueId: request.path.id }),
   ],
   saved: (answer) => ({ title: displayString('page.contests.openToast', { contest: answer.contest.name }), tone: 'success' }),
   log: { feature: 'open-contest-action', action: 'contest.open' },

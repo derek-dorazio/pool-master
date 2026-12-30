@@ -11,7 +11,9 @@ import { extractErrorMessage } from './errors';
  * `then` is what the page does once saved, usually going back to where it was opened from. A page
  * that stays open instead gives `staysWith`, the form's values as the API's answer has them: the
  * form takes those (the API may have trimmed or settled one), and Save is off until something
- * changes again (`rules/ux-rules.md` §3 *Save, Submit and Cancel*).
+ * changes again (`rules/ux-rules.md` §3 *Save, Submit and Cancel*). Give neither only where the
+ * save itself replaces the page (Create team: the league then has a team, so the route shows it):
+ * the save stays pending until the reads that replace it are back.
  */
 export function formPageSave<Fields extends FieldValues, Context, Values extends FieldValues, TAnswer, TRequest>(
   form: Pick<UseFormReturn<Fields, Context, Values>, 'formState' | 'handleSubmit' | 'reset'>,

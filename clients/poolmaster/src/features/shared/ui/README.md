@@ -560,7 +560,8 @@ A save that went through closes its dialog and confirms with a toast.
 - **Use when:** completed create, update, lifecycle, copy, invite and delete outcomes. A write's
   toast is the `saved` of its definition (`apiWrite` in `@/lib/api-writes`,
   `rules/react-ui-rules.md` §4 *Writes*), which also holds its invalidation and log lines.
-  `showToast` is for an outcome that is not a write (a copied link). `useMutationActionWorkflow`
+  `showToast` is for an outcome that is not a write (a copied link), and for a write's refusal
+  whose row or dialog is gone by the time it is known. `useMutationActionWorkflow`
   is the old way, going file by file (#3613). The app's one `Toaster` is mounted at the root, so a toast outlives the
   dialog it closed or the page it left.
 - **Don't use when:** validation the user must fix before submitting; that is an inline
