@@ -14,8 +14,6 @@ import { createGames, createMatches, moveMatchStatus } from '../../../packages/c
 import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
-import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { failedJob, systemJobRequests } from '../../support/failed-jobs';
@@ -1603,7 +1601,7 @@ async function seasonSlotOf(event: { sportEventSlotId: string }): Promise<string
 
 /** The event's rounds written by the one FIELD round writer, as the feed's or a root admin's score is, with no golfer's line. */
 async function scoreRounds(sportEventId: string, roundNumbers: readonly number[], status: MatchStatus, cancelUnfinished = false): Promise<void> {
-  await new PrismaFieldGameRepository(getAppPrisma()).applyResults(sportEventId, { standingsBefore: await new PrismaFieldGameRepository(getAppPrisma()).findStandings(sportEventId),
+  await integrationOwners().events.fieldGames.applyResults(sportEventId, { standingsBefore: await integrationOwners().events.fieldGames.findStandings(sportEventId),
     writtenAt: NOW,
     games: roundNumbers.map((roundNumber) => ({ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? NOW : null, sides: [] })),
     standings: [],
@@ -1679,8 +1677,8 @@ describe('the completed FIELD events within their correction window (#3523)', ()
   });
 });
 
-describe('resolveEventRoundNotScoredIn', () => {
-  it('[leaves-others] resolveEventRoundNotScoredIn: a round write leaving the event\'s slot with no round undecided resolves its own finding at the write\'s time, and leaves it open while a round is undecided and another event\'s finding open', async () => {
+describe('ProviderSyncFindingRepository.resolveEventRoundNotScored', () => {
+  it('[leaves-others] ProviderSyncFindingRepository.resolveEventRoundNotScored: a round write leaving the event\'s slot with no round undecided resolves its own finding at the write\'s time, and leaves it open while a round is undecided and another event\'s finding open', async () => {
     const league = await syncedLeague();
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
     const [scored, other] = [await endedTournament(league, HOUR), await endedTournament(league, HOUR)];
@@ -1698,7 +1696,7 @@ describe('resolveEventRoundNotScoredIn', () => {
     await scoreRounds(scored.id, [4], MatchStatus.COMPLETED);
     expect(await statuses()).toEqual({ scored: { status: ProviderSyncFindingStatus.RESOLVED, at: NOW }, other: { status: ProviderSyncFindingStatus.OPEN, at: at(-HOUR) } });
     // The predicate is the one the write and the check share: called directly, it resolves nothing more.
-    await expect(getAppPrisma().$transaction((tx) => resolveEventRoundNotScoredIn(tx, other.id, NOW))).resolves.toBe(0);
+    await expect(asWriteRoute(() => integrationOwners().ingestion.providerSyncFindings.resolveEventRoundNotScored(other.id, NOW))).resolves.toBe(0);
   });
 });
 

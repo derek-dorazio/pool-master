@@ -68,7 +68,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
   const openCalls: number[] = [];
   const closed: Array<{ overrideId: string; close: { reason: string; closedValue: AdminOverrideStoredValue | null } }> = [];
   const overrides = {
-    lock: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : ''}`); },
+    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : ''}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => null,
     open: async (): Promise<StandingAdminOverride> => { throw new Error('A stat entry opens its stats\' overrides together, in one call'); },
     closeByAdmin: async (): Promise<boolean> => { throw new Error('A stat entry closes the overrides it replaces together, in one call'); },
@@ -91,7 +91,7 @@ function entry({ isTest = false, stored = [statRow(SportStat.RUSHING_YARDS, 112)
     },
     writer: { writeAdminStats, emptyAdminStat },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: overrides }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     consequences: settled.consequences,
     now: () => NOW,
   });

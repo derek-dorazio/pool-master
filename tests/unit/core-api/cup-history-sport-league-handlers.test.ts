@@ -546,7 +546,7 @@ describe('sport league handlers', () => {
 /** A Season list's counts with nothing to count: no contests, no findings (#3409). */
 function noSeasonListCounts() {
   return {
-    sportEvents: { countContests: async (ids: readonly string[]) => new Map(ids.map((id) => [id, 0])) },
+    eventContests: { findContestIdsOnSlots: async () => new Map<string, readonly string[]>() },
     findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map<string, number>(), bySportEvent: new Map<string, number>() }) },
     logger: fakeLogger(),
   };

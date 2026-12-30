@@ -4,7 +4,7 @@
  * unreadable-seat findings that follow, and the refusals.
  */
 import { recordingDerivations } from '../../support/event-derivations';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { expect, jest } from '@jest/globals';
 import { buildSportEventParticipant } from '../../factories';
 import type { BracketSeatTeam, SeasonSeatGroup, PlayInMatchAdvances, SeasonSeedGroup, SeasonSeedGroupName } from '@poolmaster/shared/db';
@@ -209,7 +209,7 @@ function harness(options: {
     },
     derivations,
     domainEvents: testDomainEvents(),
-    ...UNCONTENDED_SCOPE_LOCKS,
+    ...UNCONTENDED_EVENT_ROWS,
     sportEvents: {
       findIdsPlayingIn: (sportLeagueSeasonCompetitionId) => Promise.resolve(sportLeagueSeasonCompetitionId === 'season-competition' ? ['event-a', 'event-b'] : []),
       markScheduleChanged: (ids) => { if (ids.length > 0) raisedSchedules.push([...ids]); return Promise.resolve(); },

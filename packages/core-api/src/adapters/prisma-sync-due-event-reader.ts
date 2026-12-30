@@ -5,28 +5,15 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventRow, CorrectionWindowLeagueRef, GameInPlayRow, GameNotStartedRow, OverdueGameRow, SlotMatchesPlayed, SyncDueEventReader, UndatedGameRow } from '@poolmaster/shared/db';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestStatus, DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
-import { ACTIVE_CONTEST } from './prisma-active-contest';
+import { slotStartsByWhere } from './event-season-select';
+import { ACTIVELY_COVERED_SLOT, slotReadingBoxScoresWhere } from './prisma-active-contest';
 import { dayOnlyGamesDueInLeagues, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { eventOfSyncedLeagues, REAL_EVENT } from './prisma-synced-event';
 import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
-
-/**
- * A contest picking players whose slots' box scores are still read: open or live, or settled
- * (`endsAt` is when it settled) at or after the league's correction window opened.
- */
-function boxScoreReadingContest(correctionsSince: Date): Prisma.ContestWhereInput {
-  return {
-    contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
-    OR: [
-      { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } },
-      { status: ContestStatus.COMPLETED, endsAt: { gte: correctionsSince } },
-    ],
-  };
-}
 
 /** A Game's ids, each under the league mapping it is known by. */
 const ID_AT_MAPPING = { select: { sportLeagueProviderMappingId: true, externalId: true }, orderBy: { sportLeagueProviderMappingId: 'asc' } } as const satisfies Prisma.SportEventRoundMatchGame$providerMappingsArgs;
@@ -52,7 +39,7 @@ export class PrismaSyncDueEventReader implements SyncDueEventReader {
                   sportLeagueId: league.sportLeagueId,
                   sportLeague: { contestConfigTemplates: { some: BOX_SCORES_SYNC_RUNS_WHERE } },
                 },
-                seasonSlot: { contestSlots: { some: { contest: boxScoreReadingContest(league.correctionsSince) } } },
+                seasonSlot: slotReadingBoxScoresWhere(league.correctionsSince),
               },
             })),
           },
@@ -172,7 +159,7 @@ export class PrismaSyncDueEventReader implements SyncDueEventReader {
         match: { status: { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] } },
         eventSlot: {
           sportEvent: eventOfSyncedLeagues(sportLeagueIds),
-          seasonSlot: { startsAt: { lte: horizonEnd }, contestSlots: { some: { contest: ACTIVE_CONTEST } } },
+          seasonSlot: { ...slotStartsByWhere(horizonEnd), ...ACTIVELY_COVERED_SLOT },
         },
       },
       select: {

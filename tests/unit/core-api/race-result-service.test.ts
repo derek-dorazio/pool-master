@@ -10,7 +10,7 @@ import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { FieldGameRepository } from '@poolmaster/shared/db';
 import { NO_SETTLED_SLOTS } from '../../support/no-settled-slots';
 import { expectDefined } from '../../support/expect-defined';
-import { UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
+import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { eventStoresRaceResults } from '../../../packages/core-api/src/modules/scoring-families/race-results';
 import { recordingDerivations } from '../../support/event-derivations';
 import { factAt, NO_STANDING_OVERRIDES, standingOverrideOn } from '../../support/standing-overrides';
@@ -50,7 +50,7 @@ async function setup(sport: Sport = Sport.HORSE_RACING, settledSlots: Pick<typeo
     fieldGames: fieldGamesOf(store.fieldGameRepo()),
     rounds: store.roundRepo(),
     playedSessions: { ofScoresSync: async () => ({ every: false, types: new Set(playedSessionTypes) }) },
-    ...UNCONTENDED_SCOPE_LOCKS,
+    ...UNCONTENDED_EVENT_ROWS,
     now: () => NOW,
   }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, arrow, bolt, comet, scratched };
@@ -360,7 +360,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 
   it('stamps the feed\'s race with the current time when the service has no clock of its own', async () => {
     const { store, event } = await setup(Sport.AUTO_RACING);
-    const service = calledVia(new RaceResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_SCOPE_LOCKS,
+    const service = calledVia(new RaceResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(), now: () => new Date(), ...NO_SETTLED_SLOTS, ...UNCONTENDED_EVENT_ROWS,
       events: store.sportEventRepo(), storesRaceResults: eventStoresRaceResults, field: store.fieldRepo(), mappings: store.mappingRepo(),
       fieldGames: store.fieldGameRepo(), rounds: store.roundRepo(), playedSessions: { ofScoresSync: async () => ({ every: false, types: new Set(['Race']) }) },
     }), viaAdmin(), { persistSessionUpdatesForSportEvent: viaJobHandler });

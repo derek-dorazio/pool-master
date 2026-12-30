@@ -10,13 +10,8 @@ import {
   Sport,
   SportEventStatus,
   ValuationSource, SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import {
-  PrismaSportEventRoundMatchRepository,
-  PrismaFieldGameRepository,
-  PrismaSportEventParticipantRepository,
-} from '../../../packages/core-api/src/adapters';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectCountsWithin, recordStatements, statementCounts, type RecordedStatement } from '../statement-log';
 import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { expectDefined } from '../../support/expect-defined';
@@ -111,7 +106,7 @@ describe('Adding players to an event\'s field (#1252)', () => {
     const counts = await queriesFor(async (size, measure) => {
       const { sportLeagueId, event } = await golfEvent();
       const golfers = await participants(sportLeagueId, size);
-      await asWriteRoute(() => measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).createMany(event.id, golfers.map((golfer) => ({ participantId: golfer.id })))));
+      await asWriteRoute(() => measure(() => integrationOwners().events.sportEventParticipants.createMany(event.id, golfers.map((golfer) => ({ participantId: golfer.id })))));
       const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { participantId: true, status: true, seedNumber: true } });
       expect(field.map((row) => [row.participantId, row.status, row.seedNumber])).toEqual(expect.arrayContaining(golfers.map((golfer) => [golfer.id, 'ACTIVE', null])));
       expect(field).toHaveLength(golfers.length);
@@ -126,7 +121,7 @@ describe('Saving the field grid (#1252)', () => {
   it('refuses the whole save when one row it gives the same change does not exist, leaving the real row as it was', async () => {
     const { field, slot } = await eventWithField(1);
     const row = expectDefined(field[0]);
-    const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const repository = integrationOwners().events.sportEventParticipants;
 
     await expect(repository.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: row.id, updates: { ranking: 3 }, valuation: { slot, price: 12 } },
@@ -140,7 +135,7 @@ describe('Saving the field grid (#1252)', () => {
   it('gives rows the same change in one update, and writes every manual price in a fixed number of queries', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { field, slot } = await eventWithField(size);
-      await measure(() => new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: field.map((row) => ({
+      await measure(() => integrationOwners().events.sportEventParticipants.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: field.map((row) => ({
         id: row.id,
         updates: { status: SportEventParticipantStatus.WITHDRAWN },
         valuation: { slot, price: 1_000 },
@@ -163,7 +158,7 @@ describe('Saving the field grid (#1252)', () => {
     await valueByHand(prisma, slot, [{ sportEventParticipantId: expectDefined(first).id, tierKey: 'A', tierOrderIndex: 0, price: 500 }]);
     const before = expectDefined(await valuationOf(slot, expectDefined(first).id));
 
-    await new PrismaSportEventParticipantRepository(getAppPrisma()).updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
+    await integrationOwners().events.sportEventParticipants.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: expectDefined(first).id, updates: { seedNumber: 2 }, valuation: { slot, price: null } },
       { id: expectDefined(second).id, updates: { seedNumber: 1 } },
     ] });
@@ -184,7 +179,7 @@ describe('Saving the field grid (#1252)', () => {
     await valuations.assignTiers(slot, [{ sportEventParticipantId: row.id, sportEventSlotTierId: tierA.id, tierOrderIndex: 0 }]);
     await prisma.sportEventSlotParticipantValuation.updateMany({ where: { sportEventSlotId: slot.id, sportEventParticipantId: row.id }, data: { tierAssignedSource: ValuationSource.AUTO_ODDS } });
     await valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: await standardPricingIn(prisma), assignments: [{ sportEventParticipantId: row.id, price: 500, source: ValuationSource.AUTO_ODDS }] });
-    const repository = new PrismaSportEventParticipantRepository(getAppPrisma());
+    const repository = integrationOwners().events.sportEventParticipants;
     const valuation = { slot, price: 900, tier: { sportEventSlotTierId: tierB.id, tierOrderIndex: 4 } };
 
     await expect(repository.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
@@ -325,7 +320,7 @@ describe('Entering a race\'s finishing order (#1252)', () => {
   it('writes every runner\'s result and standing in a fixed number of queries, keeping a runner\'s side already in the race', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { event, field } = await eventWithField(size);
-      const repo = new PrismaFieldGameRepository(getAppPrisma());
+      const repo = integrationOwners().events.fieldGames;
       const result = (row: { id: string }, index: number): FieldSideWrite => ({
         sportEventParticipantId: row.id, position: index + 1, startPosition: null, status: GameSideStatus.FINISHED, score: null, scoreToPar: null, periodsCompleted: null,
       });
@@ -373,7 +368,7 @@ describe('Entering a bracket match\'s result (#1252)', () => {
         teams: [expectDefined(away).id, expectDefined(home).id],
         isNeutralSite: false,
       });
-      const repo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+      const repo = integrationOwners().events.sportEventRoundMatches;
       await repo.applyResults({
         results: [{
           id: earlierMatch.id,
@@ -425,7 +420,7 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
   it('writes every golfer\'s round and standing in a fixed number of queries, keeping a scored golfer\'s side, and the standing\'s id', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { event, field } = await eventWithField(size);
-      const repo = new PrismaFieldGameRepository(getAppPrisma());
+      const repo = integrationOwners().events.fieldGames;
       const first = expectDefined(field[0]);
       await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id),
         writtenAt: new Date(),
@@ -462,8 +457,8 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
       await prisma.sportEventRound.createMany({
         data: [2, 3, 4].map((roundNumber) => ({ sportEventId: event.id, sportEventSlotId, roundNumber, scheduledDate: new Date(Date.UTC(2026, 4, 6 + roundNumber)) })),
       });
-      const standingsBefore = await new PrismaFieldGameRepository(getAppPrisma()).findStandings(event.id);
-      const { statements } = await recordStatements(() => new PrismaFieldGameRepository(getAppPrisma()).applyResults(event.id, { standingsBefore,
+      const standingsBefore = await integrationOwners().events.fieldGames.findStandings(event.id);
+      const { statements } = await recordStatements(() => integrationOwners().events.fieldGames.applyResults(event.id, { standingsBefore,
         writtenAt: new Date(),
         games: [1, 2, 3, 4].map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: field.map((row, index) => golferSide(row.id, 70 + index)) })),
         standings: field.map((row, index) => golferStanding(row.id, index)),
@@ -480,7 +475,7 @@ describe('Entering a golf round\'s scores (#1252, #2008)', () => {
   it('leaves alone the scored rounds a write does not name, when it names different rounds for different golfers', async () => {
     const { event, field } = await eventWithField(2, 2);
     const [golferA, golferB] = [expectDefined(field[0]), expectDefined(field[1])];
-    const repo = new PrismaFieldGameRepository(getAppPrisma());
+    const repo = integrationOwners().events.fieldGames;
     await repo.applyResults(event.id, { standingsBefore: await repo.findStandings(event.id),
       writtenAt: new Date(),
       games: [1, 2].map((roundNumber) => ({ roundNumber, status: MatchStatus.COMPLETED, completedAt: AS_OF, sides: [golferA, golferB].map((golfer) => golferSide(golfer.id, 69 + roundNumber)) })),

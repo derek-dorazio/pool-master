@@ -8,7 +8,6 @@ import type {
   ContestConfigurationRepository,
   ContestEntrySeasonTeamEventPick,
   FieldGameRepository,
-  GamePlayerScoreRepository,
   PickedFieldRow,
   ScoringFieldRow,
   RosterPickPool,
@@ -30,12 +29,13 @@ import { scoringFamilyForEvent, type FieldScoringEvent, type FieldScoringEventRe
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { weightedStatPoints } from '../player-scores/composite-score';
+import type { CompositeTotalsReads } from '../player-scores/composite-totals-reader';
 import type { RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface ContestLeaderboardReadDeps {
   eventField: SettlementFieldReads;
   /** The players' stored Game scores summed, which a composite total ranks by (#2030). */
-  compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
+  compositeTotals: CompositeTotalsReads;
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
   fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   configurations: ContestConfigurationRepository;

@@ -13,6 +13,7 @@ import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { describeRepositoryContract } from '../repository-contract';
 import { afterSportEventsWorlds, at, byText, ids, inMemorySportEvents, postgresSportEvents, type SeededLeague, type SportEventsWorld } from './sport-events-world';
+import { OWN_TEAM_SET } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -171,7 +172,7 @@ describeRepositoryContract<SportEventsWorld>(
         await fieldOf(w, league, ['Elsewhere'], 12);
         const slot = await setSlotOf(w, event);
         await w.valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: await leaguePricing(w, league), assignments: [{ sportEventParticipantId: amy, price: 9_000, source: ValuationSource.AUTO_ODDS }] });
-        const rows = await w.field.findFieldForEvent({ sportEventId: event, sportLeagueId: league.id, playsField: true });
+        const rows = await w.field.findFieldForEvent({ sportEventId: event, sportLeagueId: league.id, playsField: true }, (await w.setSlots.findContestSetSlots([event], OWN_TEAM_SET)).get(event)?.id);
         expect(rows.map((row) => ({ id: row.entry.id, name: row.participant.name, price: row.valuation?.price ?? null, affiliated: row.affiliatedWithSportLeague }))).toEqual([
           { id: guest, name: 'Guest', price: null, affiliated: false },
           { id: amy, name: 'Amy', price: 9_000, affiliated: true },
@@ -272,7 +273,7 @@ describeRepositoryContract<SportEventsWorld>(
         const first = await fieldOf(w, league, ['Zed', 'Amy']);
         const second = await fieldOf(w, league, ['Bob'], 12);
         await fieldOf(w, league, ['Elsewhere'], 19);
-        const rows = await w.field.findFieldsForEvents([{ sportEventId: second.event, sportLeagueId: league.id, playsField: true }, { sportEventId: first.event, sportLeagueId: league.id, playsField: true }]);
+        const rows = await w.field.findFieldsForEvents([{ sportEventId: second.event, sportLeagueId: league.id, playsField: true }, { sportEventId: first.event, sportLeagueId: league.id, playsField: true }], new Map());
         expect(rows.map((row) => row.entry.id)).toEqual([second.rowOf('Bob'), first.rowOf('Amy'), first.rowOf('Zed')]);
       });
     });
@@ -283,8 +284,8 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const mine = await fieldOf(w, league, ['Amy']);
         const theirs = await fieldOf(w, league, ['Bob'], 12);
-        expect((await w.field.findFieldRow({ sportEventId: mine.event, sportLeagueId: league.id, playsField: true }, mine.rowOf('Amy')))?.participant.name).toBe('Amy');
-        expect(await w.field.findFieldRow({ sportEventId: mine.event, sportLeagueId: league.id, playsField: true }, theirs.rowOf('Bob'))).toBeNull();
+        expect((await w.field.findFieldRow({ sportEventId: mine.event, sportLeagueId: league.id, playsField: true }, mine.rowOf('Amy'), undefined))?.participant.name).toBe('Amy');
+        expect(await w.field.findFieldRow({ sportEventId: mine.event, sportLeagueId: league.id, playsField: true }, theirs.rowOf('Bob'), undefined)).toBeNull();
       });
     });
 
@@ -349,14 +350,14 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventParticipantRepository.findPicked', () => {
+    describe('SportEventContestReader.findPickedRowIds', () => {
       it('answers the field rows named that an entry picked, leaving out an unpicked one', async () => {
         const w = world();
         const league = await w.sportLeague();
         const { rowOf } = await fieldOf(w, league, ['Amy', 'Bob']);
         await w.pick(rowOf('Amy'));
-        expect(await w.field.findPicked([rowOf('Amy'), rowOf('Bob')])).toEqual([rowOf('Amy')]);
-        expect(await w.field.findPicked([])).toEqual([]);
+        expect(await w.contests.findPickedRowIds([rowOf('Amy'), rowOf('Bob')])).toEqual([rowOf('Amy')]);
+        expect(await w.contests.findPickedRowIds([])).toEqual([]);
       });
     });
 

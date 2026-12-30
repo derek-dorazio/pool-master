@@ -1,7 +1,8 @@
 /** Prisma adapter for RemapEventRepository (#3994): the events' and Games' ids at the provider a league syncs from and the one it moves to. */
 import type { RemapEventRepository, RemapGameMappingWrite, RemapGameRow, RemapKickoffGameRow, RemapProviderMapping, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, gameKickoffOf, gameKickoffWithPrecisionOf, onlyOne } from '@poolmaster/shared/domain';
+import { gameKickoffOf, gameKickoffWithPrecisionOf, onlyOne } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
+import { ACTIVELY_COVERED_SLOT } from './prisma-active-contest';
 import { eventNameIn, eventNamesOf } from './event-names';
 
 export class PrismaRemapEventRepository implements RemapEventRepository {
@@ -91,7 +92,7 @@ export class PrismaRemapEventRepository implements RemapEventRepository {
     const rows = await this.prisma.sportEventParticipant.findMany({
       where: {
         participantId: { in: [...participantIds] },
-        sportEvent: { sportLeagueId, slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } } } } } } } },
+        sportEvent: { sportLeagueId, slots: { some: { seasonSlot: ACTIVELY_COVERED_SLOT } } },
       },
       select: { participantId: true },
       distinct: ['participantId'],

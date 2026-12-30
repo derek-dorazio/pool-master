@@ -83,11 +83,6 @@ describe('SportEventRepository — statements per read', () => {
     findPlay: (events, id) => events.findPlay(id),
     findSport: (events, id) => events.findSport(id),
     findSlotsInPlayOrder: (events, id) => events.findSlotsInPlayOrder(id),
-    findSlotStartTiming: (events, id) => events.findSlotStartTiming(id),
-    findFeedReference: (events, id) => events.findFeedReference(id),
-    findSyncDetail: (events, id) => events.findSyncDetail(id),
-    findBracketSyncTarget: (events, id) => events.findBracketSyncTarget(id),
-    findDraftToWarn: (events, id) => events.findDraftToWarn(id),
   };
 
   it.each(Object.entries(POINT_READS))('SportEventRepository.%s reads one event in one statement', async (_name, read) => {
@@ -97,6 +92,24 @@ describe('SportEventRepository — statements per read', () => {
 
     expect(result).toBeTruthy();
     expect(statements).toHaveLength(1);
+  });
+
+  // The sport catalog answers how the event's league is synced (#3993), beside the event's own read.
+  const POINT_READS_WITH_SYNCS: typeof POINT_READS = {
+    findSlotStartTiming: (events, id) => events.findSlotStartTiming(id),
+    findFeedReference: (events, id) => events.findFeedReference(id),
+    findSyncDetail: (events, id) => events.findSyncDetail(id),
+    findBracketSyncTarget: (events, id) => events.findBracketSyncTarget(id),
+    findDraftToWarn: (events, id) => events.findDraftToWarn(id),
+  };
+
+  it.each(Object.entries(POINT_READS_WITH_SYNCS))('SportEventRepository.%s reads one event in two statements: its own row and its league\'s syncs', async (_name, read) => {
+    const { event } = await seedEventWithField(0, { status: SportEventStatus.DRAFT });
+
+    const { result, statements } = await recordStatements(() => read(integrationAdapters().sportEvents, event.id));
+
+    expect(result).toBeTruthy();
+    expect(statements).toHaveLength(2);
   });
 
   const LIST_READS: Record<string, (events: SportEventRepository, ids: string[]) => Promise<ReadonlyArray<{ id: string }>>> = {

@@ -31,7 +31,7 @@ function derivations(unitOfWork: UnitOfWork = passThroughUnitOfWork, slotsFail =
         return { changedCount: 1, replacedCount: 0, changedEventIds: tiebreakersChanged };
       },
     },
-    scopeLocks: { lockEach: async (_kind, ids) => { steps.push(`rowLocks(${JSON.stringify(ids)})`); } },
+    eventRows: { lockForWrite: async (ids) => { steps.push(`rowLocks(${JSON.stringify(ids)})`); } },
     slotStatuses: {
       refreshSlots: async (sportEventIds, held?: readonly SportEventPlay[], setByAdmin?: readonly SlotSetByAdmin[]) => {
         const heldIds = (held ?? []).map((event) => event.id);

@@ -1,37 +1,11 @@
 /**
- * What the composite score writer reads and writes (#2027, plan §5): the Games to score with the
- * profiles each is scored under, the profiles' weights, and a Game's player score rows
- * (`SportEventRoundMatchGamePlayerScore`).
+ * Players' composite scores (#2027, plan §5): a Game's score rows
+ * (`SportEventRoundMatchGamePlayerScore`), the player scores owner's, and the profiles they are
+ * scored by, the profiles owner's.
  */
 
 import type { RatingGameScores } from './player-rating-ports';
 import type { SportStat } from '../domain';
-
-/** A Game to score, with every profile it is scored under. */
-export interface ScoringGame {
-  sportEventRoundMatchGameId: string;
-  sportEventRoundMatchId: string;
-  sportLeagueId: string;
-  /**
-   * The league's profile, if it has one, and each profile a contest not yet final covering the
-   * Game's slot names; each once.
-   */
-  platformScoringProfileIds: readonly string[];
-  /**
-   * Whether its Season slot is COMPLETED and not test data (#2028): a rating window may hold it,
-   * so its new scores rate the league again.
-   */
-  inRatingWindow: boolean;
-  /** The event the Game is played in. */
-  sportEventId: string;
-  /**
-   * Whether a contest not yet final covering the Game's slot names a profile (#2681): its live
-   * board is computed from these scores, so new ones change what they show.
-   */
-  contestScored: boolean;
-  /** Whether the Game is already marked as having its final box score read (#2670). */
-  finalBoxScoreRead: boolean;
-}
 
 /** One stat a profile counts: `points` for every `perUnits` of it. */
 export interface ScoringProfileWeight {
@@ -49,66 +23,58 @@ export interface GamePlayerScoreRow {
   value: number;
 }
 
-/**
- * One stat of a player's line over a contest's covered Games (#2030): a stat the contest's scoring
- * profile weights, with that weight, and its stored values summed.
- */
-export interface CompositeStat {
-  weight: ScoringProfileWeight;
-  value: number;
+/** The Games a contest's players are scored in: the event's, placed in the Season slots the contest covers. */
+export interface CoveredGames {
+  sportEventId: string;
+  seasonSlotIds: readonly string[];
 }
 
-/**
- * One player's composite total over a contest's covered Games (#2030): the sum of their stored Game
- * scores under one profile, the Games scored, when the latest of them was written, and their stat
- * line, each stored box-score stat the profile weights summed over the same Games, in the profile's
- * order.
- */
-export interface CompositeTotal {
+/** One player's score rows over some Games, summed. */
+export interface CompositeScoreSum {
   participantId: string;
   total: number;
+  /** How many of the Games hold a score of theirs. */
   gameCount: number;
+  /** When the latest of the rows was written. */
   asOf: Date;
-  stats: CompositeStat[];
 }
 
+/** The player scores owner's one port: each player's composite score in each Game, under each profile it is scored by. */
 export interface GamePlayerScoreRepository {
-  /** The Games, each with the profiles it is scored under. Two reads, however many Games. */
-  findScoringGames(sportEventRoundMatchGameIds: readonly string[]): Promise<ScoringGame[]>;
   /**
-   * The players' composite totals in one contest (#2030): their stored Game scores under the
-   * contest's scoring profile (`Contest.platformScoringProfileId`), in the event's Games of the
-   * Season slots the contest covers, summed per player, with their stat line over the same Games.
-   * A player with no scored Game is left out, and a contest with no profile scores none. Three
-   * reads, however many players or Games.
+   * These players' scores under one profile, summed over the covered Games by the database (#2030);
+   * a player with none is left out. One read however many players or Games; none for no player or slot.
+   * Called by: `CompositeTotalsReader`, for a contest's board and its settlement.
+   * Don't use for: each Game's own scores (`findScoresUnder`), or the stats beside a total
+   * (`GamePlayerStatRepository.sumStats`).
    */
-  findCompositeTotals(input: { contestId: string; sportEventId: string; participantIds: readonly string[] }): Promise<CompositeTotal[]>;
+  sumScores(platformScoringProfileId: string, games: CoveredGames, participantIds: readonly string[]): Promise<CompositeScoreSum[]>;
   /**
    * Which of these Games have score rows under one composite, and each player's score in them. One
-   * read; none for no Games. Called by: `RatingFactsReader`, for a rating window's Games.
-   * Don't use for: a contest's totals (`findCompositeTotals`), or the rows a scoring replaces (`findGameScores`).
+   * read; none for no Games.
+   * Called by: `RatingFactsReader`, for a rating window's Games.
+   * Don't use for: a contest's totals (`sumScores`), or the rows a scoring replaces (`findGameScores`).
    */
   findScoresUnder(platformScoringProfileId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<RatingGameScores>;
   /**
    * The score rows each Game holds under the profiles named for it, as `replaceGameScores` would
    * replace them (#2809): a scoring that would write the same rows writes nothing. One read.
+   * Called by: `GamePlayerScoreService`.
+   * Don't use for: a rating window's scores (`findScoresUnder`).
    */
   findGameScores(games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[]): Promise<GamePlayerScoreRow[]>;
-  /** The profiles' weights, by profile id. One read. */
-  findProfileWeights(platformScoringProfileIds: readonly string[]): Promise<Map<string, ScoringProfileWeight[]>>;
   /**
    * Replaces each Game's score rows under the profiles named for it with these, in one
    * transaction; its rows under any other profile are kept. Answers false, having written
    * nothing, when a scoring of the same Games running alongside wrote a row first (the unique
    * key refused one of these), so the caller scores again from the stats as they now stand.
-   * The mark on each Game of `finalBoxScoreGameIds` not marked yet that it has its final box score (#2670), at `scoredAt`.
+   * Called by: `GamePlayerScoreService`, the one writer of a score.
+   * Don't use for: marking a Game's final box score read (`GamePlayerStatRepository.markFinalBoxScores`).
    */
   replaceGameScores(input: {
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
-    finalBoxScoreGameIds?: readonly string[];
-    scoredAt: Date;
   }): Promise<boolean>;
 }
 
@@ -137,6 +103,13 @@ export interface PlatformScoringProfileRepository {
    * One read however many leagues (#2507).
    */
   findBySportLeague(sportLeagueIds: readonly string[]): Promise<Map<string, SportLeagueScoringProfile>>;
+  /**
+   * These profiles' weights, each in its profile's order, by profile id; an unknown id is left out.
+   * One read; none for no ids.
+   * Called by: `GamePlayerScoreService`, to score a Game; `CompositeTotalsReader`, for a stat line.
+   * Don't use for: a sport league's profile (`findBySportLeague`).
+   */
+  findWeights(ids: readonly string[]): Promise<ReadonlyMap<string, readonly ScoringProfileWeight[]>>;
 }
 
 /** A sport league's scoring profile, as a public page shows it: its code and its weights in order. */

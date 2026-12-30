@@ -9,22 +9,15 @@ import { createFieldRows } from '../../support/field-row-seeds';
 import { FED_FACTS, FEED_SOURCE, ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { recordStatements, StatementVerb, statementsOn } from '../statement-log';
 import {
-  PrismaSportEventRoundMatchGameRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventParticipantRepository,
-  PrismaSportEventRepository,
-  PrismaSportEventRoundRepository,
-} from '../../../packages/core-api/src/adapters';
-import {
   cleanupTestData,
   createTestUser,
-  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
   eachCallAsWriteRoute,
   asWriteRoute,
+  integrationOwners,
 } from '../helpers';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
@@ -49,11 +42,11 @@ beforeEach(() => cleanupTestData());
 
 function repos() {
   return {
-    events: eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['delete']),
-    rounds: new PrismaSportEventRoundRepository(getAppPrisma()),
-    field: eachCallAsWriteRoute(new PrismaSportEventParticipantRepository(getAppPrisma()), ['createMany', 'delete']),
-    matches: eachCallAsWriteRoute(new PrismaSportEventRoundMatchRepository(getAppPrisma()), ['replaceBracket', 'edit', 'addMatches']),
-    games: new PrismaSportEventRoundMatchGameRepository(getAppPrisma()),
+    events: eachCallAsWriteRoute(integrationOwners().events.sportEvents, ['delete']),
+    rounds: integrationOwners().events.sportEventRounds,
+    field: eachCallAsWriteRoute(integrationOwners().events.sportEventParticipants, ['createMany', 'delete']),
+    matches: eachCallAsWriteRoute(integrationOwners().events.sportEventRoundMatches, ['replaceBracket', 'edit', 'addMatches']),
+    games: integrationOwners().events.sportEventRoundMatchGames,
   };
 }
 
@@ -491,7 +484,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     expect(final.sides.map((side) => side.teamSetAt)).toEqual([null, null]);
   });
 
-  it('replaceBracket [leaves-others]: removes the overrides a reload drops and clears the tiebreaker choice of the slots it names, before the delete, leaving another event\'s choice alone (#3500)', async () => {
+  it('replaceBracket and PrismaAdminOverrideRepository.deleteOfDroppedMatches [leaves-others]: removes the overrides a reload drops and clears the tiebreaker choice of the slots it names, before the delete, leaving another event\'s choice alone (#3500)', async () => {
     const chosenOn = async () => {
       const { event, entryOf } = await createBracketEvent();
       await repos().matches.replaceBracket(event.id, feedWrite(fourTeamBracket(entryOf)));
@@ -513,6 +506,29 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     await expect(getPrisma().adminOverride.count({ where: { id: reloaded.override.id } })).resolves.toBe(0);
     await expect(choiceOf(neighbour.slot.id)).resolves.toEqual(neighbourChoice);
     await expect(getPrisma().adminOverride.count({ where: { id: neighbour.override.id } })).resolves.toBe(1);
+  });
+
+  it('replaceBracket [leaves-others] (writeKeptMatch): writes a kept match\'s teams and where they play in place, keeping its row, and leaves another event\'s match alone (#3500)', async () => {
+    const loaded = async () => {
+      const { event, entryOf } = await createBracketEvent();
+      const bracket = fourTeamBracket(entryOf);
+      await repos().matches.replaceBracket(event.id, feedWrite(bracket));
+      const [match] = await repos().matches.findResultsBySportEvent(event.id);
+      return { event, bracket, match, game: expectDefined(match.games.at(0), 'its Game 1') };
+    };
+    const [mine, neighbour] = [await loaded(), await loaded()];
+    const [first, ...rest] = mine.bracket;
+    const swapped = { ...first, id: mine.match.id, sides: [
+      { ...first.sides[0], sportEventParticipantId: first.sides[1].sportEventParticipantId },
+      { ...first.sides[1], sportEventParticipantId: first.sides[0].sportEventParticipantId },
+    ] as typeof first.sides };
+
+    await repos().matches.replaceBracket(mine.event.id, feedWrite([swapped, ...rest]), [], { kept: [{ id: mine.match.id, gameOneId: mine.game.id, keepsKickoff: false }], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] });
+
+    const [kept] = await repos().matches.findResultsBySportEvent(mine.event.id);
+    expect(kept).toMatchObject({ id: mine.match.id, games: [{ id: mine.game.id }] });
+    expect(kept.sides.map((side) => side.sportEventParticipantId)).toEqual([first.sides[1].sportEventParticipantId, first.sides[0].sportEventParticipantId]);
+    expect((await repos().matches.findResultsBySportEvent(neighbour.event.id))[0]).toEqual(neighbour.match);
   });
 
   it('deletes the bracket with its event', async () => {

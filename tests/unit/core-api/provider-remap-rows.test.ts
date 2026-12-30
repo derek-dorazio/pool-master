@@ -43,7 +43,7 @@ function remapRowsOver(double: RemapTables, reads: Partial<ProviderRemapRowsDeps
     participantMappings: { addMissingProviderIds: jest.fn().mockResolvedValue(0) },
     definitionMappings: new PrismaProviderDefinitionMappingRepository(asOwnerClient<'ingestion'>(double)),
     providers: { findLeaguesToCall: jest.fn().mockResolvedValue(new Map()) },
-    overrides: new PrismaAdminOverrideRepository(asOwnerClient<'adminOverrides'>(double), { lock: jest.fn() }),
+    overrides: new PrismaAdminOverrideRepository(asOwnerClient<'adminOverrides'>(double), { sportEvent: jest.fn(), sportLeagueSeason: jest.fn(), participantsForOverrides: jest.fn() }),
     jobs: new PrismaBackgroundJobRepository(asOwnerClient<'jobQueue'>(double), new DueRowClaims(asAppClient({}))),
     ...reads,
   });

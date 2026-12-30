@@ -104,7 +104,6 @@ function bracketField(teams: TeamInput[], matchInputs: MatchInput[]): BracketFie
     entry,
     participant,
     valuation: null,
-    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
     fieldResults: [],
     affiliatedWithSportLeague: true, holdsSeat: null,

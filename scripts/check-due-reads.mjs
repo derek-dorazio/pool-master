@@ -65,16 +65,36 @@ function functionOf(declaration) {
 /**
  * A where object that says `isTestData: true`, or holds only rows related to test data through a
  * relation filter that must match (`slots: { some: { seasonSlot: { isTestData: true } } }`). The
- * arms of OR, NOT, none and every are not followed: none of them requires the test data.
+ * arms of OR, NOT, none and every are not followed: none of them requires the test data. A filter its
+ * owner exports by name (`...COVERS_TEST_SLOT`) is read where it is declared.
  */
-function requiresTestData(node) {
+function requiresTestData(checker, node) {
   return node.properties.some((property) => {
+    if (ts.isSpreadAssignment(property)) {
+      const named = namedObject(checker, property.expression);
+      return named !== null && requiresTestData(checker, named);
+    }
     if (!ts.isPropertyAssignment(property)) return false;
     const key = propertyKey(property);
     if (key === 'isTestData') return property.initializer.kind === ts.SyntaxKind.TrueKeyword;
     if (key === 'OR' || key === 'NOT' || key === 'none' || key === 'every' || key === 'isNot') return false;
-    return ts.isObjectLiteralExpression(property.initializer) && requiresTestData(property.initializer);
+    const value = ts.isObjectLiteralExpression(property.initializer) ? property.initializer : namedObject(checker, property.initializer);
+    return value !== null && requiresTestData(checker, value);
   });
+}
+
+/** The object literal a constant of a file names, in this file or imported, or null. */
+function namedObject(checker, expression) {
+  if (!ts.isIdentifier(expression)) return null;
+  let symbol = checker.getSymbolAtLocation(expression);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  for (const declaration of symbol?.getDeclarations() ?? []) {
+    if (!ts.isVariableDeclaration(declaration) || !(ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const)) continue;
+    let value = declaration.initializer;
+    while (value && (ts.isAsExpression(value) || ts.isSatisfiesExpression(value))) value = value.expression;
+    if (value && ts.isObjectLiteralExpression(value)) return value;
+  }
+  return null;
 }
 
 function calledFunction(checker, call) {
@@ -138,7 +158,7 @@ export function comparisonsIn(checker, expression, { eventModel }) {
     }
     if (ts.isFunctionLike(node)) return;
     if (ts.isObjectLiteralExpression(node)) {
-      const testBranch = context.testBranch || requiresTestData(node);
+      const testBranch = context.testBranch || requiresTestData(checker, node);
       for (const property of node.properties) {
         if (ts.isSpreadAssignment(property)) {
           visit(property.expression, { ...context, testBranch });

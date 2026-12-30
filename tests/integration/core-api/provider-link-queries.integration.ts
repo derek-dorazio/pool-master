@@ -4,9 +4,6 @@ import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { ProviderCode, ProviderSyncRunStatus, Sport, StartPrecision, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
-  PrismaSportEventRepository,
-} from '../../../packages/core-api/src/adapters';
-import {
   cleanupTestData,
   getAppPrisma,
   getPrisma,
@@ -41,7 +38,7 @@ describe('ProviderSyncRunRepository run names', () => {
   it('names each run\'s Provider row, and reads its event id from the sport event it is linked to', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncRuns, ['create', 'move', 'failInterrupted']);
     const externalId = `feed-event-${randomUUID().slice(0, 8)}`;
-    const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+    const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
       ...(await freshEventEdition(getPrisma())),
       name: `Run Event ${randomUUID().slice(0, 8)}`,
       startDate: new Date('2026-06-04T12:00:00.000Z'),

@@ -102,6 +102,14 @@ describe('comparisonsIn', () => {
     const optional = firstWhere(`${DB} function f(now: Date) { return db.x.findMany({ where: { OR: [{ slots: { some: { seasonSlot: { isTestData: true } } } }], startDate: { lte: now } } }); }`);
     assert.equal(comparisonsIn(optional.checker, optional.where, { eventModel: true })[0].testBranch, false);
   });
+
+  it('marks an event date beside a named filter that requires a test slot as a test-data branch, but not beside a named filter of another fact', () => {
+    const beside = (filter) => firstWhere(`${DB} const NAMED = ${filter} as const; function f(now: Date) { return db.x.findMany({ where: { ...NAMED, startDate: { lte: now } } }); }`);
+    const test = beside('{ seasonSlot: { isTestData: true } }');
+    assert.equal(comparisonsIn(test.checker, test.where, { eventModel: true })[0].testBranch, true);
+    const other = beside('{ seasonSlot: { isTestData: false } }');
+    assert.equal(comparisonsIn(other.checker, other.where, { eventModel: true })[0].testBranch, false);
+  });
 });
 
 describe('checkDueReads', () => {

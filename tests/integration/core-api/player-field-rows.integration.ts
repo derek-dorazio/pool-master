@@ -14,12 +14,11 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writePlayerFieldRows } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
-import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { testDomainEvents } from '../../support/domain-events';
 import { feedScopeOf, freshEventEdition, linkedProviderEvent } from '../../support/event-edition';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, viaFieldSyncUnit, viaJobUnit, withBackgroundJobsFailing } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, viaFieldSyncUnit, viaJobUnit, withBackgroundJobsFailing, integrationOwners } from '../helpers';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -266,7 +265,7 @@ describe('a draft\'s field sync writes its players', () => {
 
     await expect(playerRowsOf(event.id)).resolves.toEqual([{ participantId: player.id, teamSportEventParticipantId: teamRows[0].id, status: SportEventParticipantStatus.ACTIVE }]);
     // The field the sync wrote and counts is still its two teams.
-    expect((await new PrismaSportEventRepository(getAppPrisma()).countParticipants([event.id])).get(event.id)).toBe(2);
+    expect((await integrationOwners().events.sportEvents.countParticipants([event.id])).get(event.id)).toBe(2);
   });
 });
 
@@ -308,8 +307,8 @@ describe('the field reads and counts', () => {
     await write(event);
     const prisma = getAppPrisma();
 
-    const field = await new PrismaSportEventParticipantRepository(prisma).findBySportEvent(event.id);
-    const counts = await new PrismaSportEventRepository(prisma).countParticipants([event.id]);
+    const field = await integrationOwners(prisma).events.sportEventParticipants.findBySportEvent(event.id);
+    const counts = await integrationOwners(prisma).events.sportEvents.countParticipants([event.id]);
 
     expect(field.map((row) => row.id).sort()).toEqual(teams.map((team) => team.rowId).sort());
     expect(counts.get(event.id)).toBe(2);

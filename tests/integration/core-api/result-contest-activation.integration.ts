@@ -7,7 +7,6 @@ import { recordFinal } from '../../support/match-rows';
 import { ADMIN_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ContestType, MatchStatus, SeasonSlotStatus, SportEventStatus, matchPlaceOf, PeriodKind } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { testDomainEvents } from '../../support/domain-events';
@@ -16,7 +15,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { squaresGameCreate } from '../../support/squares-game-row';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute , viaJobUnit, asWriteRoute } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, integrationAdminSlotStatuses, getPrisma, integrationBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute, viaJobUnit, asWriteRoute, integrationOwners } from '../helpers';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { enqueueOne } from '../../support/enqueue-one';
@@ -55,7 +54,7 @@ async function seedSquaresPastKickoff(kickoff = new Date(Date.now() - HOUR)) {
     },
   });
   // The game as the app reads it, which names its place in the event.
-  const [match] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
+  const [match] = await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(event.id);
   return { event, game: expectDefined(match), contest };
 }
 

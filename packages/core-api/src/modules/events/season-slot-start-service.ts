@@ -21,10 +21,9 @@
  */
 import type { SeasonSlotStartTarget, SlotStartTargetsReads } from './slot-start-targets-reader';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ScopeLocks, SlotPlayReader, SlotStartFillEffect, SportEventRepository, SportLeagueSeasonRepository, SyncedSlotsWritten } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, SlotPlayReader, SlotStartFillEffect, SportLeagueSeasonRepository, SyncedSlotsWritten, SportEventContestReader, SportEventRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
-  AdminOverrideLockScope,
   playKeepingFilledStart,
   slotStartEntryRefusalOf,
   SlotStartEntryRefusal,
@@ -78,11 +77,11 @@ export interface SeasonSlotStartServiceDeps {
   slotTargets: Pick<SlotStartTargetsReads, 'findTarget'>;
   /** What the slot's lock is worked out from, for what a new start will do to it. */
   eventLocks: Pick<EventLocksReads, 'findSlotLocks'>;
-  sportEvents: Pick<SportEventRepository, 'countContests'>;
+  eventContests: Pick<SportEventContestReader, 'countAllOnEvent'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** The slot's event's lock, taken after its Season's: every writer of the event's Games holds it. */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** What follows the slot's dates moving (#3884): an event page shows its offer's slot's dates. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** What a new start moves in the slot's event (its locks, its tiebreaker games), in the write's unit of work (#3111). */
@@ -128,7 +127,7 @@ export class SeasonSlotStartService {
     if (sportLeagueSeasonId === undefined) throw noSuchSlot(seasonSlotId);
     // The Season's lock first, before the start is read (#3501): the events sync's write of the Season's slots waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.SEASON_SLOT_START], { sportLeagueSeasonId });
-    if (event !== null) await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id });
+    if (event !== null) await this.deps.eventRows.lockForWrite([event.id]);
     // Read again under the locks: what the entry decides on is what the writers before it left.
     const { target, entered, decision } = await this.entryOf(seasonSlotId, startsAt);
     const at = this.deps.now();
@@ -183,11 +182,11 @@ export class SeasonSlotStartService {
     const now = this.deps.now();
     const [event, contests] = await Promise.all([
       this.deps.eventLocks.findSlotLocks({ sportEventId: target.sportEventId, seasonSlotId: target.seasonSlotId }),
-      this.deps.sportEvents.countContests([target.sportEventId]),
+      this.deps.eventContests.countAllOnEvent(target.sportEventId),
     ]);
     const lock = event === null ? null : slotLockWithStart(event, target.seasonSlotId, start, now);
     return {
-      contestCount: contests.get(target.sportEventId) ?? 0,
+      contestCount: contests,
       locksAt: lock?.locksAt ?? null,
       locksAtOnce: lock !== null && lock.locksAt.getTime() <= now.getTime(),
     };
@@ -198,10 +197,10 @@ export class SeasonSlotStartService {
     if (target.sportEventId === null) return { contestCount: 0, locksAt: null, locksAtOnce: false };
     const [locks, contests] = await Promise.all([
       this.deps.seasons.findSlotLockTimes([target.seasonSlotId]),
-      this.deps.sportEvents.countContests([target.sportEventId]),
+      this.deps.eventContests.countAllOnEvent(target.sportEventId),
     ]);
     const locksAt = locks.get(target.seasonSlotId) ?? null;
-    return { contestCount: contests.get(target.sportEventId) ?? 0, locksAt, locksAtOnce: locksAt !== null && locksAt.getTime() <= at.getTime() };
+    return { contestCount: contests, locksAt, locksAtOnce: locksAt !== null && locksAt.getTime() <= at.getTime() };
   }
 
   private async require(seasonSlotId: string): Promise<SeasonSlotStartTarget> {

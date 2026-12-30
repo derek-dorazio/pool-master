@@ -11,7 +11,7 @@ import type { BackgroundJobRepository, BracketSeatRepository, BracketSeatTeam, C
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderSyncKind, SlotKind, type BackgroundJobRequest, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { copyTestPlayInLinks } from './prisma-play-in-link-copy';
-import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
+import { forgetReads, forgettingReads, memoizedReadGroups, ReadMemoKey } from '../core/request-read-memo';
 import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** A Season seat as the bracket reads it: its team read through the Season team it holds. */
@@ -35,6 +35,24 @@ export function toPlayInLink(link: { seasonSlotId: string; matchNumber: number; 
     ? { kind: PlayInLinkTargetKind.SEAT, seatId: link.toSeasonSeatId }
     : { kind: PlayInLinkTargetKind.SIDE, matchNumber: link.toMatchNumber ?? 0, sideNumber: link.toSideNumber ?? 0 };
   return { slotId: link.seasonSlotId, matchNumber: link.matchNumber, outcome: link.outcome, target };
+}
+
+/**
+ * The play-in links of the Season slots given, in slot, match and outcome order. A request that asks
+ * for an event's bracket and its teams' seeds reads each slot's links once.
+ */
+export async function playInLinksOf(prisma: Pick<ClientFor<'sportCatalog'>, 'sportLeagueSeasonCompetitionPlayInLink'>, seasonSlotIds: readonly string[]): Promise<PlayInLink[]> {
+  if (seasonSlotIds.length === 0) return [];
+  const slotIds = [...new Set(seasonSlotIds)].sort();
+  const links = await memoizedReadGroups(prisma, ReadMemoKey.playInLinks, slotIds, async (missing) => {
+    const rows = await prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
+      where: { seasonSlotId: { in: [...missing] } },
+      orderBy: [{ seasonSlotId: 'asc' }, { matchNumber: 'asc' }, { outcome: 'asc' }],
+      select: PLAY_IN_LINK_SELECT,
+    });
+    return new Map(missing.map((id) => [id, rows.filter((row) => row.seasonSlotId === id).map(toPlayInLink)]));
+  });
+  return [...links.values()].flat();
 }
 
 /** A Season slot with how it is played and its seats. */
@@ -83,13 +101,9 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       }),
       // The play-in slots' links (10h.2f.2): a link belongs to a PLAY_IN slot only, so slots with
       // none read no links, and their bracket loads spend no statement on them.
-      playInSlotIds.length === 0 ? [] : this.prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
-        where: { seasonSlotId: { in: playInSlotIds } },
-        orderBy: [{ seasonSlotId: 'asc' }, { matchNumber: 'asc' }, { outcome: 'asc' }],
-        select: PLAY_IN_LINK_SELECT,
-      }),
+      playInLinksOf(this.prisma, playInSlotIds),
     ]);
-    return { slots, seedGroups, playInLinks: links.map(toPlayInLink) };
+    return { slots, seedGroups, playInLinks: links };
   }
 
   async isEventSeatsFed(sportEventId: string): Promise<boolean> {
@@ -308,6 +322,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         update: { name },
       })])),
     ]);
+    forgetReads(ReadMemoKey.seedGroupNames);
   }
 
   async setPlayInLinks({ seasonSlotId, sportLeagueSeasonCompetitionId }: { seasonSlotId: string; sportLeagueSeasonCompetitionId: string }, links: readonly PlayInLink[], jobs: readonly BackgroundJobRequest[]): Promise<void> {
@@ -325,6 +340,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         })),
       });
     }
+    forgetReads(ReadMemoKey.playInLinks);
     await this.jobQueue.enqueueAll(jobs);
   }
 

@@ -332,49 +332,84 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope l
 
   it('locks the event\'s row until the unit of work ends [Cases: an event\'s scope; several events\' scopes at once; an event that is gone, locking nothing and refusing nothing]', async () => {
     const [tour, other] = [await eventWithGames(1), await eventWithGames(1)];
-    const scopeLocks = () => integrationAdapters().scopeLocks;
+    const { adminOverrides, sportEvents } = integrationAdapters();
     const lockedElsewhere = (sportEventId: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE NOWAIT`);
 
     await asWriteRoute(async () => {
-      await scopeLocks().lock(eventScope(tour.event.id));
+      await adminOverrides.lockScope(eventScope(tour.event.id));
       await expect(lockedElsewhere(tour.event.id)).rejects.toThrow();
       await expect(lockedElsewhere(other.event.id)).resolves.toHaveLength(1);
     });
     await asWriteRoute(async () => {
-      await scopeLocks().lockEach(AdminOverrideLockScope.SPORT_EVENT, [other.event.id, tour.event.id]);
+      await sportEvents.lockForWrite([other.event.id, tour.event.id]);
       await expect(lockedElsewhere(tour.event.id)).rejects.toThrow();
       await expect(lockedElsewhere(other.event.id)).rejects.toThrow();
     });
     await expect(lockedElsewhere(tour.event.id)).resolves.toHaveLength(1);
-    await expect(asWriteRoute(() => scopeLocks().lock(eventScope(randomUUID())))).resolves.toBeUndefined();
+    await expect(asWriteRoute(() => adminOverrides.lockScope(eventScope(randomUUID())))).resolves.toBeUndefined();
   });
 
-  it('locks several Seasons\' rows, and several participants\' rows, in one statement each until the unit of work ends, as a participants\' scope does [Cases: Seasons at once; participants at once; a participants\' scope] (#3285)', async () => {
+  it('locks a Season\'s row, and several participants\' rows, in one statement each until the unit of work ends [Cases: a Season by its own lock; a Season\'s scope; a participants\' scope] (#3285)', async () => {
     const [tour, other] = [await eventWithGames(1), await eventWithGames(1)];
-    const scopeLocks = () => integrationAdapters().scopeLocks;
-    const seasonIds = [tour.event.sportLeagueSeasonId, other.event.sportLeagueSeasonId];
+    const { adminOverrides, sportLeagueSeasons } = integrationAdapters();
     const golfers = await Promise.all(['Lock Golfer A', 'Lock Golfer B'].map((name) => getPrisma().sportLeagueParticipant.create({ data: { sportLeagueId: tour.event.sportLeagueId, name, participantType: 'INDIVIDUAL' }, select: { id: true } })));
     const participantIds = golfers.map(({ id }) => id);
     const seasonLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_league_seasons" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
     const participantLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_league_participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
 
-    const seasons = await recordStatements(() => asWriteRoute(async () => {
-      await scopeLocks().lockEach(AdminOverrideLockScope.SEASON, seasonIds);
-      for (const id of seasonIds) await expect(seasonLockedElsewhere(id)).rejects.toThrow();
-    }));
-    const participants = await recordStatements(() => asWriteRoute(async () => {
-      await scopeLocks().lockEach(AdminOverrideLockScope.PARTICIPANT, participantIds);
-      for (const id of participantIds) await expect(participantLockedElsewhere(id)).rejects.toThrow();
+    const season = await recordStatements(() => asWriteRoute(async () => {
+      await sportLeagueSeasons.lockForWrite(tour.event.sportLeagueSeasonId);
+      await expect(seasonLockedElsewhere(tour.event.sportLeagueSeasonId)).rejects.toThrow();
+      await expect(seasonLockedElsewhere(other.event.sportLeagueSeasonId)).resolves.toHaveLength(1);
     }));
     await asWriteRoute(async () => {
-      await scopeLocks().lock({ kind: AdminOverrideLockScope.PARTICIPANT, participantIds });
-      for (const id of participantIds) await expect(participantLockedElsewhere(id)).rejects.toThrow();
+      await adminOverrides.lockScope({ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: tour.event.sportLeagueSeasonId });
+      await expect(seasonLockedElsewhere(tour.event.sportLeagueSeasonId)).rejects.toThrow();
     });
+    const participants = await recordStatements(() => asWriteRoute(async () => {
+      await adminOverrides.lockScope({ kind: AdminOverrideLockScope.PARTICIPANT, participantIds });
+      for (const id of participantIds) await expect(participantLockedElsewhere(id)).rejects.toThrow();
+    }));
 
-    expect([seasons, participants].map(({ statements }) => statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE') && !sql.includes('NOWAIT')).length)).toEqual([1, 1]);
-    for (const id of [...seasonIds]) await expect(seasonLockedElsewhere(id)).resolves.toHaveLength(1);
+    expect([season, participants].map(({ statements }) => statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE') && !sql.includes('NOWAIT')).length)).toEqual([1, 1]);
+    for (const id of [tour, other].map(({ event }) => event.sportLeagueSeasonId)) await expect(seasonLockedElsewhere(id)).resolves.toHaveLength(1);
     for (const id of participantIds) await expect(participantLockedElsewhere(id)).resolves.toHaveLength(1);
     await getPrisma().sportLeagueParticipant.deleteMany({ where: { id: { in: participantIds } } });
+  });
+});
+
+describe('the overrides that go with the rows they are on (#3499)', () => {
+  /** An event with a Game, a side and a field row, each holding an override; and what is left of them. */
+  async function overriddenEvent(adminId: string) {
+    const { event, games } = await eventWithGames(1);
+    const game = expectDefined(games[0], 'its Game');
+    const fieldRow = await fieldRowOf(event);
+    const at = new Date('2027-04-01T12:00:00Z');
+    const kickoff = await open(adminId, kickoffOf(game.gameId), AdminOverrideKind.FILL, at);
+    const periods = await open(adminId, periodsOf(game.sideResultOf(1)), AdminOverrideKind.CORRECTION, at);
+    const ranked = await open(adminId, rankingOf(fieldRow.id), AdminOverrideKind.CORRECTION, at);
+    return { event, fieldRow, ids: [kickoff.id, periods.id, ranked.id], rankedId: ranked.id };
+  }
+  const leftOf = async (ids: readonly string[]) => (await getPrisma().adminOverride.findMany({ where: { id: { in: [...ids] } }, select: { id: true } })).map(({ id }) => id).sort();
+
+  it('[leaves-others] PrismaAdminOverrideRepository.deleteOfSportEvent removes every override of the event, its Games\', sides\' and field rows\', and leaves another event\'s', async () => {
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const [mine, other] = [await overriddenEvent(admin.id), await overriddenEvent(admin.id)];
+
+    await asWriteRoute(() => integrationAdapters().adminOverrides.deleteOfSportEvent(mine.event.id));
+
+    expect(await leftOf(mine.ids)).toEqual([]);
+    expect(await leftOf(other.ids)).toEqual([...other.ids].sort());
+  });
+
+  it('[leaves-others] PrismaAdminOverrideRepository.deleteOfFieldRows removes the overrides of the field rows named, and leaves the event\'s other overrides and another row\'s', async () => {
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const [mine, other] = [await overriddenEvent(admin.id), await overriddenEvent(admin.id)];
+
+    await asWriteRoute(() => integrationAdapters().adminOverrides.deleteOfFieldRows({ sportEventIds: [mine.event.id], sportEventParticipantIds: [mine.fieldRow.id], sportEventRoundMatchIds: [] }));
+
+    expect(await leftOf(mine.ids)).toEqual(mine.ids.filter((id) => id !== mine.rankedId).sort());
+    expect(await leftOf(other.ids)).toEqual([...other.ids].sort());
   });
 });
 

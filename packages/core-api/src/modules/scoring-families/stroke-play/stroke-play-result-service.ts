@@ -20,7 +20,8 @@
  * golfer simply has no side in the rounds after it.
  */
 
-import { AdminOverrideLockScope, type ProviderCode,
+import {
+  type ProviderCode,
   AdminOverrideFact,
   type StandingAdminOverride,
   compareScores,
@@ -39,7 +40,9 @@ import { AdminOverrideLockScope, type ProviderCode,
   SyncWriteSubject,
   type AdminOverrideSyncEffect,
   type EnterableFactsWrite,
-  type FactSource, unheldFactsWriteOf } from '@poolmaster/shared/domain';
+  type FactSource,
+  unheldFactsWriteOf,
+} from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -59,7 +62,6 @@ import type {
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
-  ScopeLocks,
 } from '@poolmaster/shared/db';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
@@ -139,7 +141,7 @@ export interface StrokePlayResultServiceDeps {
    */
   storesGolfRoundScores: (event: Pick<ScoringFamilyEvent, 'scoringFamily'>) => boolean;
   /** The event's lock, each write's first step (#3113). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** Raises a round changed in a slot that has settled, for a root admin (18.B). */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /**
@@ -378,7 +380,7 @@ export class StrokePlayResultService {
     if (sent.length === 0 && !final && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The event's lock before anything the write is decided on is read (#3113): two writers of
     // one event's rounds come one after the other, each with its own results version.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     // The feed's last word on the tournament, FINAL (#2013) or its call-off (#2384), is recorded once:
     // the slot completes on it with what was played, unless every round was cancelled. The feed
     // repeats it on every tick after; only its first call is news.
@@ -560,7 +562,7 @@ export class StrokePlayResultService {
    */
   async writePlace(sportEventId: string, sportEventParticipantId: string, place: FieldRowPlace | null, source: FactSource, at: Date): Promise<void> {
     // The event's lock before the standing the write is decided on is read (#3113).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const [standing] = await this.deps.fieldGames.findStandingsOfRows([sportEventParticipantId]);
     if (standing === undefined) {
       throw new StrokePlayResultError(`Field row ${sportEventParticipantId} of sport event ${sportEventId} has no standing yet.`, 'EVENT_PLACE_NO_STANDING', 409);
@@ -694,7 +696,7 @@ export class StrokePlayResultService {
    */
   async callOffRound(sportEventId: string, roundNumber: number, source: FactSource, at: Date): Promise<{ gameIds: readonly string[] }> {
     // The event's lock before the round is read (#3113), as the synced path takes it: the write below takes it again in the same unit.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const plan = await this.roundToCallOff(sportEventId, roundNumber);
     if (plan.games === null) {
       this.deps.logger?.warn({ sportEventId, roundNumber, code: plan.refusal.code }, 'Refused to call off a round');

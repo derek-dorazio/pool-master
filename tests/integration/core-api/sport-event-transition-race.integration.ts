@@ -3,16 +3,10 @@ import { EventGamesReader } from '../../../packages/core-api/src/modules/events/
 import { testDomainEvents } from '../../support/domain-events';
 import { SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
-  
-  PrismaSportEventRoundMatchGameRepository,
-  PrismaSportEventRoundMatchRepository,
-  PrismaSportEventRepository,
-} from '../../../packages/core-api/src/adapters';
-import {
   EventLifecycleService,
   type FinishedSportEventSettlement,
 } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { integrationAdapters, asJobUnit, asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest } from '../helpers';
+import { asJobUnit, asWriteRoute, cleanupTestData, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest, integrationOwners, integrationAdapters } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
@@ -45,11 +39,11 @@ function lifecycleCountingSettlements() {
     {
       contests: integrationAdapters().contests,
       configurations: integrationAdapters().contestConfigurations,
-      eventGames: new EventGamesReader({ matches: new PrismaSportEventRoundMatchRepository(getAppPrisma()), games: new PrismaSportEventRoundMatchGameRepository(getAppPrisma()) }),
+      eventGames: new EventGamesReader({ matches: integrationOwners().events.sportEventRoundMatches, games: integrationOwners().events.sportEventRoundMatchGames }),
       findings: integrationSyncFindings(),
       goLiveJobs: queue,
     },
-    new PrismaSportEventRepository(getAppPrisma()),
+    integrationOwners().events.sportEvents,
     testDomainEvents({ queue }),
     { ...NO_SETTLE_JOBS, contestSettlement: settlement },
     () => new Date(),
@@ -65,7 +59,7 @@ function lifecycleCountingSettlements() {
 }
 
 async function createInProgressEvent() {
-  return asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  return asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
     ...(await freshEventEdition(getPrisma())),
     name: 'Race Open',
     startDate: new Date('2026-06-04T12:00:00.000Z'),

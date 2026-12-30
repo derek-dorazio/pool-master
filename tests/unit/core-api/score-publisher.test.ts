@@ -28,17 +28,16 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { expect } from '@jest/globals';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import { CompetitionFieldSource, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, SlotKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { scoringFamilyForEvent, type ScoringFamilyModule } from '../../../packages/core-api/src/modules/scoring-families';
 import { strokePlayScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/stroke-play';
 import { fakeLogger } from '../../support/fake-logger';
 import { asAppClient, asPrismaClient } from '../../support/prisma-double';
 import { withUnitOfWork } from '../../support/unit-of-work';
 import { JOB_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
-import { eventSlotRowStub } from '../../support/round-slots';
+import { eventSlotRowStub, playedSlotRowStub } from '../../support/round-slots';
 import { selectedMappingRow, syncProviderRowsOf } from '../../support/selected-mapping';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
-import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { modulePorts } from '../../../packages/core-api/src/composition/services';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
@@ -89,7 +88,7 @@ const familiesAgreeing: typeof scoringFamilyForEvent = (event) => {
 /** The event the scores job is about, as the publisher reads it, or none once it is gone. */
 function storedEvent<T extends object>(row: T | null) {
   // A fed competition's event: no slot of a seats-fed one (10h.2d), and no slot holding a Game not decided (#3786).
-  return row === null ? null : { slots: [], endDate: null, _count: { slots: 0 }, ...row };
+  return row === null ? null : { slots: [], endDate: null, _count: { slots: 0 }, sportLeagueId: 'league-1', ...row };
 }
 
 /** The scores job's scope: the event it is about. */
@@ -97,7 +96,7 @@ const SCOPE = { sportEventId: 'evt-1' };
 
 function buildSportEventStub(internalId = 'evt-1') {
   return {
-    findUnique: jest.fn().mockResolvedValue(storedEvent({ id: internalId, status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })),
+    findUnique: jest.fn().mockResolvedValue(storedEvent({ id: internalId, status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } } })),
   };
 }
 
@@ -114,8 +113,9 @@ const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => {
   return unitOfWork(client, () => publishLiveScoreUpdate(...args), JOB_UNIT_OF_WORK);
 };
 const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => {
-  const client = asAppClient(withUnitOfWork(prisma));
-  const ports = modulePorts(buildAdapters(client), buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
+  // The sport catalog's answer to how the event's league is synced (#3993): by nothing, unless the test says otherwise.
+  const client = asAppClient(withUnitOfWork(Object.assign({ sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) } }, prisma)));
+  const ports = modulePorts(buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   clientOfPorts.set(ports, client);
   return { ports, derivations: recordingDerivations() };
 };
@@ -257,7 +257,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       'writes no score to a %s golf event: a draft that plays a field or a knockout round is not released, a cancelled one takes none, and a completed one with no stored end has no correction window',
       async (status) => {
         const prisma = {
-          sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) },
+          sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } } })) },
           sportEventRound: { findMany: jest.fn().mockResolvedValue([{ id: 'ser-1', roundNumber: 1 }]) },
           sportLeagueParticipantProviderMapping: { findMany: jest.fn().mockResolvedValue([{ externalId: 'rory', participantId: 'pp-rory', participantType: 'INDIVIDUAL', sportLeague: { participantType: 'INDIVIDUAL' }, provider: { name: 'BALLDONTLIE' } }]) },
           sportEventParticipant: { findMany: jest.fn().mockResolvedValue([{ id: 'sep-rory', participantId: 'pp-rory' }]) },
@@ -285,10 +285,12 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
   describe('a completed event within its correction window (#2640)', () => {
     const PROVIDER_LEAGUE = { provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true, syncStart: 'SCHEDULED' }, league: { id: 'pl-pga', code: 'PGA', name: 'PGA TOUR', statCorrectionHours: 72 } } as const;
     const NOW = new Date('2026-12-07T09:00:00.000Z');
+    /** Every kind of the event's league synced from that provider league, as the sport catalog answers it. */
+    const sportLeagueSyncProvider = { findMany: jest.fn().mockResolvedValue(syncProviderRowsOf(selectedMappingRow(PROVIDER_LEAGUE)).map((row) => ({ sportLeagueId: 'league-1', ...row }))) };
     const completedEnded = (hoursAgo: number, undecidedGameSlots = 0, status = 'COMPLETED') => storedEvent({
       _count: { slots: undecidedGameSlots },
       id: 'evt-1', status, endDate: new Date(NOW.getTime() - hoursAgo * 3_600_000),
-      sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(selectedMappingRow(PROVIDER_LEAGUE))} },
+      sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } },
     });
     const correction: LiveScoreResult = {
       category: 'GOLF',
@@ -298,7 +300,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     it('hands a correction the morning after the event completed to its scoring family, so a settled slot\'s change is stored and raised', async () => {
       const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), changed: [] });
-      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(14)) } };
+      const prisma = { sportLeagueSyncProvider, sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(14)) } };
 
       await publish(correction, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(),
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist, differsFromStored: noneDiffer } }),
@@ -311,7 +313,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     it('writes nothing once the correction window has closed', async () => {
       const persist = jest.fn();
       const logger = fakeLogger();
-      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(73)) } };
+      const prisma = { sportLeagueSyncProvider, sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(73)) } };
 
       const persisted = await publish(correction, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger,
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist, differsFromStored: noneDiffer } }),
@@ -327,7 +329,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         const findings = recordingFindings();
         const persist = jest.fn();
         const differsFromStored = jest.fn().mockResolvedValue(differing);
-        const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(event) } };
+        const prisma = { sportLeagueSyncProvider, sportEvent: { findUnique: jest.fn().mockResolvedValue(event) } };
         const persisted = await publish(correction, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, findings, ...clientDeps(asPrismaClient(prisma)), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(),
           scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist, differsFromStored } }),
           domainEvents: testDomainEvents(), now: () => NOW,
@@ -370,7 +372,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         const findings = recordingFindings();
         const persist = jest.fn();
         const differsFromStored = jest.fn().mockResolvedValue(differing);
-        const persisted = await publish(correction, SCOPE, { years: FROZEN_CHAMPIONSHIP_YEARS, findings, ...clientDeps(asPrismaClient({ sportEvent: { findUnique: jest.fn().mockResolvedValue(event) } })), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(),
+        const persisted = await publish(correction, SCOPE, { years: FROZEN_CHAMPIONSHIP_YEARS, findings, ...clientDeps(asPrismaClient({ sportLeagueSyncProvider, sportEvent: { findUnique: jest.fn().mockResolvedValue(event) } })), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(),
           scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist, differsFromStored } }),
           domainEvents: testDomainEvents(), now: () => NOW,
         });
@@ -401,7 +403,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     it('hands a batch to its scoring family past the window while the event holds a Game not decided, whose final is still to come (#3786)', async () => {
       const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), changed: [] });
-      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(24 * 30, 1)) } };
+      const prisma = { sportLeagueSyncProvider, sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(24 * 30, 1)) } };
 
       await publish(correction, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(),
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist, differsFromStored: noneDiffer } }),
@@ -419,7 +421,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     it('warns and writes nothing when the event\'s scoring family accepts no live-score category', async () => {
       const prisma = {
-        sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) },
+        sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } } })) },
         sportEventRound: { findMany: jest.fn() },
         sportLeagueParticipantProviderMapping: { findMany: jest.fn() },
         sportEventParticipant: { findMany: jest.fn() },
@@ -458,7 +460,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       games: [{ providerGameId: 'g1', homeTeamExternalId: '1', awayTeamExternalId: '2', state: 'FINAL', homeScore: 27, awayScore: 24 }],
     };
     const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, changed: [{ sportEventId: 'evt-1', wrote: [EventWrite.MATCH_STATUS_MOVED] }] };
-    const inProgressEvent = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null)} } })) });
+    const inProgressEvent = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) });
 
     it('hands a GAME batch to the event\'s family writer when it takes game scores, with the event it resolved', async () => {
       const persist = jest.fn().mockResolvedValue(persisted);
@@ -477,8 +479,8 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = jest.fn().mockResolvedValue(persisted);
       const draftWeek = { findUnique: jest.fn().mockResolvedValue(storedEvent({
         id: 'evt-1', status: 'DRAFT',
-        slots: [{ seasonSlot: { definition: { slotKind: 'WEEK', matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' } } } }],
-        sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null) } },
+        slots: [playedSlotRowStub({ slotKind: SlotKind.WEEK })],
+        sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } },
       })) };
 
       const result = await publish(games, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS,
@@ -494,8 +496,8 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const persist = jest.fn().mockResolvedValue(persisted);
       const draftBracket = { findUnique: jest.fn().mockResolvedValue(storedEvent({
         id: 'evt-1', status: 'DRAFT',
-        slots: [{ seasonSlot: { definition: { slotKind: 'SEMIFINAL', matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' } } } }],
-        sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null) } },
+        slots: [playedSlotRowStub({ slotKind: SlotKind.SEMIFINAL })],
+        sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } },
       })) };
 
       const result = await publish(games, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS,
@@ -531,23 +533,22 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     it('tells the writer the event\'s competition takes its field from its seats when a slot\'s does, so its games link by kickoff, and from the feed otherwise (10h.2d)', async () => {
       const persist = jest.fn<ReturnType<GamePersist>, Parameters<GamePersist>>().mockResolvedValue(persisted);
-      const competitionOf = (fieldSource: string) => ({ seasonSlot: { definition: { competition: { fieldSource } } } });
-      const eventWith = (slots: unknown[]) => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', slots, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null)} } })) });
+      const eventWith = (slots: unknown[]) => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', slots, sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) });
       const publishFor = (slots: unknown[]) => publish(games, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS,
         ...clientDeps(asPrismaClient({ sportEvent: eventWith(slots) })),
         domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID,
         scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GAME', persist, differsFromStored: noneDiffer } }),
       });
 
-      await publishFor([competitionOf('SEATS')]);
-      await publishFor([competitionOf('FEED')]);
+      await publishFor([playedSlotRowStub({ fieldSource: CompetitionFieldSource.SEATS })]);
+      await publishFor([playedSlotRowStub({ fieldSource: CompetitionFieldSource.FEED })]);
 
       expect(persist.mock.calls.map(([, event]) => event.fieldSource)).toEqual([CompetitionFieldSource.SEATS, CompetitionFieldSource.FEED]);
     });
 
     it('hands a GAME batch from the feed to a scheduled event\'s writer too, since the feed\'s first score is what starts its Match, slot and event (#2013)', async () => {
       const persist = jest.fn().mockResolvedValue(persisted);
-      const scheduledEvent = { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' }, syncProviders: syncProviderRowsOf(null)} } })) };
+      const scheduledEvent = { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) };
 
       const result = await publish(games, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS,
         ...clientDeps(asPrismaClient({ sportEvent: scheduledEvent })),
@@ -589,7 +590,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       }],
     };
     const persisted = { updatesReturned: 2, updatesPersisted: 2, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, changed: [{ sportEventId: 'evt-f1', wrote: [EventWrite.MATCH_STATUS_MOVED] }] };
-    const inProgressRace = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-f1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-f1', scoringFamily: 'FINISH_POSITION', sport: { sport: 'AUTO_RACING' }, syncProviders: syncProviderRowsOf(null)} } })) });
+    const inProgressRace = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-f1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-f1', scoringFamily: 'FINISH_POSITION', sport: { sport: 'AUTO_RACING' } } } })) });
 
     it('hands a RACE batch to the event\'s family writer when it takes race sessions, counting each runner as an update', async () => {
       const persist = jest.fn().mockResolvedValue(persisted);
@@ -704,7 +705,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     it('asks for no rebuild when the scores are refused unwritten (#1435)', async () => {
       const domainEvents = new RecordingDomainEvents();
-      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'COMPLETED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, syncProviders: syncProviderRowsOf(null)} } })) } };
+      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'COMPLETED', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' } } } })) } };
 
       await publish(result, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(), scoringFamilyForEvent: familiesAgreeing, domainEvents });
 

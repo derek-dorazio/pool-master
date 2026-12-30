@@ -32,7 +32,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
 import {
-  SlotPicksRefusal, LeagueStatus,
+  SlotPicksRefusal,
+  LeagueStatus,
   ContestEntryStatus,
   contestEntryStatusMoveTo,
   type ContestEntryStatusMove,
@@ -80,7 +81,6 @@ import {
   rankedSlate,
   type SeasonSlotPoll,
   MatchStatus,
-  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -103,7 +103,6 @@ import type {
   SportEventRow,
   SquadMembershipRepository,
   SquadRepository,
-  ScopeLocks,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
@@ -172,7 +171,7 @@ export interface PredictionServiceDeps {
   /** A pick void's new results version (#3113). */
   eventResults: Pick<EventResults, 'record'>;
   /** The event's row, taken before a void's first write (#3113). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -857,7 +856,7 @@ export class PredictionService {
     const contestIds = await this.deps.predictions.findContestsToVoid(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
     if (contestIds.length === 0) return { voidedCount: 0, contestCount: 0 };
     // The event's row before the void's first write: a void ends by moving its results version (#3113).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const reopens = await this.deps.domainEvents.collectEach(
       contestIds.map((contestId) => ({ type: DomainEventType.GAME_PICKS_VOIDED, sportEventId, contestId })),
       (event) => event.contestId,

@@ -161,7 +161,7 @@ export function seasonSlotInProgressWhere(now: Date, dueInBand: readonly string[
   return {
     AND: [
       seasonSlotDueWhere(now, dueInBand),
-      { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } },
+      SEASON_SLOT_NOT_OVER_WHERE,
       { OR: [
         { endsAtPrecision: StartPrecision.DATE_TIME, endsAt: { gt: now } },
         // Every one in `endedInBand` is stored inside the band, so the band's start is the stored day's only bound.

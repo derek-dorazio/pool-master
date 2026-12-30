@@ -70,6 +70,7 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
       opened.push({ subject: opening.subject, kind: opening.kind, note: opening.note });
       return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_WHERE });
     },
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
     closeByAdmin: async () => true,
     openMany: async () => undefined,
     closeManyByAdmin: async () => [],
@@ -79,7 +80,7 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
     seasons,
     cups: { countOpenAllSlotsCupsOfSeason: async () => 2 },
     overrides,
-    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides, scopeLocks: { lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); } } }),
+    entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
     unitOfWork: { run: (work) => { units += 1; return work(); } },
     domainEvents: testDomainEvents(),
     now: () => NOW,

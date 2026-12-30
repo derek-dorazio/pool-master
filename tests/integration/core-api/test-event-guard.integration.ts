@@ -5,8 +5,7 @@
  * the whole slot table and joins the groups back.
  */
 import { randomUUID } from 'node:crypto';
-import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
-import { asWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { recordStatements, statementCounts, statementParams, statementsOn, StatementVerb } from '../statement-log';
 import { fixtureSeasonId, fixtureTourId } from '../../support/event-edition';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -18,12 +17,14 @@ afterAll(() => teardownIntegrationTests());
 /** The guard's one statement: the event joined to its slots and its league's sync rows (#3290). */
 const PINNED_COUNTS: Array<[string, number]> = [
   ['SELECT sport_events', 1],
+  // Which kinds the league's feeds sync, asked of its sport league's owner.
+  ['SELECT sport_league_sync_providers', 1],
 ];
 
 async function eventOnSlot(isTestData: boolean) {
   const prisma = getPrisma();
   const sportLeagueId = await fixtureTourId(prisma);
-  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+  const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, {
     sportLeagueId,
     sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026),
     name: `Guard ${randomUUID().slice(0, 8)}`,
@@ -36,10 +37,10 @@ async function eventOnSlot(isTestData: boolean) {
 }
 
 describe('findHandEntryState', () => {
-  it('says an event on a test slot is a test event fed by no provider, in one statement by the event id that joins its slots with no grouped count', async () => {
+  it('says an event on a test slot is a test event fed by no provider, in one statement by the event id that joins its slots with no grouped count, and one of its league\'s sync rows', async () => {
     const event = await eventOnSlot(true);
 
-    const { result, statements } = await recordStatements(() => new PrismaSportEventRepository(getAppPrisma()).findHandEntryState(event.id));
+    const { result, statements } = await recordStatements(() => integrationOwners().events.sportEvents.findHandEntryState(event.id));
 
     expect(result).toEqual({ testEvent: true, fedKinds: [] });
     const eventReads = statementsOn(statements, StatementVerb.SELECT, 'sport_events');
@@ -50,7 +51,7 @@ describe('findHandEntryState', () => {
 
   it('says an event on a slot the sync keeps is no test event, and an unknown event is not found', async () => {
     const event = await eventOnSlot(false);
-    const events = new PrismaSportEventRepository(getAppPrisma());
+    const events = integrationOwners().events.sportEvents;
 
     await expect(events.findHandEntryState(event.id)).resolves.toEqual({ testEvent: false, fedKinds: [] });
     await expect(events.findHandEntryState(randomUUID())).resolves.toBeNull();

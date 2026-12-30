@@ -35,7 +35,6 @@ import type {
   AdminOverrideRepository,
   HeldBracket,
   SlotTiebreakerRepository,
-  ScopeLocks,
   SportEventPlay,
 } from '@poolmaster/shared/db';
 import {
@@ -71,7 +70,6 @@ import {
   AdminOverrideFact,
   AdminOverrideStatus,
   AdminOverrideSubject,
-  AdminOverrideLockScope,
   eventTakesScores,
   isGamePastScoresWindow,
   ProviderSyncKind,
@@ -264,7 +262,7 @@ export interface SportEventBracketServiceDeps {
   /** The route of one Game's result, and whether a reseeded round has begun. */
   gameResults: Pick<GameResultsReads, 'eventGameResult' | 'roundHoldsPeriodScore'>;
   /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** The seats of the bracket's Season slots, read for the byes a reseeded round's teams include (#2749). */
   seats: Pick<BracketSeatRepository, 'findSlotSeats'>;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
@@ -334,7 +332,7 @@ export class SportEventBracketService {
     const matches = load.matches;
     // The event's row first (#3555): a slot's tiebreaker write takes it before it reads the slots,
     // so the Games read and replaced here and the Game a slot names take turns.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const event = await this.requireBracketEvent(sportEventId);
     this.assertPairingsEditable(event);
     const [rounds, field] = await Promise.all([
@@ -419,7 +417,7 @@ export class SportEventBracketService {
   async addRoundMatches(sportEventId: string, load: FeedBracketLoad, stored: readonly SportEventRoundMatchStructure[]): Promise<void> {
     const matches = load.matches;
     // The event's row first, as `loadBracket` takes it (#3555).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const event = await this.requireBracketEvent(sportEventId);
     const [rounds, field] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
@@ -516,7 +514,7 @@ export class SportEventBracketService {
   async updateMatch(match: HeldBracketMatch, edit: BracketMatchEdit): Promise<void> {
     const { sportEventId } = match;
     // The event's row before the edit's first write: the edit ends by moving its results version (#3113).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const followUps = await this.gamesWrite(sportEventId);
     await this.deps.matches.edit(match.id, toEdit(edit), followUps.jobs);
     followUps.queued();
@@ -543,7 +541,7 @@ export class SportEventBracketService {
    */
   async setSpread(sportEventId: string, place: MatchPlace, spread: number | null): Promise<SportEventRoundMatchSchedule> {
     // The event's row before the first read: the check that no entry picked the game and the write line up with its other writers (#3113).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     await requireYearOpen(this.deps.years, { sportEventId });
     const event = await this.requireBracketEvent(sportEventId);
     const match = await this.deps.eventGames.shapeAtPlace(sportEventId, place);
@@ -570,7 +568,7 @@ export class SportEventBracketService {
   async carrySpread(match: HeldBracketMatch & Pick<SportEventRoundMatchStructure, 'sides'>, spread: number): Promise<void> {
     if (spread === matchSpread(match)) return;
     // The event's row before the write, as `setSpread` takes it (#3113); the load holds it already.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: match.sportEventId });
+    await this.deps.eventRows.lockForWrite([match.sportEventId]);
     await this.writeSpread(match, spread);
   }
 
@@ -698,7 +696,7 @@ export class SportEventBracketService {
    */
   async setRoundMatchups(sportEventId: string, roundNumber: number, matchups: readonly RoundMatchup[]): Promise<void> {
     // The event's row before the round's first write: the write ends by moving its results version (#3113).
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const { bracket, seedOf, byes } = await this.requireReseededRound(sportEventId, roundNumber);
     const problems = findRoundMatchupProblems(bracket, roundNumber, matchups, seedOf, byes);
     if (problems.length > 0) {

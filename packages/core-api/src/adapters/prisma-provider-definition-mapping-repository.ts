@@ -187,6 +187,20 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
     return new Map(rows.map((row) => [row.sportLeagueCompetitionSlotId, { byWindow: placesByWindow(row.matchType), byConfirmedGames: placesByConfirmedGames(row.matchType) }] as const));
   }
 
+  async findPlacedByConfirmedGames(slotDefinitionIds: readonly string[], providerCode: ProviderCode): Promise<ReadonlySet<string>> {
+    if (slotDefinitionIds.length === 0) return new Set();
+    const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({
+      where: {
+        sportLeagueCompetitionSlotId: { in: [...new Set(slotDefinitionIds)] },
+        matchType: { in: [...CONFIRMED_GAMES_MATCH_TYPES] },
+        sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } },
+      },
+      select: { sportLeagueCompetitionSlotId: true },
+      distinct: ['sportLeagueCompetitionSlotId'],
+    });
+    return new Set(rows.map((row) => row.sportLeagueCompetitionSlotId));
+  }
+
   async findPlacedByWindow(sportLeagueProviderMappingId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>> {
     if (slotDefinitionIds.length === 0) return new Set();
     const rows = await this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({

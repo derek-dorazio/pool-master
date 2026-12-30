@@ -52,9 +52,6 @@ import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../supp
 /** Persists a detail as its feed job does, for the event the test linked it to. */
 const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEventDetailWithDiagnostics'>, detail: SportEventDetail) => persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(getPrisma(), detail));
 import { readStoredSyncRunDetails } from '../../support/sync-run-payload';
-import {
-  PrismaSportEventRepository,
-} from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { forgetKeptLeaderboard } from '../../support/kept-reads';
 import { golfRoundsOf } from '../../support/live-score-rounds';
@@ -743,7 +740,7 @@ describe('mock contest feed provider event-first verification', () => {
       years: integrationAdapters().championshipYears,
       now: () => new Date(),
       registry,
-      sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+      sportEvents: integrationOwners().events.sportEvents,
       syncRuns: integrationOwners().ingestion.providerSyncRuns,
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       providerSettings: providerRowsReading([]),
@@ -886,7 +883,7 @@ describe('mock contest feed provider event-first verification', () => {
       // The test's clock: now, until the rerun below moves it to just after the event's end.
       now: () => syncClock ?? new Date(),
       registry,
-      sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+      sportEvents: integrationOwners().events.sportEvents,
       syncRuns: integrationOwners().ingestion.providerSyncRuns,
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       providerSettings: providerRowsReading([]),

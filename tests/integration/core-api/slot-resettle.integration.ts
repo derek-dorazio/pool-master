@@ -7,12 +7,11 @@
 import { expect } from '@jest/globals';
 import type { ProviderSyncFindingListResponse, SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getAppPrisma, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationOwners } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, endJobAnswer, getApp, getPrisma, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationOwners } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
@@ -41,7 +40,7 @@ async function weekOneCorrected({ automatic = 'setAside' }: { automatic?: 'setAs
   await season.completeWeek(season.week1);
   await season.completeWeek(season.week2);
   const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
-  const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
+  const game = expectDefined((await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
   await correctResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
   if (automatic === 'setAside') {
@@ -390,7 +389,7 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
     await expect(queuedResettles()).resolves.toBe(1);
 
     for (const awayScore of [24, 31]) {
-      const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
+      const game = expectDefined((await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
       await correctResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] });
       await drainBackgroundJobs();
     }

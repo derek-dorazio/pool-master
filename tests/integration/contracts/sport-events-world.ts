@@ -25,6 +25,8 @@ import type {
   SlotPlayWriter,
   SportLeagueSeasonRepository,
   SportRepository,
+  SportEventContestReader,
+  SportEventReleaseFacts,
 } from '@poolmaster/shared/db';
 import { LeaguePhase, ParticipantType, ProviderCode, type SeasonSlotStatus, Sport, type SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import {
@@ -37,12 +39,13 @@ import { createEventOnSlots, createEventRounds } from '../../support/slotted-eve
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, postseasonSlotIdIn, testSlotIdIn } from '../../support/test-slots';
-import { asWriteRouteCalls, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
+import { asWriteRouteCalls, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, integrationReleaseFacts } from '../helpers';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { seedContest, seedLeague } from './postgres-rows';
 import { selectSyncProvider } from '../../support/league-sync';
 import { syncedBy } from '../../support/selected-mapping';
 import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
+import type { CompetitionFormat } from '@poolmaster/shared/domain';
 
 export const YEAR = 2031;
 /** The BALLDONTLIE league each sport a case plays is synced from. */
@@ -103,6 +106,9 @@ export interface SportEventsWorld {
   syncSlots: SyncSlotsReads;
   tiers: SportEventSlotTierRepository;
   setSlots: EventSetSlotReads;
+  contests: Pick<SportEventContestReader, 'countPicksOfRow' | 'findPickedRowIds'>;
+  /** What the event's release asks about it, with the slot definitions it plays. */
+  releaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   pricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'>;
@@ -172,6 +178,8 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     syncSlots: integrationAdapters(app).syncSlots,
     tiers: asWriteRouteCalls(integrationAdapters(app).sportEventSlotTiers),
     setSlots: integrationAdapters(app).eventSetSlots,
+    contests: integrationAdapters(app).sportEventContests,
+    releaseFacts: (event) => integrationReleaseFacts(event),
     valuations: asWriteRouteCalls(integrationAdapters(app).sportEventSlotParticipantValuations),
     tierProfiles: asWriteRouteCalls(integrationAdapters(app).platformTierProfiles),
     pricingProfiles: asWriteRouteCalls(integrationAdapters(app).platformPricingProfiles),
@@ -256,6 +264,8 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     syncSlots: store.syncSlots(),
     tiers: store.tierRepo(),
     setSlots: store.setSlots(),
+    contests: store.eventContests(),
+    releaseFacts: (event) => store.releaseFacts().read({ ...event, slotDefinitionIds: [] }),
     valuations: store.valuationRepo(),
     tierProfiles: store.platformTierProfileRepo(),
     pricingProfiles: store.platformPricingProfileRepo(),

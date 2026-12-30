@@ -1788,7 +1788,6 @@ function championRun(slotKinds: readonly SlotKind[]): { field: SportEventPartici
     entry,
     participant,
     valuation: null,
-    handValues: { tierOverrideId: null, priceOverrideId: null },
     standing: null,
     fieldResults: [],
     affiliatedWithSportLeague: true, holdsSeat: null,

@@ -24,7 +24,6 @@ import { linkedProviderEvent } from '../../support/event-edition';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { deleteFieldRowsAndOverrides, deleteMatchesAndOverrides } from '../../support/override-held-deletes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -1420,7 +1419,7 @@ describe('an event of a league one of whose syncs reads a provider naming our ke
     const admin = await createTestUser({ isRootAdmin: true });
     const documents = await documentLeague(admin.headers);
     const { sportLeagueId, sportLeagueSeasonId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
-    const events = new PrismaSportEventRepository(getAppPrisma());
+    const events = integrationOwners().events.sportEvents;
     const startDate = new Date(Date.now() + 10 * DAY);
     const before = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `before-${randomUUID().slice(0, 8)}`, name: 'Spring Open', startDate, sportLeagueId, sportLeagueSeasonId, asTheSyncMakesIt: true });
     // Scores from loaded documents, the rest from the vendor, as the switch writes it once ready.
@@ -1447,13 +1446,13 @@ describe('an event of a league one of whose syncs reads a provider naming our ke
 });
 
 describe('the two forms of the rule for which syncs write an event (#3290)', () => {
-  it('agree for every sync kind: the database form (syncMayWrite) lets each kind write exactly the kinds the read form (eventSyncRowsOf) says feed the event, so a test event whose EVENTS read names our keys and whose SCORES read a vendor is written by EVENTS alone once it holds an id there, one made by hand (holding none) by no kind, and a real event of the same league by every kind', async () => {
+  it('agree for every sync kind: the database form (syncMayWrite) lets each kind write exactly the kinds the read form (syncsTaken) says feed the event, so a test event whose EVENTS read names our keys and whose SCORES read a vendor is written by EVENTS alone once it holds an id there, one made by hand (holding none) by no kind, and a real event of the same league by every kind', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const documents = await documentLeague(admin.headers);
     const { sportLeagueId, sportLeagueSeasonId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     await integrationAdapters(getAppPrisma()).sportLeagues.setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.EVENTS], providerLeagueId: documents.id });
-    const events = new PrismaSportEventRepository(getAppPrisma());
+    const events = integrationOwners().events.sportEvents;
     const eventOn = async (isTestData: boolean) => {
       const event = await asWriteRoute(async () => createSportEventRow(events, { sportLeagueId, sportLeagueSeasonId, name: `Agree ${randomUUID().slice(0, 8)}`, startDate: new Date(Date.now() + 10 * DAY), status: 'SCHEDULED', autoLifecycleEnabled: true }));
       await linkTestSlot(prisma, event, isTestData);
@@ -1557,8 +1556,8 @@ async function vendorSlateLeague() {
   };
   const [away, home] = [await team('Harbor Gulls'), await team('Ridge Elks')];
   const kickoff = new Date(Date.now() + 2 * DAY);
-  const event = await asWriteRoute(async () => createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), { sportLeagueId, sportLeagueSeasonId, name: 'Week 1', startDate: kickoff, autoLifecycleEnabled: true }));
-  await asWriteRoute(() => createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: kickoff }]));
+  const event = await asWriteRoute(async () => createSportEventRow(integrationOwners().events.sportEvents, { sportLeagueId, sportLeagueSeasonId, name: 'Week 1', startDate: kickoff, autoLifecycleEnabled: true }));
+  await asWriteRoute(() => createRoundRows(prisma, integrationOwners().events.sportEventRounds, event, [{ roundNumber: 1, scheduledDate: kickoff }]));
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportEventSlotId: true } });
   const [awayRow, homeRow] = [await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: away.id } }), await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: home.id } })];
   const match = await createMatchRow(prisma, {
@@ -1566,7 +1565,7 @@ async function vendorSlateLeague() {
     providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'bdl-1' },
   });
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
-  await asWriteRoute(() => moveEventStatus(new PrismaSportEventRepository(getAppPrisma()), event.id, SportEventStatus.SCHEDULED));
+  await asWriteRoute(() => moveEventStatus(integrationOwners().events.sportEvents, event.id, SportEventStatus.SCHEDULED));
   return { sportLeagueId, sportLeagueSeasonId, event, game, away, home };
 }
 

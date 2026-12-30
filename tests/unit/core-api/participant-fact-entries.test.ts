@@ -33,12 +33,12 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
   const entries = new AdminOverrideEntries({
     years: OPEN_CHAMPIONSHIP_YEARS,
     overrides: {
+      lockScope: async (scope) => { locked.push(scope); },
       open: async (entry) => { opened.push(entry); return standingOverrideOn('unused'); },
       closeByAdmin: closed,
       openMany: async (many) => { opened.push(...many); },
       closeManyByAdmin: async () => [],
     },
-    scopeLocks: { lock: async (scope) => { locked.push(scope); } },
   });
   const service = new ParticipantFactEntries({
     participants: { findById: jest.fn(async () => (options.stored === undefined ? FED : options.stored)), writeFacts },

@@ -10,12 +10,11 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, MATCH_INITIAL_STATUS, MatchStatus, PeriodKind, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository, PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { createMatchResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { testDomainEvents } from '../../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute } from '../helpers';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, viaRootAdminWriteRoute, integrationOwners } from '../helpers';
 import { calledVia, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { seedFootballWeek } from '../list-route-seeds';
@@ -40,7 +39,7 @@ function matchResults() {
 /** A week of two games under way, as the app reads it: a result in one moves no event status. */
 async function week() {
   const { event } = await underWay(await seedFootballWeek({ games: 2, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
-  const [game] = await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
+  const [game] = await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(event.id);
   return { event, game: expectDefined(game) };
 }
 
@@ -67,7 +66,7 @@ function rebuildJobs(sportEventId: string) {
 describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
   it('[leaves-others] gives each event named one more results version with the jobs written alongside, leaving another event\'s version as it was', async () => {
     const [mine, also, other] = await Promise.all([week(), week(), week()]);
-    const repository = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['markResultsChanged']);
+    const repository = eachCallAsWriteRoute(integrationOwners().events.sportEvents, ['markResultsChanged']);
     const moved = await resultsVersionsSince([mine.event.id, also.event.id, other.event.id]);
 
     await repository.markResultsChanged([mine.event.id, also.event.id], [eventLiveStandingsJob(mine.event.id, SYSTEM_START)]);
@@ -79,7 +78,7 @@ describe('PrismaSportEventRepository.markResultsChanged (#3113)', () => {
 
   it('writes nothing when asked about no event and given no job, and names no event that does not exist', async () => {
     const { event } = await week();
-    const repository = eachCallAsWriteRoute(new PrismaSportEventRepository(getAppPrisma()), ['markResultsChanged']);
+    const repository = eachCallAsWriteRoute(integrationOwners().events.sportEvents, ['markResultsChanged']);
     const moved = await resultsVersionsSince([event.id]);
 
     await repository.markResultsChanged([], []);
@@ -168,7 +167,7 @@ describe('a cancelled game clears the event pages (#3913)', () => {
   it('queues one clear for a root admin\'s cancelled game, which a pick\'em or survivor offer counts, in a week the cancellation does not finish', async () => {
     // Three games, so the cancellation finishes no slot, whose status a page shows too.
     const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
-    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
+    const bracket = () => integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(event.id);
     const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });
 
@@ -179,7 +178,7 @@ describe('a cancelled game clears the event pages (#3913)', () => {
 
   it('queues one clear for a cancelled game a root admin puts back on the schedule, the other direction of the same change', async () => {
     const { event } = await underWay(await seedFootballWeek({ games: 3, startDate: new Date(Date.now() - 60 * 60 * 1000), status: SportEventStatus.IN_PROGRESS }));
-    const bracket = () => new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(event.id);
+    const bracket = () => integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(event.id);
     const gameOne = expectDefined(expectDefined((await bracket())[0]).games[0]).id;
     await matchResults().enterGameStatus(event.id, gameOne, MatchStatus.CANCELLED);
     await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.CLEAR_EVENT_PAGES } });

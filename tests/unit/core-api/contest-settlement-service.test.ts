@@ -12,7 +12,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { bracketRoundSlots } from '../../support/round-slots';
 import type {
-  CompositeTotal,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntryRepository,
@@ -65,6 +64,7 @@ import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, TEST_
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import type { CompositeTotal } from '../../../packages/core-api/src/modules/player-scores/composite-totals-reader';
 
 const MASTERS = 'event-masters';
 /** The Masters' one covered slot, which is also the contest's one entry slot (#2016). */

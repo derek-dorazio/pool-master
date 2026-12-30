@@ -38,7 +38,6 @@ import type {
   PlatformTierProfileRepository,
   PickSheetFieldRow,
   PickSheetScope,
-  ScopeLocks,
   SportEventRow,
 } from '@poolmaster/shared/db';
 import type { FieldRatingsReads } from './field-ratings-reader';
@@ -86,7 +85,6 @@ import {
   AdminOverrideFact,
   FactCalculation,
   type AdminFactSource,
-  AdminOverrideLockScope,
   type ContestType,
 } from '@poolmaster/shared/domain';
 import { notInFieldError, SportEventError } from './errors';
@@ -274,7 +272,7 @@ export interface SportEventTierServiceDeps {
   /** The teams of a Season, which a whole-Season pool must hold exactly (#3075). */
   seasonTeams: SeasonPoolReads['seasonTeams'];
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
-  scopeLocks: Pick<ScopeLocks, 'lock'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   field: SportEventParticipantRepository;
   /** The event's games, which say who is out before a later slot (#2044). */
   eventGames: Pick<EventGamesReads, 'knockedOutBefore'>;
@@ -977,7 +975,7 @@ export class SportEventTierService {
     // The event's lock first (#3506), then the event, its editable check and the valuations under
     // it, all in the job's one unit of work: a hand placement or a release committed before the
     // lock is read, and one after waits for the write.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
     const now = this.deps.now();
@@ -1243,7 +1241,7 @@ export class SportEventTierService {
   private async requireEditableSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot }> {
     // The event's lock first (#3506): the editable check and every read the write decides on come
     // after it, so a field sync's valuation and a release wait for this write, or it for them.
-    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
+    await this.deps.eventRows.lockForWrite([sportEventId]);
     return this.requireEditable(sportEventId, seasonSlotId);
   }
 

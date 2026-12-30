@@ -38,7 +38,6 @@ import { zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/sch
 import { sideLineBody } from '../../support/match-requests';
 import type { AdminOverrideResponse, CallOffEventRoundResponse, EnterGameStatusResponse, GameScoreUpdate, RoundCallOffResponse } from '@poolmaster/shared/dto';
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
 import { reopenVoidedEntryWeeksJobHandler, voidUnplayedGamePicksJobHandler } from '../../../packages/core-api/src/modules/selections/void-game-picks-job';
@@ -59,7 +58,7 @@ import { asJobUnit,
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests, integrationAdapters, integrationPredictionService,
-  integrationEventDerivations, holdingBackgroundJobs, providerRowIdOf, createTestUser, getApp, getProviderRegistry } from '../helpers';
+  integrationEventDerivations, holdingBackgroundJobs, providerRowIdOf, createTestUser, getApp, getProviderRegistry, integrationOwners, } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { selectSyncProvider } from '../../support/league-sync';
@@ -246,7 +245,7 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     expect(await picksOf(moved)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_MOVED }]);
     expect((await service.getGamePicks(viewOf(week2))).survivor?.usedTeams).toEqual([]);
     // The voided pick names the week its game now plays in, as every screen names that slot.
-    const week2Slot = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findResultsBySportEvent(week2.event.id)).at(0)).slot;
+    const week2Slot = expectDefined((await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(week2.event.id)).at(0)).slot;
     expect((await service.getGamePicks(viewOf(week1))).voidedPicks).toEqual([
       expect.objectContaining({ sportEventRoundMatchId: moved.id, reason: PredictionVoidReason.GAME_MOVED, movedToSlotName: slotLabel(week2Slot) }),
     ]);
@@ -257,7 +256,7 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
 describe('the slot a moved game went to, read for voided picks (#2016)', () => {
   it('names a series by the slot its earliest moved Game went to, whatever order its Games were stored in, and answers only the matches asked', async () => {
     const prisma = getPrisma();
-    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+    const matches = integrationOwners().events.sportEventRoundMatches;
     const from = await seedFootballWeek({ games: 2, startDate: WEEK_1, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_1.getUTCFullYear() });
     const second = await seedFootballWeek({ games: 1, startDate: WEEK_2, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_2.getUTCFullYear() });
     const third = await seedFootballWeek({ games: 1, startDate: WEEK_3, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_3.getUTCFullYear() });
@@ -279,7 +278,7 @@ describe('the slot a moved game went to, read for voided picks (#2016)', () => {
 
   it('reads the slots of 2 and of 20 moved games in the same statements', async () => {
     const prisma = getPrisma();
-    const matches = new PrismaSportEventRoundMatchRepository(getAppPrisma());
+    const matches = integrationOwners().events.sportEventRoundMatches;
     await expectSameStatementCount({
       seed: async (rows) => {
         const from = await seedFootballWeek({ games: rows, startDate: WEEK_1, status: SportEventStatus.SCHEDULED, championshipYear: WEEK_1.getUTCFullYear() });

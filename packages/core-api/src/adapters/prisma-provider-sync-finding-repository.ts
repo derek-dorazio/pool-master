@@ -43,7 +43,6 @@ import { eventNameIn } from './event-names';
 import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
-import type { RepositoryTransactionClient } from '../core/repository-client';
 
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
@@ -623,28 +622,21 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     });
     return count;
   }
+
+  async resolveEventRoundNotScored(sportEventId: string, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, {
+        sportEventId,
+        NOT: { seasonSlot: { eventSlot: { sportEventId, rounds: { some: UNDECIDED_FIELD_ROUND_WHERE } } } },
+      }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
 }
 
 /** The findings a slot's finish answers: one played and not settled (#3301), one no event plays (#2644). */
 const SLOT_FINISH_FINDING_KINDS = [ProviderSyncFindingKind.SLOT_NOT_SETTLED, ProviderSyncFindingKind.SLOT_NOT_PLAYED] as const;
-
-/**
- * A FIELD round write's own resolve (#3523): the event's OPEN EVENT_ROUND_NOT_SCORED findings whose
- * Season slot has no round left undecided (`UNDECIDED_FIELD_ROUND_WHERE`), in one statement inside
- * the transaction that scored or called off the round, so a rolled-back write leaves them open.
- * `FieldGameRepository.applyResults`, the one writer of a FIELD round's results, calls it, for the
- * feed and a root admin alike.
- */
-export async function resolveEventRoundNotScoredIn(tx: RepositoryTransactionClient, sportEventId: string, resolvedAt: Date): Promise<number> {
-  const { count } = await tx.providerSyncFinding.updateMany({
-    where: openOfKind(ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, {
-      sportEventId,
-      NOT: { seasonSlot: { eventSlot: { sportEventId, rounds: { some: UNDECIDED_FIELD_ROUND_WHERE } } } },
-    }),
-    data: resolvedBySync(resolvedAt),
-  });
-  return count;
-}
 
 /**
  * "Any subject but these" for a finding's nullable subject column (#2997): a finding naming no

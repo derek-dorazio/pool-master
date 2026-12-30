@@ -17,10 +17,9 @@
  * polls together, so the entry waits for it, or it for the entry.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ContestRepository, SeasonSlotStartFacts, SlotPlayReader, SportLeagueParticipantRepository, SportLeagueSeasonRepository, WeekPollReader, WeekPollWriter, ScopeLocks, SportEventRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestRepository, SeasonSlotStartFacts, SlotPlayReader, SportLeagueParticipantRepository, SportLeagueSeasonRepository, WeekPollReader, WeekPollWriter, SportEventContestReader, SportEventRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
-  AdminOverrideLockScope,
   ProviderSyncFindingKind,
   SeasonSlotStatus,
   type AdminOverrideSeasonSlotLocation,
@@ -73,11 +72,11 @@ export interface WeekPollFillServiceDeps {
   /** The contests owner's answers about the ranked pick'ems on a week (#3975): their locks, and whether one has locked or been entered. */
   rankedContests: Pick<ContestRepository, 'lockRankedContestsOfWeek' | 'findRankedWeeksPastRemoval'>;
   participants: Pick<SportLeagueParticipantRepository, 'findIdsInLeague'>;
-  sportEvents: Pick<SportEventRepository, 'countContests'>;
+  eventContests: Pick<SportEventContestReader, 'countAllOnEvent'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
   /** The week's sport event's lock, taken before its ranked contests' when a removed fill clears the poll (#3908). */
-  scopeLocks: Pick<ScopeLocks, 'lockEach'>;
+  eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   findings: Pick<ProviderSyncFindingService, 'resolveOfSeasonSlot'>;
   /** The week's tiebreaker games, derived again in the write's unit of work (#3111), once its poll is stored or cleared. */
   derivations: Pick<EventDerivations, 'afterWrite'>;
@@ -171,7 +170,7 @@ export class WeekPollFillService {
       // contest made on the week after the read of its contests is not locked here; that window
       // is accepted, since once the clear commits the week waits for its poll and every pick and
       // submit on it is refused (PREDICTION_SLATE_NOT_SET), so no entry is judged on a removed poll.
-      if (sportEventId !== null) await this.deps.scopeLocks.lockEach(AdminOverrideLockScope.SPORT_EVENT, [sportEventId]);
+      if (sportEventId !== null) await this.deps.eventRows.lockForWrite([sportEventId]);
       await this.deps.rankedContests.lockRankedContestsOfWeek(where);
       if ((await this.deps.rankedContests.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
         throw new AdminOverrideError(`A ranked contest on week ${where.seasonSlotId} has locked or holds an entry, so its poll fill can no longer be removed.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
@@ -227,8 +226,7 @@ export class WeekPollFillService {
 
   private async contestsOn(sportEventId: string | null): Promise<number> {
     if (sportEventId === null) return 0;
-    const contests = await this.deps.sportEvents.countContests([sportEventId]);
-    return contests.get(sportEventId) ?? 0;
+    return this.deps.eventContests.countAllOnEvent(sportEventId);
   }
 
   private async require(seasonSlotId: string): Promise<SeasonSlotStartFacts> {
