@@ -64,6 +64,31 @@ function EditTeam({ send, then }: { send: (request: Request) => Promise<Answer>;
   );
 }
 
+/** A request with a value the form draws no field for, and a text the API clears only on null. */
+const zUpdateVenueRequest = z.object({
+  venue: z.string().max(20).nullish(),
+  note: z.string().max(20).nullable(),
+  code: z.string().max(3),
+});
+type VenueRequest = { path: { id: string }; body: z.output<typeof zUpdateVenueRequest> };
+
+function EditVenue({ code = "ABC", send }: { code?: string; send: (request: VenueRequest) => Promise<Answer> }) {
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log }));
+  return (
+    <FormDialog
+      fields={(field) => [field.text("venue", { label: "Venue" }), field.text("note", { label: "Note" })]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "event-1" }, body: values })}
+      schema={zUpdateVenueRequest}
+      testId="edit-venue"
+      title="Edit venue"
+      values={{ venue: "Rose Bowl", note: "Sold out", code }}
+      write={write}
+    />
+  );
+}
+
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const pressSave = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
 const isClosed = () => waitFor(() => expect(screen.queryByTestId("edit-team-dialog")).not.toBeInTheDocument());
@@ -178,6 +203,47 @@ describe("FormDialog runs the one form in a dialog", () => {
 
     land();
     await isClosed();
+  });
+
+  it("sends once when Save is pressed twice in the same instant, before anything has drawn again", async () => {
+    const { send, land } = heldSend();
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Dawgs");
+    pressSave();
+    pressSave();
+    fireEvent.submit(screen.getByLabelText("Team name"));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    land();
+    await isClosed();
+
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a cleared optional text as null where the schema takes null, and marks a null-only text optional", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditVenue send={send} />);
+
+    expect(screen.getByLabelText(/Note \(optional\)/)).toBeInTheDocument();
+    type(/Venue/, "  ");
+    type(/Note/, "");
+    pressSave();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ venue: null, note: null, code: "ABC" });
+  });
+
+  it("says at the top of the form that it could not be checked when a value with no field fails, and sends nothing", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditVenue code="TOO-LONG" send={send} />);
+
+    type(/Venue/, "Cotton Bowl");
+    pressSave();
+
+    const message = screen.getByTestId("edit-venue-message");
+    await waitFor(() => expect(message).toHaveTextContent("We could not check this form. Reload the page and try again."));
+    expect(message).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("stays open when refused, keeps what was typed, and says why at the top of the form with the keyboard on it", async () => {

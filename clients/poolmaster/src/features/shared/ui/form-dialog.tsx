@@ -17,8 +17,10 @@ type FormDialogFrame = {
 export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormDialogFrame & FormOf<Schema, TAnswer, TRequest>;
 
 /**
- * The form in a dialog: up to three simple fields, opened from an Edit or Create button, with the
- * page behind it left as it is. The dialog places Cancel and Save itself and closes when the save
+ * The form in a dialog, for editing: up to three simple fields, opened from an Edit button, with
+ * the page behind it left as it is. It has no create mode yet (a create form's button is on from
+ * the start and carries the create word); that arrives with its first screen (#4290), so do not
+ * open this from a Create button. The dialog places Cancel and Save itself and closes when the save
  * has landed; the write's own confirmation says it was saved.
  *
  * Give it the dialog's title and whether it is open, and the form's five things (`schema`,

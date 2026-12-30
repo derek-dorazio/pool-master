@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
 import { safeParse, type z } from "zod";
 import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { getLogger } from "@/lib/logger";
 import { FormField, Input, Textarea } from "./form-field";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ConfirmDialog } from "./modal-templates";
@@ -29,10 +30,16 @@ import { Text } from "./text";
  * - Checks on Save. A field that is wrong says so under itself and the first one takes the
  *   keyboard; a marked field checks again as it is typed. The words are built from the field's
  *   label ("League name is required."), never typed on a screen.
- * - Trims text, and sends an optional text left empty as absent, so the API judges what the form judged.
- * - Save is off until something has changed (owner's decision, 2026-12-30), so the button itself
- *   says whether there is anything to save. Any change turns it on, right or wrong: the check is
- *   on the press. Cancel, the X and Escape are never off: they are the way out.
+ * - Trims text. An optional text left empty is sent as null where the API's schema takes null
+ *   (there, absent means "leave it as it is"), and as absent where it does not.
+ * - On a form that edits, Save is off until something has changed (owner's decision, 2026-12-30),
+ *   so the button itself says whether there is anything to save. Any change turns it on, right or
+ *   wrong: the check is on the press. Cancel, the X and Escape are never off: they are the way
+ *   out. A form that creates has its button on from the start (same decision); this engine does
+ *   not have that mode yet, and it arrives with the first create frame (#4290).
+ * - Two presses in one instant send once.
+ * - A check that fails on a value the form draws no field for (the schema is the whole request)
+ *   says so at the top of the form and is logged as an error: it is a fault in the screen.
  * - While it saves, the button spins and every field, Cancel, the X and Escape are held.
  * - Refused, it stays open with what was typed and says why at the top of the form, which takes
  *   the keyboard and comes into view. Typing again clears it.
@@ -59,9 +66,11 @@ type FieldWords = {
 
 type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string };
 type LongTextField = FieldWords & { kind: "longText"; key: string };
-type IconField = FieldWords & {
+/** An icon is always chosen and every option is valid, so it has a label and no help, hint or message of its own. */
+type IconField = {
   kind: "icon";
   key: string;
+  label: string;
   /** Each option with its icon already drawn. */
   options: readonly (IconPaletteOption<string> & { icon: ReactNode })[];
   /** `primary` for line icons that take the text colour. */
@@ -82,7 +91,8 @@ export type FormFieldEntry = TextField | LongTextField | IconField;
 export type FormFieldBuilder<Values> = {
   text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string }) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
-  icon: <Key extends ChoiceKey<Values>>(key: Key, field: FieldWords & {
+  icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
+    label: string;
     options: readonly IconPaletteOption<Values[Key] & string>[];
     drawIcon: (key: Values[Key] & string) => ReactNode;
     iconTone?: "primary";
@@ -119,22 +129,39 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   testId: string;
 };
 
-/** Whether the API takes the write without this value. */
-function isOptional(schema: FormSchema, key: string): boolean {
+/** Whether the API's schema takes this value for the key. */
+function takes(schema: FormSchema, key: string, value: null | undefined): boolean {
   const shape: Readonly<Record<string, z.core.$ZodType | undefined>> = schema.shape;
   const field = shape[key];
-  return field !== undefined && safeParse(field, undefined).success;
+  return field !== undefined && safeParse(field, value).success;
 }
 
-/** The values as the API will judge them: text trimmed, and an optional text left empty sent as absent. */
+/** Whether the API takes the write with no value here: absent, or null. */
+function isOptional(schema: FormSchema, key: string): boolean {
+  return takes(schema, key, null) || takes(schema, key, undefined);
+}
+
+/**
+ * The values as the API will judge them: text trimmed, and an optional text left empty sent as
+ * "no value". That is null where the schema takes null, because there absent means "leave it as
+ * it is" and the cleared text would be kept; and absent where the schema takes only that.
+ */
 function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...values };
   for (const field of fields) {
     if (field.kind !== "text" && field.kind !== "longText") continue;
     const text = String(values[field.key] ?? "").trim();
-    sent[field.key] = text === "" && isOptional(schema, field.key) ? undefined : text;
+    if (text !== "") sent[field.key] = text;
+    else if (takes(schema, field.key, null)) sent[field.key] = null;
+    else if (takes(schema, field.key, undefined)) sent[field.key] = undefined;
+    else sent[field.key] = text;
   }
   return sent;
+}
+
+/** Whether a failed check has a field that can show it: a text field. Anything else is said at the top of the form. */
+function showsItsOwnCheck(fields: readonly FormFieldEntry[], key: string): boolean {
+  return fields.some((field) => field.key === key && field.kind !== "icon");
 }
 
 /**
@@ -160,10 +187,15 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
     if (checked.success) return { values: checked.data, errors: {} };
     const errors: Record<string, FieldError> = {};
     for (const issue of checked.error.issues) {
-      const key = String(issue.path[0]);
+      // A check on the whole request has no path; it is kept under the empty key.
+      const key = issue.path.length === 0 ? "" : String(issue.path[0]);
       if (key in errors) continue;
+      if (!showsItsOwnCheck(fields, key)) {
+        errors[key] = { type: issue.code };
+        continue;
+      }
       const label = fields.find((field) => field.key === key)?.label ?? key;
-      errors[key] = { type: issue.code, message: issueWords(issue, label, sent[key] === undefined) };
+      errors[key] = { type: issue.code, message: issueWords(issue, label, sent[key] === undefined || sent[key] === null) };
     }
     return { values: {}, errors: errors as FieldErrors<FormValues<Schema>> };
   };
@@ -205,6 +237,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   });
   const save = useWrite(write);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
+  // A check failed on a value no field shows: said at the top, since no field can say it.
+  const [hasUnshownCheck, setHasUnshownCheck] = useState(false);
+  // Set on the press, so a second press in the same instant finds the first before any render.
+  const isSending = useRef(false);
   const message = useRef<HTMLDivElement>(null);
   const { errors, isDirty } = form.formState;
 
@@ -218,22 +254,38 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   const clearRefusal = () => {
     if (save.error !== null) save.reset();
+    setHasUnshownCheck(false);
+  };
+  const showMessage = () => {
+    message.current?.focus({ preventScroll: true });
+    message.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
   const submit = () => {
     // Enter in a field saves as the button does, so it too waits for a change.
-    if (!form.formState.isDirty) return;
-    void checkAndSave();
+    if (!form.formState.isDirty || isSending.current) return;
+    isSending.current = true;
+    void checkAndSave().finally(() => {
+      isSending.current = false;
+    });
   };
   const checkAndSave = form.handleSubmit(async (checked) => {
     const outcome = await save.run(request(checked));
     if (!outcome.saved) {
-      message.current?.focus({ preventScroll: true });
-      message.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      showMessage();
       return;
     }
     then?.(outcome.answer);
     onSaved();
+  }, (failed) => {
+    const unshown = Object.keys(failed).filter((key) => !showsItsOwnCheck(fields, key));
+    if (unshown.length === 0) return;
+    getLogger().child({ feature: write.effects.log.feature }).error(
+      { action: `${write.effects.log.action}.uncheckable`, data: { values: unshown.map((key) => (key === "" ? "(whole request)" : key)) } },
+      'A form check failed on a value the form draws no field for',
+    );
+    setHasUnshownCheck(true);
+    showMessage();
   });
 
   const leave = () => {
@@ -255,6 +307,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       // Always there, so it can take the keyboard the moment a refusal fills it.
       <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
         {save.refusal === null ? null : <Notice className="mb-4" tone="danger">{save.refusal}</Notice>}
+        {hasUnshownCheck ? <Notice className="mb-4" tone="danger">{displayString('page.shared.formCannotCheck')}</Notice> : null}
       </div>
     ),
     fields: (
@@ -264,31 +317,31 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
           const id = `${testId}-${field.key}`;
           const name = field.key as Path<FormValues<Schema>>;
           const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message;
+          if (field.kind === "icon") {
+            return (
+              <fieldset className="space-y-2" key={field.key}>
+                <legend><Text variant="strong">{field.label}</Text></legend>
+                <IconPalette
+                  aria-label={field.label}
+                  iconTone={field.iconTone}
+                  onSelect={(key) => {
+                    clearRefusal();
+                    form.setValue(name, key as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
+                  }}
+                  optionTestIdPrefix={id}
+                  options={field.options}
+                  renderOptionIcon={(option) => option.icon}
+                  testId={id}
+                  value={String(form.watch(name))}
+                />
+              </fieldset>
+            );
+          }
           const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
           if (field.kind === "text") {
             return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete} data-testid={id} type="text" {...form.register(name)} /></FormField>;
           }
-          if (field.kind === "longText") {
-            return <FormField key={field.key} {...shared}><Textarea data-testid={id} {...form.register(name)} /></FormField>;
-          }
-          return (
-            <fieldset className="space-y-2" key={field.key}>
-              <legend><Text variant="strong">{field.label}</Text></legend>
-              <IconPalette
-                aria-label={field.label}
-                iconTone={field.iconTone}
-                onSelect={(key) => {
-                  clearRefusal();
-                  form.setValue(name, key as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
-                }}
-                optionTestIdPrefix={id}
-                options={field.options}
-                renderOptionIcon={(option) => option.icon}
-                testId={id}
-                value={String(form.watch(name))}
-              />
-            </fieldset>
-          );
+          return <FormField key={field.key} {...shared}><Textarea data-testid={id} {...form.register(name)} /></FormField>;
         })}
       </fieldset>
     ),

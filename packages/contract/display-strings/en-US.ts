@@ -2782,6 +2782,7 @@ export const enUS = {
       formRequired: '{{label}} is required.',
       formTooLong: '{{label}} must be {{max}} characters or fewer.',
       formCheckField: 'Check {{label}}.',
+      formCannotCheck: 'We could not check this form. Reload the page and try again.',
       formDiscardTitle: 'Discard your changes?',
       formDiscardBody: 'What you changed here has not been saved.',
       formDiscard: 'Discard',
