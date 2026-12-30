@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { apiSaveOnPress, type ApiSaveOnPress } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
+import { answerAfter } from "@/test/gallery-sends";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { SectionCard } from "./section-card";
 
@@ -16,17 +17,8 @@ const saveOf = (send: Send) => apiSaveOnPress<Answer, Request>(() => ({ mutation
   refused: { fallback: "That game has started, so its pick is locked." },
   toastWhen: () => null,
 });
-const after = (milliseconds: number, answer: (request: Request) => Answer): Send => (request) => new Promise((resolve, reject) => {
-  setTimeout(() => {
-    try {
-      resolve(answer(request));
-    } catch (refusal) {
-      reject(refusal);
-    }
-  }, milliseconds);
-});
 const neverLands = saveOf(() => new Promise<Answer>(() => undefined));
-const isRefused = saveOf(after(800, () => { throw new ApiError({}, 409); }));
+const isRefused = saveOf(answerAfter(800, () => { throw new ApiError({}, 409); }));
 
 type Game = { name: string; teams: { name: string; unavailable?: string }[] };
 
@@ -45,7 +37,7 @@ function Week({ games = WEEK, picked = {}, selects = "one", write }: {
   write?: ApiSaveOnPress<Answer, Request>;
 }) {
   const [picks, setPicks] = useState(picked);
-  const [saves] = useState(() => write ?? saveOf(after(900, ({ body }) => {
+  const [saves] = useState(() => write ?? saveOf(answerAfter(900, ({ body }) => {
     setPicks((before) => {
       const others = selects === "one" ? [] : (before[body.game] ?? []).filter((team) => team !== body.team);
       return { ...before, [body.game]: body.chosen ? [...others, body.team] : others };
