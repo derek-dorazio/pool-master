@@ -36,6 +36,8 @@ import {
   ContestType,
   contestEntrySlotStatus,
   contestEntrySlotTiebreaker,
+  enteredBy,
+  EnteredBy,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
   contestRoundCoverage,
@@ -53,6 +55,7 @@ import {
   tierSetKindOf,
   TierSetKind,
   hasSportEventStarted,
+  isEventVisibleTo,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -178,6 +181,8 @@ export interface GetSelectionStateInput {
 /** A roster setup's pick preview (#1612): its event, its unsaved rules and the trial picks. */
 export interface PreviewLineupInput {
   sportEventId: string;
+  /** Who asks: a draft event is there only for a root admin (#431). */
+  viewer: { isRootAdmin: boolean };
   rules: TieredContestRules | BudgetContestRules;
   /** The field rows tapped so far, as an entry's picks. */
   sportEventParticipantIds: readonly string[];
@@ -245,7 +250,7 @@ export class SelectionService {
    */
   async previewLineup(input: PreviewLineupInput): Promise<LineupPreview> {
     const sportEvent = await this.deps.sportEvents.findWithMatchFormats(input.sportEventId);
-    if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
+    if (!sportEvent || !isEventVisibleTo(sportEvent, input.viewer)) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
     const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field, this.deps.tiers.previewPickSet(sportEvent.id, field));
@@ -594,13 +599,13 @@ export class SelectionService {
   }
 
   /**
-   * The picks a room shows, and every entry's pick count, in the room's event (#3973). Once the
-   * event's picks are revealed, every entry's picks, counted from them; until then only the
-   * viewer's entries' picks, and the counts by one grouped read, so the room never loads the
-   * other teams' picks it hides.
+   * The picks a room shows, and the pick count of each entry it lists, in the room's event (#3973).
+   * Once the event's picks are revealed, every entry's picks, counted from them; until then only the
+   * viewer's entries' picks, and the listed entries' counts (`listedEntriesOf`) by one grouped read,
+   * so the room never loads the other teams' picks it hides.
    */
   private async readRoomPicks(
-    context: Pick<SelectionContext, 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
+    context: Pick<SelectionContext, 'contestType' | 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
     const room = roomFieldOf(context);
@@ -611,7 +616,7 @@ export class SelectionService {
     }
     const [picks, pickCounts] = await Promise.all([
       actorEntryIds.size === 0 ? Promise.resolve([]) : picksOf([...actorEntryIds]),
-      this.deps.pickCounts.countByEntriesInEvent(context.entries.map((entry) => entry.id), context.sportEvent.id, context.pool),
+      this.deps.pickCounts.countByEntriesInEvent(listedEntriesOf(context, actorEntryIds).map((entry) => entry.id), context.sportEvent.id, context.pool),
     ]);
     return { picks, pickCounts };
   }
@@ -890,7 +895,7 @@ export class SelectionService {
       picksByEntry.set(pick.entryId, existing);
     }
 
-    const entries: SelectionEntry[] = contestEntries.map((entry) => ({
+    const entries: SelectionEntry[] = listedEntriesOf(context, actorEntryIds).map((entry) => ({
       id: entry.id,
       userId: entryUserIdMap.get(entry.id) ?? '',
       name: entry.name,
@@ -917,7 +922,7 @@ export class SelectionService {
     const availableSportEventParticipantIds = buildAvailableParticipantIds(context);
 
     const isComplete =
-      rosterSize > 0
+      rosterSize > 0 && entries.length > 0
         ? entries.every((entry) => entry.pickCount >= rosterSize)
         : false;
     const status = mapContestStatusToSelectionStatus(contest.status, isComplete);
@@ -965,7 +970,7 @@ export class SelectionService {
 
 }
 
-/** The picks a room shows and every entry's pick count in its event (`readRoomPicks`). */
+/** The picks a room shows and each listed entry's pick count in its event (`readRoomPicks`). */
 interface RoomPicks {
   picks: readonly ContestEntryPickWithParticipant[];
   pickCounts: ReadonlyMap<string, number>;
@@ -981,6 +986,19 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
     .filter((membership) => membership.userId === actorUserId)
     .map((membership) => membership.squadId));
   return new Set(context.entries.filter((entry) => actorSquadIds.has(entry.squadId)).map((entry) => entry.id));
+}
+
+/**
+ * The entries the room lists to a viewer (#4227): every one once the event's picks are revealed;
+ * until then the viewer's own, and another team's only once it has entered, by the rule the
+ * contest's entry list goes by (`enteredBy`), so a draft shows to its own team alone (#1739).
+ */
+function listedEntriesOf(
+  { contestType, entries, picksRevealed }: Pick<SelectionContext, 'contestType' | 'entries' | 'picksRevealed'>,
+  actorEntryIds: ReadonlySet<string>,
+): ContestEntry[] {
+  if (picksRevealed || enteredBy(contestType) === EnteredBy.JOINING) return entries;
+  return entries.filter((entry) => actorEntryIds.has(entry.id) || entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED));
 }
 
 /** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */

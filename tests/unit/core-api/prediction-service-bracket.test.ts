@@ -492,7 +492,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
   it('fills each later game with the teams the trial picks send there, as an entry\'s picks would', async () => {
     const context = setup();
 
-    const preview = await context.service.previewGames({ sportEventId: eventId(context), rules: BRACKET_RULES, picks: CHALK.slice(0, 2) });
+    const preview = await context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: CHALK.slice(0, 2) });
 
     expect(preview.contestType).toBe(ContestType.BRACKET);
     expect(preview.gameCount).toBe(7);
@@ -506,7 +506,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
     const context = setup();
     const upset = { ...bracketPick(1, 'T8'), confidence: null };
 
-    const preview = await context.service.previewGames({ sportEventId: eventId(context), rules: BRACKET_RULES, picks: [upset, ...CHALK.slice(1, 2), CHALK[4]] });
+    const preview = await context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: [upset, ...CHALK.slice(1, 2), CHALK[4]] });
 
     expect(expectDefined(preview.games.find((row) => row.match.matchNumber === 5)).pick).toBeNull();
     expect(previewed(preview.games, 5)).toEqual(['T8', 'T4']);
@@ -516,7 +516,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
   it('locks no game of a bracket that has not started, as members will pick it once the contest opens, and saves no pick', async () => {
     const context = setup();
 
-    const preview = await context.service.previewGames({ sportEventId: eventId(context), rules: BRACKET_RULES, picks: CHALK });
+    const preview = await context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: CHALK });
 
     expect(preview.games.every((row) => !row.locked)).toBe(true);
     expect(context.storedPicks()).toEqual([]);
@@ -526,7 +526,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
     const context = setup();
     context.setNow(at(3));
 
-    const preview = await context.service.previewGames({ sportEventId: eventId(context), rules: BRACKET_RULES, picks: [] });
+    const preview = await context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: [] });
 
     expect(preview.games.every((row) => row.locked)).toBe(true);
   });
@@ -535,7 +535,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
     const context = setup();
 
     await expectRefused(
-      context.service.previewGames({ sportEventId: eventId(context), rules: BRACKET_RULES, picks: [{ ...bracketPick(99, 'T1'), confidence: null }] }),
+      context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: [{ ...bracketPick(99, 'T1'), confidence: null }] }),
       'PREDICTION_GAME_NOT_FOUND',
       404,
     );
@@ -544,7 +544,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
   it('answers 404 SPORT_EVENT_NOT_FOUND for an unknown event', async () => {
     const context = setup();
 
-    await expectRefused(context.service.previewGames({ sportEventId: 'no-such-event', rules: BRACKET_RULES, picks: [] }), 'SPORT_EVENT_NOT_FOUND', 404);
+    await expectRefused(context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: 'no-such-event', rules: BRACKET_RULES, picks: [] }), 'SPORT_EVENT_NOT_FOUND', 404);
   });
 });
 

@@ -43,8 +43,8 @@ beforeEach(() => cleanupTestData());
 
 /**
  * An OPEN two-tier golf contest, one golfer a tier, and one team's entry holding both golfers
- * with the event in `status`: a complete lineup. `entries` in all, each other team's a draft with
- * no picks.
+ * with the event in `status`: a complete lineup. `entries` in all, each other team's submitted, as
+ * the room lists another team's only then, with no picks.
  */
 async function seedFullEntry(status: ContestEntryStatus, entries = 1) {
   const prisma = getPrisma();
@@ -86,7 +86,7 @@ async function seedFullEntry(status: ContestEntryStatus, entries = 1) {
   });
   for (const other of seeded.squads.slice(1)) {
     await prisma.contestEntry.create({
-      data: { contestId: contest.id, squadId: other.id, entryNumber: 1, name: other.name, slots: await entrySlotsCreate(prisma, contest.id, { status: ContestEntryStatus.DRAFT, submittedAt: null }) },
+      data: { contestId: contest.id, squadId: other.id, entryNumber: 1, name: other.name, slots: await entrySlotsCreate(prisma, contest.id, { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() }) },
     });
   }
   // The roster entry's one row sits on the contest's entry slot (#2016).
@@ -175,7 +175,7 @@ describe('a submit costs the same however many entries the contest holds (#3990)
       },
       rowsShown: (response) => {
         const room = okBody(response, SelectionStateResponseSchema);
-        expect(room.entries.filter((row) => row.status === ContestEntryStatus.SUBMITTED)).toHaveLength(1);
+        expect(room.entries.find((row) => row.id === room.selectedEntryId)?.status).toBe(ContestEntryStatus.SUBMITTED);
         return room.entries.length;
       },
     });

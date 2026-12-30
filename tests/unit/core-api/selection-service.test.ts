@@ -568,8 +568,8 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(unknown.askedEntryHidden).toBe(true);
   });
 
-  it('reads only the viewer\'s own entry\'s picks while picks are hidden, and every other entry\'s pick count without its picks', async () => {
-    const entries = [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2', 'Challenger')];
+  it('reads only the viewer\'s own entry\'s picks while picks are hidden, and every submitted entry\'s pick count without its picks', async () => {
+    const entries = [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2', 'Challenger', 'SUBMITTED'), entry('entry-draft', 'squad-2', 'Challenger draft')];
     const { service, deps } = setup({
       entries,
       squadMemberships: [squadMembership(SQUAD_ID, OWNER_USER_ID), squadMembership('squad-2', 'user-challenger')],
@@ -1080,7 +1080,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
 
   it('lists an entry whose team has no active member with an empty owner rather than dropping it', async () => {
     const { service } = setup({
-      entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-orphan')],
+      entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-orphan', 'Orphan', 'SUBMITTED')],
     });
 
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
@@ -1998,6 +1998,8 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   const TIERED_ONE_EACH = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
   const BUDGET_TWO = { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
 
+  const MEMBER = { isRootAdmin: false };
+
   /** The service, with the event priced against `salaryCap` (unpriced when null). */
   function previewSetup(salaryCap: number | null = 250) {
     return setup({ salaryCap });
@@ -2006,7 +2008,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('groups the field by the unsaved tiered rules and marks the trial picks, a full lineup when each tier holds its pick', async () => {
     const { service } = previewSetup();
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a', 'sep-d'] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a', 'sep-d'] });
 
     expect(preview.rosterSize).toBe(2);
     expect(preview.selectionGroups.map((group) => [group.groupName, group.picksFromGroup])).toEqual([['Tier 1', 1], ['Tier 2', 1]]);
@@ -2020,7 +2022,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('sends no salary on a tiered setup\'s preview rows, though the event is priced (#3450)', async () => {
     const { service } = previewSetup(250);
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: [] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: [] });
 
     expect(preview.selectionGroups.flatMap((group) => group.participants).every((row) => row.price === undefined)).toBe(true);
   });
@@ -2028,7 +2030,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('sends each golfer\'s salary on a budget setup\'s preview rows', async () => {
     const { service } = previewSetup(250);
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: [] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: [] });
 
     expect(preview.selectionGroups.flatMap((group) => group.participants).map((row) => row.price)).toEqual(expect.arrayContaining([100, 90, 80, 40]));
   });
@@ -2036,7 +2038,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('calls a tiered lineup incomplete while a tier is short, even with the roster\'s number of picks', async () => {
     const { service } = previewSetup();
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a', 'sep-b'] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a', 'sep-b'] });
 
     expect(preview.isComplete).toBe(false);
   });
@@ -2044,7 +2046,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('shows the screen a member first sees when nothing is tapped: every row unselected, nothing complete', async () => {
     const { service } = previewSetup();
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: [] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: [] });
 
     expect(preview.selectionGroups.flatMap((group) => group.participants).every((row) => !row.isSelected)).toBe(true);
     expect(preview.selectionGroups.flatMap((group) => group.participants).filter((row) => row.isAvailable).map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b', 'sep-c', 'sep-d']);
@@ -2054,7 +2056,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('sums a budget setup\'s trial picks against the event\'s salary cap', async () => {
     const { service } = previewSetup(250);
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: ['sep-a', 'sep-b'] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: ['sep-a', 'sep-b'] });
 
     expect(preview.rosterSize).toBe(2);
     expect(preview.lineupSummary).toMatchObject({ salaryCap: 250, spent: 190, remaining: 60, isOverBudget: false, openSlots: 0 });
@@ -2064,7 +2066,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('calls a budget lineup over the cap incomplete, as a member could not submit it', async () => {
     const { service } = previewSetup(150);
 
-    const preview = await service.previewLineup({ sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: ['sep-a', 'sep-b'] });
+    const preview = await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: ['sep-a', 'sep-b'] });
 
     expect(preview.lineupSummary).toMatchObject({ isOverBudget: true, remaining: -40 });
     expect(preview.isComplete).toBe(false);
@@ -2073,7 +2075,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
   it('refuses a budget setup on an event never priced with 409 CONTEST_EVENT_NOT_PRICED', async () => {
     const { service } = previewSetup(null);
 
-    await expect(service.previewLineup({ sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: [] }))
+    await expect(service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: [] }))
       .rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_PRICED', statusCode: 409 });
   });
 
@@ -2081,21 +2083,21 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     const { service, setEvents } = previewSetup();
     setEvents([]);
 
-    await expect(service.previewLineup({ sportEventId: 'missing', rules: TIERED_ONE_EACH, sportEventParticipantIds: [] }))
+    await expect(service.previewLineup({ viewer: MEMBER, sportEventId: 'missing', rules: TIERED_ONE_EACH, sportEventParticipantIds: [] }))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
   });
 
   it('answers 400 PARTICIPANT_NOT_IN_EVENT for a trial pick outside the event\'s field', async () => {
     const { service } = previewSetup();
 
-    await expect(service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-elsewhere'] }))
+    await expect(service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-elsewhere'] }))
       .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', statusCode: 400 });
   });
 
   it('reads no contest and writes no pick, draw or status', async () => {
     const { service, deps, changeEntryPick, recordDraw, writeStatus } = previewSetup();
 
-    await service.previewLineup({ sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a'] });
+    await service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-a'] });
 
     expect(deps.contests.findWithDrawById).not.toHaveBeenCalled();
     expect(changeEntryPick).not.toHaveBeenCalled();

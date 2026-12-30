@@ -1316,12 +1316,13 @@ describe('Contract verification (root admin)', () => {
       expect(fieldRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(fieldRes.json()).success).toBe(true);
 
-      // --- listEventFieldTeams (200, 404): a member's read; the whole field is a root admin's (403) ----
+      // --- listEventFieldTeams (200, 404): a member's read once released, a root admin's of this draft;
+      // the whole field is always a root admin's (403) ----
       const member = await createTestUser();
       const memberFieldRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/participants`, headers: withoutJsonBodyHeaders(member.headers) });
       expect(memberFieldRes.statusCode).toBe(403);
       expect(memberFieldRes.json()).toMatchObject({ error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED' } });
-      const teamsRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/field-teams`, headers: withoutJsonBodyHeaders(member.headers) });
+      const teamsRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}/field-teams`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
       expect(teamsRes.statusCode).toBe(200);
       const teams = zEventFieldTeamListResponse.parse(teamsRes.json()).teams;
       const fieldRows = SportEventParticipantListResponseSchema.parse(fieldRes.json()).participants;

@@ -102,7 +102,7 @@ export const SelectionStateResponseSchema = z.object({
     SelectionStatus.COMPLETE,
   ]),
   myEntryId: z.string().nullable(),
-  entries: z.array(SelectionEntryDtoSchema),
+  entries: z.array(SelectionEntryDtoSchema).describe('The entries the viewer may know of: until the event\'s picks are revealed, their own team\'s and the others that have entered, never another team\'s draft; every entry after.'),
   pickHistories: z.array(PickHistoryDtoSchema),
   selectedEntryId: z.string().nullable().optional(),
   askedEntryHidden: z.boolean().describe('Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team\'s, while the event\'s picks are still hidden, or no entry of the contest. The room then answers the viewer\'s own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry\'s picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for.'),
@@ -110,7 +110,7 @@ export const SelectionStateResponseSchema = z.object({
   tiebreakerValue: z.number().nullable().optional(),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing.'),
   selectionGroups: z.array(SelectionGroupDtoSchema).optional(),
-  isComplete: z.boolean(),
+  isComplete: z.boolean().describe('Whether every entry in `entries` holds a full roster; false when it lists none.'),
   lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().optional().describe('The viewed entry\'s lineup summary, tagged by contest type: only budget contests carry one today. Null when there is no viewed entry or the type has none.'),
 }).describe('Selection-state response.');
 export type SelectionStateResponse = z.infer<typeof SelectionStateResponseSchema>;
