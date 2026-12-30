@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TeamIconKey } from '@poolmaster/contract';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listLeagueSquadsQueryKey } from '@/lib/api';
+import { getTeamIconOption } from '@/features/teams/team-icon-catalog';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { JoinLeaguePage } from './join-league-page';
@@ -132,28 +133,6 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     mockLogger.error.mockReset();
   });
 
-  it('offers the icons as the shared palette, which wraps to the card width, and marks only the chosen icon as pressed', async () => {
-    getCurrentUserMock.mockResolvedValue(apiSuccess({
-      user: buildCurrentUser({ firstName: 'Derek', lastName: 'Dorazio' }),
-    }));
-    refreshTokenMock.mockResolvedValue({ data: null });
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(
-      buildInvitationPreview(),
-    )));
-
-    renderJoinLeaguePage();
-
-    const palette = await screen.findByTestId('join-league-icon-palette');
-    expect(palette).toHaveAttribute('role', 'group');
-    const chosen = screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`);
-    expect(chosen).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(chosen);
-
-    expect(chosen).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.CAPTAIN_SMILE_FIELD}`)).toHaveAttribute('aria-pressed', 'false');
-  });
-
   it('starts another invite with a blank team name and the default icon, not the choices made on the one before', async () => {
     getCurrentUserMock.mockResolvedValue(apiSuccess({
       user: buildCurrentUser({ firstName: 'Derek', lastName: 'Dorazio' }),
@@ -166,13 +145,13 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
 
     const nameInput = await screen.findByTestId('join-league-team-name');
     fireEvent.change(nameInput, { target: { value: 'Typed For The First League' } });
-    fireEvent.click(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
+    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
 
     fireEvent.click(screen.getByTestId('follow-other-invite'));
 
     await waitFor(() => expect(screen.getByTestId('join-league-team-name')).toHaveValue(''));
-    expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.CAPTAIN_SMILE_FIELD}`)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('team-icon-chosen')).toHaveTextContent(getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_FIELD).label);
   });
 
   it('sends the chosen team name and icon with the join in one request, and saves nothing after it', async () => {
@@ -199,7 +178,8 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     fireEvent.change(screen.getByTestId('join-league-team-name'), {
       target: { value: 'Beer Bellies' },
     });
-    fireEvent.click(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
+    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('invite-accept'));
 
     await screen.findByTestId('league-destination');
@@ -340,7 +320,8 @@ describe('Joining a league from an invite link', () => {
     expect(section).toHaveClass('rounded-lg');
     expect(screen.getByTestId('join-league-your-team-help')).toBeInTheDocument();
     expect(screen.queryByText(/Every member plays in the league as a team/)).not.toBeInTheDocument();
-    expect(screen.getByTestId('join-league-selected-icon')).toHaveClass('rounded-lg');
+    expect(within(section).getByRole('button', { name: 'Change your icon' })).toBeInTheDocument();
+    expect(screen.queryByTestId('team-icon-palette')).not.toBeInTheDocument();
     expect(screen.getByTestId('invitation-context-card')).toHaveClass('rounded-lg');
   });
 

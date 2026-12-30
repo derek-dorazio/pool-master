@@ -380,6 +380,7 @@ describe('Commissioner tools › Edit team', () => {
     renderAdmin('/league/BIGDAWGS/admin/teams/team-2/edit');
 
     fireEvent.change(await screen.findByTestId('edit-team-name'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
     fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('edit-team-save'));
 

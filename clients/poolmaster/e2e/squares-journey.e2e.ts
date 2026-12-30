@@ -4,6 +4,7 @@ import { adminSignIn, logOut, readAdminCredentials, type AdminCredentials } from
 import { submitAndRead } from './helpers/browser-writes';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, type LoadedEventName } from './helpers/loaded-world';
+import { chooseTeamIcon } from './helpers/team-icon';
 import { generatePassword, registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 import { firstSquaresGameThroughApi } from './helpers/squares-games';
@@ -202,7 +203,7 @@ test('act 3: a new member joins, enters, and claims a box, which the grid shows 
     await registerFreshUser(page, run.member);
     await expect(page.getByTestId('join-league-page')).toBeVisible();
     await page.getByTestId('join-league-team-name').fill(run.squadName);
-    await page.getByTestId('join-league-team-icon-CAPTAIN_SMILE_OCEAN').click();
+    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
     await page.getByTestId('invite-accept').click();
     await expect(page.getByTestId('league-home')).toBeVisible();
   });

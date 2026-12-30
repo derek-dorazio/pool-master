@@ -8,6 +8,7 @@ import { servedTemplates, signedCalls } from './helpers/contest-type-world';
 import { removeLeague, removeUser } from './helpers/journey-teardown';
 import { openHealthyScreen } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
+import { chooseTeamIcon } from './helpers/team-icon';
 import { registerFreshUser, type FreshUser } from './helpers/user-session';
 
 /**
@@ -258,7 +259,7 @@ test('act 3: a new member joins by the link and enters every contest through its
     await registerFreshUser(page, state.member);
     await expect(page.getByTestId('join-league-page')).toBeVisible();
     await page.getByTestId('join-league-team-name').fill(e2eName('Setup Squad', state.runId));
-    await page.getByTestId('join-league-team-icon-CAPTAIN_SMILE_OCEAN').click();
+    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
     await page.getByTestId('invite-accept').click();
     await expect(page.getByTestId('league-home')).toBeVisible();
   });

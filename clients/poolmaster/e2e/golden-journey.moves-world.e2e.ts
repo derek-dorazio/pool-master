@@ -12,6 +12,7 @@ import { entrySlotRoute } from './helpers/entry-slots';
 import { readOpenedLineup } from './helpers/opened-lineup';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { goldenEventName, loadedEvent, playLoadedSet, refusedRows, scoresDueOf, setOf } from './helpers/loaded-world';
+import { chooseTeamIcon } from './helpers/team-icon';
 import { generatePassword, registerFreshUser } from './helpers/user-session';
 import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpers/test-marker';
 
@@ -478,7 +479,7 @@ test.describe('the member journey, acts 1-3', () => {
 
     await test.step('name the squad, pick an icon, and accept', async () => {
       await page.getByTestId('join-league-team-name').fill(run.squadName);
-      await page.getByTestId('join-league-team-icon-CAPTAIN_SMILE_OCEAN').click();
+      await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
       await page.getByTestId('invite-accept').click();
       await expect(page.getByTestId('league-home')).toBeVisible();
       await expect(page.getByTestId('league-home-identity-name')).toHaveText(run.leagueName);
