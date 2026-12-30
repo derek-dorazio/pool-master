@@ -99,7 +99,7 @@ rule replaces the custom import scans.
 
 ```
 schema.prisma (model, /// docs)
-  adapters      the only code holding a Prisma client, each on its owner's tables only;
+  adapters      the only code holding a Prisma client, each repository on its owner's tables only;
                 named reads and named commands; raw SQL only in the lock module
   ports         interfaces in domain terms
   services      one use case = one transaction; own every rule, validation and state move;
@@ -110,8 +110,9 @@ schema.prisma (model, /// docs)
 ```
 
 - **One composition root** builds every adapter, once, in the builder of the one owner of its
-  tables, on a client that holds that owner's tables and no other. It hands each module's service
-  factory the owners' named readers and writers, never an adapter or its client
+  tables, on a client that holds that owner's tables and no other. The lock code and the unit
+  of work, which belong to no owner, are built by the root on the full client. It hands each
+  module's service factory the owners' named readers and writers, never an adapter or its client
   (`architecture-rules.md` §5 *The service, layer by layer*, **One owner loads each kind of data**).
 - **Follow-up work** is a domain event in the write's transaction, then the handler map, then a job.
 - **A job starts three ways only:** a domain event's handler, a sweep or an admin or webhook route
