@@ -72,6 +72,9 @@ class InMemoryStats implements GamePlayerStatRepository {
   readonly calls: string[] = [];
   constructor(private readonly players: ReadonlyMap<string, string>) {}
 
+  findProviderGameIds(): Promise<string[]> {
+    throw new Error('The writer does not ask for provider ids.');
+  }
   findStatGames(): Promise<StatGame[]> {
     throw new Error('The writer is handed its Games');
   }

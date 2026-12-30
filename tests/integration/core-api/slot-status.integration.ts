@@ -403,6 +403,18 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await expect(slotPlays.findSlotsDatedByGames([])).resolves.toEqual(new Map());
   });
 
+  it('PrismaSlotPlayReader.findSlotsDatedByGames fetches one Game of each slot from the database, however many the slot has', async () => {
+    const [few, many] = [await week(2), await week(12)];
+    const { slotPlays } = integrationAdapters(getAppPrisma());
+
+    // Asked together: with one slot alone Prisma limits the statement under any strategy.
+    const { statements } = await recordStatements(() => slotPlays.findSlotsDatedByGames([few.seasonSlotId, many.seasonSlotId]));
+
+    const gameReads = statements.filter(({ sql }) => sql.includes('"sport_event_round_match_games"'));
+    expect(gameReads).toHaveLength(1);
+    expect(gameReads[0].sql).toMatch(/LEFT JOIN LATERAL[\s\S]*LIMIT/);
+  });
+
   it('PrismaSlotStatusRepository.findEventSlots answers every slot of one event as it stands, leaving out another event\'s, and none for an unknown event', async () => {
     const [mine, other] = [await week(1), await week(1)];
     const secondSlotId = await linkTestSlot(getPrisma(), mine.event);

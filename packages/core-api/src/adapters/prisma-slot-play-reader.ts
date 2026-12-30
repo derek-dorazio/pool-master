@@ -129,6 +129,8 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
   async findSlotsDatedByGames(seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, DatedSlot>> {
     if (seasonSlotIds.length === 0) return new Map();
     const slots = await this.prisma.sportEventSlot.findMany({
+      // Joined, so the database reads one Game of each slot rather than every one (#4205).
+      relationLoadStrategy: 'join',
       where: { seasonSlot: { id: { in: [...new Set(seasonSlotIds)] } } },
       select: { sportEventId: true, sportLeagueSeasonCompetitionSlotId: true, games: { where: DATED_GAME_WHERE, select: { id: true }, take: 1 } },
     });

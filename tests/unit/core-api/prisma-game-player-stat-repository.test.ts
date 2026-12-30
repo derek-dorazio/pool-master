@@ -171,6 +171,24 @@ describe('PrismaGamePlayerStatRepository.findStatGames', () => {
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
+  it('findProviderGameIds selects each Game\'s mapping alone, no match side or slot, answers the ids in the order asked leaving out an unmapped Game, and asks nothing for no Games', async () => {
+    const findMany = jest.fn(async (_args: unknown) => [
+      { id: 'game-2', providerMappings: [{ externalId: '7002' }] },
+      { id: 'game-unmapped', providerMappings: [] },
+      { id: GAME_ID, providerMappings: [{ externalId: '7001' }] },
+    ]);
+    const repo = new PrismaGamePlayerStatRepository(asOwnerClient<'events'>({ sportEventRoundMatchGame: { findMany } }), rowLocksOver(asAppClient({})), { applySyncEffects: jest.fn() });
+    const ask = { sportLeagueId: 'league-1', providerCode: ProviderCode.BALLDONTLIE };
+
+    await expect(repo.findProviderGameIds({ ...ask, sportEventRoundMatchGameIds: [GAME_ID, 'game-unmapped', 'game-2'] })).resolves.toEqual(['7001', '7002']);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { id: { in: [GAME_ID, 'game-unmapped', 'game-2'] }, match: { sportEvent: { sportLeagueId: 'league-1' } } },
+      select: { id: true, providerMappings: { where: { sportLeagueProviderMapping: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } } }, select: { externalId: true } } },
+    });
+    await expect(repo.findProviderGameIds({ ...ask, sportEventRoundMatchGameIds: [] })).resolves.toEqual([]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
   it('asks nothing for no slots', async () => {
     const repo = new PrismaGamePlayerStatRepository(asOwnerClient<'events'>({}), rowLocksOver(asAppClient({})), { applySyncEffects: jest.fn() });
 

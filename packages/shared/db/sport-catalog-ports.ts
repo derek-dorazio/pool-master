@@ -1126,6 +1126,7 @@ export interface SportEventRepository {
    * (#2049), by start date then name. The caller judges the next slot to start
    * (`nextSlotToStart`) from the slots.
    * Due: a draft event whose slot starts within the window: the draft-event notice tells the root admin.
+   * Don't use for: one named event (`findDraftToWarn`).
    */
   findDraftsWithSlotStartingWithin(after: Date, by: Date): Promise<DraftEventToWarn[]>;
   /**
@@ -1302,7 +1303,10 @@ export interface SportEventRepository {
    * Don't use for: one event's check (`findAutoReleaseCheck`).
    */
   findHeldDrafts(): Promise<SportLeagueHeldEvent[]>;
-  /** Events per sport league, for each id asked about (0 where none). One grouped count. */
+  /**
+   * Events per sport league, for each id asked about (0 where none). One grouped count.
+   * Don't use for: an event's participant count (`countParticipants`).
+   */
   countBySportLeagues(sportLeagueIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * Per provider asked about: its `SCHEDULED` or `IN_PROGRESS` events, and when any of its
@@ -1640,7 +1644,10 @@ export interface SportEventParticipantRepository {
    * Don't use for: the rows (`findBySportEvent`).
    */
   hasField(sportEventId: string): Promise<boolean>;
-  /** Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5). */
+  /**
+   * Whether one of the event's slots has Season seats, so its seeds are its seats' and no field row holds one (10h.2c.5).
+   * Don't use for: whether the event has any field row (`hasField`), or which teams its seats hold (`findSeatedTeams`).
+   */
   isSeated(sportEventId: string): Promise<boolean>;
   /**
    * The participants of the teams the event's Season seats hold (#2971), seeded, unseeded or on a
@@ -1779,7 +1786,7 @@ export interface SportEventParticipantRepository {
    * field; no name, ranking, seed or result.
    * Use it for: a pick change's picked row and the rows its entry holds
    * (`SportEventTierService.getPickSheetRows`).
-   * Don't use it for: the room or anything shown on a screen (`findBySportEvent` with the tier
+   * Don't use for: the room or anything shown on a screen (`findBySportEvent` with the tier
    * service's `roomPickSet`), a field page (`findFieldForEvent`), or a budget's
    * cheapest open places (`findCheapestOpenRows`).
    * Cases:
@@ -1793,7 +1800,7 @@ export interface SportEventParticipantRepository {
    * `excludingIds` (the entry's own picks), cheapest first, at most `limit`. What a budget lineup's
    * cheapest fill of its open places needs. One statement; none when no slot is given or `limit` is 0.
    * Use it for: a budget pick change's answer (`SportEventTierService.getCheapestOpenRows`).
-   * Don't use it for: the named rows a pick change checks (`findPickSheetRows`), or the room's field.
+   * Don't use for: the named rows a pick change checks (`findPickSheetRows`), or the room's field.
    * Cases:
    * - team-rows: a FIELD set, the event's team rows
    * - player-rows: a PLAYER set, the event's player rows
@@ -1983,7 +1990,10 @@ export interface SportEventSlotTierRepository {
    * Don't use for: the whole set (`findBySlot`).
    */
   findByKeys(sportEventSlotId: string, setKind: TierSetKind, tierKeys: readonly string[]): Promise<SportEventSlotTier[]>;
-  /** Several slots' tiers of their sets of `setKind` in one read (#1201), each slot's ordered by tier number. */
+  /**
+   * Several slots' tiers of their sets of `setKind` in one read (#1201), each slot's ordered by tier number.
+   * Don't use for: one slot (`findBySlot`), or tiers named by key (`findByKeys`).
+   */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotTier[]>;
   /** Creates the given tiers, of one slot or several, in one insert (#1253). */
   createMany(tiers: readonly SportEventSlotTierCreate[]): Promise<void>;
@@ -2080,7 +2090,10 @@ export interface SportEventSlotParticipantValuationRepository {
    * Don't use for: where a tier's order ends (`findLastPlaces`).
    */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
-  /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
+  /**
+   * Every valuation in several slots' sets of `setKind` in one read (#1201).
+   * Don't use for: one slot (`findBySlot`).
+   */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /**
    * The highest place held in each of these tiers by a field row other than `exceptRowIds`, by

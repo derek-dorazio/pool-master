@@ -254,6 +254,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (seasonIds.length === 0) return [];
     const byWeek = { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK };
     const competitions = await this.prisma.sportLeagueSeasonCompetition.findMany({
+      // Joined, so the database reads one slot of each competition rather than every week (#4205).
+      relationLoadStrategy: 'join',
       where: {
         sportLeagueSeasonId: { in: seasonIds },
         firstGameAt: null,
