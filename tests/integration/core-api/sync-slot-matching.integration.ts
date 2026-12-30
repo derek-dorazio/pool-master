@@ -1908,6 +1908,17 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     await expect(integrationAdapters(getAppPrisma()).sportLeagueSeasons.findDateWindowSpan(sportLeagueProviderMappingId, '1999')).resolves.toBeNull();
   });
 
+  it('answers a date window with no span for an event whose windowed rounds have no window yet, so its games are not asked for by date', async () => {
+    const { league, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: [] }, false);
+    await runSync(buildSync({ events: [seasonSlate([kickoff('2027-03-12T23:00:00Z', ['duke', 'unc'], ['acc-game'])])] }), league.id);
+    const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('ACC') } } }, select: { id: true } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { windowStartsAt: null, windowEndsAt: null, windowStatus: null } });
+
+    const scope = await integrationOwners().events.sportEvents.findFeedScope(event.id, ProviderCode.BALLDONTLIE, ProviderSyncKind.EVENTS);
+
+    expect(scope).toMatchObject({ dateWindow: { span: null }, windows: [] });
+  });
+
   it('places any number of confirmed conference games in the same number of statements', async () => {
     const importInto = async (games: number) => {
       const teams = Array.from({ length: games * 2 }, (_, index) => `acc-${String(index)}`);

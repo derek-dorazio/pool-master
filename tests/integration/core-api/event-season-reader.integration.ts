@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { CompetitionFormat, ProviderCode, ProviderSyncKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { eventSyncsOf, syncOfKind } from '../../../packages/core-api/src/adapters/event-syncs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { keyedSlotDefinitionId, linkedProviderEvent, seasonSlotOfDefinition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -65,6 +66,17 @@ describe('EventSeasonReader.findSyncs', () => {
     expect(syncs.get(partly.id)?.map(({ providerCode, namesOurKeys }) => [providerCode, namesOurKeys])).toEqual([[ProviderCode.BALLDONTLIE, false], [ProviderCode.BALLDONTLIE, false]]);
     expect(syncs.get(unsynced.id)).toEqual([]);
     await expect(reader().findSyncs([])).resolves.toEqual(new Map());
+  });
+
+  it('eventSyncsOf gives an event its own league\'s syncs, and none to an event of a league it was not asked about', async () => {
+    const [asked, other] = [await syncedLeague(), await syncedLeague()];
+    const fedEventOf = (sportLeagueId: string) => ({ sportLeagueId, slots: [{ seasonSlot: { isTestData: false } }], _count: { providerMappings: 0, matches: 0 } });
+
+    const syncsOf = await eventSyncsOf(reader(), [fedEventOf(asked.id)]);
+
+    expect(syncsOf(fedEventOf(asked.id)).length).toBeGreaterThan(0);
+    expect(syncsOf(fedEventOf(other.id))).toEqual([]);
+    expect(syncOfKind(syncsOf(fedEventOf(other.id)), ProviderSyncKind.EVENTS)).toBeNull();
   });
 
   it('reads 20 leagues\' syncs in the same statements as 2', async () => {
