@@ -443,7 +443,10 @@ A date and time entry box in the member's zone, and the time zone drop-down (US 
   [time-zone-select.stories.tsx](./time-zone-select.stories.tsx)
 
 ### `IconPalette`
-A grid of icons to choose one from, such as a league's icon on its `FormPage`.
+A grid of icons to choose one from, such as a league's icon in its Edit dialog.
+- **On a page, not a dialog:** keep it closed behind the chosen icon and Change, in an
+  `ExpandableRow`, as `TeamIconField` in `features/teams` does for Create team, Edit team and
+  Join league.
 - **Story:** [icon-palette.stories.tsx](./icon-palette.stories.tsx)
 
 ## Tables

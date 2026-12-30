@@ -598,6 +598,7 @@ describe('My team › Create team', () => {
     const name = screen.getByRole('textbox', { name: /^Your team name/ });
     expect(name).toHaveValue('');
     fireEvent.change(name, { target: { value: 'Ocean Winkers' } });
+    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
     fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.CAPTAIN_WINK_OCEAN}`));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -790,6 +791,7 @@ describe('My team › Edit team', () => {
 
     expect(await screen.findByTestId('edit-team-name')).toHaveValue('Casey Crushers');
     fireEvent.change(screen.getByTestId('edit-team-name'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
     fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
@@ -826,12 +828,13 @@ describe('My team › Edit team', () => {
     renderTeamRoutes('/league/BIGDAWGS/team/edit');
 
     fireEvent.change(await screen.findByTestId('edit-team-name'), { target: { value: 'Rival Squad' } });
+    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
     fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
     expect(await screen.findByText('Someone in this league already uses that name.')).toBeInTheDocument();
     expect(screen.getByTestId('edit-team-name')).toHaveValue('Rival Squad');
-    expect(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('team-icon-chosen')).toHaveTextContent(getTeamIconOption(TeamIconKey.HELMET_BOLT_MIDNIGHT).label);
   });
 
   it('keeps an unsaved name when the team refetches with new server data', async () => {

@@ -1,11 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { UseFormReturn } from 'react-hook-form';
-import { FormField, IconPalette, Input, Text } from '@/features/shared/ui';
+import { FormField, Input } from '@/features/shared/ui';
 import type { TeamFormValues } from './team-form-schema';
-import { TEAM_ICON_OPTIONS } from './team-icon-catalog';
-import { TeamAvatar } from './team-avatar';
+import { TeamIconField } from './team-icon-field';
 
-/** The name field and icon palette shared by Create team and Edit team. */
+/** The name and icon fields shared by Create team and Edit team. */
 export function TeamFormFields({
   disabled,
   form,
@@ -22,8 +21,6 @@ export function TeamFormFields({
   /** A line under the name field, such as what a blank name means. */
   nameHelperText?: string;
 }) {
-  const iconKey = form.watch('iconKey');
-
   return (
     <>
       <FormField error={form.formState.errors.name?.message} helperText={nameHelperText} id={`${idPrefix}-name`} optional={nameHelperText !== undefined} label={isViewerOwn ? displayString('page.teams.teamFormYourTeamName') : displayString('page.teams.teamFormTeamName')}>
@@ -37,19 +34,12 @@ export function TeamFormFields({
         />
       </FormField>
 
-      <fieldset className="space-y-2">
-        <legend><Text variant="strong">{isViewerOwn ? displayString('page.teams.teamFormYourIcon') : displayString('page.teams.teamFormIcon')}</Text></legend>
-        <IconPalette
-          aria-label={isViewerOwn ? displayString('page.teams.teamFormYourIcon') : displayString('page.teams.teamFormIcon')}
-          disabled={disabled}
-          onSelect={(key) => form.setValue('iconKey', key, { shouldDirty: true })}
-          optionTestIdPrefix="team-icon"
-          options={TEAM_ICON_OPTIONS}
-          renderOptionIcon={(icon) => <TeamAvatar iconKey={icon.key} />}
-          testId="team-icon-palette"
-          value={iconKey}
-        />
-      </fieldset>
+      <TeamIconField
+        disabled={disabled}
+        isViewerOwn={isViewerOwn}
+        onChange={(iconKey) => form.setValue('iconKey', iconKey, { shouldDirty: true })}
+        value={form.watch('iconKey')}
+      />
     </>
   );
 }
