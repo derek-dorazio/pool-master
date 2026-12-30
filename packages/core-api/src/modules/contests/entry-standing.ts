@@ -18,7 +18,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import {
   ContestEntryStatus,
-  hasSubmittedSlot,
   ContestStatus,
   LeaderboardKind,
   LineupValue,
@@ -32,6 +31,7 @@ import {
   contestSetChoice,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
+  hasSubmittedSlot,
   isActiveSquadMembership,
   lineupSpent,
   scoreRankOf,
