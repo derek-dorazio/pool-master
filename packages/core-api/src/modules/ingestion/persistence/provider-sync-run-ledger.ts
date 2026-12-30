@@ -95,7 +95,7 @@ export class ProviderSyncRunLedger {
    * run opens its SYNC_FAILED finding, a COMPLETED one resolves it.
    */
   constructor(
-    private readonly syncRuns: ProviderSyncRunRepository,
+    private readonly syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'createWithJob' | 'failInterrupted' | 'findByBackgroundJobIds' | 'findInProgressOfJob' | 'findManyByIds' | 'findSubmittedOfJob' | 'move'>,
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
     private readonly findings?: Pick<ProviderSyncFindingService, 'checkEvent' | 'checkRunOutcome'>,

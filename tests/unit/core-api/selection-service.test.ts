@@ -361,9 +361,6 @@ function setup(options: SetupOptions = {}) {
       findBySportEvent: jest.fn().mockResolvedValue(options.field ?? FIELD),
       findDrawRows: jest.fn().mockResolvedValue((options.field ?? FIELD).map((row) => ({ id: row.id, participantId: row.participantId, status: row.status }))),
       findPlayersBySportEvent: jest.fn().mockResolvedValue(options.playerField ?? []),
-      findById: jest
-        .fn()
-        .mockImplementation(async (id: string) => [...(options.field ?? FIELD), ...(options.playerField ?? [])].find((row) => row.id === id) ?? null),
     }),
     participants: fakeParticipantRepo({
       findByIds: jest.fn().mockResolvedValue(PARTICIPANTS),
@@ -393,6 +390,9 @@ function setup(options: SetupOptions = {}) {
     domainEvents: testDomainEvents({ queue: jobQueue }),
   };
 
+  // The field row behind an id, from the room's own fixtures; a test that moves a row moves it here.
+  const fieldRowOf = jest.fn(async (id: string): Promise<{ sportEventId: string } | null> => [...(options.field ?? FIELD), ...(options.playerField ?? [])].find((row) => row.id === id) ?? null);
+
   // A pick change reads one entry, the actor's seat and the event's pick sheet (#3973): each
   // answered here from the same fixtures the room reads, as the adapters would from the same rows.
   const pickChangeDeps: EntryPickChangeServiceDeps = {
@@ -414,7 +414,7 @@ function setup(options: SetupOptions = {}) {
       }),
     },
     // Which event a row is in, as the room's field row read has it (a test that moves a row moves it here too).
-    field: { findSportEventIdOf: jest.fn(async (id: string) => (await deps.field.findById(id))?.sportEventId ?? null) },
+    field: { findSportEventIdOf: jest.fn(async (id: string) => (await fieldRowOf(id))?.sportEventId ?? null) },
     tiers: spiedPickSheet(pickSheetOf(options)),
     picks: deps.picks,
     pickWrites: deps.pickWrites,
@@ -431,6 +431,7 @@ function setup(options: SetupOptions = {}) {
     removePick,
     changeEntryPick,
     writeStatus,
+    fieldRowOf,
     statuses,
     recordDraw,
     writtenJobs,
@@ -767,7 +768,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', statusCode: 400 });
 
     const elsewhere = setup();
-    (elsewhere.deps.field.findById as jest.Mock).mockResolvedValue({
+    elsewhere.fieldRowOf.mockResolvedValue({
       ...fieldRow('sep-a', 'p-a'),
       sportEventId: 'event-elsewhere',
     });
@@ -780,8 +781,8 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
   it('answers 400 PARTICIPANT_NOT_SELECTABLE for a field row the room\'s selection list does not carry', async () => {
     // The row resolves as part of the event, but the room's field read does not return it —
     // so it is in the event and still not selectable here.
-    const { pickChanges, deps, addPick } = setup({ field: [fieldRow('sep-b', 'p-b')] });
-    (deps.field.findById as jest.Mock).mockResolvedValue(fieldRow('sep-a', 'p-a'));
+    const { pickChanges, fieldRowOf, addPick } = setup({ field: [fieldRow('sep-b', 'p-b')] });
+    fieldRowOf.mockResolvedValue(fieldRow('sep-a', 'p-a'));
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'PARTICIPANT_NOT_SELECTABLE',
@@ -1323,11 +1324,7 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
   const ONE_PER_TIER = { rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 } };
 
   it('sends a submitted entry back to DRAFT when unselecting a golfer leaves its lineup short', async () => {
-    const { pickChanges, deps, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
-    (deps.entries.edit as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
-      ...entry(id, SQUAD_ID, 'Entry', 'SUBMITTED'),
-      ...updates,
-    }));
+    const { pickChanges, writeStatus } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
 
     const result = await pickChanges.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
@@ -1440,10 +1437,6 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     (deps.picks.findByEntriesInEvent as jest.Mock)
       .mockResolvedValueOnce([UNDER[0]])
       .mockResolvedValue(OVER);
-    (deps.entries.edit as jest.Mock).mockImplementation(async (id: string, updates: Partial<ContestEntry>) => ({
-      ...entry(id, SQUAD_ID, 'Entry', 'SUBMITTED'),
-      ...updates,
-    }));
 
     const result = await pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-b' }));
 

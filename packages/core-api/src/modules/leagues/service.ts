@@ -82,7 +82,7 @@ export interface LeagueServiceDeps {
   /** The task's league membership cache, which a league delete forgets. */
   membershipCache: LeagueMembershipCache;
   leagues: Pick<LeagueRepository, 'findById' | 'findByCode' | 'findByUser' | 'create' | 'replaceDetails' | 'replaceCupSettings' | 'inactivate' | 'activate'>;
-  memberships: Pick<LeagueMembershipRepository, 'findByUser' | 'countActiveByLeagues' | 'findByLeagueAndUser' | 'create'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByUser' | 'findByLeagueAndUser' | 'create'>;
   /** A new league's first team and its owner's seat, written with the league and its commissioner (#2405). */
   squads: Pick<SquadRepository, 'findById' | 'create' | 'activate'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat'>;

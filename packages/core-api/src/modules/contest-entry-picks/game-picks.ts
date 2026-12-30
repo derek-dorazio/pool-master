@@ -18,7 +18,7 @@ import { compareMatchPlaces, type ContestEntryRoundMatchPrediction } from '@pool
 
 export interface GamePicksDeps {
   picks: Pick<ContestEntryRoundMatchPredictionRepository, 'findPicksInEvents' | 'findPicksInSeasonSlots' | 'lockForChange' | 'writeChange'>;
-  play: PickedPlayReader;
+  play: Pick<PickedPlayReader, 'findFieldRows' | 'findMatchSides' | 'findMatchWeeks'>;
 }
 
 export class GamePicks {

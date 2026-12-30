@@ -136,7 +136,7 @@ export class EventLifecycleError extends Error {
  * (#1387, #1949).
  */
 export interface EventLifecycleContestDeps {
-  contests: ContestRepository;
+  contests: Pick<ContestRepository, 'findBySportEvent' | 'findIdsCoveringSeasonSlot' | 'findSquaresOnGames' | 'moveStatus'>;
   /** A squares contest's rules and games: it goes live at its game's kickoff, not the event's start (#711). */
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   /** The event's games: a squares contest goes live at its Game's lock, and a slot's teams are known from its matches. */
@@ -169,7 +169,7 @@ export class EventLifecycleService {
 
   constructor(
     private readonly contestDeps: EventLifecycleContestDeps,
-    private readonly sportEvents: SportEventRepository,
+    private readonly sportEvents: Pick<SportEventRepository, 'findRowById' | 'findSlotsInPlayOrder' | 'moveStatus'>,
     /** What follows a status change or a moved start: the jobs each writes with its change (#1946). */
     private readonly domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>,
     private readonly settlement: EventSettlementDeps,

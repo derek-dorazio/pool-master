@@ -121,9 +121,9 @@ import { isLeagueReadOnly } from '../leagues/league-read-only';
 import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {
-  contests: ContestRepository;
+  contests: Pick<ContestRepository, 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
-  entries: ContestEntryRepository;
+  entries: Pick<ContestEntryRepository, 'findByContest' | 'findToDeal'>;
   /** What a drawn contest's receipts name each entry's team by. */
   entriesWithSquads: Pick<EntryWithSquadReads, 'findSubmittedWithSquad'>;
   /** Only ever read for the actor's own row, to answer whether they manage the league (#2894). */
@@ -131,8 +131,8 @@ export interface SelectionServiceDeps {
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   /** Read for the one team a submit's receipt names, once the entry has been submitted (#3990). */
   squads: Pick<SquadRepository, 'findById'>;
-  field: SportEventParticipantRepository;
-  participants: SportLeagueParticipantRepository;
+  field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'findDrawRows' | 'findPlayersBySportEvent' | 'findSeatedTeams'>;
+  participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   /** Read-only by design (#247); the two pick writes below go through `pickWrites`. */
   picks: Pick<RosterPicks, 'findByEntriesInEvent' | 'findInRoom'>;
   /** How many picks each team holds, while its room hides them. */

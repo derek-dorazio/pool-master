@@ -65,7 +65,7 @@ export type SportEventRoundView = SportEventRound & { progress: RoundProgress };
 export interface SportEventRoundServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  rounds: SportEventRoundRepository;
+  rounds: Pick<SportEventRoundRepository, 'countCalledOffRounds' | 'createMany' | 'findBySportEvent' | 'findResultFacts' | 'reschedule'>;
   logger?: FastifyBaseLogger;
 }
 

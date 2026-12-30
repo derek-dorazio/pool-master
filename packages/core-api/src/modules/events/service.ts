@@ -477,7 +477,7 @@ function eventFactColumnOf(fact: EventOwnFact): EventFactColumn {
 export interface SportEventServiceDeps {
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
-  sportEvents: SportEventRepository;
+  sportEvents: Pick<SportEventRepository, 'countParticipants' | 'countTiers' | 'countUnpricedActiveParticipants' | 'countUntieredActiveParticipants' | 'createMany' | 'delete' | 'deleteProviderRefs' | 'edit' | 'existsById' | 'findAutoReleaseCheck' | 'findCoveredAtProvider' | 'findEmptyTierNumbers' | 'findFieldFeedIds' | 'findIdsAtProviderId' | 'findIdsByProviderRefs' | 'findRowById' | 'findSlots' | 'findSyncDetail' | 'findSyncDetails' | 'findSyncedByIds' | 'findSyncedByProviderRefs' | 'findWithRoundCounts' | 'markScheduleChanged' | 'recordAutoReleaseCheck'>;
   /**
    * The events sync's linked events, locked together in id order before any is written (#3005,
    * architecture-rules §5): each one's update then reads its standing overrides under that lock.

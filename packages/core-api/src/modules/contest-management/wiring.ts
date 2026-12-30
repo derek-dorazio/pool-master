@@ -46,23 +46,23 @@ export interface ContestManagementPorts {
   /** The Seasons' teams (#3075), which a whole-Season pool must hold exactly. */
   readonly bracketSeats: Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds'>;
   readonly clutchCardOfferings: ClutchCardOfferingReader;
-  readonly contestSetups: ContestSetupRepository;
-  readonly contestConfigurations: ContestConfigurationRepository;
-  readonly contests: ContestRepository;
+  readonly contestSetups: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues' | 'findDefaultSetupsListing' | 'findSetupById'>;
+  readonly contestConfigurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
+  readonly contests: Pick<ContestRepository, 'create' | 'findRowById' | 'findRunningShapesByLeague' | 'findSportLeagueIdsByYear' | 'findSportLeagueIdsOfEveryYear' | 'findSquadsHoldingEntries' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus' | 'replaceCoveredSlots'>;
   readonly leagues: Pick<LeagueRepository, 'findById'>;
   readonly squads: Pick<SquadRepository, 'findActiveNames'>;
   /** Which championship years a league has closed (#3971): the Plan page counts the others. */
-  readonly closedYears: ClosedYearReader;
-  readonly playerTierSets: PlayerTierSetRepository;
+  readonly closedYears: Pick<ClosedYearReader, 'findYearNumbers'>;
+  readonly playerTierSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   /** How many teams a league's weekly poll ranks (#3975): a ranked pick'em's top N bound. */
   readonly leaguePollSizes: LeaguePollSizes;
-  readonly sportEventParticipants: SportEventParticipantRepository;
-  readonly sportEventRoundMatches: SportEventRoundMatchRepository;
-  readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
-  readonly sportEventRounds: SportEventRoundRepository;
-  readonly sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository;
-  readonly sportEventSlotTiers: SportEventSlotTierRepository;
-  readonly sportEvents: SportEventRepository;
+  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findBySportEvents'>;
+  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'findGameLocks' | 'findGameTimes' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findStructuresBySportEvents'>;
+  readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
+  readonly sportEventRounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
+  readonly sportEventSlotParticipantValuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots' | 'findSeasonPoolRows'>;
+  readonly sportEventSlotTiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
+  readonly sportEvents: Pick<SportEventRepository, 'countParticipants' | 'findContestEvents' | 'findSlots'>;
   /** Season slots with the event on each (#3994). */
   readonly seasonSlotEvents: SeasonSlotEventsReads;
   readonly sportLeagueSeasons: Pick<SportLeagueSeasonRepository, 'findFirstSetUpWeekSlotIds' | 'findDefinitionIdsOfSlots'>;

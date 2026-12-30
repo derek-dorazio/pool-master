@@ -143,8 +143,8 @@ export class UniqueConstraintViolation extends Error {
 
 const T0 = new Date('2026-04-01T12:00:00Z');
 
-/** The standings as the settlement service holds them, which it writes. */
-type SettlementStandings = Pick<ContestSettlementDeps, 'standings' | 'slotStandings'>;
+/** The standings and entries as the settlement service holds them too, so it is built from the same object. */
+type SettlementStandings = Pick<ContestSettlementDeps, 'standings' | 'slotStandings' | 'entries'>;
 
 export class InMemoryContestWorld {
   readonly contests = new Map<string, Contest>();
@@ -1244,7 +1244,7 @@ export class InMemoryContestWorld {
   /**
    * Everything ContestService needs, wired to this world. The world keeps no games, so a test of
    * game picks passes `predictions`, `gamePicks` and `gameReaders()` from an `InMemoryGamePicks` over it. The
-   * standings are the world's own whole ports, so the settlement service is built from this too.
+   * standings are the world's own whole ports, so the settlement service is built from this too (its entry reads with them).
    */
   contestServiceDeps(overrides: Partial<ContestServiceDeps & SettlementStandings> = {}): ContestServiceDeps & SettlementStandings {
     return {

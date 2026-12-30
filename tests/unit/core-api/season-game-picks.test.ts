@@ -26,7 +26,6 @@ function gamePicks(picks: ContestEntryRoundMatchPrediction[], askedRows: string[
         return ids.filter((id) => id === 'row-bears').map((id) => ({ id, sportEventId: 'week-1', participantId: 'bears' }));
       },
       findMatchSides: unexercised('findMatchSides'),
-      findFieldRowsOf: unexercised('findFieldRowsOf'),
     },
   };
   return new GamePicks(deps);
