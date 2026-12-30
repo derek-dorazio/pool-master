@@ -32,18 +32,22 @@ const RULES = {
 } as const;
 
 /** A roster contest of two teams, each with one entry: `mine` of the team that reads, `theirs` of the other. */
-async function twoTeamContest({ contestType = ContestType.TIERED, started = false, theirStatus = ContestEntryStatus.DRAFT }: {
+async function twoTeamContest({ contestType = ContestType.TIERED, started = false, withLaterEvent = false, theirStatus = ContestEntryStatus.DRAFT }: {
   contestType?: keyof typeof RULES;
   /** Whether the contest is live and its event under way, which reveals every pick. */
   started?: boolean;
+  /** Whether the contest covers a second event too, a month off, whose picks stay hidden. */
+  withLaterEvent?: boolean;
   theirStatus?: ContestEntryStatus;
 } = {}) {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(2);
   const { event, field } = await seedEventWithField(4, { startsInDays: started ? -1 : 30, status: started ? SportEventStatus.IN_PROGRESS : SportEventStatus.SCHEDULED });
   await seedTiers(event.id, field, 2);
+  const later = withLaterEvent ? await seedEventWithField(4) : undefined;
+  if (later !== undefined) await seedTiers(later.event.id, later.field, 2);
   const contest = await prisma.contest.create({
-    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Hidden ${seeded.suffix}`, status: started ? ContestStatus.ACTIVE : ContestStatus.OPEN, contestType },
+    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [event.id, ...(later === undefined ? [] : [later.event.id])])), name: `Hidden ${seeded.suffix}`, status: started ? ContestStatus.ACTIVE : ContestStatus.OPEN, contestType },
   });
   const templateId = await contestTemplateId(prisma, contest.id);
   await prisma.contestConfiguration.create({
@@ -65,7 +69,7 @@ async function twoTeamContest({ contestType = ContestType.TIERED, started = fals
     return authHeaders(user.id, user.email);
   };
   return {
-    contestId: contest.id, mine, theirs,
+    contestId: contest.id, mine, theirs, field, laterField: later?.field ?? [],
     myHeaders: await headersOf(expectDefined(mySquad).createdBy),
     commissionerHeaders: seeded.commissioner.headers,
   };
@@ -114,10 +118,20 @@ describe('another team\'s entry that has not entered is a 404 by its id, as its 
     expect(await statusOf(entryUrl(contestId, theirs.id), myHeaders)).toBe(200);
   });
 
-  it('getContestEntry answers a lineup sent back to draft once an event\'s picks are revealed, since its leaderboard still lists it', async () => {
+  it('getContestEntry answers a draft lineup once an event\'s picks are revealed, as the selection room then lists it', async () => {
     const { contestId, theirs, myHeaders } = await twoTeamContest({ started: true });
 
     expect(await statusOf(entryUrl(contestId, theirs.id), myHeaders)).toBe(200);
+  });
+
+  it('getContestEntry answers another team\'s draft lineup with its pick in the event that has started and not the one in an event still to come', async () => {
+    const { contestId, theirs, field, laterField, myHeaders } = await twoTeamContest({ started: true, withLaterEvent: true });
+    const [started, toCome] = [expectDefined(field[0]), expectDefined(laterField[0])];
+    await getPrisma().contestEntryPick.createMany({ data: [started, toCome].map((row) => ({ entryId: theirs.id, sportEventParticipantId: row.id, isAutoPicked: false })) });
+
+    const { entry } = okBody(await get(entryUrl(contestId, theirs.id), myHeaders), ContestEntryDetailResponseSchema);
+
+    expect(entry.participants.map(({ participantId }) => participantId)).toEqual([started.participantId]);
   });
 
   it('getContestEntry answers a squares entry to someone else only once it holds a box', async () => {

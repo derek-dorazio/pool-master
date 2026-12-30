@@ -963,8 +963,9 @@ export class ContestService {
    * contest page: all its picks and its tiebreaker guess for its own squad, for anyone else only
    * the revealed events' picks, and the guess once its event is one of them (none before any is
    * revealed). 404 when the entry is not in the contest, and for anyone but its own squad while it
-   * has not entered (`hasEntered`), as the entry list leaves it out (#1739, #4263). A lineup with an
-   * event revealed is on the leaderboard whatever its status now, so it is answered.
+   * has not entered (`hasEntered`), as the entry list leaves it out (#1739, #4263). Once one of
+   * the contest's events has its picks revealed, a lineup is answered whatever its status, as the
+   * selection room lists it.
    * Returns: the entry's detail: its list row, slots, tiebreaker, pick count, lineup and spends.
    * Don't use for: a contest's entries together. Use `listEntries`.
    */
@@ -993,8 +994,8 @@ export class ContestService {
     const entered = isOwner || await this.hasEntryEntered(context.contest, row);
     const nothingToHide = isOwner || (entered && picks.length === 0 && ordered.tiebreakerValue === null);
     const revealedEventIds = nothingToHide ? null : await this.findRevealedEventIds(context.contest, events);
-    const onBoard = isRosterContestType(context.contest.contestType) && revealedEventIds !== null && revealedEventIds.size > 0;
-    if (!entered && !onBoard) {
+    const isRevealedLineup = isRosterContestType(context.contest.contestType) && revealedEventIds !== null && revealedEventIds.size > 0;
+    if (!entered && !isRevealedLineup) {
       throw new ContestEntryNotFoundError(contestId, entryId);
     }
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
