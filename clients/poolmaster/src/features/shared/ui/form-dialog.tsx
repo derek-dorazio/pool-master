@@ -47,6 +47,7 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
             actionTestId={`${formOf.testId}-save`}
             cancelLabel={displayString('page.shared.buttonCancel')}
             isActionDisabled={!engine.hasChanges}
+            offBecause={engine.hasChanges ? undefined : displayString('page.shared.formNothingChanged')}
             isPending={engine.isBusy}
             onAction={engine.submit}
             onCancel={engine.leave}

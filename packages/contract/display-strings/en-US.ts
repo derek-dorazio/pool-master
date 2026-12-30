@@ -2786,6 +2786,7 @@ export const enUS = {
       formDiscardBody: 'What you changed here has not been saved.',
       formDiscard: 'Discard',
       formKeepEditing: 'Keep editing',
+      formNothingChanged: 'Nothing has changed yet.',
       countdownAria: '{{label}} {{days}} {{dayWord}} {{hours}} {{hourWord}} {{minutes}} {{minuteWord}}',
       countdownDays: 'Days',
       countdownHours: 'Hours',

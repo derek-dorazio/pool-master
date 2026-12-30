@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { CancelButton, SaveButton } from "./frame-buttons";
 
 /**
@@ -12,6 +13,7 @@ export function DialogActions({
   cancelLabel,
   isActionDisabled = false,
   isPending,
+  offBecause,
   onAction,
   onCancel,
   pendingLabel,
@@ -22,6 +24,11 @@ export function DialogActions({
   actionTestId?: string;
   cancelLabel: string;
   isActionDisabled?: boolean;
+  /**
+   * Why the action is off, for a screen reader only. A form frame's alone, for "nothing has
+   * changed yet": everywhere else an off button states its reason in view (`unavailable`).
+   */
+  offBecause?: string;
   isPending: boolean;
   onAction: () => void;
   onCancel: () => void;
@@ -29,11 +36,14 @@ export function DialogActions({
   submitsForm?: boolean;
   tone?: "default" | "danger";
 }) {
+  const offReasonId = useId();
   return (
     <>
+      {offBecause === undefined ? null : <span className="sr-only" id={offReasonId}>{offBecause}</span>}
       <CancelButton disabled={isPending} label={cancelLabel} onClick={onCancel} type="button" />
       <SaveButton
         busy={isPending}
+        aria-describedby={offBecause === undefined ? undefined : offReasonId}
         data-testid={actionTestId}
         disabled={isActionDisabled}
         // In transition (#4236): a caller's own busy word. It leaves with its last caller; the spinner is the busy look.

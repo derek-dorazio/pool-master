@@ -107,12 +107,14 @@ describe("FormDialog runs the one form in a dialog", () => {
 
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription("Nothing has changed yet.");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     fireEvent.submit(screen.getByLabelText("Team name"));
     expect(screen.getByTestId("edit-team-dialog")).toBeInTheDocument();
 
     type("Team name", "Big Dawgz");
     await waitFor(() => expect(save).toBeEnabled());
+    expect(save).not.toHaveAccessibleDescription();
     expect(send).not.toHaveBeenCalled();
   });
 
