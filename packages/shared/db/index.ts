@@ -49,6 +49,7 @@ export type {
   SettledRosterPicks,
   BracketSettledSeason,
   SurvivorSettledSeason,
+  SurvivorSettledStanding,
   SurvivorSettledWeek,
 } from './contest-management-ports';
 export { RosterPickPool, rosterPickPoolOf } from './contest-management-ports';

@@ -141,7 +141,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** Who won an event's games, for every format scored by wins (#4052): no score. */
   eventGames: Pick<EventGamesReads, 'eventShapes' | 'slotShapes'>;
   /** The scores a settle reads: a pick'em week's, a bracket's final, and a squares contest's one Game. */
-  gameResults: Pick<GameResultsReads, 'slotResults' | 'gameResult'>;
+  gameResults: Pick<GameResultsReads, 'slotResults' | 'matchResults' | 'gameResult'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
