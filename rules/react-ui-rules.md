@@ -197,7 +197,8 @@ that folder: the contract package's build leaves it out, it has its own entry
   `queryOptions` from the generated ones and the same policy a hook adds), and the section gives
   it to `SectionCard`'s `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
-  options stays only for a page that does more than wait on the read.
+  options is for a component that needs the data and is not a section, a page frame or a grid;
+  until the page frame and the grid take `reads` (#4242, #4246), a page and a list use it too.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
