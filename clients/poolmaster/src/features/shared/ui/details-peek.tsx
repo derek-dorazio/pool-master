@@ -60,17 +60,20 @@ export type PeekFact = { label: string; testId?: string; value: ReactNode };
 
 /**
  * A peek card: the thing's name, a short subtitle, up to four label and value facts, and an
- * optional link on to its full page. Each fact's label must be unique within the card.
+ * optional link on to its full page. Each fact's label must be unique within the card. `names` is
+ * for a card about many, such as the teams a contest covers: a long list scrolls inside the card.
  */
 export function PeekCard({
   facts,
   link,
+  names,
   subtitle,
   testId,
   title,
 }: {
   facts: readonly PeekFact[];
   link?: { label: string; testId: string; to: string };
+  names?: readonly string[];
   subtitle?: ReactNode;
   testId?: string;
   title: ReactNode;
@@ -80,6 +83,7 @@ export function PeekCard({
       <div className={cn("grid gap-0.5 px-4 py-3", (facts.length > 0 || link) && "border-b border-border")}>
         <span className="font-display text-base font-bold text-foreground">{title}</span>
         {subtitle ? <span className="text-muted-foreground">{subtitle}</span> : null}
+        {names ? <span className="block max-h-60 overflow-y-auto text-muted-foreground">{names.join(", ")}</span> : null}
       </div>
       {/* No facts yet, such as a squares box before the draw, is a card of its name alone. */}
       {facts.length > 0 ? (

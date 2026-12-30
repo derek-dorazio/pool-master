@@ -48,8 +48,7 @@ function CoveredNames({ count, leagueId, offering, testId }: { count: string; le
       {(participants) => (
         <PeekCard
           facts={[]}
-          // A golf field runs past 150 names, so the list scrolls inside the card.
-          subtitle={<span className="block max-h-60 overflow-y-auto">{participants.map(({ name }) => name).join(', ')}</span>}
+          names={participants.map(({ name }) => name)}
           testId={`${testId}-card`}
           title={displayString('page.contests.createCoversPeek', { count, covers: offering.label })}
         />

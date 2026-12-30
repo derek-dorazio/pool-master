@@ -175,4 +175,10 @@ describe("PeekCard", () => {
     expect(screen.getByTestId("card")).toHaveTextContent("Scottie SchefflerTier1");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+  it("lists the names it is about, in order, in an area of the card that scrolls when they are many", () => {
+    render(<PeekCard facts={[]} names={["Boston Celtics", "Miami Heat", "New York Knicks"]} testId="card" title="3 teams" />);
+
+    expect(screen.getByTestId("card")).toHaveTextContent("3 teamsBoston Celtics, Miami Heat, New York Knicks");
+    expect(screen.getByText("Boston Celtics, Miami Heat, New York Knicks")).toHaveClass("overflow-y-auto");
+  });
 });

@@ -292,7 +292,8 @@ navy tooltip of one to three plain sentences and at most one link.
   dotted underneath, such as a game's score opening that game's stats; `icon` is then the
   value. `trigger="cell"` makes a whole board cell the way in, such as a squares box opening
   its holder; the cell's content is the `icon` and draws its own look. `PeekCard` takes `title`,
-  `subtitle`, `facts` and one `link`.
+  `subtitle`, `facts` and one `link`; `names` is a list of who the card is about, however long
+  (a golf field runs past 150), which scrolls inside the card.
   `EntryDetailsPeek` in `features/contests` is the product peek for an entry.
 - **Story:** [details-peek.stories.tsx](./details-peek.stories.tsx)
 

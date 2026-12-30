@@ -59,3 +59,13 @@ export const OnACell: Story = {
     trigger: "cell",
   },
 };
+
+/** A count that opens: everyone it counts, a long list scrolling inside the card. */
+export const LongList: Story = {
+  args: {
+    children: <PeekCard facts={[]} names={Array.from({ length: 156 }, (_, index) => `Golfer ${index + 1}`)} title="156 golfers in The Masters" />,
+    icon: "156 golfers",
+    label: "156 golfers in The Masters",
+    trigger: "text",
+  },
+};
