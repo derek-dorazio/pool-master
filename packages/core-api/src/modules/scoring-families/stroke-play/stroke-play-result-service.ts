@@ -129,10 +129,10 @@ export interface GolfRoundScorePatch {
 export interface StrokePlayResultServiceDeps {
   /** The event its scoring family is checked on. */
   events: Pick<SportEventRepository, 'findScoringFamily' | 'findSport'>;
-  rounds: SportEventRoundRepository;
-  field: SportEventParticipantRepository;
-  mappings: SportLeagueParticipantProviderMappingRepository;
-  fieldGames: FieldGameRepository;
+  rounds: Pick<SportEventRoundRepository, 'findByNumber' | 'findBySportEvent' | 'findIdByNumber'>;
+  field: Pick<SportEventParticipantRepository, 'findById' | 'findBySportEvent'>;
+  mappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
+  fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
   /** The standing overrides of the rounds a feed write meets (#3284): read once per write. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /**

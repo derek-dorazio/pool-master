@@ -93,7 +93,7 @@ export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
   predictionService: PredictionService;
   squaresService: SquaresService;
   /** The contest a route's path names: its league is the route's access scope. */
-  contests: ContestRepository;
+  contests: Pick<ContestRepository, 'findRowById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
 }
 

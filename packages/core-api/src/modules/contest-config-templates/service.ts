@@ -197,7 +197,7 @@ function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestT
  */
 export class ContestConfigTemplateService {
   constructor(
-    private readonly repository: ContestSetupRepository,
+    private readonly repository: Pick<ContestSetupRepository, 'editSetup' | 'findSetupById' | 'findSetupCatalogEntries' | 'findSetupChoicesCovering' | 'findSetupsOfSportLeague' | 'setupHasContests'>,
     /** The slot definitions an edit asks a setup to list (#2010): the sport catalog owner's. */
     private readonly slotDefinitions: Pick<SlotDefinitionReader, 'findOfSportLeague'>,
     /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */

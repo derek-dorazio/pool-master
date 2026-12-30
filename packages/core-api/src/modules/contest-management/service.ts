@@ -322,13 +322,13 @@ export interface ContestStart {
 }
 
 export interface ContestManagementServiceDeps {
-  contests: ContestRepository;
+  contests: Pick<ContestRepository, 'create' | 'findRowById' | 'findRunningShapesByLeague' | 'findSportLeagueIdsByYear' | 'findSportLeagueIdsOfEveryYear' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus' | 'replaceCoveredSlots'>;
   /** A contest's league, for whether it still takes changes where the contest is read by its row alone. */
   leagues: Pick<LeagueRepository, 'findById'>;
   /** The teams an Open contest is still waiting on (#3437). */
   squadsYetToEnter: Pick<SquadsYetToEnterReader, 'ofContest' | 'ofContestJustOpened'>;
-  contestSetups: ContestSetupRepository;
-  configurations: ContestConfigurationRepository;
+  contestSetups: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues' | 'findSetupById'>;
+  configurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
@@ -470,11 +470,11 @@ function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlot
 }
 
 export class ContestManagementService {
-  private readonly contestRepo: ContestRepository;
+  private readonly contestRepo: Pick<ContestRepository, 'create' | 'findRowById' | 'findRunningShapesByLeague' | 'findSportLeagueIdsByYear' | 'findSportLeagueIdsOfEveryYear' | 'findWithCoverageById' | 'findWithDrawById' | 'replaceCoveredSlots'>;
   private readonly squadsYetToEnter: ContestManagementServiceDeps['squadsYetToEnter'];
   private readonly leagues: ContestManagementServiceDeps['leagues'];
-  private readonly contestConfigTemplateRepo: ContestSetupRepository;
-  private readonly contestConfigurationRepo: ContestConfigurationRepository;
+  private readonly contestConfigTemplateRepo: Pick<ContestSetupRepository, 'findSetupById'>;
+  private readonly contestConfigurationRepo: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   private readonly sportEventTierService: SportEventTierService;
   private readonly sportEventReader: ContestCreateSportEventReader;
   private readonly seasons: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
@@ -2196,7 +2196,7 @@ function buildContestManagementDetail(
  */
 async function resolveCreateConfiguration(
   input: CreateContestRequest,
-  templateRepo: ContestSetupRepository,
+  templateRepo: Pick<ContestSetupRepository, 'findSetupById'>,
 ): Promise<{
   template: ContestConfigTemplate;
   configuration: ContestConfigurationRequest;

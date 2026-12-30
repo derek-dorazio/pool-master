@@ -30,13 +30,13 @@ import {
 
 /** The profile tables the services read and write, and the counts of what names a profile, named as the composition root names them (#3004). */
 export interface ProfilePorts {
-  readonly platformTierProfiles: PlatformTierProfileRepository;
-  readonly platformPricingProfiles: PlatformPricingProfileRepository;
-  readonly platformScoringProfiles: PlatformScoringProfileRepository;
-  readonly platformRatingProfiles: PlatformRatingProfileRepository;
-  readonly platformLockProfiles: PlatformLockProfileRepository;
-  readonly pointsProfiles: PointsProfileRepository;
-  readonly championshipProfiles: ChampionshipProfileRepository;
+  readonly platformTierProfiles: Pick<PlatformTierProfileRepository, 'create' | 'deleteUnlessUsed' | 'findAll' | 'findById' | 'findBySportLeague'>;
+  readonly platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'create' | 'deleteUnlessUsed' | 'findAll' | 'findById' | 'findBySportLeague'>;
+  readonly platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'findAll'>;
+  readonly platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'findAll'>;
+  readonly platformLockProfiles: Pick<PlatformLockProfileRepository, 'findAll'>;
+  readonly pointsProfiles: Pick<PointsProfileRepository, 'findPlatform'>;
+  readonly championshipProfiles: Pick<ChampionshipProfileRepository, 'findAll'>;
   /** How many sport leagues name each profile, by kind. */
   readonly sportLeagues: Pick<SportLeagueRepository, 'countNamingTierProfiles' | 'countNamingPricingProfiles' | 'countNamingScoringProfiles' | 'countNamingRatingProfiles' | 'countNamingLockProfiles'>;
   /** How many event slots were tiered, and priced, with a profile. */

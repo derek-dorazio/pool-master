@@ -38,7 +38,7 @@ export interface ContestLeaderboardReadDeps {
   compositeTotals: CompositeTotalsReads;
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
   fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
-  configurations: ContestConfigurationRepository;
+  configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
   picks: Pick<RosterPicks, 'findByEntriesAndEvents'>;
 }
 

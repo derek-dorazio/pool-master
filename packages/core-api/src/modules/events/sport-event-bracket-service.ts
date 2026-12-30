@@ -254,7 +254,7 @@ export interface SportEventBracketServiceDeps {
   years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventRepository, 'findPlay' | 'findSport' | 'findSyncDetail'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
-  field: SportEventParticipantRepository;
+  field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'findTeamRows' | 'isSeated'>;
   /** The writes of the bracket: its load, added rounds, a match's edit and a reseeded round's teams. */
   matches: Pick<SportEventRoundMatchRepository, 'replaceBracket' | 'addMatches' | 'edit' | 'placeSides'>;
   /** The event's matches as their shape: what a release still waits on, a reseeded round's bracket, the one match whose spread is set, and the Games a squares contest can be on (#4064); as scheduled: the event's games route and the match a spread changed. */

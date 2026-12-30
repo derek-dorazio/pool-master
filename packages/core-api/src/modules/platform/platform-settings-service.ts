@@ -55,7 +55,7 @@ export class SettingsKeyMismatchError extends Error {
 
 export interface PlatformSettingsServiceDeps {
   settings: AppSettingsService;
-  runtimeConfigs: PlatformRuntimeConfigRepository;
+  runtimeConfigs: Pick<PlatformRuntimeConfigRepository, 'findRecentChanges'>;
   users: Pick<UserRepository, 'findByIds'>;
   /** Collects the jobs a save that changes a group sets off (#1366), from the group's `followUps`. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;

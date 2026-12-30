@@ -67,7 +67,7 @@ export class SettingsValidationError extends Error {
 }
 
 export interface AppSettingsServiceOptions {
-  repository: PlatformRuntimeConfigRepository;
+  repository: Pick<PlatformRuntimeConfigRepository, 'findAll' | 'save'>;
   groups: readonly SettingsGroup<unknown>[];
   env: SettingsEnvironment;
   logger?: FastifyBaseLogger;
@@ -90,7 +90,7 @@ interface GroupEntry {
 /** The one owner of every settings group; read settings here, never from env or a copy. */
 export class AppSettingsService {
   private readonly entries = new Map<string, GroupEntry>();
-  private readonly repository: PlatformRuntimeConfigRepository;
+  private readonly repository: Pick<PlatformRuntimeConfigRepository, 'findAll' | 'save'>;
   private readonly logger?: FastifyBaseLogger;
   private readonly refreshIntervalMs: number;
   private timer: NodeJS.Timeout | null = null;

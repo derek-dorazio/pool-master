@@ -268,15 +268,15 @@ export interface SportEventTierServiceDeps {
   years: ChampionshipYearFrozenRead;
   /** Its events, their field versions, which every valuation write moves (#3688), and how many tiers a set has (#3988). */
   sportEvents: Pick<SportEventRepository, 'findRowById' | 'findSlotStartTiming' | 'findHandEntryState' | 'markFieldChanged' | 'countTiers'>;
-  tiers: SportEventSlotTierRepository;
+  tiers: Pick<SportEventSlotTierRepository, 'countValuations' | 'createMany' | 'findByKeys' | 'findBySlot' | 'findBySlots' | 'findSlotId' | 'replace'>;
   /** Which of an event's slots hold a set, and what each was tiered and priced with (#3993). */
   setSlots: EventSetSlotReads;
-  valuations: SportEventSlotParticipantValuationRepository;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'assignSlotPrices' | 'assignSlotTiers' | 'assignTiers' | 'findBySlot' | 'findBySlots' | 'findIdsOfRows' | 'findLastPlaces' | 'findPickValuesOfRows' | 'findSeasonPoolRows'>;
   /** The teams of a Season, which a whole-Season pool must hold exactly (#3075). */
   seasonTeams: SeasonPoolReads['seasonTeams'];
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
   eventRows: Pick<SportEventRepository, 'lockForWrite'>;
-  field: SportEventParticipantRepository;
+  field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'findBySportEvents' | 'findCheapestOpenRows' | 'findPickSheetRows' | 'findPlayersBySportEvents' | 'updateMany'>;
   /** The event's games, which say who is out before a later slot (#2044). */
   eventGames: Pick<EventGamesReads, 'knockedOutBefore'>;
   /** The field's names, the order's last tie-break (#1807). */

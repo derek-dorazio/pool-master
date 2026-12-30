@@ -155,7 +155,7 @@ export interface ContestsByIdModuleOptions extends LeagueScopedModuleOptions {
   /** One entry's row opened on a leaderboard. */
   entryStandings: ContestEntryStandingService;
   /** The contest a route's path names: its league is the route's access scope. */
-  contests: ContestRepository;
+  contests: Pick<ContestRepository, 'findRowById'>;
   leagues: Pick<LeagueRepository, 'findById'>;
 }
 

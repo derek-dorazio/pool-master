@@ -221,6 +221,12 @@ export interface EventsOwnerDeps extends EventRowDeps, FieldGameRepositoryDeps, 
   readonly eventNames: EventNameReader;
 }
 
+/** The first part of the events owner, names only: other owners read them before the rest of it can be built. */
+function buildEventNamesOwner(client: ClientFor<'events'>) {
+  const eventNames: EventNameReader = new PrismaEventNameReader(client);
+  return { eventNames };
+}
+
 /**
  * The events owner: the one place an adapter over the events tables is built, from a client that
  * holds those tables and no other (`ClientFor<'events'>`). It returns its named readers and
@@ -601,7 +607,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: 
   const email = buildEmailOwner(clientFor<'email'>(repositoryClient), claims);
   const platform = buildPlatformOwner(clientFor<'platform'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs });
   // A provider's findings name their events, and the events owner closes findings: the names are read first.
-  const eventNames: EventNameReader = new PrismaEventNameReader(clientFor<'events'>(repositoryClient));
+  const { eventNames } = buildEventNamesOwner(clientFor<'events'>(repositoryClient));
   const ingestion = buildIngestionOwner(clientFor<'ingestion'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, eventNames });
   const sportCatalog = buildSportCatalogOwner(clientFor<'sportCatalog'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, findings: ingestion.providerSyncFindings, overrideSyncEffects: adminOverrides.syncEffects, championshipYears: championship.championshipYears });
   const contests = buildContestsOwner(contestsClientsOf(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, expansions: billing.contestExpansions, seasons: sportCatalog.sportLeagueSeasons });

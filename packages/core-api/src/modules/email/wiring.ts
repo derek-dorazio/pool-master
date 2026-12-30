@@ -37,7 +37,7 @@ export interface EmailOutbox {
 
 /** The ports the outbox reads and writes, named as the composition root names them (#3004). */
 export interface EmailPorts {
-  readonly emailMessages: EmailMessageRepository;
+  readonly emailMessages: Pick<EmailMessageRepository, 'claimDue' | 'clearContentCreatedBetween' | 'deleteBatchCreatedBefore' | 'findById' | 'findLatestSentWithContent' | 'findLatestStateByInvitations' | 'findLeaguesTold' | 'findTold' | 'markFailed' | 'markRetry' | 'markSent' | 'markSkipped' | 'markThrottled' | 'record' | 'recordDeliveryOutcome' | 'recordMany' | 'summarizeSentSince'>;
   readonly emailOptOuts: EmailOptOutRepository;
   readonly emailSuppressions: EmailSuppressionRepository;
   readonly users: Pick<UserRepository, 'findById'>;
