@@ -36,6 +36,11 @@ Use those conventions as the starting point, but bias toward a consumer app:
 ## 1. Default UX Behavior For First Drafts
 
 - Use standard web UX conventions unless an active plan says otherwise.
+- A screen is planned and built from the shared pieces that exist. A plan or a
+  mock is never the spec for a new one: where no piece seems to fit, the
+  planner or builder stops and raises it with the owner
+  (`react-ui-rules.md` §5 *Existing pieces first; a missing one is raised,
+  never built in place*).
 - UX proposals must be grounded in current product truth before they are
   grounded in visual precedent.
 - Do not treat archived screens, old wireframes, or broad API capability as
@@ -79,9 +84,19 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Dialogs should stay focused on a single task with clear primary and secondary
   actions.
 - **Save, Submit and Cancel** (#3452, owner 2026-12-16 and 2026-12-30). One
-  behaviour on every member and commissioner screen, for a button on a page
-  as for a dialog. It is the shared write action's, never wired by a screen
+  behaviour on every screen, for a button on a page as for a dialog: member
+  and commissioner screens now, and each root admin screen from the ticket
+  that reworks it. It is the shared write action's, never wired by a screen
   (`react-ui-rules.md` §4 *Writes*).
+  - **The behaviour lives in the shared save and the shared frames, and a
+    screen inherits it.** A Save or Submit button is the frame's own: the
+    footer of a `FormPage` or of a shared dialog. A page does
+    not draw one beside a form of its own, and does not hold the button
+    while the save runs, show the refusal, close, reset or confirm by hand.
+    A page states only what it alone knows (`react-ui-rules.md` §4 *A page
+    states only what it alone knows*). A save no shared frame holds is a
+    missing piece and is raised, not hand-built (`react-ui-rules.md` §5
+    *Existing pieces first; a missing one is raised, never built in place*).
   - **Save saves and says so.** No "are you sure?" first. A short toast
     confirms it. A page that stays open turns its Save off until something
     changes again; a dialog closes; a form page goes back to where it was
@@ -123,7 +138,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   `SectionRow`s with `layout="setting"` (the name left and the value right), and
   the one Edit in the title that opens the group's `FormModal`. A setting that takes effect the
   moment it is flipped, such as an email notification, is a `Switch` in its row,
-  with no Save; a refused flip goes back and says why in a `Notice`. How a group
+  with no Save; a saved flip confirms with the same short toast as any save, and
+  a refused flip goes back and says why in a `Notice`. How a group
   or a row works sits behind a (?) `HelpTip`, never as a sentence. Destructive
   rows go in a `SectionCard` with `tone="danger"`, last, each confirming
   first. It is a grouped list of label/value rows, so it maps one to one onto a

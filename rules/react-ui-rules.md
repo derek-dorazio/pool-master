@@ -260,6 +260,17 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   open after a save gives `staysWith`, the form's values from the API's answer; if the answer does
   not carry them, raise the contract gap, never reset from what was sent. Neither is given only
   where the save itself replaces the page.
+- **A page states only what it alone knows**: which request to send (the press builds it), which
+  reads that makes stale or fills (`invalidates`, `caches`), and its words (`saved`, the error
+  fallback, the button's label). Everything else belongs to the shared save and the shared frame
+  it sits in (`FormPage` through `formPageSave`, `FormModal`, `ConfirmDialog`): holding the
+  button while the save runs, refusing a second press, showing the refusal in place, the toast,
+  closing or going back, resetting the form to the answer, and the log lines. A page that does
+  one of these by hand is a finding, and so is a Save or Submit button a page draws outside a
+  shared frame. Where a save sits in a shape no shared frame holds, that is a missing piece: it
+  is raised, and the frame is built first (§5 *Existing pieces first; a missing one is raised,
+  never built in place*). A change to how saving behaves is then one edit in `lib/api-writes.ts`
+  or the frame, never one per screen.
 - **A step is not a save.** `apiStep` defines a write whose result is a page and which says
   nothing of its own: sign in, sign out, the token refresh, an unsubscribe link, forgot password,
   reset password, undo email change. Those seven are all there are. An eighth is a review
@@ -416,6 +427,39 @@ Rules:
   stricter fixes every copy it finds. The baselines that still exist only shrink
   (`rules:check:baseline-ratchet`) until #2825 deletes each with its code path.
 
+### Existing pieces first; a missing one is raised, never built in place
+
+Owner, 2026-12-16 and 2026-12-30 (#3260). Most of the screens being reworked were built one at a
+time from primitives, which is why they behave differently. This rule binds whoever plans, builds
+or reviews a screen.
+
+- **Use the composite that exists.** A form, a dialog, a settings group, a section, a row with
+  an action, a list and a page are each a shared composite or page template
+  (`features/shared/ui/README.md` *Which piece for which job*), or a product piece in the feature
+  folder that owns the concept. A screen is that piece with the screen's data, request and words
+  given to it. It is not the piece's primitives (`Button`, `FormField`, `Notice`) arranged again.
+- **One-off UI is not allowed.** No form, dialog, button row, error display or layout is built
+  for one screen, however small, and a mock is never the spec for one.
+- **Where none seems to fit, stop and raise it** with the owner before any build, as a Logic/API
+  question naming the screen, what it needs and the nearest existing pieces. The answer is one
+  of two: the owner points to the existing paradigm and piece to use, or a ticket builds the new
+  shared paradigm and piece first, with its catalog entry and gallery story, and this screen and
+  every later one that needs it use it afterwards. Work that does not depend on the answer goes
+  on.
+- **A variant is not a new piece.** A missing option on an existing piece (a size, a tone, a slot)
+  is added to the piece, with its story, in the same PR, and named in the PR's description. A new
+  shape, a new behaviour or a second way to do what a piece already does is a new piece and is
+  raised.
+- **A planner** maps every element of a screen to the existing piece that draws it, on the
+  ticket, and lists any element with none as a question for the owner rather than a build step.
+  **A builder** who finds the map wrong raises it rather than filling the gap. **A reviewer**
+  blocks a hand-built form, dialog, action row or layout, and a new shared piece no owner
+  decision or ticket names (`review-triggers.md` §8 *Reviewing for UI conformance*).
+- **Shared behaviour goes in the shared piece.** A fix or a change that would be repeated on many
+  screens is made once in the piece they share. A plan that edits the same lines screen by screen
+  is the sign the behaviour sits in the wrong place: raise it, and move the behaviour first. A
+  screen then changes at most once, to use the piece.
+
 ### Server Data Form-State Hazard
 
 Forms may intentionally create local editable drafts, but they must not mirror
@@ -563,6 +607,9 @@ accumulate.
 
 ### Component Reuse Threshold
 
+- The rule of two is about extracting what already repeats. It never licenses a first one-off:
+  a shape with no shared piece is raised before it is built (*Existing pieces first; a missing
+  one is raised, never built in place*, above).
 - Apply the rule of two: the second time the same layout, action row, form
   field cluster, error panel, tile, status treatment, or table shell appears,
   extract a reusable component or shared helper.
