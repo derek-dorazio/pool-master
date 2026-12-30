@@ -83,6 +83,19 @@ describe('readTiersOnce', () => {
     ]);
   });
 
+  it('asks once per event for a contest that picks from no set, apart from a contest that picks from one (#4080)', async () => {
+    const load = jest.fn(async () => 0);
+    const tiers = readTiersOnce({ countTiersOfSet: load, salaryCaps: jest.fn() });
+
+    await Promise.all([
+      tiers.countTiersOfSet('event-1', null),
+      tiers.countTiersOfSet('event-1', null),
+      tiers.countTiersOfSet('event-1', { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }),
+    ]);
+
+    expect(load.mock.calls).toEqual([['event-1', null], ['event-1', { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }]]);
+  });
+
   it('reads the events\' salary caps once per choice of slot, whatever order the events are asked in, while different events or coverage read again', async () => {
     const load = jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((sportEventId): [string, number] => [sportEventId, 50_000])));
     const tiers = readTiersOnce({ countTiersOfSet: jest.fn(), salaryCaps: load });

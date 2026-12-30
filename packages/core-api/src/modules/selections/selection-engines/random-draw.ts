@@ -39,7 +39,7 @@ export const randomDrawSelectionEngine: SelectionEngine = {
   findLineupIssues: ({ rosterSize, picks }) =>
     completenessIssues({ rosterSize, pickCount: picks.length, shortTierNames: [] }),
 
-  /** The whole field as one group, in the field's own order: there is nothing to choose between. */
+  /** The whole field as one group, by name: a draw picks from no tier set, and there is nothing to choose between. */
   groupField: ({ participants, rosterSize }) => [{
     groupId: 'field',
     groupName: 'Field',

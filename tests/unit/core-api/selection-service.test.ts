@@ -372,9 +372,10 @@ function setup(options: SetupOptions = {}) {
     pickCounts: picks,
     pickWrites: stubInstance(ContestEntryPickService, { changeEntryPick, settleEntryEvent, recordDraw }),
     tiers: stubInstance(SportEventTierService, {
-      // The receipts read the set's tiers and the dealt rows by id, as a pick change does.
-      ...spiedPickSheet(pickSheetOf(options)),
-      roomPickSet: jest.fn().mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
+      // As the tier service: a contest that picks from no set (a null choice) has no tiers, values or cap (#4080).
+      roomPickSet: jest.fn().mockImplementation(async (_sportEventId: string, _field: unknown, choice: unknown) => (choice === null
+        ? { tiers: [], valuations: [], salaryCap: null }
+        : { tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null })),
       previewPickSet: jest.fn().mockResolvedValue({ tiers: options.tierGroups ?? TIER_GROUPS, valuations: options.valuations ?? VALUATIONS, salaryCap: options.salaryCap ?? null }),
     }),
     // An event that starts long after every test's clock, so only contest status gates picks.
@@ -1547,6 +1548,21 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     expect(new Set(dealt).size).toBe(4);
   });
 
+  it('lists a drawn field by name, asking for no tier set, with no tier or price on its rows or its dealt picks (#4080)', async () => {
+    const dealt = [pick('pick-1', 'p-a', 'sep-a', { lineupSlot: 1 })];
+    const { service, deps } = setup({ ...DRAW, entries: [...DRAW.entries], picks: dealt });
+
+    const view = await service.runDraw(runDraw);
+
+    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, null);
+    const rows = expectDefined(view.selectionGroups[0]).participants;
+    const names = rows.map((row) => row.participantName);
+    expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right)));
+    expect(rows).toHaveLength(FIELD.length);
+    expect(rows.every((row) => row.orderIndex === undefined && row.tierNumber === null && row.price === undefined)).toBe(true);
+    expect(view.picks.map((row) => [row.tierId, row.tierName, row.price])).toEqual([[undefined, undefined, undefined]]);
+  });
+
   it('answers with the dealt room without sending any receipt, reading the dealt picks once: the next lifecycle sweep sends the receipts (#1171)', async () => {
     const dealt = [
       pick('pick-1', 'p-a', 'sep-a', { lineupSlot: 1 }),
@@ -1884,10 +1900,11 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
     expect(deps.picks.findByEntriesInEvent).toHaveBeenCalledTimes(1);
     expect(deps.squadMemberships.findBySquads).toHaveBeenCalledTimes(1);
-    // The receipts read the dealt rows by id (#3973): never the room's names, the whole field or its pick list.
+    // The receipts never read the room's names or the whole field (#3973).
     expect(deps.participants.findByIds).not.toHaveBeenCalled();
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
-    expect(receipt.valuations.map((row) => row.sportEventParticipantId).sort()).toEqual(['sep-a', 'sep-b']);
+    // A draw picks from no tier set, so the receipts read none and name no tier or price (#4080).
+    expect([receipt.valuations, receipt.salaryCap]).toEqual([[], null]);
   });
 
   it('sends the receipts of the event the draw recorded, with its picks, when the sweep runs after that event started and a later event is next', async () => {

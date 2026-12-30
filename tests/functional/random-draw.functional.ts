@@ -111,6 +111,12 @@ describe('SDK Functional: Sweepstakes', () => {
       query: { entryId: fixture.commissionerEntryId },
     });
     expect(memberView.data.selectedEntryId).toBe(fixture.commissionerEntryId);
+    // A drawn field is listed by name, with no tier or price (#4080).
+    const listed = memberView.data.selectionGroups?.[0]?.participants ?? [];
+    const names = listed.map((row) => row.participantName);
+    expect(names).toHaveLength(fixture.fieldIds.length);
+    expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right)));
+    expect(listed.every((row) => row.price === null && row.orderIndex === null)).toBe(true);
     const dealt = memberView.data.pickHistories.map((pick) => pick.participantId);
     expect(dealt).toHaveLength(2);
     expect(new Set(dealt).size).toBe(2);
