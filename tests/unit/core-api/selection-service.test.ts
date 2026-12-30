@@ -372,8 +372,6 @@ function setup(options: SetupOptions = {}) {
     pickCounts: picks,
     pickWrites: stubInstance(ContestEntryPickService, { changeEntryPick, settleEntryEvent, recordDraw }),
     tiers: stubInstance(SportEventTierService, {
-      // The receipts read the set's tiers and the dealt rows by id, as a pick change does.
-      ...spiedPickSheet(pickSheetOf(options)),
       // As the tier service: a contest that picks from no set (a null choice) has no tiers, values or cap (#4080).
       roomPickSet: jest.fn().mockImplementation(async (_sportEventId: string, _field: unknown, choice: unknown) => (choice === null
         ? { tiers: [], valuations: [], salaryCap: null }
@@ -1902,12 +1900,10 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
     expect(deps.picks.findByEntriesInEvent).toHaveBeenCalledTimes(1);
     expect(deps.squadMemberships.findBySquads).toHaveBeenCalledTimes(1);
-    // The receipts read the dealt rows by id (#3973): never the room's names, the whole field or its pick list.
+    // The receipts never read the room's names or the whole field (#3973).
     expect(deps.participants.findByIds).not.toHaveBeenCalled();
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
     // A draw picks from no tier set, so the receipts read none and name no tier or price (#4080).
-    expect(deps.tiers.getPickSheet).not.toHaveBeenCalled();
-    expect(deps.tiers.getPickSheetRows).not.toHaveBeenCalled();
     expect([receipt.valuations, receipt.salaryCap]).toEqual([[], null]);
   });
 

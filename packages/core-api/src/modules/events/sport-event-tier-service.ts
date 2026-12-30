@@ -407,12 +407,9 @@ export class SportEventTierService {
    * (`EventSetSlotReader.findSetSlotOfEach`) and one count, however many asks.
    * Don't use for: one contest's set (`countTiersOfSet`).
    */
-  async countTiersOfSets(asks: readonly { sportEventId: string; choice: ContestSetChoice | null }[]): Promise<number[]> {
-    const setAsks = asks.flatMap(({ sportEventId, choice }) => (choice === null ? [] : [{ sportEventId, ...choice }]));
-    const slots = await this.deps.setSlots.findSetSlotOfEach(setAsks);
-    // One slot per ask that names a set, in their order; an ask that names none takes no slot.
-    let next = 0;
-    const chosen = asks.map(({ choice }) => ({ setKind: choice?.setKind ?? TierSetKind.FIELD, slot: choice === null ? undefined : slots.at(next++) }));
+  async countTiersOfSets(asks: readonly { sportEventId: string; choice: ContestSetChoice }[]): Promise<number[]> {
+    const slots = await this.deps.setSlots.findSetSlotOfEach(asks.map(({ sportEventId, choice }) => ({ sportEventId, ...choice })));
+    const chosen = asks.map(({ choice }, index) => ({ setKind: choice.setKind, slot: slots.at(index) }));
     const slotIds = [...new Set(chosen.flatMap(({ slot }) => (slot === undefined ? [] : [slot.id])))];
     if (slotIds.length === 0) return asks.map(() => 0);
     const counts = await this.deps.sportEvents.countTiers(slotIds, [...new Set(chosen.map(({ setKind }) => setKind))]);
