@@ -8,12 +8,14 @@ import {
   LockSource,
   ParticipantType,
   SeasonSlotStatus,
+  SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { PrismaContestConfigurationRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { asJobUnit, asWriteRoute, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
+import { moveEventStatus } from '../../support/sport-event-status';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
@@ -107,6 +109,25 @@ describe('request read memo over contests, teams and events (#1200)', () => {
 
     expect(batch.map((row) => row.id)).toEqual([event.id]);
     expect(point).toBe(batch[0]);
+  });
+
+  it('asks nothing for the match formats of an event the request has read for a contest, one read for one it has not, and reads them again after a write to the event', async () => {
+    const [read, unread] = [await seed(), await seed()];
+    const { sportEvents } = repos();
+    const formatsOf = async (ids: string[]) => new Map((await sportEvents.findAllWithMatchFormats(ids)).map((event) => [event.id, event.slotDefinitions.map(({ matchFormat }) => matchFormat)]));
+    const expected = await formatsOf([read.event.id, unread.event.id]);
+
+    await runWithReadMemo(async () => {
+      await sportEvents.findContestEvents([read.event.id]);
+      const held = await recordStatements(() => formatsOf([read.event.id]));
+      const both = await recordStatements(() => formatsOf([read.event.id, unread.event.id, randomUUID()]));
+      await asWriteRoute(() => moveEventStatus(sportEvents, read.event.id, SportEventStatus.IN_PROGRESS));
+      const afterWrite = await recordStatements(() => formatsOf([read.event.id]));
+
+      expect([held.statements.length, both.statements.length, afterWrite.statements.length]).toEqual([0, 1, 1]);
+      expect(held.result.get(read.event.id)).toEqual(expected.get(read.event.id));
+      expect(both.result).toEqual(expected);
+    });
   });
 
   it('answers a narrower question of an event from a wider read the request holds: its row, its family and its match formats after its play, and its row and family after its hand-entry state (#3981)', async () => {

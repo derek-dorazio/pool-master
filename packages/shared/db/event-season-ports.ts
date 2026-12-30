@@ -38,11 +38,17 @@ export interface SeasonGameMappings {
   ourKeys: ReadonlyArray<{ sportLeagueProviderMappingId: string; providerRowId: string }>;
 }
 
+/** A seed group and the Season competition its name is asked for. */
+export interface SeasonSeedGroupKey {
+  seedGroupId: string;
+  sportLeagueSeasonCompetitionId: string;
+}
+
 /** A seed group as a match in it shows it: its code, its own name and the name it takes each Season. */
 export interface SeedGroupNames {
   code: string;
   name: string;
-  /** Its name in each Season competition that names it, by the Season competition's id (10h.2f). */
+  /** Its name in each Season competition asked that names it, by the Season competition's id (10h.2f). */
   seasonNames: ReadonlyMap<string, string>;
 }
 
@@ -160,12 +166,13 @@ export interface EventSeasonReader {
    */
   scoresFormat(sportLeagueId: string, format: CompetitionFormat): Promise<boolean>;
   /**
-   * The seed groups matches are in, with their names. One read, remembered for the request; none for no ids.
+   * The seed groups matches are in, each with its name in the Seasons those matches are played in. One
+   * read, remembered for the request; none for no ids.
    * Returns: each group by its id, one not found left out.
    * Called by: the events owner, for the group a match shows.
    * Don't use for: a competition's groups in order (`BracketSeatRepository`), or those still to name (`findSeating`).
    */
-  findSeedGroups(seedGroupIds: readonly string[]): Promise<ReadonlyMap<string, SeedGroupNames>>;
+  findSeedGroups(asked: readonly SeasonSeedGroupKey[]): Promise<ReadonlyMap<string, SeedGroupNames>>;
   /**
    * The mappings a league's Games are named at (#2678, #3288): the ones `providerCode`'s game ids
    * are written at, and the ones naming our own keys. One read.

@@ -645,7 +645,8 @@ export function fakeParticipantProviderMappingRepo(
     findWithoutIdAtProviders: many(),
     findTeamsOfFeedIds: many(),
     addMissingProviderIds: jest.fn().mockResolvedValue(0),
-    findFeedIdsAt: jest.fn().mockResolvedValue(new Map()),
+    findFeedIdsInLeague: jest.fn().mockResolvedValue([]),
+    findFeedIdOfEach: jest.fn().mockResolvedValue(new Map()),
     ...overrides,
   };
 }

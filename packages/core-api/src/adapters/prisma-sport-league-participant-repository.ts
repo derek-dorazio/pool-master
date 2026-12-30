@@ -214,6 +214,20 @@ export function competitorNameOf({ shortName, ...row }: Prisma.SportLeaguePartic
   return { ...row, shortName: shortName ?? undefined };
 }
 
+/**
+ * A competitor's own row, for a field row or another row that shows the whole competitor. Select it
+ * as `participant`; read it with `mapToSportLeagueParticipant`.
+ * Don't use for: only naming the competitor (`COMPETITOR_NAME_SELECT`), or its ids at a provider
+ * (`SportLeagueParticipantProviderMappingRepository`).
+ */
+export const COMPETITOR_SELECT = {
+  select: {
+    id: true, sportLeagueId: true, ranking: true, name: true, participantType: true, firstName: true, lastName: true,
+    shortName: true, nationality: true, abbreviation: true, status: true, createdAt: true, updatedAt: true,
+  },
+} as const satisfies Prisma.SportLeagueParticipantDefaultArgs;
+
+/** A competitor, from its row or one selected with `COMPETITOR_SELECT`. */
 export function mapToSportLeagueParticipant(row: {
   id: string;
   sportLeagueId: string;

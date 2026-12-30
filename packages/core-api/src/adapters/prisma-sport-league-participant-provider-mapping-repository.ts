@@ -68,13 +68,24 @@ export class PrismaSportLeagueParticipantProviderMappingRepository implements Sp
     return new Map((await this.findEveryTeamFeedId(participantIds, sportLeagueProviderMappingId)).map((row) => [row.participantId, row.externalId]));
   }
 
-  async findFeedIdsAt(providerCode: ProviderCode, participantIds: readonly string[]): Promise<Array<{ participantId: string; sportLeagueId: string; externalId: string }>> {
+  async findFeedIdsInLeague(providerCode: ProviderCode, sportLeagueId: string, participantIds: readonly string[]): Promise<Array<{ participantId: string; externalId: string }>> {
     if (participantIds.length === 0) return [];
     return this.prisma.sportLeagueParticipantProviderMapping.findMany({
-      where: { provider: { code: providerCode }, participantId: { in: [...new Set(participantIds)] } },
-      select: { participantId: true, sportLeagueId: true, externalId: true },
+      where: { provider: { code: providerCode }, sportLeagueId, participantId: { in: [...new Set(participantIds)] } },
+      select: { participantId: true, externalId: true },
       orderBy: { externalId: 'asc' },
     });
+  }
+
+  async findFeedIdOfEach(providerCode: ProviderCode, participantIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (participantIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueParticipantProviderMapping.findMany({
+      where: { provider: { code: providerCode }, participantId: { in: [...new Set(participantIds)] } },
+      select: { participantId: true, externalId: true },
+      orderBy: { externalId: 'desc' },
+    });
+    // The lowest id last, so it is the one kept.
+    return new Map(rows.map((row) => [row.participantId, row.externalId]));
   }
 
   async findEveryTeamFeedId(participantIds: readonly string[], sportLeagueProviderMappingId: string): Promise<Array<{ participantId: string; externalId: string }>> {

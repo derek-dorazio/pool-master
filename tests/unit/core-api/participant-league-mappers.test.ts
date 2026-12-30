@@ -13,7 +13,7 @@ import {
   mapSportLeagueParticipantToDto,
 } from '../../../packages/core-api/src/mappers/participants.mapper';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
+import type { FieldRowWithHandValues } from '@poolmaster/shared/db';
 import { golfRound } from '../../support/golf-rounds';
 
 const created = new Date('2026-01-01T00:00:00.000Z');
@@ -81,7 +81,7 @@ describe('field row mappers', () => {
   });
 
   it('nests a scored row\'s valuation with the overrides holding its tier and price by hand, its standing with golf detail and its current round read off its rounds, each round from its FIELD Game side', () => {
-    const view: SportEventParticipantView = {
+    const view: FieldRowWithHandValues = {
       entry: { ...entry, status: 'WITHDRAWN', ranking: 1, oddsToWin: 450, seedNumber: 3 },
       participant: scottie,
       valuation: { id: 'v-1', sportEventSlotId: 'slot-1', sportEventParticipantId: 'sep-1', sportEventSlotTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'AUTO_ODDS', price: 12000, priceAssignedSource: 'AUTO_ODDS', createdAt: created, updatedAt: updated },

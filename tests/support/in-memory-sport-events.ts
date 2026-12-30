@@ -31,7 +31,7 @@ import type {
   BracketSeatRepository,
   SportEventSlotParticipantValuationRepository,
   ScoringFieldRow,
-  SportEventParticipantView,
+  FieldRowWithHandValues,
   GameSideScoreWrite,
   MatchSideTeam,
   SportEventRoundMatchGameRepository,
@@ -890,7 +890,8 @@ export class InMemorySportEvents {
   mappingRepo(): SportLeagueParticipantProviderMappingRepository {
     return {
       findByParticipant: async (participantId) => this.mappings.filter((row) => row.participantId === participantId),
-      findFeedIdsAt: unexercised('SportLeagueParticipantProviderMappingRepository.findFeedIdsAt'),
+      findFeedIdsInLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findFeedIdsInLeague'),
+      findFeedIdOfEach: unexercised('SportLeagueParticipantProviderMappingRepository.findFeedIdOfEach'),
       findFedMappings: unexercised('SportLeagueParticipantProviderMappingRepository.findFedMappings'),
       findShownIdsOfLeague: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIdsOfLeague'),
       findShownIds: unexercised('SportLeagueParticipantProviderMappingRepository.findShownIds'),
@@ -1518,7 +1519,7 @@ export class InMemorySportEvents {
   }
 
   /** One field row with everything the field read carries, as copies. */
-  private fieldRow(entry: SportEventParticipant, sportLeagueId: string, seasonSlotId?: string): SportEventParticipantView {
+  private fieldRow(entry: SportEventParticipant, sportLeagueId: string, seasonSlotId?: string): FieldRowWithHandValues {
     const standing = this.standingRows.find((row) => row.sportEventParticipantId === entry.id);
     // The tier-set slot's set's (#2044), or the named slot's, as a field read shows it.
     const tierSetSlotId = this.tierSlotsOf(entry.sportEventId).find((slot) => (seasonSlotId === undefined ? slot.isTierSetSlot : slot.seasonSlotId === seasonSlotId))?.id;

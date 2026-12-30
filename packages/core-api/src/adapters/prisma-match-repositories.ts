@@ -52,7 +52,7 @@ import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchFormat, MatchStatus, isTestEv
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import { REAL_EVENT } from './prisma-synced-event';
 import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, MatchPlace, NamedScheduledGame, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot, SquaresGameChoice } from '@poolmaster/shared/domain';
-import { SLOT_START_SELECT, slotStartOf } from './event-season-select';
+import { SLOT_DEFINITION_ID_SELECT, SLOT_START_SELECT, SQUARES_SLOT_WHERE, slotDefinitionIdOf, slotStartOf } from './event-season-select';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, ROUND_EVENT_SLOT_WITH_FORMAT_SELECT, toRoundSlot } from './season-slot-select';
 import { findStandingsOf, rewriteStandings } from './prisma-standing-rewrite';
 import { dayOnlyGamesDueOnEvents, gameInPlayWhere } from './prisma-game-in-play';
@@ -131,7 +131,7 @@ function squaresGamesWhere(sportEventIds: readonly string[], now: Date): Prisma.
     sportEventId: { in: [...new Set(sportEventIds)] },
     status: { in: [...UNPLAYED_MATCH_STATUSES] },
     locksAt: { gt: now },
-    match: { sportEventRound: { eventSlot: { seasonSlot: { definition: { squaresEligible: true } } } }, NOT: FIELD_MATCH_WHERE },
+    match: { sportEventRound: { eventSlot: { seasonSlot: SQUARES_SLOT_WHERE } }, NOT: FIELD_MATCH_WHERE },
     sideResults: { none: { periodScores: { some: { kind: { not: PeriodKind.SHOOTOUT } } } } },
   };
 }
@@ -148,9 +148,13 @@ export interface MatchRowDeps extends Pick<EventRowDeps, 'overrideSyncEffects' |
 
 type SeedGroupReads = Pick<EventSeasonReader, 'findSeedGroups'>;
 
-/** The seed groups these match rows name, read once; none asked for matches in no group. */
-function seedGroupsOf(seasons: SeedGroupReads, rows: readonly { seedGroupId: string | null }[]): Promise<ReadonlyMap<string, SeedGroupNames>> {
-  return seasons.findSeedGroups(rows.flatMap((row) => row.seedGroupId ?? []));
+/** A match row naming its seed group, and the Season competition its slot is of. */
+type SeedGroupedRow = Pick<Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_SHAPE_INCLUDE }>, 'seedGroupId' | 'sportEventRound'>;
+
+/** The seed groups these match rows name, each named for the Seasons they are played in, read once; none asked for matches in no group. */
+function seedGroupsOf(seasons: SeedGroupReads, rows: readonly SeedGroupedRow[]): Promise<ReadonlyMap<string, SeedGroupNames>> {
+  return seasons.findSeedGroups(rows.flatMap(({ seedGroupId, sportEventRound }) => (
+    seedGroupId === null ? [] : [{ seedGroupId, sportLeagueSeasonCompetitionId: sportEventRound.eventSlot.seasonSlot.sportLeagueSeasonCompetitionId }])));
 }
 
 /** The statuses a match takes a live status from: unplayed or under way, never one with a result in. */
@@ -499,7 +503,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     if (games.length === 0) return counted;
     const rounds = await this.prisma.sportEventRound.findMany({
       where: { id: { in: games.map((group) => group.sportEventRoundId) } },
-      select: { id: true, sportEventId: true, roundNumber: true, eventSlot: { select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } } },
+      select: { id: true, sportEventId: true, roundNumber: true, eventSlot: { select: { seasonSlot: SLOT_DEFINITION_ID_SELECT } } },
       relationLoadStrategy: 'join',
     });
     const roundsById = new Map(rounds.map((round) => [round.id, round]));
@@ -515,7 +519,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       const round = roundsById.get(sportEventRoundId);
       const event = round === undefined ? undefined : counted.get(round.sportEventId);
       if (round === undefined || event === undefined) continue;
-      const slotDefinitionId = round.eventSlot.seasonSlot.sportLeagueCompetitionSlotId;
+      const slotDefinitionId = slotDefinitionIdOf(round.eventSlot.seasonSlot);
       const sums = event.bySlotDefinition.get(slotDefinitionId) ?? { games: 0, withoutSpread: 0 };
       const bySlotDefinition = new Map(event.bySlotDefinition).set(slotDefinitionId, { games: sums.games + _count._all, withoutSpread: sums.withoutSpread + (spreadless.get(sportEventRoundId) ?? 0) });
       const opening = round.roundNumber === openingRound.get(round.sportEventId) ? undecidedOf.get(sportEventRoundId) ?? 0 : 0;

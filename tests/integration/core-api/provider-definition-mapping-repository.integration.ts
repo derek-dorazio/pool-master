@@ -196,18 +196,25 @@ describe('the ids of a league\'s events, participants, Games and Seasons at a pr
     expect(await participantProviderMappings.findWithoutIdAtProviders(made.league.id, [])).toEqual([]);
   });
 
-  it('PrismaSportLeagueParticipantProviderMappingRepository.findFeedIdsAt answers the participants\' ids at the provider asked, leaving out one with no id there and one not asked, in one statement, and none for no participants', async () => {
+  it('PrismaSportLeagueParticipantProviderMappingRepository.findFeedIdsInLeague answers every id the league\'s own participants have at the provider, leaving out another league\'s and one with none there, and findFeedIdOfEach the lowest id of each whichever its league, each in one statement and none for no participants', async () => {
     const [made, other] = [await leagueWithDefinitions(), await leagueWithDefinitions()];
     const { participantProviderMappings } = integrationAdapters();
-    const { externalId } = await getPrisma().sportLeagueParticipantProviderMapping.findFirstOrThrow({ where: { participantId: made.fedPlayer.id, provider: { code: ProviderCode.BALLDONTLIE } }, select: { externalId: true } });
+    const mappedAt = { provider: { code: ProviderCode.BALLDONTLIE } };
+    const idOf = async (participantId: string) => (await getPrisma().sportLeagueParticipantProviderMapping.findFirstOrThrow({ where: { participantId, ...mappedAt }, select: { externalId: true, providerId: true, participantType: true } }));
+    const [mine, theirs] = [await idOf(made.fedPlayer.id), await idOf(other.fedPlayer.id)];
+    // Sorted before the id its league made it with, and written after it.
+    const lower = `!${mine.externalId}`;
+    await getPrisma().sportLeagueParticipantProviderMapping.create({ data: { participantId: made.fedPlayer.id, sportLeagueId: made.league.id, providerId: mine.providerId, participantType: mine.participantType, externalId: lower } });
+    const asked = [made.fedPlayer.id, made.documentPlayer.id, made.fedPlayer.id, other.fedPlayer.id];
 
-    const found = await recordStatements(() => participantProviderMappings.findFeedIdsAt(ProviderCode.BALLDONTLIE, [made.fedPlayer.id, made.documentPlayer.id, made.fedPlayer.id]));
-    const none = await recordStatements(() => participantProviderMappings.findFeedIdsAt(ProviderCode.BALLDONTLIE, []));
+    const inLeague = await recordStatements(() => participantProviderMappings.findFeedIdsInLeague(ProviderCode.BALLDONTLIE, made.league.id, asked));
+    const ofEach = await recordStatements(() => participantProviderMappings.findFeedIdOfEach(ProviderCode.BALLDONTLIE, asked));
+    const none = await recordStatements(async () => [await participantProviderMappings.findFeedIdsInLeague(ProviderCode.BALLDONTLIE, made.league.id, []), await participantProviderMappings.findFeedIdOfEach(ProviderCode.BALLDONTLIE, [])]);
 
-    expect(found.result).toEqual([{ participantId: made.fedPlayer.id, sportLeagueId: made.league.id, externalId }]);
-    expect(found.result.map((row) => row.participantId)).not.toContain(other.fedPlayer.id);
-    expect(found.statements).toHaveLength(1);
-    expect(none).toMatchObject({ result: [], statements: [] });
+    expect(inLeague.result).toEqual([lower, mine.externalId].map((externalId) => ({ participantId: made.fedPlayer.id, externalId })));
+    expect(ofEach.result).toEqual(new Map([[made.fedPlayer.id, lower], [other.fedPlayer.id, theirs.externalId]]));
+    expect([inLeague.statements.length, ofEach.statements.length]).toEqual([1, 1]);
+    expect(none).toMatchObject({ result: [[], new Map()], statements: [] });
   });
 
   it('PrismaSportLeagueRepository.findMappingIdsSyncing answers the mappings to the provider league that a league\'s sync of the kind reads, and none for one only mapped to it or a provider league no league syncs from', async () => {

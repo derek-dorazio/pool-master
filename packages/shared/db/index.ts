@@ -247,6 +247,7 @@ export type {
   SportEventFeedReference,
   SportEventName,
   SportEventScoringFamily,
+  SportEventMatchFormats,
   SportEventWithMatchFormats,
   SportEventPlay,
   SportEventNotice,
@@ -268,6 +269,7 @@ export type {
   PlayerSetDueSlot,
   ValuedSlot,
   SportEventParticipantView,
+  FieldRowWithHandValues,
   PickedFieldRow,
   ScoringFieldRow,
   RoundProgressRow,
@@ -518,4 +520,4 @@ export type {
   SportLeagueStructureReader,
 } from './sport-league-page-ports';
 export type { ModelName, ModelOwners, Owner } from './model-owners';
-export type { EventFeedSeason, EventSeasonReader, EventSeating, LeagueKindSync, SeasonEventMappings, SeasonGameMappings, SeasonSlotSeatTeam, SeedGroupNames } from './event-season-ports';
+export type { EventFeedSeason, EventSeasonReader, EventSeating, LeagueKindSync, SeasonEventMappings, SeasonGameMappings, SeasonSeedGroupKey, SeasonSlotSeatTeam, SeedGroupNames } from './event-season-ports';

@@ -87,6 +87,14 @@ function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionS
 }
 
 /**
+ * A Season slot whose play is not over: neither completed nor cancelled.
+ * Don't use for: a slot in progress at a time (`seasonSlotInProgressWhere`).
+ */
+export const SEASON_SLOT_NOT_OVER_WHERE = {
+  status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
+} satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;
+
+/**
  * A slot due to start by `now` (`isSeasonSlotDue`): started, or a day-only start whose day has begun:
  * one stored before the band, or one of the band's `dueInBand` (`dayOnlySlotsDueInBand`).
  */
@@ -135,7 +143,7 @@ export function seasonSlotInProgressWhere(now: Date, dueInBand: readonly string[
   return {
     AND: [
       seasonSlotDueWhere(now, dueInBand),
-      { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } },
+      SEASON_SLOT_NOT_OVER_WHERE,
       { OR: [
         { endsAtPrecision: StartPrecision.DATE_TIME, endsAt: { gt: now } },
         // Every one in `endedInBand` is stored inside the band, so the band's start is the stored day's only bound.

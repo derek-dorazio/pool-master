@@ -25,7 +25,7 @@ import { refusal } from '../../support/refusal';
 import { EventFactEntries } from '../../../packages/core-api/src/modules/events/event-fact-entries';
 import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
-import type { SportEventParticipantView } from '@poolmaster/shared/db';
+import type { FieldRowWithHandValues } from '@poolmaster/shared/db';
 import { buildParticipant, eventSyncedBy } from '../../factories';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -118,7 +118,7 @@ function sportEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
 const summary: SportEventSummary = { event: sportEvent(), sync: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
 /** The summary an admin read or write answers with: the same event with the root admin's counts. */
 const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 } };
-const fieldRow: SportEventParticipantView = {
+const fieldRow: FieldRowWithHandValues = {
   entry: { id: 'sep-1', sportEventId: EVENT_ID, participantId: 'p1', status: SportEventParticipantStatus.ACTIVE, createdAt: AT, updatedAt: AT },
   participant: buildParticipant({ id: 'p1', name: 'Scottie', createdAt: AT, updatedAt: AT }),
   valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null,

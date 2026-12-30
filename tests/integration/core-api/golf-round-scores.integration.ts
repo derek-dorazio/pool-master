@@ -1040,12 +1040,12 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
   });
 });
 
-/** The statements the live-score publish's read of its event takes: one, its relations joined (#3786). */
-const LIVE_SCORE_TARGET_STATEMENTS = 1;
+/** The statements the live-score publish's read of its event takes: the event, its relations joined (#3786), and its league's syncs, asked of the sport catalog (#3993). */
+const LIVE_SCORE_TARGET_STATEMENTS = 2;
 
 describe('SportEventRepository', () => {
   describe('findLiveScoreTarget', () => {
-    it('reads the event\'s status, end, league, sport and scoring family, its slots\' kinds and match formats (#3278), its fed field, then SEATS once its competition is seats-fed, whether it holds a Game not decided (#3786), and null for an unknown event, in one statement', async () => {
+    it('reads the event\'s status, end, league, sport and scoring family, its slots\' kinds and match formats (#3278), its fed field, then SEATS once its competition is seats-fed, whether it holds a Game not decided (#3786), and null for an unknown event, in two statements', async () => {
       const prisma = getPrisma();
       const { event } = await createField('Live Score Target');
       const sportEvents = integrationAdapters().sportEvents;

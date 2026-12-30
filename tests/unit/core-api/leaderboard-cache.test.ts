@@ -474,6 +474,24 @@ describe('LeaderboardCache', () => {
 
     expect(read.board).toEqual({ rows: ['After'] });
   });
+
+  it('makes a read once that two parts of one board ask for, and again for the next board it computes', async () => {
+    const { cache, behaviour, set } = setup();
+    const client = asAppClient(withUnitOfWork({}));
+    let reads = 0;
+    const readEvent = () => memoizedRead(client, 'sport-event:event-1', () => {
+      reads += 1;
+      return Promise.resolve(`read ${String(reads)}`);
+    });
+    behaviour.compute = async () => ({ rows: await Promise.all([readEvent(), readEvent()]) });
+
+    set('contest-1', { structural: 's1', results: 'r1' }, []);
+    const first = await cache.get(CONTEST);
+    set('contest-1', { structural: 's2', results: 'r1' }, []);
+    const second = await cache.get(CONTEST);
+
+    expect([first.board.rows, second.board.rows]).toEqual([['read 1', 'read 1'], ['read 2', 'read 2']]);
+  });
 });
 
 describe('leaderboard cache settings', () => {

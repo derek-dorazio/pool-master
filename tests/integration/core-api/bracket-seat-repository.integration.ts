@@ -464,14 +464,14 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
   });
 
   describe('EventSeasonReader.findSeedGroups', () => {
-    it('answers each seed group asked by its code, its own name and its name in the Season that names it, in one statement, and none for no groups', async () => {
+    it('answers each seed group asked by its code, its own name and its name in the Season asked, in one statement, and none for no groups', async () => {
       const { eventId, groupId: id } = await seatedPlayoff(1);
       const { seasonSlot: { sportLeagueSeasonCompetitionId } } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { seasonSlot: { select: { sportLeagueSeasonCompetitionId: true } } } });
       const { code, name, seasonNames } = await getPrisma().sportLeagueCompetitionSeedGroup.findUniqueOrThrow({ where: { id }, select: { code: true, name: true, seasonNames: { select: { sportLeagueSeasonCompetitionId: true, name: true } } } });
       const seasonName = seasonNames.find((each) => each.sportLeagueSeasonCompetitionId === sportLeagueSeasonCompetitionId)?.name;
       const { eventSeasons } = integrationAdapters();
 
-      const found = await recordStatements(() => eventSeasons.findSeedGroups([id, id, randomUUID()]));
+      const found = await recordStatements(() => eventSeasons.findSeedGroups([id, id, randomUUID()].map((seedGroupId) => ({ seedGroupId, sportLeagueSeasonCompetitionId }))));
       const none = await recordStatements(() => eventSeasons.findSeedGroups([]));
 
       expect([...found.result.keys()]).toEqual([id]);
@@ -482,11 +482,11 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
     });
   });
 
-  it('EventSeasonReader.findSeedGroups reads a group once a request, and again after setSeasonSeedGroupNames names it', async () => {
+  it('EventSeasonReader.findSeedGroups reads a group\'s name in a Season once a request, and again after setSeasonSeedGroupNames names it, and answers no name for a Season that has not named it', async () => {
     const { eventId, groupId } = await seatedPlayoff(1);
     const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { seasonSlot: { select: { sportLeagueSeasonCompetitionId: true, definition: { select: { sportLeagueCompetitionId: true } } } } } });
     const { eventSeasons, bracketSeats } = integrationAdapters();
-    const nameNow = async () => (await eventSeasons.findSeedGroups([groupId])).get(groupId)?.seasonNames.get(seasonSlot.sportLeagueSeasonCompetitionId);
+    const nameNow = async () => (await eventSeasons.findSeedGroups([{ seedGroupId: groupId, sportLeagueSeasonCompetitionId: seasonSlot.sportLeagueSeasonCompetitionId }])).get(groupId)?.seasonNames.get(seasonSlot.sportLeagueSeasonCompetitionId);
 
     await runWithReadMemo(async () => {
       const before = await nameNow();
@@ -495,6 +495,8 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
 
       expect(before).not.toBe('Renamed');
       await expect(nameNow()).resolves.toBe('Renamed');
+      const elsewhere = await eventSeasons.findSeedGroups([{ seedGroupId: groupId, sportLeagueSeasonCompetitionId: randomUUID() }]);
+      expect(elsewhere.get(groupId)?.seasonNames).toEqual(new Map());
     });
   });
 

@@ -91,8 +91,22 @@ export function toProviderLeagueWithProvider(row: ProviderLeagueWithProviderRow)
   };
 }
 
+/**
+ * A league's mapping of a provider that names our own keys, which loads its rows as documents (#3290).
+ * Don't use for: whether an event is one such a provider can name (`NAMED_AT_OUR_KEYS`).
+ */
+export const NAMES_OUR_KEYS_MAPPING = { providerLeague: { provider: { namesOurKeys: true } } } as const satisfies Prisma.SportLeagueProviderMappingWhereInput;
+
+/**
+ * A league's mapping that its sync of one of `kinds` reads (#3288).
+ * Don't use for: the leagues whose sync of a kind reads a mapping (`syncsKindFrom`).
+ */
+export function mappingSyncing(kinds: readonly ProviderSyncKind[]) {
+  return { syncKinds: { some: { syncKind: { in: [...kinds] } } } } satisfies Prisma.SportLeagueProviderMappingWhereInput;
+}
+
 /** A provider row of an event or a Game at a provider that names our keys, as the load of a document writes for what it makes (#3290). */
-const AT_OUR_KEYS_PROVIDER = { sportLeagueProviderMapping: { providerLeague: { provider: { namesOurKeys: true } } } } as const;
+const AT_OUR_KEYS_PROVIDER = { sportLeagueProviderMapping: NAMES_OUR_KEYS_MAPPING } as const;
 
 /** A match with a Game such a provider names. */
 const MATCH_NAMED_AT_OUR_KEYS = { games: { some: { providerMappings: { some: AT_OUR_KEYS_PROVIDER } } } } as const;

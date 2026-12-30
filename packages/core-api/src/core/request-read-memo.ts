@@ -130,6 +130,23 @@ export function fromWiderRead<T>(
 }
 
 /**
+ * `fromWiderRead` for several rows: each id's row from the first of the reads `widerPrefixes` name
+ * that the request holds for it, and the rest by one `load` call. An id no read finds is left out.
+ */
+export async function manyFromWiderReads<T extends object>(
+  client: object,
+  widerPrefixes: readonly ReadMemoPrefix[],
+  ids: readonly string[],
+  load: (ids: readonly string[]) => Promise<T[]>,
+): Promise<T[]> {
+  const memo = isRootClient(client) ? scope.getStore() : undefined;
+  const asked = [...new Set(ids)].map((id) => ({ id, held: memo?.held(widerPrefixes.map((prefix) => `${prefix}${id}`)) as Promise<T | null> | undefined }));
+  const missing = asked.flatMap(({ id, held }) => (held === undefined ? [id] : []));
+  const [known, loaded] = await Promise.all([Promise.all(asked.map(({ held }) => held ?? Promise.resolve(null))), missing.length === 0 ? [] : load(missing)]);
+  return [...known.filter((row): row is Awaited<T> => row !== null), ...loaded];
+}
+
+/**
  * The rows under `ids`, each remembered under `prefix` + id as `memoizedRead` remembers one, so
  * a later point read of any of them is answered here. Only the ids not yet read are loaded, in
  * one `load` call. Rows come back in the order of `ids`, missing ones left out.
@@ -280,7 +297,7 @@ export const ReadMemoKey = {
   sportLeagueEventSyncs: 'sport-league:event-syncs:',
   sportLeagueName: 'sport-league:name:',
   sportLeagueReleaseSettings: 'sport-league:release-settings:',
-  /** A seed group with its names (#3993), by the group; a write of a Season's names forgets them. */
+  /** A seed group's names in one Season (#3993), by the group and the Season competition; a write of a Season's names forgets them. */
   seedGroupNames: 'seed-group:names:',
   /** A Season slot's play-in links (#3993), by the slot; every write of links forgets them. */
   playInLinks: 'season-slot:play-in-links:',

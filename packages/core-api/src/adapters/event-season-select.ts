@@ -7,9 +7,14 @@
  *
  * Each goes up only, along required relations, and holds the parents' own columns. What a league
  * has many of (its syncs, a slot's seats, games or templates) is asked of its owner by id.
+ *
+ * A read that picks its rows by a fact of a Season slot or its definition takes the filter from
+ * here too (`SLOT_NOT_CANCELLED_WHERE` and those after it), or from `season-slot-select.ts`,
+ * `prisma-season-slot-started.ts` (starts, ends and not over) and `prisma-lock.ts` (locks), so what the fact
+ * means is said once. A filter on a Season slot's id or a foreign key needs none.
  */
 import type { Prisma } from '@prisma/client';
-import { compareCoveredSlots, compareInPlayOrder, type PlayOrderSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, compareInPlayOrder, SeasonSlotStatus, SlotKind, type PlayOrderSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -155,3 +160,51 @@ export function shownSlotOf({ sportLeagueCompetitionSlotId, endsAt, windowStarts
     start,
   };
 }
+
+/**
+ * The slot definition a Season slot plays, by its id alone. Select it on an event slot as
+ * `seasonSlot`; read it with `slotDefinitionIdOf`.
+ * Don't use for: what the definition says (`SLOT_PLAY_SELECT`).
+ */
+export const SLOT_DEFINITION_ID_SELECT = {
+  select: { sportLeagueCompetitionSlotId: true },
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotDefaultArgs;
+
+/** A Season slot's definition's id, from a row selected with `SLOT_DEFINITION_ID_SELECT`. */
+export function slotDefinitionIdOf(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<typeof SLOT_DEFINITION_ID_SELECT>): string {
+  return row.sportLeagueCompetitionSlotId;
+}
+
+/**
+ * A Season slot that still stands: any but a cancelled one, played or not.
+ * Don't use for: a slot still to be played out (`SEASON_SLOT_NOT_OVER_WHERE`).
+ */
+export const SLOT_NOT_CANCELLED_WHERE = {
+  status: { not: SeasonSlotStatus.CANCELLED },
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;
+
+/**
+ * A Season slot whose posted start is at or before `by`, whatever its status and however precise the
+ * start: a bound on how far ahead a read looks.
+ * Don't use for: a slot that has started or is due to (`seasonSlotDueWhere`).
+ */
+export function slotStartsByWhere(by: Date) {
+  return { startsAt: { lte: by } } satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;
+}
+
+/**
+ * A Season slot that is a week of its Season, which names an event with no name of its own.
+ * Don't use for: a slot's kind shown or compared (`SLOT_PLAY_SELECT`).
+ */
+export const WEEK_SLOT_WHERE = {
+  definition: { slotKind: SlotKind.WEEK },
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;
+
+/**
+ * A Season slot whose Games can hold a squares contest, as its definition says.
+ * Don't use for: whether one Game can still take one, which its own lock and scores decide too
+ * (`squaresGamesWhere`).
+ */
+export const SQUARES_SLOT_WHERE = {
+  definition: { squaresEligible: true },
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotWhereInput;

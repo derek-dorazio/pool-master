@@ -197,6 +197,25 @@ describe('An event\'s field', () => {
     }
   });
 
+  it('is shown on a leaderboard with each row\'s price and no read of admin overrides, where the field list reads what holds a price by hand (#3994)', async () => {
+    const { event, ana } = await golfEvent();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
+    expect(saved.statusCode).toBe(200);
+    const fields = integrationAdapters().sportEventParticipants;
+    const asked = { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true };
+    const slotIds = await ownSetSlotIds([event.id]);
+    const anaIn = <Row extends { entry: { id: string } }>(rows: readonly Row[]) => expectDefined(rows.find((row) => row.entry.id === ana.id));
+
+    const board = await recordStatements(() => fields.findFieldsForEvents([asked], slotIds));
+    const list = await recordStatements(() => fields.findFieldForEvent(asked, slotIds.get(event.id)));
+
+    expect(anaIn(board.result).valuation?.price).toBe(15);
+    expect(statementsOn(board.statements, StatementVerb.SELECT, 'admin_overrides')).toEqual([]);
+    expect(anaIn(list.result)).toMatchObject({ valuation: { price: 15 }, handValues: { tierOverrideId: null, priceOverrideId: expect.any(String) } });
+    expect(statementsOn(list.statements, StatementVerb.SELECT, 'admin_overrides')).toHaveLength(1);
+  });
+
   it('shows a row\'s price once a root admin writes it by hand, which moves the event\'s field version and no results version, so a kept leaderboard is worked out again (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const prisma = getPrisma();

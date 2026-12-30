@@ -3,7 +3,7 @@
  * Season slots, read from the sport catalog's own tables by the event's or the row's id.
  */
 
-import type { EventFeedSeason, EventSeasonReader, EventSeating, LeagueKindSync, SeasonEventMappings, SeasonGameMappings, SeasonSlotSeatTeam, SeedGroupNames } from '@poolmaster/shared/db';
+import type { EventFeedSeason, EventSeasonReader, EventSeating, LeagueKindSync, SeasonEventMappings, SeasonGameMappings, SeasonSeedGroupKey, SeasonSlotSeatTeam, SeedGroupNames } from '@poolmaster/shared/db';
 import { type CompetitionFormat, playInSeedOf, previousSeasonIds, type ProviderCode, ProviderSyncKind, seatsHoldingRelease } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { memoizedReadGroups, ReadMemoKey } from '../core/request-read-memo';
@@ -182,16 +182,37 @@ export class PrismaEventSeasonReader implements EventSeasonReader {
     })) > 0;
   }
 
-  async findSeedGroups(seedGroupIds: readonly string[]): Promise<ReadonlyMap<string, SeedGroupNames>> {
-    if (seedGroupIds.length === 0) return new Map();
-    return memoizedReadGroups(this.prisma, ReadMemoKey.seedGroupNames, [...new Set(seedGroupIds)], async (missing) => {
-      const groups = await this.prisma.sportLeagueCompetitionSeedGroup.findMany({
+  async findSeedGroups(asked: readonly SeasonSeedGroupKey[]): Promise<ReadonlyMap<string, SeedGroupNames>> {
+    if (asked.length === 0) return new Map();
+    // Remembered by the group and the Season competition together, since the name is that Season's.
+    const pairs = new Map(asked.map((pair) => [`${pair.seedGroupId}:${pair.sportLeagueSeasonCompetitionId}`, pair]));
+    const known = await memoizedReadGroups(this.prisma, ReadMemoKey.seedGroupNames, [...pairs.keys()], async (missing) => {
+      const wanted = missing.flatMap((key) => pairs.get(key) ?? []);
+      const groups = new Map((await this.prisma.sportLeagueCompetitionSeedGroup.findMany({
         relationLoadStrategy: 'join',
-        where: { id: { in: [...missing] } },
-        select: { id: true, code: true, name: true, seasonNames: { select: { sportLeagueSeasonCompetitionId: true, name: true } } },
-      });
-      return new Map(groups.map(({ id, code, name, seasonNames }) => [id, { code, name, seasonNames: new Map(seasonNames.map((each) => [each.sportLeagueSeasonCompetitionId, each.name] as const)) }] as const));
+        where: { id: { in: [...new Set(wanted.map((pair) => pair.seedGroupId))] } },
+        select: {
+          id: true, code: true, name: true,
+          seasonNames: { where: { sportLeagueSeasonCompetitionId: { in: [...new Set(wanted.map((pair) => pair.sportLeagueSeasonCompetitionId))] } }, select: { sportLeagueSeasonCompetitionId: true, name: true } },
+        },
+      })).map((group) => [group.id, group] as const));
+      return new Map(missing.flatMap((key) => {
+        const pair = pairs.get(key);
+        const group = pair === undefined ? undefined : groups.get(pair.seedGroupId);
+        if (pair === undefined || group === undefined) return [];
+        const seasonName = group.seasonNames.find((each) => each.sportLeagueSeasonCompetitionId === pair.sportLeagueSeasonCompetitionId)?.name ?? null;
+        return [[key, { code: group.code, name: group.name, seasonName }] as const];
+      }));
     });
+    const answered = new Map<string, SeedGroupNames>();
+    for (const [key, { seedGroupId, sportLeagueSeasonCompetitionId }] of pairs) {
+      const group = known.get(key);
+      if (group === undefined) continue;
+      const seasonNames = new Map(answered.get(seedGroupId)?.seasonNames);
+      if (group.seasonName !== null) seasonNames.set(sportLeagueSeasonCompetitionId, group.seasonName);
+      answered.set(seedGroupId, { code: group.code, name: group.name, seasonNames });
+    }
+    return answered;
   }
 
   async findGameMappings(sportLeagueId: string, providerCode: ProviderCode | null): Promise<SeasonGameMappings> {

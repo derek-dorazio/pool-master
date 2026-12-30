@@ -25,7 +25,7 @@ import type {
   SportEventParticipantRepository,
   BracketTeam,
   FieldTeam,
-  SportEventParticipantView,
+  FieldRowWithHandValues,
   SportEventSlotParticipantValuationRepository,
   SportEventRepository,
   SportEventSlotTierRepository,
@@ -206,7 +206,7 @@ export class SportEventParticipantService {
    * Don't use for: a member's screen that names teams (use `fieldTeams`), labelling the event's
    * matches (use `bracketTeams`), a slot's pick page (use `slotField`), or any score (use `EventFieldReader.scoringField`).
    */
-  async adminField(sportEventId: string): Promise<SportEventParticipantView[]> {
+  async adminField(sportEventId: string): Promise<FieldRowWithHandValues[]> {
     const event = fieldReadEventOf(await this.requireEvent(sportEventId));
     return this.deps.field.findFieldForEvent(event, await this.tierSetSlotOf(sportEventId));
   }
@@ -223,7 +223,7 @@ export class SportEventParticipantService {
    *
    * Don't use for: the root admin's field, asked about no slot (use `adminField`).
    */
-  async slotField(sportEventId: string, seasonSlotId: string): Promise<SportEventParticipantView[]> {
+  async slotField(sportEventId: string, seasonSlotId: string): Promise<FieldRowWithHandValues[]> {
     return this.deps.field.findSlotField(fieldReadEventOf(await this.requireEvent(sportEventId)), seasonSlotId);
   }
 
@@ -259,7 +259,7 @@ export class SportEventParticipantService {
    * One field row, read as the field reads each (#1163): what a write to one row answers with.
    * 404 EVENT_NOT_FOUND for an unknown event, EVENT_PARTICIPANT_NOT_FOUND for a row not on it.
    */
-  async getEventParticipant(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipantView> {
+  async getEventParticipant(sportEventId: string, sportEventParticipantId: string): Promise<FieldRowWithHandValues> {
     const event = await this.requireEvent(sportEventId);
     const row = await this.deps.field.findFieldRow(fieldReadEventOf(event), sportEventParticipantId, await this.tierSetSlotOf(sportEventId));
     if (!row) {
@@ -287,7 +287,7 @@ export class SportEventParticipantService {
    * feed's first value replaces it. An entered value is cleared by removing its override, not by
    * saving an empty one (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
    */
-  async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<SportEventParticipantView[]> {
+  async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<FieldRowWithHandValues[]> {
     // The event's lock first, before any row is read (#3501): the field sync's write waits for the save, or the save for it.
     const lock = await this.deps.entries.lockFor([...Object.values(FIELD_ROW_NUMBER_FACTS), ...VALUATION_FACTS], { sportEventId });
     const event = await this.requireEvent(sportEventId);
