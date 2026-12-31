@@ -28,7 +28,8 @@ lives in its feature folder (*Product pieces*, near the end).
 
 | The job | The piece |
 |---|---|
-| The top of every page | `PageHeader` |
+| A page made of a header and sections | `Page` |
+| The top of a page not yet on `Page` | `PageHeader` |
 | One part of a page | `SectionCard`, or `LockedSection` when the plan leaves it out |
 | A group of settings | A tab with one form page and one Save (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*); a setting that saves on its flip is a `Switch` in a `SectionRow` |
 | A quick edit or create started from a list or a button | `FormDialog`: the form in a dialog. `FormModal` is the old frame, leaving as its callers move |
@@ -62,9 +63,23 @@ lives in its feature folder (*Product pieces*, near the end).
 
 ## Page
 
+### `Page`
+An ordinary page: its header, then its sections, one gap between them all.
+- **Use when:** the page is a header and sections.
+- **Don't use when:** it is one form (`FormPage`), only a status (`StatusPage`) or a public invite
+  page (`PublicInviteJoinPage`). A layout it has no option for is raised, never a `div` around it.
+  Tabs are not a page's: moving between pages is the app shell's navigation.
+- **Props that matter:** `header`, `PageHeader`'s props as data, its fact line as `facts` (each by
+  kind); `reads`, what the header needs, one read's query options or several by name, which the
+  page runs, and then `header` and `children` are functions of the data; `wayBack`, where the page
+  leads when a read answers that its thing is not there or not this viewer's to see, with
+  `notFound` words where the shared ones are too little. A read only one section needs is that
+  section's own `reads`. A notice about the whole page is its first section.
+- **Story:** [page.stories.tsx](./page.stories.tsx)
+
 ### `PageHeader`
 The one header at the top of a page.
-- **Use when:** always, once per page; a `FormPage` brings its own.
+- **Use when:** the page is not on `Page` yet; `Page` and `FormPage` bring their own.
 - **Don't use when:** you want a title inside a card or a section; that is a `SectionCard` title.
 - **Props that matter:** `title` (straight on the page, never in a card); `titleAside` for a
   `HelpTip`; `breadcrumbs`; `icon` or `avatar`; `meta`, one fact line ("12 members · 2 active
@@ -80,7 +95,8 @@ The one header at the top of a page.
 
 ### `PendingPage`
 Holds the header's place while a page whose header names the thing being read loads or fails.
-- **Use when:** the `PageHeader` shows the team, contest or league being read.
+- **Use when:** the page is not on `Page` yet and its `PageHeader` shows the team, contest or league
+  being read. It leaves with its last caller.
 - **Don't use when:** the header is fixed text; draw the real header and put `QueryState`
   (`size="tile"`) in the body.
 - **Props that matter:** `hasTabs` draws a placeholder tab row too, for a header with tabs;
@@ -918,8 +934,8 @@ import them from there.
 - **An admin list** is no template: a `PageHeader` (with the search box, or one action and the
   grid's own search), then a `DataGrid`, with `QueryState` for its states. Views go in the grid's
   `views`.
-- **A page that waits on a read** keeps its `PageHeader` and puts `QueryState` (`size="tile"`) in
-  the body, or wraps both in `PendingPage` when the header names what is read.
+- **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed text
+  stays put, and the section that waits takes the read.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell), `ToolsArea`, `PageHeader`,
   settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and `FormPage` for a full-page edit
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).

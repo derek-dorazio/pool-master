@@ -115,6 +115,23 @@ export class ApiError extends Error {
   }
 }
 
+/** Answers that say "not now" rather than "no": the request took too long (408), or came too often (429). */
+const NOT_NOW: readonly number[] = [408, 429];
+
+/**
+ * Whether the API answered and said no (4xx), so asking again would get the same answer. False
+ * where trying again may work: a fault of its own (5xx), no answer at all, a request that took
+ * too long or a rate limit. The one rule for offering Try again, for reads and writes alike.
+ */
+export function isRefusal(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status !== undefined && error.status < 500 && !NOT_NOW.includes(error.status);
+}
+
+/** The code of a "not now" answer, whose own words say what to do; undefined for any other error. */
+export function notNowCodeOf(error: unknown): ApiErrorCode | undefined {
+  return error instanceof ApiError && error.status !== undefined && NOT_NOW.includes(error.status) ? refusalCodeOf(error) : undefined;
+}
+
 /**
  * A 2xx answer with an empty body where the API declares one (every 2xx but 204): thrown by the
  * client's response interceptor, so no call site checks for missing data. Its message is the
@@ -137,6 +154,11 @@ export class ApiUnexpectedAnswerError extends Error {
 export function refusalOf(error: unknown): { code?: string; details?: unknown } | undefined {
   if (error instanceof ApiError) return { code: error.code, details: error.details };
   return isErrorEnvelope(error) ? error.error : undefined;
+}
+
+/** The code the API answered with, where it is one this build has words for. */
+export function refusalCodeOf(error: ApiError): ApiErrorCode | undefined {
+  return error.code !== undefined && isApiErrorCode(error.code) ? error.code : undefined;
 }
 
 const IssuePathsSchema = z.array(z.object({ path: z.array(z.union([z.string(), z.number()])) }));

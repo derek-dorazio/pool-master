@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getLeagueSquadOptions } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 
@@ -7,12 +7,17 @@ import { readWhenKnown } from '@/lib/api-reads';
  * the whole team list. A team that is not in the league fails with `SQUAD_NOT_FOUND`. Waits
  * until both ids are known, so a viewer with no team issues no request.
  */
-export function useLeagueSquadQuery(leagueId: string, squadId: string | null) {
-  return useQuery({
+export function leagueSquadQueryOptions(leagueId: string, squadId: string | null) {
+  return queryOptions({
     ...readWhenKnown(getLeagueSquadOptions, leagueId && squadId ? { path: { id: leagueId, squadId } } : null),
     select: (answer) => answer.squad,
     retry: false,
   });
+}
+
+/** `leagueSquadQueryOptions` for a page that does more than wait on it; a `Page` or a section takes the options. */
+export function useLeagueSquadQuery(leagueId: string, squadId: string | null) {
+  return useQuery(leagueSquadQueryOptions(leagueId, squadId));
 }
 
 /**

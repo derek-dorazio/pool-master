@@ -80,7 +80,7 @@ describe('My account › Email notifications', () => {
   it('says the email settings could not load, in red with Try again, and shows the switches once Try again succeeds', async () => {
     primeMyAccount();
     mockApi.getUserEmailPreferences
-      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Email settings are unavailable.' } } })
+      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Email settings are unavailable.' } }, status: 500 })
       .mockResolvedValue({ data: buildEmailPreferences() });
 
     renderMyAccount();

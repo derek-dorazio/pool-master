@@ -1,5 +1,5 @@
 import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/contract';
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import {
   getLeagueByCodeOptions,
@@ -75,10 +75,15 @@ export interface UseLeagueContextResult {
  * the league carried it. There is one copy now.
  */
 export function useLeagueContext(leagueCode: string): UseLeagueContextResult {
-  return useLeagueContextFrom(useQuery({
+  return useLeagueContextFrom(useQuery(leagueContextQueryOptions(leagueCode)));
+}
+
+/** The league context as a read a `Page` waits on; `useLeagueContext` beside it says who the viewer is in it. */
+export function leagueContextQueryOptions(leagueCode: string) {
+  return queryOptions({
     ...readWhenKnown(getLeagueByCodeOptions, leagueCode ? { path: { leagueCode } } : null),
     retry: false,
-  }));
+  });
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   SportEventParticipantStatus,
   SportEventStatus,
   SportLeagueSyncHealth,
+  SquadStatus,
   StartPrecision,
   StartWatchState,
   SurvivorWeekOutcome,
@@ -127,6 +128,10 @@ export const ENUM_TONES = {
     [SportLeagueSyncHealth.ERROR]: "danger",
     [SportLeagueSyncHealth.NOT_RUN_YET]: "neutral",
     [SportLeagueSyncHealth.OFF]: "inactive",
+  },
+  SquadStatus: {
+    [SquadStatus.ACTIVE]: "active",
+    [SquadStatus.INACTIVE]: "inactive",
   },
   StartPrecision: {
     [StartPrecision.DATE]: "warning",

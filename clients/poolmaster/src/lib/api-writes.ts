@@ -11,7 +11,7 @@ import {
 import { useCallback, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { isApiErrorCode } from '@poolmaster/contract';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, isRefusal, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -242,8 +242,7 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
   if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
-  const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;
-  return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
+  return isRefusal(error) ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }
 
 /**

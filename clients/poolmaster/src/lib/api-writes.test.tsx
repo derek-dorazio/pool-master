@@ -258,6 +258,16 @@ describe('useWrite runs one defined write', () => {
     await waitFor(() => expect(result.current.error).toBe(offline));
   });
 
+  it('says to try again when a save is turned away by a rate limit with no words of its own, as a read does, since the next try may work', async () => {
+    const write = apiWrite(generatedMutation(() => Promise.reject(new ApiError({}, 429))), { invalidates: () => [], saved: () => ({ title: 'Team saved' }), log });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
+
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => { outcome = await result.current.run(request); });
+
+    expect(outcome).toMatchObject({ saved: false, refusal: 'That did not go through. Try again.' });
+  });
+
   it('words a refusal from the refused run\'s own request and shown words when the definition\'s refusal is a function, in the outcome and on the hook', async () => {
     const write = apiWrite<TeamAnswer, TeamRequest, { owner: string }>(generatedMutation(() => Promise.reject(new ApiError({}, 409))), {
       invalidates: () => [],
