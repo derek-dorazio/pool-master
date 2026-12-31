@@ -1539,13 +1539,15 @@ What this process is told by its environment lives in two places and no third (o
   told "try again later". A number the product would state to a person (How to Play, a plan's terms,
   an email's promise, a refusal that tells them the limit) is a product rule
   (`domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*).
-- **Shared profiles, not a number per use.** How often to look for work, how to retry and how long to
-  wait are each a small closed set of profiles named for their purpose (`checkEvery.queueMs`,
-  `retry.tryHard`), never for their value. A use is wired to a profile that exists; it never adds a
-  number, or an override, of its own. There are two retry profiles: `failFast` for a best-effort call
-  and `tryHard` for work that must happen. A module moved onto a profile gives up its own attempt
-  counter or resend loop in the same PR. A new profile goes to an architecture review
-  (`workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+- **Shared profiles, not a number per use.** How often to look for work, how to retry and how long
+  to wait are each a small closed set of profiles named for their purpose (`checkEvery.queueMs`,
+  `timeout.jobTransaction`), never for their value. A use is wired to a profile that exists; it
+  never adds a number, or an override, of its own. A call is tried again on one of two retry
+  profiles, both over in seconds: `failFast` for a best-effort call and `tryHard` for one that must
+  get through. A rate-limited call waits as long as the other side asks, never the profile's time.
+  Queued work that failed is run again later, on the one `rerun` setting. A module moved onto a
+  profile gives up its own attempt counter or resend loop in the same PR. A new profile goes to an
+  architecture review (`workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
 - **One override rule.** `SYSTEM_CONFIG_` and the value's place in the schema, in capitals:
   `checkEvery.queueMs` is `SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS`. A set variable with that prefix that
   names no value refuses to start. Terraform sets only what truly differs by environment.

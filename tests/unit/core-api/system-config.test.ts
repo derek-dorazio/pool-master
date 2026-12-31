@@ -33,10 +33,10 @@ describe('readSystemConfig', () => {
   });
 
   it('takes an override from the variable named after the value\'s place in the config, leaving every other value at its default', () => {
-    const { tuning } = read({ SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS: '500', SYSTEM_CONFIG_RETRY_TRY_HARD_DELAYS_MS: '1000, 2000' });
+    const { tuning } = read({ SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS: '500', SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000, 2000' });
 
     expect(tuning.checkEvery).toEqual({ ...read().tuning.checkEvery, queueMs: 500 });
-    expect(tuning.retry.tryHard.delaysMs).toEqual([1000, 2000]);
+    expect(tuning.rerun.queuedWorkMs).toEqual([1000, 2000]);
     expect(tuning.timeout).toEqual(read().tuning.timeout);
   });
 
@@ -48,8 +48,8 @@ describe('readSystemConfig', () => {
     expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_JOBS_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
   });
 
-  it('refuses to start when one wait in a list of retry waits is out of range', () => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_RETRY_TRY_HARD_DELAYS_MS: '1000,,2000' })).toContain('SYSTEM_CONFIG_RETRY_TRY_HARD_DELAYS_MS must be whole numbers');
+  it('refuses to start when one wait in a list of waits is out of range', () => {
+    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000,,2000' })).toContain('SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS must be whole numbers');
   });
 
   it('refuses to start on a misspelled override, which would otherwise run the default in silence', () => {

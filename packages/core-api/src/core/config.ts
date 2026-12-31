@@ -69,13 +69,14 @@ function wholeNumbers(defaultValue: readonly number[], range: Range): TuningValu
  * its own. A profile is named for its purpose, never its value.
  */
 const SYSTEM_TUNING = {
-  /** How work that failed is tried again: two profiles by how much the work matters (Derek 2026-12-31), `failFast` arriving with the first best-effort call that moves here. */
-  retry: {
-    /** Work that must happen, such as a background job. */
-    tryHard: {
-      /** The wait after each failed try before the next; once they are spent, the failure is recorded. */
-      delaysMs: wholeNumbers([60_000, 5 * 60_000, 30 * 60_000], { min: 1_000, max: 24 * 60 * 60_000 }),
-    },
+  /**
+   * Queued work that failed, such as a background job, is run again later. This is not a retry of a
+   * call: those are over in seconds, and are the two retry profiles that arrive with the first call
+   * that moves here (Derek 2026-12-31).
+   */
+  rerun: {
+    /** The wait after each failed run before the next; once they are spent, the failure is recorded. */
+    queuedWorkMs: wholeNumbers([60_000, 5 * 60_000, 30 * 60_000], { min: 1_000, max: 24 * 60 * 60_000 }),
   },
   /** How often a timer looks for work. */
   checkEvery: {

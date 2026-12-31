@@ -1,10 +1,10 @@
 import type { SystemTuning } from '../core/config';
 import type { BackgroundJobRunnerTuning } from '../modules/background-jobs';
 
-/** The job runner's part of the system config: every job is tried again on the `tryHard` profile and found on the `queue` check. */
-export function backgroundJobRunnerTuning({ retry, checkEvery, timeout, jobs }: SystemTuning): BackgroundJobRunnerTuning {
+/** The job runner's part of the system config: every failed job is run again as `rerun` says, and found on the `queue` check. */
+export function backgroundJobRunnerTuning({ rerun, checkEvery, timeout, jobs }: SystemTuning): BackgroundJobRunnerTuning {
   return {
-    retryDelaysMs: retry.tryHard.delaysMs,
+    retryDelaysMs: rerun.queuedWorkMs,
     pollMs: checkEvery.queueMs,
     leaseMs: timeout.leaseMs,
     concurrency: jobs.concurrency,
