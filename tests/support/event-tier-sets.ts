@@ -89,3 +89,11 @@ export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows:
   }) }));
 }
 
+/** Tiers an event's whole field by hand, dealt round `tierCount` tiers in turn, so a contest picking by tier can open on it: it opens once every tier holds a player. */
+export async function tierWholeField(prisma: PrismaClient, sportEventId: string, tierCount: number): Promise<void> {
+  const slot = await tierSetSlot(prisma, sportEventId);
+  const keys = Array.from({ length: tierCount }, (_, index) => String.fromCharCode(65 + index));
+  const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId }, select: { id: true }, orderBy: { id: 'asc' } });
+  await defineTiersByHand(prisma, slot, keys.map((tierKey, index) => ({ tierKey, tierNumber: index + 1 })));
+  await valueByHand(prisma, slot, field.map(({ id }, index) => ({ sportEventParticipantId: id, tierKey: keys[index % tierCount], tierOrderIndex: Math.floor(index / tierCount) + 1 })));
+}
