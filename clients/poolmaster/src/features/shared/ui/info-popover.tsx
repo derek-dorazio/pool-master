@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { HOVER_CLOSE_GRACE_MS } from "./popover-timing";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 const CALLOUT_WIDTH = 288;
 
 /** How each kind of trigger button looks. */
 const TRIGGER_LOOK = {
-  icon: "inline-flex size-9 items-center justify-center rounded-full transition hover:bg-muted/50",
+  // 36px in its line, with 44px to tap on a phone: the margin gives back what the size adds.
+  icon: "inline-flex size-9 max-sm:-m-1 max-sm:size-11 items-center justify-center rounded-full transition hover:bg-muted/50",
   // The icon look sized to a line of small text, such as a grid's column header, so the row
   // keeps its height; padding with a matching negative margin keeps the target bigger.
   inline: "-m-1 inline-flex items-center justify-center rounded-full p-1 transition hover:bg-muted/50",
@@ -217,13 +218,13 @@ export function InfoPopover({
           id={panelId}
           style={{ left: place.left, top: place.top, width: `min(${CALLOUT_WIDTH}px, calc(100vw - ${2 * SCREEN_GUTTER}px))` }}
         >
-          <Tile
+          <TileFrame
             className={cn("shadow-xl", padding === "none" && "overflow-hidden", look === "tooltip" && "rounded-lg")}
             padding={padding}
             variant={look === "tooltip" ? "inverse" : "default"}
           >
             {children}
-          </Tile>
+          </TileFrame>
         </span>
       ) : null}
     </span>

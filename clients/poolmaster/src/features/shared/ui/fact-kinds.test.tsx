@@ -65,4 +65,17 @@ describe("FactValue, away from any table", () => {
     expect(screen.getByTestId("name-detail")).toHaveTextContent("Bandits");
     expect(screen.getByText("Yours")).toBeInTheDocument();
   });
+
+  it("gives a name that opens a page 44px to tap on a phone, unless its whole row is that link", () => {
+    const fact = { kind: "name", name: "Chip Shots", to: "/entries/1" } as const;
+    render(
+      <MemoryRouter>
+        <FactValue fact={fact} testId="own" />
+        <FactValue fact={fact} linkProps={{ "data-row-link": "" }} testId="row" />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("own")).toHaveClass("max-sm:-my-3.5", "max-sm:py-3.5");
+    expect(screen.getByTestId("row")).not.toHaveClass("max-sm:py-3.5");
+  });
 });

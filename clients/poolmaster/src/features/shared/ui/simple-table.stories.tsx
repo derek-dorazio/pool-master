@@ -43,7 +43,7 @@ const meta = {
       {
         piece: { SimpleTable },
         kind: "primitive",
-        job: "A small table with no search, sort or paging, built from TableHead, TableBody, TableRow, TableHeaderCell and TableCell. A first column that stays while the others scroll, one tinted column, a short note under a value, TableCheckCell for a yes or no, and TableGroupRow for a group heading that folds and shows its figures.",
+        job: "A small table with no search, sort or paging, built from TableHead, TableBody, TableRow, TableHeaderCell and TableCell. A first column that stays while the others scroll, one tinted column, the live column (`isLive`), a name beside a few even figures (`columns=\"labelThenEven\"`), a short note under a value, TableCheckCell for a yes or no, a phone row tall enough to press what is in it, and TableGroupRow for a group heading that folds and shows its figures.",
         useWhen: "A top five, a plan comparison whose row names must stay readable on a phone, a short fixed set of rows with columns.",
         notWhen: [
           { when: "it needs search, sort or filters, or can grow", use: { DataGrid } },
@@ -117,3 +117,31 @@ export const HighlightedColumn: Story = { render: () => <div className="bg-card"
 export const TickOrDash: Story = { render: () => <div className="bg-card"><Comparison /></div> };
 /** A folded group shows one figure per column. */
 export const FoldedGroupWithSummary: Story = { render: () => <div className="bg-card"><Comparison highlighted="Gold" isFolded /></div> };
+
+const SCORE = [{ team: "Kansas City Chiefs", points: ["7", "7", "3", "–"], total: "17" }, { team: "Eagles", points: ["3", "7", "0", "–"], total: "10" }];
+
+/** `columns="labelThenEven"` with `isLive`: the name wraps in its own share and the period being played is tinted. */
+export const ScoreByPeriod: Story = {
+  render: () => (
+    <div className="max-w-md bg-card">
+      <SimpleTable columns="labelThenEven" density="compact">
+        <TableHead>
+          <tr>
+            <TableHeaderCell>Team</TableHeaderCell>
+            {["1", "2", "3", "4"].map((period) => <TableHeaderCell isLive={period === "3"} key={period} numeric>{period}</TableHeaderCell>)}
+            <TableHeaderCell numeric>Total</TableHeaderCell>
+          </tr>
+        </TableHead>
+        <TableBody>
+          {SCORE.map((line) => (
+            <TableRow key={line.team}>
+              <TableHeaderCell scope="row">{line.team}</TableHeaderCell>
+              {line.points.map((points, index) => <TableCell isLive={index === 2} key={index} numeric>{points}</TableCell>)}
+              <TableCell numeric>{line.total}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </SimpleTable>
+    </div>
+  ),
+};

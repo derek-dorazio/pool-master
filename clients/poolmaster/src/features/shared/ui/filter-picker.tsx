@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 import { useNavigate } from "react-router";
 import { Select } from "./form-field";
-import { Icon } from "./icon";
+import { IconFrame } from "./icon";
 import { useAddressChoice } from "./use-address-choice";
 
 /** One choice a filter picker offers. */
@@ -137,7 +137,7 @@ function PickerBox({ label, onChange, options, testId, value }: Omit<FilterPicke
           <PickerOption key={option.value} option={option} />
         )))}
       </Select>
-      <Icon className="pointer-events-none absolute right-3 h-4 w-4" icon={ChevronDown} tone="default" />
+      <IconFrame className="pointer-events-none absolute right-3 h-4 w-4" icon={ChevronDown} tone="default" />
     </div>
   );
 }

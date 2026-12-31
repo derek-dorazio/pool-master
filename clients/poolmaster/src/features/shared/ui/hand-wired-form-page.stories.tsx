@@ -9,7 +9,7 @@ import { StickyActionBar } from "./sticky-action-bar";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
-  title: "Forms/HandWiredFormPage",
+  title: "Page templates/HandWiredFormPage",
   component: HandWiredFormPage,
   args: {
     cancelTo: "/",

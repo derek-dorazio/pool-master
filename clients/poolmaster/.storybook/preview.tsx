@@ -55,7 +55,7 @@ const preview: Preview = {
     controls: { expanded: true },
     docs: { page: PiecePage },
     // The inventory opens first; the pieces follow under their headings, in the sidebar's own order.
-    options: { storySort: { order: ['Inventory', '*'] } },
+    options: { storySort: { order: ['Inventory', 'Page templates', '*'] } },
     // The two widths every screen is checked at (rules/ux-rules.md): a phone and a laptop.
     viewport: {
       options: {
