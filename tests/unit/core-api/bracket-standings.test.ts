@@ -31,10 +31,10 @@ import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import {
-  ContestEntryOperationError,
   ContestOperationError,
   ContestService,
 } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import {
   EIGHT_SEEDS,
   eightTeamBracket,

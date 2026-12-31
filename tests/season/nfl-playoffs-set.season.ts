@@ -118,7 +118,7 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
     expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
   }
   const entrySlotId = await entrySlotOf(member.client, contestId);
-  expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } })).response?.status).toBe(200);
+  expect((await submitContestEntry({ body: {}, throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } })).response?.status).toBe(200);
 
   // A Clutch Card over the whole playoffs, from the Wild Card on (#3721): it settles only once every
   // covered Game's final box score is read, so every round's BOX_SCORES document must come.

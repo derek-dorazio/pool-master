@@ -224,8 +224,8 @@ export function createAuthHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     passwordResetService.assertConfirmAllowed(request.ip);
-    const { token, newPassword, confirmNewPassword } = request.body;
-    await passwordResetService.confirmReset(token, newPassword, confirmNewPassword);
+    const { token, newPassword } = request.body;
+    await passwordResetService.confirmReset(token, newPassword);
     return reply.send({ success: true });
   }
 

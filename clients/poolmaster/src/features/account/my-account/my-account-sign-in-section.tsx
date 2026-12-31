@@ -2,7 +2,7 @@ import { zUserPasswordChangeRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import { type z } from 'zod';
+import { z } from 'zod';
 import { changeUserPassword } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -11,14 +11,22 @@ import { SELF_USER_ID } from '../user-routing';
 import { accountActionError } from './my-account-helpers';
 import { useSectionDialog } from './use-section-dialog';
 
-type PasswordFormValues = z.infer<typeof zUserPasswordChangeRequest>;
+/** The repeat is this form's own check for a typing slip. It is never sent. */
+const passwordFormSchema = zUserPasswordChangeRequest
+  .extend({ confirmNewPassword: z.string() })
+  .refine((values) => values.newPassword === values.confirmNewPassword, {
+    path: ['confirmNewPassword'],
+    error: () => displayString('page.auth.passwordsMustMatch'),
+  });
+
+type PasswordFormValues = z.infer<typeof passwordFormSchema>;
 
 const EMPTY_PASSWORDS: PasswordFormValues = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
 
 /** My account › Sign-in: the password, with a Change action that opens its dialog. */
 export function MyAccountSignInSection() {
   const form = useForm<PasswordFormValues>({
-    resolver: zodResolver(zUserPasswordChangeRequest),
+    resolver: zodResolver(passwordFormSchema),
     mode: 'onSubmit',
     defaultValues: EMPTY_PASSWORDS,
   });
@@ -28,8 +36,8 @@ export function MyAccountSignInSection() {
   });
 
   const mutation = useInvalidatingMutation({
-    mutationFn: async (values: PasswordFormValues) => {
-      const response = await changeUserPassword({ path: { userId: SELF_USER_ID }, body: values });
+    mutationFn: async ({ currentPassword, newPassword }: PasswordFormValues) => {
+      const response = await changeUserPassword({ path: { userId: SELF_USER_ID }, body: { currentPassword, newPassword } });
       return response.data;
     },
     onSuccess: () => {

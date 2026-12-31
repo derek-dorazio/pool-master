@@ -8,14 +8,14 @@ async function openPasswordDialog() {
   return screen.findByTestId('my-account-password-dialog');
 }
 
-function typePasswords(current: string, next: string) {
+function typePasswords(current: string, next: string, repeat = next) {
   fireEvent.change(screen.getByTestId('my-account-current-password'), { target: { value: current } });
   fireEvent.change(screen.getByTestId('my-account-new-password'), { target: { value: next } });
-  fireEvent.change(screen.getByTestId('my-account-confirm-password'), { target: { value: next } });
+  fireEvent.change(screen.getByTestId('my-account-confirm-password'), { target: { value: repeat } });
 }
 
 describe('My account › Sign-in', () => {
-  it('sends the password change with the three fields typed, then closes the dialog and toasts', async () => {
+  it('sends the current and the new password, without the repeat, then closes the dialog and toasts', async () => {
     primeMyAccount();
     mockApi.changeUserPassword.mockResolvedValue({ data: { success: true } });
 
@@ -28,11 +28,24 @@ describe('My account › Sign-in', () => {
     await waitFor(() =>
       expect(mockApi.changeUserPassword).toHaveBeenCalledWith(expect.objectContaining({
         path: { userId: 'me' },
-        body: { currentPassword: 'OldPassword1', newPassword: 'NewPassword1', confirmNewPassword: 'NewPassword1' },
+        body: { currentPassword: 'OldPassword1', newPassword: 'NewPassword1' },
       })),
     );
     expect(await screen.findByText('Password changed')).toBeVisible();
     expect(screen.queryByTestId('my-account-password-dialog')).not.toBeInTheDocument();
+  });
+
+  it('refuses a repeat that does not match the new password, and sends nothing', async () => {
+    primeMyAccount();
+
+    renderMyAccount();
+
+    const dialog = await openPasswordDialog();
+    typePasswords('OldPassword1', 'NewPassword1', 'NewPassword2');
+    fireEvent.click(screen.getByTestId('my-account-password-save'));
+
+    expect(await within(dialog).findByText('Passwords must match')).toBeVisible();
+    expect(mockApi.changeUserPassword).not.toHaveBeenCalled();
   });
 
   it('keeps the dialog open with the server refusal when the current password is wrong', async () => {

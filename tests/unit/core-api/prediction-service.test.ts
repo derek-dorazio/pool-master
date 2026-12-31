@@ -28,6 +28,7 @@ import {
   type SeasonSlotPoll,
 } from '@poolmaster/shared/domain';
 import { GameResultsReader } from '../../../packages/core-api/src/modules/events/game-results-reader';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
@@ -108,7 +109,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const wakes = jest.spyOn(jobQueue, 'queued');
   // A void's results step (#3113): the event's new results version, with its board rebuild.
   const eventResults = testEventResults(testDomainEvents({ queue: jobQueue }));
-  const service = calledVia(new PredictionService({ eventResults, ...UNCONTENDED_EVENT_ROWS,
+  const service = calledVia(new PredictionService({ entryDetails: new ContestService(world.contestServiceDeps()), eventResults, ...UNCONTENDED_EVENT_ROWS,
     seats: NO_BRACKET_SEATS,
     polls: weekPollsOf(polls),
     contests: world.contestRepo(),
@@ -446,7 +447,8 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
     });
 
-    expect((await context.service.getGamePicks(context.input)).canSubmit).toBe(false);
+    // The picks are complete, which is all `canSubmit` says: the submit itself can carry the tiebreaker (#4313).
+    expect((await context.service.getGamePicks(context.input)).canSubmit).toBe(true);
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_TIEBREAKER_MISSING', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });

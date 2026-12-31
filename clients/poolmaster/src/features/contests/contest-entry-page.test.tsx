@@ -8,7 +8,7 @@ import { Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
-import { getSelectionStateQueryKey } from '@/lib/api';
+import { getContestQueryKey, getSelectionStateQueryKey } from '@/lib/api';
 
 type SelectionGroup = {
   groupId: string;
@@ -349,7 +349,7 @@ describe('ContestEntryPage', () => {
   });
 
   // pool-master-08k — guided entry selection advances through tiers and submits the completed lineup.
-  it('renders checkbox tier groups, advances focus, saves the tiebreaker and submits the completed entry', async () => {
+  it('renders checkbox tier groups, advances focus, and submits the completed entry with its name and tiebreaker in one request', async () => {
     primeCommonMocks();
     const selectedParticipantIdsByTier = new Map<string, string[]>([
       ['tier-1', []],
@@ -488,21 +488,13 @@ describe('ContestEntryPage', () => {
     fireEvent.click(screen.getByTestId('contest-entry-submit'));
 
     await waitFor(() =>
-      expect(updateContestEntryMock).toHaveBeenCalledWith({
-        path: { contestId: 'contest-1', entryId: 'entry-1' },
-        body: {
-          name: 'Sunday Charge',
-          tiebreakerValue: -12,
-        },
-      }),
-    );
-    await waitFor(() =>
       expect(submitContestEntryMock).toHaveBeenCalledWith({
         path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
+        body: { entryName: 'Sunday Charge', tiebreakerValue: -12 },
       }),
     );
-    expect(updateContestEntryMock.mock.invocationCallOrder[0])
-      .toBeLessThan(submitContestEntryMock.mock.invocationCallOrder[0]);
+    expect(submitContestEntryMock).toHaveBeenCalledTimes(1);
+    expect(updateContestEntryMock).not.toHaveBeenCalled();
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -550,6 +542,7 @@ describe('ContestEntryPage', () => {
     await waitFor(() =>
       expect(submitContestEntryMock).toHaveBeenCalledWith({
         path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
+        body: {},
       }),
     );
     expect(updateContestEntryMock).not.toHaveBeenCalled();
@@ -870,7 +863,7 @@ describe('ContestEntryPage', () => {
     });
   });
 
-  it('keeps the member on the entry page with the refusal shown when saving the finished entry is refused', async () => {
+  it('keeps the member on the entry page with the refusal shown once when the submit refuses the finished entry\'s tiebreaker', async () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({
       data: buildSelectionState([
@@ -884,7 +877,7 @@ describe('ContestEntryPage', () => {
         },
       ]),
     });
-    updateContestEntryMock.mockResolvedValue({
+    submitContestEntryMock.mockResolvedValue({
       error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries for this contest are closed.' } },
       status: 409,
     });
@@ -897,9 +890,10 @@ describe('ContestEntryPage', () => {
     fireEvent.click(screen.getByTestId('contest-entry-submit'));
 
     expect(await screen.findByText('Contest entries can only be changed before the contest starts.')).toBeInTheDocument();
+    expect(updateContestEntryMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'contestEntry.saveDetails.failed' }),
+      expect.objectContaining({ action: 'contestEntry.submit.failed' }),
       expect.any(String),
     );
     expect(mockLogger.error).not.toHaveBeenCalled();
@@ -1327,22 +1321,6 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     it('stays on the page and shows the server\'s reason when a submit is refused, logged as a rejection', async () => {
       primeCommonMocks();
       getSelectionStateMock.mockResolvedValue({ data: selectionStateWithStatus('DRAFT') });
-      updateContestEntryMock.mockResolvedValue({
-        data: {
-          contestId: 'contest-1',
-          entry: {
-            id: 'entry-1',
-            contestId: 'contest-1',
-            squad: { id: 'squad-1', name: 'Birdie Hunters' },
-            name: 'Birdie Hunters Entry 1',
-            slots: entryEvents('DRAFT'),
-            shownSlotId: entrySlotIdOf('event-1'),
-            tiebreakerValue: -12,
-            createdAt: '2026-04-15T00:00:00.000Z',
-            updatedAt: '2026-04-16T00:00:00.000Z',
-          },
-        },
-      });
       submitContestEntryMock.mockResolvedValue({
         error: {
           error: {
@@ -1777,7 +1755,6 @@ describe('ContestEntryPage — a contest of two events', () => {
 
   it('submits the shown event\'s picks through that event\'s submit, not the first event\'s', async () => {
     primeTwoEventMocks();
-    updateContestEntryMock.mockResolvedValue({ data: { entry: { id: 'entry-1' } } });
     submitContestEntryMock.mockResolvedValue({ data: { ...eventRoom('event-2'), entries: [{ id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'SUBMITTED' }] } });
 
     renderContestEntryPage();
@@ -1789,7 +1766,29 @@ describe('ContestEntryPage — a contest of two events', () => {
 
     await waitFor(() => expect(submitContestEntryMock).toHaveBeenCalledWith({
       path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-2' },
+      body: { tiebreakerValue: -12 },
     }));
     expect(submitContestEntryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a name and tiebreaker typed before the first event started out of the second event\'s submit, so it submits though their fields have gone', async () => {
+    primeTwoEventMocks();
+    submitContestEntryMock.mockResolvedValue({ data: { ...eventRoom('event-2'), entries: [{ id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'SUBMITTED' }] } });
+    const { queryClient } = renderContestEntryPage();
+    fireEvent.change(await screen.findByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
+    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Sunday Charge' } });
+    fireEvent.change(screen.getByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+
+    getContestMock.mockResolvedValue({ data: { contest: contestFixture({ sportEvents: [WEEK_1, WEEK_2], entriesOpen: false }) } });
+    await queryClient.refetchQueries({ queryKey: getContestQueryKey({ path: { contestId: 'contest-1' } }) });
+    await waitFor(() => expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('contest-entry-submit'));
+
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+    expect(submitContestEntryMock).toHaveBeenCalledWith({
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-2' },
+      body: {},
+    });
   });
 });

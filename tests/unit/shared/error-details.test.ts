@@ -34,6 +34,11 @@ describe('refusedFieldOf', () => {
   it.each([
     ['SQUAD_NAME_TAKEN', 'name'],
     ['SQUAD_NAME_TAKEN', 'teamName'],
+    ['CONTEST_ENTRY_NAME_DUPLICATE', 'name'],
+    ['CONTEST_ENTRY_NAME_DUPLICATE', 'entryName'],
+    ['CONTEST_TIEBREAKER_NOT_TAKEN', 'tiebreakerValue'],
+    ['CONTEST_TIEBREAKER_OUT_OF_RANGE', 'tiebreakerValue'],
+    ['PREDICTION_TIEBREAKER_MISSING', 'tiebreakerValue'],
     ['LEAGUE_CODE_CONFLICT', 'leagueCode'],
     ['LEAGUE_CODE_RESERVED', 'leagueCode'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {

@@ -194,8 +194,8 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * pressed, or null. It reads only the answer and the request, so the reason is a fact the API
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
- * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`); and a setting flipped by the
+ * It is used by: a game pick on a bracket, a pick'em week or a survivor week
+ * (`contests/use-game-picks.ts`); and a setting flipped by the
  * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
  * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */

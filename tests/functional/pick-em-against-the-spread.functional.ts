@@ -202,7 +202,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       [bob.client, entries.bob, 'away', 120],
     ] as const) {
       await saveGamePicks({ client, path: path(entryId), body: { picks: [1, 2, 3, 4].map((matchNumber) => pick(matchNumber, side)), tiebreakerValue } });
-      expect((await submitGamePicks({ client, path: path(entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+      expect((await submitGamePicks({ body: {}, client, path: path(entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     }
 
     // A picked game's spread is fixed: a correction now would change picks already made.

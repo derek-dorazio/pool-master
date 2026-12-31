@@ -307,9 +307,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   fact only a re-read would bring belongs on the answer (architecture ruling on #4252). A
   refused one still waits for its re-reads.
 - **One write, run apart, where one operation has two places to fail.** A screen may call
-  `useWrite` twice with the same definition (a pick's save by the games, the tiebreaker's on the
-  card), so each shows its own refusal. A screen never reads a run's request back to tell them
-  apart.
+  `useWrite` twice with the same definition, so each shows its own refusal. A screen never reads
+  a run's request back to tell them apart. One press is one request: a card whose button saves
+  several things sends them in one call the API saves whole or not at all (a submit with the
+  entry's name and tiebreaker, #4313), never a chain of writes.
 - **`run` always answers.** A definition's own function that throws (an `undo`, a list of reads)
   is logged; the press still gets its outcome.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a

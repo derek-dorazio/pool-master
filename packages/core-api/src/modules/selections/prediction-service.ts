@@ -125,6 +125,7 @@ import {
   type WeekPrediction,
 } from './prediction-engines/prediction-engine';
 import { selectionErrors, type SelectionError } from './selection-errors';
+import { saveEntryDetails, type EntryDetailsOwner } from './entry-details-save';
 import type { GamePicksReceiptNotice } from '../notifications/entry-receipts';
 import { PickEmRulesMissingError } from '../contests/pick-em-standings';
 import { loadSurvivorRecords, openWeekShapes, survivorPicksByEntry, survivorWeeksOf, type OpenSurvivorWeek, type SurvivorRecords, type SurvivorRecordsReadDeps } from '../contests/survivor-standings';
@@ -139,6 +140,8 @@ export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   configurations: Pick<ContestConfigurationRepository, 'findScoringSetupByContest' | 'findGamePickRulesByContest'>;
   entries: Pick<ContestEntryRepository, 'findById'>;
+  /** The owner of the entry's name, which a submit and a save may change with the picks (#4313). */
+  entryDetails: EntryDetailsOwner;
   /** The team of the entry a submit's receipt names, with its every owner, whom it goes to. */
   squads: Pick<SquadRepository, 'findNameWithOwners'>;
   /** Whether the viewer owns the entry's team. */
@@ -186,7 +189,16 @@ export interface GamePicksInput {
   actorUserId?: string;
 }
 
+/** A submit, with what it saves beside the picks already saved (#4313); a member left out stays as it is. */
+export interface SubmitGamePicksInput extends GamePicksInput {
+  entryName?: string;
+  /** The week's tiebreaker, which the submit is judged with. */
+  tiebreakerValue?: number;
+}
+
 export interface SaveGamePicksInput extends GamePicksInput {
+  /** The entry's new name; undefined leaves it as it is. */
+  entryName?: string;
   picks: readonly ContestEntryRoundMatchPredictionWrite[];
   /** The week's tiebreaker, its tiebreaker game's total points; undefined leaves it as it is. */
   tiebreakerValue?: number | null;
@@ -284,6 +296,7 @@ export interface GamePicksView {
   /** When the entry's picks for the event close as a whole: its first covered Game's start; null while that slot is not scheduled yet (#2013). */
   picksCloseAt: Date | null;
   ownEntry: boolean;
+  /** The picks are complete and the week can be submitted now. A tiebreaker still to give is not among its reasons: the submit can carry it. */
   canSubmit: boolean;
   /** Whether the caller can still change the entry's picks for the week (#2633). */
   /** The caller's own entry was still in draft at the week's first kickoff (#2633). */
@@ -720,20 +733,14 @@ export class PredictionService {
    * for a confidence value the pool does not allow. See the class comment for the week's status.
    * The answer says whether this save sent a submitted week back to DRAFT, so a screen never
    * works it out from the status before and after.
-   * Don't use for: an entry's name or a roster contest's tiebreaker. Use
+   * An entry's new name sent with them is saved by its owner in the same unit of work (#4313).
+   * Don't use for: renaming an entry with no picks screen, or a roster contest's tiebreaker. Use
    * `ContestService.updateEntry`.
    */
   async saveGamePicks(input: SaveGamePicksInput): Promise<SavedGamePicksView> {
     const context = await this.weekForSave(input);
     this.assertCanChange(context, input.actorUserId);
-    if (input.tiebreakerValue !== undefined) {
-      if (!this.isTiebreakerOpen(context)) throw selectionErrors.tiebreakerLocked(context.entry.id);
-      // The guess is the contest's tiebreaker's, within its range (#2018).
-      const tiebreaker = context.configuration?.tiebreaker ?? null;
-      const issue = tiebreakerGuessIssue(tiebreaker, input.tiebreakerValue);
-      if (issue === 'NOT_TAKEN') throw selectionErrors.tiebreakerNotTaken(context.entry.id);
-      if (issue === 'OUT_OF_RANGE' && tiebreaker !== null) throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
-    }
+    if (input.tiebreakerValue !== undefined) this.assertTiebreakerTaken(context, input.tiebreakerValue);
 
     const gamesById = new Map(context.games.map((game) => [game.id, game]));
     if (context.engine.onePickPerRound) {
@@ -795,24 +802,32 @@ export class PredictionService {
         tiebreakerValue: input.tiebreakerValue,
       };
     });
+    const named = await this.withEntryName(after, input.entryName);
     this.deps.logger?.info(
       { action: 'prediction.save', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, pickCount: input.picks.length, clearedCount: written?.clearedMatchIds.length ?? 0 } },
       'Saved game picks for one event of a contest entry',
     );
-    return { ...(await this.buildView(after)), returnedToDraft };
+    return { ...(await this.buildView(named)), returnedToDraft };
   }
 
   /**
    * Submits the entry's picks for the event once every game is picked and the pool's confidence
-   * values are valid, before the event's first kickoff. Submitting a submitted week changes nothing.
+   * values are valid, before the event's first kickoff. The entry's name and the week's tiebreaker
+   * sent with it are saved with it, all or none (#4313), and the week is judged with that
+   * tiebreaker. Submitting a submitted week leaves it submitted: a name or tiebreaker sent is
+   * saved under a save's rules, and nothing else changes.
    */
-  async submitGamePicks(input: GamePicksInput): Promise<GamePicksView> {
+  async submitGamePicks(input: SubmitGamePicksInput): Promise<GamePicksView> {
     const context = await this.weekForSubmit(input);
     this.assertOwner(context, input.actorUserId);
-    if (contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED) {
+    if (
+      contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED
+      && input.entryName === undefined && input.tiebreakerValue === undefined
+    ) {
       return this.buildView(context);
     }
     this.assertWeekTakesChanges(context);
+    if (input.tiebreakerValue !== undefined) this.assertTiebreakerTaken(context, input.tiebreakerValue);
     // A ranked week awaiting its poll has no games to pick yet, so nothing to submit (#2165).
     if (context.slate?.waiting === true) throw selectionErrors.slateNotSet(context.sportEvent.id);
 
@@ -828,9 +843,12 @@ export class PredictionService {
       at: context.now,
       decide: (locked) => {
         const current = this.withLockedWeek(context, locked);
-        // A submit that committed while this one waited leaves nothing to do.
-        if (contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED) return null;
-        const issue = this.findWeekIssues(current, current.predictions, contestEntrySlotTiebreaker(current.entry, current.entrySlotId)).at(0);
+        const { tiebreakerValue } = input;
+        // Submitted already, or by a submit that committed while this one waited: only a tiebreaker sent is left to write.
+        if (contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED) {
+          return tiebreakerValue === undefined ? null : { saves: [], clearedMatchIds: [], slotStatus: null, tiebreakerValue };
+        }
+        const issue = this.findWeekIssues(current, current.predictions, tiebreakerValue ?? contestEntrySlotTiebreaker(current.entry, current.entrySlotId)).at(0);
         if (issue) {
           this.deps.logger?.warn(
             { action: 'prediction.submit.refused', data: { entryId: current.entry.id, issue: issue.kind } },
@@ -838,12 +856,12 @@ export class PredictionService {
           );
           throw this.weekIssueError(current, issue);
         }
-        return { saves: [], clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), jobs: followUps.jobs };
+        return { saves: [], clearedMatchIds: [], slotStatus: contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), tiebreakerValue, jobs: followUps.jobs };
       },
     });
-    const submitted = this.withLockedWeek(context, week);
+    const submitted = await this.withEntryName(this.withLockedWeek(context, week), input.entryName);
     const view = await this.buildView(submitted);
-    if (!written) return view;
+    if (written?.slotStatus == null) return view;
     this.deps.logger?.info(
       { action: 'prediction.submit.submitted', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, contestSeasonSlotId: context.entrySlotId } },
       'Submitted a contest entry\'s game picks for one event',
@@ -1016,6 +1034,24 @@ export class PredictionService {
     };
   }
 
+  /**
+   * The week with the entry's new name, saved by its owner (#4313) once the week's own write holds
+   * the entry's lock; as it was when no name was sent.
+   */
+  private async withEntryName<Week extends Pick<PickPageWeek, 'contest' | 'entry'>>(week: Week, name: string | undefined): Promise<Week> {
+    const renamed = await saveEntryDetails(this.deps.entryDetails, week.contest, week.entry.id, { name });
+    return renamed === null ? week : { ...week, entry: { ...week.entry, name: renamed.name } };
+  }
+
+  /** Refuses a guess the week cannot take (#2018): the contest has no tiebreaker, its game's pick has locked, or it is outside the range. */
+  private assertTiebreakerTaken(context: TiebreakerWindow & Pick<PickPageWeek, 'configuration' | 'entry'>, guess: number | null): void {
+    const tiebreaker = context.configuration?.tiebreaker ?? null;
+    const issue = tiebreakerGuessIssue(tiebreaker, guess);
+    if (issue === 'NOT_TAKEN') throw selectionErrors.tiebreakerNotTaken(context.entry.id);
+    if (!this.isTiebreakerOpen(context)) throw selectionErrors.tiebreakerLocked(context.entry.id);
+    if (issue === 'OUT_OF_RANGE' && tiebreaker !== null) throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
+  }
+
   /** The refusal for the first thing stopping a week's picks from passing. */
   private weekIssueError(context: WeekRefusalFacts, issue: PredictionIssue): SelectionError {
     switch (issue.kind) {
@@ -1041,7 +1077,16 @@ export class PredictionService {
    * the contest has a tiebreaker (#2018), whatever the contest type.
    */
   private findWeekIssues(context: WeekChecks, predictions: readonly WeekPrediction[], tiebreakerValue: number | null): PredictionIssue[] {
-    const issues = context.engine.findWeekIssues({
+    const issues = this.findPickIssues(context, predictions);
+    const tiebreaker = context.configuration?.tiebreaker ?? null;
+    return tiebreaker !== null && tiebreakerValue === null
+      ? [...issues, { kind: PredictionIssueKind.TIEBREAKER_MISSING }]
+      : issues;
+  }
+
+  /** What stops the week's picks being submitted, by the engine's rules: never the tiebreaker, which the submit can carry. */
+  private findPickIssues(context: WeekChecks, predictions: readonly WeekPrediction[]): PredictionIssue[] {
+    return context.engine.findWeekIssues({
       configuration: context.configuration?.rules,
       gameMatchIds: context.games.map((game) => game.id),
       predictions,
@@ -1049,10 +1094,6 @@ export class PredictionService {
       heldConfidences: heldConfidences(context),
       season: context.season,
     });
-    const tiebreaker = context.configuration?.tiebreaker ?? null;
-    return tiebreaker !== null && tiebreakerValue === null
-      ? [...issues, { kind: PredictionIssueKind.TIEBREAKER_MISSING }]
-      : issues;
   }
 
   /**
@@ -1541,7 +1582,7 @@ export class PredictionService {
       && context.slate?.waiting !== true
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
-      && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
+      && this.findPickIssues(context, context.predictions).length === 0;
     const canEdit = this.weekPicksRefusal(context) === null;
     const missedWeek = ownEntry && status !== ContestEntryStatus.SUBMITTED && hasSportEventStarted(window, now);
 

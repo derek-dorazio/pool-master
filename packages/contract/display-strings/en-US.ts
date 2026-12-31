@@ -1577,6 +1577,7 @@ export const enUS = {
     CONTEST_ENTRY_FIELD_NOT_LOADED: 'Entries open once the event\'s field has loaded.',
     CONTEST_ENTRY_LIMIT_REACHED: 'You already have the most entries this contest allows.',
     CONTEST_ENTRY_LOCKED: 'Contest entries can only be changed before the contest starts.',
+    CONTEST_ENTRY_DEFAULT_NAME_TAKEN: 'Another of your entries already has the name a new entry would take. Rename it, then add the entry.',
     CONTEST_ENTRY_NAME_DUPLICATE: 'You already have another entry with that name in this contest.',
     CONTEST_ENTRY_NOT_FOUND: 'Entry not found.',
     CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED: 'This contest isn’t taking entries, so there’s nothing to remind anyone of.',
@@ -1711,7 +1712,6 @@ export const enUS = {
     PARTICIPANT_NOT_IN_EVENT: 'They are not in this event\'s field.',
     PARTICIPANT_NOT_SELECTABLE: 'They cannot be picked in this contest.',
     PARTICIPANT_UNAVAILABLE: 'They are no longer available to pick.',
-    PASSWORD_CONFIRMATION_MISMATCH: 'Passwords must match.',
     PASSWORD_RESET_LINK_INVALID: 'This reset link has expired or has already been used.',
     PASSWORD_RESET_RATE_LIMITED: 'Too many tries. Wait a minute and try again.',
     PAYMENTS_CHECKOUT_UNAVAILABLE: 'Paying for an expansion isn’t available yet.',
@@ -4743,7 +4743,6 @@ export const enUS = {
       previewTiersNotSet: "This event's tiers aren't set yet, so its {{participants}} can't be shown by tier.",
       previewNotPriced: "This event's {{participants}} aren't priced yet.",
       finishSubmitClosed: 'Submitting is closed.',
-      finishTiebreakerFailed: 'We could not save your tiebreaker. Please try again.',
       roundsComplete: '{{round}} — Complete',
       roundsInProgress: '{{round}} — In Progress',
       // Creating a contest: its formats and form errors.

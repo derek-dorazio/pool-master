@@ -10,14 +10,18 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { ClutchCardsRunningDetails, LeagueCodeRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
+import type { ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
+  CONTEST_ENTRY_NAME_DUPLICATE: EntryNameRefusalDetails;
+  CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
+  CONTEST_TIEBREAKER_OUT_OF_RANGE: EntryTiebreakerRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
+  PREDICTION_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
@@ -46,11 +50,15 @@ export type ErrorDetailsArgs<C extends ApiErrorCode> = [C] extends [never] ? [] 
 
 /** Every code that carries details, keyed so a code added to the table does not compile until it is here too. */
 const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
+  CONTEST_ENTRY_NAME_DUPLICATE: true,
+  CONTEST_TIEBREAKER_NOT_TAKEN: true,
+  CONTEST_TIEBREAKER_OUT_OF_RANGE: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,
+  PREDICTION_TIEBREAKER_MISSING: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,
