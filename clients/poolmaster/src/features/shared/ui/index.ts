@@ -12,7 +12,7 @@ export { BackButton, CreateButton, DeleteButton, EditButton } from "./named-butt
 export { copyToClipboard } from "./clipboard";
 export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";
-export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction } from "./pick-choice";
+export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction, type PickNumber, type TrialPickNumber } from "./pick-choice";
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
 export { Page } from "./page";
 export { PendingPage } from "./pending-page";

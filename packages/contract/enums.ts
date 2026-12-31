@@ -653,6 +653,20 @@ export const SlotPicksRefusalOrder = explicitOrder<SlotPicksRefusal>({
   [SlotPicksRefusal.PICK_LOCKED]: 8,
 });
 
+/** Why an entry cannot pick one of a game's teams though the game takes its picks, as the API's game picks answer it and the pick saves refuse by. */
+export const GameSidePickRefusal = {
+  /** The team was withdrawn from the event after its draw. */
+  TEAM_WITHDRAWN: 'TEAM_WITHDRAWN',
+  /** The entry used the team in another week of a survivor season. */
+  TEAM_USED: 'TEAM_USED',
+} as const;
+export type GameSidePickRefusal = (typeof GameSidePickRefusal)[keyof typeof GameSidePickRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
+  [GameSidePickRefusal.TEAM_WITHDRAWN]: 0,
+  [GameSidePickRefusal.TEAM_USED]: 1,
+});
+
 /** Why a viewer cannot start an entry in a contest now, as the API's `getContest` answers it and the entry create refuses. */
 export const ContestEntryRefusal = {
   /** The contest takes no entries: its entries are not open yet, or have closed. */

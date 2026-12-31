@@ -4,11 +4,13 @@ import { useSavedInPlaceOf, type ApiSaveOnPress, type WriteRequest } from "@/lib
 import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
+import { PickNumberSelect, SavingPickNumber, type PickNumber, type TrialPickNumber } from "./pick-number";
 import { SavedLine } from "./saved-line";
 import { Text } from "./text";
 import { usePickSave, type PickAction } from "./use-pick-save";
 
 export type { PickAction } from "./use-pick-save";
+export type { PickNumber, TrialPickNumber } from "./pick-number";
 
 /** How many of a set's choices can be chosen: `one` (each press replaces the last) or `several` (each press adds or takes away). */
 type Selects = "one" | "several";
@@ -107,9 +109,14 @@ type PickChoiceCell = {
 };
 
 export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook & (
-  | { pick: PickAction<TAnswer, TRequest>; trial?: undefined }
+  | {
+    pick: PickAction<TAnswer, TRequest>;
+    trial?: undefined;
+    /** A number saved with the pick (a confidence pool's), drawn beside the choice while it is the one chosen. */
+    number?: PickNumber<TRequest>;
+  }
   /** A choice that saves nothing: the commissioner's trial of a pick screen before the contest exists. `isHeld` while the trial's own read is on its way. */
-  | { pick?: undefined; trial: { choose: () => void; isHeld: boolean } }
+  | { pick?: undefined; trial: { choose: () => void; isHeld: boolean }; number?: TrialPickNumber }
 );
 
 /**
@@ -133,6 +140,10 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  *   presses waiting behind it go back with it, since they were made on a state that did not
  *   happen, and the one message says how many were not saved either.
  * - `unavailable`: it cannot be pressed, and says why at its end.
+ * - `number`: a value saved with the pick stands beside the choice while it shows as chosen, so it
+ *   moves with the pick. Changing it is a run of the same write, with the same refusal message,
+ *   and it is held, never queued, while anything of the group is on its way. On an `unavailable`
+ *   choice it shows and takes no change, since saving it would send the refused pick again.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.
  *
@@ -141,9 +152,19 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * shows (a list's `views`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
-  const { children, isChosen, look, pick, testId, trial, unavailable } = props;
-  if (pick !== undefined) return <SavingPickChoice isChosen={isChosen} look={look} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
-  return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
+  const { children, isChosen, look, testId, unavailable } = props;
+  if (props.pick !== undefined) return <SavingPickChoice isChosen={isChosen} look={look} number={props.number} pick={props.pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  const { number, trial } = props;
+  return (
+    <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld || unavailable !== undefined} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
+      <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>
+    </WithNumber>
+  );
+}
+
+/** The choice with its number beside it, the choice taking the rest of the row. The row is there before the number is, so the button keeps the keyboard's place when it becomes the chosen one. */
+function WithNumber({ children, number, takesNumber }: { children: ReactNode; number: ReactNode; takesNumber: boolean }) {
+  return takesNumber ? <div className="flex min-w-0 items-stretch gap-2">{children}{number}</div> : children;
 }
 
 /** A board's cell as a pick choice. For `BoardCell` alone, so it is not exported from the shared layer: a page gives `BoardCell` a `pick`. */
@@ -157,7 +178,7 @@ export function CellPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, c
   return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId}>{children}</SavingPickChoice>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, look, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; pick: PickAction<TAnswer, TRequest> }) {
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, look, number, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; number?: PickNumber<TRequest>; pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
   const save = usePickSave(pick);
   const { piece, queued } = save;
@@ -174,19 +195,21 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, childr
   const isHeld = save.isGroupBusy && queued.length === 0;
 
   return (
-    <PickChoiceSurface
-      cell={cell}
-      isBusy={own !== undefined && !givesWay}
-      isChosen={shownChosen}
-      isHeld={isHeld}
-      look={look}
-      // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
-      onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
-      testId={testId}
-      unavailable={unavailable}
-    >
-      {children}
-    </PickChoiceSurface>
+    <WithNumber number={number && shownChosen ? <SavingPickNumber isHeld={unavailable !== undefined} number={number} pick={pick} /> : null} takesNumber={number !== undefined}>
+      <PickChoiceSurface
+        cell={cell}
+        isBusy={own !== undefined && !givesWay}
+        isChosen={shownChosen}
+        isHeld={isHeld}
+        look={look}
+        // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
+        onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
+        testId={testId}
+        unavailable={unavailable}
+      >
+        {children}
+      </PickChoiceSurface>
+    </WithNumber>
   );
 }
 
@@ -200,13 +223,12 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
   const { selects } = useSet();
   const reasonId = useId();
   const isUnavailable = unavailable !== undefined;
-  const showsReason = isUnavailable && !isChosen;
   const ignoresPress = isBusy || isHeld || isUnavailable || (selects === "one" && isChosen);
   return (
     <button
       aria-busy={isBusy || undefined}
       aria-checked={selects === "one" ? isChosen : undefined}
-      aria-describedby={showsReason ? reasonId : undefined}
+      aria-describedby={isUnavailable ? reasonId : undefined}
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
       aria-disabled={isBusy || isHeld || isUnavailable || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
@@ -245,7 +267,7 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
         </>
       )}
       {/* A row has no room at its end, which its facts take: the drawing shows the reason in its own line, and here it is only spoken. */}
-      {showsReason ? look === "row" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
+      {isUnavailable ? look === "row" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
     </button>
   );
 }

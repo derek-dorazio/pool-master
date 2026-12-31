@@ -212,6 +212,10 @@ export const enUS = {
       LOCKED: 'Picks are locked. Scores appear once picks are revealed.',
       PICK_LOCKED: 'This pick is locked. Its result appears once picks are revealed.',
     },
+    GameSidePickRefusal: {
+      TEAM_WITHDRAWN: 'Withdrawn',
+      TEAM_USED: 'Used',
+    },
     ContestEntryRefusal: {
       ENTRIES_CLOSED: 'Entries are closed.',
       NO_TEAM: 'You need a team in this league to enter.',
@@ -2642,6 +2646,8 @@ export const enUS = {
       startBody: 'You\'ll be the commissioner. Next we\'ll help you invite members, check your settings and set up your first contest.',
     },
     shared: {
+      pickNumberNone: '–',
+      pickNumberOption: '{{value}} · {{note}}',
       badgeDetail: '{{words}} · {{detail}}',
       badgeOff: 'Off',
       badgeOn: 'On',
@@ -4454,9 +4460,9 @@ export const enUS = {
       editLoading: 'Loading contest...',
       // A pick'em week's games.
       gamesNotRanked: 'Not ranked',
+      gamesSwapsWith: 'swaps with {{team}}',
       gamesConfidenceValue: 'Confidence {{n}}',
-      gamesConfidence: 'Confidence',
-      gamesChooseValue: 'Choose a value',
+      gamesConfidence: 'Confidence, {{team}}',
       gamesTiebreakerGame: 'Tiebreaker game',
       gamesLocked: 'Locked',
       gamesLocksAt: 'Locks {{when}}',

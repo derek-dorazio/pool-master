@@ -25,7 +25,7 @@ export interface PickEmBoardGame extends Pick<WeekGame, 'status'> {
 }
 
 /** A team as a game row names it: by its short name where it has one, so a game fits a phone row. */
-function teamLabel(team: Pick<WeekGameTeam, 'name' | 'shortName'>): string {
+export function teamLabel(team: Pick<WeekGameTeam, 'name' | 'shortName'>): string {
   return team.shortName ?? team.name;
 }
 

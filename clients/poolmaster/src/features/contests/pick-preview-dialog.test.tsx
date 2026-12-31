@@ -96,6 +96,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
       inSlate: true,
+      canPick: true,
       pick: pickedTeam
         ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
         : null,
@@ -199,8 +200,8 @@ describe('Preview contest entry', () => {
   });
 
   it('draws a pick\'em setup\'s games with their spreads, asking for them by its scoring\'s pick basis, and a tap only asks for the screen again', async () => {
-    previewGamePicksMock.mockImplementation(({ body }: { body: { picks: unknown[] } }) =>
-      Promise.resolve({ data: gamesPreview({}, body.picks.length ? bills : null) }));
+    previewGamePicksMock.mockImplementation(({ body }: { body: { change?: unknown } }) =>
+      Promise.resolve({ data: gamesPreview({}, body.change ? bills : null) }));
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
@@ -222,7 +223,8 @@ describe('Preview contest entry', () => {
       body: {
         sportEventId: nflEvent.id,
         rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
-        picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' }],
+        picks: [],
+        change: { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' },
         pickBasis: 'AGAINST_THE_SPREAD',
       },
     }));
