@@ -45,7 +45,7 @@ import {
   PredictionVoidReason,
   type SportEventRoundSlot,
   ContestType,
-  contestEntrySlotStatus,
+  contestEntrySlotStatus, isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   entrySlotScope,
   entrySlotOfCoveredSlot,
@@ -947,7 +947,7 @@ export class PredictionService {
     const context = await this.weekForSubmit(input);
     this.assertOwner(context, input.actorUserId);
     if (
-      contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED
+      isEntrySubmittedOn(context.entry, context.entrySlotId)
       && input.entryName === undefined && input.tiebreakerValue === undefined
     ) {
       return this.buildView(context);
@@ -971,7 +971,7 @@ export class PredictionService {
         const current = this.withLockedWeek(context, locked);
         const { tiebreakerValue } = input;
         // Submitted already, or by a submit that committed while this one waited: only a tiebreaker sent is left to write.
-        if (contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED) {
+        if (isEntrySubmittedOn(current.entry, current.entrySlotId)) {
           return tiebreakerValue === undefined ? null : { saves: [], clearedMatchIds: [], slotStatus: null, tiebreakerValue };
         }
         const issue = this.findWeekIssues(current, current.predictions, tiebreakerValue ?? contestEntrySlotTiebreaker(current.entry, current.entrySlotId)).at(0);
@@ -1069,7 +1069,7 @@ export class PredictionService {
     const contestSeasonSlotId = contest === null || covered === undefined ? null : entrySlotOfCoveredSlot(contest, covered.contestSeasonSlotId);
     if (entry === null || contest === null || contestSeasonSlotId === null) return false;
     // A week not submitted has nothing to reopen, so its games are not read.
-    if (contestEntrySlotStatus(entry, contestSeasonSlotId) !== ContestEntryStatus.SUBMITTED) return false;
+    if (!isEntrySubmittedOn(entry, contestSeasonSlotId)) return false;
     const context = await this.weekForReopen(contest, contestSeasonSlotId, entry);
     if (hasSportEventStarted(context.window, context.now)) return false;
     const { returnedToDraft } = await this.writeWeek(context, (current) => ({ after: current.predictions, saves: [], clearedMatchIds: [] }));
@@ -1100,7 +1100,7 @@ export class PredictionService {
         const current = this.withLockedWeek(context, locked);
         const change = plan(current);
         if (change === null) return null;
-        const submitted = contestEntrySlotStatus(current.entry, current.entrySlotId) === ContestEntryStatus.SUBMITTED;
+        const submitted = isEntrySubmittedOn(current.entry, current.entrySlotId);
         const tiebreakerValue = change.tiebreakerValue === undefined ? contestEntrySlotTiebreaker(current.entry, current.entrySlotId) : change.tiebreakerValue;
         const issue = this.findWeekIssues(current, change.after, tiebreakerValue).at(0);
         let slotStatus: ContestEntryStatusMove | null = null;
@@ -1323,7 +1323,7 @@ export class PredictionService {
         : { pickWindow: engine.pickWindow },
       {
         own: context.ownEntry,
-        submitted: contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED,
+        submitted: isEntrySubmittedOn(context.entry, context.entrySlotId),
         out: season !== null && isOutBefore(season),
         onlyPickLocked: this.lockedOnlyPick(context) !== null,
       },
@@ -1887,7 +1887,7 @@ export class PredictionService {
    * root admin can complete a week by hand with a game that has no result.
    */
   private savedScore(context: Pick<PickPageWeek, 'entry' | 'entrySlotId' | 'season'>, kept: readonly ContestEntryRoundMatchPrediction[]): WeekScore | null {
-    if (contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED) return null;
+    if (!isEntrySubmittedOn(context.entry, context.entrySlotId)) return null;
     const picks = new Map(kept.map((pick) => [pick.sportEventRoundMatchId, { outcome: pick.settled?.result ?? PickOutcome.PENDING, points: pick.settled?.points ?? null }]));
     // Nothing is added up in a survivor pool, whose picks earn no points.
     const points = context.season !== null ? null : kept.reduce((total, pick) => total + (pick.settled?.points ?? 0), 0);

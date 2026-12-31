@@ -29,6 +29,7 @@ import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, Cont
 import {
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
+  NOT_BEGUN_CONTEST_STATUSES,
   CONTEST_STATUS_MOVES,
   ContestStatus,
   isDeclaredStatusMove,
@@ -58,7 +59,7 @@ import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGame
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, type EventContestsJobPayload } from './event-contests-job-requests';
+import { activateEventContestsJob, type EventContestsJobPayload } from './event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 export interface FinishedSportEventSettlement {
@@ -150,9 +151,6 @@ export interface EventLifecycleContestDeps {
   /** Builds the go-live job's own next run, at the next contest's cutoff (#2927). */
   goLiveJobs: JobRequests;
 }
-
-/** The contests read at a cutoff (`CONTEST_STATUSES_AT_CUTOFF`): the lifecycle sweep finds events by the same list. */
-const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
 
 /** How soon a settle job that found a contest not live, and no go-live job for it, looks again (#2927). */
 const GO_LIVE_RECHECK_MS = 60 * 1000;
@@ -483,7 +481,7 @@ export class EventLifecycleService {
    */
   private async goLive(sportEvent: SportEventRow, now: Date): Promise<{ activated: number; nextCutoff?: Date }> {
     let nextCutoff: number | undefined;
-    const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, AT_CUTOFF);
+    const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, NOT_BEGUN_CONTEST_STATUSES);
     const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
     // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
     const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);

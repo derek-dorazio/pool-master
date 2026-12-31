@@ -17,7 +17,6 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import {
-  ContestEntryStatus,
   ContestStatus,
   LeaderboardKind,
   LineupValue,
@@ -25,7 +24,7 @@ import {
   ScoringDefinition,
   ScoringFamily,
   SeasonSlotStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   contestRoundCoverage,
   contestSetChoice,
@@ -456,7 +455,7 @@ export class ContestEntryStandingService {
    * nothing, so none of its picks show, as on the board.
    */
   private async weekPicks(contest: ContestWithDraw, entry: ContestEntryWithSquad, slot: ContestCoveredSlot, own: boolean) {
-    if (contestEntrySlotStatus(entry, slot.contestSeasonSlotId) !== ContestEntryStatus.SUBMITTED) return [];
+    if (!isEntrySubmittedOn(entry, slot.contestSeasonSlotId)) return [];
     const picks = weeklyTeamPicks(await this.deps.gamePicks.findInSeasonSlots([entry.id], [slot.seasonSlotId]));
     if (picks.length === 0) return [];
     const [event, matches] = await Promise.all([this.readEvent(eventOf(slot)), this.deps.eventGames.matchSchedules(picks.map((pick) => pick.sportEventRoundMatchId))]);

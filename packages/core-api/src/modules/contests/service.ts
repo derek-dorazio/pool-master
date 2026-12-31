@@ -84,7 +84,7 @@ import {
   TemplateCoverageMode,
   ContestEntryRefusal,
   ContestEntryStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   contestEntrySlotSubmittedAt,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
@@ -105,6 +105,9 @@ import {
   GamePickBasis,
   scoreRankOf,
   contestHasEntryRoom,
+  doesBoardStandLevel,
+  hasContestBegun,
+  isContestVisibleToMembers,
   entrySlotOfCoveredSlot,
   squadHasEntryRoom,
   soleItem,
@@ -430,7 +433,7 @@ export class ContestService {
 
   /** Whether the contest is a DRAFT the viewer may not see (#117): only its commissioners and root admins may. */
   private async hidesDraftFrom(contest: Pick<ContestRow, 'status' | 'leagueId'>, viewer: ContestViewer): Promise<boolean> {
-    return contest.status === ContestStatus.DRAFT && !(await this.canManageContests(contest.leagueId, viewer));
+    return !isContestVisibleToMembers(contest) && !(await this.canManageContests(contest.leagueId, viewer));
   }
 
   /**
@@ -551,7 +554,7 @@ export class ContestService {
     if (await this.canManageContests(leagueId, viewer)) {
       return contests;
     }
-    return contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
+    return contests.filter(isContestVisibleToMembers);
   }
 
   /**
@@ -1168,7 +1171,7 @@ export class ContestService {
     const contestId = contest.id;
     const now = this.now();
     // No event's picks are revealed while the contest takes entries, unless a draw dealt them.
-    if (contest.drawnAt === undefined && (contest.status === ContestStatus.DRAFT || contest.status === ContestStatus.OPEN)) {
+    if (contest.drawnAt === undefined && !hasContestBegun(contest)) {
       throw new ContestOperationError(
         'The leaderboard is not available until contest picks are revealed.',
         'CONTEST_LEADERBOARD_PICKS_HIDDEN',
@@ -1304,7 +1307,7 @@ export class ContestService {
 
     // Live before the first score (#1768, #2632), every entry holds 1st together; a final board
     // with nothing scored (every event cancelled) keeps its entries unplaced, never crowning all.
-    const standsLevel = contest.status === ContestStatus.ACTIVE && totals.length > 0 && totals.every((total) => total.score === null);
+    const standsLevel = doesBoardStandLevel(contest, totals, (total) => total.score !== null);
     const levelPlace = scoreRankOf(1, totals.length > 1);
     // A whole-Season entry's teams with no row in the shown event's field (#2971): listed beside
     // its picks, scoring nothing there, and out once that field is known to be whole.
@@ -1446,8 +1449,7 @@ export class ContestService {
       throw leaderboardScoringRefusal(contestId, error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason);
     }
     // Level until a pick comes true: a pick on a round worth no points is right too.
-    const standsLevel = contest.status === ContestStatus.ACTIVE && standings.entries.length > 0
-      && standings.entries.every(({ score }) => score.points === 0 && score.correctPickCount === 0);
+    const standsLevel = doesBoardStandLevel(contest, standings.entries, ({ score }) => score.points !== 0 || score.correctPickCount !== 0);
     return boardOf(standings.tiebreakerActual, standings.entries.map((standing) => ({
       ...rowOf(standing), points: standing.score.points, maxPossiblePoints: standing.score.maxPossiblePoints,
     })), standsLevel, liveBracketOf(standings));
@@ -1621,7 +1623,7 @@ export class ContestService {
       const standings = await this.deps.standings.findByContest(contestId);
       // Its settle ranked each entry that submitted a week that counted: each has a saved standing.
       const countedWeekIds = weeks.filter((week) => week.settled && !week.cancelled).map((week) => week.weekId);
-      const ranked = counted.filter((entry) => countedWeekIds.some((weekId) => contestEntrySlotStatus(entry, weekId) === ContestEntryStatus.SUBMITTED)).map((entry) => entry.id);
+      const ranked = counted.filter((entry) => countedWeekIds.some((weekId) => isEntrySubmittedOn(entry, weekId))).map((entry) => entry.id);
       requireSavedStandings(contestId, [...ranked, ...weeks.flatMap(({ cells }) => [...cells.keys()])], standings);
       for (const { contestEntryId, position, displayPosition, totalScore, correctPickCount } of standings) {
         const total = totals.get(contestEntryId);
@@ -1664,7 +1666,7 @@ export class ContestService {
       contestId,
       contestStatus: contest.status,
       // Level until a pick comes true.
-      standsLevel: contest.status === ContestStatus.ACTIVE && rows.length > 0 && rows.every((row) => row.correctPickCount === 0),
+      standsLevel: doesBoardStandLevel(contest, rows, (row) => row.correctPickCount !== 0),
       currentWeekId: boardCurrentWeek(contestWeeks)?.weekId ?? null,
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
@@ -1746,7 +1748,7 @@ export class ContestService {
     // and the entry is out for not submitting.
     // Each week is submitted on its own slot (18.A0).
     const shownPick = (entry: ContestEntryWithSquad, contestSeasonSlotId: string, pick: SurvivorSeasonPick | undefined) =>
-      pick !== undefined && contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED && (namedWeekIds.has(contestSeasonSlotId) || isRevealed(pick.sportEventRoundMatchId))
+      pick !== undefined && isEntrySubmittedOn(entry, contestSeasonSlotId) && (namedWeekIds.has(contestSeasonSlotId) || isRevealed(pick.sportEventRoundMatchId))
         ? pick
         : undefined;
     const shown = season.entries.flatMap(({ entry, picks }) =>
@@ -1831,8 +1833,7 @@ export class ContestService {
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
       contestStatus: contest.status,
-      standsLevel: contest.status === ContestStatus.ACTIVE && entries.length > 0
-        && entries.every((entry) => entry.weeks.every(({ outcome }) => outcome === null || outcome === SurvivorWeekOutcome.PENDING)),
+      standsLevel: doesBoardStandLevel(contest, entries, (entry) => entry.weeks.some(({ outcome }) => outcome !== null && outcome !== SurvivorWeekOutcome.PENDING)),
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
       currentWeekLive: boardCurrentWeekLive(currentWeek, decidedOf),

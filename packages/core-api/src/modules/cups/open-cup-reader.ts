@@ -5,6 +5,7 @@
  */
 import type { ChampionshipEventReader, ChampionshipSeasonReader, ContestFinishRepository, CountableCupContest, CrownedCupContestRecord, CupCrowningRecord, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, PointsProfileRepository, SeasonIdentity, SlotEventName } from '@poolmaster/shared/db';
 import {
+  podiumPlaceFor,
   assertNever,
   ContestStatus,
   contestCountsInCup,
@@ -552,7 +553,7 @@ function tallyCup(profile: PointsProfile, squads: readonly Squad[], counted: rea
       squad,
       points: finishes.reduce((sum, row) => sum + row.points, 0),
       wins: finishes.filter((row) => row.finish.place === 1).length,
-      podiums: finishes.filter((row) => row.finish.place <= 3).length,
+      podiums: finishes.filter((row) => podiumPlaceFor(row.finish.place) !== null).length,
       contestsCounted: finishes.length,
     };
   });

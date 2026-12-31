@@ -11,7 +11,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, ContestStatus, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
+import { UNFINISHED_CONTEST_STATUSES, ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
@@ -22,9 +22,6 @@ import { handFactSourceOf } from './admin-entry-source';
 import type { EventGamesReads } from './event-games-reader';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
-
-/** Contests on a game that a cancellation still ends: every status but COMPLETED. */
-const UNENDED_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] as const;
 
 export interface GameStatusEntryDeps {
   sportEvents: Pick<SportEventRepository, 'findHandEntryState'>;
@@ -93,7 +90,7 @@ export class GameStatusEntry {
 
   /** What cancelling the match reaches: its standing picks and the contests they are in, and the squares contests on it not yet ended, where it is the match's Game 1. Three counts, one read. */
   private async reachOf({ match, game }: NamedScheduledGame): Promise<GameCancelledEntryConsequence> {
-    const reach = await this.deps.contests.countCancellationReach({ sportEventRoundMatchId: match.id, gameOneId: game.gameNumber === 1 ? game.id : null, squaresStatuses: UNENDED_CONTEST_STATUSES });
+    const reach = await this.deps.contests.countCancellationReach({ sportEventRoundMatchId: match.id, gameOneId: game.gameNumber === 1 ? game.id : null, squaresStatuses: UNFINISHED_CONTEST_STATUSES });
     return { reach: AdminEntryReach.GAME_CANCELLED, ...reach };
   }
 }

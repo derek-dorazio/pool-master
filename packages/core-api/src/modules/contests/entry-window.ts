@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 
 /**
@@ -271,9 +271,6 @@ export const PickWindow = {
 } as const;
 export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
 
-/** Contest statuses whose events take picks: OPEN, and ACTIVE while a later event is still to start. */
-const PICKING_STATUSES = ACTIVE_LEAGUE_CONTEST_STATUSES;
-
 /** Whether the contest's league is inactive, so it takes no entries or pick changes (#2692, `isLeagueReadOnly`). */
 function isContestLeagueReadOnly(contest: Pick<Contest, 'leagueStatus'>): boolean {
   return isLeagueReadOnly({ status: contest.leagueStatus });
@@ -329,8 +326,7 @@ export function picksRevealOf(
   }
   // The window's start date is its lock (`cutoffTiming`).
   const lock = { locksAt: window.startDate };
-  const live = contest.status !== ContestStatus.DRAFT && contest.status !== ContestStatus.OPEN;
-  return live && isLocked(lock, now) ? { revealed: true, revealsAt: null } : { revealed: false, revealsAt: lock.locksAt };
+  return hasContestBegun(contest) && isLocked(lock, now) ? { revealed: true, revealsAt: null } : { revealed: false, revealsAt: lock.locksAt };
 }
 
 /** Whether one window's picks are visible to everyone in the league now (`picksRevealOf`). */
@@ -383,7 +379,7 @@ export function areMatchPicksOpen(
     case PickWindow.UNTIL_EVENT_START:
       return areEventPicksOpen(contest, sportEvent, now);
     case PickWindow.UNTIL_MATCH_START:
-      if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
+      if (!doesContestTakePicks(contest.status) || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
         return false;
       }
       return !isSportEventStatusFinished(sportEvent.status) && matchLocksAt(match) !== null && !isMatchLocked(match, now);
@@ -425,7 +421,7 @@ export function slotPicksRefusal(
 ): SlotPicksRefusal | null {
   if (entry?.own === false) return SlotPicksRefusal.NOT_OWN_ENTRY;
   if (isContestLeagueReadOnly(contest)) return SlotPicksRefusal.LEAGUE_READ_ONLY;
-  if (!PICKING_STATUSES.includes(contest.status)) return SlotPicksRefusal.CONTEST_NOT_PICKING;
+  if (!doesContestTakePicks(contest.status)) return SlotPicksRefusal.CONTEST_NOT_PICKING;
   if (contest.drawnAt !== undefined) return SlotPicksRefusal.DRAWN;
   if (entry?.out === true) return SlotPicksRefusal.ENTRY_OUT;
   if (entry?.submitted === false && hasSportEventStarted(window, now)) return SlotPicksRefusal.NOT_SUBMITTED_IN_TIME;
@@ -513,7 +509,7 @@ export function areMatchPicksRevealed(
     case PickWindow.UNTIL_EVENT_START:
       return areEventPicksRevealed(contest, sportEvent, now);
     case PickWindow.UNTIL_MATCH_START:
-      if (contest.status === ContestStatus.DRAFT || contest.status === ContestStatus.OPEN) {
+      if (!hasContestBegun(contest)) {
         return false;
       }
       return contest.status === ContestStatus.COMPLETED
@@ -607,7 +603,7 @@ export function isContestPickingOver(
   contest: Pick<Contest, 'status' | 'drawnAt'>,
   slots: readonly { allLocked: boolean }[],
 ): boolean {
-  if (contest.status === ContestStatus.DRAFT) return false;
-  if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined) return true;
+  if (isContestInSetUp(contest)) return false;
+  if (!doesContestTakePicks(contest.status) || contest.drawnAt !== undefined) return true;
   return slots.every((slot) => slot.allLocked);
 }

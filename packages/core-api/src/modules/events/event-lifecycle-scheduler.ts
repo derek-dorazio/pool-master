@@ -33,11 +33,11 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { CONTEST_GOES_LIVE_FROM } from '@poolmaster/shared/domain';
+import { CONTEST_GOES_LIVE_FROM, NOT_BEGUN_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
-import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF } from './event-contests-job-requests';
+import { activateEventContestsJob } from './event-contests-job-requests';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -90,7 +90,7 @@ export class EventLifecycleScheduler {
     // started; once it has, a contest goes live at its first covered Game, and a squares contest
     // at its game's kickoff, mid-event (#711): the job works out which.
     // A completed event is swept too while an OPEN contest covers it: its go-live job was lost (#2927).
-    const sportEventIds = await this.options.sportEvents.findIdsWithContestsAtCutoff(this.now(), CONTEST_STATUSES_AT_CUTOFF, CONTEST_GOES_LIVE_FROM);
+    const sportEventIds = await this.options.sportEvents.findIdsWithContestsAtCutoff(this.now(), NOT_BEGUN_CONTEST_STATUSES, CONTEST_GOES_LIVE_FROM);
     if (sportEventIds.length === 0) return;
     // The event lifecycle sweep's timer starts each event's go-live (a sweep holds the job starter, #3152).
     const queuedCount = await this.options.jobs.enqueueAll(sportEventIds.map((sportEventId) => activateEventContestsJob(this.options.jobs, sportEventId)));

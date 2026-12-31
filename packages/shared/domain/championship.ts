@@ -2,6 +2,7 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
+import { podiumPlaceFor } from './podium';
 import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, ContestType, RecordType, type SquadStatus } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
@@ -144,7 +145,7 @@ export function tallyChampionship(
     tally.played += 1;
     tally.places.push(finish.place);
     if (finish.place <= CHAMPIONSHIP_MATRIX_PLACES) tally.finishes[finish.place - 1] = itemAt(tally.finishes, finish.place - 1, 'place count') + 1;
-    if (finish.place <= 3) tally.podiums += 1;
+    if (podiumPlaceFor(finish.place) !== null) tally.podiums += 1;
   }
   return [...tallies.values()].map(({ places, ...tally }) => ({ ...tally, medals: medalsOf(places) }));
 }
