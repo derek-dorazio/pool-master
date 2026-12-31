@@ -193,6 +193,12 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
 export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
   does: WriteEffects<TAnswer, TRequest> & Pick<WriteWords<TRequest, undefined>, 'refused'> & {
+    /**
+     * Required for this kind: a save on a press is over when the API answers, before any
+     * re-read, so the reads its choices show are filled from the answer here. A fact only a
+     * re-read would bring belongs on the answer.
+     */
+    caches: NonNullable<WriteEffects<TAnswer, TRequest>['caches']>;
     toastWhen: (answer: TAnswer, request: TRequest) => ToastMessage | null;
   },
 ): ApiSaveOnPress<TAnswer, TRequest> {
@@ -214,6 +220,15 @@ function refusalWords(error: Error, refused: WriteRefused): string {
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
   const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;
   return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
+}
+
+/**
+ * A run's refusal in words, with one press's own display values laid over the definition's: for
+ * a shared piece whose press carries values only its screen knows (a pick's word for a game).
+ * The same wording as every other refusal, so the browser's own words are never shown.
+ */
+export function refusalWordsOf(write: { readonly refused: WriteRefused }, error: Error, ofThisPress: WriteRefused): string {
+  return refusalWords(error, { ...write.refused, ...ofThisPress });
 }
 
 declare const madeByUseWrite: unique symbol;
@@ -245,7 +260,12 @@ export type WriteAction<TAnswer, TRequest, TShown = undefined> = {
    * `refused` sentence, else the shared one. Null otherwise. The shared pieces show this.
    */
   refusal: string | null;
-  /** True from the press until the reads the write made stale are back, so a Save is not live again before its page changes. */
+  /**
+   * True from the press until the reads the write made stale are back, so a Save is not live
+   * again before its page changes. For a save on a press, true only until the API answers: what
+   * the choices show comes from the answer (`caches`), and a fact only a re-read would bring
+   * belongs on the answer. A refused save on a press still waits for its re-reads.
+   */
   isPending: boolean;
   /** Forgets the last run's failure: a dialog opened again starts clean. */
   reset: () => void;
@@ -316,8 +336,10 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
           // Whatever a definition's functions do, the press is always answered.
           settle({ saved: true, answer });
         }
-        // The write stays pending until the reads are back, though `run` has answered.
-        await rereads;
+        // The write stays pending until the reads are back, though `run` has answered. A save on a
+        // press is over when the API answers: its answer already filled the reads the choices
+        // show, so the next press is not kept waiting for a re-read that runs behind it.
+        if (!('savesOnPress' in write)) await rereads;
       },
       onError: async (error, { request, settle }, undo) => {
         const payload = { action: `${effects.log.action}.failed`, data: idsOf(request), err: error };
@@ -353,45 +375,137 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
   return { error, isPending, refusal, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
 }
 
-/** A save on a press that shares its definition with others on the page, and knows about their runs. */
+/** What a group of writes is made of; any `ApiWrite` is one. */
+type WaitingWrite = { readonly effects: { readonly log: { readonly action: string } } };
+
+/** The writes each grouped write waits with, itself among them. A write in no group waits only with its own runs. */
+const groupOf = new WeakMap<WaitingWrite, ReadonlySet<WaitingWrite>>();
+
+/**
+ * Names the writes that wait for each other: while one of them runs, the shared pieces hold every
+ * press on the others. A pick, its unpick, the Submit that must not pass a pick on its way and
+ * the card's save are one group (architecture ruling on #4252). Call it once, at module level,
+ * beside the definitions; nothing lists the writes at a point of use, since the group is found
+ * from any member. A write is in at most one group, so a second membership is refused here.
+ */
+export function writesThatWait(first: WaitingWrite, second: WaitingWrite, ...rest: readonly WaitingWrite[]): void {
+  const group: ReadonlySet<WaitingWrite> = new Set([first, second, ...rest]);
+  for (const write of group) {
+    if (groupOf.has(write)) throw new Error(`${write.effects.log.action} already waits with a group of writes; a write is in at most one`);
+    groupOf.set(write, group);
+  }
+}
+
+/**
+ * The writes a write waits with, as one value that every member answers alike: the key by which
+ * the pieces that share a group share anything else (the one refusal message).
+ */
+export function waitsWith(write: WaitingWrite): object {
+  const group = groupOf.get(write) ?? new Set([write]);
+  // A write in no group is a group of one, kept so it answers the same value each time.
+  if (!groupOf.has(write)) groupOf.set(write, group);
+  return group;
+}
+
+/** The runs of a write and of every write it waits with: the one reader of "the runs of this group". */
+function runsWaitedOn(write: WaitingWrite) {
+  const group = waitsWith(write) as ReadonlySet<unknown>;
+  return { predicate: (mutation: Mutation) => group.has(mutation.meta?.['write']) };
+}
+
+/**
+ * Whether any write of the group is on its way, for the feature hook of a card whose button is
+ * not yet a shared piece that waits by itself (the pick screens' Name and submit card).
+ */
+export function useIsWaitedOn(write: WaitingWrite): boolean {
+  const filters = useMemo(() => runsWaitedOn(write), [write]);
+  return useMutationState({ filters, select: ({ state }) => state.status === 'pending' }).some(Boolean);
+}
+
+/**
+ * Which run the group started last, from any place on the page, as a number that only grows; 0
+ * before the first. For what must give way when the group's next run starts: a refusal a pick
+ * choice or a pick screen's own save shows is taken away by the next run of any write in the
+ * group. A refusal shown by a piece that does not read this (a Submit's own) is not.
+ */
+export function useLatestRunOf(write: WaitingWrite): number {
+  const filters = useMemo(() => runsWaitedOn(write), [write]);
+  // Oldest first.
+  return useMutationState({ filters, select: ({ mutationId }) => mutationId }).at(-1) ?? 0;
+}
+
+/**
+ * The one "Saved" of a group of saves on a press: shown when the last save on a press the group
+ * ran, from any place on the page, landed; cleared when the next starts, and never after a
+ * refusal. Runs from before the line was put on the page do not count, so a page opened again
+ * starts with no "Saved". For the shared piece that draws the group's `SavedLine`.
+ */
+export function useSavedInPlaceOf<TAnswer, TRequest>(write: ApiSaveOnPress<TAnswer, TRequest>): SavedInPlace {
+  const queryClient = useQueryClient();
+  const filters = useMemo(() => runsWaitedOn(write), [write]);
+  const [lastRunBefore] = useState(() => queryClient.getMutationCache().getAll().at(-1)?.mutationId ?? 0);
+  // Oldest first.
+  const saves = useMutationState({
+    filters,
+    select: ({ meta, mutationId, state }) => ({
+      isCounted: mutationId > lastRunBefore && (meta?.['write'] as { savesOnPress?: boolean } | undefined)?.savesOnPress === true,
+      isSaved: state.status === 'success',
+    }),
+  }).filter((run) => run.isCounted);
+  const isShown = saves.at(-1)?.isSaved === true;
+  return useMemo(() => ({ isShown }) as SavedInPlace, [isShown]);
+}
+
+/** A save on a press that shares its group with others on the page, and knows about their runs. */
 export type SharedSaveOnPress<TAnswer, TRequest> = WriteAction<TAnswer, TRequest> & {
   savedInPlace: SavedInPlace;
-  /** Another place's run of the same definition is on its way, so this one waits. */
+  /** Another place's run of the group is on its way, so this one waits. */
   isHeld: boolean;
-  /** The last run of the definition to start was this place's own, so its "Saved" is the one to show. */
+  /** The last run of the group to start was this place's own, so its "Saved" is the one to show. */
   isLatest: boolean;
-  /** Whether any run of the definition is on its way at this instant, for a press that comes before the last one has rendered. */
+  /** Whether a press now would run this definition: false for the instant a piece is between two definitions of its group. */
+  isFor: (write: ApiSaveOnPress<TAnswer, TRequest>) => boolean;
+  /** Whether any run of the group is on its way at this instant, for a press that comes before the last one has rendered. */
   isAnyRunning: () => boolean;
 };
 
 /**
- * `useWrite` for a shared piece that several of stand on a page, each running the same save on a
- * press (the `Switch`): one saves at a time and one "Saved" shows, with no group for a page to
- * forget (architecture ruling on #4254). It is the one reader of "the runs of this definition".
+ * `useWrite` for a shared piece that several of stand on a page, each running a save on a press
+ * (the `Switch`, the pick choice): one saves at a time, with no group for a page to forget
+ * (architecture rulings on #4254 and #4252). The pieces that wait for each other are those given
+ * the same definition, and those whose definitions `writesThatWait` names together.
  *
  * Runs belong together by the identity of the definition object, which is why a definition is
  * made once at module level. One made while rendering would match nothing and hold nothing, so it
- * is refused. For `shared/ui` only: a screen gives the piece its write.
+ * is refused. A piece may be given another definition of the same group from one render to the
+ * next (a row that picks with one operation and unpicks with another); it finishes a run with the
+ * definition that started it. For `shared/ui` only: a screen gives the piece its write.
  */
 export function useSharedSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   write: ApiSaveOnPress<TAnswer, TRequest>,
 ): SharedSaveOnPress<TAnswer, TRequest> {
-  const [firstWrite] = useState(write);
-  if (firstWrite !== write) throw new Error(`${write.effects.log.action} is defined while rendering; define the write once, at module level`);
+  const [inUse, setInUse] = useState(write);
+  // A piece may move between the definitions of its own group (a row picks with one and unpicks with another), and nowhere else.
+  if (inUse !== write && waitsWith(inUse) !== waitsWith(write)) {
+    throw new Error(`${write.effects.log.action} is defined while rendering; define the write once, at module level`);
+  }
 
   const queryClient = useQueryClient();
   const runner = useId();
-  const own = useWriteAs(write, runner);
-  const ofThisWrite = { predicate: (mutation: Mutation) => mutation.meta?.['write'] === write };
+  const own = useWriteAs(inUse, runner);
+  // The definition a run started with finishes it: the piece takes up its new one once that run is over.
+  if (inUse !== write && !own.isPending) setInUse(write);
+  const ofThisGroup = useMemo(() => runsWaitedOn(write), [write]);
   // Oldest first.
   const runs = useMutationState({
-    filters: ofThisWrite,
+    filters: ofThisGroup,
     select: ({ meta, state }) => ({ isOwn: meta?.['runner'] === runner, isRunning: state.status === 'pending' }),
   });
   return {
     ...own,
+    isFor: (asked) => asked === inUse,
     isHeld: runs.some((run) => run.isRunning && !run.isOwn),
     isLatest: runs.at(-1)?.isOwn === true,
-    isAnyRunning: () => queryClient.isMutating(ofThisWrite) > 0,
+    isAnyRunning: () => queryClient.isMutating(ofThisGroup) > 0,
   };
 }

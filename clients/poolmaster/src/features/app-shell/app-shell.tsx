@@ -19,6 +19,7 @@ import { buildCreateLeagueDestination } from "@/features/leagues/create-league-f
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
 import { ShellNavigation } from "./navigation/shell-navigation";
+import { useOpenAtTop } from "./use-open-at-top";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
 import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
 
@@ -29,6 +30,7 @@ const HOW_TO_PLAY_PATH = "/how-to-play";
 const PLANS_PATH = "/plans";
 
 export function AppShell() {
+  useOpenAtTop();
   const location = useLocation();
   const navigate = useNavigate();
   const { leagueCode } = useParams();

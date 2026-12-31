@@ -1,5 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
+import { ChoiceList } from "./choice-list";
+import { FilterPicker } from "./filter-picker";
 import { NavigationBar, type NavigationItem } from "./navigation-bar";
+import { ViewFilter } from "./view-filter";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const item = (id: string, label: string, extra: Partial<NavigationItem> = {}): NavigationItem => ({ id, label, testId: `nav-${id}`, to: `/${id}`, ...extra });
 
@@ -17,9 +21,24 @@ const phone = { viewport: { defaultViewport: "mobile1" } };
 const meta = {
   title: "Navigation/NavigationBar",
   component: NavigationBar,
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    inventory: [
+      {
+        piece: { NavigationBar },
+        kind: "composite",
+        job: "The bar under the app bar and its attached rows: where you are and where you can go, in the league, Commissioner tools and Manage.",
+        useWhen: "Never from a page. The app shell draws it from the navigation map; a new page gets an entry in its mode's map.",
+        notWhen: [
+          { when: "choosing a record", use: { FilterPicker } },
+          { when: "showing part of one list", use: { ViewFilter } },
+          { when: "a choice inside a form", use: { ChoiceList } },
+        ],
+      },
+    ],
+  },
   args: { mode: "league", label: "League", items: leagueItems, current: "home", endLink: item("tools", "Commissioner tools") },
-} satisfies Meta<typeof NavigationBar>;
+} satisfies GalleryMeta<typeof NavigationBar>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

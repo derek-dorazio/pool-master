@@ -1,8 +1,11 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useRef } from "react";
 import { Button } from "./button";
 import { StickyActionBar } from "./sticky-action-bar";
 import { Text } from "./text";
+import { FormPage } from "./form-page";
+import { PublicInviteJoinPage } from "./page-templates";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 function Page() {
   const watched = useRef<HTMLDivElement>(null);
@@ -24,8 +27,22 @@ function Page() {
 const meta = {
   title: "Layout/StickyActionBar",
   component: Page,
-  parameters: { viewport: { defaultViewport: "mobile1" } },
-} satisfies Meta<typeof Page>;
+  parameters: {
+    viewport: { defaultViewport: "mobile1" },
+    inventory: [
+      {
+        piece: { StickyActionBar },
+        kind: "primitive",
+        job: "The slim bar a phone keeps at the bottom while the block it stands in for is out of view. Wider screens never show it.",
+        useWhen: "A long page's one action must stay in reach on a phone, such as an event page's hero button or a pick page's submit section.",
+        notWhen: [
+          { when: "the page is a full-page edit, which brings it", use: { FormPage } },
+          { when: "the page is an invite or join page, which brings it", use: { PublicInviteJoinPage } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Page>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

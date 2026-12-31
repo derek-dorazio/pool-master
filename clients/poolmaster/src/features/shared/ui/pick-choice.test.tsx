@@ -1,0 +1,643 @@
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState, type ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
+import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
+import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
+import { Toaster } from "./toaster";
+
+type Request = { path: { entryId: string }; body: { team: string; chosen: boolean } };
+type Answer = { chosen: string[]; returnedToDraft: boolean };
+type Send = (request: Request) => Promise<Answer>;
+
+const saveOf = (send: Send, action = "pick.save"): ApiSaveOnPress<Answer, Request> => apiSaveOnPress(() => ({ mutationFn: send }), {
+  // No read is cached here: the harness itself holds what the answer says.
+  caches: () => [],
+  invalidates: () => [],
+  log: { feature: "pick-choice-test", action },
+  refused: { fallback: "We could not save that pick." },
+  toastWhen: (answer) => (answer.returnedToDraft ? { title: "Your entry is a draft again" } : null),
+});
+
+/** A send the test settles itself, one press at a time. */
+function heldSend() {
+  const waiting: { land: (answer: Answer) => void; refuse: (error: Error) => void }[] = [];
+  const send = vi.fn((_request: Request) => new Promise<Answer>((resolve, reject) => {
+    waiting.push({ land: resolve, refuse: reject });
+  }));
+  const next = () => {
+    const first = waiting.shift();
+    if (first === undefined) throw new Error("No press is waiting");
+    return first;
+  };
+  return { send, next };
+}
+
+type Team = { name: string; unavailable?: string };
+
+/**
+ * A set of choices as a page holds it: each shows what the API last answered, here kept by the
+ * wrapped send as a cache filled with the answer would.
+ */
+function Choices({ chosenAtStart = [], selects = "one", teams, write, unpick, children }: {
+  chosenAtStart?: string[];
+  selects?: "one" | "several";
+  teams: Team[];
+  write: (saved: (chosen: string[]) => void) => ApiSaveOnPress<Answer, Request>;
+  /** A second definition, for the press that takes a choice away. */
+  unpick?: (saved: (chosen: string[]) => void) => ApiSaveOnPress<Answer, Request>;
+  children?: (pick: ApiSaveOnPress<Answer, Request>) => ReactNode;
+}) {
+  const [chosen, setChosen] = useState(chosenAtStart);
+  const [definitions] = useState(() => {
+    const pick = write(setChosen);
+    const taken = unpick?.(setChosen);
+    if (taken !== undefined) writesThatWait(pick, taken);
+    return { pick, unpick: taken ?? pick };
+  });
+  return (
+    <>
+      <PicksSavedLine testId="saved" write={definitions.pick} />
+      <PickChoiceSet label="Bills at Chiefs" selects={selects}>
+        {teams.map((team) => {
+          const isChosen = chosen.includes(team.name);
+          return (
+            <PickChoice
+              isChosen={isChosen}
+              key={team.name}
+              pick={{
+                write: isChosen ? definitions.unpick : definitions.pick,
+                request: { path: { entryId: "entry-1" }, body: { team: team.name, chosen: !isChosen } },
+                label: team.name,
+              }}
+              testId={team.name}
+              unavailable={team.unavailable}
+            >
+              {team.name}
+            </PickChoice>
+          );
+        })}
+      </PickChoiceSet>
+      {children?.(definitions.pick)}
+    </>
+  );
+}
+
+/** Builds the page's definition around a send, telling the page each answer as the cache would. */
+const keeping = (send: Send, action?: string) => (saved: (chosen: string[]) => void) => saveOf(async (request) => {
+  const answer = await send(request);
+  saved(answer.chosen);
+  return answer;
+}, action);
+
+function inApp(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{children}<Toaster /></QueryClientProvider>);
+}
+
+const BILLS_CHIEFS: Team[] = [{ name: "Bills" }, { name: "Chiefs" }];
+const radio = (name: string) => screen.getByRole("radio", { name: new RegExp(name) });
+const pressed = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
+const answer = (...chosen: string[]): Answer => ({ chosen, returnedToDraft: false });
+
+afterEach(() => dismissAllToasts());
+
+describe("PickChoice saves its own press", () => {
+  it("shows where it is going at once, busy with a spinner, and sends the request it was given", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+
+    await waitFor(() => expect(radio("Chiefs")).toHaveAttribute("aria-busy", "true"));
+    expect(radio("Chiefs")).toBeChecked();
+    expect(within(radio("Chiefs")).getByTestId("pick-choice-busy-spinner")).toBeInTheDocument();
+    expect(send).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Chiefs", chosen: true } });
+
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    expect(radio("Chiefs")).toBeChecked();
+    expect(within(radio("Chiefs")).getByTestId("pick-choice-chosen-mark")).toBeInTheDocument();
+  });
+
+  it("ignores a second press on the choice while its save is on its way", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(radio("Chiefs"));
+
+    expect(send).toHaveBeenCalledTimes(1);
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("holds every other choice while one saves, ignoring a press on them, and releases them when the save lands", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(radio("Bills")).toHaveAttribute("aria-disabled", "true"));
+    expect(radio("Bills")).toBeEnabled();
+    expect(radio("Bills")).not.toHaveAttribute("aria-busy");
+    fireEvent.click(radio("Bills"));
+    expect(send).toHaveBeenCalledTimes(1);
+
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-disabled"));
+    fireEvent.click(radio("Bills"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("shows the choice made before as no longer chosen while the newly pressed one saves, in a set that takes one", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices chosenAtStart={["Bills"]} teams={BILLS_CHIEFS} write={keeping(send)} />);
+    expect(radio("Bills")).toBeChecked();
+
+    fireEvent.click(radio("Chiefs"));
+
+    await waitFor(() => expect(radio("Bills")).not.toBeChecked());
+    expect(radio("Chiefs")).toBeChecked();
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    expect(radio("Bills")).not.toBeChecked();
+  });
+
+  it("does nothing on a press of the choice already chosen in a set that takes one, and does not dim it", () => {
+    const { send } = heldSend();
+    inApp(<Choices chosenAtStart={["Bills"]} teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Bills"));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(radio("Bills")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("says one Saved for the group after a pick lands, and clears it when the next press starts", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+    expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+    expect(getShownToasts()).toHaveLength(0);
+
+    fireEvent.click(radio("Bills"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toBeEmptyDOMElement());
+    next().land(answer("Bills"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+  });
+
+  it("shows the toast the write's definition answers for a save the API says sent the entry back to draft", async () => {
+    const send = vi.fn(() => Promise.resolve({ chosen: ["Chiefs"], returnedToDraft: true }));
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Your entry is a draft again"]));
+  });
+
+  it("goes back when refused, names the pick and the reason in the app-level message, and says no Saved", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices chosenAtStart={["Bills"]} teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).toBeChecked());
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Chiefs", description: "We could not save that pick.", tone: "danger" }),
+    ]));
+    expect(radio("Chiefs")).not.toBeChecked();
+    expect(radio("Bills")).toBeChecked();
+    expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+  });
+
+  it("names the pick in the refusal though the refusal took the choice off the page", async () => {
+    const { next, send } = heldSend();
+    function Page() {
+      const [teams, setTeams] = useState(BILLS_CHIEFS);
+      return (
+        <Choices
+          teams={teams}
+          write={(saved) => saveOf(async (request) => {
+            try {
+              const landed = await send(request);
+              saved(landed.chosen);
+              return landed;
+            } catch (refusal) {
+              // The re-read after the refusal no longer has the row.
+              setTeams([{ name: "Bills" }]);
+              throw refusal;
+            }
+          })}
+        />
+      );
+    }
+    inApp(<Page />);
+
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Chiefs" })]));
+    expect(screen.queryByRole("radio", { name: /Chiefs/ })).not.toBeInTheDocument();
+  });
+
+  it("takes the last refusal away at the next press on any choice of the group", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().refuse(new ApiError({}, 409));
+    await waitFor(() => expect(getShownToasts()).toHaveLength(1));
+    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-disabled"));
+
+    fireEvent.click(radio("Bills"));
+
+    await waitFor(() => expect(getShownToasts()).toHaveLength(0));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("words a refusal with the screen's own values when the pick carries them", async () => {
+    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
+    function Page() {
+      const [write] = useState(() => saveOf(send));
+      return (
+        <PickChoiceSet label="Arsenal v Chelsea" selects="one">
+          <PickChoice
+            isChosen={false}
+            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", refused: { context: "gamePicks", values: { match: "match" } } }}
+          >
+            Arsenal
+          </PickChoice>
+        </PickChoiceSet>
+      );
+    }
+    inApp(<Page />);
+
+    fireEvent.click(radio("Arsenal"));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Arsenal", description: "That match has started, so its pick is locked." }),
+    ]));
+  });
+
+  it.each([
+    ["the API cannot be reached", new TypeError("Failed to fetch")],
+    ["the API answers with a fault of its own", new ApiError({}, 500)],
+  ])("says the write's own sentence and Try again, never the browser's words, when %s and the pick carries the screen's values", async (_case, failure) => {
+    const send = vi.fn(() => Promise.reject(failure));
+    function Page() {
+      const [write] = useState(() => saveOf(send));
+      return (
+        <PickChoiceSet label="Arsenal v Chelsea" selects="one">
+          <PickChoice
+            isChosen={false}
+            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", refused: { context: "gamePicks", values: { match: "match" } } }}
+          >
+            Arsenal
+          </PickChoice>
+        </PickChoiceSet>
+      );
+    }
+    inApp(<Page />);
+
+    fireEvent.click(radio("Arsenal"));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Arsenal", description: "We could not save that pick. Try again." }),
+    ]));
+  });
+
+  it("takes the last refusal away when any other write of the group runs, not only a press on a choice", async () => {
+    const { next, send } = heldSend();
+    const submitSend = heldSend();
+    function Page() {
+      const [submitWrite] = useState(() => apiWrite(() => ({ mutationFn: submitSend.send }), { invalidates: () => [], log: { feature: "pick-choice-test", action: "pick.submitAfterRefusal" } }));
+      const [write] = useState(() => {
+        const pick = saveOf(send, "pick.saveBeforeSubmit");
+        writesThatWait(pick, submitWrite);
+        return pick;
+      });
+      const submit = useWrite(submitWrite);
+      return (
+        <>
+          <PickChoiceSet label="Bills at Chiefs" selects="one">
+            <PickChoice isChosen={false} pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Chiefs", chosen: true } }, label: "Chiefs" }}>Chiefs</PickChoice>
+          </PickChoiceSet>
+          <button onClick={() => void submit.run({ path: { entryId: "entry-1" }, body: { team: "", chosen: false } })} type="button">Submit</button>
+        </>
+      );
+    }
+    inApp(<Page />);
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().refuse(new ApiError({}, 409));
+    await waitFor(() => expect(getShownToasts()).toHaveLength(1));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(getShownToasts()).toHaveLength(0));
+    submitSend.next().land(answer());
+  });
+
+  it("keeps a refusal just shown when another choice of the group is first drawn while the refused save is still reading again", async () => {
+    const { next, send } = heldSend();
+    // The first read answers; the re-read after the refusal stays on its way.
+    const read = vi.fn().mockResolvedValueOnce("week").mockReturnValue(new Promise<string>(() => undefined));
+    function Page() {
+      useQuery({ queryKey: ["pick-choice-test-week"], queryFn: read });
+      const [reopened, setReopened] = useState(false);
+      const [write] = useState(() => apiSaveOnPress<Answer, Request>(() => ({ mutationFn: send }), {
+        caches: () => [],
+        invalidates: () => [],
+        log: { feature: "pick-choice-test", action: "pick.saveThenReread" },
+        rereadsWhenRefused: () => [["pick-choice-test-week"]],
+        toastWhen: () => null,
+      }));
+      const choice = (name: string) => (
+        <PickChoice isChosen={false} pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: name, chosen: true } }, label: name }}>{name}</PickChoice>
+      );
+      return (
+        <>
+          <PickChoiceSet label="Bills at Chiefs" selects="one">{choice("Chiefs")}</PickChoiceSet>
+          {reopened ? <PickChoiceSet label="Bears at Packers" selects="one">{choice("Packers")}</PickChoiceSet> : null}
+          <button onClick={() => setReopened(true)} type="button">A game reopens</button>
+        </>
+      );
+    }
+    inApp(<Page />);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().refuse(new ApiError({}, 409));
+    await waitFor(() => expect(getShownToasts()).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "A game reopens" }));
+    await screen.findByRole("radio", { name: /Packers/ });
+
+    expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Chiefs" })]);
+  });
+
+  it("shows a set's pick as the API now says it while a choice of another set saves, though the set's own last press was for another choice", async () => {
+    const { next, send } = heldSend();
+    function Page() {
+      const [chosen, setChosen] = useState<string[]>([]);
+      const [write] = useState(() => saveOf(async (request) => {
+        const landed = await send(request);
+        setChosen(landed.chosen);
+        return landed;
+      }, "pick.saveInTwoSets"));
+      const choice = (name: string) => (
+        <PickChoice isChosen={chosen.includes(name)} pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: name, chosen: true } }, label: name }}>{name}</PickChoice>
+      );
+      return (
+        <>
+          <PickChoiceSet label="Bills at Chiefs" selects="one">{choice("Bills")}{choice("Chiefs")}</PickChoiceSet>
+          <PickChoiceSet label="Bears at Packers" selects="one">{choice("Bears")}{choice("Packers")}</PickChoiceSet>
+          <button onClick={() => setChosen(["Chiefs"])} type="button">A later read says Chiefs</button>
+        </>
+      );
+    }
+    inApp(<Page />);
+    fireEvent.click(radio("Bills"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-busy"));
+    // A later read (the member's other device, the live contest's poll) says the pick is now the other team.
+    fireEvent.click(screen.getByRole("button", { name: "A later read says Chiefs" }));
+    expect(radio("Chiefs")).toBeChecked();
+
+    fireEvent.click(radio("Packers"));
+    await waitFor(() => expect(radio("Packers")).toHaveAttribute("aria-busy", "true"));
+
+    expect(radio("Chiefs")).toBeChecked();
+    expect(radio("Bills")).not.toBeChecked();
+    next().land(answer("Chiefs", "Packers"));
+    await waitFor(() => expect(radio("Packers")).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("cannot be pressed when unavailable, and says why at its end and to a screen reader", () => {
+    const { send } = heldSend();
+    inApp(<Choices teams={[{ name: "Bills", unavailable: "Used · Week 11" }, { name: "Chiefs" }]} write={keeping(send)} />);
+
+    fireEvent.click(radio("Bills"));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(radio("Bills")).toHaveAttribute("aria-disabled", "true");
+    expect(radio("Bills")).toHaveTextContent("Used · Week 11");
+    expect(radio("Bills")).toHaveAccessibleDescription("Used · Week 11");
+    expect(radio("Chiefs")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps the keyboard's place on the pressed choice while it saves and after", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    radio("Chiefs").focus();
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).toHaveAttribute("aria-busy", "true"));
+    expect(radio("Chiefs")).toHaveFocus();
+    expect(radio("Chiefs")).toBeEnabled();
+
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    expect(radio("Chiefs")).toHaveFocus();
+  });
+
+  it("moves between a set's choices with the arrow keys without choosing, wrapping at the ends", () => {
+    const { send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    radio("Bills").focus();
+    fireEvent.keyDown(radio("Bills"), { key: "ArrowRight" });
+    expect(radio("Chiefs")).toHaveFocus();
+    fireEvent.keyDown(radio("Chiefs"), { key: "ArrowDown" });
+    expect(radio("Bills")).toHaveFocus();
+    fireEvent.keyDown(radio("Bills"), { key: "ArrowLeft" });
+    expect(radio("Chiefs")).toHaveFocus();
+
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("PickChoice in a set that takes several", () => {
+  const GOLFERS: Team[] = [{ name: "Scheffler" }, { name: "McIlroy" }, { name: "Rahm" }];
+
+  it("draws pressed buttons in a named group, adds a choice on a press and leaves the others chosen", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices chosenAtStart={["Scheffler"]} selects="several" teams={GOLFERS} write={keeping(send)} />);
+    expect(screen.getByRole("group", { name: "Bills at Chiefs" })).toBeInTheDocument();
+    expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(pressed("Rahm"));
+
+    await waitFor(() => expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true"));
+    expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "true");
+    next().land(answer("Scheffler", "Rahm"));
+    await waitFor(() => expect(pressed("Rahm")).not.toHaveAttribute("aria-busy"));
+    expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("takes a chosen one away on a press, through the second definition, holding the choices of both definitions as one group", async () => {
+    const picks = heldSend();
+    const unpicks = heldSend();
+    inApp(<Choices chosenAtStart={["Scheffler"]} selects="several" teams={GOLFERS} unpick={keeping(unpicks.send, "pick.unselect")} write={keeping(picks.send, "pick.select")} />);
+
+    fireEvent.click(pressed("Scheffler"));
+
+    await waitFor(() => expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "false"));
+    expect(unpicks.send).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Scheffler", chosen: false } });
+    // A choice of the other definition waits for it.
+    await waitFor(() => expect(pressed("Rahm")).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(pressed("Rahm"));
+    expect(picks.send).not.toHaveBeenCalled();
+
+    unpicks.next().land(answer());
+    await waitFor(() => expect(pressed("Rahm")).not.toHaveAttribute("aria-disabled"));
+    // One Saved for the group, whichever definition ran last.
+    expect(screen.getByTestId("saved")).toHaveTextContent("Saved");
+    fireEvent.click(pressed("Rahm"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+    picks.next().land(answer("Rahm"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+  });
+});
+
+describe("a Submit named in the picks' group", () => {
+  type SubmitRequest = { path: { entryId: string } };
+
+  /** The card's button as a feature hook holds it until the shared Submit button waits by itself. */
+  function Submit({ pick, submit }: { pick: ApiSaveOnPress<Answer, Request>; submit: ApiWrite<object, SubmitRequest> }) {
+    const isWaitedOn = useIsWaitedOn(pick);
+    const write = useWrite(submit);
+    return <button disabled={isWaitedOn} onClick={() => void write.run({ path: { entryId: "entry-1" } })} type="button">Submit</button>;
+  }
+
+  function page(pickSend: Send, submitSend: (request: SubmitRequest) => Promise<object>) {
+    const submit = apiWrite(() => ({ mutationFn: submitSend }), { invalidates: () => [], log: { feature: "pick-choice-test", action: "pick.submit" } });
+    return (
+      <Choices
+        teams={BILLS_CHIEFS}
+        write={(saved) => {
+          const pick = keeping(pickSend)(saved);
+          writesThatWait(pick, submit);
+          return pick;
+        }}
+      >
+        {(pick) => <Submit pick={pick} submit={submit} />}
+      </Choices>
+    );
+  }
+
+  it("sends nothing on a Submit press during a pick's save, and can be pressed again when the save lands", async () => {
+    const picks = heldSend();
+    const submitSend = vi.fn(() => Promise.resolve({}));
+    inApp(page(picks.send, submitSend));
+
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(submitSend).not.toHaveBeenCalled();
+
+    picks.next().land(answer("Chiefs"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submitSend).toHaveBeenCalledTimes(1));
+  });
+
+  it("holds the choices while the Submit is on its way, and keeps the picks' Saved as it was", async () => {
+    const picks = heldSend();
+    let landSubmit: () => void = () => undefined;
+    const submitSend = vi.fn(() => new Promise<object>((resolve) => {
+      landSubmit = () => resolve({});
+    }));
+    inApp(page(picks.send, submitSend));
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(1));
+    picks.next().land(answer("Chiefs"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(radio("Bills")).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(radio("Bills"));
+    expect(picks.send).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("saved")).toHaveTextContent("Saved");
+
+    landSubmit();
+    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-disabled"));
+  });
+});
+
+describe("PickChoice that saves nothing (a setup preview's trial)", () => {
+  it("runs the trial on a press, and is held while the preview says so", () => {
+    const choose = vi.fn();
+    const { rerender } = render(
+      <PickChoiceSet label="Bills at Chiefs" selects="one">
+        <PickChoice isChosen={false} trial={{ choose, isHeld: false }}>Chiefs</PickChoice>
+      </PickChoiceSet>,
+    );
+    fireEvent.click(radio("Chiefs"));
+    expect(choose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PickChoiceSet label="Bills at Chiefs" selects="one">
+        <PickChoice isChosen={false} trial={{ choose, isHeld: true }}>Chiefs</PickChoice>
+      </PickChoiceSet>,
+    );
+    fireEvent.click(radio("Chiefs"));
+    expect(choose).toHaveBeenCalledTimes(1);
+    expect(radio("Chiefs")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("refuses to stand outside a set, which is what says how many can be chosen", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(() => render(<PickChoice isChosen={false} trial={{ choose: () => undefined, isHeld: false }}>Chiefs</PickChoice>)).toThrow(/PickChoiceSet/);
+    quiet.mockRestore();
+  });
+});
+
+describe("the group's Saved line and the group itself", () => {
+  it("starts with no Saved on a page opened again after a pick was saved on it", async () => {
+    const send = vi.fn(() => Promise.resolve(answer("Chiefs")));
+    const write = saveOf(send);
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const page = (key: string) => (
+      <QueryClientProvider client={client} key={key}>
+        <PicksSavedLine testId="saved" write={write} />
+        <PickChoiceSet label="Bills at Chiefs" selects="one">
+          <PickChoice isChosen={false} pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Chiefs", chosen: true } }, label: "Chiefs" }}>Chiefs</PickChoice>
+        </PickChoiceSet>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page("first"));
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+
+    rerender(page("opened-again"));
+
+    expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+  });
+
+  it("refuses a write a second group, since a write waits with at most one", () => {
+    const first = saveOf(() => Promise.resolve(answer()), "pick.first");
+    const second = saveOf(() => Promise.resolve(answer()), "pick.second");
+    const third = saveOf(() => Promise.resolve(answer()), "pick.third");
+    writesThatWait(first, second);
+
+    expect(() => writesThatWait(second, third)).toThrow("pick.second already waits with a group of writes");
+  });
+});

@@ -221,3 +221,26 @@ test('an invited member joins a league on a phone from the bar at the bottom of 
     await context.close();
   }
 });
+
+test('a page opened from the foot of a long page opens at the top, and Back returns to the foot of the first page', async ({ page }) => {
+  const scrolledTo = () => page.evaluate(() => window.scrollY);
+  // Plans is read first, so it opens at its full length the second time. A page that opens short
+  // while it loads makes the browser drop the old scroll position by itself.
+  await page.goto('/plans');
+  await expect(page.getByTestId('public-plans-compare')).toBeVisible();
+  await page.getByTestId('app-shell-footer-how-to-play').tap();
+  // The contest types are read from the API and fill most of the page: its foot is not in place before them.
+  await expect(page.locator('[data-testid^="how-to-play-format-"]').first()).toBeVisible();
+  const plansLink = page.getByTestId('app-shell-footer-plans');
+  await plansLink.scrollIntoViewIfNeeded();
+  const leftAt = await scrolledTo();
+  expect(leftAt, 'the page is longer than the phone, so its footer is reached by scrolling').toBeGreaterThan(500);
+
+  await plansLink.tap();
+  await expect(page).toHaveURL(/\/plans$/);
+  await expect.poll(scrolledTo).toBe(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/how-to-play$/);
+  await expect.poll(scrolledTo).toBe(leftAt);
+});
