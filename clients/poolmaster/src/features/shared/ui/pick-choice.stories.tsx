@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { apiSaveOnPress, type ApiSaveOnPress } from "@/lib/api-writes";
+import type { ApiSaveOnPress } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
-import { answerAfter } from "@/test/gallery-sends";
+import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { SectionCard } from "./section-card";
 
@@ -11,14 +11,7 @@ type Answer = { game: string; team: string; chosen: boolean };
 type Send = (request: Request) => Promise<Answer>;
 
 // The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
-const saveOf = (send: Send) => apiSaveOnPress<Answer, Request>(() => ({ mutationFn: send }), {
-  // No read is cached here: the harness itself holds what the answer says.
-  caches: () => [],
-  invalidates: () => [],
-  log: { feature: "gallery", action: "gallery.pick" },
-  refused: { fallback: "That game has started, so its pick is locked." },
-  toastWhen: () => null,
-});
+const saveOf = (send: Send) => gallerySaveOnPress(send, { action: "gallery.pick", refused: "That game has started, so its pick is locked." });
 const neverLands = saveOf(() => new Promise<Answer>(() => undefined));
 const isRefused = saveOf(answerAfter(800, () => { throw new ApiError({}, 409); }));
 
