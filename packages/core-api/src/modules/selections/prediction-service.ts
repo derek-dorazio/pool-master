@@ -448,6 +448,7 @@ function weekMatchIdsOf({ coverage }: Pick<EntrySlotScope, 'coverage'>, matches:
 /** Why a submit is refused, by what stops the picks passing (#4323): an entry that is out has its week closed to it. */
 const SUBMIT_REFUSAL_OF_ISSUE: Record<PickIssue['kind'], PicksSubmitRefusal> = {
   [PredictionIssueKind.WEEK_INCOMPLETE]: PicksSubmitRefusal.PICKS_INCOMPLETE,
+  [PredictionIssueKind.CONFIDENCE_MISSING]: PicksSubmitRefusal.CONFIDENCE_MISSING,
   [PredictionIssueKind.CONFIDENCE_INVALID]: PicksSubmitRefusal.CONFIDENCE_INVALID,
   [PredictionIssueKind.ONE_PICK_REQUIRED]: PicksSubmitRefusal.ONE_PICK_REQUIRED,
   [PredictionIssueKind.TEAM_ALREADY_USED]: PicksSubmitRefusal.TEAM_ALREADY_USED,
@@ -1176,6 +1177,7 @@ export class PredictionService {
     switch (issue.kind) {
       case PredictionIssueKind.WEEK_INCOMPLETE:
         return selectionErrors.weekIncomplete(context.entry.id, issue.pickedCount, issue.gameCount);
+      case PredictionIssueKind.CONFIDENCE_MISSING:
       case PredictionIssueKind.CONFIDENCE_INVALID:
         return selectionErrors.confidenceInvalid(
           `Entry ${context.entry.id}'s confidence values must be 1 to ${String(context.confidenceGames.length)}, each used once, a value a voided pick keeps included`,
