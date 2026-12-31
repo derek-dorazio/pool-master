@@ -233,3 +233,8 @@ const HALL_OF_LAME_RECORD_TYPES: readonly RecordType[] = [
 export function isHallOfLameRecord(type: RecordType): boolean {
   return HALL_OF_LAME_RECORD_TYPES.includes(type);
 }
+
+/** Whether a year has anything for the All years summary to show (#4392): a champion, or a leader while it runs, or a cup that is shown. */
+export function hasYearToShow(year: { champions: readonly unknown[]; shownCups: readonly unknown[] }): boolean {
+  return year.champions.length > 0 || year.shownCups.length > 0;
+}

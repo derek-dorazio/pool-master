@@ -8,7 +8,7 @@
 import { ContestType } from '@poolmaster/shared/domain';
 import { PickWindow } from '../../contests/entry-window';
 import { bracketTiebreakerGame, resolveBracketPicks, scoreBracketPicks } from '../../scoring-families/head-to-head/bracket-picks';
-import { byBracketPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
+import { byBracketPlace, PredictionIssueKind, type PredictionEngine, type PickIssue } from './prediction-engine';
 
 export const bracketPredictionEngine: PredictionEngine = {
   contestType: ContestType.BRACKET,
@@ -54,7 +54,7 @@ export const bracketPredictionEngine: PredictionEngine = {
   },
 
   findWeekIssues({ gameMatchIds, predictions }) {
-    const issues: PredictionIssue[] = [];
+    const issues: PickIssue[] = [];
     const games = new Set(gameMatchIds);
     const pickedCount = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId)).length;
     if (pickedCount < games.size) {

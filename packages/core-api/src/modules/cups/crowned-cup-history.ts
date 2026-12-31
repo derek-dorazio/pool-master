@@ -6,7 +6,7 @@
  */
 import type { Clock } from '../../core/clock';
 import type { CrownedCup, CrownedCupReader, CrownedCupRecord, CrownedCupSquadRow, CrownedCupStandings } from '@poolmaster/shared/db';
-import { CupContestCount, CupStatus, isCupRecentlyCrowned, markSharedPlaces, type Squad } from '@poolmaster/shared/domain';
+import { CupContestCount, CupStatus, isCupRecentlyCrowned, markSharedPlaces, type Squad, withPodium } from '@poolmaster/shared/domain';
 import { byName, type CrownedCupStandingsView, type CupChampionsView, type CupContestView, type CupIdentityView, type CupPlaceView, type CupSquadPointsView, type CupStandingView, type CupView, type SquadCupView } from './cup-views';
 
 export interface CrownedCupHistoryDeps {
@@ -119,7 +119,7 @@ function crownedCupViews(leagueId: string, records: readonly CrownedCupRecord[],
       leagueId,
       cup: crownedIdentity(record.cup),
       crownedAt: record.crownedAt,
-      standings: crownedPlaces(record.standings, leagueSquads).map((row): CupStandingView => {
+      standings: withPodium(crownedPlaces(record.standings, leagueSquads)).map((row): CupStandingView => {
         let total = 0;
         return {
           ...row,
@@ -139,6 +139,7 @@ function crownedCupViews(leagueId: string, records: readonly CrownedCupRecord[],
         count: contest.finishes.length > 0 ? CupContestCount.COUNTED : CupContestCount.NO_RESULT,
         winners: contest.finishes.filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? []),
       })),
+      nextContestToCount: null,
       isShown: counted.length > 0,
       isOver: true,
       expectedCrowning: null,
