@@ -209,7 +209,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       await must(selectContestPick({ client: member.client, path: { contestId: contest.id, entryId: memberEntryId, sportEventParticipantId: swapIn.sportEventParticipantId } }), 'Swap a pick in the first tier');
       const swapped = await must(getSelectionState({ client: member.client, path: { contestId: contest.id }, query: { entryId: memberEntryId } }), 'Read the swapped pick room');
       expect(swapped.selectionGroups?.at(0)?.participants.filter((row) => row.isSelected === true).map((row) => row.sportEventParticipantId)).toEqual([swapIn.sportEventParticipantId]);
-      await must(submitContestEntry({ client: member.client, path: { contestId: contest.id, entryId: memberEntryId, contestSeasonSlotId: entrySlotId } }), 'Submit the swapped roster');
+      await must(submitContestEntry({ body: {}, client: member.client, path: { contestId: contest.id, entryId: memberEntryId, contestSeasonSlotId: entrySlotId } }), 'Submit the swapped roster');
     }
     rosterContests.push(contest);
   }
