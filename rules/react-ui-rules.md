@@ -804,7 +804,9 @@ accumulate.
   hover colour. It takes
   no `className` and no `style` (#4251): the space around words is a `Stack`'s, a `Row`'s or an
   `InlinePair`'s. Words that open a page are a `TextLink`, never a router `Link` with a class. An icon is an `Icon`, whose `tone` colours
-  it. Where a pattern repeats inside
+  it and whose `size` sets it. `Icon`, `Tile`, `PanelCard`, `StatusBadge`, `Chip`, `HelpTip`, `SimpleTable` and its
+  parts take no `className` and no `style` either (#4251): their looks are their named options (`emphasis`
+  colours a tile's edge), and what a tile holds is laid out inside it. Where a pattern repeats inside
   a composite (`SectionRow`, `PageHeader`'s fact line) the composite owns it, and the page
   passes plain content. Space, rows and columns are `Stack`, `Row`, `Grid` and `InlinePair`, never
   a new hand-typed flex, grid, gap or `space-y-` class; pages keep the rest of the layout classes

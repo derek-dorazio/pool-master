@@ -2,7 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { LeagueRole } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
-import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile } from '@/features/shared/ui';
+import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile, Row } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
 import { type TeamMember, teamPageFallbackError } from './my-team-shared';
@@ -88,47 +88,45 @@ export function MyTeamOwnersPanel({
           </Text>
         ) : (
           activeMembers.map((member: TeamMember) => (
-            <Tile
-              className="flex items-center justify-between gap-4"
-              data-testid={`my-team-member-${member.userId}`}
-              key={member.id}
-            >
-              <div>
+            <Tile data-testid={`my-team-member-${member.userId}`} key={member.id}>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Text data-testid={`my-team-member-name-${member.userId}`} size="inherit" variant="strong">
+                      {member.user.name}
+                    </Text>
+                    <StatusBadge>{displayString('page.teams.ownersActiveOwner')}</StatusBadge>
+                    {member.leagueRole ? (
+                      <StatusBadge>
+                        {member.leagueRole === LeagueRole.COMMISSIONER ? displayString('page.teams.manageTeamsCommissioner') : displayString('page.teams.ownersMember')}
+                      </StatusBadge>
+                    ) : null}
+                  </div>
+                </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <Text data-testid={`my-team-member-name-${member.userId}`} size="inherit" variant="strong">
-                    {member.user.name}
-                  </Text>
-                  <StatusBadge>{displayString('page.teams.ownersActiveOwner')}</StatusBadge>
-                  {member.leagueRole ? (
-                    <StatusBadge>
-                      {member.leagueRole === LeagueRole.COMMISSIONER ? displayString('page.teams.manageTeamsCommissioner') : displayString('page.teams.ownersMember')}
-                    </StatusBadge>
+                  <TeamOwnerActionMenu
+                    activeOwnerCount={activeMembers.length}
+                    canManageLeagueRole={canManageAnyTeam}
+                    leagueCode={leagueCode}
+                    leagueId={leagueId}
+                    owner={member}
+                    teamId={selectedTeam.id}
+                  />
+                  {member.userId !== viewerUserId ? (
+                    <Button
+                      data-testid={`my-team-open-replace-${member.userId}`}
+                      disabled={isInactiveLeague || isInactiveTeam || isBusy}
+                      onClick={() => {
+                        setReplaceTargetUserId((current) => current === member.userId ? null : member.userId);
+                        setReplaceEmail('');
+                      }}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      {displayString('page.teams.ownersReplaceOwner')}
+                    </Button>
                   ) : null}
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <TeamOwnerActionMenu
-                  activeOwnerCount={activeMembers.length}
-                  canManageLeagueRole={canManageAnyTeam}
-                  leagueCode={leagueCode}
-                  leagueId={leagueId}
-                  owner={member}
-                  teamId={selectedTeam.id}
-                />
-                {member.userId !== viewerUserId ? (
-                  <Button
-                    data-testid={`my-team-open-replace-${member.userId}`}
-                    disabled={isInactiveLeague || isInactiveTeam || isBusy}
-                    onClick={() => {
-                      setReplaceTargetUserId((current) => current === member.userId ? null : member.userId);
-                      setReplaceEmail('');
-                    }}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    {displayString('page.teams.ownersReplaceOwner')}
-                  </Button>
-                ) : null}
               </div>
             </Tile>
           ))
@@ -140,29 +138,27 @@ export function MyTeamOwnersPanel({
           <Heading level={4} variant="label">{displayString('page.teams.ownersPendingOwnerInvites')}</Heading>
           <div className="mt-4 space-y-3">
             {teamOwnerInvitations.map((invitation) => (
-              <Tile
-                className="flex flex-wrap items-center justify-between gap-3"
-                data-testid={`my-team-owner-invitation-${invitation.id}`}
-                key={invitation.id}
-              >
-                <div>
-                  <Text as="div" size="inherit" variant="strong">{invitation.email}</Text>
-                  <Text as="div" variant="meta">
-                    {enumLabel('InvitationState', invitation.status)}
-                    {invitation.replacementForUserId ? displayString('page.teams.ownersReplacementInvite') : ''}
-                  </Text>
-                </div>
-                {invitation.canRevoke ? (
-                  <Button
-                    data-testid={`my-team-revoke-owner-invitation-${invitation.id}`}
-                    disabled={isInactiveLeague || isInactiveTeam || isBusy}
-                    onClick={() => void revokeInvitation(invitation.id)}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    {displayString('page.teams.ownersRevoke')}
-                  </Button>
-                ) : null}
+              <Tile data-testid={`my-team-owner-invitation-${invitation.id}`} key={invitation.id}>
+                <Row gap="normal" justify="between">
+                  <div>
+                    <Text as="div" size="inherit" variant="strong">{invitation.email}</Text>
+                    <Text as="div" variant="meta">
+                      {enumLabel('InvitationState', invitation.status)}
+                      {invitation.replacementForUserId ? displayString('page.teams.ownersReplacementInvite') : ''}
+                    </Text>
+                  </div>
+                  {invitation.canRevoke ? (
+                    <Button
+                      data-testid={`my-team-revoke-owner-invitation-${invitation.id}`}
+                      disabled={isInactiveLeague || isInactiveTeam || isBusy}
+                      onClick={() => void revokeInvitation(invitation.id)}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      {displayString('page.teams.ownersRevoke')}
+                    </Button>
+                  ) : null}
+                </Row>
               </Tile>
             ))}
           </div>

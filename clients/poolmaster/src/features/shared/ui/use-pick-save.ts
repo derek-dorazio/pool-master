@@ -1,6 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { useEffect, useId, useState } from "react";
-import { refusalWordsOf, useIsWaitedOn, useLatestRunOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
+import { useIsWaitedOn, useLatestRunOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
 import { hasQueuedPresses, queuePress, useQueuedPresses, waitingPresses } from "./pick-queue";
 import { useRefusalMessage } from "./use-refusal-message";
 
@@ -8,9 +8,9 @@ import { useRefusalMessage } from "./use-refusal-message";
  * What a press on a choice sends: the write's definition, the request for the state the choice
  * is going to, and the choice's name. Shaped like `Button`'s `action`.
  */
-export type PickAction<TAnswer, TRequest> = {
+export type PickAction<TAnswer, TRequest, TShown = undefined> = {
   /** An `apiSaveOnPress` definition. Choices whose definitions wait for each other (`writesThatWait`) are one group. */
-  write: ApiSaveOnPress<TAnswer, TRequest>;
+  write: ApiSaveOnPress<TAnswer, TRequest, TShown>;
   /**
    * The request for the state the choice is going to, as the API last said the picks. In a set
    * that takes `one` a press only ever chooses, so this is always the request that chooses this
@@ -20,12 +20,14 @@ export type PickAction<TAnswer, TRequest> = {
   request: TRequest;
   /** The choice's name ("Chiefs", "Scottie Scheffler", "Box B4"): in the message when the press is refused. */
   label: string;
-  /**
-   * The words a refusal code's own sentence needs that only the screen's sport gives (its word
-   * for a game), and the screen's wording of a code. Display values only.
-   */
-  refused?: WriteRefused;
-};
+} & PressShown<TShown>;
+
+/**
+ * What the write's refusal words need that the request does not carry (the sport, for its word
+ * for a game), handed over with the press as every piece that runs a write hands it. The
+ * definition's type says whether there is any.
+ */
+type PressShown<TShown> = undefined extends TShown ? { shown?: undefined } : { shown: TShown };
 
 /** Where a press stands among a set's choices, for the queue's rules. */
 type PressFrom = {
@@ -43,7 +45,7 @@ type PressFrom = {
  * `sendWhenIdle`, which is held while anything of the group is on its way (a value saved with a
  * pick, whose request is built from the saved picks).
  */
-export function usePickSave<TAnswer, TRequest extends WriteRequest>(pick: Omit<PickAction<TAnswer, TRequest>, "request">) {
+export function usePickSave<TAnswer, TRequest extends WriteRequest, TShown = undefined>(pick: Omit<PickAction<TAnswer, TRequest, TShown>, "request">) {
   const piece = useId();
   const group = waitsWith(pick.write);
   const queued = useQueuedPresses(group);
@@ -70,10 +72,12 @@ export function usePickSave<TAnswer, TRequest extends WriteRequest>(pick: Omit<P
    * pressed after it were not saved either, when any were waiting: one message for the refusal.
    */
   const send = async (request: TRequest, waitingBehind: () => number = () => 0) => {
-    const { label, refused, write: definition } = pick;
-    const outcome = await run(request);
+    const { label } = pick;
+    // `run` takes `shown` only for a definition that types one; the pick's own type has already held the caller to that.
+    const sendWith: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = run;
+    const outcome = await sendWith(request, pick.shown as TShown);
     if (outcome.saved) return true;
-    const refusal = refused === undefined ? outcome.refusal : refusalWordsOf(definition, outcome.error, refused);
+    const { refusal } = outcome;
     const droppedWithIt = waitingBehind();
     refusalMessage.show(droppedWithIt === 0 ? refusal : `${refusal} ${displayString("page.shared.picksAfterNotSaved", { count: droppedWithIt })}`, label, latestRunNow());
     return false;

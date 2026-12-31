@@ -9,7 +9,7 @@ import { Icon } from "./icon";
 export function ChoiceMark({ label, testId }: { label: string; testId?: string }) {
   return (
     <span className="inline-flex shrink-0 items-center" data-testid={testId} title={label}>
-      <Icon className="h-3.5 w-3.5" icon={CircleCheck} tone="done" />
+      <Icon icon={CircleCheck} size={14} tone="done" />
       <span className="sr-only">{label}</span>
     </span>
   );

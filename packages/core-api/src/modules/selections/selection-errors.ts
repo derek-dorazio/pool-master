@@ -396,11 +396,11 @@ export const selectionErrors = {
       409,
     ),
 
-  /** Every week is submitted with its tiebreaker (#717): a guess of its tiebreaker game's total points. */
+  /** Every entry of a contest with a tiebreaker is submitted with its guess: a week (#717), a bracket or a lineup (#4323). */
   tiebreakerMissing: (entryId: string) =>
     new SelectionError(
-      `Entry ${entryId} cannot be submitted until it gives a tiebreaker: the total points of its tiebreaker game`,
-      'PREDICTION_TIEBREAKER_MISSING',
+      `Entry ${entryId} cannot be submitted until it gives a guess for its contest's tiebreaker`,
+      'CONTEST_TIEBREAKER_MISSING',
       409,
       TIEBREAKER_FIELD,
     ),

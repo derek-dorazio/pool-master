@@ -89,12 +89,13 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
 
   /**
    * The name and tiebreaker a submit carries; none with no body. Read by its own schema, as the
-   * published one cannot trim a name before its length is checked.
+   * published one cannot trim a name before its length is checked. A null tiebreaker is none sent:
+   * a submit never clears the saved one (#4323).
    */
-  function submittedDetails(request: SubmitRequest): SubmitContestEntryRequest {
+  function submittedDetails(request: SubmitRequest): { entryName?: string; tiebreakerValue?: number } {
     const parsed = SubmitContestEntryRequestSchema.safeParse(request.body ?? {});
     if (!parsed.success) throw selectionErrors.requestInvalid(parsed.error.issues.map((issue) => issue.message).join(' '));
-    return parsed.data;
+    return { entryName: parsed.data.entryName, tiebreakerValue: parsed.data.tiebreakerValue ?? undefined };
   }
 
   /** Submitting an entry's picks for one event answers with the refreshed room, as a pick does (#481, #713). */

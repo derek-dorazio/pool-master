@@ -139,7 +139,6 @@ describe("EnumBadge", () => {
     );
 
     expect(screen.getByTestId("alone")).toHaveClass("whitespace-nowrap");
-    expect(screen.getByTestId("detailed")).toHaveClass("whitespace-normal");
     expect(screen.getByTestId("detailed")).not.toHaveClass("whitespace-nowrap");
     // A no-break space holds the two words together; the detail keeps ordinary spaces.
     expect(screen.getByText("No\u00a0result · Conference Championship", { normalizer: (text) => text })).toBe(screen.getByTestId("detailed"));

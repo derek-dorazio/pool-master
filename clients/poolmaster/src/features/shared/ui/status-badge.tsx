@@ -2,7 +2,7 @@ import { displayString } from "@poolmaster/contract/display-strings";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { type HTMLAttributes } from "react";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 
 const statusBadgeVariants = cva(
   "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium uppercase tracking-eyebrow",
@@ -49,7 +49,7 @@ const statusBadgeVariants = cva(
   },
 );
 
-export type StatusBadgeProps = HTMLAttributes<HTMLSpanElement> &
+export type StatusBadgeProps = Unstyled<HTMLAttributes<HTMLSpanElement>> &
   VariantProps<typeof statusBadgeVariants>;
 
 /**
@@ -61,9 +61,9 @@ export type StatusBadgeProps = HTMLAttributes<HTMLSpanElement> &
  *   uppercase tagline pill.
  * - A `StatusBadge` stays on one line: a narrow column widens for it rather than splitting its words.
  */
-export function StatusBadge({ className, tone, ...props }: StatusBadgeProps) {
+export function StatusBadge({ tone, ...props }: StatusBadgeProps) {
   return (
-    <span className={cn(statusBadgeVariants({ className: cn("whitespace-nowrap", className), tone }))} {...props} />
+    <span className={cn(statusBadgeVariants({ className: "whitespace-nowrap", tone }))} {...props} />
   );
 }
 
@@ -80,9 +80,9 @@ export function BadgeWithDetail({ detail, testId, tone, words }: {
 }) {
   if (detail === undefined) return <StatusBadge data-testid={testId} tone={tone}>{words}</StatusBadge>;
   return (
-    <StatusBadge className="whitespace-normal" data-testid={testId} tone={tone}>
+    <span className={cn(statusBadgeVariants({ tone }))} data-testid={testId}>
       {displayString("page.shared.badgeDetail", { words: words.replaceAll(" ", "\u00a0"), detail })}
-    </StatusBadge>
+    </span>
   );
 }
 
@@ -91,13 +91,13 @@ export type ChipProps = StatusBadgeProps & {
   asChild?: boolean;
 };
 
-export function Chip({ asChild = false, className, tone, ...props }: ChipProps) {
+export function Chip({ asChild = false, tone, ...props }: ChipProps) {
   const Component = asChild ? Slot : "span";
   return (
     <Component
       className={cn(
         statusBadgeVariants({
-          className: cn("normal-case tracking-normal", className),
+          className: "normal-case tracking-normal",
           tone,
         }),
       )}

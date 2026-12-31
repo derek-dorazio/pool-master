@@ -63,6 +63,19 @@ describe("HelpTip", () => {
     expect(screen.getByRole("link", { name: "How to play →" })).toHaveAttribute("href", "/how-to-play");
   });
 
+  it("takes no height from its line, and is still 44px to tap on a phone", () => {
+    const { container } = renderTip();
+
+    expect(container.innerHTML).toContain("-my-2 shrink-0");
+    expect(button()).toHaveClass("size-9", "max-sm:size-11", "max-sm:-m-1");
+  });
+
+  it("lets a page set no class on the tip", () => {
+    // @ts-expect-error the tip places itself after its words
+    const classed = <HelpTip className="-ml-2" label="About the points race" testId="race-help">Words</HelpTip>;
+    expect(classed).toBeDefined();
+  });
+
   it("shows no link without learnMore", () => {
     renderTip();
 
