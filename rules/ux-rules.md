@@ -172,9 +172,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Prefer card/list/tile layouts for consumer league browsing before reaching
   for tables. A list that can run to hundreds of rows (teams, owners, standings)
   is the exception: §12 rule 7.
-- A page opens at the top, and Back returns to where the person was. The app
-  shell does both (`useOpenAtTop`), so a page never resets the scroll itself; a
-  filter, sort or opened row that only changes the address's search params
+- A page opens at the top: the app shell does it (`useOpenAtTop`), so a page
+  never resets the scroll itself. Back returns to where the person was, which is
+  the browser's own work and nothing of ours gets in its way. A filter, sort or opened row that only changes the address's search params
   stays put.
 - Every page works in a phone's browser at 320px wide (iOS Safari and Android
   Chrome; there is no native app yet). No page may be wider than the screen:
