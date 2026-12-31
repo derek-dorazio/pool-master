@@ -50,16 +50,18 @@ function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere =
         {affiliation === undefined ? null : <>{' '}<Text as="span" size="sm" tone="muted">{affiliation}</Text></>}
       </span>
       {status === undefined ? null : <>{' '}<FactValue fact={status} testId={`${testId}-status`} /></>}
-      {status !== undefined || reason === undefined ? null : <>{' '}<Text aria-hidden={reasonIsSpokenElsewhere || undefined} as="span" className="flex-none" data-testid={`${testId}-reason`} tone="muted" variant="caption">{reason}</Text></>}
+      {status !== undefined || reason === undefined ? null : <>{' '}<span aria-hidden={reasonIsSpokenElsewhere || undefined} className="flex-none" data-testid={`${testId}-reason`}><Text as="span" tone="muted" variant="caption">{reason}</Text></span></>}
       {facts.slice(0, 3).map((fact, at) => (
         <Fragment key={fact.label}>
           {' '}
           {/* On a phone a status badge and the fact columns do not both fit beside a name, so the status, or the reason the row cannot be picked, stands in their place. */}
-          <Text as="span" className={cn(factColumn(at), (status !== undefined || reason !== undefined) && 'max-sm:hidden')} data-testid={`${testId}-fact-${at}`} size="sm" tone="muted" variant="value">
-            <span className="sr-only">{fact.label}</span>
-            {' '}
-            <FactValue fact={fact.fact} />
-          </Text>
+          <span className={cn(factColumn(at), (status !== undefined || reason !== undefined) && 'max-sm:hidden')} data-testid={`${testId}-fact-${at}`}>
+            <Text as="span" size="sm" tone="muted" variant="value">
+              <span className="sr-only">{fact.label}</span>
+              {' '}
+              <FactValue fact={fact.fact} />
+            </Text>
+          </span>
         </Fragment>
       ))}
     </span>
@@ -102,7 +104,7 @@ export function LockedPickRow(line: PickRowLine & {
 }) {
   return (
     <li className="flex min-h-12 items-center gap-3 px-3" data-testid={line.testId}>
-      <Text as="span" className="flex-none" tone="muted"><Lock aria-label={displayString('page.contests.pickRowLocked')} role="img" size={16} /></Text>
+      <span className="flex-none"><Text as="span" tone="muted"><Lock aria-label={displayString('page.contests.pickRowLocked')} role="img" size={16} /></Text></span>
       <span className="min-w-0 flex-1"><Line {...line} /></span>
     </li>
   );
@@ -125,12 +127,16 @@ export function PickList({ children, columns = [], locked = false, progress, tes
   title: string;
 }) {
   const heading = (
-    <Text aria-hidden="true" as="div" className="flex items-center gap-3 border-b border-border px-3 py-2" data-testid={`${testId}-heading`} variant="label">
+    <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
+    <Text as="div" variant="label">
+    <span className="flex items-center gap-3">
       {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
       <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
       <span className="min-w-0 flex-1 truncate">{progress === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress })}</span>
       {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
+    </span>
     </Text>
+    </div>
   );
   const rows = 'divide-y divide-border';
   return (
