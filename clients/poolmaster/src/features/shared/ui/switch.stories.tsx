@@ -12,6 +12,8 @@ type Send = (request: Request) => Promise<Answer>;
 
 // The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
 const saveOf = (send: Send) => apiSaveOnPress<Answer, Request>(() => ({ mutationFn: send }), {
+  // No read is cached here: the harness itself holds what the answer says.
+  caches: () => [],
   invalidates: () => [],
   log: { feature: "gallery", action: "gallery.flip" },
   refused: { fallback: "We could not save that change." },

@@ -13,6 +13,8 @@ type Answer = { chosen: string[]; returnedToDraft: boolean };
 type Send = (request: Request) => Promise<Answer>;
 
 const saveOf = (send: Send, action = "pick.save"): ApiSaveOnPress<Answer, Request> => apiSaveOnPress(() => ({ mutationFn: send }), {
+  // No read is cached here: the harness itself holds what the answer says.
+  caches: () => [],
   invalidates: () => [],
   log: { feature: "pick-choice-test", action },
   refused: { fallback: "We could not save that pick." },

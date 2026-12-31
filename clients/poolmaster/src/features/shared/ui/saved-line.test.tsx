@@ -26,6 +26,8 @@ const pickMutation = () => ({
 });
 
 const savePickWrite = apiSaveOnPress(pickMutation, {
+  // No read is cached here: the harness itself holds what the answer says.
+  caches: () => [],
   invalidates: () => [],
   toastWhen: () => null,
   log: { feature: 'saved-line-test', action: 'pick.save' },

@@ -193,6 +193,12 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
 export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
   does: WriteEffects<TAnswer, TRequest> & Pick<WriteWords<TRequest, undefined>, 'refused'> & {
+    /**
+     * Required for this kind: a save on a press is over when the API answers, before any
+     * re-read, so the reads its choices show are filled from the answer here. A fact only a
+     * re-read would bring belongs on the answer.
+     */
+    caches: NonNullable<WriteEffects<TAnswer, TRequest>['caches']>;
     toastWhen: (answer: TAnswer, request: TRequest) => ToastMessage | null;
   },
 ): ApiSaveOnPress<TAnswer, TRequest> {

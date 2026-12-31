@@ -170,7 +170,7 @@ describe('useWrite runs one defined write', () => {
       });
       return null;
     }
-    const write = apiSaveOnPress(generatedMutation(savesTheName), { invalidates: () => [teamListKey], toastWhen: () => null, log });
+    const write = apiSaveOnPress(generatedMutation(savesTheName), { caches: () => [], invalidates: () => [teamListKey], toastWhen: () => null, log });
     const { result } = renderHook(() => useWrite(write), {
       wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}><ShowsTheList />{children}</QueryClientProvider>,
     });
@@ -356,6 +356,8 @@ describe('a write sends what the pressed render shows (#3613)', () => {
     const write = apiSaveOnPress(() => ({
       mutationFn: (sent: TeamRequest): Promise<Answer> => Promise.resolve({ team: { id: sent.path.teamId, name: sent.body.name }, returnedToDraft: sent.body.name === 'no longer passes' }),
     }), {
+      // No read is cached here: the harness itself holds what the answer says.
+      caches: () => [],
       invalidates: () => [],
       toastWhen: (answer) => (answer.returnedToDraft ? { title: 'Your entry is a draft again' } : null),
       log,

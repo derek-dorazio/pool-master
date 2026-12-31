@@ -292,6 +292,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   kind alone `useWrite` also answers `savedInPlace`, the only thing the shared `SavedLine`
   accepts: it shows from a saved run until the next run starts, and never after a refusal. Its
   users are listed in the comment on `apiSaveOnPress`; a form with a Save button is never one.
+  It is over when the API answers, not when a re-read lands, so the next press is not kept
+  waiting: its `caches` is required and fills the reads its choices show from the answer, and a
+  fact only a re-read would bring belongs on the answer (architecture ruling on #4252). A
+  refused one still waits for its re-reads.
 - **One write, run apart, where one operation has two places to fail.** A screen may call
   `useWrite` twice with the same definition (a pick's save by the games, the tiebreaker's on the
   card), so each shows its own refusal. A screen never reads a run's request back to tell them
