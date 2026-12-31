@@ -1711,7 +1711,6 @@ export const enUS = {
     PARTICIPANT_NOT_IN_EVENT: 'They are not in this event\'s field.',
     PARTICIPANT_NOT_SELECTABLE: 'They cannot be picked in this contest.',
     PARTICIPANT_UNAVAILABLE: 'They are no longer available to pick.',
-    PASSWORD_CONFIRMATION_MISMATCH: 'Passwords must match.',
     PASSWORD_RESET_LINK_INVALID: 'This reset link has expired or has already been used.',
     PASSWORD_RESET_RATE_LIMITED: 'Too many tries. Wait a minute and try again.',
     PAYMENTS_CHECKOUT_UNAVAILABLE: 'Paying for an expansion isn’t available yet.',
