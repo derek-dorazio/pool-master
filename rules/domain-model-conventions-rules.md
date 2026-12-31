@@ -1553,7 +1553,10 @@ instead of a database table.
   has it, because it is not a fact about what a member of a fixed set *is*:
   - A lifecycle status's transition table (`X_STATUS_MOVES`) and the predicates beside the
     status enum. The table is the state machine: the move type is derived from it and one move
-    method reads it (`architecture-rules.md` §5; *One computation per fact*, above).
+    method reads it (`architecture-rules.md` §5; *One computation per fact*, above). This
+    covers the status owner's move table and predicates in the owner's file only: a list keyed
+    by a status that holds any other fact about it, anywhere else, is a fact and goes to its
+    owner.
   - An enum's declared order (§2 *Every enum declares its order*). It is the order of the
     set, not a fact on one member, and `allDefinitions()` answers in it.
   - Display strings keyed by the enum (§2 *Every enum value has its words in the
@@ -1561,9 +1564,10 @@ instead of a database table.
   - An error code's HTTP status and details, and a record that maps an enum to a DTO or
     payload shape. These are the contract, a type, not product facts.
   - A registry that picks code (**Data or code**, above).
-  - A single value keyed by nothing (a time window, a limit). It is a named constant in the
-    domain file of the thing it belongs to, or a platform setting if it changes without a
-    deployment; a fact about one league or season is a column (*Per-league facts*, above).
+  - A single value keyed by nothing (a time window, a limit). It is a domain rule's own
+    number, named in the one domain file that computes with it, or a platform setting if it
+    changes without a deployment. A number that differs by member of a set is not a lone
+    constant: it is a field on that set's definition. A fact about one league or season is a column (*Per-league facts*, above).
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a
   value import of a `static-data/` list outside the composition root.
