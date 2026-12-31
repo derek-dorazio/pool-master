@@ -132,6 +132,7 @@ const pendingOwnerInvite = {
   squadId: 'team-1',
   email: 'pending@example.com',
   status: 'PENDING',
+  canRevoke: true,
   replacementForUserId: null,
   invitedBy: 'user-1',
   inviteCode: 'owner-code-1',

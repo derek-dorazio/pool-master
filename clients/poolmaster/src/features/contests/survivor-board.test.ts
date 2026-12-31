@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { survivorGameLine, survivorPickLabel, survivorResultLine, survivorStatusLabel, type SurvivorWeekPick } from './survivor-board';
+import { survivorGameLine, survivorPickLabel, survivorResultLine, survivorStandingDetail, type SurvivorWeekPick } from './survivor-board';
 import { survivorLeaderboardFixture } from './test/pick-em-fixtures';
 
 type Game = NonNullable<SurvivorWeekPick['game']>;
@@ -18,35 +18,35 @@ function game(overrides: Partial<Game> = {}): Game {
   };
 }
 
-describe('survivorStatusLabel', () => {
+describe('survivorStandingDetail', () => {
   const still = { alive: true, eliminatedInSlotId: null };
   const out = { alive: false, livesLeft: 0 };
   const board = survivorLeaderboardFixture();
   const twoLives = { ...board, rules: { ...board.rules, lives: 2 } };
 
-  it('reads In for an entry still in on the contest\'s one life', () => {
-    expect(survivorStatusLabel({ ...still, livesLeft: 1 }, board)).toBe('In');
+  it('adds nothing for an entry still in on the contest\'s one life', () => {
+    expect(survivorStandingDetail({ ...still, livesLeft: 1 }, board)).toBeUndefined();
   });
 
-  it('reads "In · 2 lives" for an entry in a two-life contest that has lost none, and "In · 1 life left" once it has lost one', () => {
-    expect(survivorStatusLabel({ ...still, livesLeft: 2 }, twoLives)).toBe('In · 2 lives');
-    expect(survivorStatusLabel({ ...still, livesLeft: 1 }, twoLives)).toBe('In · 1 life left');
+  it('reads "2 lives" for an entry in a two-life contest that has lost none, and "1 life left" once it has lost one', () => {
+    expect(survivorStandingDetail({ ...still, livesLeft: 2 }, twoLives)).toBe('2 lives');
+    expect(survivorStandingDetail({ ...still, livesLeft: 1 }, twoLives)).toBe('1 life left');
   });
 
-  it('reads In, with no lives, for an entry still in when the contest is over and the API counts none', () => {
-    expect(survivorStatusLabel({ ...still, livesLeft: null }, twoLives)).toBe('In');
+  it('adds no lives for an entry still in when the contest is over and the API counts none', () => {
+    expect(survivorStandingDetail({ ...still, livesLeft: null }, twoLives)).toBeUndefined();
   });
 
   it('names the week an entry went out in by that week\'s slot and name, never its place in the contest', () => {
     // A contest from NFL Week 5: its first week is called Week 5.
     const fromWeek5 = { ...board, weeks: [{ ...board.weeks[0], contestSeasonSlotId: 'slot-nfl-week-5', name: 'Week 5' }] };
-    expect(survivorStatusLabel({ ...out, eliminatedInSlotId: 'slot-nfl-week-5' }, fromWeek5)).toBe('Out · Week 5');
-    expect(survivorStatusLabel({ ...out, eliminatedInSlotId: 'slot-week-2' }, board)).toBe('Out · Week 2');
+    expect(survivorStandingDetail({ ...out, eliminatedInSlotId: 'slot-nfl-week-5' }, fromWeek5)).toBe('Week 5');
+    expect(survivorStandingDetail({ ...out, eliminatedInSlotId: 'slot-week-2' }, board)).toBe('Week 2');
   });
 
-  it('reads plain "Out" for an entry out in a week the board does not list, or with no week named, never "In"', () => {
-    expect(survivorStatusLabel({ ...out, eliminatedInSlotId: 'slot-week-9' }, board)).toBe('Out');
-    expect(survivorStatusLabel({ ...out, eliminatedInSlotId: null }, board)).toBe('Out');
+  it('names no week for an entry out in a week the board does not list, or with no week named', () => {
+    expect(survivorStandingDetail({ ...out, eliminatedInSlotId: 'slot-week-9' }, board)).toBeUndefined();
+    expect(survivorStandingDetail({ ...out, eliminatedInSlotId: null }, board)).toBeUndefined();
   });
 });
 

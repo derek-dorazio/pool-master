@@ -36,6 +36,7 @@ export const TeamOwnerInvitationDtoSchema = z.object({
   email: z.email(),
   inviteCode: z.string(),
   status: InvitationStateSchema,
+  canRevoke: z.boolean().describe('Whether it can be revoked: not yet accepted or revoked, expired or not.'),
   invitedBy: z.uuid().nullable().describe('Who sent it; null once that account is deleted.'),
   expiresAt: DateTimeSchema.optional().nullable(),
   replacementForUserId: z.uuid().optional().nullable(),
@@ -65,6 +66,7 @@ export const TeamOwnerInvitationPreviewResponseSchema = z.object({
   invitation: z.object({
     inviteCode: z.string(),
     status: InvitationStateSchema,
+    canAccept: z.boolean().describe('Whether the invitation can still be accepted; when false, `status` says why not.'),
     league: z.object({
       id: z.uuid(),
       leagueCode: z.string(),

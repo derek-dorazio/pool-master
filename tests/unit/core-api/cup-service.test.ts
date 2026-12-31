@@ -259,11 +259,12 @@ describe('CupService (#841)', () => {
     ]);
   });
 
-  it('counts every final contest with places, and lists open and resultless ones with why', async () => {
+  it('counts every final contest with places, and lists open, live and resultless ones as such, and no draft', async () => {
     const { service, contest, ensure } = build();
     await ensure(KEY);
     contest('final', [['eagles', 1], ['birdies', 2]]);
     contest('live', [], { status: ContestStatus.ACTIVE });
+    contest('open', [], { status: ContestStatus.OPEN });
     contest('skins-game', [['birdies', 1], ['eagles', 2]]);
     contest('washed-out', []);
     contest('draft', [], { status: ContestStatus.DRAFT });
@@ -272,7 +273,8 @@ describe('CupService (#841)', () => {
 
     expect(cup.contests.map((row) => [row.id, row.count, row.winners.map((winner) => winner.name)])).toEqual([
       ['final', CupContestCount.COUNTED, ['Eagles']],
-      ['live', CupContestCount.NOT_FINAL, []],
+      ['live', CupContestCount.LIVE, []],
+      ['open', CupContestCount.OPEN, []],
       ['skins-game', CupContestCount.COUNTED, ['Birdies']],
       ['washed-out', CupContestCount.NO_RESULT, []],
     ]);

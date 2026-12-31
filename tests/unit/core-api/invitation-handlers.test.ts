@@ -32,7 +32,7 @@ function service(overrides: Partial<InvitationService> = {}) {
     generateInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     revokeInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve()),
     acceptInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(buildMembership({ leagueId: 'league-1', userId: 'user-2' }))),
-    getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve({ inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: InvitationState.PENDING })),
+    getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve({ inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: InvitationState.ACTIVE, canAccept: true })),
   } satisfies Partial<InvitationService>;
   return Object.assign(defaults, overrides);
 }
@@ -94,7 +94,7 @@ describe('league invitation handlers: success', () => {
     const preview = await callHandler(handlers.getInvitationPreview, stubRequest({ params: { inviteCode: 'JOIN123' } }));
 
     expect(revoked.body).toEqual({ success: true });
-    expect(preview.body).toEqual({ invitation: { inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: 'PENDING' } });
+    expect(preview.body).toEqual({ invitation: { inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: 'ACTIVE', canAccept: true } });
   });
 
   it('accepts an invitation with 201 and the new membership with its member', async () => {

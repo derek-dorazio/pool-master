@@ -112,6 +112,8 @@ describe('Survivor contest leaderboard', () => {
     expect(shownEntryIds()).toEqual(['entry-1', 'entry-2']);
     expect(screen.getByTestId('survivor-leaderboard-standing-entry-1')).toHaveTextContent(/^In$/);
     expect(screen.getByTestId('survivor-leaderboard-standing-entry-2')).toHaveTextContent('Out · Week 2');
+    expect(screen.getByTestId('survivor-leaderboard-standing-entry-1')).toHaveClass('bg-[var(--status-active-surface)]');
+    expect(screen.getByTestId('survivor-leaderboard-standing-entry-2')).toHaveClass('bg-[var(--status-neutral-surface)]');
     expect(screen.getByTestId('survivor-leaderboard-pick-entry-2')).toHaveTextContent('Picked CHI');
     // The API sends no pick before its game kicks off, the viewer's own included.
     expect(screen.queryByTestId('survivor-leaderboard-pick-entry-1')).not.toBeInTheDocument();

@@ -563,6 +563,7 @@ describe('AuthHomePage', () => {
     getTeamOwnerInvitationPreviewMock.mockResolvedValue({ data: { invitation: {
       inviteCode: 'TEAMCODE1',
       status: 'PENDING',
+      canAccept: true,
       league: { id: '7c0c4b1e-0000-4000-8000-000000000001', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
       team: { id: '7c0c4b1e-0000-4000-8000-000000000002', name: 'Beer Bellies', iconKey: 'CAPTAIN_SMILE_FIELD' },
       roleAfterAccept: 'MEMBER',
@@ -601,6 +602,7 @@ describe('AuthHomePage', () => {
     getInvitationPreviewMock.mockResolvedValue({ data: { invitation: {
       inviteCode: 'LEAGUE123',
       status: 'PENDING',
+      canAccept: true,
       league: { id: '7c0c4b1e-0000-4000-8000-000000000001', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
     } } });
 
