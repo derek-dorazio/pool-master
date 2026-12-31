@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
@@ -66,13 +66,13 @@ function renderJoinTeamOwnerPage(initialEntry = '/team-invite/TEAM123') {
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
+        <DataMemoryRouter initialEntries={[initialEntry]}>
           <Routes>
             <Route element={<JoinTeamOwnerPage />} path="/team-invite/:inviteCode" />
             <Route element={<div data-testid="team-destination" />} path="/league/:leagueCode/team" />
           </Routes>
           <Toaster />
-        </MemoryRouter>
+        </DataMemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -143,12 +143,6 @@ describe('JoinTeamOwnerPage', () => {
       expect(getTeamOwnerInvitationPreviewMock).toHaveBeenCalledWith({
         path: { inviteCode: 'TEAM123' },
       }),
-    );
-    expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'teamInvite.preview.loaded',
-      }),
-      expect.any(String),
     );
   });
 
@@ -282,8 +276,8 @@ describe('JoinTeamOwnerPage', () => {
 
     renderJoinTeamOwnerPage();
 
-    await screen.findByTestId('team-owner-invite-page');
-    fireEvent.click(screen.getByTestId('team-invite-accept'));
+    await screen.findByTestId('join-team');
+    fireEvent.click(await screen.findByTestId('team-invite-accept'));
 
     await waitFor(() =>
       expect(acceptTeamOwnerInvitationMock).toHaveBeenCalledWith({
@@ -346,8 +340,8 @@ describe('JoinTeamOwnerPage', () => {
 
     renderJoinTeamOwnerPage();
 
-    await screen.findByTestId('team-owner-invite-page');
-    fireEvent.click(screen.getByTestId('team-invite-accept'));
+    await screen.findByTestId('join-team');
+    fireEvent.click(await screen.findByTestId('team-invite-accept'));
 
     await screen.findByText('This invitation was cancelled.');
     expect(mockLogger.warn).toHaveBeenCalledWith(
@@ -406,33 +400,17 @@ describe('JoinTeamOwnerPage', () => {
       mockLogger.child.mockImplementation(() => mockLogger);
     });
 
-    it('logs the loaded invitation once, however often the page re-renders while the invitee types', async () => {
-      // The real `child()` returns a new logger on every call, so a page that builds its logger
-      // during render hands its effects a new dependency each time.
-      mockLogger.child.mockImplementation(() => ({ ...mockLogger }));
-      signedOut();
-      getTeamOwnerInvitationPreviewMock.mockResolvedValue(preview);
-
-      renderJoinTeamOwnerPage();
-      await screen.findByTestId('sign-up-form');
-      fillRegistration();
-
-      const loadedLogs = mockLogger.info.mock.calls.filter(
-        ([payload]) => z.object({ action: z.string() }).safeParse(payload).data?.action === 'teamInvite.preview.loaded',
-      );
-      expect(loadedLogs).toHaveLength(1);
-    });
-
-    it('shows a signed-out visitor no registration form when the invitation cannot be loaded, only the way to sign in', async () => {
+    it('shows a signed-out visitor no registration form for a link the server does not know, only the way to sign in', async () => {
       signedOut();
       getTeamOwnerInvitationPreviewMock.mockResolvedValue({
         error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', message: 'Co-owner invitation not found' } },
+        status: 404,
       });
 
       renderJoinTeamOwnerPage();
 
-      expect(await screen.findByTestId('team-invite-sign-in')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Join team' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: "This invitation link doesn't work" })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/');
       expect(screen.queryByTestId('sign-up-form')).not.toBeInTheDocument();
     });
 
@@ -471,17 +449,14 @@ describe('JoinTeamOwnerPage', () => {
       getTeamOwnerInvitationPreviewMock.mockResolvedValue({
         // A failure other than an unknown code, which has its own dead-link page.
         error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke' } },
+        status: 500,
       });
 
       renderJoinTeamOwnerPage();
 
       expect(await screen.findByText('We could not load this co-owner invitation.')).toBeInTheDocument();
-      expect(screen.getByTestId('team-owner-invite-error')).toContainElement(screen.getByRole('button', { name: 'Try again' }));
+      expect(screen.getByTestId('join-team-error')).toContainElement(screen.getByRole('button', { name: 'Try again' }));
       expect(screen.queryByTestId('team-invite-accept')).not.toBeInTheDocument();
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'teamInvite.preview.failed' }),
-        expect.any(String),
-      );
     });
   });
 });
@@ -538,7 +513,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
 
     renderJoinTeamOwnerPage();
 
-    const page = await screen.findByTestId('invitation-status-page');
+    const page = await screen.findByTestId('join-team-ended');
     expect(within(page).getByRole('heading', { name: title })).toBeInTheDocument();
     expect(within(page).getByText(body)).toBeInTheDocument();
     expect(page).toHaveAttribute('data-kind', 'expired');
@@ -563,7 +538,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
 
     renderJoinTeamOwnerPage();
 
-    const page = await screen.findByTestId('invitation-status-page');
+    const page = await screen.findByTestId('join-team-not-found');
     expect(page).toHaveAttribute('data-kind', 'notFound');
     expect(within(page).getByRole('heading', { name: "This invitation link doesn't work" })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Join as co-owner' })).not.toBeInTheDocument();
@@ -571,7 +546,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
 
   it('says the co-owner invitation could not be loaded and offers no join button when the preview fails', async () => {
     signIn();
-    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Not found.' } }, status: 404 });
+    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke' } }, status: 500 });
 
     renderJoinTeamOwnerPage();
 

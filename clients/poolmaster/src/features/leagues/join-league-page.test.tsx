@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TeamIconKey } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listLeagueSquadsQueryKey } from '@/lib/api';
 import { getTeamIconOption } from '@/features/teams/team-icon-catalog';
 import { bindApiMocks } from '@/test/msw-api';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
 import { JoinLeaguePage } from './join-league-page';
@@ -104,14 +105,14 @@ function renderJoinLeaguePage(initialEntry = '/invite/LEAGUE123') {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
+        <DataMemoryRouter initialEntries={[initialEntry]}>
           <FollowOtherInvite />
           <Routes>
             <Route element={<JoinLeaguePage />} path="/invite/:inviteCode" />
             <Route element={<LeagueDestination />} path="/league/:leagueCode" />
           </Routes>
           <Toaster />
-        </MemoryRouter>
+        </DataMemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -135,7 +136,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     mockLogger.error.mockReset();
   });
 
-  it('starts another invite with a blank team name and the default icon, not the choices made on the one before', async () => {
+  it('asks before dropping what was typed for another invite, which then starts with a blank team name and the default icon', async () => {
     getCurrentUserMock.mockResolvedValue(apiSuccess({
       user: buildCurrentUser({ firstName: 'Derek', lastName: 'Dorazio' }),
     }));
@@ -145,15 +146,16 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     )));
     renderJoinLeaguePage();
 
-    const nameInput = await screen.findByTestId('join-league-team-name');
+    const nameInput = await screen.findByTestId('join-league-team-teamName');
     fireEvent.change(nameInput, { target: { value: 'Typed For The First League' } });
-    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
-    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('join-league-team-teamIconKey-toggle'));
+    fireEvent.click(screen.getByTestId(`join-league-team-teamIconKey-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
 
     fireEvent.click(screen.getByTestId('follow-other-invite'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
 
-    await waitFor(() => expect(screen.getByTestId('join-league-team-name')).toHaveValue(''));
-    expect(screen.getByTestId('team-icon-chosen')).toHaveTextContent(getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_FIELD).label);
+    await waitFor(() => expect(screen.getByTestId('join-league-team-teamName')).toHaveValue(''));
+    expect(screen.getByTestId('join-league-team-teamIconKey-chosen')).toHaveTextContent(getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_FIELD).label);
   });
 
   it('sends the chosen team name and icon with the join in one request, and saves nothing after it', async () => {
@@ -176,16 +178,16 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
 
     renderJoinLeaguePage();
 
-    await screen.findByTestId('join-league-page');
-    fireEvent.change(screen.getByTestId('join-league-team-name'), {
+    await screen.findByTestId('join-league-team-form');
+    fireEvent.change(screen.getByTestId('join-league-team-teamName'), {
       target: { value: 'Beer Bellies' },
     });
-    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
-    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
-    fireEvent.click(screen.getByTestId('invite-accept'));
+    fireEvent.click(screen.getByTestId('join-league-team-teamIconKey-toggle'));
+    fireEvent.click(screen.getByTestId(`join-league-team-teamIconKey-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('join-league-team-save'));
 
     await screen.findByTestId('league-destination');
-    expect(screen.getByTestId('app-toast')).toHaveTextContent('You joined Big Dawgs');
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('You joined the league');
     expect(acceptInvitationMock).toHaveBeenCalledWith({
       body: { inviteCode: 'LEAGUE123', teamName: 'Beer Bellies', teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
     });
@@ -223,8 +225,8 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
 
     renderJoinLeaguePage();
 
-    await screen.findByTestId('join-league-page');
-    fireEvent.click(screen.getByTestId('invite-accept'));
+    await screen.findByTestId('join-league-team-form');
+    fireEvent.click(screen.getByTestId('join-league-team-save'));
 
     await screen.findByText('This invitation has already been accepted.');
     expect(mockLogger.warn).toHaveBeenCalledWith(
@@ -272,13 +274,12 @@ describe('Joining a league from an invite link', () => {
 
   it('says the invitation could not be loaded and offers no join button when the preview fails', async () => {
     signIn();
-    getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Not found.' } }, status: 404 });
+    getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke' } }, status: 500 });
 
     renderJoinLeaguePage();
 
-    await screen.findByTestId('join-league-page');
     expect(await screen.findByText('We could not load this invitation.')).toBeInTheDocument();
-    expect(screen.getByTestId('join-league-invitation-error')).toContainElement(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByTestId('join-league-error')).toContainElement(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByRole('button', { name: 'Join league' })).not.toBeInTheDocument();
   });
 
@@ -294,7 +295,7 @@ describe('Joining a league from an invite link', () => {
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByText(body)).toBeInTheDocument();
-    expect(screen.getByTestId('invitation-status-page')).toHaveAttribute('data-kind', 'expired');
+    expect(screen.getByTestId('join-league-ended')).toHaveAttribute('data-kind', 'expired');
     expect(screen.queryByRole('button', { name: 'Join league' })).not.toBeInTheDocument();
     expect(acceptInvitationMock).not.toHaveBeenCalled();
   });
@@ -306,7 +307,7 @@ describe('Joining a league from an invite link', () => {
     renderJoinLeaguePage();
 
     expect(await screen.findByRole('heading', { name: "This invitation link doesn't work" })).toBeInTheDocument();
-    expect(screen.getByTestId('invitation-status-page')).toHaveAttribute('data-kind', 'notFound');
+    expect(screen.getByTestId('join-league-not-found')).toHaveAttribute('data-kind', 'notFound');
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
@@ -318,7 +319,7 @@ describe('Joining a league from an invite link', () => {
 
     const section = await screen.findByRole('region', { name: 'Your team' });
     expect(section).toHaveClass('rounded-lg');
-    expect(screen.getByTestId('join-league-your-team-help')).toBeInTheDocument();
+    expect(screen.getByTestId('join-league-team-section-help')).toBeInTheDocument();
     expect(screen.queryByText(/Every member plays in the league as a team/)).not.toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Change your icon' })).toBeInTheDocument();
     expect(screen.queryByTestId('team-icon-palette')).not.toBeInTheDocument();
@@ -377,20 +378,19 @@ describe('Joining a league from an invite link', () => {
     expectNoCallBesideTheJoin();
   });
 
-  it('tells a viewer already in the invite\'s league that they are a member of it by name, with the way to it, when the API refuses the join', async () => {
+  it('tells a viewer already in the invite\'s league that they are a member of it, with the way to it, when the API refuses the join', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     acceptInvitationMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_ALREADY_MEMBER', message: 'You are already a member of this league' } },
+      error: { error: { code: 'LEAGUE_ALREADY_MEMBER', message: 'You are already a member of this league', details: { offers: 'GO_TO_LEAGUE' } } },
     });
 
     renderJoinLeaguePage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Join league' }));
 
-    expect(await screen.findByTestId('join-league-already-member')).toHaveTextContent('You are already a member of Big Dawgs.');
-    expect(screen.queryByTestId('join-league-accept-error')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Go to Big Dawgs' }));
+    await waitFor(() => expect(screen.getByTestId('join-league-team-message')).toHaveTextContent('You are already a member of this league.'));
+    fireEvent.click(screen.getByRole('link', { name: 'Go to league' }));
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
   });
 
@@ -409,9 +409,9 @@ describe('Joining a league from an invite link', () => {
     fireEvent.change(nameInput, { target: { value: 'Taken Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
-    expect(await screen.findByTestId('join-league-accept-error')).toHaveTextContent('Someone in this league already uses that name.');
+    await waitFor(() => expect(screen.getByTestId('join-league-team-message')).toHaveTextContent('Someone in this league already uses that name.'));
     // Join can be pressed from the phone's bar, far from the reason, so the reason takes focus and comes into view.
-    expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByTestId('join-league-accept-error'));
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByTestId('join-league-team-message'));
     expect(scrollIntoView.mock.contexts[0]).toHaveFocus();
     scrollIntoView.mockRestore();
     expect(screen.queryByTestId('league-destination')).not.toBeInTheDocument();

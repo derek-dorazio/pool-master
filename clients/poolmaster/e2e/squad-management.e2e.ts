@@ -155,10 +155,10 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await owner.goto(joinUrl);
       await owner.getByTestId('invite-create-account').click();
       const memberId = await registerFreshUser(owner, run.member);
-      await expect(owner.getByTestId('join-league-page')).toBeVisible();
-      await owner.getByTestId('join-league-team-name').fill(run.squadName);
-      await chooseTeamIcon(owner, 'CAPTAIN_SMILE_OCEAN');
-      await owner.getByTestId('invite-accept').click();
+      await expect(owner.getByTestId('join-league-team-form')).toBeVisible();
+      await owner.getByTestId('join-league-team-teamName').fill(run.squadName);
+      await chooseTeamIcon(owner, 'CAPTAIN_SMILE_OCEAN', 'join-league-team-teamIconKey');
+      await owner.getByTestId('join-league-team-save').click();
       await expect(owner.getByTestId('league-home')).toBeVisible();
 
       const squads = await owner.request.get(`/api/v1/leagues/${leagueId}/squads/`);
@@ -176,7 +176,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await expect(owner.getByTestId('my-team-identity')).toContainText(run.squadName);
       await owner.getByTestId('my-team-edit').click();
       await owner.getByTestId('edit-team-name').fill(run.renamedSquadName);
-      await chooseTeamIcon(owner, RENAMED_ICON_KEY, 'edit-team');
+      await chooseTeamIcon(owner, RENAMED_ICON_KEY, 'edit-team-iconKey');
       const updated = await submitAndRead<{ squad: { name: string; iconKey: string } }>(
         owner,
         'edit-team-save',

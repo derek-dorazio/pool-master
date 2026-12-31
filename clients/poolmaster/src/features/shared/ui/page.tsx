@@ -1,13 +1,10 @@
 import type { ReactNode } from "react";
-import { BackButton } from "./named-buttons";
 import { FactValue, type Fact } from "./fact-kinds";
 import { Stack } from "./layout";
 import { PageHeader, type PageHeaderProps } from "./page-header";
 import { PageHeaderPlaceholder } from "./pending-page";
-import { ReadStates } from "./read-states";
-import { readFailureText } from "./state-copy";
-import { StatusPage } from "./status-page";
-import { isOneRead, useReads, type Read, type Reads, type ReadsData } from "./use-reads";
+import { PageOverReads, type PageReads } from "./page-reads";
+import type { Reads, ReadsData } from "./use-reads";
 
 /** `Omit` that keeps each side of `PageHeader`'s either-or props. */
 type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Omit<TProps, TKey> : never;
@@ -21,17 +18,6 @@ export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabsEnd" | "testI
   facts?: readonly Fact[];
 };
 
-/** Where a page leads when a read's thing is not there, or is not this viewer's to see. */
-export type WayBack = {
-  /** A list the thing would be in, or home. */
-  back: { label: string; to: string };
-  /** What to say when it is not there, when the shared words are too little. */
-  notFound?: { title: string; body: string };
-};
-
-/** The way back from one read, or from each of several under its name. */
-type WayBackOf<TReads extends Reads> = TReads extends Read ? WayBack : { readonly [TName in keyof TReads]: WayBack };
-
 type PlainPageProps = {
   /** The page's sections, one under another. */
   children: ReactNode;
@@ -43,22 +29,11 @@ type PlainPageProps = {
   wayBack?: never;
 };
 
-type ReadingPageProps<TReads extends Reads> = {
+type ReadingPageProps<TReads extends Reads> = PageReads<TReads> & {
   /** The page's sections, one under another, which only run once every read's data is there. */
   children: (data: ReadsData<TReads>) => ReactNode;
-  /** What did not load, when the shared sentence is too little. */
-  failed?: string;
   /** The header, from the data that names the thing. */
   header: (data: ReadsData<TReads>) => PageFacts;
-  /** What is loading, when the shared "Loading..." is too little. */
-  loading?: string;
-  /**
-   * What the header needs: one read's query options, or several by name (`{ league, team }`).
-   * The page runs them. A read only one section needs is that section's own.
-   */
-  reads: TReads;
-  testId: string;
-  wayBack: WayBackOf<TReads>;
 };
 
 type PageProps<TReads extends Reads> = PlainPageProps | ReadingPageProps<TReads>;
@@ -101,36 +76,25 @@ function waitsOnReads<TReads extends Reads>(props: PageProps<TReads>): props is 
   return props.reads !== undefined;
 }
 
-function ReadingPage<TReads extends Reads>({ children, failed, header, loading, reads, testId, wayBack }: ReadingPageProps<TReads>) {
-  const state = useReads(reads);
-  if (state.status === "failed" && "read" in state.failure) {
-    const { kind, read } = state.failure;
-    const { back, notFound } = wayBackOf(reads, wayBack, read);
-    const words = (kind === "notFound" ? notFound : undefined) ?? readFailureText(kind);
-    return (
-      <StatusPage
-        action={<BackButton label={back.label} to={back.to} />}
-        body={words.body}
-        kind={kind}
-        testId={`${testId}-${kind === "notFound" ? "not-found" : "no-access"}`}
-        title={words.title}
-      />
-    );
-  }
+function ReadingPage<TReads extends Reads>({ children, header, ...reading }: ReadingPageProps<TReads>) {
+  const { testId } = reading;
   return (
-    <Stack as="section" gap="section" testId={testId}>
-      {state.status === "ready"
-        ? <HeaderOf header={header(state.data)} testId={testId} />
-        : <PageHeaderPlaceholder testId={`${testId}-header`} />}
-      <ReadStates failed={failed} loading={loading} rows={3} size="tile" state={state} testId={testId}>{children}</ReadStates>
-    </Stack>
+    <PageOverReads
+      {...reading}
+      frame={(data, body) => (
+        <Stack as="section" gap="section" testId={testId}>
+          {data === undefined
+            ? <PageHeaderPlaceholder testId={`${testId}-header`} />
+            : <HeaderOf header={header(data.is)} testId={testId} />}
+          {body}
+        </Stack>
+      )}
+      rows={3}
+      size="tile"
+    >
+      {children}
+    </PageOverReads>
   );
-}
-
-/** The way back of the read at this place: a named set of ways follows the names of its reads. */
-function wayBackOf<TReads extends Reads>(reads: TReads, wayBack: WayBackOf<TReads>, place: number): WayBack {
-  if (isOneRead(reads)) return wayBack as WayBack;
-  return (wayBack as { readonly [name: string]: WayBack })[Object.keys(reads)[place]];
 }
 
 function HeaderOf({ header: { facts, ...header }, testId }: { header: PageFacts; testId: string }) {
