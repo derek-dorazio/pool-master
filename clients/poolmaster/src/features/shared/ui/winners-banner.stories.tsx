@@ -20,7 +20,7 @@ const bears = row("e4", "Bears Den", null, "8 pts");
 const manyTied = ["Big Hitters", "Lakers 2", "Sharks 1", "Bears Den", ...Array.from({ length: 16 }, (_, index) => `Team ${String(index + 5)}`)]
   .map((name, index) => row(`e${String(index + 1)}`, name, FIRST, "11 pts"));
 
-const finished = (...positions: number[]) => ({ rows: positions.map((position, index) => ({ id: `mine-${String(index)}`, position })), entryCount: 14 });
+const finished = (...positions: number[]) => ({ rows: positions.map((position) => ({ position })), entryCount: 14 });
 
 const meta = {
   title: "Content/WinnersBanner",

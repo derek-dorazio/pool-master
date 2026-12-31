@@ -183,7 +183,7 @@ export function LeaderboardFrame({
           kind="contest"
           rows={finalRows.map(toWinnersRow)}
           testId="contest-winners"
-          yourFinish={{ rows: finalRows.filter((row) => row.isMine).map((row) => ({ id: row.entryId, position: row.position })), entryCount: finalRows.length }}
+          yourFinish={{ rows: finalRows.filter((row) => row.isMine).map(({ position }) => ({ position })), entryCount: finalRows.length }}
         />
       ) : null}
       {children}

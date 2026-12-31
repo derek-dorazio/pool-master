@@ -100,7 +100,7 @@ describe("WinnersBanner", () => {
   });
 
   it("draws nothing when nobody holds 1st", () => {
-    const { container } = render(<WinnersBanner kind="contest" rows={[fourth]} testId="winners" yourFinish={{ rows: [{ id: "Bears Den", position: 4 }], entryCount: 4 }} />);
+    const { container } = render(<WinnersBanner kind="contest" rows={[fourth]} testId="winners" yourFinish={{ rows: [{ position: 4 }], entryCount: 4 }} />);
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -133,7 +133,7 @@ describe("WinnersBanner", () => {
         kind="contest"
         rows={[winner, second, third]}
         testId="winners"
-        yourFinish={{ rows: [{ id: "a", position: 3 }, { id: "b", position: 5 }, { id: "c", position: 11 }, { id: "d", position: null }], entryCount: 14 }}
+        yourFinish={{ rows: [{ position: 3 }, { position: 5 }, { position: 11 }, { position: null }], entryCount: 14 }}
       />,
     );
 
@@ -141,7 +141,7 @@ describe("WinnersBanner", () => {
   });
 
   it("has no finish line when none of the viewer's entries was placed", () => {
-    render(<WinnersBanner kind="contest" rows={[winner]} testId="winners" yourFinish={{ rows: [{ id: "d", position: null }], entryCount: 14 }} />);
+    render(<WinnersBanner kind="contest" rows={[winner]} testId="winners" yourFinish={{ rows: [{ position: null }], entryCount: 14 }} />);
 
     expect(screen.queryByTestId("winners-yours")).not.toBeInTheDocument();
   });

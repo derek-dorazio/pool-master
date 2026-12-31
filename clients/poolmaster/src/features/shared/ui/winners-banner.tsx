@@ -33,7 +33,7 @@ type WinnersRows =
 /** The viewer's own rows on the board, best first, and how many rows the whole board has. */
 export type WinnersYourFinish = {
   /** `position` is the row's finishing place, however low; null for a row the board never placed. */
-  rows: readonly { id: string; position: number | null }[];
+  rows: readonly { position: number | null }[];
   entryCount: number;
 };
 
@@ -171,13 +171,13 @@ function WinnersPlace({ kind, place, testId }: { kind: WinnersBannerKind; place:
   );
 }
 
-/** Everyone at a place, a line each, the first few of a big tie and then how many more. */
+/** Everyone at a place, a line each with a gap between, so a name that wraps never runs into the next: the first few of a big tie and then how many more. */
 function Names({ isFirst, isOneScore, place, testId }: { isFirst: boolean; isOneScore: boolean; place: Place; testId: string }) {
   const { locale } = useDisplayPreferences();
   const shown = place.rows.slice(0, NAMES_SHOWN);
   const more = place.count - shown.length;
   return (
-    <div className="break-words" data-testid={testId}>
+    <div className="space-y-2 break-words" data-testid={testId}>
       {shown.map((row) => (
         <div key={row.id}>
           {isFirst ? <Text as="p" size="lg" variant="display">{row.name}</Text> : <Text as="p">{row.name}</Text>}
