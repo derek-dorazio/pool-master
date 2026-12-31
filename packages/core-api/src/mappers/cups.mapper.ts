@@ -27,7 +27,7 @@ export function toCupPlaceDto(row: CupPlaceView): CupPlaceDto {
 }
 
 function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
-  return { ...toCupPlaceDto(row), pointsAfter: row.pointsAfter };
+  return { ...toCupPlaceDto(row), podiumPlace: row.podiumPlace, leadMargin: row.leadMargin, pointsAfter: row.pointsAfter };
 }
 
 export function toCupDto(view: SeasonCupView): CupDto {

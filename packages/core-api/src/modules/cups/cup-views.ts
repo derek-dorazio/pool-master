@@ -3,7 +3,7 @@
  * crowned one's saved rows (`CrownedCupHistory`) or an open one's contests (`OpenCupReader`).
  */
 import type { CrownedCup, OpenCupContest } from '@poolmaster/shared/db';
-import type { ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
+import type { ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, PodiumStanding, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
 
 export class CupNotFoundError extends Error {
   readonly code = 'CUP_NOT_FOUND';
@@ -39,7 +39,7 @@ export interface CupPlaceView {
 }
 
 /** One squad's place in a cup with the line its race chart draws: the Cups page's row. */
-export interface CupStandingView extends CupPlaceView {
+export interface CupStandingView extends CupPlaceView, PodiumStanding {
   /** Tenths of a point after each counted contest, in the order they went final. */
   pointsAfter: number[];
 }

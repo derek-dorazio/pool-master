@@ -4461,6 +4461,20 @@ export const CupTrophyOrder = explicitOrder<CupTrophy>({
   [CupTrophy.THIRD]: 2,
 });
 
+/** A ranked row's place on the podium (#4392): 1st, 2nd or 3rd. Rows sharing a place share its step. */
+export const PodiumPlace = {
+  FIRST: 'FIRST',
+  SECOND: 'SECOND',
+  THIRD: 'THIRD',
+} as const;
+export type PodiumPlace = (typeof PodiumPlace)[keyof typeof PodiumPlace];
+/** The order the values are declared in. */
+export const PodiumPlaceOrder = explicitOrder<PodiumPlace>({
+  [PodiumPlace.FIRST]: 0,
+  [PodiumPlace.SECOND]: 1,
+  [PodiumPlace.THIRD]: 2,
+});
+
 /** Where a league stands on an event in its weekly digest email (#851). */
 export const DigestEventState = {
   /** The league already has a contest on it. */

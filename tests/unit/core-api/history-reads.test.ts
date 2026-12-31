@@ -216,6 +216,7 @@ describe('History reads (#1166)', () => {
 
     for (const year of summary.years) {
       const seasonCups = await cupService.listSeasonCups(LEAGUE, year.year);
+      // Every year sent has something to show (#4392): the season nothing counted in is left out.
       expect(year.cups).toEqual(seasonCups.filter((view) => view.isShown).map((view) => ({
         cup: view.cup,
         contestsCounted: view.contests.filter((row) => row.count === CupContestCount.COUNTED).length,
@@ -226,7 +227,6 @@ describe('History reads (#1166)', () => {
       [2026, 3, ['Birdies', 'Eagles']],
       [2025, 3, ['Birdies', 'Eagles']],
       [2024, 3, ['Birdies', 'Eagles']],
-      [2023, 0, []],
     ]);
     const [quietCup] = await cupService.listSeasonCups(LEAGUE, 2023);
     expect([quietCup.isShown, quietCup.contests.map((row) => row.count)]).toEqual([false, [CupContestCount.NO_RESULT]]);
@@ -242,11 +242,12 @@ describe('History reads (#1166)', () => {
         const championshipYear = await championship.getYear(LEAGUE, year.year);
         const seasonCups = await cupService.listSeasonCups(LEAGUE, year.year);
         const standing = championshipYear.standings.find((row) => row.squad.id === squadId);
-        expect(year.championship === null ? null : [year.championship.standing, year.championship.isOver, year.championship.contestsCounted])
-          .toEqual(standing === undefined ? null : [standing, championshipYear.isOver, championshipYear.contestsCounted]);
-        expect(year.cups.map((cup) => cup.standing)).toMatchObject(seasonCups
+        // The tabs' rows also carry the podium place and lead margin, which take the whole ranking.
+        expect([standing === undefined ? null : { standing, isOver: championshipYear.isOver, contestsCounted: championshipYear.contestsCounted }])
+          .toMatchObject([year.championship === null ? null : { standing: year.championship.standing, isOver: year.championship.isOver, contestsCounted: year.championship.contestsCounted }]);
+        expect(seasonCups
           .filter((view) => view.isShown)
-          .flatMap((view) => view.standings.filter((row) => row.squad.id === squadId).map(({ pointsAfter: _pointsAfter, ...row }) => row)));
+          .flatMap((view) => view.standings.filter((row) => row.squad.id === squadId))).toMatchObject(year.cups.map((cup) => cup.standing));
       }
     }
     const eagles = await history.getSquadAllTimeHistory(LEAGUE, 'eagles', EVERY_FEATURE);

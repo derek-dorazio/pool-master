@@ -67,6 +67,7 @@ export * from './sports';
 export * from './squares';
 export * from './settled-results';
 export * from './cup-points';
+export * from './podium';
 export * from './cup-counting';
 export * from './championship';
 export * from './perpetual-trophy-key';

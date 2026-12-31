@@ -12,6 +12,7 @@ import {
   CupStatus,
   CupTrophy,
   PlanFeature,
+  PodiumPlace,
   RecordType,
   ContestType,
   SummaryTile,
@@ -64,7 +65,7 @@ const eaglesCupPlace: CupPlaceView = {
   movement: 1,
   trophy: CupTrophy.CHAMPION,
 };
-const eaglesCupRow: CupStandingView = { ...eaglesCupPlace, pointsAfter: [100, 250] };
+const eaglesCupRow: CupStandingView = { ...eaglesCupPlace, podiumPlace: PodiumPlace.FIRST, leadMargin: 50, pointsAfter: [100, 250] };
 
 const pgaCupView: SeasonCupView = {
   nextContestToCount: null,
@@ -124,7 +125,7 @@ describe('championship mappers', () => {
       isOver: false,
       contestsCounted: 6,
       contestsToGo: 2,
-      standings: [eaglesChampionshipRow],
+      standings: [{ ...eaglesChampionshipRow, podiumPlace: PodiumPlace.FIRST, leadMargin: 125 }],
       tiles: [{ tile: ChampionshipTile.MOST_FIRSTS, count: 2, squads: [eagles] }],
     };
 
@@ -151,6 +152,8 @@ describe('championship mappers', () => {
         topTens: 5,
         played: 6,
         movement: null,
+        podiumPlace: PodiumPlace.FIRST,
+        leadMargin: 125,
       }],
       tiles: [{ tile: ChampionshipTile.MOST_FIRSTS, count: 2, squads: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] }],
     });
@@ -199,7 +202,7 @@ describe('cup mappers', () => {
       expectedCrowningEvent: null,
       isRecentlyCrowned: true,
       isProjectionOffered: false,
-      standings: [{ squadId: 'squad-eagles', pointsAfter: [100, 250], trophy: CupTrophy.CHAMPION, movement: 1 }],
+      standings: [{ squadId: 'squad-eagles', podiumPlace: PodiumPlace.FIRST, leadMargin: 50, pointsAfter: [100, 250], trophy: CupTrophy.CHAMPION, movement: 1 }],
     });
     expect(dto.contests).toEqual([
       {

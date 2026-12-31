@@ -11,6 +11,7 @@ import {
   CupName,
   CupStatus,
   CupTrophy,
+  PodiumPlace,
   ContestType,
   SquadStatus,
   TeamIconKey,
@@ -47,8 +48,10 @@ export const CupPlaceDtoSchema = z.object({
 export type CupPlaceDto = z.infer<typeof CupPlaceDtoSchema>;
 
 const CupStandingRowDtoSchema = CupPlaceDtoSchema.extend({
+  podiumPlace: z.enum(PodiumPlace).nullable().describe('Its place on the podium, FIRST, SECOND or THIRD, which squads sharing a place share: FIRST is who leads, or won once the cup is crowned. Null below 3rd and at 0 points, so nobody leads until a contest has counted. Show who leads, won or is on the podium from this; never from `position` and `points`.'),
+  leadMargin: z.number().int().nullable().describe('How far the one squad in 1st is ahead of the next, in tenths of a point; 0 when only a tie-break separates them. Null on every other row, while 1st is shared, and when no other squad is listed.'),
   pointsAfter: z.array(PointsSchema).describe('The squad\'s running total after each counted contest, in the order they went final (tenths): the race chart\'s line. Empty until a contest counts.'),
-}).describe('One squad\'s row of a cup\'s standings, with its race chart\'s line.');
+}).describe('One squad\'s row of a cup\'s standings, with its podium place and its race chart\'s line.');
 export type CupStandingRowDto = z.infer<typeof CupStandingRowDtoSchema>;
 
 export const CupWinnerDtoSchema = z.object({
@@ -69,7 +72,7 @@ export const CupContestRowDtoSchema = z.object({
 }).describe('One of the league\'s contests the cup counts: its Season\'s, of a contest type the cup lists, on a slot it covers.');
 export type CupContestRowDto = z.infer<typeof CupContestRowDtoSchema>;
 
-export const CupNextContestDtoSchema = CupContestRowDtoSchema.pick({ id: true, name: true, count: true, firstEventStartsAt: true })
+const CupNextContestDtoSchema = CupContestRowDtoSchema.pick({ id: true, name: true, count: true, firstEventStartsAt: true })
   .describe('The contest that will count next in an open cup: a live one before one still taking picks, and of those the one whose first event starts earliest. `count` says which it is, LIVE or OPEN.');
 export type CupNextContestDto = z.infer<typeof CupNextContestDtoSchema>;
 

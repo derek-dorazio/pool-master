@@ -171,6 +171,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['1', 1000, 1, null],
       ['2', 800, 0, null],
     ]);
+    expect(afterOne.cups[0]?.standings.map((row) => [row.podiumPlace, row.leadMargin])).toEqual([['FIRST', 200], ['SECOND', null]]);
     const memberSquadId = expectDefined(afterOne.cups[0]?.standings[0]).squadId;
     // The year is the championship year by name: the old seasonYear parameter is refused.
     // The SDK's types no longer have the old name, so the request goes through the client it wraps.
@@ -238,6 +239,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['T1', true, 1800, [1, 1], 2],
       ['T1', true, 1800, [1, 1], 2],
     ]);
+    // A shared 1st: both lead, and neither is ahead.
+    expect(championship.standings.map((row) => [row.podiumPlace, row.leadMargin])).toEqual([['FIRST', null], ['FIRST', null]]);
     expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).years.map((row) => row.championshipYear)).toEqual([year]);
 
     // --- Drill-through: the year's contests newest first, then the member's Played and its 1sts --
@@ -351,6 +354,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['1', 250, CupTrophy.CHAMPION, null],
       ['2', 200, CupTrophy.RUNNER_UP, null],
     ]);
+    expect(crowned.standings.map((row) => [row.podiumPlace, row.leadMargin])).toEqual([['FIRST', 50], ['SECOND', null]]);
     // A crowned cup's standings are final, so it has no projection.
     const crownedProjection = await getCupProjection({ throwOnError: false, client: member.client, path: { id: league.id, cupId } });
     expect(crownedProjection.response?.status).toBe(409);

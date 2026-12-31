@@ -70,7 +70,7 @@ export class HistoryService {
   constructor(private readonly deps: HistoryServiceDeps) {}
 
   /**
-   * All years: every year with a counted championship contest or a cup, newest first, with the
+   * All years: every year with a champion or a shown cup, newest first, with the
    * championship's champions (its leaders while the year runs) and each cup's champions (its
    * leaders while open); and the tiles for most championships and most cups won.
    */
@@ -92,7 +92,8 @@ export class HistoryService {
         cups: cups
           .filter((row) => row.isShown && row.cup.championshipYear === year)
           .map(({ cup, contestsCounted, winners }) => ({ cup, contestsCounted, winners })),
-      }));
+      }))
+      .filter((row) => row.champions.length > 0 || row.cups.length > 0);
 
     const championships = years.filter((row) => row.isOver).flatMap((row) => row.champions);
     const cupWins = years.flatMap((row) => row.cups.filter((cup) => cup.cup.status === CupStatus.CROWNED).flatMap((cup) => cup.winners));

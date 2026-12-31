@@ -114,7 +114,7 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
     schema: {
       tags: ['Championship'],
       summary: 'Get a championship year',
-      description: `One year of the league championship: every counted contest of every sport in the championship year (its Season's year, however late it went final), each squad scoring from its best entry with the points it earned at settlement. Standings with the finish matrix, and the medal tiles. A year with no counted contest answers every active squad at 0. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CHAMPIONSHIP], true)}`,
+      description: `One year of the league championship: every counted contest of every sport in the championship year (its Season's year, however late it went final), each squad scoring from its best entry with the points it earned at settlement. Standings with the finish matrix, and the medal tiles. The standings are never paged, so every squad on the podium is in them, however many share a place. A year with no counted contest answers every active squad at 0. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CHAMPIONSHIP], true)}`,
       operationId: 'getChampionship',
       params: YEAR_PARAMS,
       response: {

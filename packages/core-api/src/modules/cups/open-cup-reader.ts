@@ -18,6 +18,7 @@ import {
   isSeasonScheduleComplete,
   isSlotStatusSettled,
   type League,
+  PodiumPlace,
   pointsOf,
   type PointsProfile,
   rankCupTallies,
@@ -25,7 +26,9 @@ import {
   type Squad,
   type SquadContestFinish,
   squadContestFinishes,
+  tallyPodiumPlace,
   trophyForPlace,
+  withPodium,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { OpenYears } from '../championship/open-championship-reader';
@@ -141,7 +144,7 @@ export class OpenCupReader {
         leagueId,
         cup: openIdentity(row, requireSeason(row.cup, identities)),
         crownedAt: null,
-        standings: openPlaces(profile, squads, counted).map((place) => ({ ...place, pointsAfter: pointsAfter.get(place.squad.id) ?? [] })),
+        standings: withPodium(openPlaces(profile, squads, counted)).map((place) => ({ ...place, pointsAfter: pointsAfter.get(place.squad.id) ?? [] })),
         contests: contestViews,
         nextContestToCount: nextContestToCount(contestViews),
         isShown: counted.length > 0,
@@ -161,7 +164,7 @@ export class OpenCupReader {
   async readLeaders(cups: readonly Cup[], openYears: OpenYears): Promise<CupChampionsView[]> {
     return (await this.readPlaces(cups, openYears)).map(({ standings, ...cup }) => ({
       ...cup,
-      winners: byName(standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad)),
+      winners: byName(standings.filter((row) => tallyPodiumPlace(row) === PodiumPlace.FIRST).map((row) => row.squad)),
     }));
   }
 

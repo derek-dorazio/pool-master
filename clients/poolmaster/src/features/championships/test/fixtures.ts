@@ -1,5 +1,5 @@
 import { SquadStatus } from '@poolmaster/contract';
-import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupPlaceDto, CupProjectionDto, CupStandingRowDto, SquadAllTimeHistoryDto, SquadChampionshipDto, SquadCupDto, SquadYearHistoryDto, SquadYearLineDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipPlaceDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupPlaceDto, CupProjectionDto, CupStandingRowDto, SquadAllTimeHistoryDto, SquadChampionshipDto, SquadCupDto, SquadYearHistoryDto, SquadYearLineDto } from '@/lib/api';
 
 /** A squad's place in a cup; points in tenths. */
 function buildCupPlace(overrides: Partial<CupPlaceDto> = {}): CupPlaceDto {
@@ -21,9 +21,9 @@ function buildCupPlace(overrides: Partial<CupPlaceDto> = {}): CupPlaceDto {
   };
 }
 
-/** A cup standings row: the squad's place with its race chart line. */
-export function buildCupStanding({ pointsAfter = [], ...place }: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
-  return { ...buildCupPlace(place), pointsAfter };
+/** A cup standings row: the squad's place with its podium place and race chart line. */
+export function buildCupStanding({ pointsAfter = [], podiumPlace = null, leadMargin = null, ...place }: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
+  return { ...buildCupPlace(place), podiumPlace, leadMargin, pointsAfter };
 }
 
 /** A cup's contest row; its own id is the contest's, as an open cup's is, unless told. */
@@ -78,15 +78,15 @@ export function buildRunningCup(): CupDto {
     standings: [
       buildCupStanding({
         squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, displayPosition: '1',
-        points: 1800, wins: 1, podiums: 2, contestsCounted: 2, movement: 1, pointsAfter: [800, 1800],
+        points: 1800, wins: 1, podiums: 2, contestsCounted: 2, movement: 1, podiumPlace: 'FIRST', leadMargin: 150, pointsAfter: [800, 1800],
       }),
       buildCupStanding({
         squadId: 'team-1', squadName: 'Casey Crushers', position: 2, displayPosition: '2',
-        points: 1650, wins: 1, podiums: 2, contestsCounted: 2, movement: -1, pointsAfter: [1000, 1650],
+        points: 1650, wins: 1, podiums: 2, contestsCounted: 2, movement: -1, podiumPlace: 'SECOND', pointsAfter: [1000, 1650],
       }),
       buildCupStanding({
         squadId: 'team-3', squadName: 'Bogey Men', position: 3, displayPosition: '3',
-        points: 1350, podiums: 2, contestsCounted: 2, movement: 0, pointsAfter: [650, 1350],
+        points: 1350, podiums: 2, contestsCounted: 2, movement: 0, podiumPlace: 'THIRD', pointsAfter: [650, 1350],
       }),
     ],
     contests: [
@@ -122,7 +122,8 @@ export function buildRunningCupProjection(): CupProjectionDto {
   };
 }
 
-export function buildChampionshipStanding(overrides: Partial<ChampionshipStandingRowDto> = {}): ChampionshipStandingRowDto {
+/** A squad's place in a championship year; points in tenths. */
+function buildChampionshipPlace(overrides: Partial<ChampionshipPlaceDto> = {}): ChampionshipPlaceDto {
   return {
     squadId: 'team-1',
     squadName: 'Casey Crushers',
@@ -139,6 +140,11 @@ export function buildChampionshipStanding(overrides: Partial<ChampionshipStandin
     movement: null,
     ...overrides,
   };
+}
+
+/** A championship standings row: the squad's place with its podium place. */
+export function buildChampionshipStanding({ podiumPlace = null, leadMargin = null, ...place }: Partial<ChampionshipStandingRowDto> = {}): ChampionshipStandingRowDto {
+  return { ...buildChampionshipPlace(place), podiumPlace, leadMargin };
 }
 
 /**
@@ -159,15 +165,15 @@ export function buildRunningChampionship(overrides: Partial<ChampionshipDto> = {
     matrixPlaces: 10,
     standings: [
       buildChampionshipStanding({
-        ...bandits, position: 1, tied: false, displayPosition: '1', points: 2450,
+        ...bandits, position: 1, tied: false, displayPosition: '1', points: 2450, podiumPlace: 'FIRST', leadMargin: 150,
         finishes: [2, 0, 1, 0, 0, 0, 0, 0, 0, 0], podiums: 3, topTens: 3, played: 3,
       }),
       buildChampionshipStanding({
-        ...crushers, position: 2, tied: false, displayPosition: '2', points: 2300,
+        ...crushers, position: 2, tied: false, displayPosition: '2', points: 2300, podiumPlace: 'SECOND',
         finishes: [1, 2, 0, 0, 0, 0, 0, 0, 0, 0], podiums: 3, topTens: 3, played: 3,
       }),
       buildChampionshipStanding({
-        squadId: 'team-3', squadName: 'Fore Play', squadIconKey: 'CAPTAIN_SMILE_SUNSET', position: 3, tied: false, displayPosition: '3', points: 1950,
+        squadId: 'team-3', squadName: 'Fore Play', squadIconKey: 'CAPTAIN_SMILE_SUNSET', position: 3, tied: false, displayPosition: '3', points: 1950, podiumPlace: 'THIRD',
         finishes: [0, 1, 2, 0, 0, 0, 0, 0, 0, 0], podiums: 3, topTens: 3, played: 3,
       }),
     ],
@@ -203,7 +209,7 @@ export function buildContestResult(overrides: Partial<ContestResultSummaryDto> =
 /** A squad's place in the championship: Casey Crushers 2nd in an open year, 6 points behind 1st. */
 export function buildSquadChampionship(
   overrides: Partial<Omit<SquadChampionshipDto, 'standing'>> = {},
-  standing: Partial<ChampionshipStandingRowDto> = {},
+  standing: Partial<ChampionshipPlaceDto> = {},
 ): SquadChampionshipDto {
   return {
     name: '2026 Derek\'s Pool Cup',
@@ -212,7 +218,7 @@ export function buildSquadChampionship(
     pointsBehindLeader: 60,
     contestsCounted: 3,
     contestsToGo: 1,
-    standing: buildChampionshipStanding({
+    standing: buildChampionshipPlace({
       position: 2,
       displayPosition: '2',
       points: 1800,

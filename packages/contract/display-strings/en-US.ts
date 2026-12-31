@@ -1410,6 +1410,11 @@ export const enUS = {
       RUNNER_UP: 'Runner-up',
       THIRD: '3rd place',
     },
+    PodiumPlace: {
+      FIRST: '1st',
+      SECOND: '2nd',
+      THIRD: '3rd',
+    },
     DigestEventState: {
       CONTEST_SET_UP: 'Contest set up',
       READY: 'Ready for contests',
