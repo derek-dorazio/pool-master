@@ -54,7 +54,7 @@ function tierColumns(group: SelectionGroup) {
 function rankFacts(participant: SelectionParticipant, hasRank: boolean): PickRowFact[] {
   return hasRank ? [{
     label: displayString('page.contests.pickRowRank'),
-    value: participant.ranking === undefined || participant.ranking === null ? displayString('page.contests.pickRowNoFact') : String(participant.ranking),
+    fact: { kind: 'figure', text: participant.ranking === undefined || participant.ranking === null ? null : String(participant.ranking) },
   }] : [];
 }
 

@@ -19,7 +19,7 @@ type Golfer = {
 const golfer = (name: string, country: string, rank: number, odds: string, price: string): Golfer => ({
   name,
   country,
-  facts: [{ label: 'Rank', value: String(rank) }, { label: 'Odds', value: odds }, { label: 'Price', value: price }],
+  facts: [{ label: 'Rank', fact: { kind: 'figure', text: String(rank) } }, { label: 'Odds', fact: { kind: 'figure', text: odds } }, { label: 'Price', fact: { kind: 'figure', text: price } }],
 });
 
 // A tier's field as the API would send it: the rows in order, each with its facts.
@@ -66,7 +66,7 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
     return (
       <PickList columns={columns} locked testId="tier" title="Your picks">
         {field.filter((row) => picks.includes(row.name)).map((row) => (
-          <LockedPickRow affiliation={row.country} facts={row.facts.slice(0, facts)} key={row.name} name={row.name} status={row.status} testId={`row-${row.name}`} />
+          <LockedPickRow affiliation={row.country} facts={row.facts.slice(0, facts)} key={row.name} name={row.name} status={row.status && { kind: 'status', enumName: 'SportEventParticipantStatus', value: row.status }} testId={`row-${row.name}`} />
         ))}
       </PickList>
     );
@@ -84,7 +84,7 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
               key={row.name}
               name={row.name}
               press={{ pick: { write: saves, request: { path: { entryId: 'entry-1' }, body: { golfer: row.name, picked: !isPicked } }, label: row.name } }}
-              status={row.status}
+              status={row.status && { kind: 'status', enumName: 'SportEventParticipantStatus', value: row.status }}
               testId={`row-${row.name}`}
               unavailable={isPicked ? undefined : row.unavailable}
             />

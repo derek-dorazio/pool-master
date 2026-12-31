@@ -4592,7 +4592,6 @@ export const enUS = {
       optionPicked: 'Picked',
       pickRowLocked: 'Locked',
       pickRowRank: 'Rank',
-      pickRowNoFact: '—',
       pickListTitleProgress: '{{title}} · {{progress}}',
       viewRounds: '{{group}} rounds',
       viewWinner: 'Winner',

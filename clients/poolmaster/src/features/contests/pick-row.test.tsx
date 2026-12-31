@@ -3,11 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiSaveOnPress } from '@/lib/api-writes';
-import { LockedPickRow, PickList, PickRow } from './pick-row';
+import { LockedPickRow, PickList, PickRow, type PickRowFact } from './pick-row';
 
 type Request = { path: { entryId: string }; body: { golfer: string } };
 
-const FACTS = [{ label: 'Rank', value: '4' }, { label: 'Odds', value: '+1400' }, { label: 'Price', value: '$10.5M' }];
+const FACTS: PickRowFact[] = [{ label: 'Rank', fact: { kind: 'figure', text: '4' } }, { label: 'Odds', fact: { kind: 'figure', text: '+1400' } }, { label: 'Price', fact: { kind: 'figure', text: '$10.5M' } }];
 
 function within1(ui: ReactNode) {
   return render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -20,7 +20,7 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     within1(
       <PickList columns={['Rank', 'Odds']} testId="tier" title="Tier 1">
         <PickRow affiliation="SWE" facts={FACTS.slice(0, 2)} isPicked name="Ludvig Åberg" press={trial()} testId="aberg" />
-        <PickRow affiliation="USA" facts={[{ label: 'Rank', value: '5' }, { label: 'Odds', value: '+1600' }]} isPicked={false} name="Collin Morikawa" press={trial()} testId="morikawa" />
+        <PickRow affiliation="USA" facts={[{ label: 'Rank', fact: { kind: 'figure', text: '5' } }, { label: 'Odds', fact: { kind: 'figure', text: '+1600' } }]} isPicked={false} name="Collin Morikawa" press={trial()} testId="morikawa" />
       </PickList>,
     );
 
@@ -32,7 +32,7 @@ describe('PickRow: one compact line for a participant a member picks from', () =
   it('shows the facts in the order given, and leaves a fourth out', () => {
     within1(
       <PickList testId="tier" title="Tier 1">
-        <PickRow facts={[...FACTS, { label: 'Wins', value: '2' }]} isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" />
+        <PickRow facts={[...FACTS, { label: 'Wins', fact: { kind: 'figure', text: '2' } }]} isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" />
       </PickList>,
     );
 
@@ -47,9 +47,9 @@ describe('PickRow: one compact line for a participant a member picks from', () =
       </PickList>,
     );
 
-    const row = screen.getByTestId('aberg');
-    expect(within(row).getByText('$10.5M')).toHaveClass('max-sm:hidden');
-    expect(within(row).getByText('+1400')).not.toHaveClass('max-sm:hidden');
+    expect(screen.getByTestId('aberg-fact-2')).toHaveTextContent('$10.5M');
+    expect(screen.getByTestId('aberg-fact-2')).toHaveClass('max-sm:hidden');
+    expect(screen.getByTestId('aberg-fact-1')).not.toHaveClass('max-sm:hidden');
     // The heading line is the same words a screen reader already hears on each row, so it is drawn only.
     const headings = screen.getByTestId('tier-heading');
     expect(headings).toHaveAttribute('aria-hidden', 'true');
@@ -66,7 +66,7 @@ describe('PickRow: one compact line for a participant a member picks from', () =
   it('shows the status it is given as a badge in the row, and none otherwise', () => {
     within1(
       <PickList testId="tier" title="Tier 1">
-        <PickRow isPicked={false} name="Hideki Matsuyama" press={trial()} status="WITHDRAWN" testId="matsuyama" />
+        <PickRow isPicked={false} name="Hideki Matsuyama" press={trial()} status={{ kind: 'status', enumName: 'SportEventParticipantStatus', value: 'WITHDRAWN' }} testId="matsuyama" />
         <PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" />
       </PickList>,
     );
@@ -78,11 +78,11 @@ describe('PickRow: one compact line for a participant a member picks from', () =
   it('marks the facts of a row that shows a status as left off on a phone, where the badge stands in their place', () => {
     within1(
       <PickList testId="tier" title="Tier 1">
-        <PickRow facts={FACTS.slice(0, 1)} isPicked={false} name="Hideki Matsuyama" press={trial()} status="WITHDRAWN" testId="matsuyama" />
+        <PickRow facts={FACTS.slice(0, 1)} isPicked={false} name="Hideki Matsuyama" press={trial()} status={{ kind: 'status', enumName: 'SportEventParticipantStatus', value: 'WITHDRAWN' }} testId="matsuyama" />
       </PickList>,
     );
 
-    expect(within(screen.getByTestId('matsuyama')).getByText('4')).toHaveClass('max-sm:hidden');
+    expect(screen.getByTestId('matsuyama-fact-0')).toHaveClass('max-sm:hidden');
   });
 
   it('a press on a row reaches its press, and an unavailable row takes none and says why', () => {

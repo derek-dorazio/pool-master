@@ -1,14 +1,15 @@
-import { displayString, type SharedEnums } from '@poolmaster/contract/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
-import { cn, EnumBadge, PickChoice, PickChoiceSet, Text, type PickAction } from '@/features/shared/ui';
+import { cn, FactValue, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction } from '@/features/shared/ui';
 
 /**
  * One fact the API sent for a row of the list, in the list's own order (world rank, odds, price).
- * `label` heads its column and is spoken before the value; `value` is already formatted.
+ * `label` heads its column and is spoken before the value; `fact` is a figure of the one set of
+ * fact kinds (`FactValue`), in the API's own text, so the row holds no list of kinds of its own.
  */
-export type PickRowFact = { label: string; value: string };
+export type PickRowFact = { label: string; fact: Extract<FactByKind, { kind: 'figure' }> };
 
 type PickRowLine = {
   /** The participant's name. A long one is cut with an ellipsis on screen and still spoken whole. */
@@ -17,8 +18,8 @@ type PickRowLine = {
   affiliation?: string;
   /** Up to three facts, in the API's order. On a phone the third is not shown. */
   facts?: readonly PickRowFact[];
-  /** The participant's status in the event, where the API says the row shows one (a withdrawn golfer). */
-  status?: SharedEnums['SportEventParticipantStatus'];
+  /** The participant's status in the event, where the API says the row shows one (a withdrawn golfer): a status of the one set of fact kinds. */
+  status?: Extract<FactByKind, { kind: 'status' }>;
   testId: string;
 };
 
@@ -38,7 +39,9 @@ const FACT_COLUMN = 'w-14 flex-none text-right sm:w-16';
 const factColumn = (at: number) => cn(FACT_COLUMN, at === 2 && 'max-sm:hidden');
 
 /** The line itself: name and affiliation, the status, then the facts in their columns. */
-function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere = false, status, testId }: DrawnLine) {
+function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere = false, status: statusFact, testId }: DrawnLine) {
+  // A status fact with no value draws nothing, so it holds no place on the line either.
+  const status = statusFact?.value == null ? undefined : statusFact;
   return (
     // The single spaces between the parts are for the row's spoken name; a flex line draws none of them.
     <span className="flex min-w-0 items-center gap-3">
@@ -46,16 +49,16 @@ function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere =
         <Text as="span" size="sm" variant="strong" weight="semibold">{name}</Text>
         {affiliation === undefined ? null : <>{' '}<Text as="span" size="sm" tone="muted">{affiliation}</Text></>}
       </span>
-      {status === undefined ? null : <>{' '}<EnumBadge enum="SportEventParticipantStatus" testId={`${testId}-status`} value={status} /></>}
+      {status === undefined ? null : <>{' '}<FactValue fact={status} testId={`${testId}-status`} /></>}
       {status !== undefined || reason === undefined ? null : <>{' '}<Text aria-hidden={reasonIsSpokenElsewhere || undefined} as="span" className="flex-none" data-testid={`${testId}-reason`} tone="muted" variant="caption">{reason}</Text></>}
       {facts.slice(0, 3).map((fact, at) => (
         <Fragment key={fact.label}>
           {' '}
           {/* On a phone a status badge and the fact columns do not both fit beside a name, so the status, or the reason the row cannot be picked, stands in their place. */}
-          <Text as="span" className={cn(factColumn(at), (status !== undefined || reason !== undefined) && 'max-sm:hidden')} size="sm" tone="muted" variant="value">
+          <Text as="span" className={cn(factColumn(at), (status !== undefined || reason !== undefined) && 'max-sm:hidden')} data-testid={`${testId}-fact-${at}`} size="sm" tone="muted" variant="value">
             <span className="sr-only">{fact.label}</span>
             {' '}
-            {fact.value}
+            <FactValue fact={fact.fact} />
           </Text>
         </Fragment>
       ))}
