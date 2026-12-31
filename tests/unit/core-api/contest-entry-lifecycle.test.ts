@@ -7,10 +7,10 @@ import { RosterPickPool } from '@poolmaster/shared/db';
 import {
   ContestService,
   ContestEntryNotFoundError,
-  ContestEntryOperationError,
   ContestNotFoundError,
   type EntrySubmittedReceiptInput,
 } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import { LeagueStatus, PlanCap,
   ContestEntryStatus,
   ContestStatus,

@@ -29,7 +29,7 @@ import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
-import type { ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestEntryPickService } from '../../../packages/core-api/src/modules/contest-entry-picks';
@@ -387,6 +387,7 @@ function setup(options: SetupOptions = {}) {
       }),
     },
     drawSeed: () => 'seed-1',
+    entryDetails: stubInstance(ContestService, {}),
     domainEvents: testDomainEvents({ queue: jobQueue }),
   };
 
@@ -1195,6 +1196,19 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     expect(deps.entries.findByContest).toHaveBeenCalledTimes(1);
     expect(jest.mocked(deps.squads.findById).mock.calls).toEqual([[SQUAD_ID]]);
     expect(receipt.contestSeasonSlotId).toBe(ENTRY_SLOT_ID);
+  });
+
+  it('names the entry in the confirmation and the room by the name the submit carries', async () => {
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
+    const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    deps.entryReceipts = { sendEntrySubmittedEmails };
+    deps.entryDetails = stubInstance(ContestService, { changeEntryDetails: async () => ({ ...entry(ENTRY_ID, SQUAD_ID), name: 'Sunday Charge' }) });
+
+    const view = await service.submitEntry({ ...submitEntryInput(), entryName: 'Sunday Charge' });
+
+    const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
+    expect(receipt.entries.map((row) => row.name)).toEqual(['Sunday Charge']);
+    expect(view.entries.find((row) => row.id === ENTRY_ID)).toMatchObject({ name: 'Sunday Charge', status: 'SUBMITTED' });
   });
 
   it('reads the event\'s picks once on a submit, and hands the same picks to the lineup check, the confirmation and the room (#1254)', async () => {

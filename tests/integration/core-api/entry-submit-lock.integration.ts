@@ -11,7 +11,7 @@
  *
  * #4119 — a submit whose caller's membership has left its cache stays within that ceiling.
  */
-import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, TiebreakerKind } from '@poolmaster/shared/domain';
 import { SelectionStateResponseSchema } from '@poolmaster/shared/dto';
 import { RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { expectDefined } from '../../support/expect-defined';
@@ -30,7 +30,7 @@ import { expectSameStatementCount } from '../query-scaling';
 import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { okBody, seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
-import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
 import { linkTestSlot } from '../../support/test-slots';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 
@@ -42,7 +42,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 /**
- * An OPEN two-tier golf contest, one golfer a tier, and one team's entry holding both golfers
+ * An OPEN two-tier golf contest with a tiebreaker, one golfer a tier, and one team's entry holding both golfers
  * with the event in `status`: a complete lineup. `entries` in all, each other team's submitted, as
  * the room lists another team's only then, with no picks.
  */
@@ -64,7 +64,7 @@ async function seedFullEntry(status: ContestEntryStatus, entries = 1) {
   });
   await prisma.contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+      scoringConfigurationId: await scoringConfigurationIdWithTiebreaker(prisma, { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 10 }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
@@ -183,7 +183,7 @@ describe('a submit costs the same however many entries the contest holds (#3990)
 });
 
 describe('a submit whose caller\'s membership is not cached (#4119)', () => {
-  it('reads the membership too and stays within the query ceiling its route declares', async () => {
+  it('reads the membership too, saves the name and tiebreaker the submit carries (#4313), and stays within the query ceiling its route declares', async () => {
     const { contest, entry, entrySlotId, event, owner, headers } = await seedFullEntry(ContestEntryStatus.DRAFT);
     // An event of a second slot is the costliest: which slot's set the lineup picks from is read too.
     await linkTestSlot(getPrisma(), { ...event, startDate: new Date(event.startDate.getTime() + 7 * 24 * 60 * 60 * 1000) });
@@ -194,13 +194,14 @@ describe('a submit whose caller\'s membership is not cached (#4119)', () => {
       const response = await getApp().inject({
         method: 'POST',
         url: `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${entrySlotId}/submit`,
-        headers: withoutJsonBodyHeaders(headers),
+        headers,
+        payload: { entryName: 'Costliest Submit', tiebreakerValue: 0 },
       });
 
       expect(response.statusCode).toBe(200);
       const usage = asked.mock.contexts.find((each) => each instanceof RequestQueryUsage);
-      expect(usage?.limit).toBe(30);
-      expect(usage?.queryCount).toBe(30);
+      expect(usage?.limit).toBe(34);
+      expect(usage?.queryCount).toBe(34);
       expect(asked).toHaveLastReturnedWith(false);
     } finally {
       asked.mockRestore();
