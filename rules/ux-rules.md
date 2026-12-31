@@ -699,7 +699,8 @@ administration area (root admin included), reusing the same shared components.
     Data is never a raw `ul`/`li`/`ol` (#1590). Anything that is a row (a
     name, maybe a fact line, a figure or an action: a contest's events, a
     setting with its checkbox, a contest over a limit) is a `SectionRow` in a
-    titled `SectionCard`, with `SectionEmpty` when there is none. When no slot
+    titled `SectionCard`, with `SectionEmpty` when there is none. A few plain lines that are
+    not data (rules, consequences, findings) are a `PlainList`. When no slot
     fits, add one to `SectionRow` rather than hand-building a row. A list that
     is not data rows gets a named composite in the feature folder that owns
     the concept, which owns its markup and styles: a plan's features are a
@@ -727,8 +728,8 @@ administration area (root admin included), reusing the same shared components.
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
     the same PR. A box telling the user something
-    they must know is a `Notice`, and a clickable box is a `Button` or a link
-    row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
+    they must know is a `Notice`, and a clickable box is a `LinkTile`, a `Button`
+    or a link row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
     action. `npm run rules:check:card-corners` counts `rounded-2xl`,
     `rounded-3xl` and `rounded-4xl` outside `features/shared/ui` and fails on
     any; no list lets a page keep one.

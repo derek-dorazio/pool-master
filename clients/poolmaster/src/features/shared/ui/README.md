@@ -53,6 +53,8 @@ lives in its feature folder (*Product pieces*, near the end).
 | Chips or buttons side by side that wrap | `Row` |
 | Tiles or cards in equal columns | `Grid` |
 | An icon or marker beside its words | `InlinePair` |
+| A card that opens a page | `LinkTile` |
+| A few plain lines: rules, findings, consequences | `PlainList` |
 | Any text that is not a title | `Text` |
 | Any number, date or count on screen | the `format.ts` formatters |
 
@@ -218,6 +220,19 @@ A yes or no the API sent, as a small pill.
 - **Props that matter:** `on`; `words` for another pair of display strings.
 - **Story:** [on-off-badge.stories.tsx](./on-off-badge.stories.tsx)
 
+### `LinkTile`
+A tile the whole of which is one link. It owns its hover, press and focus looks and fills its
+`Grid` cell.
+- **Use when:** a whole card goes to one place: a coming-up event, a contest format, a calendar
+  entry.
+- **Don't use when:** it is a line in a list (`SectionRow` with `to`), the screen's call to action
+  (`LinkButton`), a tile that opens in place (`ExpandableTile`), one of several options to pick
+  (`ChoiceCard`), or it holds a button or a second link (a `Tile` with a `LinkButton` in it).
+- **Props that matter:** `to`; `emphasis="featured"`, the gold edge on the one tile to look at
+  first; `label`, the spoken name when its own words do not make a good one; `padding`.
+- **Don't:** wrap a `Tile` in a `Link`, or put a class on a `Link`.
+- **Story:** [link-tile.stories.tsx](./link-tile.stories.tsx)
+
 ### `StatusBadge` and `Chip`
 Small pills for words that are not an enum's; an enum status is an `EnumBadge`.
 - **Use when:** `Chip` for a sentence-case pill: `tone="brand"` is the gold one,
@@ -253,6 +268,17 @@ Requirements, each met or not, missing ones first.
 - **Use when:** a readiness check, such as a contest's setup.
 - **Props that matter:** `items` (`label`, `isMet`); `surface="inverse"` on a navy panel.
 - **Story:** [check-list.stories.tsx](./check-list.stories.tsx)
+
+### `PlainList`
+A short list of plain lines, in the colour of the text around it.
+- **Use when:** two to about eight lines: rules, what a change will do, findings in a dialog.
+- **Don't use when:** each line has a label and a value (`FactList`), is met or not met
+  (`CheckList`), or opens or acts (`SectionRows`); the steps are what the page is about
+  (`NumberedSteps`); the lines are records that can grow without limit (`SimpleTable`,
+  `DataGrid`); or there is one line (`Text`).
+- **Props that matter:** `items`, one line each, never holding a button; `marker` (`bullet`,
+  `number`, `none`); `dense` for lines 4px apart instead of 8px. No lines draws nothing.
+- **Story:** [plain-list.stories.tsx](./plain-list.stories.tsx)
 
 ### `StageTrack`
 A fixed run of stages with the current one marked.

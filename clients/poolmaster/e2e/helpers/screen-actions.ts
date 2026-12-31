@@ -114,50 +114,80 @@ const QUIET_MS = 300;
 /**
  * Watches every API call a page makes while it is open: a 4xx or 5xx is a screen calling a route
  * that refuses it, or one that fails. `quietFor` is how long no API call has been waiting for an
- * answer (0 while one is).
+ * answer (0 while one is). `unanswered` names the calls that got no answer: those dropped, with the
+ * browser's reason (one dropped by leaving a page is no fault, so these fail nothing), and those
+ * still waiting.
  */
-export function watchFailedRequests(page: Page): { failures: string[]; quietFor: () => number; stop: () => void } {
+export function watchFailedRequests(page: Page): { failures: string[]; unanswered: () => string[]; quietFor: () => number; stop: () => void } {
   const failures: string[] = [];
+  const dropped: string[] = [];
   const pending = new Set<Request>();
   let lastSettled = Date.now();
   const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/');
+  const nameOf = (request: Request) => `${request.method()} ${new URL(request.url()).pathname}`;
   const onRequest = (request: Request) => {
     if (isApi(request)) pending.add(request);
   };
   const onSettled = (request: Request) => {
     if (pending.delete(request)) lastSettled = Date.now();
   };
+  const onDropped = (request: Request) => {
+    if (isApi(request)) dropped.push(`${nameOf(request)} dropped (${request.failure()?.errorText ?? 'no reason given'})`);
+    onSettled(request);
+  };
   const onResponse = (response: Response) => {
     if (response.status() >= 400 && isApi(response.request())) {
-      failures.push(`${response.request().method()} ${new URL(response.url()).pathname} answered ${response.status()}`);
+      failures.push(`${nameOf(response.request())} answered ${response.status()}`);
     }
   };
   page.on('request', onRequest);
   page.on('requestfinished', onSettled);
-  page.on('requestfailed', onSettled);
+  page.on('requestfailed', onDropped);
   page.on('response', onResponse);
   return {
     failures,
+    unanswered: () => [...dropped, ...[...pending].map((request) => `${nameOf(request)} still waiting`)],
     quietFor: () => (pending.size > 0 ? 0 : Date.now() - lastSettled),
     stop: () => {
       page.off('request', onRequest);
       page.off('requestfinished', onSettled);
-      page.off('requestfailed', onSettled);
+      page.off('requestfailed', onDropped);
       page.off('response', onResponse);
     },
   };
 }
 
+/** How much of a screen's text a failure quotes. */
+const QUOTED_TEXT_LENGTH = 600;
+
+/** What a screen that never showed its landmark was doing, so the log alone says why (#4282). */
+async function whyNotLoaded(page: Page, watch: ReturnType<typeof watchFailedRequests>): Promise<string> {
+  const listOf = (calls: string[]) => (calls.length > 0 ? calls.join('; ') : 'none');
+  // Read before the page is asked anything, so a call answered meanwhile still counts as waiting.
+  const [failed, unanswered] = [listOf(watch.failures), listOf(watch.unanswered())];
+  const text = await page.locator('body').innerText({ timeout: 1_000 }).catch((error: unknown) => `could not be read: ${String(error)}`);
+  return [
+    `At: ${new URL(page.url()).pathname}`,
+    `API calls that failed: ${failed}`,
+    `API calls with no answer: ${unanswered}`,
+    `On screen: ${text.replace(/\s+/g, ' ').trim().slice(0, QUOTED_TEXT_LENGTH) || 'nothing'}`,
+  ].join('\n');
+}
+
 /**
  * Opens `path`, waits for one of its `landmarks` and for its reads to settle, and checks the screen is
- * healthy: no error card, no raw display key or enum code, and no API answer of 4xx or 5xx.
+ * healthy: no error card, no raw display key or enum code, and no API answer of 4xx or 5xx. A
+ * screen that shows no landmark fails with its API calls and its text.
  */
 export async function openHealthyScreen(page: Page, path: string, landmarks: readonly [string, ...string[]]): Promise<void> {
   const watch = watchFailedRequests(page);
   try {
     await page.goto(path);
     const [first, ...rest] = landmarks;
-    await expect(rest.reduce((either, testId) => either.or(page.getByTestId(testId)), page.getByTestId(first)).first()).toBeVisible();
+    await expect(rest.reduce((either, testId) => either.or(page.getByTestId(testId)), page.getByTestId(first)).first()).toBeVisible()
+      .catch(async (error: unknown) => {
+        throw new Error(`${path} showed none of: ${landmarks.join(', ')}\n${await whyNotLoaded(page, watch)}\n\n${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      });
     // The screen's own API reads have all answered and none has followed for a moment, rather than
     // `networkidle`, which Playwright discourages and which also waits on assets and other hosts.
     await expect.poll(() => watch.quietFor(), { message: `${path} finishes its API reads` }).toBeGreaterThanOrEqual(QUIET_MS);
