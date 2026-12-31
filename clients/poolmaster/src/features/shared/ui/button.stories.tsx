@@ -8,7 +8,7 @@ import { TextLink } from "./text-link";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
-  title: "Primitives/Button",
+  title: "Buttons/Button",
   component: Button,
   args: { children: "Save changes" },
   parameters: {
