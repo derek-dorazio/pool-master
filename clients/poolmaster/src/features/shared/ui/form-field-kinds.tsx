@@ -100,7 +100,7 @@ export function FormChecks({ label, onChange, options, testId, value, ...link }:
               />
               <Text>{option.label}</Text>
             </label>
-            {option.locked === undefined ? null : <Text className="pl-9 sm:pl-7" id={`${id}-locked`} tone="muted" variant="caption">{option.locked}</Text>}
+            {option.locked === undefined ? null : <div className="pl-9 sm:pl-7"><Text id={`${id}-locked`} tone="muted" variant="caption">{option.locked}</Text></div>}
           </div>
         );
       })}
