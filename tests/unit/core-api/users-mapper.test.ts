@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { UserDtoSchema } from '@poolmaster/shared/dto';
-import { UserStatus, type User } from '@poolmaster/shared/domain';
+import { AccountLimit, UserStatus, type User } from '@poolmaster/shared/domain';
 import { toUserDto } from '../../../packages/core-api/src/mappers/users.mapper';
 
 const user: User = {
@@ -25,6 +25,17 @@ describe('toUserDto', () => {
 
   it('answers the account\'s own zone and English in its locale\'s region', () => {
     expect(toUserDto({ ...user, timezone: 'Europe/Berlin', locale: 'de-DE' })).toMatchObject({ displayTimeZone: 'Europe/Berlin', displayLocale: 'en-DE' });
+  });
+
+  it.each([
+    [UserStatus.ACTIVE, { accountLimit: null, canReactivate: false, canDelete: false }],
+    [UserStatus.INACTIVE, { accountLimit: AccountLimit.HIDDEN_FROM_LEAGUES, canReactivate: true, canDelete: true }],
+    [UserStatus.SUSPENDED, { accountLimit: AccountLimit.HIDDEN_FROM_LEAGUES, canReactivate: false, canDelete: true }],
+  ])('says what an %s account is limited to, and whether it can be reactivated by its own user or deleted', (status, expected) => {
+    const dto = toUserDto({ ...user, status });
+
+    expect(dto).toMatchObject(expected);
+    expect(UserDtoSchema.safeParse(dto).success).toBe(true);
   });
 
   it('refuses a user answer that leaves out either resolved field', () => {

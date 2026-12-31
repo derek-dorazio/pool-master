@@ -13,7 +13,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, ContestType, PlanFeature, RefusalOffer, Sport } from '@poolmaster/shared/domain';
 import { refusalOfferOf } from '@poolmaster/contract/error-details';
-import { ContestOfferingAtSlotResponseSchema, CreateContestMenuResponseSchema, LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
+import { AcceptInvitationResponseSchema, ContestOfferingAtSlotResponseSchema, CreateContestMenuResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -234,7 +234,7 @@ describe('SDK Functional: plan caps (#947)', () => {
     const member = await buildRegisteredUser({ displayName: 'Usage Member' });
     const invite = expectDefined((await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } })).data);
     const joined = await acceptInvitation({ client: member.client, body: { inviteCode: invite.invitation.inviteCode } });
-    expect(expectMatchesSchema(LeagueMembershipResponseSchema, joined.data).membership.userId).toBe(member.userId);
+    expect(expectMatchesSchema(AcceptInvitationResponseSchema, joined.data).membership.userId).toBe(member.userId);
     expect((await getLeaguePlanUsage({ throwOnError: false, client: member.client, path: { id: league.id } })).response?.status).toBe(403);
   });
 });

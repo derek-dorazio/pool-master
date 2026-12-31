@@ -238,7 +238,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => b.memberships.inactivate(row));
-    const rejoined = await request(() => asWriteRoute(() => invitations.acceptInvitation(invite.inviteCode, joiner.id)));
+    const { membership: rejoined } = await request(() => asWriteRoute(() => invitations.acceptInvitation(invite.inviteCode, joiner.id)));
 
     expect(cachedOnA?.status).toBe(LeagueMembershipStatus.ACTIVE);
     expect(rejoined.status).toBe(LeagueMembershipStatus.ACTIVE);

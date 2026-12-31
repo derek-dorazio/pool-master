@@ -25,6 +25,7 @@ import type { LeagueMembershipRepository, PasswordResetTokenRepository, RefreshT
 import {
   declaredStatusMove,
   isActiveAccount,
+  isDeletableAccount,
   DELETABLE_USER_STATUSES,
   isKnownLocale,
   isKnownTimeZone,
@@ -409,7 +410,7 @@ export class UserService {
   ): Promise<void> {
     const user = await this.requireWritableUser(actor, targetUserId);
 
-    if (isActiveAccount(user)) {
+    if (!isDeletableAccount(user)) {
       this.logger?.warn({
         action: 'userService.delete.requiresInactive',
         data: { userId: user.id },
