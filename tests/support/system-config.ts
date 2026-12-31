@@ -4,12 +4,15 @@ import { backgroundJobRunnerTuning } from '../../packages/core-api/src/compositi
 /** The secret the suites sign their own access tokens with. */
 export const TEST_JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 
+/** Values other than the defaults, by the environment names a deployment sets them with. */
+export type SystemConfigOverrides = Readonly<Record<`SYSTEM_CONFIG_${string}`, string>>;
+
 /**
  * The system config as the app reads it, with a test's overrides under their environment names
  * (#4468). It goes through the app's one reader, so a test can only ask for a value a deployment
  * could, and never sets `process.env`.
  */
-export function testSystemConfig(overrides: Readonly<Record<`SYSTEM_CONFIG_${string}`, string>> = {}): SystemConfig {
+export function testSystemConfig(overrides: SystemConfigOverrides = {}): SystemConfig {
   return readSystemConfig({ JWT_SECRET: TEST_JWT_SECRET, ...overrides });
 }
 

@@ -66,7 +66,8 @@ function wholeNumbers(defaultValue: readonly number[], range: Range): TuningValu
  * Every system tuning value: its default, its unit in its name and the range an override may take.
  * How often, how long or how many times the process works is a named profile, a closed set per
  * group: a job, a sender or a client is wired to a profile that exists, and never gets a number of
- * its own. A profile is named for its purpose, never its value.
+ * its own. A profile is named for its purpose, never its value. A value only one module can have goes
+ * in a group named for that module.
  */
 const SYSTEM_TUNING = {
   /**
@@ -112,7 +113,7 @@ const SYSTEM_TUNING = {
     /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait. */
     leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
   },
-  /** What the background job runner alone needs. */
+  /** What only the background job runner can have, so no shared profile fits. */
   jobs: {
     /** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */
     concurrency: wholeNumber(2, { min: 1, max: 20 }),
@@ -247,6 +248,7 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   for (const name of Object.keys(env)) {
     if (name.startsWith(TUNING_ENV_PREFIX) && !known.has(name)) problems.push(`${name} names no system config value`);
   }
+  // Checks between two values go here: a range on one cannot see the other.
   // A lease that ends while its job's transaction is still open hands the job to a second task mid-run.
   const { leaseMs, jobTransaction } = tuning.timeout;
   if (leaseMs <= jobTransaction.timeoutMs + jobTransaction.maxWaitMs) {

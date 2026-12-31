@@ -4,8 +4,8 @@
  * skips rows another task holds, so two tasks never run one job. A queued job wakes it, and a
  * poll catches retries, lapsed leases and jobs queued on another task.
  *
- * A handler that throws is tried again after each wait of its retry profile, then the job is FAILED with an
- * error log. An error that asks for its job to run later, such as a provider rate limiting the
+ * A handler that throws is run again after each wait of the system config's `rerun`, then the job
+ * is FAILED with an error log. An error that asks for its job to run later, such as a provider rate limiting the
  * call (league model slice 1c), queues it again for then without counting the try. A task that stops mid-job leaves it RUNNING until its lease ends, and the next claim
  * after that runs it again, so every handler is idempotent. A job whose leases lapsed on every try is
  * given up FAILED, and when its type records sync runs, the runs it left unfinished fail with it (#1828).

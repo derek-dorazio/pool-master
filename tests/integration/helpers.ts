@@ -151,7 +151,8 @@ import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig } from '../support/system-config';
+import type { SystemConfig } from '../../packages/core-api/src/core/config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -188,6 +189,8 @@ let app: FastifyInstance;
 let prisma: PrismaClient;
 /** The app's own client: the statements it sends are the ones the index check plans (#1243). */
 let appPrisma: AppDatabase;
+/** The system config the suite's app and owners run on: the defaults, with what `setupIntegrationTests` was given over them. */
+let systemConfig: SystemConfig = testSystemConfig();
 let integrationSmtpServer: SmtpSinkServer | undefined;
 let emailSender: EmailSender | undefined;
 let previousMailEnv: Partial<Record<MailEnvironmentKey, string | undefined>> | undefined;
@@ -233,7 +236,7 @@ export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) 
 
 /** Each kind of data that has its one owner (#3975), over the test database, as index.ts builds them. */
 export function integrationOwners(prisma: AppDatabase = getAppPrisma()): Owners {
-  return buildOwners(prisma, { tuning: TEST_TUNING, leagueMembershipCache });
+  return buildOwners(prisma, { tuning: systemConfig.tuning, leagueMembershipCache });
 }
 
 /** A Sport row's id, as a service asks its owner for it before a write that names it. */
@@ -963,7 +966,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     prisma,
     now,
     env: process.env,
-    config: testSystemConfig(),
+    config: systemConfig,
     jobStarts: testJobStarts,
     role: taskRolePlan(readTaskRole(process.env)),
     providerRegistry,
@@ -1018,8 +1021,12 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   return testApp;
 }
 
-/** Set up the Fastify app and Prisma client. Called once before all tests. */
-export async function setupIntegrationTests(): Promise<void> {
+/**
+ * Set up the Fastify app and Prisma client. Called once before all tests. `overrides` are system
+ * config values the suite needs other than the defaults, by their environment names (#4468).
+ */
+export async function setupIntegrationTests(overrides: SystemConfigOverrides = {}): Promise<void> {
+  systemConfig = testSystemConfig(overrides);
   // pool-master-rop.76.1 — bootstrap throws if JWT_SECRET is unset at the
   // moment a plugin/service reads it. Set before buildTestApp() so plugin
   // registration sees a value. Tests sign their own tokens with the same
@@ -1048,7 +1055,7 @@ export async function setupIntegrationTests(): Promise<void> {
   // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
   // It counts each request's queries against its route's limit, as the API's does (#4119).
   const appBase = countingQueries(separateRelationLoads(appClient));
-  appPrisma = unitOfWorkClient(appBase, ROUTE_UNIT_OF_WORK);
+  appPrisma = unitOfWorkClient(appBase, systemConfig.tuning.timeout.requestTransaction);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();
