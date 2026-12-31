@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   toContestEntryDetailResponse,
   toContestEntryDetail,
@@ -65,7 +65,7 @@ describe('toContestListResponse', () => {
     ]);
     // A contest list row carries no covered slots, events, entry counts, cap or viewer answer.
     expect(Object.keys(expectDefined(response.contests.at(0))).sort()).toEqual([
-      'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'board', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
   });
 
@@ -77,9 +77,24 @@ describe('toContestListResponse', () => {
 
     expect(response.contests.map((contest) => [contest.id, contest.membersPick])).toEqual([['draw', false], ['tiered', true]]);
   });
+
+  it('says what each contest\'s board is, so a list draws a squares grid and a leaderboard without knowing the contest type (#4377)', () => {
+    const response = toContestListResponse([
+      listed(buildContest({ id: 'squares', contestType: ContestType.SQUARES, sportEventIds: ['event-1'] })),
+      listed(buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })),
+    ]);
+
+    expect(response.contests.map((contest) => [contest.id, contest.board])).toEqual([['squares', ContestBoard.SQUARES], ['tiered', ContestBoard.ROSTER]]);
+  });
 });
 
 describe('toContestResponse', () => {
+  it('says what the contest\'s board is and how an entry in it is made (#4377)', () => {
+    const { contest } = answerOf(detail(buildContest({ id: 'week-picks', contestType: ContestType.SURVIVOR, sportEventIds: ['event-1'] })));
+
+    expect([contest.board, contest.entryMethod]).toEqual([ContestBoard.SURVIVOR, ContestEntryMethod.GAME_PICKS]);
+  });
+
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {
     const contest = buildContest({ id: 'contest-1', sportEventIds: ['event-1'] });
     const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };

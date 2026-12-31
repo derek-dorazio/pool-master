@@ -281,6 +281,19 @@ export const enUS = {
       PICK_EM: 'Pick\'em',
       SURVIVOR: 'Survivor',
     },
+    ContestBoard: {
+      ROSTER: 'Lineup',
+      BRACKET: 'Bracket',
+      PICK_EM: 'Pick\'em',
+      SURVIVOR: 'Survivor',
+      SQUARES: 'Squares',
+    },
+    ContestEntryMethod: {
+      LINEUP: 'Lineup',
+      GAME_PICKS: 'Game picks',
+      BRACKET: 'Bracket',
+      BOXES: 'Boxes',
+    },
     GamePickBasis: {
       STRAIGHT_UP: 'Straight up',
       AGAINST_THE_SPREAD: 'Against the spread',

@@ -34,7 +34,9 @@ import type {
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
+  contestBoardForContestType,
   contestFormatForContestType,
+  entryMethodForContestType,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   membersPick,
@@ -254,6 +256,7 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }
     status: contest.status,
     contestFormat: contestFormatForContestType(contest.contestType),
     contestType: contest.contestType,
+    board: contestBoardForContestType(contest.contestType),
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
     membersPick: membersPick(contest.contestType),
@@ -288,6 +291,7 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
       return toContestCoveredSlotDto(contest, slot, pickWindow);
     }),
     currentSlotId: detail.currentSlotId,
+    entryMethod: entryMethodForContestType(contest.contestType),
     picksPlayers: picksPlayers(contest.contestType),
     entriesPerContest: detail.entriesPerContest,
     isFull: detail.isFull,

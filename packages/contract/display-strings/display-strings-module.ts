@@ -66,6 +66,8 @@ export type SharedEnums = {
   ScoringDefinition: Enums.ScoringDefinition;
   TemplateCoverageMode: Enums.TemplateCoverageMode;
   LeaderboardKind: Enums.LeaderboardKind;
+  ContestBoard: Enums.ContestBoard;
+  ContestEntryMethod: Enums.ContestEntryMethod;
   GamePickBasis: Enums.GamePickBasis;
   PickEmMode: Enums.PickEmMode;
   SurvivorTeamReuse: Enums.SurvivorTeamReuse;

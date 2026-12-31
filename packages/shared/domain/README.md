@@ -110,6 +110,7 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `packages/contract/contest-rules-text.ts` | `formatContestRules`; it words resolved values and holds no default or derivation |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
+| What a contest's board is, and how an entry in it is made, by contest type (#4377) | `contest-validity.ts` | `contestBoardForContestType` (the contest reads' `board`, and through `leaderboardKindOf` which leaderboard a contest has), `entryMethodForContestType` (`getContest`'s `entryMethod`) |
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `playsBeforeKnockoutRounds` |
 | The one play order of a Season's slots (phase, competition, slot, id) | `play-order.ts` | `compareInPlayOrder` |
 | Where a contest starts: its first covered slot by `playOrder`, and through it the event it starts on | `contest-events.ts` | `startingSlotOf` |
