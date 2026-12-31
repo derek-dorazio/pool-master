@@ -36,6 +36,11 @@ export type PlanEntitlementsDto = z.infer<typeof PlanEntitlementsDtoSchema>;
 const PlanFeatureGroupDtoSchema = z.object({
   group: z.enum(PlanFeatureGroup),
   features: z.array(z.enum(PlanFeature)).min(1).describe('The features in the group, in `PlanFeatureOrder` (A to Z by their names).'),
+  featureCount: z.number().int().min(1).describe('How many features the group has: the total in "4 of 11".'),
+  planCounts: z.array(z.object({
+    plan: z.enum(LeaguePlan),
+    includedCount: z.number().int().min(0).describe('How many of the group\'s features the plan has.'),
+  })).describe('How many of the group\'s features each plan has, lowest plan first, for the comparison\'s one line while the group is folded.'),
 }).describe('One group of plan features (#2110): the plan pages list a group\'s features under its name, or count them on one line.');
 export type PlanFeatureGroupDto = z.infer<typeof PlanFeatureGroupDtoSchema>;
 
@@ -92,6 +97,11 @@ const PlanCapUsageDtoSchema = z.object({
   SPORTS_LEAGUES_PER_YEAR: z.number().int().min(0).describe('Different sports leagues of the league\'s busiest open championship year; 0 when it has none.'),
 } satisfies Record<PlanCap, z.ZodNumber>).describe('The most the league uses of each cap now, for the comparison\'s "you use" line.');
 
+const PlansBelowUseDtoSchema = z.object({
+  ENTRIES_PER_CONTEST: z.array(z.enum(LeaguePlan)).describe('Plans whose entries per contest are fewer than the league\'s fullest open contest holds, lowest first.'),
+  SPORTS_LEAGUES_PER_YEAR: z.array(z.enum(LeaguePlan)).describe('Plans whose sports leagues a year are fewer than the league\'s busiest open championship year uses, lowest first.'),
+} satisfies Record<PlanCap, z.ZodType>).describe('For each cap, the plans the league already uses more than (#4293), its own plan included when it is one. The comparison says "you use" under these and compares nothing itself.');
+
 const PlanSportLeaguesOverDtoSchema = z.object({
   championshipYear: z.number().int().describe('The open championship year using the most sports leagues.'),
   sportLeagueIds: z.array(z.uuid()).describe('Its different sports leagues.'),
@@ -113,6 +123,7 @@ export const LeaguePlanUsageResponseSchema = z.object({
   openContests: z.array(OpenContestUsageDtoSchema).describe('Every contest still taking entries, newest first.'),
   fullestOpenContest: OpenContestUsageDtoSchema.nullable().describe('The open contest with the most entries, or null when none is open.'),
   capUsage: PlanCapUsageDtoSchema,
+  plansBelowUse: PlansBelowUseDtoSchema,
   planChanges: z.array(PlanChangeDtoSchema).describe('What moving to each other plan would do, lowest plan first; the league\'s own plan is left out.'),
   upgradeTo: z.enum(LeaguePlan).nullable().describe('The plan a refusal for want of room sells (#3960): the lowest plan above the league\'s this viewer may move it to now, or null when there is none. Create contest\'s plan refusal names it; the web picks nothing from `planChanges` for it.'),
 }).describe('What a league uses of its plan\'s caps now (#972), and what moving to each other plan would do (#3134), for the commissioner Plan page.');
@@ -130,6 +141,7 @@ registerSchema('ExtendPlanRenewalRequest', ExtendPlanRenewalRequestSchema);
 registerSchema('ExtendRunningPlanRenewalsResponse', ExtendRunningPlanRenewalsResponseSchema);
 registerSchema('OpenContestUsageDto', OpenContestUsageDtoSchema);
 registerSchema('PlanCapUsageDto', PlanCapUsageDtoSchema);
+registerSchema('PlansBelowUseDto', PlansBelowUseDtoSchema);
 registerSchema('PlanSportLeaguesOverDto', PlanSportLeaguesOverDtoSchema);
 registerSchema('PlanChangeDto', PlanChangeDtoSchema);
 registerSchema('LeaguePlanUsageResponse', LeaguePlanUsageResponseSchema);

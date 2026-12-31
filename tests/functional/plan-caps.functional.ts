@@ -219,6 +219,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       openContests: [usedContest],
       fullestOpenContest: usedContest,
       capUsage: { ENTRIES_PER_CONTEST: 2, SPORTS_LEAGUES_PER_YEAR: 1 },
+      plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] },
     });
     // What each move would do comes with it (#3134): Free is lower and hides the championship,
     // and Platinum, not offered yet, is one a commissioner may not pick.

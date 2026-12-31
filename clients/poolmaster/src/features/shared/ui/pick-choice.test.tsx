@@ -2,11 +2,12 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite } from "@/lib/api-writes";
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite, type WriteRefused } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { Toaster } from "./toaster";
+import { usePickSave } from "./use-pick-save";
 
 type Request = { path: { entryId: string }; body: { team: string; chosen: boolean } };
 type Answer = { chosen: string[]; returnedToDraft: boolean };
@@ -69,7 +70,8 @@ function Choices({ chosenAtStart = [], selects = "one", teams, write, unpick, ch
               key={team.name}
               pick={{
                 write: isChosen ? definitions.unpick : definitions.pick,
-                request: { path: { entryId: "entry-1" }, body: { team: team.name, chosen: !isChosen } },
+                // In a set that takes one, a press only ever chooses.
+                request: { path: { entryId: "entry-1" }, body: { team: team.name, chosen: selects === "one" ? true : !isChosen } },
                 label: team.name,
               }}
               testId={team.name}
@@ -136,23 +138,30 @@ describe("PickChoice saves its own press", () => {
     await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
   });
 
-  it("holds every other choice while one saves, ignoring a press on them, and releases them when the save lands", async () => {
+  it("leaves the other choices free to press while one saves, and sends a press made meanwhile only when the one ahead has landed", async () => {
     const { next, send } = heldSend();
     inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
 
     fireEvent.click(radio("Chiefs"));
-    await waitFor(() => expect(radio("Bills")).toHaveAttribute("aria-disabled", "true"));
-    expect(radio("Bills")).toBeEnabled();
-    expect(radio("Bills")).not.toHaveAttribute("aria-busy");
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(radio("Bills")).not.toHaveAttribute("aria-disabled");
     fireEvent.click(radio("Bills"));
+
+    // The last one pressed is the one shown, at once; its request waits its turn.
+    expect(radio("Bills")).toBeChecked();
+    expect(radio("Bills")).toHaveAttribute("aria-busy", "true");
+    expect(radio("Chiefs")).not.toBeChecked();
     expect(send).toHaveBeenCalledTimes(1);
 
     next().land(answer("Chiefs"));
-    await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-disabled"));
-    fireEvent.click(radio("Bills"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send).toHaveBeenLastCalledWith({ path: { entryId: "entry-1" }, body: { team: "Bills", chosen: true } });
+    expect(radio("Bills")).toBeChecked();
+    expect(radio("Chiefs")).not.toBeChecked();
     next().land(answer("Bills"));
     await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-busy"));
+    expect(radio("Bills")).toBeChecked();
+    expect(radio("Chiefs")).not.toBeChecked();
   });
 
   it("shows the choice made before as no longer chosen while the newly pressed one saves, in a set that takes one", async () => {
@@ -490,7 +499,7 @@ describe("PickChoice in a set that takes several", () => {
     expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("takes a chosen one away on a press, through the second definition, holding the choices of both definitions as one group", async () => {
+  it("takes a chosen one away on a press, through the second definition, sending the presses of both definitions one at a time as one group", async () => {
     const picks = heldSend();
     const unpicks = heldSend();
     inApp(<Choices chosenAtStart={["Scheffler"]} selects="several" teams={GOLFERS} unpick={keeping(unpicks.send, "pick.unselect")} write={keeping(picks.send, "pick.select")} />);
@@ -499,20 +508,262 @@ describe("PickChoice in a set that takes several", () => {
 
     await waitFor(() => expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "false"));
     expect(unpicks.send).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Scheffler", chosen: false } });
-    // A choice of the other definition waits for it.
-    await waitFor(() => expect(pressed("Rahm")).toHaveAttribute("aria-disabled", "true"));
+    // A press on a choice of the other definition waits its turn behind it: the two are one group.
+    await waitFor(() => expect(unpicks.send).toHaveBeenCalledTimes(1));
     fireEvent.click(pressed("Rahm"));
+    expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
     expect(picks.send).not.toHaveBeenCalled();
 
     unpicks.next().land(answer());
-    await waitFor(() => expect(pressed("Rahm")).not.toHaveAttribute("aria-disabled"));
-    // One Saved for the group, whichever definition ran last.
-    expect(screen.getByTestId("saved")).toHaveTextContent("Saved");
-    fireEvent.click(pressed("Rahm"));
     await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(1));
+    // No Saved while a press is still on its way; one Saved for the group when the last lands, whichever definition ran last.
     expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
     picks.next().land(answer("Rahm"));
     await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+    expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
+    expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("PickChoice takes quick presses in turn", () => {
+  const GOLFERS: Team[] = [{ name: "Scheffler" }, { name: "McIlroy" }, { name: "Rahm" }];
+  const body = (team: string) => ({ path: { entryId: "entry-1" }, body: { team, chosen: true } });
+
+  it("sends three quick presses as three requests in the order pressed, one at a time, each shown as going at once", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("McIlroy"));
+
+    for (const name of ["Rahm", "Scheffler", "McIlroy"]) {
+      expect(pressed(name)).toHaveAttribute("aria-pressed", "true");
+      expect(pressed(name)).toHaveAttribute("aria-busy", "true");
+    }
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Rahm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Rahm", "Scheffler"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+    next().land(answer("Rahm", "Scheffler", "McIlroy"));
+
+    await waitFor(() => expect(pressed("McIlroy")).not.toHaveAttribute("aria-busy"));
+    expect(send.mock.calls.map(([request]) => request)).toEqual([body("Rahm"), body("Scheffler"), body("McIlroy")]);
+    for (const name of ["Rahm", "Scheffler", "McIlroy"]) expect(pressed(name)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("saves the pick it started with when the person presses another choice and then goes back, in a set that takes one", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices chosenAtStart={["Chiefs"]} teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Bills"));
+    fireEvent.click(radio("Chiefs"));
+
+    expect(radio("Chiefs")).toBeChecked();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    // Each press chose its team; neither asked to take a pick away.
+    expect(send.mock.calls.map(([request]) => request)).toEqual([body("Bills"), body("Chiefs")]);
+    expect(radio("Chiefs")).toBeChecked();
+    expect(radio("Bills")).not.toBeChecked();
+  });
+
+  it("saves the last choice pressed when the person presses one, another, and the first again before any has landed, in a set that takes one", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+    fireEvent.click(radio("Bills"));
+    fireEvent.click(radio("Chiefs"));
+
+    expect(radio("Chiefs")).toBeChecked();
+    expect(radio("Bills")).not.toBeChecked();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    expect(send.mock.calls.map(([request]) => request)).toEqual([body("Chiefs"), body("Bills"), body("Chiefs")]);
+    expect(radio("Chiefs")).toBeChecked();
+  });
+
+  it("sends a waiting press through the write it was pressed with, though an answer ahead of it has since given the choice its other write", async () => {
+    const picks = heldSend();
+    const unpicks = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} unpick={keeping(unpicks.send, "pick.unselectLater")} write={keeping(picks.send, "pick.selectFirst")} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("McIlroy"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(1));
+
+    // Someone else on the entry has picked McIlroy meanwhile: the page now gives that choice its unpick write.
+    picks.next().land(answer("Rahm", "McIlroy"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(2));
+    picks.next().land(answer("Rahm", "McIlroy", "Scheffler"));
+
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(3));
+    expect(picks.send).toHaveBeenLastCalledWith(body("McIlroy"));
+    expect(unpicks.send).not.toHaveBeenCalled();
+    picks.next().land(answer("Rahm", "McIlroy", "Scheffler"));
+    await waitFor(() => expect(pressed("McIlroy")).not.toHaveAttribute("aria-busy"));
+  });
+
+  it("says Saved only when the last of the presses has landed", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    next().land(answer("Rahm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pressed("Rahm")).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+
+    next().land(answer("Rahm", "Scheffler"));
+    await waitFor(() => expect(screen.getByTestId("saved")).toHaveTextContent("Saved"));
+  });
+
+  it("sends nothing more for a press on a choice whose press is still waiting its turn", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("Scheffler"));
+
+    expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Rahm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Rahm", "Scheffler"));
+    await waitFor(() => expect(pressed("Scheffler")).not.toHaveAttribute("aria-busy"));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("drops the presses waiting behind a refused one: both go back, the later one is never sent, and one message names the refused pick", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("McIlroy"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Rahm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Scheffler", description: "We could not save that pick. The pick after it was not saved either.", tone: "danger" }),
+    ]));
+    await waitFor(() => expect(pressed("McIlroy")).not.toHaveAttribute("aria-busy"));
+    expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "false");
+    expect(pressed("McIlroy")).toHaveAttribute("aria-pressed", "false");
+    expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+  });
+});
+
+describe("the refusal of a pick with others waiting behind it", () => {
+  const GOLFERS: Team[] = [{ name: "Scheffler" }, { name: "McIlroy" }, { name: "Rahm" }];
+
+  it("says in the same message how many picks pressed after it were not saved either", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("McIlroy"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Rahm", description: "We could not save that pick. The 2 picks after it were not saved either." }),
+    ]));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds nothing to the refusal when no pick was waiting behind it", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Rahm", description: "We could not save that pick." }),
+    ]));
+  });
+});
+
+describe("a value saved with a pick (usePickSave's sendWhenIdle)", () => {
+  /** A stand-in for a value saved with a pick, such as a number beside it: held, never queued. */
+  function Value({ write, refused }: { write: ApiSaveOnPress<Answer, Request>; refused?: WriteRefused }) {
+    const save = usePickSave({ write, label: "Chiefs", refused });
+    return (
+      <button
+        aria-busy={save.isSending || undefined}
+        disabled={save.isGroupBusy}
+        onClick={() => void save.sendWhenIdle({ path: { entryId: "entry-1" }, body: { team: "Chiefs · 3", chosen: true } })}
+        type="button"
+      >
+        Value
+      </button>
+    );
+  }
+  const value = () => screen.getByRole("button", { name: "Value" });
+
+  it("sends its request when nothing of the group is on its way, and is busy until it lands", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value write={pick} />}</Choices>);
+
+    fireEvent.click(value());
+
+    await waitFor(() => expect(value()).toHaveAttribute("aria-busy", "true"));
+    expect(send).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Chiefs · 3", chosen: true } });
+    // The choices wait for it, as for any other write of the group.
+    expect(radio("Bills")).toHaveAttribute("aria-disabled", "true");
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(value()).toBeEnabled());
+    expect(screen.getByTestId("saved")).toHaveTextContent("Saved");
+  });
+
+  it("is held, sending nothing, while a press on a choice is on its way or waiting its turn", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value write={pick} />}</Choices>);
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(value()).toBeDisabled());
+
+    // A press that reaches it before the hold is drawn still sends nothing.
+    fireEvent.click(value());
+    value().removeAttribute("disabled");
+    fireEvent.click(value());
+
+    expect(send).toHaveBeenCalledTimes(1);
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(value()).toBeEnabled());
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("names its pick and words the refusal with the pick's own values when it is refused", async () => {
+    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value refused={{ context: "gamePicks", values: { match: "match" } }} write={pick} />}</Choices>);
+
+    fireEvent.click(value());
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Chiefs", description: "That match has started, so its pick is locked." }),
+    ]));
   });
 });
 
@@ -556,6 +807,26 @@ describe("a Submit named in the picks' group", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(submitSend).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps the Submit off until every press waiting its turn has landed", async () => {
+    const picks = heldSend();
+    const submitSend = vi.fn(() => Promise.resolve({}));
+    inApp(page(picks.send, submitSend));
+    fireEvent.click(radio("Chiefs"));
+    fireEvent.click(radio("Bills"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+
+    picks.next().land(answer("Chiefs"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(submitSend).not.toHaveBeenCalled();
+
+    picks.next().land(answer("Bills"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled());
   });
 
   it("holds the choices while the Submit is on its way, and keeps the picks' Saved as it was", async () => {

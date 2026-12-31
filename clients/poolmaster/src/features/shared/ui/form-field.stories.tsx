@@ -16,7 +16,7 @@ const meta = {
         piece: { FormField },
         kind: "primitive",
         job: "A label, its input and its error, with the inputs Input, Select, Textarea, Checkbox and PasswordInput.",
-        useWhen: "A field on a FormPage, or a search box in a page's header.",
+        useWhen: "A field on a HandWiredFormPage (FormPage and FormDialog draw their own fields from data), or a search box in a page's header.",
         notWhen: [
           { when: "the form is in a dialog, where fields are given as data", use: { FormDialog } },
           { when: "the setting applies the moment it is flipped", use: { Switch } },

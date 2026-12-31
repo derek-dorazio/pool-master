@@ -558,13 +558,14 @@ export function createGetLeaguePlanUsageHandler(
       planEntitlements.forLeague(leagueId),
     ]);
     const usage = { years, openContests };
+    const plans = LEAGUE_PLANS.map((plan) => planEntitlements.forPlan(plan));
     const planChanges = planChangePreviews(
       current,
-      LEAGUE_PLANS.map((plan) => planEntitlements.forPlan(plan)),
+      plans,
       usage,
       { isRootAdmin: request.authUser?.isRootAdmin === true },
     );
     logger.debug({ leagueId, years: years.length, openContests: openContests.length, planChanges: planChanges.length }, 'league plan usage route completed');
-    return toLeaguePlanUsageResponse(usage, planChanges);
+    return toLeaguePlanUsageResponse(usage, planChanges, plans);
   };
 }

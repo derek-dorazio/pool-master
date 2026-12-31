@@ -80,7 +80,9 @@ export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./stat
 export { encodeGridState } from "./data-grid-url-state";
 export { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
 export { FormDialog } from "./form-dialog";
-export { FormPage, FormPageRefusal } from "./form-page";
+export { FormPage } from "./form-page";
+export type { FormFieldBuilder } from "./form";
+export { HandWiredFormPage, FormPageRefusal } from "./hand-wired-form-page";
 export { IconAvatar } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
 export { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
@@ -95,6 +97,7 @@ export {
   SimpleTable,
   TableBody,
   TableCell,
+  TableCheckCell,
   TableHead,
   TableGroupRow,
   TableHeaderCell,
