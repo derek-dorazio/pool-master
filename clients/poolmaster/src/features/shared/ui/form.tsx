@@ -11,8 +11,8 @@ import { Notice } from "./notice";
 import { Text } from "./text";
 
 /**
- * The one form. A frame (`FormDialog`, and the page, card and see-then-edit frames as they move
- * onto it) is this plus its chrome, so every form checks, saves, refuses and closes the same way.
+ * The one form. A frame (`FormDialog`, and the form page when it moves onto it; there are two
+ * frames and no third) is this plus its chrome, so every form checks, saves, refuses and closes the same way.
  * Nothing here is exported from the shared UI index: a screen uses a frame.
  *
  * A screen gives a frame five things and nothing else:
