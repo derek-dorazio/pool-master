@@ -1569,8 +1569,13 @@ instead of a database table.
   §2). Anything else is in the model.
   - Display strings: the words a person reads, keyed by the model's enums and codes (§2
     *Every enum value has its words in the display-string module*). Words are not facts.
-  - The contract's transport shape: an error code's HTTP status and details, and which DTO or
-    payload shape goes with an enum value. It says how an answer travels, never what is true.
+  - The contract's transport shape: which DTO or payload shape goes with an enum value. It
+    says how an answer travels, never what is true.
+  - **Under review (owner, 2026-12-31):** error codes and the properties other layers attach
+    to them (an HTTP status, details, the request field a refusal names). The default is that
+    they move into the domain model as a definition; they stay outside only if that pass
+    finds a necessary reason, which is then written here. Until it reports, add no new list
+    keyed by an error code.
   - A provider's own vocabulary inside its adapter (a wire code, a status word). The adapter
     turns it into the model's values at the edge, and nothing past the adapter sees it (*What
     stays in code*, below).
