@@ -11,7 +11,7 @@ import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProvid
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { createCupHandlers } from '../../../packages/core-api/src/modules/cups/handler';
-import { CupNotFoundError, type CupProjectionView, type CupView } from '../../../packages/core-api/src/modules/cups/cup-views';
+import { CupNotFoundError, type CupProjectionView, type SeasonCupView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { CupCrownedError, CupService, CupSquadNotFoundError } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
 import type { RecurringSportLeagueView, SquadAllTimeHistoryView, SquadYearHistoryView } from '../../../packages/core-api/src/modules/history/history-views';
@@ -33,12 +33,14 @@ import { pageSyncProviders } from '../../support/selected-mapping';
 
 const boom = new Error('database down');
 const eagles = buildSquad({ id: 's1', name: 'Eagles' });
-const cupView: CupView = {
+const cupView: SeasonCupView = {
   leagueId: 'league-1',
   cup: { id: 'cup-1', championshipYear: 2026, sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', nameKind: CupName.SEASON, properName: null, status: CupStatus.OPEN },
   crownedAt: null,
   standings: [],
   contests: [],
+  nextContestToCount: null,
+  isSportLeagueDefault: true,
   isShown: true,
   isOver: false,
   expectedCrowning: { at: new Date('2026-08-30T23:00:00.000Z'), lastDay: null, event: { name: 'Tour Championship', weekName: null } },

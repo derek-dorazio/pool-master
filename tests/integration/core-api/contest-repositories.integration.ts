@@ -1727,6 +1727,21 @@ describe('ContestSetupRepository', () => {
     await expect(repository.findSlotDefinitionIdsOfSetups(pga.id, [])).resolves.toEqual(new Set());
   });
 
+  it('PrismaContestSetupRepository.findSlotDefinitionIdsOfTieredSetups names each slot definition a tiered template of the league lists once, switched on or off, leaving out another contest type\'s and another league\'s', async () => {
+    const { pga, lpga } = await createGolfLeagues();
+    const definition = (key: string) => keyedSlotDefinitionId(getPrisma(), pga.id, key);
+    const [masters, open, retired] = [await definition('MASTERS'), await definition('US_OPEN'), await definition('RETIRED')];
+    await createTemplate('tiered-one', [masters], 1, pga.id);
+    await createTemplate('tiered-both', [masters, open], 2, pga.id);
+    await switchOff((await createTemplate('tiered-off', [retired], 3, pga.id)).id);
+    await playerPickTemplate(getPrisma(), pga.id);
+    await createTemplate('other-tour', [await keyedSlotDefinitionId(getPrisma(), lpga.id, 'EVIAN')], 1, lpga.id);
+    const repository = asWriteRouteCalls(integrationAdapters().contestSetups);
+
+    expect((await repository.findSlotDefinitionIdsOfTieredSetups(pga.id)).sort()).toEqual([masters, open, retired].sort());
+    await expect(repository.findSlotDefinitionIdsOfTieredSetups(randomUUID())).resolves.toEqual([]);
+  });
+
   it('findSetupCatalogEntries returns every switched-on sport league\'s active setups in the catalog order, defaults first, with their league and sport, leaving out a switched-off setup and a switched-off league\'s', async () => {
     const { pga, lpga } = await createGolfLeagues();
     await createTemplate('pga-second', [], 2, pga.id);

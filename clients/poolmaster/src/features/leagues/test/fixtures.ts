@@ -44,6 +44,7 @@ type CurrentUserFixture = Pick<
   | 'name'
   | 'isRootAdmin'
   | 'accountLimit'
+  | 'canInactivate'
   | 'canReactivate'
   | 'canDelete'
   | 'displayTimeZone'
@@ -126,6 +127,7 @@ const baseCurrentUser: CurrentUserFixture = {
   name: 'Casey Commissioner',
   isRootAdmin: false,
   accountLimit: null,
+  canInactivate: true,
   canReactivate: false,
   canDelete: false,
   displayTimeZone: 'America/New_York',

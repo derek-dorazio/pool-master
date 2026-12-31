@@ -12,6 +12,7 @@ import type {
   ParticipantRanking,
   ContestSetupRepository,
   SportLeagueParticipantRepository,
+  BracketSeatRepository,
   PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
   PlatformLockProfileRepository,
@@ -48,6 +49,9 @@ import {
   type AdminOverrideNamedLocation,
   BackgroundJobStatus,
   FieldOrderBasis,
+  findThinPlayoffTier,
+  PLAYOFF_TIER_TEAMS_MIN,
+  type PlatformTierProfile,
   ProviderSyncFindingSeverity,
   rankedTopNBeyondPoll,
   type SportLeagueParticipant,
@@ -146,8 +150,10 @@ export interface SportLeagueServiceDeps {
   /** The contests on a test slot's event, which hold the slot. */
   sportEventContests: Pick<SportEventContestReader, 'countAllOnEvent'>;
   participants: Pick<SportLeagueParticipantRepository, 'countBySportLeagues' | 'findBySportLeague' | 'updateRankings'>;
-  /** Which contest types each sport league's active templates offer (#2020), and whether one picks players (#3288). */
-  templates: Pick<ContestSetupRepository, 'findContestTypesOfSetups' | 'hasSetupPickingPlayers' | 'countSetupsOfSportLeague'>;
+  /** Which contest types each sport league's active templates offer (#2020), whether one picks players (#3288), and where its tiered ones play (#4367). */
+  templates: Pick<ContestSetupRepository, 'findContestTypesOfSetups' | 'findSlotDefinitionIdsOfTieredSetups' | 'hasSetupPickingPlayers' | 'countSetupsOfSportLeague'>;
+  /** The published brackets of the league's playoffs, whose full fields its tier profile lays out (#4367). */
+  bracketSeats: Pick<BracketSeatRepository, 'findPublishedSeatsOfCompetitions'>;
   /** The event pages and the leagues' cups on a sport league, which keep it from being deleted (#1400). */
   eventPages: Pick<EventPageRepository, 'countOfSportLeague'>;
   cups: Pick<CupRepository, 'countOfSportLeague'>;
@@ -381,7 +387,8 @@ export class SportLeagueService {
    * `platformTierProfileId` and `platformPricingProfileId` pick the league's profiles (#1844): 404
    * PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist,
    * 422 PROFILE_FIRST_SOURCES_DIFFER when the two profiles the league would have start with
-   * different sources (#2160). An event
+   * different sources (#2160), 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would
+   * leave a team playoff's tier with too few teams (#4367). An event
    * already made keeps its tiers; its next auto-tiering and a never-priced field's next pricing
    * read the new profile.
    */
@@ -396,7 +403,7 @@ export class SportLeagueService {
     const sportLeague = await this.requireLeagueWithSyncs(sportLeagueId);
     this.assertClutchCardsKeepProfiles(sportLeague, updates, unfinished);
     if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: hasSwitchOnProvider(sportLeague) });
-    await this.assertProfilesFit(sportLeagueId, updates);
+    await this.assertProfilesFit(sportLeague, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
     await this.assertPlayerTierProfileFits(updates.playerPlatformTierProfileId);
@@ -817,16 +824,17 @@ export class SportLeagueService {
   /**
    * 404 PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for a named profile
    * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
-   * profiles, as they would be after the update, start with different sources (#2160).
+   * profiles, as they would be after the update, start with different sources (#2160); 422
+   * PLATFORM_TIER_PROFILE_TIER_TOO_SMALL for a tier profile `assertPlayoffTiersFilled` refuses.
    */
-  private async assertProfilesFit(sportLeagueId: string, ids: Partial<SportLeagueProfileIds>): Promise<void> {
+  private async assertProfilesFit(sportLeague: Pick<SportLeague, 'id' | 'name'>, ids: Partial<SportLeagueProfileIds>): Promise<void> {
     if (ids.platformTierProfileId === undefined && ids.platformPricingProfileId === undefined) return;
     const [platformTierProfile, platformPricingProfile] = await Promise.all([
       ids.platformTierProfileId === undefined
-        ? this.deps.platformTierProfiles.findBySportLeague(sportLeagueId)
+        ? this.deps.platformTierProfiles.findBySportLeague(sportLeague.id)
         : this.deps.platformTierProfiles.findById(ids.platformTierProfileId),
       ids.platformPricingProfileId === undefined
-        ? this.deps.platformPricingProfiles.findBySportLeague(sportLeagueId)
+        ? this.deps.platformPricingProfiles.findBySportLeague(sportLeague.id)
         : this.deps.platformPricingProfiles.findById(ids.platformPricingProfileId),
     ]);
     if (platformTierProfile === null) {
@@ -838,11 +846,33 @@ export class SportLeagueService {
     const [tierFirst] = platformTierProfile.sources;
     const [pricingFirst] = platformPricingProfile.sources;
     if (tierFirst !== pricingFirst) {
-      this.deps.logger?.warn({ sportLeagueId, platformTierProfileId: platformTierProfile.id, platformPricingProfileId: platformPricingProfile.id, tierFirst, pricingFirst }, 'Refused sport league profiles that start with different sources');
+      this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, platformPricingProfileId: platformPricingProfile.id, tierFirst, pricingFirst }, 'Refused sport league profiles that start with different sources');
       throw new SportCatalogError(
         `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${platformPricingProfile.name} starts with ${pricingFirst}. A league's two profiles start with the same source.`,
         'PROFILE_FIRST_SOURCES_DIFFER',
         422,
+      );
+    }
+    if (ids.platformTierProfileId !== undefined) await this.assertPlayoffTiersFilled(sportLeague, platformTierProfile);
+  }
+
+  /**
+   * 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would leave a tier of one of the
+   * league's team playoffs with a tiered setup below `PLAYOFF_TIER_TEAMS_MIN` teams, every seat of
+   * its field filled (#4367). A profile is never edited once made, so naming one is the only way in.
+   */
+  private async assertPlayoffTiersFilled(sportLeague: Pick<SportLeague, 'id' | 'name'>, platformTierProfile: PlatformTierProfile): Promise<void> {
+    const slotDefinitionIds = await this.deps.templates.findSlotDefinitionIdsOfTieredSetups(sportLeague.id);
+    const seatsByCompetition = await this.deps.bracketSeats.findPublishedSeatsOfCompetitions(slotDefinitionIds);
+    for (const seats of seatsByCompetition.values()) {
+      const thin = findThinPlayoffTier(platformTierProfile, seats);
+      if (thin === null) continue;
+      this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, ...thin }, 'Refused a tier profile that leaves a playoff tier with too few teams');
+      throw new SportCatalogError(
+        `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`,
+        'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL',
+        422,
+        { ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN },
       );
     }
   }

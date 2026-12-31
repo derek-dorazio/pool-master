@@ -10,7 +10,7 @@ import type { SportDefinition } from './sport-definition';
  * (#791). A Champions League two-legged tie is one match whose score is the aggregate, kicking
  * off at the first leg. Every round is named by the slot it is played in (#2006).
  *
- * A knockout stage of 16 is four rounds, four tiers of four, seeded by FIFA ranking for the
+ * A knockout stage of 16 is four rounds, seeded by FIFA ranking for the
  * international tournaments and by league-phase place for the Champions League. A match is two
  * halves; extra-time goals count only in the final score.
  */

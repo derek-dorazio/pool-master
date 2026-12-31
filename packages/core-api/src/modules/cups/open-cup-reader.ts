@@ -17,7 +17,9 @@ import {
   isActiveSquad,
   isSeasonScheduleComplete,
   isSlotStatusSettled,
+  nextContestToCount,
   type League,
+  PodiumPlace,
   pointsOf,
   type PointsProfile,
   rankCupTallies,
@@ -25,7 +27,9 @@ import {
   type Squad,
   type SquadContestFinish,
   squadContestFinishes,
+  tallyPodiumPlace,
   trophyForPlace,
+  withPodium,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { OpenYears } from '../championship/open-championship-reader';
@@ -124,24 +128,26 @@ export class OpenCupReader {
       const { contests, settled, counted } = seasonOf(profile, row.contests, byContest);
       const squads = cupSquads(leagueSquads, counted);
       const pointsAfter = runningPoints(profile, squads, counted);
+      const contestViews = contests.map((contest): CupContestView => {
+        const settledRow = settled.get(contest.id);
+        return {
+          id: contest.id,
+          contestId: contest.id,
+          name: contest.name,
+          contestType: contest.contestType,
+          firstEventStartsAt: contest.firstEventStartsAt,
+          completedAt: contest.completedAt,
+          count: contestCount(contest, settledRow?.finishes ?? []),
+          winners: (settledRow?.finishes ?? []).filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? []),
+        };
+      });
       return {
         leagueId,
         cup: openIdentity(row, requireSeason(row.cup, identities)),
         crownedAt: null,
-        standings: openPlaces(profile, squads, counted).map((place) => ({ ...place, pointsAfter: pointsAfter.get(place.squad.id) ?? [] })),
-        contests: contests.map((contest): CupContestView => {
-          const settledRow = settled.get(contest.id);
-          return {
-            id: contest.id,
-            contestId: contest.id,
-            name: contest.name,
-            contestType: contest.contestType,
-            firstEventStartsAt: contest.firstEventStartsAt,
-            completedAt: contest.completedAt,
-            count: contestCount(contest, settledRow?.finishes ?? []),
-            winners: (settledRow?.finishes ?? []).filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? []),
-          };
-        }),
+        standings: withPodium(openPlaces(profile, squads, counted)).map((place) => ({ ...place, pointsAfter: pointsAfter.get(place.squad.id) ?? [] })),
+        contests: contestViews,
+        nextContestToCount: nextContestToCount(contestViews),
         isShown: counted.length > 0,
         isOver: isCupSeasonFinished(covered, contests),
         expectedCrowning: expectedCrowningOf(covered, eventNames),
@@ -159,7 +165,7 @@ export class OpenCupReader {
   async readLeaders(cups: readonly Cup[], openYears: OpenYears): Promise<CupChampionsView[]> {
     return (await this.readPlaces(cups, openYears)).map(({ standings, ...cup }) => ({
       ...cup,
-      winners: byName(standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad)),
+      winners: byName(standings.filter((row) => tallyPodiumPlace(row) === PodiumPlace.FIRST).map((row) => row.squad)),
     }));
   }
 

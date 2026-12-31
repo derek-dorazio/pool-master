@@ -10,7 +10,7 @@
  * It takes the canonical domain `User`, which every producer now has: both User services and
  * `AuthService` read through `UserRepository`.
  */
-import { accountLimitOf, canReactivateOwnAccount, displayTimeZoneOf, englishLocaleFor, formatPersonName, isDeletableAccount, type User } from '@poolmaster/shared/domain';
+import { accountLimitOf, canInactivateOwnAccount, canReactivateOwnAccount, displayTimeZoneOf, englishLocaleFor, formatPersonName, isDeletableAccount, type User } from '@poolmaster/shared/domain';
 import type { NamedPerson } from '@poolmaster/shared/db';
 import type { MemberUserDto, UserDto } from '@poolmaster/shared/dto';
 
@@ -23,6 +23,7 @@ export function toUserDto(user: User): UserDto {
     lastName: user.lastName,
     status: user.status,
     accountLimit: accountLimitOf(user),
+    canInactivate: canInactivateOwnAccount(user),
     canReactivate: canReactivateOwnAccount(user),
     canDelete: isDeletableAccount(user),
     name: formatPersonName(user),

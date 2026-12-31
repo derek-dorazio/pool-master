@@ -971,6 +971,7 @@ export function fakeContestSetupRepo(
     countSetupsOfSportLeague: jest.fn().mockResolvedValue(0),
     countSetups: jest.fn().mockResolvedValue({ contestSetupCount: 0, rosterSetupCount: 0 }),
     findSlotDefinitionIdsOfSetups: jest.fn().mockResolvedValue(new Set()),
+    findSlotDefinitionIdsOfTieredSetups: jest.fn().mockResolvedValue([]),
     findPlayerPickLeagueIdsOf: jest.fn().mockResolvedValue(new Set()),
     findSetupById: one(),
     findSetupsByIds: many(),

@@ -47,6 +47,7 @@ const ME: UserDto = {
   name: 'Ada Admin',
   isRootAdmin: true,
   accountLimit: null,
+  canInactivate: true,
   canReactivate: false,
   canDelete: false,
   displayTimeZone: 'America/New_York',
