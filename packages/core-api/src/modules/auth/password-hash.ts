@@ -2,9 +2,8 @@ import bcrypt from 'bcryptjs';
 
 /**
  * How costly a password hash is to make, as a power of two: what slows down guessing passwords from
- * a leaked table. Process tuning, not a product rule, so it is here beside the one function that
- * uses it and not in the domain model: changing it changes how long a hash takes and nothing a
- * member can see or be refused by. A hash carries its own cost, so passwords stored under another
+ * a leaked table. System tuning, not a product rule, so it is here beside the one function that
+ * uses it and not in the domain model: it protects security, and no person is ever told it. A hash carries its own cost, so passwords stored under another
  * one still sign in.
  */
 const PASSWORD_HASH_COST = 12;

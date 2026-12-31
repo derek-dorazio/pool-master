@@ -1596,10 +1596,15 @@ instead of a database table.
     display strings are; which email is sent, to whom and when is in the model.
   - What a route requires. The route states the permission it needs; the permission rule
     itself is in the model.
-  - Process tuning: a retry delay, a poll or sweep interval, a lock key, a timeout, a batch
-    size. A value is tuning only if changing it changes how fast or how often the process
-    works, and nothing a member or admin can see or be refused by. A limit someone can hit (a
-    send limit per day, a cap) is a domain rule's number.
+  - System tuning: thread counts, connection pools, batch sizes, timeouts, how often a job
+    looks for work, and resiliency settings such as retries. The domain model is events,
+    participants, matches, contests, entries and trophies, and leagues, squads and members;
+    these values are hosting, scaling and tuning, which is environment specific (owner
+    2026-12-31). **The test:** a number is a rule of the product if the product would state it
+    to a person (How to Play, a plan's terms, an email's promise, a refusal that tells them the
+    limit). It is system tuning if it exists to protect capacity or security and the person is
+    only ever told to try again later. So a limit on requests per minute is tuning, and a send
+    limit per day that the product states is a domain rule's number.
   - Logging and operations vocabulary: log event names, metric names, alarm thresholds.
   - Deployment configuration: values that differ by environment (an address, a secret, a pool
     size, a cache lifetime). A number that is the same in every environment and changes what

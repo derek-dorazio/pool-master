@@ -251,9 +251,12 @@ keeps its number and every set its members. The finished examples:
    - A bare unit of time (`DAY_MS`, `MS_PER_DAY`, `HOUR_MS`): import `durations.ts`. A week is written
      `7 * DAY_MS`. A named time that happens to be one day (`GO_LIVE_WAIT_MS`) is not a unit: it
      keeps its name and goes on down this list.
-   - How long something is kept before it is deleted or cleared (`ABANDONED_DRAFT_KEPT_DAYS`): a
-     product number of the thing that is kept, since someone stops seeing it. Go to step 2.
-   - Process tuning, by the test in §17 (**What is outside the domain model**): leave it.
+   - System tuning, by the test in §17 (**What is outside the domain model**: would the product
+     state this number to a person?): leave it. That covers retries, timeouts, batch sizes, how
+     often a job runs, request limits per minute, cache lifetimes, and how long the system's own
+     rows are kept (job and sync runs, sent emails, used tokens).
+   - How long something of a league's or a member's is kept (`ABANDONED_DRAFT_KEPT_DAYS`): a product
+     number of the thing that is kept. Go to step 2.
    - A technical list or set, about how the code runs and not about the product: a job payload's
      kinds (`CrownDueCupsOf`), a cache's keys, redacted log keys, HTTP methods. Leave it.
    - A bound on shape (a side is 1 or 2, a list has at least one item, a number fits the column's
