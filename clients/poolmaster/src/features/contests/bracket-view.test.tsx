@@ -1,15 +1,23 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { setDeviceWidth } from '@/test/device-color-scheme';
+import type { BracketMode } from './bracket-tree';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { TEAMS, emptyBracketGames } from './test/bracket-fixtures';
+import { seatBracketDrawing } from './test/bracket-seat-fixture';
 import { midTournamentGames, tournamentGames } from './test/bracket-tournament-fixture';
 
 
-function renderView(games = midTournamentGames(), picking: Parameters<typeof BracketView>[0]['picking'] = null) {
-  render(<BracketView drawing={drawBracket(games)} isOwnEntry picking={picking} tiebreaker="Tiebreaker: 148 total points in the final." />);
+function renderView(games = midTournamentGames(), mode?: BracketMode) {
+  render(<BracketView drawing={drawBracket(games)} isOwnEntry mode={mode} tiebreaker="Tiebreaker: 148 total points in the final." />);
 }
+
+/** A pick mode whose presses are a setup preview's trials, which save nothing. */
+const trialMode = (choose: (holderId: string) => void, isHeld = false): BracketMode => ({
+  kind: 'pick',
+  pressOf: (_game, team) => ({ trial: { choose: () => choose(team.holderId), isHeld } }),
+});
 
 /** Radix tabs switch on the press, as a tap does. */
 function openTab(name: string) {
@@ -108,31 +116,53 @@ describe('BracketView on a phone', () => {
     expect(screen.getByLabelText('Out')).toBeInTheDocument();
   });
 
-  it('picks a team when its line is tapped on the pick page, region by region', () => {
-    const onPick = vi.fn();
-    render(
-      <BracketView
-        drawing={drawBracket(emptyBracketGames())}
-        isOwnEntry
-        picking={{ isBusy: false, onPick }}
-      />,
-    );
+  it('makes each line the entry can still pick a choice of its game, and tells the page which team was pressed', () => {
+    const choose = vi.fn();
+    renderView(emptyBracketGames(), trialMode(choose));
 
-    fireEvent.click(screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`));
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ matchNumber: 1 }), expect.objectContaining({ holderId: TEAMS.vermont.sportEventParticipantId, write: { sportEventParticipantId: TEAMS.vermont.sportEventParticipantId } }));
+    const vermont = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`);
+    // A game is one answer between its two lines.
+    expect(vermont).toHaveAttribute('role', 'radio');
+    expect(vermont).not.toBeChecked();
+    expect(screen.getByRole('radiogroup', { name: 'Duke vs Vermont' })).toContainElement(vermont);
+    fireEvent.click(vermont);
+    expect(choose).toHaveBeenCalledWith(TEAMS.vermont.sportEventParticipantId);
+    // A later line waits for the picks before it and is no choice.
     expect(screen.getByTestId('bracket-game-2-1-open-home')).toHaveTextContent('Elite Eight winner');
+    expect(screen.getByTestId('bracket-game-2-1-open-home')).not.toHaveAttribute('role');
   });
 
-  it('holds every pick while one is saving', () => {
-    render(
-      <BracketView
-        drawing={drawBracket(emptyBracketGames())}
-        isOwnEntry
-        picking={{ isBusy: true, onPick: vi.fn() }}
-      />,
-    );
+  it('holds every pick while the page says a press cannot be taken', () => {
+    const choose = vi.fn();
+    renderView(emptyBracketGames(), trialMode(choose, true));
 
-    expect(screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`)).toBeDisabled();
+    const duke = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`);
+    expect(duke).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(duke);
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('makes nothing a button when it is only viewed, even where a game could still be picked', () => {
+    renderView(emptyBracketGames());
+
+    expect(within(screen.getByTestId('bracket-game-1-1')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('bracket-game-1-1')).queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`)).toHaveTextContent('Duke');
+  });
+
+  it('makes only the seats the API offers buttons when seats are set, and opens the chooser for the seat pressed', () => {
+    const onChooseSeat = vi.fn();
+    render(<BracketView drawing={seatBracketDrawing()} isOwnEntry={false} mode={{ kind: 'seat', onChooseSeat }} />);
+
+    fireEvent.click(screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`));
+    expect(onChooseSeat).toHaveBeenCalledWith('seat-0-0');
+    // A seat nobody holds says so, and opens its chooser too.
+    const empty = screen.getByRole('button', { name: 'Empty seat' });
+    fireEvent.click(empty);
+    expect(onChooseSeat).toHaveBeenLastCalledWith('seat-0-1');
+    // A line the API offers no seat for is plain, whatever round it is in.
+    expect(screen.getByTestId('bracket-game-2-1-open-home')).toHaveTextContent('Elite Eight winner');
+    expect(within(screen.getByTestId('bracket-game-2-1')).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('draws a bracket with no regions as its middle alone, with no tabs', () => {

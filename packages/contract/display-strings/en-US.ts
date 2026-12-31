@@ -4418,6 +4418,7 @@ export const enUS = {
       bracketEnterTiebreaker: 'Enter your tiebreaker to submit.',
       bracketOpenUntil: 'Open until {{closes}}',
       bracketHelp: 'Pick the winner of each {{match}}. A later {{match}} offers the {{participants}} you picked to get there, and changing a pick clears the later picks that depended on it. Picks lock at {{closes}}.',
+      bracketEmptySeat: 'Empty seat',
       bracketFillIn: 'Fill in your bracket',
       bracketTitle: 'Bracket',
       bracketSubmit: 'Submit bracket',

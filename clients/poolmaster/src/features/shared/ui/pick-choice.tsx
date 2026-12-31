@@ -85,8 +85,10 @@ type PickChoiceLook = {
    * How the surface is drawn. `button`, the default: a small bordered button with a tick at its
    * end (a game's side). `row`: one line of a list the person picks from, with a check box at its
    * start, a tint when chosen and no edge of its own, since the list rules its rows (a player's row).
+   * `line`: a bracket game's team. The drawing inside is the whole line, edge included, so the
+   * surface adds only the ring of the chosen one and, while it saves, the spinner over its end.
    */
-  look?: "button" | "row";
+  look?: "button" | "row" | "line";
   testId?: string;
 };
 
@@ -250,6 +252,9 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
       className={cell !== undefined
         // A board fits a phone whole, so its cells are smaller than a 44px press. A cell being claimed is shaded as the viewer's own will be.
         ? cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")
+        : look === "line"
+          // A bracket line is the height the bracket's own layout gives it, so a whole region fits a screen.
+          ? cn(buttonVariants({ size: "xs", variant: "ghost" }), "relative w-full p-0 text-left font-normal normal-case tracking-normal", isChosen && "font-semibold ring-1 ring-selected")
         : look === "row"
           // 48px: ten rows to a phone screen, each still a full tap target.
           ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
@@ -277,11 +282,14 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
             </span>
           ) : null}
           <span className="min-w-0 flex-1">{children}</span>
-          {look === "row" ? null : isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
+          {look === "line"
+            // The line has no room beside it in a bracket's column, so its spinner stands over its end; its ring is its chosen mark.
+            ? isBusy ? <span className="absolute inset-y-0 end-1 flex items-center rounded bg-card px-0.5"><BusySpinner testId="pick-choice-busy-spinner" /></span> : null
+            : look === "row" ? null : isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
         </>
       )}
       {/* A row has no room at its end, which its facts take: the drawing shows the reason in its own line, and here it is only spoken. */}
-      {isUnavailable ? look === "row" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
+      {isUnavailable ? look !== "button" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
     </button>
   );
 }

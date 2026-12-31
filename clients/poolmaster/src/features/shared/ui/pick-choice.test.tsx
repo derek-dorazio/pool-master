@@ -938,6 +938,24 @@ describe("PickChoice drawn as a row of a list", () => {
   });
 });
 
+describe("PickChoice drawn as a line of a bracket", () => {
+  it("rings the chosen line and draws no tick or check box of its own, since the drawing inside is the whole line", () => {
+    render(
+      <PickChoiceSet label="Duke vs Vermont" selects="one">
+        <PickChoice isChosen look="line" testId="picked" trial={{ choose: () => undefined, isHeld: false }}>Duke</PickChoice>
+        <PickChoice isChosen={false} look="line" testId="open" trial={{ choose: () => undefined, isHeld: false }}>Vermont</PickChoice>
+      </PickChoiceSet>,
+    );
+
+    const picked = screen.getByTestId("picked");
+    expect(picked).toBeChecked();
+    expect(picked).toHaveClass("ring-selected");
+    expect(screen.getByTestId("open")).not.toHaveClass("ring-selected");
+    expect(screen.queryByTestId("pick-choice-chosen-mark")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pick-choice-box")).not.toBeInTheDocument();
+  });
+});
+
 describe("the group's Saved line and the group itself", () => {
   it("starts with no Saved on a page opened again after a pick was saved on it", async () => {
     const send = vi.fn(() => Promise.resolve(answer("Chiefs")));

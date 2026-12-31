@@ -4,8 +4,7 @@ import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import {
   formatDateTimeDisplay,
   useDisplayPreferences,
-  Notice,
-  SavedLine,
+  PicksSavedLine,
   ErrorState,
   LoadingState,
   SectionCard,
@@ -13,7 +12,7 @@ import {
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { extractErrorMessage } from '@/lib/errors';
-import { describeBracketTiebreaker, formatEntryScore, type BracketGame, type BracketTeam } from './bracket-layout';
+import { describeBracketTiebreaker, formatEntryScore } from './bracket-layout';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { ContestEntryFrame } from './contest-header';
@@ -22,12 +21,13 @@ import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
-import { useGamePicks } from './use-game-picks';
+import { bracketLinePick, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 
 /**
  * A bracket contest's pick screen (#721): the viewer's own bracket to fill in and submit before
- * the event starts. Every pick answers with the whole bracket, which replaces the view: a changed pick may
+ * the event starts. Each line the entry can still pick saves on its press (`BracketView` in its
+ * `pick` mode). Every pick answers with the whole bracket, which replaces the view: a changed pick may
  * have cleared later picks that no longer follow from it.
  */
 export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
@@ -36,7 +36,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
   const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
 
-  const { card, gamePicksQuery, name, picks, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId });
+  const { card, gamePicksQuery, name, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId });
   const leagueCode = useContestLeagueCode();
 
   if (gamePicksQuery.isLoading) {
@@ -57,11 +57,8 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   const participant = contestParticipantNoun(contest.sport);
   // The bracket closes at the contest's lock, as the API gives it (#3079).
   const closesAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
-  const canPick = gamePicks.games.some((game) => !game.locked);
+  const canPick = gamePicks.games.some((game) => game.canPick);
 
-  const pick = (game: BracketGame, team: BracketTeam) => {
-    picks.save({ picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }] });
-  };
   const errorMessage = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
     : null);
@@ -79,7 +76,6 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
     submits,
     tiebreakerDraft: canPick ? tiebreaker.draft : null,
   });
-  const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
   const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the submit takes it with it.
   const hint = stillToPick > 0
@@ -109,8 +105,6 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
         testId="bracket-progress"
       />
 
-      {pickError ? <Notice data-testid="bracket-pick-error" tone="danger">{pickError}</Notice> : null}
-
       <SectionCard
         headingLevel={3}
         help={canPick ? displayString('page.contests.bracketHelp', { match: match.one, participants: participant.many, closes: closesAt }) : undefined}
@@ -119,12 +113,12 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
         testId="bracket-picks"
         title={canPick ? displayString('page.contests.bracketFillIn') : displayString('page.contests.bracketTitle')}
         titleTestId="contest-entry-builder-heading"
-        trailing={canPick ? <SavedLine savedInPlace={picks.savedInPlace} testId="bracket-picks-saved" /> : undefined}
+        trailing={canPick ? <PicksSavedLine testId="bracket-picks-saved" write={saveGamePicksWrite} /> : undefined}
       >
         <BracketView
           drawing={drawBracket(gamePicks.games)}
           isOwnEntry
-          picking={canPick ? { isBusy: picks.isBusy, onPick: pick } : null}
+          mode={canPick ? { kind: 'pick', pressOf: (game, team) => ({ pick: bracketLinePick(contest, { entryId, contestSeasonSlotId }, game, team) }) } : undefined}
           tiebreaker={canPick ? undefined : describeBracketTiebreaker(gamePicks.tiebreakerValue, scoreUnit)}
         />
       </SectionCard>

@@ -14,6 +14,7 @@ import {
   type SaveGamePicksResponse,
   type SubmitContestEntryRequest,
 } from '@/lib/api';
+import type { PickAction } from '@/features/shared/ui';
 import { apiSaveOnPress, apiWrite, useIsWaitedOn, useLatestRunOf, useWrite, writesThatWait } from '@/lib/api-writes';
 import type { ToastMessage } from '@/lib/toast-store';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
@@ -22,6 +23,7 @@ import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { useContestLeagueCode } from './use-contest-league';
 import { gamePickErrorValues } from './contest-sport';
+import type { BracketGame, BracketTeam } from './bracket-layout';
 import type { GameSidePress } from './game-card';
 import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { useEntryName } from './use-entry-name';
@@ -85,6 +87,30 @@ const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
  * submit never passes a pick still being saved or waiting its turn.
  */
 writesThatWait(saveGamePicksWrite, submitGamePicksWrite, saveGameEntryDetailsWrite);
+
+/** A pick of a game, as a `PickChoice` takes it: the one save every game pick screen makes. */
+export type GamePickAction = PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1]>;
+
+/**
+ * The pick a press on a bracket line saves, for the line's `PickChoice`: the team, or the seat a
+ * play-in feeds, to win its game. A refusal names the team, in the sport's own words for a game.
+ */
+export function bracketLinePick(
+  contest: Pick<ContestDetailDto, 'id' | 'sport'>,
+  entry: { entryId: string; contestSeasonSlotId: string },
+  game: Pick<BracketGame, 'sportEventRoundMatchId'>,
+  team: BracketTeam,
+): GamePickAction {
+  return {
+    write: saveGamePicksWrite,
+    request: {
+      path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
+      body: { picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }] },
+    },
+    label: team.name,
+    refused: { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
+  };
+}
 
 /**
  * What a press on a team does in a pick'em or survivor week, for its side of the `GameCard`: it
