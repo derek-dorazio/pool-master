@@ -17,6 +17,17 @@ describe("PendingPage", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading this member...");
   });
 
+  it("names no test id of its own when the page gives none, and still shows the body's state", () => {
+    render(
+      <PendingPage>
+        <LoadingState body="Loading..." />
+      </PendingPage>,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading...");
+    expect(screen.queryByTestId("undefined-header")).not.toBeInTheDocument();
+  });
+
   it("spaces header and body with the gap the loaded page uses, so the body does not shift when the read arrives", () => {
     const { rerender } = render(<PendingPage testId="page"><LoadingState /></PendingPage>);
     expect(screen.getByTestId("page")).toHaveClass("space-y-6");

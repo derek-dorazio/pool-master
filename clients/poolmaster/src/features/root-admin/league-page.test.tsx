@@ -354,9 +354,9 @@ function changePreview(overrides: Partial<SyncProviderChangeDto> = {}): SyncProv
   };
 }
 
-function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED) {
+function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED, overviews: SportLeagueOverviewDto[] = OVERVIEWS) {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
-  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: OVERVIEWS } });
+  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews } });
   listProvidersMock.mockResolvedValue({ data: { providers: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE' }] } });
   listSportLeagueSyncsMock.mockResolvedValue({ data: syncs });
   listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
@@ -415,6 +415,26 @@ describe('League page', () => {
     expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
     // The league's bare address opens its Events tab.
     await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-events')).toHaveAttribute('aria-current', 'page'));
+  });
+
+  it('opens the league\'s settings from the header\'s gear, and a failed sync\'s run from its issue chip, each in a dialog over the page', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    const failing = overview({
+      syncHealth: 'ERROR',
+      issueCount: 1,
+      issues: [{ type: 'SYNC', count: 1, items: [{ label: 'timeout', occurredAt: '2026-11-18T18:02:00.000Z', target: { type: 'SYNC_RUN', id: 'run-field' }, syncKind: 'FIELD' }] }],
+    });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba', SEASONS, SYNCED, [failing]);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByTestId('root-admin-league-settings', {}, { timeout: 5_000 }));
+    expect(await screen.findByTestId('root-admin-sport-league-settings')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings')).not.toBeInTheDocument());
+
+    await user.click(await screen.findByTestId('root-admin-sports-issue-nba-SYNC-popover'));
+    await user.click(screen.getByTestId('root-admin-sports-issue-run-run-field'));
+    expect(await screen.findByTestId('root-admin-sync-run-by-id')).toBeInTheDocument();
   });
 
   it('warns above every tab while a Season has slots that need dates, and leads to the Structure tab', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MANAGE_LANDING_PATH, buildManageUserPath, buildSportEventPath } from './manage-navigation';
+import { ProviderDocumentDownload, ProviderSyncKind } from '@poolmaster/contract';
+import { MANAGE_LANDING_PATH, buildLoadDocumentPath, buildManageUserPath, buildSportEventPath } from './manage-navigation';
 
 describe('Manage paths', () => {
   it('names a sport\'s pages by the URL segment the API gives it, never by the enum spelling', () => {
@@ -12,5 +13,13 @@ describe('Manage paths', () => {
 
   it('names one user by a link to their dialog on Customers\' Users page', () => {
     expect(buildManageUserPath('user-1')).toBe('/manage/customers/users?user=user-1');
+  });
+
+  it('opens the load screen naming the sync whose last document can be fetched, with its event when the row is an event\'s, and naming none otherwise', () => {
+    const fetchable = { kind: ProviderSyncKind.FIELD, documentDownloads: [ProviderDocumentDownload.LAST_LOADED] };
+
+    expect(buildLoadDocumentPath(fetchable, { sportLeagueId: 'nba' })).toBe('/manage/providers/load-document?sportLeagueId=nba&kind=FIELD');
+    expect(buildLoadDocumentPath(fetchable, { sportLeagueId: 'nba', sportEventId: 'e1' })).toBe('/manage/providers/load-document?sportLeagueId=nba&kind=FIELD&sportEventId=e1');
+    expect(buildLoadDocumentPath({ kind: ProviderSyncKind.FIELD, documentDownloads: [] }, { sportLeagueId: 'nba' })).toBe('/manage/providers/load-document');
   });
 });
