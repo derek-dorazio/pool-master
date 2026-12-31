@@ -38,7 +38,7 @@ import {
   toSquadYearHistoryDto,
 } from '../../../packages/core-api/src/mappers/history.mapper';
 import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/championship-views';
-import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/cup-views';
+import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, SeasonCupView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { buildCup, buildCupContest } from '../../factories';
 import type { ContestResultView, SquadAllTimeHistoryView, SquadYearHistoryView } from '../../../packages/core-api/src/modules/history/history-views';
 
@@ -66,7 +66,9 @@ const eaglesCupPlace: CupPlaceView = {
 };
 const eaglesCupRow: CupStandingView = { ...eaglesCupPlace, pointsAfter: [100, 250] };
 
-const pgaCupView: CupView = {
+const pgaCupView: SeasonCupView = {
+  nextContestToCount: null,
+  isSportLeagueDefault: true,
   leagueId: 'league-1',
   cup: pgaCup,
   crownedAt,
@@ -215,13 +217,13 @@ describe('cup mappers', () => {
   });
 
   it('gives an open cup a null crowning time', () => {
-    const open: CupView = { ...pgaCupView, cup: { ...pgaCup, status: CupStatus.OPEN }, crownedAt: null };
+    const open: SeasonCupView = { ...pgaCupView, cup: { ...pgaCup, status: CupStatus.OPEN }, crownedAt: null };
 
     expect(toCupDto(open)).toMatchObject({ status: CupStatus.OPEN, crownedAt: null });
   });
 
   it('dates an open cup\'s expected crowning by its last covered slot and names that slot\'s event (#2036)', () => {
-    const open: CupView = {
+    const open: SeasonCupView = {
       ...pgaCupView,
       cup: { ...pgaCup, status: CupStatus.OPEN },
       crownedAt: null,
@@ -232,6 +234,15 @@ describe('cup mappers', () => {
     };
 
     expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, isProjectionOffered: true, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningDay: '2026-08-24', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
+  });
+
+  it('answers the contest that will count next with its cup status and start, null when none waits, and the sports league\'s default cup', () => {
+    const next = { id: 'open', name: 'Open Pool', count: CupContestCount.OPEN, firstEventStartsAt: new Date('2026-07-16T06:00:00.000Z') };
+
+    expect(toCupDto({ ...pgaCupView, nextContestToCount: next })).toMatchObject({
+      nextContestToCount: { id: 'open', name: 'Open Pool', count: CupContestCount.OPEN, firstEventStartsAt: '2026-07-16T06:00:00.000Z' }, isSportLeagueDefault: true,
+    });
+    expect(toCupDto({ ...pgaCupView, isSportLeagueDefault: false })).toMatchObject({ nextContestToCount: null, isSportLeagueDefault: false });
   });
 
   it('names a listed cup by its kind, and a named cup by its proper part (#2036)', () => {

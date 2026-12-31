@@ -62,6 +62,8 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
     isProjectionOffered: false,
     standings: [],
     contests: [],
+    nextContestToCount: null,
+    isSportLeagueDefault: true,
     ...overrides,
   };
 }
@@ -99,6 +101,7 @@ export function buildRunningCup(): CupDto {
         firstEventStartsAt: '2026-08-27T12:00:00.000Z', completedAt: null,
       }),
     ],
+    nextContestToCount: { id: 'contest-4', name: 'Tour Championship Tiers', count: 'LIVE', firstEventStartsAt: '2026-08-27T12:00:00.000Z' },
   });
 }
 

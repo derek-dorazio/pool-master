@@ -30,7 +30,7 @@ import {
 import type { Clock } from '../../core/clock';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CupContests } from './cup-contests';
-import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
+import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, type CupNextContestView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
 
 /**
  * What crowning a due cup writes: its frozen standings, the points profile they were scored on,
@@ -124,24 +124,26 @@ export class OpenCupReader {
       const { contests, settled, counted } = seasonOf(profile, row.contests, byContest);
       const squads = cupSquads(leagueSquads, counted);
       const pointsAfter = runningPoints(profile, squads, counted);
+      const contestViews = contests.map((contest): CupContestView => {
+        const settledRow = settled.get(contest.id);
+        return {
+          id: contest.id,
+          contestId: contest.id,
+          name: contest.name,
+          contestType: contest.contestType,
+          firstEventStartsAt: contest.firstEventStartsAt,
+          completedAt: contest.completedAt,
+          count: contestCount(contest, settledRow?.finishes ?? []),
+          winners: (settledRow?.finishes ?? []).filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? []),
+        };
+      });
       return {
         leagueId,
         cup: openIdentity(row, requireSeason(row.cup, identities)),
         crownedAt: null,
         standings: openPlaces(profile, squads, counted).map((place) => ({ ...place, pointsAfter: pointsAfter.get(place.squad.id) ?? [] })),
-        contests: contests.map((contest): CupContestView => {
-          const settledRow = settled.get(contest.id);
-          return {
-            id: contest.id,
-            contestId: contest.id,
-            name: contest.name,
-            contestType: contest.contestType,
-            firstEventStartsAt: contest.firstEventStartsAt,
-            completedAt: contest.completedAt,
-            count: contestCount(contest, settledRow?.finishes ?? []),
-            winners: (settledRow?.finishes ?? []).filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? []),
-          };
-        }),
+        contests: contestViews,
+        nextContestToCount: nextContestToCount(contestViews),
         isShown: counted.length > 0,
         isOver: isCupSeasonFinished(covered, contests),
         expectedCrowning: expectedCrowningOf(covered, eventNames),
@@ -429,6 +431,13 @@ function lastSlotOf(covered: CoveredSlots): EndedCupSeasonSlot | null {
 function expectedCrowningOf(covered: CoveredSlots, eventNames: ReadonlyMap<string, SlotEventName>): CupExpectedCrowning | null {
   const last = lastSlotOf(covered);
   return last === null ? null : { at: last.endsAt, lastDay: last.lastDay, event: eventNames.get(last.id)?.name ?? null };
+}
+
+/** The contest that will count next, of an open cup's by first event start: the first one live, else the first one still open. */
+function nextContestToCount(contests: readonly CupContestView[]): CupNextContestView | null {
+  return contests.find((contest) => contest.count === CupContestCount.LIVE)
+    ?? contests.find((contest) => contest.count === CupContestCount.OPEN)
+    ?? null;
 }
 
 /** The live contests of those an open cup counts: what a projection scores, and what offers one. */

@@ -204,6 +204,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [valleyContest, CupContestCount.COUNTED, 1],
       [coastContest, CupContestCount.OPEN, 0],
     ]);
+    expect(cup).toMatchObject({ nextContestToCount: { id: coastContest, count: CupContestCount.OPEN }, isSportLeagueDefault: true });
 
     const breakdown = CupSquadPointsResponseSchema.parse(expectDefined((await getCupSquadPoints({
       client: commissioner.client,
@@ -320,7 +321,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await enterSquads(coast, coastContest);
     await setEventSlotsStatus(a, coast, 'IN_PROGRESS');
     await races.playThrough(a, 'coast');
-    expect((await seasonCup(member.client, league.id, cupId)).isProjectionOffered).toBe(true);
+    expect(await seasonCup(member.client, league.id, cupId)).toMatchObject({ isProjectionOffered: true, nextContestToCount: { id: coastContest, count: CupContestCount.LIVE } });
     const projection = CupProjectionResponseSchema.parse(expectDefined((await getCupProjection({
       client: member.client,
       path: { id: league.id, cupId },

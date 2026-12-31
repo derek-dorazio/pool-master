@@ -13,10 +13,10 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { CupRepository, SquadRepository } from '@poolmaster/shared/db';
-import { compareByEnumOrder, contestCountsInCup, type Cup, CupNameOrder, CupStatus, type Squad } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, contestCountsInCup, type Cup, CupName, CupNameOrder, CupStatus, type Squad } from '@poolmaster/shared/domain';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CrownedCupHistory } from './crowned-cup-history';
-import { type CrownedCupStandingsView, type CupChampionsView, CupNotFoundError, type CupProjectionView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
+import { type CrownedCupStandingsView, type CupChampionsView, type CupIdentityView, CupNotFoundError, type CupProjectionView, type CupSquadPointsView, type CupView, type SeasonCupView, type SquadCupView } from './cup-views';
 import type { CupContests } from './cup-contests';
 import type { CupCrowning, CupCrowningHold, OpenCupReader } from './open-cup-reader';
 
@@ -77,15 +77,16 @@ export class CupService {
   /**
    * The league's cups of one season that count a listed contest, each with its standings and
    * contests, in `compareCupViews` order. A crowned cup's come from what its crowning saved; an
-   * open one's are worked out now.
+   * open one's are worked out now. One cup of each sports league is marked as the one its name alone opens.
    */
-  async listSeasonCups(leagueId: string, championshipYear: number): Promise<CupView[]> {
+  async listSeasonCups(leagueId: string, championshipYear: number): Promise<SeasonCupView[]> {
     // The open cups first: one crowned between the two reads is in both, and its crowned record stands.
     const [open, squads] = await Promise.all([this.deps.cups.findOpenByLeagueYear(leagueId, championshipYear), this.deps.squads.findAllOfLeague(leagueId)]);
     const crowned = await this.deps.crowned.readCupsOfYear(leagueId, championshipYear, squads);
     const views = [...await this.deps.open.readCups(leagueId, stillOpen(open, crowned), squads), ...crowned].sort(compareCupViews);
     this.deps.logger?.debug({ action: 'cup.list', data: { leagueId, championshipYear, cupCount: views.length, crownedCount: crowned.length } }, 'Listed a season\'s cups');
-    return views;
+    const defaults = sportLeagueDefaults(views);
+    return views.map((view) => ({ ...view, isSportLeagueDefault: defaults.has(view.cup.id) }));
   }
 
   /**
@@ -225,6 +226,16 @@ export class CupService {
 /** The open cups read that no crowning has taken since: one in both reads is crowned. */
 function stillOpen(open: readonly Cup[], crowned: ReadonlyArray<{ cup: Pick<Cup, 'id'> }>): Cup[] {
   return open.filter((cup) => !crowned.some((row) => row.cup.id === cup.id));
+}
+
+/** The cup each sports league's name alone opens, of a season's cups in `compareCupViews` order: its Season Cup, else its first. */
+function sportLeagueDefaults(views: readonly CupView[]): ReadonlySet<string> {
+  const chosen = new Map<string, CupIdentityView>();
+  for (const { cup } of views) {
+    const current = chosen.get(cup.sportLeagueId);
+    if (current === undefined || (cup.nameKind === CupName.SEASON && current.nameKind !== CupName.SEASON)) chosen.set(cup.sportLeagueId, cup);
+  }
+  return new Set([...chosen.values()].map((cup) => cup.id));
 }
 
 const BY_NAME_KIND = compareByEnumOrder(CupNameOrder);
