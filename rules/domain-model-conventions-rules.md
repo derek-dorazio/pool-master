@@ -1500,8 +1500,12 @@ instead of a database table.
   the display-string module*). A definition points at another by its code, typed by that enum,
   never by copying the other's facts.
 - **The code package.** The definitions are one `as const satisfies Record<Enum, Definition>`
-  in `packages/shared/domain/<thing>-definition.ts`, so the compiler proves every member has
-  every fact. The list is not exported from the domain index. Only the static adapter imports its
+  in `packages/shared/domain/static-data/<thing>-definition.ts`, so the compiler proves every
+  member has every fact. The list is not exported from the domain index. The package's README
+  and the comment on the static adapter say what belongs there (facts fixed between
+  deployments), what does not (anything that can change while the app runs, or a fact about
+  one row), and how to add or change an entry; each list's file and each port carries a
+  purpose comment. Only the static adapter imports its
   value; everything else may only `import type` it (a compile-time type reads the list's type
   with `typeof`).
 - **The port and the adapter.** One generic read-only port, `DefinitionReader<Code,
@@ -1546,7 +1550,7 @@ instead of a database table.
   above). A set nothing reads over HTTP gets no route.
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a
-  value import of a `…-definition.ts` list outside the composition root.
+  value import of a `static-data/` list outside the composition root.
 - **Held by** the compiler and review. It adds no lint rule, check script or start-up check.
 
 ### What stays in code
