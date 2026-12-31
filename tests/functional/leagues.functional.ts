@@ -293,7 +293,7 @@ describe('SDK Functional: Leagues', () => {
     expect(invitationResponse.data).toBeDefined();
     expect(invitationResponse.data.invitation.leagueId).toBe(leagueId);
     expect(invitationResponse.data.invitation.inviteCode).toBeTruthy();
-    expect(invitationResponse.data.invitation.status).toBe('PENDING');
+    expect(invitationResponse.data.invitation).toMatchObject({ status: 'ACTIVE', canAccept: true, canResend: false, canRevoke: true });
     expect(invitationResponse.data.invitation.currentUses).toBe(0);
     expect(invitationResponse.data.invitation.invitedBy).toBe(commissioner.userId);
 
@@ -420,7 +420,7 @@ describe('SDK Functional: Leagues', () => {
 
     expectMatchesSchema(InvitationPreviewResponseSchema, previewResponse.data);
     expect(previewResponse.data.invitation.inviteCode).toBe(inviteCode);
-    expect(previewResponse.data.invitation.status).toBe('PENDING');
+    expect(previewResponse.data.invitation).toMatchObject({ status: 'ACTIVE', canAccept: true });
     expect(previewResponse.data.invitation.league.id).toBe(leagueId);
     expect(previewResponse.data.invitation.league.leagueCode).toBe(leagueCode);
     expect(previewResponse.data.invitation.league.name).toBe('Public Invite Preview League');
