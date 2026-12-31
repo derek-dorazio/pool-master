@@ -15,8 +15,7 @@ import { useMyEntriesFilter } from './use-my-entries-filter';
 
 /**
  * The pieces every contest leaderboard is built from (#1277): the frame with its notes and the
- * scoreboard grid, with the Place, Entry and total columns in `leaderboard-columns` and the
- * marker on the viewer's own rows in `mine-marker`. A scoring family's board defines only its
+ * scoreboard grid, with the Place, Entry and total columns in `leaderboard-columns`. A scoring family's board defines only its
  * own columns and notes.
  */
 
@@ -47,6 +46,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
   detailRows,
   emptyMessage,
   hasMine,
+  rowActions,
   rowTestIdPrefix,
   tableTestId,
   toolbarActions,
@@ -60,6 +60,8 @@ export function ScoreboardGrid<Row extends BoardRow>({
   emptyMessage: string;
   /** Whether the whole board holds one of the viewer's entries, so the switch is offered. */
   hasMine: boolean;
+  /** A row's quick actions (`DataGrid`'s `rowActions`). */
+  rowActions?: (row: Row) => ReactNode;
   rowTestIdPrefix: string;
   tableTestId: string;
   /** The board's own buttons at the toolbar's end, after the "My entries" switch, such as "Show all details". */
@@ -77,6 +79,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
         columns={columns}
         data={data}
         emptyMessage={emptyMessage}
+        rowActions={rowActions}
         rowNoun="page.shared.gridRowEntry"
         getRowId={(row) => row.entryId}
         landOnRowId={linkedEntry.entryId}

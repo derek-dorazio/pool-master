@@ -9,18 +9,22 @@ import { buildContest } from './test/contest-admin-fixtures';
 import { ApiError } from '@/lib/errors';
 import { entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
+import type { PeekedEntry } from './use-entry-peek';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 
 vi.mock('@/features/auth/auth-context', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false, isRootAdmin: false, user: { id: 'user-1', isRootAdmin: false }, clearSession: vi.fn() }),
 }));
 
-type Row = { entryId: string; entryName: string; displayPosition: string | null; position: number | null; points: number; squadId: string; squadName: string };
+type Row = { entryId: string; entryName: string; displayPosition: string | null; position: number | null; points: number; totalText: string | null; squadId: string; squadName: string };
 
 const rows: Row[] = [
-  { entryId: 'entry-1', entryName: 'Crushers 1', displayPosition: 'T1', position: 1, points: 42.5, squadId: 'squad-1', squadName: 'Casey Crushers' },
-  { entryId: 'entry-2', entryName: 'Bandits 1', displayPosition: null, position: null, points: 0, squadId: 'squad-2', squadName: 'Birdie Bandits' },
+  { entryId: 'entry-1', entryName: 'Crushers 1', displayPosition: 'T1', position: 1, points: 42.5, totalText: '42.5', squadId: 'squad-1', squadName: 'Casey Crushers' },
+  { entryId: 'entry-2', entryName: 'Bandits 1', displayPosition: null, position: null, points: 0, totalText: null, squadId: 'squad-2', squadName: 'Birdie Bandits' },
 ];
+
+/** The (i)'s words for an entry; its card's own read has its own tests. */
+const peekOf = ({ entryName, testId }: PeekedEntry) => ({ children: null, label: `About ${entryName}`, testId });
 
 function renderBoard(
   columns: ColumnDef<Row>[],
@@ -45,7 +49,7 @@ function renderBoard(
 
 describe('placeColumn', () => {
   it('shows the server\'s place, shared places as it writes them, and a dash for an unplaced entry', () => {
-    renderBoard([placeColumn('board')]);
+    renderBoard([placeColumn()]);
 
     expect(screen.getByTestId('board-place-entry-1')).toHaveTextContent('T1');
     expect(screen.getByTestId('board-place-entry-2')).toHaveTextContent('—');
@@ -54,16 +58,16 @@ describe('placeColumn', () => {
 
 describe('entryColumn', () => {
   it('links each entry to its page in the league by its name alone, with an (i) that says whose it is', () => {
-    renderBoard([entryColumn('board', { contestId: 'contest-1', leagueCode: 'BIGDAWGS', leagueId: 'league-1', isMine: () => false })]);
+    renderBoard([entryColumn({ contestId: 'contest-1', isMine: () => false, leagueCode: 'BIGDAWGS', peekOf })]);
 
-    expect(screen.getByTestId('board-entry-link-entry-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-1');
+    expect(screen.getByTestId('board-entry-entry-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-1');
     expect(screen.getByTestId('board-row-entry-1')).not.toHaveTextContent('Casey Crushers');
     expect(screen.getByRole('button', { name: 'About Crushers 1' })).toBeInTheDocument();
   });
 
   it('shows no (i) for an entry the board names no team for', () => {
     renderBoard(
-      [entryColumn('board', { contestId: 'contest-1', leagueCode: 'BIGDAWGS', leagueId: 'league-1', isMine: () => false })],
+      [entryColumn({ contestId: 'contest-1', isMine: () => false, leagueCode: 'BIGDAWGS', peekOf })],
       [{ ...rows[0], squadId: '' }],
     );
 
@@ -71,20 +75,20 @@ describe('entryColumn', () => {
   });
 
   it('marks only the viewer\'s squad\'s entries Yours', () => {
-    renderBoard([entryColumn('board', { contestId: 'contest-1', leagueCode: 'BIGDAWGS', leagueId: 'league-1', isMine: isMySquadsEntry('squad-1') })]);
+    renderBoard([entryColumn({ contestId: 'contest-1', isMine: isMySquadsEntry('squad-1'), leagueCode: 'BIGDAWGS', peekOf })]);
 
     expect(within(screen.getByTestId('board-row-entry-1')).getByText('Yours')).toBeInTheDocument();
     expect(within(screen.getByTestId('board-row-entry-2')).queryByText('Yours')).not.toBeInTheDocument();
   });
 
   it('marks nothing Yours for a viewer without a squad', () => {
-    renderBoard([entryColumn('board', { contestId: 'contest-1', leagueCode: 'BIGDAWGS', leagueId: 'league-1', isMine: isMySquadsEntry(null) })]);
+    renderBoard([entryColumn({ contestId: 'contest-1', isMine: isMySquadsEntry(null), leagueCode: 'BIGDAWGS', peekOf })]);
 
     expect(screen.queryByText('Yours')).not.toBeInTheDocument();
   });
 
   it('finds an entry by its squad\'s name in the board\'s search', async () => {
-    renderBoard([entryColumn('board', { contestId: 'contest-1', leagueCode: 'BIGDAWGS', leagueId: 'league-1', isMine: () => false })]);
+    renderBoard([entryColumn({ contestId: 'contest-1', isMine: () => false, leagueCode: 'BIGDAWGS', peekOf })]);
 
     await userEvent.type(screen.getByTestId('contest-leaderboard-search'), 'Bandits');
 
@@ -94,24 +98,18 @@ describe('entryColumn', () => {
 });
 
 describe('totalColumn', () => {
-  it('shows the figure the board ranks by under its own heading, formatted as the board asks', () => {
-    renderBoard([totalColumn('board', { format: (value) => value.toFixed(1), header: 'Points', id: 'points', value: (row) => row.points })]);
+  it('shows the total as the API writes it under the board\'s heading, and a dash until something is scored', () => {
+    renderBoard([totalColumn('Points')]);
 
-    expect(screen.getByRole('columnheader', { name: /Points/ })).toBeInTheDocument();
-    expect(screen.getByTestId('board-points-entry-1')).toHaveTextContent('42.5');
-    expect(screen.getByTestId('board-points-entry-2')).toHaveTextContent('0.0');
-  });
-
-  it('shows the plain number when the board gives no format', () => {
-    renderBoard([totalColumn('board', { header: 'Weeks survived', id: 'survived', value: (row) => row.position ?? 0 })]);
-
-    expect(screen.getByTestId('board-survived-entry-1')).toHaveTextContent('1');
+    expect(screen.getByRole('columnheader', { name: 'Points' })).toBeInTheDocument();
+    expect(screen.getByTestId('board-total-entry-1')).toHaveTextContent('42.5');
+    expect(screen.getByTestId('board-total-entry-2')).toHaveTextContent('—');
   });
 });
 
 describe('ScoreboardGrid', () => {
   it('sits in the shared section titled Standings, so pick\'em, bracket, survivor and squares boards share one frame', () => {
-    renderBoard([placeColumn('board')]);
+    renderBoard([placeColumn()]);
 
     const section = screen.getByRole('region', { name: 'Standings' });
     expect(within(section).getByTestId('board')).toBeInTheDocument();
@@ -120,7 +118,7 @@ describe('ScoreboardGrid', () => {
   });
 
   it('turns My entries on and off for a viewer with an entry, leaving the rows to the board\'s read, which asks the API for them', () => {
-    renderBoard([placeColumn('board')], rows, { mySquadId: 'squad-1' });
+    renderBoard([placeColumn()], rows, { mySquadId: 'squad-1' });
 
     fireEvent.click(screen.getByTestId('contest-leaderboard-my-entries'));
 
@@ -142,27 +140,27 @@ describe('ScoreboardGrid', () => {
       position: index + 1,
       squadId: index % 2 === 0 ? 'squad-1' : 'squad-2',
     }));
-    renderBoard([placeColumn('board')], board, { address: '/?mine=1', mySquadId: 'squad-1' });
+    renderBoard([placeColumn()], board, { address: '/?mine=1', mySquadId: 'squad-1' });
 
     expect(screen.getAllByTestId(/^board-row-entry-\d+$/)).toHaveLength(60);
     expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
 
   it('starts with My entries on when the address carries ?mine=1, so a reload keeps the filter', () => {
-    renderBoard([placeColumn('board')], rows, { address: '/?mine=1', mySquadId: 'squad-1' });
+    renderBoard([placeColumn()], rows, { address: '/?mine=1', mySquadId: 'squad-1' });
 
     expect(screen.getByTestId('contest-leaderboard-my-entries')).toBeChecked();
   });
 
   it('offers no My entries switch to a viewer with no entry on the board, and lists every entry even with ?mine=1', () => {
-    renderBoard([placeColumn('board')], rows, { address: '/?mine=1', mySquadId: 'squad-elsewhere' });
+    renderBoard([placeColumn()], rows, { address: '/?mine=1', mySquadId: 'squad-elsewhere' });
 
     expect(screen.queryByTestId('contest-leaderboard-my-entries')).not.toBeInTheDocument();
     expect(screen.getByTestId('board-row-entry-2')).toBeInTheDocument();
   });
 
   it('says the board\'s own empty message when no entry is on it', () => {
-    renderBoard([placeColumn('board')], []);
+    renderBoard([placeColumn()], []);
 
     expect(screen.getByTestId('board')).toHaveTextContent('Nobody yet.');
   });
@@ -318,10 +316,10 @@ describe('useLeaderboardFallback', () => {
 
 describe('YourBestNote', () => {
   const ranked: Row[] = [
-    { entryId: 'entry-unplaced', entryName: 'Crushers 2', displayPosition: null, position: null, points: 0, squadId: 'squad-1', squadName: 'Casey Crushers' },
-    { entryId: 'entry-3', entryName: 'Bandits 1', displayPosition: '1', position: 1, points: 50, squadId: 'squad-2', squadName: 'Birdie Bandits' },
-    { entryId: 'entry-4', entryName: 'Crushers 1', displayPosition: 'T2', position: 2, points: 42.5, squadId: 'squad-1', squadName: 'Casey Crushers' },
-    { entryId: 'entry-5', entryName: 'Crushers 3', displayPosition: '4', position: 4, points: 10, squadId: 'squad-1', squadName: 'Casey Crushers' },
+    { entryId: 'entry-unplaced', entryName: 'Crushers 2', displayPosition: null, position: null, points: 0, totalText: null, squadId: 'squad-1', squadName: 'Casey Crushers' },
+    { entryId: 'entry-3', entryName: 'Bandits 1', displayPosition: '1', position: 1, points: 50, totalText: '50', squadId: 'squad-2', squadName: 'Birdie Bandits' },
+    { entryId: 'entry-4', entryName: 'Crushers 1', displayPosition: 'T2', position: 2, points: 42.5, totalText: '42.5', squadId: 'squad-1', squadName: 'Casey Crushers' },
+    { entryId: 'entry-5', entryName: 'Crushers 3', displayPosition: '4', position: 4, points: 10, totalText: '10', squadId: 'squad-1', squadName: 'Casey Crushers' },
   ];
 
   it('names the viewer\'s best placed entry, skipping one not yet placed, with its place and total', () => {

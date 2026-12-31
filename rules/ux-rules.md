@@ -489,8 +489,11 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, or date range), and the grid supplies the filter, the
-   sort and the cell's look for that type; a column with no type neither sorts nor filters.
+   yes/no, number, date, date and time, date range, or the row's name, a status or a figure),
+   and the grid supplies the filter, the sort and the cell for that type; a column with no type
+   neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
+   a member or commissioner grid is a review finding, and a cell no kind draws is raised as a
+   new kind.
    The value is the real one (a number, a stored date), never a string the page formatted. An
    enum column takes its shared enum's order (`meta.type.order`, `domain-model-conventions-rules.md`
    §2): its filter ticks values, matching exactly, and it sorts in that order. Numbers sit
