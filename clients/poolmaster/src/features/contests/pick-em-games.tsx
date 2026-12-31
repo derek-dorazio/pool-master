@@ -88,9 +88,11 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
   return (
     <>
     {slate !== null && slate.setAt === null ? (
-      <Notice className="mb-3" data-testid="pick-em-slate-waiting" tone="info">
-        {displayString('page.contests.slateWaiting', { topN: slate.rankedTopN })}
-      </Notice>
+      <div className="mb-3">
+        <Notice data-testid="pick-em-slate-waiting" tone="info">
+          {displayString('page.contests.slateWaiting', { topN: slate.rankedTopN })}
+        </Notice>
+      </div>
     ) : null}
     {slate !== null && slate.setAt !== null ? (
       <div className="mb-3">

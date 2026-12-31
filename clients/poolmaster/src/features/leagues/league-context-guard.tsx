@@ -20,7 +20,7 @@ type LeagueContextQuery<TData> = {
 };
 
 type LeagueContextGuardOptions = {
-  loadingBody?: ReactNode;
+  loadingBody?: string;
 };
 
 type LeagueContextGuardResult<TData> =

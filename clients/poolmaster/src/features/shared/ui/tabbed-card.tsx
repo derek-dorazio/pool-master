@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PageTabs } from "./page-tabs";
-import { Tabs, TabsContent } from "./tabs";
+import { Tabs, TabsContentFrame } from "./tabs";
 import { PanelCard, Tile } from "./tile";
 
 export type TabbedCardTab = {
@@ -55,9 +55,9 @@ function TabbedCardViews({ "aria-label": ariaLabel, onValueChange, tabs, value }
         />
       </div>
       {tabs.map((tab) => (
-        <TabsContent className="p-4 focus-visible:outline-none sm:p-6" key={tab.value} value={tab.value}>
+        <TabsContentFrame className="p-4 focus-visible:outline-none sm:p-6" key={tab.value} value={tab.value}>
           {tab.content}
-        </TabsContent>
+        </TabsContentFrame>
       ))}
     </Tabs>
   );

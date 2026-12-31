@@ -156,7 +156,6 @@ function EntryRow({
             <Text variant="strong">{entry.name}</Text>
             <div className="ml-2"><Text as="div" data-testid={`contest-board-entry-team-${entry.id}`} variant="caption">{entry.squad.name}</Text></div>
             <EntryDetailsPeek
-              className="-my-2"
               entryName={entry.name}
               leagueCode={leagueCode}
               leagueId={contest.leagueId}

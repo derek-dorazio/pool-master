@@ -6,7 +6,6 @@ import { RetryButton } from "./frame-buttons";
 
 export type ServerErrorDisplayProps = ExtractErrorMessageOptions & {
   action?: ReactNode;
-  className?: string;
   error: Error | null | undefined;
   onRetry?: () => void;
   retryLabel?: string;
@@ -21,7 +20,6 @@ export type ServerErrorDisplayProps = ExtractErrorMessageOptions & {
  */
 export function ServerErrorBar({
   action,
-  className,
   context,
   error,
   fallback,
@@ -38,7 +36,6 @@ export function ServerErrorBar({
   return (
     <Notice
       action={action ?? retryAction}
-      className={className}
       data-testid={testId}
       title={title}
       tone="danger"

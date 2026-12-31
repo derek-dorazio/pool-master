@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -16,6 +15,7 @@ import {
   SectionCard,
   showToast,
   toDateTimeLocalValue,
+  formText,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';

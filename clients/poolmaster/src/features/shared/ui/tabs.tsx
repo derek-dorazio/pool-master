@@ -1,13 +1,17 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { cn } from "./class-names";
+import type { ComponentProps, ReactNode } from "react";
+import { cn, type Unstyled } from "./class-names";
 import { radioGroupKeyboard } from "./radio-group-keys";
 
 /**
  * The tab root `PageTabs` `variant="state"` sits in, and a segmented choice of one value.
  */
-export const Tabs = TabsPrimitive.Root;
+export const Tabs = TabsPrimitive.Root as (props: Unstyled<ComponentProps<typeof TabsPrimitive.Root>>) => ReactNode;
 
-export const TabsContent = TabsPrimitive.Content;
+/** A tab's content that still takes classes, for `TabbedCard`. Not exported from `index.ts`. */
+export const TabsContentFrame = TabsPrimitive.Content;
+
+export const TabsContent = TabsPrimitive.Content as (props: Unstyled<ComponentProps<typeof TabsPrimitive.Content>>) => ReactNode;
 
 type SegmentedControlOption = {
   disabled?: boolean;

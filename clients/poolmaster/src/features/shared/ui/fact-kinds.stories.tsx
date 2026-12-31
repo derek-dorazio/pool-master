@@ -9,6 +9,8 @@ import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const FACTS: readonly Fact[] = [
   { kind: "text", text: "Sam Rivera" },
+  { kind: "text", detail: { kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" }, text: "RBC Heritage" },
+  { kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" },
   { kind: "boolean", value: true },
   { kind: "date", value: "2027-03-05" },
   { kind: "datetime", value: "2027-03-05T20:04:00.000Z" },
@@ -23,7 +25,7 @@ const FACTS: readonly Fact[] = [
   { kind: "team", name: null },
   {
     kind: "name",
-    detail: "Birdie Bandits",
+    detail: { kind: "text", text: "Birdie Bandits" },
     isMine: true,
     name: "Chalk All The Way",
     peek: { children: <PeekCard facts={[{ label: "Owner", value: "Sam Rivera" }]} title="Birdie Bandits" />, label: "About Chalk All The Way", testId: "peek" },

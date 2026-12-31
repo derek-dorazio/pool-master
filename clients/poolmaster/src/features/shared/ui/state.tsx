@@ -3,6 +3,8 @@ import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
 import { loadingText, readFailureText } from "./state-copy";
+import { hasActions, type OneActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 /**
  * `inline` is one line inside a card that already has its title, such as a section whose list is
@@ -27,7 +29,7 @@ const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 
 type LoadingStateProps = {
   /** What is loading, as "Loading members...". Defaults to `loadingText`. */
-  body?: ReactNode;
+  body?: string;
   /** An id for the words, for a control they explain (`aria-describedby`). */
   lineId?: string;
   /** For a list: this many faint placeholder rows under the spinner line. */
@@ -64,9 +66,9 @@ export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "t
 }
 
 type ErrorStateProps = {
-  /** Another way out besides Try again, such as a link back to the welcome page. */
-  action?: ReactNode;
-  body?: ReactNode;
+  /** Another way out besides Try again, such as a link back to the welcome page, as `actionOf` data. A node the page drew is the old form. */
+  action?: OneActionSlotValue;
+  body?: string;
   /** The failed read is running again: Try again shows it is busy. */
   isRetrying?: boolean;
   /** An id for the words, for a control they explain (`aria-describedby`). */
@@ -80,7 +82,7 @@ type ErrorStateProps = {
   size?: StateSize;
   testId?: string;
   /** A lead-in drawn in bold before the body, such as "League not found." */
-  title?: ReactNode;
+  title?: string;
 };
 
 /**
@@ -100,12 +102,12 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
         {title && body ? " " : null}
         {body ?? (title ? null : readFailureText().title)}
       </p>
-      {onRetry || action ? (
+      {onRetry || hasActions(action) ? (
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {onRetry ? (
             <RetryButton busy={isRetrying} inLine onClick={onRetry} />
           ) : null}
-          {action}
+          <ActionSlot actions={action} place="notice" />
         </span>
       ) : null}
     </div>
@@ -113,12 +115,13 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
 }
 
 type EmptyStateProps = {
-  action?: ReactNode;
-  body?: ReactNode;
+  /** The one thing to do about it, as `actionOf` data. A node the page drew is the old form. */
+  action?: OneActionSlotValue;
+  body?: string;
   size?: StateSize;
   testId?: string;
   /** A tile only: a heading over the body, for a page with nothing in it yet. */
-  title?: ReactNode;
+  title?: string;
 };
 
 /** There is nothing to show: one quiet italic line, so it never reads as data. */
@@ -130,22 +133,21 @@ export function EmptyState({ action, body, size = "tile", testId, title }: Empty
     <div className={cn("px-4 py-3.5", frame(size))} data-testid={testId}>
       {title ? <Heading level={2} variant="section">{title}</Heading> : null}
       {body ? <p className={cn("text-sm italic text-muted-foreground", title ? "mt-1" : undefined)}>{body}</p> : null}
-      {action ? <div className="mt-3">{action}</div> : null}
+      {hasActions(action) ? <div className="mt-3"><ActionSlot actions={action} place="state" /></div> : null}
     </div>
   );
 }
 
 type InlineErrorProps = {
   children: ReactNode;
-  className?: string;
   id?: string;
   testId?: string;
 };
 
 /** A one-line failure next to what failed, such as a save that was refused. Screen readers announce it. */
-export function InlineError({ children, className, id, testId }: InlineErrorProps) {
+export function InlineError({ children, id, testId }: InlineErrorProps) {
   return (
-    <p className={cn("text-sm text-destructive", className)} data-testid={testId} id={id} role="alert">
+    <p className="text-sm text-destructive" data-testid={testId} id={id} role="alert">
       {children}
     </p>
   );

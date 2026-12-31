@@ -3,7 +3,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestType, PickEmMode, formatParticipantCount, type SportNoun } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
-import { requestNumberRange } from '@/features/shared/ui/request-bounds';
+import { requestNumberRange } from '@/features/shared/ui';
 import { playerNoun } from './contest-sport';
 
 /** A rule's lowest and highest value. */

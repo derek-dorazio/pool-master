@@ -11,20 +11,19 @@ import {
   type ReactNode,
 } from "react";
 import { buttonVariants } from "./button-variants";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 import { HelpTip } from "./help-tip";
 
 type FormFieldProps = {
   children: ReactNode;
-  className?: string;
-  error?: ReactNode;
+  error?: string;
   /** How the field works, behind a (?) after the label: never a sentence under the field. */
-  help?: ReactNode;
+  help?: string;
   /** One short line about format or result only. */
-  helperText?: ReactNode;
+  helperText?: string;
   id?: string;
-  label: ReactNode;
-  labelAddon?: ReactNode;
+  label: string;
+  labelAddon?: string;
   /** Says "(optional)" after the label. A required field carries no mark. */
   optional?: boolean;
 };
@@ -38,7 +37,6 @@ type FormFieldProps = {
  */
 export function FormField({
   children,
-  className,
   error,
   help,
   helperText,
@@ -69,7 +67,7 @@ export function FormField({
     : children;
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5">
           <label className="text-sm font-medium" htmlFor={fieldId}>
@@ -77,7 +75,7 @@ export function FormField({
             {optional ? <span className="font-normal text-muted-foreground"> {displayString('page.shared.formFieldOptional')}</span> : null}
           </label>
           {help ? (
-            <HelpTip label={displayString('page.shared.aboutLabel', { label: typeof label === "string" ? label : displayString('page.shared.formFieldThisField') })} testId={`${fieldId}-help`}>
+            <HelpTip label={displayString('page.shared.aboutLabel', { label })} testId={`${fieldId}-help`}>
               {help}
             </HelpTip>
           ) : null}
@@ -104,20 +102,32 @@ export function FormField({
 const controlClassName =
   "w-full rounded-2xl border border-border bg-background px-4 py-3 text-base text-foreground outline-none sm:text-sm transition placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-70";
 
-export type InputProps = ComponentProps<"input">;
-
-export function Input({ className, ...props }: InputProps) {
-  return <input className={cn(controlClassName, className)} {...props} />;
+/** An input a shared piece lays something over or beside. Not exported from `index.ts`. */
+export function InputFrame({ as, className, ...props }: ComponentProps<"input"> & { as?: "code" }) {
+  return <input className={cn(controlClassName, as === "code" && "font-mono", className)} {...props} />;
 }
 
-export type PasswordInputProps = Omit<InputProps, "type">;
+export type InputProps = Unstyled<ComponentProps<"input">> & {
+  /**
+   * `code` for text a person copies or types exactly, such as a web address: even-width letters.
+   * It does not change the case. The shared form's `text` field adds capitals of its own to it,
+   * for a short code a person types.
+   */
+  as?: "code";
+};
+
+export function Input(props: InputProps) {
+  return <InputFrame {...props} />;
+}
+
+export type PasswordInputProps = Omit<InputProps, "as" | "type">;
 
 /**
  * A password box with an eye button inside its right edge that shows or hides what was typed.
  * It starts hidden. The button's name stays "Show password" and `aria-pressed` says whether it
  * is on, so a screen reader hears one control with a state rather than a label that flips.
  */
-export function PasswordInput({ className, id, ...props }: PasswordInputProps) {
+export function PasswordInput({ id, ...props }: PasswordInputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [isVisible, setIsVisible] = useState(false);
@@ -125,8 +135,8 @@ export function PasswordInput({ className, id, ...props }: PasswordInputProps) {
 
   return (
     <div className="relative">
-      <Input
-        className={cn("pr-14", className)}
+      <InputFrame
+        className="pr-14"
         id={inputId}
         {...props}
         type={isVisible ? "text" : "password"}
@@ -146,16 +156,12 @@ export function PasswordInput({ className, id, ...props }: PasswordInputProps) {
   );
 }
 
-export type CheckboxProps = Omit<
-  ComponentProps<"input">,
-  "type"
-> & {
+export type CheckboxProps = Unstyled<Omit<ComponentProps<"input">, "type">> & {
   /** Tri-state visual: overrides `checked` styling when a subset is selected. */
   indeterminate?: boolean;
 };
 
 export function Checkbox({
-  className,
   indeterminate = false,
   ref,
   ...props
@@ -170,10 +176,7 @@ export function Checkbox({
 
   return (
     <input
-      className={cn(
-        "h-4 w-4 shrink-0 max-sm:size-6 rounded border border-border bg-background accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-70",
-        className,
-      )}
+      className="h-4 w-4 shrink-0 max-sm:size-6 rounded border border-border bg-background accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-70"
       ref={(node) => {
         innerRef.current = node;
         if (typeof ref === "function") {
@@ -188,16 +191,21 @@ export function Checkbox({
   );
 }
 
-export type SelectProps = ComponentProps<"select">;
+export type SelectProps = Unstyled<ComponentProps<"select">>;
 
-export function Select({ className, ...props }: SelectProps) {
+/** A select a shared piece sizes for its own bar. Not exported from `index.ts`. */
+export function SelectFrame({ className, ...props }: ComponentProps<"select">) {
   return <select className={cn(controlClassName, className)} {...props} />;
 }
 
-export type TextareaProps = ComponentProps<"textarea">;
+export function Select(props: SelectProps) {
+  return <SelectFrame {...props} />;
+}
 
-export function Textarea({ className, ...props }: TextareaProps) {
+export type TextareaProps = Unstyled<ComponentProps<"textarea">>;
+
+export function Textarea(props: TextareaProps) {
   return (
-    <textarea className={cn(controlClassName, "min-h-24", className)} {...props} />
+    <textarea className={cn(controlClassName, "min-h-24")} {...props} />
   );
 }

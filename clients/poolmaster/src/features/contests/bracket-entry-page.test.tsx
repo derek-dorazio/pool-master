@@ -491,7 +491,7 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
 
     await screen.findByTestId('bracket-board');
     fireEvent.click(screen.getByTestId('contest-entry-status'));
-    expect(screen.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Open until 3/28/2099, 9:55 PM UTC');
+    expect(screen.getByTestId('contest-entry-status-card-subtitle')).toHaveTextContent('Open until 3/28/2099, 9:55 PM UTC');
     expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by 3/28/2099, 9:55 PM UTC');
     expect(screen.queryByText(/3\/19\/2099/)).not.toBeInTheDocument();
   });

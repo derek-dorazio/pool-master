@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { DateDisplay, QueryState, ReadOnlyDetailModal } from '@/features/shared/ui';
+import { formatDateWords, QueryState, ReadOnlyDetailModal, useDisplayPreferences } from '@/features/shared/ui';
 import type { SystemEmailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useSystemEmailLatestSendQuery } from './use-system-emails';
@@ -11,6 +11,7 @@ import { useSystemEmailLatestSendQuery } from './use-system-emails';
  * can do is in the email's own dialog.
  */
 export function SystemEmailPreviewDialog({ email, onClose }: { email: SystemEmailDto; onClose: () => void }) {
+  const displayPreferences = useDisplayPreferences();
   const latestQuery = useSystemEmailLatestSendQuery(email.templateKey);
   const name = enumLabel('EmailTemplateKey', email.templateKey);
   const latest = latestQuery.data;
@@ -47,11 +48,7 @@ export function SystemEmailPreviewDialog({ email, onClose }: { email: SystemEmai
       open
       size="xl"
       testId="root-admin-system-email-preview"
-      title={(
-        <>
-          {name} · Preview · sent <DateDisplay value={latest?.sentAt ?? email.previewSentAt} />
-        </>
-      )}
+      title={`${name} · Preview · sent ${formatDateWords(latest?.sentAt ?? email.previewSentAt, displayPreferences)}`}
     />
   );
 }

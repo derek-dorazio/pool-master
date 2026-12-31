@@ -14,12 +14,13 @@ declare module "@tanstack/react-table" {
      */
     pinned?: "start";
     /**
-     * Which screens show the column, header and cells (#2699): `wide` leaves it out on a phone,
-     * where its facts are shown another way (under the first column's name); `phone` shows it
-     * only on a phone, such as a total moved up beside the name so it never scrolls away.
-     * Every screen when absent.
+     * Which screens show the column, header and cells (#2699). Every screen when absent.
+     * - `wide`: left out on a phone, which can do without it.
+     * - `foldsUnderName`: a column of its own on a wide screen; on a phone the grid draws the same
+     *   cell as muted lines under the row's `name`, after the name's own detail. One column at most.
+     * - `phone`: only on a phone, such as a total moved up beside the name so it never scrolls away.
      */
-    screen?: "wide" | "phone";
+    screen?: "wide" | "foldsUnderName" | "phone";
     /**
      * What the column holds and why, in one or two plain sentences of product copy: a small (i)
      * after the column's name shows it. Explanations live only here, never as text on the page.
