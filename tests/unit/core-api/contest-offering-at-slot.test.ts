@@ -268,9 +268,8 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     }),
     // No tiers placed and every pool valued, unless a case prices the starts.
     tiers: stubInstance(SportEventTierService, {
-      tierSizes: jest.fn(async () => new Map<string, number[]>()),
-      salaryCaps: jest.fn(async (sportEventIds: readonly string[]) =>
-        new Map(sportEventIds.flatMap((id) => (options.salaryCaps?.[id] === undefined ? [] : [[id, options.salaryCaps[id]] as const])))),
+      tierSizes: jest.fn(async (asks: readonly unknown[]) => asks.map((): number[] => [])),
+      salaryCapOfEach: jest.fn(async (asks: readonly { sportEventId: string }[]) => asks.map(({ sportEventId }) => options.salaryCaps?.[sportEventId] ?? null)),
     }),
     seasons: {
       findCurrentSeasonSlots: jest.fn(async (_slotDefinitionIds: readonly string[]) => slots),
@@ -283,7 +282,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findByIds: jest.fn(async (sportEventIds: readonly string[]): Promise<ContestCreateSportEventState[]> => sportEventIds.map(eventState)),
       findById: jest.fn(async (sportEventId: string) => eventState(sportEventId)),
       findSlots: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, slots.filter((row) => row.sportEventId === id).map((row) => row.slot)]))),
-      findActiveFieldPrices: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, options.prices ?? []]))),
+      findActiveFieldPrices: jest.fn(async (asks: readonly unknown[]) => asks.map(() => options.prices ?? [])),
     },
     // An event page's Start shows no count of who is covered.
     offeringParticipants: { counted: unexercised('OfferingParticipantsReader.counted'), namesOf: unexercised('OfferingParticipantsReader.namesOf') },

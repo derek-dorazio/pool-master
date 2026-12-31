@@ -434,8 +434,8 @@ function createSportEventTierServiceStub(
       : [],
   }));
   return stubInstance(SportEventTierService, {
-    tierSizes: jest.fn(async (sportEventIds: readonly string[]) =>
-      new Map(sportEventIds.map((sportEventId) => [sportEventId, [...(tierSizes ?? tiers.map((tier) => tier.participants.length))]]))),
+    tierSizes: jest.fn(async (asks: readonly { sportEventId: string }[]) => asks.map(() => [...(tierSizes ?? tiers.map((tier) => tier.participants.length))])),
+    salaryCapOfEach: jest.fn(async (asks: readonly { sportEventId: string }[]) => asks.map(({ sportEventId }) => salaryCaps[sportEventId] ?? null)),
     getEffectiveTiersForSportEvents: jest.fn(async (sportEventIds: readonly string[]) =>
       new Map(sportEventIds.map((sportEventId) => [sportEventId, tiers]))),
     salaryCaps: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.flatMap((sportEventId) => {
@@ -489,7 +489,7 @@ function createSportEventReader(overrides?: Partial<{
   const reader = {
     findSlots: jest.fn(async () => new Map()),
     // Every event asked about holds the same field and games.
-    findActiveFieldPrices: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, overrides?.activeFieldPrices ?? []]))),
+    findActiveFieldPrices: jest.fn(async (asks: readonly unknown[]) => asks.map(() => overrides?.activeFieldPrices ?? [])),
     countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot({
       games: overrides?.gameCount ?? 0,
       undecidedOpeningRound: overrides?.undecidedGameCount ?? 0,
@@ -764,7 +764,7 @@ describe('ContestManagementService', () => {
       contestType: ContestType.CLUTCH_CARD,
       configuration: { contestType: ContestType.CLUTCH_CARD, maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 3 },
     })).resolves.toBe('contest-1');
-    expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
+    expect(tiers.tierSizes).toHaveBeenCalledWith([expect.objectContaining({ sportEventId: '11111111-1111-1111-1111-111111111111', setKind: TierSetKind.PLAYER })]);
     // Its picks are scored by the league's profile, copied onto it as it is made.
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledWith(
@@ -1093,7 +1093,7 @@ describe('ContestManagementService', () => {
       expect(reader.findByIds).toHaveBeenCalledTimes(1);
       expect(reader.findByIds).toHaveBeenCalledWith([masters, pga]);
       expect(tiers.tierSizes).toHaveBeenCalledTimes(1);
-      expect(jest.mocked(tiers.tierSizes).mock.calls[0]?.[0]).toEqual([masters, pga]);
+      expect(jest.mocked(tiers.tierSizes).mock.calls[0]?.[0].map((ask) => ask.sportEventId)).toEqual([masters, pga]);
     });
 
     it('moves a DRAFT contest to OPEN with a compare-and-set from DRAFT, records when it opened, has the reminder sweep look at it next (#1170), and returns it open with every active team yet to enter and nobody entered', async () => {
@@ -1281,7 +1281,7 @@ describe('ContestManagementService', () => {
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED' });
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_PICKS_NOT_TIERED', statusCode: 409 });
-      expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], { coveredSlotDefinitionIds: ['wild-card'], setKind: TierSetKind.PLAYER });
+      expect(tiers.tierSizes).toHaveBeenCalledWith([{ sportEventId: '11111111-1111-1111-1111-111111111111', coveredSlotDefinitionIds: ['wild-card'], setKind: TierSetKind.PLAYER }]);
       expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
@@ -1302,7 +1302,7 @@ describe('ContestManagementService', () => {
       const { service, tiers } = buildService();
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: null });
-      expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], { coveredSlotDefinitionIds: ['tournament'], setKind: TierSetKind.FIELD });
+      expect(tiers.tierSizes).toHaveBeenCalledWith([{ sportEventId: '11111111-1111-1111-1111-111111111111', coveredSlotDefinitionIds: ['tournament'], setKind: TierSetKind.FIELD }]);
     });
 
     it.each([
@@ -2941,7 +2941,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findById: jest.fn().mockImplementation(async (id: string) => byId.get(id) ?? null),
       findByIds: jest.fn().mockImplementation(async (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? [])),
       findSlots: jest.fn(async () => new Map()),
-      findActiveFieldPrices: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, [10, 10, 10]]))),
+      findActiveFieldPrices: jest.fn(async (asks: readonly unknown[]) => asks.map(() => [10, 10, 10])),
       countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot({ games: 0 })]))),
       findBracketProblems: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, null]))),
       isSlotFieldDecided: jest.fn().mockResolvedValue(true),
@@ -4302,6 +4302,8 @@ describe('createContestSportEventReader field, game and price reads', () => {
     await expect(readerOver({ pricing }).areSetsPriced([])).resolves.toEqual([]);
   });
 
+  const priceAsk = (sportEventId: string) => ({ sportEventId, coveredSlotDefinitionIds: ['week-1'], setKind: TierSetKind.FIELD });
+
   it('lists the prices of the active field only, leaving out a withdrawn golfer and an unpriced one', async () => {
     const reader = readerOver({
       entries: [{ id: 'in', status: 'ACTIVE' }, { id: 'out', status: 'WITHDRAWN' }, { id: 'unpriced', status: 'ACTIVE' }],
@@ -4312,15 +4314,15 @@ describe('createContestSportEventReader field, game and price reads', () => {
       ],
     });
 
-    await expect(reader.findActiveFieldPrices([EVENT])).resolves.toEqual(new Map([[EVENT, [9000]]]));
+    await expect(reader.findActiveFieldPrices([priceAsk(EVENT)])).resolves.toEqual([[9000]]);
   });
 
   it('gives each event its own active prices, an empty list to an event with no tier slot, and reads no prices when no event has one (#3738)', async () => {
     const reader = readerOver({ entries: [{ id: 'in', status: 'ACTIVE' }], valuations: [{ sportEventParticipantId: 'in', price: 9000 }] });
 
-    await expect(reader.findActiveFieldPrices([EVENT, 'event-untiered'])).resolves.toEqual(new Map([[EVENT, [9000]], ['event-untiered', []]]));
+    await expect(reader.findActiveFieldPrices([priceAsk('event-untiered'), priceAsk(EVENT)])).resolves.toEqual([[], [9000]]);
     const findBySlots = jest.fn(async (): Promise<SportEventSlotParticipantValuation[]> => []);
-    await expect(readerOver({ findBySlots }).findActiveFieldPrices(['event-untiered'])).resolves.toEqual(new Map([['event-untiered', []]]));
+    await expect(readerOver({ findBySlots }).findActiveFieldPrices([priceAsk('event-untiered')])).resolves.toEqual([[]]);
     expect(findBySlots).not.toHaveBeenCalled();
   });
 

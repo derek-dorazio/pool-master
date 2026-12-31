@@ -262,15 +262,15 @@ describe('EventPageService', () => {
     expect(eventPagesChangeAt([{ page: PAGE, offers: [] }])).toBeNull();
   });
 
-  it('asks about each offer by its template\'s contest type, scoring and slots and the Season slot it would start at (#2015)', async () => {
+  it('asks about each offer by its template\'s contest type, scoring, the slots it would cover from its start and the Season slot it would start at (#2015, #4416)', async () => {
     const { service, asked } = build({ slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] } });
 
     await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(asked.map((each) => each.setup)).toEqual([
-      { contestType: ContestType.TIERED, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { contestType: ContestType.BRACKET, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { contestType: ContestType.SQUARES, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.TIERED, scoring: TEST_SCORING, coverage: { slotDefinitionIds: ['conference-championships'] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.BRACKET, scoring: TEST_SCORING, coverage: { slotDefinitionIds: ['conference-championships'] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      { contestType: ContestType.SQUARES, scoring: TEST_SCORING, coverage: { slotDefinitionIds: ['conference-championships'] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
     ]);
   });
 

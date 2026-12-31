@@ -10,6 +10,7 @@ import type { PlatformScoringProfileRepository, SportEventRepository, SportLeagu
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import {
   ContestOpening,
+  coveredSlotDefinitionsFrom,
   type ContestType,
   offeredTemplates,
   playerPickLeagueIds,
@@ -236,7 +237,10 @@ export class EventPageService {
     const openingAt = this.openings();
     const askOpening: ContestOpeningAsk = (sportEventId, setup) => openingAt(sportEventId, setup, now);
     const definitionByPage = new Map(pages.map((page) => [page.id, page.sportLeagueCompetitionSlotId]));
-    const placed = await Promise.all(offers.map((offer) => placeOffer(offer, definitionByPage.get(offer.eventPageId), slotsByPage.get(offer.eventPageId) ?? [], askOpening)));
+    const placed = await Promise.all(offers.flatMap((offer) => {
+      const slotDefinitionId = definitionByPage.get(offer.eventPageId);
+      return slotDefinitionId === undefined ? [] : [placeOffer(offer, slotDefinitionId, slotsByPage.get(offer.eventPageId) ?? [], askOpening)];
+    }));
     return placed.filter((offer): offer is PlacedOffer => offer !== null);
   }
 }
@@ -244,7 +248,7 @@ export class EventPageService {
 /** The offer with its slot definition's first Season slot not past the contest's cutoff, or null when none is left. */
 async function placeOffer(
   offer: EventPageOffer,
-  slotDefinitionId: string | undefined,
+  slotDefinitionId: string,
   slots: readonly EventPageNextSlot[],
   askOpening: ContestOpeningAsk,
 ): Promise<PlacedOffer | null> {
@@ -252,9 +256,9 @@ async function placeOffer(
     const setup: ContestOpeningSetup = {
       contestType: offer.template.contestType,
       scoring: offer.template.scoring,
-      // Create contest counts a new contest's games over its template's listed slots (#2014).
-      coverage: { slotDefinitionIds: offer.template.slots.map((slot) => slot.id) },
-      ...(slotDefinitionId !== undefined && { startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId } }),
+      // Create contest checks a new contest against the slots it covers from its start (#4416).
+      coverage: { slotDefinitionIds: coveredSlotDefinitionsFrom(offer.template, slotDefinitionId) },
+      startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId },
     };
     const { opening, closesAt } = await askOpening(nextSlot.sportEventId, setup);
     if (opening !== ContestOpening.CLOSED) {
