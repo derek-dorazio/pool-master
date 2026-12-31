@@ -24,9 +24,9 @@ export function CupContestList({ contests, leagueCode }: { contests: CupContestR
           note={cupContestNote(contest)}
           startsAt={contest.firstEventStartsAt}
           status={<EnumBadge enum="CupContestCount" value={contest.count} testId={`cup-contest-${contest.id}-status`} />}
-            testId={`cup-contest-${contest.id}`}
-            to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
-          />
+          testId={`cup-contest-${contest.id}`}
+          to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
+        />
       ))}
     </SectionRows>
   );

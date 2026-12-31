@@ -3698,7 +3698,6 @@ export const enUS = {
       rowActionsCancelThisInvite: 'Cancel this invite?',
       waitingInvitesExpired: 'Expired',
       waitingInvitesPending: 'Pending',
-      // A join link waits on no one's answer: it stays usable until cancelled.
       waitingInvitesNoExpiredInvites: 'No expired invites.',
       waitingInvitesNoPendingInvites: 'No pending invites.',
       waitingInvitesNoMatch: 'No invites match.',
