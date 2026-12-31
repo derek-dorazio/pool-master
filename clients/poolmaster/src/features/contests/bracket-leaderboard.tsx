@@ -103,6 +103,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
       isUnscored={board.standsLevel}
       // A cancelled event scored nobody, so there are no winners to name.
       finalRows={board.eventCancelled ? undefined : entries.map((entry) => ({
+        entryId: entry.entryId,
         entryName: entry.entryName,
         isMine: isMySquadsEntry(mySquadId)(entry),
         position: entry.position,
