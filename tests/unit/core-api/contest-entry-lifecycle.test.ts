@@ -7,10 +7,10 @@ import { RosterPickPool } from '@poolmaster/shared/db';
 import {
   ContestService,
   ContestEntryNotFoundError,
-  ContestEntryOperationError,
   ContestNotFoundError,
   type EntrySubmittedReceiptInput,
 } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import { LeagueStatus, PlanCap,
   ContestEntryStatus,
   ContestStatus,
@@ -345,15 +345,15 @@ describe('ContestService entries — renaming and tiebreakers', () => {
     const second = await service.createEntry(contest.id, owner.id);
 
     await expect(service.updateEntry(contest.id, second.id, owner.id, { name: ' birdie brigade 1 ' }))
-      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE' });
+      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE', details: { field: 'name' } });
   });
 
-  it('refuses a new entry with CONTEST_ENTRY_NAME_DUPLICATE when the team renamed another entry to the name it would take', async () => {
+  it('refuses a new entry with CONTEST_ENTRY_DEFAULT_NAME_TAKEN, never the code of a typed name, when the team renamed another entry to the name it would take', async () => {
     const { owner, contest, service } = setup();
     const first = await service.createEntry(contest.id, owner.id);
     await service.updateEntry(contest.id, first.id, owner.id, { name: 'Birdie Brigade 2' });
 
-    await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NAME_DUPLICATE' });
+    await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_DEFAULT_NAME_TAKEN' });
   });
 
   it('accepts re-saving an entry under its own name in different case', async () => {

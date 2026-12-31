@@ -58,7 +58,8 @@ Where to look instead, in order of authority:
 
 It publishes five operations, `getSelectionState`, `selectContestPick` and `unselectContestPick`
 (#1259: one pick of one entry, answering with only what changed on it),
-`submitContestEntry` (#481: an entry counts only once its owner submits a complete lineup) and
+`submitContestEntry` (#481: an entry counts only once its owner submits a complete lineup; #4313: it saves the name
+and tiebreaker it carries, all or none) and
 `runContestDraw` (#601: a random-draw contest's commissioner deals every entry its picks). It was the last
 module holding route plumbing, actor resolution, direct `prisma.` calls, the selection rules
 and response mapping in a single `routes.ts`; #346 extracted the service layer, so the

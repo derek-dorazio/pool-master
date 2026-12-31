@@ -803,7 +803,9 @@
     "findActiveOfLeagues": "epic #3975: #3995: ContestSetupRepository.findActiveSetupsOfLeagues",
     "findActiveDefaultsListing": "epic #3975: #3995: ContestSetupRepository.findDefaultSetupsListing",
     "findActiveCoveringSlotDefinitions": "epic #3975: #3995: ContestSetupRepository.findSetupChoicesCovering",
-    "findSlotDefinitions": "epic #3975: #3995: SlotDefinitionReader.findOfSportLeague"
+    "findSlotDefinitions": "epic #3975: #3995: SlotDefinitionReader.findOfSportLeague",
+    "finishSteps": "epic #4236: #4313: one submit or one save carries the name and tiebreaker (`useGamePicks` `card`)",
+    "renameEntryWrite": "epic #4236: #4313: the name goes with the submit or the picks save, `entryName`"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1606,5 +1608,7 @@
   "findActiveOfLeagues": 0,
   "findActiveDefaultsListing": 0,
   "findActiveCoveringSlotDefinitions": 0,
-  "findSlotDefinitions": 0
+  "findSlotDefinitions": 0,
+  "finishSteps": 0,
+  "renameEntryWrite": 0
 }

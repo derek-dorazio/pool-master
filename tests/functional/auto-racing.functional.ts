@@ -137,7 +137,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
         const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(driver) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+      expect((await submitContestEntry({ body: {}, throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, [...TOP_RANKED, 'Corey Heim']);
@@ -255,7 +255,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
         const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(driver).id } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+      expect((await submitContestEntry({ body: {}, throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['George Russell', 'Oscar Piastri', 'Liam Lawson', 'Gabriel Bortoleto', 'Carlos Sainz']);

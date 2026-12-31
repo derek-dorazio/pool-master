@@ -6,8 +6,15 @@ import { registerSchema } from './schema-registry';
 import { ContestEntryStatus, SelectionStatus, ContestType, SportEventParticipantStatus } from '@poolmaster/contract';
 import { RosterContestTypes } from '../domain/contest-validity';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
+import { ContestEntryNameSchema } from './contests.dto';
 
 // --- Requests ---
+
+export const SubmitContestEntryRequestSchema = z.object({
+  entryName: ContestEntryNameSchema.optional().describe('The entry\'s new name, saved with the submit. Omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_NAME_DUPLICATE when another of the team\'s entries in the contest has it, and 409 CONTEST_ENTRY_LOCKED once the contest\'s entries have closed, even where the picks can still be submitted.'),
+  tiebreakerValue: z.number().int().optional().describe('The tiebreaker guess, of what the contest\'s `tiebreaker` names, saved with the submit: the submit is judged with it. Omitted leaves it as it is; a submit never clears it. Refused with 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range, and 409 CONTEST_ENTRY_LOCKED once it can no longer change.'),
+}).describe('What a submit saves beside the picks already saved: the entry\'s name and tiebreaker, both optional. The same for every contest type.');
+export type SubmitContestEntryRequest = z.infer<typeof SubmitContestEntryRequestSchema>;
 
 export const SelectionStateQuerySchema = z.object({
   entryId: z.string().optional().describe('Specific contest entry to view within roster-based selection flows.'),
@@ -126,6 +133,7 @@ export const SelectionPickResponseSchema = z.object({
 }).describe('What one pick change left on the entry (#1259): only what changed, for the room to merge into what it shows. Never the whole room.');
 export type SelectionPickResponse = z.infer<typeof SelectionPickResponseSchema>;
 
+registerSchema('SubmitContestEntryRequest', SubmitContestEntryRequestSchema);
 registerSchema('SelectionStateQuery', SelectionStateQuerySchema);
 registerSchema('SelectionBudgetLineupSummaryDto', SelectionBudgetLineupSummaryDtoSchema);
 registerSchema('SelectionStateResponse', SelectionStateResponseSchema);

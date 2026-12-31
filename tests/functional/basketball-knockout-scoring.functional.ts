@@ -177,7 +177,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
         expect(pick.response?.status).toBe(200);
         expectMatchesSchema(SelectionPickResponseSchema, pick.data);
       }
-      const submitted = await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) });
+      const submitted = await submitContestEntry({ body: {}, throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) });
       expect(submitted.response?.status).toBe(200);
       expectMatchesSchema(SelectionStateResponseSchema, submitted.data);
       return entryId;

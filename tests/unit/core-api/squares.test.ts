@@ -331,7 +331,7 @@ describe('SquaresService claiming boxes', () => {
     const alice = context.actor('Alice');
 
     const said = (await context.service.getBoard(context.contest.id, alice)).entries.find((entry) => entry.contestEntryId === context.alice.id)?.claimRefusal;
-    const refusedWith = await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice).then(() => null, (error: unknown) => (error instanceof SelectionError ? error.code : error));
+    const refusedWith = await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice).then((): unknown => null, (error: unknown): unknown => (error instanceof SelectionError ? error.code : error));
 
     expect(said).toBe(expected);
     expect(refusedWith).toBe(expected);

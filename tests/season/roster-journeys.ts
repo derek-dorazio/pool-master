@@ -130,7 +130,7 @@ export async function rosterJourneysOn(run: SeasonRun, sport: Sport, sportLeague
           const pick = await selectContestPick({ throwOnError: false, client: entrant.client, path: { contestId, entryId, sportEventParticipantId: participantId } });
           expect([pick.response?.status, pick.error]).toEqual([200, undefined]);
         }
-        const submitted = await submitContestEntry({ throwOnError: false, client: entrant.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(entrant.client, contestId) } });
+        const submitted = await submitContestEntry({ body: {}, throwOnError: false, client: entrant.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(entrant.client, contestId) } });
         expect([submitted.response?.status, submitted.error]).toEqual([200, undefined]);
       }
     }

@@ -141,7 +141,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
       const picked = await selectContestPick({ throwOnError: false, client: bob.client, path: { contestId, entryId: entry.id, sportEventParticipantId } });
       expect([picked.error, picked.response?.status]).toEqual([undefined, 200]);
     }
-    const submitted = await submitContestEntry({ throwOnError: false, client: bob.client, path: await entrySlotPath(bob.client, contestId, entry.id, races.first) });
+    const submitted = await submitContestEntry({ body: {}, throwOnError: false, client: bob.client, path: await entrySlotPath(bob.client, contestId, entry.id, races.first) });
     expect([submitted.error, submitted.response?.status]).toEqual([undefined, 200]);
     const renamed = await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entry.id }, body: { name: `Bob's lineup ${RUN}` } });
     expect([renamed.error, renamed.response?.status]).toEqual([undefined, 200]);
@@ -197,7 +197,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
 
     expectFunctionalError(await getSelectionState({ throwOnError: false, client: carol.client, path: { contestId }, query: { entryId: entry.id, sportEventId: races.second } }), { status: 404, code: 'CONTEST_EVENT_NOT_IN_CONTEST' });
-    expectFunctionalError(await submitContestEntry({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, contestSeasonSlotId: randomUUID() } }), { status: 404, code: 'CONTEST_SLOT_NOT_IN_CONTEST' });
+    expectFunctionalError(await submitContestEntry({ body: {}, throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, contestSeasonSlotId: randomUUID() } }), { status: 404, code: 'CONTEST_SLOT_NOT_IN_CONTEST' });
     // A contest written before contests covered events (#713) covers none, so it has no room.
     const { contestId: eventless } = await seedContestFixture(leagueId, { name: `No event ${RUN}`, contestType: ContestType.TIERED });
     expectFunctionalError(await getSelectionState({ throwOnError: false, client: commissioner, path: { contestId: eventless } }), { status: 409, code: 'CONTEST_EVENT_REQUIRED' });

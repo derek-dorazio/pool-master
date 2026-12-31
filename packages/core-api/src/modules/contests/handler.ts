@@ -42,10 +42,10 @@ import {
 import {
   ContestEntryAccessError,
   ContestEntryNotFoundError,
-  ContestEntryOperationError,
   ContestNotFoundError,
   ContestOperationError,
 } from './service';
+import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError } from './entry-operation-error';
 
 /** The signed-in reader of a contest read. Both reads sit behind a membership gate, so there is one. */
 function readContestViewer(request: FastifyRequest): ContestViewer {
@@ -454,7 +454,15 @@ export function createContestHandlers(contestService: ContestService, entryRemin
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route rejected');
-        return sendError(reply, err.code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 400, err.code, err.message);
+        return sendError(reply, 400, err.code, err.message);
+      }
+      if (err instanceof EntryNameTakenError) {
+        logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route refused the name');
+        return sendError(reply, 400, err.code, err.message, err.details);
+      }
+      if (err instanceof EntryGuessRefusedError) {
+        logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route refused the tiebreaker');
+        return sendError(reply, err.code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 400, err.code, err.message, err.details);
       }
       logger.error({ contestId: request.params.contestId, entryId: request.params.entryId, userId, err }, 'contest update entry route failed');
       throw err;

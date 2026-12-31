@@ -16,13 +16,13 @@ import {
 import {
   ContestEntryAccessError,
   ContestEntryNotFoundError,
-  ContestEntryOperationError,
   ContestNotFoundError,
   ContestOperationError,
   ContestService,
   type ContestDetail,
   type MyLeagueEntry,
 } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import type { EntryReminderOffer } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
 import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
