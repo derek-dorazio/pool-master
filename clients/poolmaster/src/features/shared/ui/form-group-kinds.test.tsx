@@ -71,8 +71,7 @@ describe("the form's group kinds", () => {
     show({ send });
     fireEvent.click(screen.getByTestId("setup-covers-SEASON"));
     fireEvent.click(screen.getByTestId("setup-reminders-CLOSES"));
-    type("setup-invites", "ann@example.com");
-    fireEvent.keyDown(screen.getByTestId("setup-invites"), { key: "," });
+    type("setup-invites", "ann@example.com,");
     type("setup-timeZone", "America/Chicago");
     save();
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
@@ -82,7 +81,7 @@ describe("the form's group kinds", () => {
   it("keeps a choice the API says is unavailable on show, off, with the API's reason", () => {
     show({ send: sends() });
     expect(screen.getByTestId("setup-covers-PLAYOFFS")).toBeDisabled();
-    expect(screen.getByTestId("setup-covers-PLAYOFFS")).toHaveTextContent("The playoffs have started.");
+    expect(screen.getByTestId("setup-covers-PLAYOFFS-unavailable")).toHaveTextContent("The playoffs have started.");
     expect(screen.getByTestId("setup-pickStyle-SPREAD")).toBeDisabled();
     expect(screen.getByTestId("setup-pickStyle-SPREAD-unavailable")).toHaveTextContent("Against the spread This league has no point spreads.");
     expect(screen.getByTestId("picture-WEEK")).toBeInTheDocument();
@@ -117,13 +116,12 @@ describe("the form's group kinds", () => {
     expect(items.getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("takes what was typed as an address on leaving the box, and requires one where the API does", async () => {
+  it("takes what is still in the box as an address, and requires one where the API does", async () => {
     const send = sends();
     show({ send });
     save();
     expect(await screen.findByText("Invite people is required.")).toBeInTheDocument();
     type("setup-invites", "ann@example.com");
-    fireEvent.blur(screen.getByTestId("setup-invites"));
     save();
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0]?.[0].body.invites).toEqual(["ann@example.com"]);
@@ -132,7 +130,7 @@ describe("the form's group kinds", () => {
   it("names and marks every address the API's check refuses, and sends nothing", async () => {
     const send = sends();
     show({ send });
-    fireEvent.paste(screen.getByTestId("setup-invites"), { clipboardData: { getData: () => "ann@example.com nope bo@" } });
+    type("setup-invites", "ann@example.com nope bo@");
     save();
     expect(await screen.findByText("Not a valid email address: nope, bo@")).toBeInTheDocument();
     const items = within(screen.getByTestId("setup-invites-items")).getAllByRole("listitem");
@@ -147,7 +145,6 @@ describe("the form's group kinds", () => {
     expect(screen.queryByRole("combobox", { name: "Scoring" })).not.toBeInTheDocument();
     expect(screen.getByText("Entries are in, so scoring cannot change.")).toBeInTheDocument();
     type("setup-invites", "ann@example.com");
-    fireEvent.blur(screen.getByTestId("setup-invites"));
     save();
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0]?.[0].body.scoring).toBe("CONFIDENCE");

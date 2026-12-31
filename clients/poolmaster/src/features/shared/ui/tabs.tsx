@@ -48,7 +48,7 @@ export function SegmentedControl({
         <button
           aria-checked={value === option.value}
           className={cn(
-            "rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60",
+            "min-h-11 rounded-xl px-4 py-2 text-sm font-medium sm:min-h-0 text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60",
             value === option.value
               ? "bg-selected text-on-inverse"
               : "hover:bg-muted/40",

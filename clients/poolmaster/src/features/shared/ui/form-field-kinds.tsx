@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock, X } from "lucide-react";
-import { useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
+import { addressesIn } from "./email-addresses";
 import { cn } from "./class-names";
 import { Checkbox, Input } from "./form-field";
 import { Icon } from "./icon";
@@ -40,10 +41,14 @@ export function FormChoice({ label, look, onChange, options, testId, value, ...l
     return (
       <div aria-label={label} className="grid gap-2" role="radiogroup" {...link}>
         {options.map((option) => (
-          <ChoiceCard isDisabled={option.unavailable !== undefined} isSelected={option.value === value} key={option.value} onSelect={() => onChange(option.value)} testId={`${testId}-${option.value}`}>
-            {option.picture}
-            <ChoiceCardText description={option.unavailable ?? option.description} label={option.label} />
-          </ChoiceCard>
+          <div className="space-y-1" key={option.value}>
+            <ChoiceCard isDisabled={option.unavailable !== undefined} isSelected={option.value === value} onSelect={() => onChange(option.value)} testId={`${testId}-${option.value}`}>
+              {option.picture}
+              <ChoiceCardText description={option.description} label={option.label} />
+            </ChoiceCard>
+            {/* Under the card, not in it: a card that is off is dimmed, and the reason has to be read. */}
+            {option.unavailable === undefined ? null : <Text data-testid={`${testId}-${option.value}-unavailable`} tone="muted" variant="caption">{option.unavailable}</Text>}
+          </div>
         ))}
       </div>
     );
@@ -108,15 +113,12 @@ export function FormChecks({ label, onChange, options, testId, value, ...link }:
   );
 }
 
-/** Addresses out of typed or pasted text: split on commas, semicolons, spaces and line ends. */
-function addressesIn(text: string): string[] {
-  return text.split(/[\s,;]+/).filter((address) => address !== "");
-}
-
 /**
- * Many email addresses in one box. A comma, a space, Enter or leaving the box turns what was
- * typed into an item; a pasted list becomes an item each. An address already there is not added
- * twice. Which addresses are wrong is the API's check, marked after Save.
+ * Many email addresses in one box. A comma, a space or Enter turns what was typed into an item,
+ * and a pasted list becomes an item each; the split is on the text, so it works whatever key a
+ * keyboard reports. What is still in the box is already the list's last value, so it counts as a
+ * change and goes with the save: nothing is added on leaving the box, which would move the
+ * button under the press. Which addresses are wrong is the API's check, marked after Save.
  */
 export function FormEmails({ label, notValid, onChange, testId, value, ...link }: FieldLink & {
   label: string;
@@ -127,37 +129,45 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
   value: readonly string[];
 }) {
   const [typed, setTyped] = useState("");
-  const add = (text: string) => {
-    const known = new Set(value.map((address) => address.toLowerCase()));
-    const added: string[] = [];
-    for (const address of addressesIn(text)) {
-      if (known.has(address.toLowerCase())) continue;
-      known.add(address.toLowerCase());
-      added.push(address);
+  const box = useRef<HTMLInputElement>(null);
+  const removes = useRef<Record<string, HTMLButtonElement | null>>({});
+  const inBox = typed.trim();
+  // The list's last value is the text in the box, while there is any.
+  const items = inBox !== "" && value.at(-1) === inBox ? value.slice(0, -1) : value;
+  const withNew = (found: readonly string[]) => {
+    const known = new Set(items.map((address) => address.toLowerCase()));
+    return [...items, ...found.filter((address) => !known.has(address.toLowerCase()) && known.add(address.toLowerCase()))];
+  };
+  const onTyped = (text: string) => {
+    if (/[\s,;]/.test(text.trim()) || /[\s,;]$/.test(text)) {
+      setTyped("");
+      onChange(withNew(addressesIn(text)));
+      return;
     }
-    if (added.length > 0) onChange([...value, ...added]);
-    setTyped("");
+    setTyped(text);
+    onChange(text.trim() === "" ? [...items] : [...items, text.trim()]);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if ((event.key === "Enter" || event.key === "," || event.key === " " || event.key === ";") && typed.trim() !== "") {
+    if (event.key === "Enter" && inBox !== "") {
       // Enter here finishes the address; it saves the form only from an empty box.
       event.preventDefault();
-      add(typed);
-    } else if (event.key === "Backspace" && typed === "" && value.length > 0) {
-      onChange(value.slice(0, -1));
+      setTyped("");
+      onChange(withNew([inBox]));
+    } else if (event.key === "Backspace" && typed === "" && items.length > 0) {
+      onChange(items.slice(0, -1));
     }
   };
-  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = event.clipboardData.getData("text");
-    if (addressesIn(pasted).length < 2) return;
-    event.preventDefault();
-    add(`${typed} ${pasted}`);
+  const remove = (address: string) => {
+    // The keyboard stays in the field: on the next item's button, or on the box after the last.
+    const next = items.at(items.indexOf(address) + 1);
+    (next === undefined ? box.current : removes.current[next])?.focus();
+    onChange([...items.filter((each) => each !== address), ...(inBox === "" ? [] : [inBox])]);
   };
   return (
     <div className="space-y-2">
-      {value.length === 0 ? null : (
+      {items.length === 0 ? null : (
         <ul aria-label={label} className="m-0 flex list-none flex-wrap gap-1.5 p-0" data-testid={`${testId}-items`}>
-          {value.map((address) => {
+          {items.map((address) => {
             const isWrong = notValid.includes(address);
             return (
               <li
@@ -169,8 +179,12 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
                 {isWrong ? <span className="sr-only">{displayString('page.shared.formItemNotValid')}</span> : null}
                 <button
                   aria-label={displayString('page.shared.formRemoveItem', { item: address })}
-                  className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onChange(value.filter((each) => each !== address))}
+                  // Drawn small; on a phone its press target reaches 44px without moving the items apart.
+                  className="relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:after:inset-0"
+                  onClick={() => remove(address)}
+                  ref={(button) => {
+                    removes.current[address] = button;
+                  }}
                   type="button"
                 >
                   <X aria-hidden size={14} />
@@ -186,10 +200,16 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
         autoCorrect="off"
         data-testid={testId}
         inputMode="email"
-        onBlur={() => add(typed)}
-        onChange={(event) => setTyped(event.target.value)}
+        onChange={(event) => onTyped(event.target.value)}
         onKeyDown={onKeyDown}
-        onPaste={onPaste}
+        onPaste={(event) => {
+          // A one-line box drops a pasted list's line ends, which would join two addresses: read the list itself.
+          const pasted = event.clipboardData.getData("text");
+          if (!/[\r\n]/.test(pasted)) return;
+          event.preventDefault();
+          onTyped(`${typed} ${pasted} `);
+        }}
+        ref={box}
         spellCheck={false}
         type="text"
         value={typed}

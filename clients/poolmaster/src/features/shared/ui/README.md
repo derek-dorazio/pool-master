@@ -556,6 +556,8 @@ A labelled drop-down filter. `YearPicker` is the one season picker, the `FilterP
 The switch (a toggle): one setting that is on or off and takes effect the moment it is flipped.
 - **Use when:** the setting applies at once and has no Save, such as an email notification. It is
   the `aside` of a `SectionRow` with `layout="setting"`.
+- **Don't use when:** the yes or no is inside a form and is saved with it: that is
+  `field.yesNo`, a checkbox.
 - **What it does for you:** give it `action={{ write, request }}` and it saves the flip itself
   (#4254). It shows where it is going at once, with a spinner in its knob, and takes no second
   press until the save lands. Then it says a quiet "Saved" beside itself. Refused, it goes back
@@ -714,17 +716,31 @@ the same way, so a screen writes none of that.
   a thing looked at before it is changed (`DetailEditModal`); a one-way action with nothing to
   fill in (a `Button` whose write asks).
 - **A screen gives:** `schema` (the generated request schema, or a `pick` of it: every limit is
-  read from it, and a hand-written schema is never needed), `fields` (the fields as data, each
-  named by a key of the schema, made with the builder: `field.text` (with `as: "email"` or
-  `as: "code"`), `field.longText`, `field.icon`, `field.password` (with `confirm` for the box it
-  is typed into again), `field.select`, `field.number`, `field.yesNo`, `field.choice` (segments, or `look: "cards"`),
-  `field.checks`, `field.emails`, `field.timeZone`; any of them but the icon takes `locked`,
-  the API's reason the value cannot change); a field's `helperText` may be a function of the form's
-  values (words only, never a worked-out fact), and `shownWhen: { field, is }` shows a field only
-  for the named values of another, unsent and unchecked while hidden; `proposes` on a select, number or choice fills another
-  field from rows an API read gave, until the person sets that field themselves, `values` (what it starts from), `write` and `request`, `title`, `open`,
+  read from it, and a hand-written schema is never needed), `fields` (the fields as data, each named by a key of the schema, made with the builder; the
+  kinds are listed under *The form's field kinds* below), `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
+- **The form's field kinds** (`field.<kind>(key, { label, ... })`):
+  - `text`: one line. `as: "email"` and `as: "code"` set the keyboard and the lettering only.
+  - `longText`: a description or a message.
+  - `password`: with show and hide. `confirm` adds the box it is typed into again. That the two
+    match is the only check the form itself owns; every other check is the API's request schema.
+  - `number`: a text box read as a number. Bounds are the schema's; `min` and `max` only for a
+    bound an API read gave.
+  - `select`: one of a list, as a drop-down.
+  - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
+    `unavailable` with the API's reason.
+  - `checks`: any number of a list, a tick each. An option may be `locked` with the API's reason.
+  - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
+    that is a `Switch`.
+  - `emails`: many addresses in one box.
+  - `timeZone`: a time zone.
+  - `icon`: one icon out of a set.
+  - On any kind but the icon: `locked` (the API's reason the value cannot change), `helperText`
+    as a function of the form's values (words only, never a worked-out fact), and
+    `shownWhen: { field, is }` (shown only for those values of another field; unsent and
+    unchecked while hidden). On `select`, `number` and `choice`: `proposes`, which fills another
+    field from rows an API read gave until the person sets that field themselves.
 - **A refusal's details:** a refusal the API says is about one field the form draws is said
   under that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers
   is the message's one link when the screen gives `offerTo`, its route for the step.

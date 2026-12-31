@@ -139,23 +139,23 @@ describe("a field that proposes another's value", () => {
   it("fills the other field from the API's row for the value typed, and restates the row in its help line", () => {
     showRoster();
     type("roster-picksPerTier", "2");
-    expect(screen.getByTestId("roster-countedScores")).toHaveValue(4);
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue("4");
     expect(screen.getByText("A roster of 6.")).toBeInTheDocument();
     type("roster-picksPerTier", "3");
-    expect(screen.getByTestId("roster-countedScores")).toHaveValue(6);
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue("6");
   });
 
   it("leaves the other field alone once the person has set it themselves", () => {
     showRoster();
     type("roster-countedScores", "5");
     type("roster-picksPerTier", "3");
-    expect(screen.getByTestId("roster-countedScores")).toHaveValue(5);
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue("5");
   });
 
   it("proposes nothing for a value the API gave no row for", () => {
     showRoster();
     type("roster-picksPerTier", "7");
-    expect(screen.getByTestId("roster-countedScores")).toHaveValue(2);
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue("2");
   });
 });
 

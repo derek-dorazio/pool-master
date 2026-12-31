@@ -7,7 +7,7 @@ import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { Switch } from "./switch";
 import { Button } from "./action-button";
 import { ChoiceChips } from "./choice-chips";
-import { FormField } from "./form-field";
+import { FormPage } from "./form-page";
 import { ViewFilter } from "./view-filter";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -67,7 +67,7 @@ const meta = {
         job: "One setting that is on or off and takes effect the moment it is flipped. Given its write, it saves the flip itself, says \"Saved\" beside itself, and goes back and says why when refused.",
         useWhen: "The setting applies at once and has no Save, such as an email notification.",
         notWhen: [
-          { when: "the choice is saved with a form (a Checkbox)", use: { FormField } },
+          { when: "the yes or no is inside a form and saved with it (field.yesNo in the form's fields, a checkbox)", use: { FormPage } },
           { when: "it filters or changes the view of what is on the page", use: { ViewFilter } },
           { when: "it is one of several choices", use: { ChoiceChips } },
           { when: "it is an action, or should ask first", use: { Button } },
