@@ -34,6 +34,8 @@ export type LeagueFacts = {
 
 const LEAGUE = '/league/:leagueCode';
 const code = (params: Params) => params['leagueCode'] ?? '';
+/** The contest in the address, as its own page reads it. */
+const contestRead = (params: Params) => getContestOptions({ path: { contestId: params['contestId'] ?? '' } });
 
 /** A year-based Championships page opens the year in the address, else the league's current one, else Championships, which finds it. */
 function yearPage(tab: ChampionshipsYearTab) {
@@ -131,21 +133,29 @@ export const LEAGUE_MAP: NavigationMap<LeagueFacts> = {
       page: { path: `${LEAGUE}/contests/:contestId`, end: true },
       label: displayString('page.leagues.menuHome'),
       // A contest's list is Home while it runs and My team's past contests once it is final, so the way back reads the contest.
-      read: (params) => getContestOptions({ path: { contestId: params['contestId'] ?? '' } }),
-      wayBack: (params, _facts, answer) => {
-        if (answer === undefined) return null;
-        const back = buildContestBreadcrumb(code(params), answer.contest);
-        return { label: back.label, to: back.href };
+      read: contestRead,
+      wayBack: (params, _facts, read) => {
+        if (read.answer !== undefined) {
+          const back = buildContestBreadcrumb(code(params), read.answer.contest);
+          return { label: back.label, to: back.href };
+        }
+        // A contest that cannot be read still has a way out: Home, the league's one list of contests.
+        return read.failed ? { label: displayString('page.leagues.menuHome'), to: buildLeaguePath(code(params)) } : null;
       },
       views: [],
     }),
-    {
+    recordWithRead({
       under: 'home',
       page: { path: `${LEAGUE}/contests/:contestId/entries/:entryId` },
       label: displayString('page.appShell.navigationContest'),
-      wayBack: (params) => ({ label: displayString('page.appShell.navigationContest'), to: buildLeagueContestPath(code(params), params['contestId'] ?? '') }),
+      // An entry goes back to its contest, by the contest's name once the read the page also makes has answered.
+      read: contestRead,
+      wayBack: (params, _facts, read) => ({
+        label: read.answer?.contest.name ?? displayString('page.appShell.navigationContest'),
+        to: buildLeagueContestPath(code(params), params['contestId'] ?? ''),
+      }),
       views: [],
-    },
+    }),
   ],
 };
 

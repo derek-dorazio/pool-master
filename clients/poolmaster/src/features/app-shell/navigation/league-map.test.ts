@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { ContestStatus } from '@poolmaster/contract';
 import { router } from '@/routes';
 import { LEAGUE_MAP, leagueEndLink, type LeagueFacts } from './league-map';
-import { resolveNavigation } from './navigation-map';
+import { resolveNavigation, type RecordReadState } from './navigation-map';
 
 const facts: LeagueFacts = { hasSquad: true, managesLeague: false, currentChampionshipYear: null };
-const at = (pathname: string, given: Partial<LeagueFacts> = {}, recordAnswer?: unknown) =>
-  resolveNavigation(LEAGUE_MAP, pathname, { ...facts, ...given }, recordAnswer);
+const NO_READ: RecordReadState = { answer: undefined, failed: false };
+
+const at = (pathname: string, given: Partial<LeagueFacts> = {}, read: RecordReadState = NO_READ) =>
+  resolveNavigation(LEAGUE_MAP, pathname, { ...facts, ...given }, read);
+const answered = (answer: unknown): RecordReadState => ({ answer, failed: false });
 
 /** Every page route in the router's own table, as its whole pattern: a route that loads a page, not a redirect. */
 function pagePatterns(routes: readonly RouteObject[], base = ''): string[] {
@@ -121,22 +124,34 @@ describe('the league navigation map', () => {
     expect(at('/league/BIGDAWGS/contests/c1')?.second).toEqual({ label: 'Home', items: [], current: null });
   });
 
+  it('goes back to Home from a contest that could not be read, so its page is never left without a way out', () => {
+    expect(at('/league/BIGDAWGS/contests/c1', {}, { answer: undefined, failed: true })?.second?.wayBack).toMatchObject({ label: 'Home', to: '/league/BIGDAWGS' });
+  });
+
   it('goes back from a running contest to Home, with the contest in focus', () => {
-    const contest = { contest: { id: 'c1', status: ContestStatus.ACTIVE, championshipYear: 2026 } };
+    const contest = answered({ contest: { id: 'c1', status: ContestStatus.ACTIVE, championshipYear: 2026 } });
 
     expect(at('/league/BIGDAWGS/contests/c1', {}, contest)?.second?.wayBack).toMatchObject({ label: 'Home', to: '/league/BIGDAWGS?focus=c1' });
   });
 
-  it('goes back from a finished contest to My team\'s past contests', () => {
-    const contest = { contest: { id: 'c1', status: ContestStatus.COMPLETED, championshipYear: 2025 } };
-    const wayBack = at('/league/BIGDAWGS/contests/c1', {}, contest)?.second?.wayBack;
+  it('goes back from a finished contest to My team\'s past contests at its championship year, not the year it ended, with the contest in focus', () => {
+    const contest = answered({ contest: { id: 'c1', status: ContestStatus.COMPLETED, championshipYear: 2025 } });
 
-    expect(wayBack?.label).toBe('My team');
-    expect(wayBack?.to).toMatch(/^\/league\/BIGDAWGS\/team\?/);
+    expect(at('/league/BIGDAWGS/contests/c1', {}, contest)?.second?.wayBack).toMatchObject({
+      label: 'My team',
+      to: '/league/BIGDAWGS/team?past=all&pastYear=2025&focus=c1',
+    });
   });
 
-  it('goes back from an entry\'s page to its contest', () => {
+  it('goes back from an entry\'s page to its contest, by the contest\'s name once it has been read', () => {
+    const contest = answered({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } });
+
+    expect(at('/league/BIGDAWGS/contests/c1/entries/e1', {}, contest)?.second?.wayBack).toMatchObject({ label: 'Masters Pool', to: '/league/BIGDAWGS/contests/c1' });
+  });
+
+  it('goes back from an entry\'s page to "Contest" at the same address while the contest is being read or could not be', () => {
     expect(at('/league/BIGDAWGS/contests/c1/entries/e1')?.second?.wayBack).toMatchObject({ label: 'Contest', to: '/league/BIGDAWGS/contests/c1' });
+    expect(at('/league/BIGDAWGS/contests/c1/entries/e1', {}, { answer: undefined, failed: true })?.second?.wayBack).toMatchObject({ label: 'Contest', to: '/league/BIGDAWGS/contests/c1' });
   });
 
   it('offers Commissioner tools only to a viewer the API says manages the league', () => {

@@ -37,7 +37,6 @@ export function EntryResultPage({ contest, editRefusal, entry, slot, switcher }:
   return (
     <ContestPageFrame
       contest={contest}
-      entryName={entry.name}
       headerTestId="entry-result-header"
       leagueCode={leagueCode}
       summary={<span data-testid="entry-result-team">{entry.squad.name}</span>}

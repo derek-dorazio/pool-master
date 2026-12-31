@@ -4,7 +4,7 @@ import { useCurrentChampionshipYear } from '@/features/championships/use-champio
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { LEAGUE_MAP, leagueEndLink, type LeagueFacts } from './league-map';
 import { NavigationBar } from '@/features/shared/ui';
-import { recordAt, resolveNavigation, type NavigationMap } from './navigation-map';
+import { recordAt, resolveNavigation, type NavigationMap, type RecordReadState } from './navigation-map';
 
 /** The pages of Commissioner tools, which have their own navigation and so stand outside the league's. */
 const TOOLS_ROOT = '/league/:leagueCode/admin';
@@ -12,11 +12,12 @@ const TOOLS_ROOT = '/league/:leagueCode/admin';
 /** A read that is never made: what a page whose record names no read asks for. */
 const NO_RECORD_READ = { queryKey: ['navigation', 'no-record-read'], queryFn: skipToken } as const;
 
-/** The answer of the read the address's record page names, shared with the page through the query cache; undefined while it is out. */
-function useRecordAnswer<Facts>(map: NavigationMap<Facts>, pathname: string): unknown {
+/** How the read the address's record page names stands, shared with the page through the query cache. */
+function useRecordRead<Facts>(map: NavigationMap<Facts>, pathname: string): RecordReadState {
   const at = recordAt(map, pathname);
   const read = at?.record.read?.(at.params);
-  return useQuery({ ...(read ?? NO_RECORD_READ), retry: false }).data;
+  const query = useQuery({ ...(read ?? NO_RECORD_READ), retry: false });
+  return { answer: query.data, failed: query.isError };
 }
 
 /** The league's bar and its rows, from the league map, the address and the league context the pages already read. */
@@ -26,8 +27,8 @@ function LeagueNavigation({ leagueCode, pathname }: { leagueCode: string; pathna
   const namesNoYear = matchPath({ path: `${LEAGUE_MAP.root}/history`, end: false }, pathname) !== null;
   const currentChampionshipYear = useCurrentChampionshipYear(namesNoYear ? league?.id ?? '' : '');
   const facts: LeagueFacts = { hasSquad: viewer.mySquadId !== null, managesLeague: viewer.managesLeague, currentChampionshipYear };
-  const recordAnswer = useRecordAnswer(LEAGUE_MAP, pathname);
-  const resolved = resolveNavigation(LEAGUE_MAP, pathname, facts, recordAnswer);
+  const recordRead = useRecordRead(LEAGUE_MAP, pathname);
+  const resolved = resolveNavigation(LEAGUE_MAP, pathname, facts, recordRead);
   return resolved === null ? null : <NavigationBar {...resolved} endLink={leagueEndLink(leagueCode, facts)} mode="league" />;
 }
 

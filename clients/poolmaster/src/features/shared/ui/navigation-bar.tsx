@@ -97,6 +97,8 @@ const ROW_TYPE_CLASS_NAME = "text-sm font-medium";
 const POINTER_CLASS_NAME =
   "after:absolute after:-bottom-0.5 after:left-1/2 after:-translate-x-1/2 after:border-x-[7px] after:border-b-[7px] after:border-x-transparent after:content-['']";
 const UNDERLINE_CLASS_NAME = "border-primary";
+// The second row keeps its height with nothing in it yet, so the page under it does not move when a record's way back arrives.
+const SECOND_ROW_CLASS_NAME = "min-h-11";
 
 function ScrollRow({ children }: { children: ReactNode }) {
   const { fadeClassName, ref } = useScrollRow<HTMLUListElement>();
@@ -203,7 +205,7 @@ export function NavigationBar(props: NavigationBarProps) {
           {props.mode === "league" && props.endLink ? (
             <Link
               aria-label={props.endLink.label}
-              className={cn(LINK_CLASS_NAME, BAR_TYPE_CLASS_NAME, look.quiet, "flex-none")}
+              className={cn(LINK_CLASS_NAME, BAR_TYPE_CLASS_NAME, look.quiet, "min-w-11 flex-none justify-center")}
               data-testid={props.endLink.testId}
               to={props.endLink.to}
             >
@@ -215,7 +217,7 @@ export function NavigationBar(props: NavigationBarProps) {
         </div>
       </div>
       {second ? (
-        <div className={cn(look.row, mode === "league" && "border-b border-border")} data-testid="navigation-bar-second">
+        <div className={cn(SECOND_ROW_CLASS_NAME, look.row, mode === "league" && "border-b border-border")} data-testid="navigation-bar-second">
           <div className={FRAME_CLASS_NAME}>
             {second.wayBack ? (
               <div className="flex flex-none items-stretch gap-3">

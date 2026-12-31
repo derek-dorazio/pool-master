@@ -115,6 +115,27 @@ describe('ShellNavigation', () => {
     expect(getContestMock).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the second row in place while the contest is read, then goes back to Home when the read fails', async () => {
+    getContestMock.mockRejectedValue(new Error('contest read failed'));
+
+    showShellAt('/league/BIGDAWGS/contests/c1');
+
+    expect(screen.getByTestId('navigation-bar-second')).toBeInTheDocument();
+    const wayBack = await screen.findByTestId('navigation-way-back');
+    expect(wayBack).toHaveAccessibleName('Home');
+    expect(wayBack).toHaveAttribute('href', '/league/BIGDAWGS');
+  });
+
+  it('goes back from an entry\'s page to its contest, named once the contest has been read', async () => {
+    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } }));
+
+    showShellAt('/league/BIGDAWGS/contests/c1/entries/e1');
+
+    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Contest');
+    await vi.waitFor(() => expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Masters Pool'));
+    expect(screen.getByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/contests/c1');
+  });
+
   it('draws nothing inside Commissioner tools, which is not the league\'s mode', () => {
     showShellAt('/league/BIGDAWGS/admin/invites');
 

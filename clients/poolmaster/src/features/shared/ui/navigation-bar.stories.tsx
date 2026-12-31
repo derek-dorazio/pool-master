@@ -58,6 +58,11 @@ export const LeagueRecordPage: Story = {
   args: { current: "members", second: { label: "Team", items: [], current: null, wayBack: { label: "Members", testId: "nav-way-back", to: "/members" } } },
 };
 
+/** A record page whose way back is still being read: the row holds its place, so nothing moves when it arrives. */
+export const LeagueRecordPageWaiting: Story = {
+  args: { current: "home", second: { label: "Home", items: [], current: null } },
+};
+
 export const CommissionerTools: Story = {
   args: { mode: "tools", label: "Commissioner tools", modeName: "Commissioner tools", exit, items: toolsItems, current: "invites" },
 };

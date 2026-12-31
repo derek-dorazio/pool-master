@@ -26,18 +26,22 @@ export type MapItem<Facts> = {
 /** What a record's read is made with: generated query options, so the shell shares the page's cache entry. */
 export type RecordRead = { queryKey: readonly unknown[] };
 
+/** How a record's read stands: its answer once it has one, and whether it failed. */
+export type RecordReadState<Answer = unknown> = { answer: Answer | undefined; failed: boolean };
+
 /**
  * A record page (a contest, a team, an event): its way back to its list comes first in the second
  * row, then the record's own views. A record whose list depends on the record itself names one
  * read, by generated query options built from the route's params; the shell makes it, and no page
- * hands a fact up. `wayBack` answers null while that read is out, so it never points somewhere else.
+ * hands a fact up. `wayBack` may answer null while that read is out, so it never points somewhere
+ * else; the row keeps its place meanwhile, and a read that failed still gets a way back.
  */
 export type MapRecord<Facts> = {
   /** The level 1 item the page keeps lit. */
   under: string;
   page: RoutePattern;
   read?: (params: Params) => RecordRead;
-  wayBack: (params: Params, facts: Facts, answer: unknown) => Omit<NavigationWayBack, 'testId'> | null;
+  wayBack: (params: Params, facts: Facts, read: RecordReadState) => Omit<NavigationWayBack, 'testId'> | null;
   /** The second row's name for a screen reader. */
   label: string;
   views: readonly MapItem<Facts>[];
@@ -46,10 +50,10 @@ export type MapRecord<Facts> = {
 /** Declares a record whose way back reads the record: `read` and `wayBack` agree on the answer's type here, once. */
 export function recordWithRead<Facts, Answer>(record: Omit<MapRecord<Facts>, 'read' | 'wayBack'> & {
   read: (params: Params) => RecordRead & { queryFn?: (...args: never[]) => Answer | Promise<Answer> };
-  wayBack: (params: Params, facts: Facts, answer: Answer | undefined) => Omit<NavigationWayBack, 'testId'> | null;
+  wayBack: (params: Params, facts: Facts, read: RecordReadState<Answer>) => Omit<NavigationWayBack, 'testId'> | null;
 }): MapRecord<Facts> {
   // The shell hands `wayBack` the answer of the read this same record names.
-  return { ...record, wayBack: (params, facts, answer) => record.wayBack(params, facts, answer as Answer | undefined) };
+  return { ...record, wayBack: (params, facts, read) => record.wayBack(params, facts, read as RecordReadState<Answer>) };
 }
 
 /** One mode's navigation, declared once: the bar's items, each one's second row, and the record pages. */
@@ -104,10 +108,10 @@ export type ResolvedNavigation = {
 
 /**
  * The one place an address is matched against a mode's map, with the router's own matcher. Null
- * when the address is not in the mode. `recordAnswer` is the answer of the read the address's
- * record names, or undefined while it is out or the record names none.
+ * when the address is not in the mode. `recordRead` is how the read the address's record names
+ * stands (no answer and not failed where it names none).
  */
-export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: string, facts: Facts, recordAnswer: unknown): ResolvedNavigation | null {
+export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: string, facts: Facts, recordRead: RecordReadState): ResolvedNavigation | null {
   const root = matchPath({ path: map.root, end: false }, pathname);
   if (!root) return null;
   const shown = (items: readonly MapItem<Facts>[]) => items.filter((item) => item.shown?.(facts) ?? true);
@@ -131,7 +135,7 @@ export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: st
     current: record ? record.record.under : chosen?.item.id ?? null,
   };
   if (record) {
-    const wayBack = record.record.wayBack(params, facts, recordAnswer);
+    const wayBack = record.record.wayBack(params, facts, recordRead);
     return {
       ...resolved,
       second: {

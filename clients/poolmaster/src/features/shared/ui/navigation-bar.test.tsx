@@ -108,6 +108,20 @@ describe("NavigationBar", () => {
     expect(links.map((link) => link.textContent)).toEqual(["NFL events", "Field", "Rounds"]);
   });
 
+  it("keeps the second row's place while a record page's way back is still out, so the page under it does not move", () => {
+    showBar({ mode: "league", label: "League", items: leagueItems, current: "home", second: { label: "Home", items: [], current: null } });
+
+    const second = screen.getByTestId("navigation-bar-second");
+    expect(second).toHaveClass("min-h-11");
+    expect(within(second).queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("gives the league's Commissioner tools link a full tap target on a phone, where it is the wrench alone", () => {
+    showBar({ mode: "league", label: "League", items: leagueItems, current: "home", endLink: item("tools", "Commissioner tools") });
+
+    expect(screen.getByTestId("nav-tools")).toHaveClass("min-h-11", "min-w-11");
+  });
+
   it("opens Commissioner tools mode with the way back to the league, then the area's name, then its items", () => {
     const nav = showBar({
       mode: "tools",
