@@ -94,7 +94,7 @@ describe('SportEventTierService — tiers', () => {
     expect(store.tierRows).toEqual([]);
   });
 
-  it('starts an event with its league\'s six tiers of two (the College Football Playoff\'s profile) and places 12 playoff teams two to a tier', async () => {
+  it('starts an event with its league\'s equal-groups profile of six tiers of two and places a 12-team field two to a tier', async () => {
     const { store, service } = setup();
     const league = store.addLeagueWithPlatformTierProfile({ tierCount: 6, tierSize: 2 });
     const playoff = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.FOOTBALL, sportLeagueId: league.id });
@@ -107,10 +107,10 @@ describe('SportEventTierService — tiers', () => {
     expect(groups.map((group) => group.participants.length)).toEqual([2, 2, 2, 2, 2, 2]);
   });
 
-  it('places a 14-team, two-conference playoff field by seed range on a ranges profile: both 1 seeds in tier 1, seeds 2 to 4 in tier 2, the rest in tier 3, whatever their odds, recording no spread', async () => {
+  it('places a 14-team, two-conference playoff field by seed range on a ranges profile: seeds 1 and 2 in tier 1, seeds 3 and 4 in tier 2, the rest in tier 3, whatever their odds, recording no spread', async () => {
     const { store, service } = setup();
     const league = store.addLeagueWithRangesTierProfile(
-      [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
+      [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
       [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING],
     );
     const playoff = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.FOOTBALL, sportLeagueId: league.id });
@@ -126,8 +126,8 @@ describe('SportEventTierService — tiers', () => {
     const groups = await tiersNow(service, store, playoff.id);
 
     expect(groups.map((group) => group.participants.map((placement) => placement.participantId).sort())).toEqual([
-      ['afc-1', 'nfc-1'],
-      ['afc-2', 'afc-3', 'afc-4', 'nfc-2', 'nfc-3', 'nfc-4'],
+      ['afc-1', 'afc-2', 'nfc-1', 'nfc-2'],
+      ['afc-3', 'afc-4', 'nfc-3', 'nfc-4'],
       ['afc-5', 'afc-6', 'afc-7', 'nfc-5', 'nfc-6', 'nfc-7'],
     ]);
     expect(store.valuationRows.every((valuation) => valuation.tierAssignedSource === 'AUTO_SEED')).toBe(true);
