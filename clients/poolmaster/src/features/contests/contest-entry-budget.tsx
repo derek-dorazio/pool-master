@@ -5,7 +5,6 @@ import type { SelectionStateResponse } from '@/lib/api';
 import {
   Notice,
   Button,
-  cn,
   FormField,
   Heading,
   InlineError,
@@ -36,47 +35,47 @@ export function BudgetSpendBar({ noun, summary }: { noun: SportNoun; summary: Bu
   const cannotFill = openSlots > 0 && !isOverBudget && (cheapestFill === null || cheapestFill > remaining);
 
   return (
-    <Tile
-      className={cn('sticky top-0 z-10 space-y-3', isOverBudget ? 'border-destructive' : null)}
-      data-testid="contest-entry-spend-bar"
-      padding="sm"
-    >
-      <ProgressIndicator
-        label={displayString('page.contests.budgetSpentOfCap', { spent: formatDollars(spent), cap: formatDollars(salaryCap) })}
-        max={salaryCap}
-        tone={isOverBudget ? 'danger' : 'default'}
-        value={spent}
-      />
-      <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-        <span
-          className={isOverBudget ? 'font-semibold text-destructive' : 'font-semibold text-foreground'}
-          data-testid="contest-entry-budget-remaining"
-        >
-          {isOverBudget
-            ? displayString('page.contests.budgetOverCap', { amount: formatDollars(-remaining) })
-            : displayString('page.contests.budgetLeft', { amount: formatDollars(remaining) })}
-        </span>
-        <span className="text-muted-foreground">
-          {openSlots === 0 ? displayString('page.contests.budgetEveryPlaceFilled') : displayString('page.contests.budgetPlacesToFill', { count: openSlots })}
-        </span>
-        {perOpenPlace !== null ? (
-          <span className="text-muted-foreground" data-testid="contest-entry-budget-per-place">
-            {displayString('page.contests.budgetAboutPerPlace', { amount: formatDollars(Math.floor(perOpenPlace)) })}
-          </span>
-        ) : null}
-      </div>
-      {isOverBudget ? (
-        <InlineError testId="contest-entry-over-budget">
-          {displayString('page.contests.budgetOverCapHelp', { participants: noun.many, participant: noun.one })}
-        </InlineError>
-      ) : cannotFill ? (
-        <p className="text-sm text-muted-foreground" data-testid="contest-entry-budget-unfillable">
-          {cheapestFill === null
-            ? displayString('page.contests.budgetNotEnoughLeft', { participants: noun.many, count: openSlots })
-            : displayString('page.contests.budgetCheapestLeft', { participants: noun.many, count: openSlots, amount: formatDollars(cheapestFill) })}
-        </p>
-      ) : null}
-    </Tile>
+    <div className="sticky top-0 z-10">
+      <Tile data-testid="contest-entry-spend-bar" emphasis={isOverBudget ? 'danger' : 'none'} padding="sm">
+        <div className="space-y-3">
+          <ProgressIndicator
+            label={displayString('page.contests.budgetSpentOfCap', { spent: formatDollars(spent), cap: formatDollars(salaryCap) })}
+            max={salaryCap}
+            tone={isOverBudget ? 'danger' : 'default'}
+            value={spent}
+          />
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <span
+              className={isOverBudget ? 'font-semibold text-destructive' : 'font-semibold text-foreground'}
+              data-testid="contest-entry-budget-remaining"
+            >
+              {isOverBudget
+                ? displayString('page.contests.budgetOverCap', { amount: formatDollars(-remaining) })
+                : displayString('page.contests.budgetLeft', { amount: formatDollars(remaining) })}
+            </span>
+            <span className="text-muted-foreground">
+              {openSlots === 0 ? displayString('page.contests.budgetEveryPlaceFilled') : displayString('page.contests.budgetPlacesToFill', { count: openSlots })}
+            </span>
+            {perOpenPlace !== null ? (
+              <span className="text-muted-foreground" data-testid="contest-entry-budget-per-place">
+                {displayString('page.contests.budgetAboutPerPlace', { amount: formatDollars(Math.floor(perOpenPlace)) })}
+              </span>
+            ) : null}
+          </div>
+          {isOverBudget ? (
+            <InlineError testId="contest-entry-over-budget">
+              {displayString('page.contests.budgetOverCapHelp', { participants: noun.many, participant: noun.one })}
+            </InlineError>
+          ) : cannotFill ? (
+            <p className="text-sm text-muted-foreground" data-testid="contest-entry-budget-unfillable">
+              {cheapestFill === null
+                ? displayString('page.contests.budgetNotEnoughLeft', { participants: noun.many, count: openSlots })
+                : displayString('page.contests.budgetCheapestLeft', { participants: noun.many, count: openSlots, amount: formatDollars(cheapestFill) })}
+            </p>
+          ) : null}
+        </div>
+      </Tile>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
-import { Chip, ErrorState, FaqList, LinkButton, LoadingState, PageHeader, SectionCard, useDisplayPreferences } from '@/features/shared/ui';
+import { Chip, ErrorState, FaqList, LinkButton, LoadingState, PageHeader, SectionCard, useDisplayPreferences, Row } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { PlanCards } from './plan-cards';
 import { PlanComparisonTable } from './plan-comparison-table';
@@ -80,7 +80,7 @@ export function PublicPlansPage() {
             featureGroups={plansQuery.data.featureGroups}
             plans={plansQuery.data.plans}
             renderAction={(plan) => plansQuery.data.plans.find((each) => each.plan === plan)?.commissionerSelectable === false ? (
-              <Chip className="self-start" data-testid={`public-plans-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip>
+              <Row><Chip data-testid={`public-plans-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip></Row>
             ) : action(`public-plans-card-${plan}-start`)}
           />
           <SectionCard testId="public-plans-compare" title={displayString('page.plans.leaguePlanComparePlans')}>

@@ -1,7 +1,7 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { type HTMLAttributes } from "react";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 
 const statusBadgeVariants = cva(
   "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium uppercase tracking-eyebrow",
@@ -48,7 +48,7 @@ const statusBadgeVariants = cva(
   },
 );
 
-export type StatusBadgeProps = HTMLAttributes<HTMLSpanElement> &
+export type StatusBadgeProps = Unstyled<HTMLAttributes<HTMLSpanElement>> &
   VariantProps<typeof statusBadgeVariants>;
 
 /**
@@ -58,25 +58,28 @@ export type StatusBadgeProps = HTMLAttributes<HTMLSpanElement> &
  *   something open or on offer, `tone="placeholder"` something not here yet, and `asChild` puts it
  *   on a `Link`. `StatusBadge` for a small-caps one, and `tone="brandOutline"` for the outlined
  *   uppercase tagline pill.
+ * - `size="compact"` on a `Chip`: a figure or a short status inside a table's row, never pressable.
  */
-export function StatusBadge({ className, tone, ...props }: StatusBadgeProps) {
+export function StatusBadge({ tone, ...props }: StatusBadgeProps) {
   return (
-    <span className={cn(statusBadgeVariants({ className, tone }))} {...props} />
+    <span className={cn(statusBadgeVariants({ tone }))} {...props} />
   );
 }
 
 export type ChipProps = StatusBadgeProps & {
   /** Draw the pill on the one child instead, such as a router `Link` when the pill goes somewhere. */
   asChild?: boolean;
+  /** `compact` is tighter and never folds: a figure inside a table's row. */
+  size?: "compact" | "normal";
 };
 
-export function Chip({ asChild = false, className, tone, ...props }: ChipProps) {
+export function Chip({ asChild = false, size = "normal", tone, ...props }: ChipProps) {
   const Component = asChild ? Slot : "span";
   return (
     <Component
       className={cn(
         statusBadgeVariants({
-          className: cn("normal-case tracking-normal", className),
+          className: cn("normal-case tracking-normal", size === "compact" ? "whitespace-nowrap px-2 py-0.5" : null),
           tone,
         }),
       )}

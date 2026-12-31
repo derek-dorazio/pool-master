@@ -32,28 +32,30 @@ export function PlanCards({ expansion, featureGroups, plans, renderAction }: Pla
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="plan-cards">
       {highlights.map((card, index) => (
-        <Tile className="flex flex-col gap-4" data-testid={`plan-card-${card.plan}`} key={card.plan} padding="md">
-          <div className="space-y-1">
-            <Heading level={3} variant="card" size="2xl">{enumLabel('LeaguePlan', card.plan)}</Heading>
-            <p className="min-h-10 text-sm text-muted-foreground">{enumLine('LeaguePlan', card.plan)}</p>
-          </div>
-          <p className="flex items-baseline gap-1.5" data-testid={`plan-card-${card.plan}-price`}>
-            <span className="font-display text-3xl font-bold text-foreground">{index === 0 ? '$0' : displayString('page.plans.planCardsFree')}</span>
-            {index === 0 ? null : <span className="text-sm text-muted-foreground">{displayString('page.plans.planCardsForNow')}</span>}
-          </p>
-          {renderAction(card.plan)}
-          {expansion && expansion.expansionPrices[card.plan].length > 0 ? (
-            <div className="space-y-1 text-sm" data-testid={`plan-card-${card.plan}-expansion`}>
-              <p className="text-foreground">{displayString('page.plans.planCardsBiggerContests', { prices: describeExpansionPrices(expansion.expansionPrices[card.plan], locale) })}</p>
-              {expansion.paymentsEnabled ? null : <p className="text-muted-foreground">{displayString('page.plans.planCardsExpandingIsFree')}</p>}
+        <Tile data-testid={`plan-card-${card.plan}`} key={card.plan} padding="md">
+          <div className="flex flex-col gap-4">
+            <div className="space-y-1">
+              <Heading level={3} variant="card" size="2xl">{enumLabel('LeaguePlan', card.plan)}</Heading>
+              <p className="min-h-10 text-sm text-muted-foreground">{enumLine('LeaguePlan', card.plan)}</p>
             </div>
-          ) : null}
-          <div className="border-t border-border pt-4">
-            <FeatureList
-              features={card.lines}
-              label={card.adds === null ? displayString('page.plans.planCardsIncluded') : displayString('page.plans.planCardsEverythingIn', { plan: enumLabel('LeaguePlan', card.adds) })}
-              testId={`plan-card-${card.plan}-highlights`}
-            />
+            <p className="flex items-baseline gap-1.5" data-testid={`plan-card-${card.plan}-price`}>
+              <span className="font-display text-3xl font-bold text-foreground">{index === 0 ? '$0' : displayString('page.plans.planCardsFree')}</span>
+              {index === 0 ? null : <span className="text-sm text-muted-foreground">{displayString('page.plans.planCardsForNow')}</span>}
+            </p>
+            {renderAction(card.plan)}
+            {expansion && expansion.expansionPrices[card.plan].length > 0 ? (
+              <div className="space-y-1 text-sm" data-testid={`plan-card-${card.plan}-expansion`}>
+                <p className="text-foreground">{displayString('page.plans.planCardsBiggerContests', { prices: describeExpansionPrices(expansion.expansionPrices[card.plan], locale) })}</p>
+                {expansion.paymentsEnabled ? null : <p className="text-muted-foreground">{displayString('page.plans.planCardsExpandingIsFree')}</p>}
+              </div>
+            ) : null}
+            <div className="border-t border-border pt-4">
+              <FeatureList
+                features={card.lines}
+                label={card.adds === null ? displayString('page.plans.planCardsIncluded') : displayString('page.plans.planCardsEverythingIn', { plan: enumLabel('LeaguePlan', card.adds) })}
+                testId={`plan-card-${card.plan}-highlights`}
+              />
+            </div>
           </div>
         </Tile>
       ))}

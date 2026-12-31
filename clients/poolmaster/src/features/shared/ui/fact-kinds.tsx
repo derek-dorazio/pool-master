@@ -2,7 +2,7 @@ import { PickOutcome } from "@poolmaster/contract";
 import { displayString, type SharedEnums } from "@poolmaster/contract/display-strings";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
-import { cn } from "./class-names";
+import { cn, PHONE_REACH } from "./class-names";
 import { formatGridDate, type DateDisplayFormat } from "./date-time-format";
 import { DateDisplay } from "./date-time";
 import { DetailsPeek, type DetailsPeekProps } from "./details-peek";
@@ -153,7 +153,8 @@ function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact
             {to === undefined ? (
               <span data-testid={testId} title={title}>{name}</span>
             ) : (
-              <Link title={title} {...linkProps} className={cn("text-left hover:underline", linkProps?.className)} data-testid={testId} to={to}>{name}</Link>
+              // A row's own link is reached by its whole row; any other name has a link's reach on a phone.
+              <Link title={title} {...linkProps} className={cn("text-left hover:underline", linkProps === undefined ? PHONE_REACH : null, linkProps?.className)} data-testid={testId} to={to}>{name}</Link>
             )}
           </Text>
           {peek ? <DetailsPeek {...peek} className="-my-2" /> : null}

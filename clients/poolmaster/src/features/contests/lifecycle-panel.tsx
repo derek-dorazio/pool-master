@@ -32,42 +32,37 @@ export function LifecyclePanel({
 }) {
   const titleId = useId();
   return (
-    <PanelCard
-      as="section"
-      aria-labelledby={titleId}
-      className="grid gap-4 px-5 py-5"
-      data-testid="contest-status-card"
-      padding="none"
-      variant="inverse"
-    >
-      <StageTrack
-        currentIndex={contestLifecycleStage(status).index}
-        stages={CONTEST_LIFECYCLE_STAGES}
-        surface="inverse"
-        testId="contest-stage-track"
-      />
-      <div className="flex items-center gap-2">
-        <Heading data-testid="contest-status-card-title" id={titleId} level={2} size="xl" tone="inherit" variant="card">
-          {title}
-        </Heading>
-        {help ? (
-          <HelpTip className="-my-2 shrink-0" label={displayString('page.contests.lifecycleHelp')} surface="inverse" testId="contest-status-card-help">
-            {help}
-          </HelpTip>
+    <PanelCard as="section" aria-labelledby={titleId} data-testid="contest-status-card" padding="md" variant="inverse">
+      <div className="grid gap-4">
+        <StageTrack
+          currentIndex={contestLifecycleStage(status).index}
+          stages={CONTEST_LIFECYCLE_STAGES}
+          surface="inverse"
+          testId="contest-stage-track"
+        />
+        <div className="flex items-center gap-2">
+          <Heading data-testid="contest-status-card-title" id={titleId} level={2} size="xl" tone="inherit" variant="card">
+            {title}
+          </Heading>
+          {help ? (
+            <HelpTip label={displayString('page.contests.lifecycleHelp')} surface="inverse" testId="contest-status-card-help">
+              {help}
+            </HelpTip>
+          ) : null}
+        </div>
+        {stats?.length ? (
+          <dl className="flex flex-wrap gap-x-8 gap-y-3">
+            {stats.map((stat) => (
+              <div className="flex flex-col-reverse" data-testid={stat.testId} key={stat.testId}>
+                <dt><Text tone="onInverseLabel" variant="label">{stat.label}</Text></dt>
+                <dd><Text size="xl" tone="onInverse" variant="value" weight="bold">{stat.value}</Text></dd>
+              </div>
+            ))}
+          </dl>
         ) : null}
+        {children}
+        {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
       </div>
-      {stats?.length ? (
-        <dl className="flex flex-wrap gap-x-8 gap-y-3">
-          {stats.map((stat) => (
-            <div className="flex flex-col-reverse" data-testid={stat.testId} key={stat.testId}>
-              <dt><Text tone="onInverseLabel" variant="label">{stat.label}</Text></dt>
-              <dd><Text size="xl" tone="onInverse" variant="value" weight="bold">{stat.value}</Text></dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {children}
-      {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
     </PanelCard>
   );
 }

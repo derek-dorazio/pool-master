@@ -30,6 +30,8 @@ import {
   SectionRow,
   SectionRows,
   Text,
+  Icon,
+  InlinePair,
 } from '@/features/shared/ui';
 import { eventOfFirstSlot, eventOfSlot } from './contest-events';
 import { ContestStatusCard } from './contest-status-card';
@@ -42,10 +44,9 @@ import { useManagedContestQuery } from './use-managed-contest-query';
 
 function FixedNote() {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-      <Lock aria-hidden size={13} />
-      {displayString('page.contests.manageFixed')}
-      <HelpTip className="-my-2 -ml-2" label={displayString('page.contests.manageWhyFixed')} testId="manage-contest-fixed-help">{displayString('page.contests.manageSetAtCreation')}</HelpTip>
+    <span className="inline-flex items-center text-xs text-muted-foreground">
+      <InlinePair><Icon icon={Lock} size={13} />{displayString('page.contests.manageFixed')}</InlinePair>
+      <HelpTip label={displayString('page.contests.manageWhyFixed')} testId="manage-contest-fixed-help">{displayString('page.contests.manageSetAtCreation')}</HelpTip>
     </span>
   );
 }

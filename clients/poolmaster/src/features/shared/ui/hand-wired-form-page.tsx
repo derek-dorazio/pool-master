@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useRef, type ReactNode, type SubmitEventHandler } from "react";
 import { Notice } from "./notice";
 import { Button, LinkButton } from "./button";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 import { HelpTip } from "./help-tip";
 import { PageHeader, type PageHeaderProps } from "./page-header";
 import { StickyActionBar } from "./sticky-action-bar";
@@ -118,12 +118,12 @@ export function HandWiredFormPage({
         meta={meta}
         title={title}
         titleAside={help ? (
-          <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={testId ? `${testId}-help` : "form-page-help"}>
+          <HelpTip label={displayString('page.shared.formHowThisForm')} testId={testId ? `${testId}-help` : "form-page-help"}>
             {help}
           </HelpTip>
         ) : null}
       />
-      <Tile className="space-y-5 p-5" data-testid={testId ? `${testId}-fields` : undefined} padding="none">{children}</Tile>
+      <TileFrame className="space-y-5 p-5" data-testid={testId ? `${testId}-fields` : undefined} padding="none">{children}</TileFrame>
       {preview}
       {errorMessage ? <div className="rounded-lg" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
       <div ref={footer}>

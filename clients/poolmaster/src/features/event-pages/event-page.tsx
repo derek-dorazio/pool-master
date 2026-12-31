@@ -7,7 +7,7 @@ import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, PlainList, Stack, StickyActionBar, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { Breadcrumbs, Chip, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, PlainList, Stack, StickyActionBar, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { LandingDisclaimer } from './components/landing-disclaimer';
 import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
@@ -31,22 +31,24 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
   const offerCopy = eventPageOfferCopy(copy, offer);
   const isOpen = offer.state === EventPageOfferState.OPEN;
   return (
-    <PanelCard className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md">
-      <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
-      <p className="text-sm font-semibold text-foreground">{displayString('page.eventPages.eventStartsAs', { name: offer.template.name })}</p>
-      <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
-      {offerCopy.facts.length > 0 ? <Text as="div" variant="meta"><PlainList dense items={offerCopy.facts} /></Text> : null}
-      <div className="mt-auto flex flex-col items-start gap-2 pt-2">
-        {isOpen ? (
-          <StartButton request={request} testId={`${testId}-start`} variant="secondary">{displayString('page.eventPages.eventStartWith', { contestType: offerCopy.contestTypeName })}</StartButton>
-        ) : (
-          <>
-            <Chip data-testid={`${testId}-opens`}>{displayString('page.eventPages.eventOpensWhen', { when: offerCopy.opensWhen })}</Chip>
-            <StartButton request={request} size="sm" testId={`${testId}-start`} variant="ghost">
-              {displayString('page.eventPages.eventStartYourLeague')}
-            </StartButton>
-          </>
-        )}
+    <PanelCard data-testid={testId} emphasis={offer.isPrimary ? 'featured' : 'none'} padding="md">
+      <div className="flex h-full flex-col gap-3">
+        <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
+        <p className="text-sm font-semibold text-foreground">{displayString('page.eventPages.eventStartsAs', { name: offer.template.name })}</p>
+        <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
+        {offerCopy.facts.length > 0 ? <Text as="div" variant="meta"><PlainList dense items={offerCopy.facts} /></Text> : null}
+        <div className="mt-auto flex flex-col items-start gap-2 pt-2">
+          {isOpen ? (
+            <StartButton request={request} testId={`${testId}-start`} variant="secondary">{displayString('page.eventPages.eventStartWith', { contestType: offerCopy.contestTypeName })}</StartButton>
+          ) : (
+            <>
+              <Chip data-testid={`${testId}-opens`}>{displayString('page.eventPages.eventOpensWhen', { when: offerCopy.opensWhen })}</Chip>
+              <StartButton request={request} size="sm" testId={`${testId}-start`} variant="ghost">
+                {displayString('page.eventPages.eventStartYourLeague')}
+              </StartButton>
+            </>
+          )}
+        </div>
       </div>
     </PanelCard>
   );

@@ -646,7 +646,7 @@ function DataGridBody<TData>({
         table={table}
         testId={`${filterTestIdPrefix}-summary`}
       />
-      <Tile className="overflow-hidden" padding="none">
+      <Tile padding="none">
         {viewSwitch ? (
           // The views read from the left and the search sits at the right; on a phone the search
           // takes its own line under the views.
