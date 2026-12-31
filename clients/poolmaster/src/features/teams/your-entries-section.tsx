@@ -9,6 +9,7 @@ import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-
 import { buildLeagueContestEntryPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
   DateDisplay,
+  EditButton,
   ErrorState,
   LinkButton,
   LoadingState,
@@ -81,9 +82,11 @@ function EntryRows({
         const weekPicks = contest.status === ContestStatus.ACTIVE ? describeOpenSlotPicks(leagueCode, contest.id, [entry]) : null;
         return (
           <SectionRow
-            actions={isOpen ? (
+            actions={isOpen && status === ContestEntryStatus.SUBMITTED ? (
+              <EditButton data-testid={`${testId}-edit-picks`} label={displayString('page.teams.yourEntriesEditPicks')} size="sm" to={buildLeagueContestEntryPath(leagueCode, contest.id, entry.id)} />
+            ) : isOpen ? (
               <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={buildLeagueContestEntryPath(leagueCode, contest.id, entry.id)}>
-                {status === ContestEntryStatus.SUBMITTED ? displayString('page.teams.yourEntriesEditPicks') : displayString('page.teams.yourEntriesFinishYourPicks')}
+                {displayString('page.teams.yourEntriesFinishYourPicks')}
               </LinkButton>
             ) : weekPicks ? (
               <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={weekPicks.to}>{weekPicks.label}</LinkButton>

@@ -12,6 +12,7 @@ import {
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   Chip,
+  CreateButton,
   DataGrid,
   DateDisplay,
   EmptyState,
@@ -201,13 +202,12 @@ export function ManageContestsPage() {
               >
                 {displayString('page.contests.contestsContestTypes')}
               </LinkButton>
-              <LinkButton
+              <CreateButton
                 data-testid="manage-contests-create-link"
+                label={displayString('page.contests.contestsCreateContest')}
                 size="sm"
                 to={buildLeagueAdminContestCreatePath(league.leagueCode)}
-              >
-                {displayString('page.contests.contestsCreateContest')}
-              </LinkButton>
+              />
             </>
           ) : (
             <Chip tone="inactive">{displayString('page.contests.contestsLeagueInactive')}</Chip>
@@ -224,9 +224,7 @@ export function ManageContestsPage() {
         <EmptyState
           action={
             league.status === LeagueStatus.ACTIVE ? (
-              <LinkButton to={buildLeagueAdminContestCreatePath(league.leagueCode)} variant="secondary">
-                {displayString('page.contests.contestsCreateContest')}
-              </LinkButton>
+              <CreateButton label={displayString('page.contests.contestsCreateContest')} to={buildLeagueAdminContestCreatePath(league.leagueCode)} />
             ) : null
           }
           body={displayString('page.contests.contestsCreateFirst')}
