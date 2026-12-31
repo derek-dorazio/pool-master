@@ -4374,7 +4374,6 @@ export const enUS = {
       pickEmPeriodRound: 'round',
       pickEmPeriodWeek: 'week',
       pickEmTapEachGame: 'Tap the team you think wins each game',
-      entrySaveFailed: 'We could not save that pick. Please try again.',
       picksBackInDraft: 'Your entry is a draft again',
       picksBackInDraftSubmitAgain: 'That change left your picks incomplete. Submit again for them to count.',
       picksSubmitted: 'Picks submitted',

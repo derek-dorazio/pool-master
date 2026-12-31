@@ -15,7 +15,7 @@ import {
   type SubmitContestEntryRequest,
 } from '@/lib/api';
 import type { PickAction } from '@/features/shared/ui';
-import { apiSaveOnPress, apiWrite, useIsWaitedOn, useLatestRunOf, useWrite, writesThatWait } from '@/lib/api-writes';
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait } from '@/lib/api-writes';
 import type { ToastMessage } from '@/lib/toast-store';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { leaderboardReads } from './use-contest-leaderboard';
@@ -169,8 +169,8 @@ export function gamePicksQueryOptions(contest: Pick<ContestDetailDto, 'id' | 'st
  * One entry's game picks for one event, as a bracket or a pick'em week reads and writes them: the
  * picks, the save a press on a pick is, and what the Name and submit card holds: the name and the
  * tiebreaker being typed, the submit that takes them with it, which ends on the contest's page
- * (#1739), and the save of them on a submitted entry. A pick's refusal shows by the games and the
- * card's on the card.
+ * (#1739), and the save of them on a submitted entry. A pick itself is saved by its `PickChoice`
+ * (`gameSidePick`, `bracketLinePick`), never by this hook; the card's refusal shows on the card.
  */
 export function useGamePicks({
   contest,
@@ -188,23 +188,14 @@ export function useGamePicks({
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
 
   const gamePicksQuery = useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
-  const pickSave = useWrite(saveGamePicksWrite);
   const detailsSave = useWrite(saveGameEntryDetailsWrite);
   const submitWrite = useWrite(submitGamePicksWrite);
   const name = useEntryName({ editable: contest.entriesOpen, savedName: gamePicksQuery.data?.entryName ?? '' });
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
 
-  // Any write of the screen on its way: a pick from a choice, the hook's own saves, the submit.
+  // Any write of the screen on its way: a pick from a choice, the card's save, the submit.
   const isWaitedOn = useIsWaitedOn(saveGamePicksWrite);
-
-  // The next run of any write of the screen takes this hook's last pick refusal away, as it does
-  // a choice's: a refused pick's notice does not stand beside the "Saved" of one made after
-  // it. The refusal is kept with the run it came from and shows while that run is the last one.
-  const latestRun = useLatestRunOf(saveGamePicksWrite);
-  const [pickRefusal, setPickRefusal] = useState<{ error: Error; run: number } | null>(null);
-  if (pickSave.error !== null && pickRefusal?.error !== pickSave.error) setPickRefusal({ error: pickSave.error, run: latestRun });
-  const pickError = pickSave.error !== null && pickRefusal?.error === pickSave.error && pickRefusal.run === latestRun ? pickSave.error : null;
 
   /** Once the card's name and tiebreaker are saved, its fields show the saved ones. */
   const clearDrafts = () => {
@@ -233,18 +224,6 @@ export function useGamePicks({
     card,
     gamePicksQuery,
     name,
-    picks: {
-      error: pickError,
-      /**
-       * The picks this hook saves (a bracket's) take no press: one is being
-       * saved, or the card's save or submit is running. A pick pressed then could still be on its
-       * way when the submit goes.
-       */
-      isBusy: isWaitedOn,
-      /** Saves the picks a press made. A refusal shows by the games, from `error`. */
-      save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }),
-      savedInPlace: pickSave.savedInPlace,
-    },
     tiebreaker: { draft: tiebreakerDraft, setDraft: setTiebreakerDraft },
   };
 }

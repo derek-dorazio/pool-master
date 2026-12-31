@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { bracketContestFixture, gamePicksFixture } from './test/bracket-fixtures';
-import { useGamePicks } from './use-game-picks';
+import { saveGamePicksWrite, useGamePicks } from './use-game-picks';
+import { useWrite } from '@/lib/api-writes';
 import { getShownToasts } from '@/lib/toast-store';
 import { listContestEntriesQueryKey, getBracketLeaderboardQueryKey, getGamePicksQueryKey } from '@/lib/api';
 
@@ -33,7 +34,16 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     <MemoryRouter><QueryClientProvider client={queryClient}>{children}</QueryClientProvider></MemoryRouter>
   );
   const contest = bracketContestFixture({ status: contestStatus });
-  const view = renderHook(() => useGamePicks({ contest, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID }), { wrapper });
+  const path = { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID };
+  // A pick is saved by its pick choice, never by the hook: `pick` is that save's write, run here as a choice runs it.
+  const view = renderHook(() => {
+    const pick = useWrite(saveGamePicksWrite);
+    return {
+      ...useGamePicks({ contest, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID }),
+      pick,
+      savePick: (body: Parameters<typeof pick.run>[0]['body']) => void pick.run({ path, body }),
+    };
+  }, { wrapper });
   const picksKey = getGamePicksQueryKey({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } });
   const refetchInterval = () => (queryClient.getQueryCache().find({ queryKey: picksKey })?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
   return { ...view, contest, invalidated, picksKey, queryClient, refetchInterval };
@@ -64,11 +74,11 @@ describe('useGamePicks', () => {
     saveGamePicksMock.mockResolvedValue({ data: saved });
     const { contest, picksKey, queryClient, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
-    expect(result.current.picks.savedInPlace.isShown).toBe(false);
+    expect(result.current.pick.savedInPlace.isShown).toBe(false);
 
-    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
 
-    await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
+    await waitFor(() => expect(result.current.pick.savedInPlace.isShown).toBe(true));
     expect(saveGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID },
       body: { picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] },
@@ -83,8 +93,8 @@ describe('useGamePicks', () => {
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
     act(() => result.current.tiebreaker.setDraft('151'));
-    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
-    await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    await waitFor(() => expect(result.current.pick.savedInPlace.isShown).toBe(true));
     expect(result.current.tiebreaker.draft).toBe('151');
 
     await act(async () => { await result.current.card.save({ tiebreakerValue: 151 }); });
@@ -98,7 +108,7 @@ describe('useGamePicks', () => {
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
 
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
   });
@@ -108,9 +118,9 @@ describe('useGamePicks', () => {
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
 
-    await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
+    await waitFor(() => expect(result.current.pick.savedInPlace.isShown).toBe(true));
     expect(getShownToasts()).toHaveLength(0);
   });
 
@@ -124,16 +134,16 @@ describe('useGamePicks', () => {
     expect(getShownToasts().map((toast) => toast.title)).toEqual(['Tiebreaker saved']);
   });
 
-  it('reads the picks again after a refused pick save, keeps the refusal for the games and does not say Saved', async () => {
+  it('reads the picks again after a refused pick save, keeps the refusal with the pick and does not say Saved', async () => {
     saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Started.' } }, status: 409 });
     const { invalidated, picksKey, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    act(() => result.current.picks.save({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
 
-    await waitFor(() => expect(result.current.picks.error).not.toBeNull());
+    await waitFor(() => expect(result.current.pick.error).not.toBeNull());
     expect(invalidated).toContainEqual(picksKey);
-    expect(result.current.picks.savedInPlace.isShown).toBe(false);
+    expect(result.current.pick.savedInPlace.isShown).toBe(false);
     // The card's save is a write of its own, so the card shows no refusal of a pick.
     expect(result.current.card.saveError).toBeNull();
   });
