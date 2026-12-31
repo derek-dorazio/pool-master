@@ -19,11 +19,19 @@ describe("TextLink", () => {
     expect(link.className).not.toMatch(/(^| )text-/);
   });
 
-  it("underlines a name only on hover, and is as tall as a phone's tap target", () => {
+  it("underlines a name only on hover", () => {
     const link = show(<TextLink to="/">Casey Crushers</TextLink>);
 
-    expect(link).toHaveClass("hover:underline", "max-sm:min-h-11");
+    expect(link).toHaveClass("hover:underline");
     expect(link).not.toHaveClass("underline");
+  });
+
+  it.each([
+    ["a name", <TextLink key="1" to="/">Casey Crushers</TextLink>],
+    ["a name cut short", <TextLink key="2" to="/" truncate>Casey Crushers</TextLink>],
+    ["a link on its own line", <TextLink key="3" to="/" underline="always">Already running</TextLink>],
+  ])("gives %s a phone's reach and hands the same space back, so the rows of a list stay close", (_kind, element) => {
+    expect(show(element)).toHaveClass("max-sm:py-3.5", "max-sm:-my-3.5");
   });
 
   it("is always underlined inside a sentence and stays part of its line, so the sentence wraps as one", () => {

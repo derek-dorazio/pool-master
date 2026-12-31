@@ -187,7 +187,7 @@ Words that open a page: an entry's or a team's name in a list, a link inside a s
 - **Props that matter:** `to`; `underline` (`hover` for a name where names open, `always` inside a
   sentence or on a line of its own); `truncate`; and `Text`'s `variant`, `tone`, `size`, `weight`.
   It takes the size and colour of the text around it unless told otherwise, and owns its focus
-  ring and phone tap target.
+  ring and phone tap target, which reaches 44px without taking room from its neighbours.
 - **Don't:** use it for a step the page offers beside its content, such as "See plans" under a
   setting (a `LinkButton`), or for a card or picture that opens a page as a whole (a `LinkTile`).
 - **Story:** [text-link.stories.tsx](./text-link.stories.tsx)

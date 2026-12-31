@@ -24,7 +24,7 @@ export function BracketChampionCard({ champion, isOwnEntry }: { champion: Bracke
         tone={champion.isOut ? 'danger' : 'default'}
         variant="display"
       >
-        <span className={champion.isOut ? 'inline-flex items-center gap-1 line-through' : undefined} data-testid="bracket-champion-name">
+        <span className={champion.isOut ? 'inline-flex items-center gap-1 align-top line-through' : undefined} data-testid="bracket-champion-name">
           {champion.isOut ? <X aria-label={displayString('page.contests.championOut')} size={16} strokeWidth={3} /> : null}
           {champion.team.name}
         </span>

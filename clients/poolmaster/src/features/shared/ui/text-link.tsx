@@ -1,12 +1,13 @@
 import { Link, type LinkProps } from "react-router";
-import { cn, PHONE_TAP_TARGET } from "./class-names";
+import { cn } from "./class-names";
 import { Text, type TextProps } from "./text";
 
 /**
- * A phone's tap target for a link that must keep its own box: cut short, or part of a sentence.
- * It reaches 44px as an item of a row or a cell, and does nothing to a link inside a line.
+ * A phone's tap target that takes none of the page: the link reaches at least 44px tall, and the
+ * margin gives back exactly what the padding added, so its neighbours stay where plain words would
+ * leave them, on one line or wrapped over several. The two values must stay equal.
  */
-const TAP_TARGET_IN_A_ROW = "max-sm:min-h-11 max-sm:content-center";
+const PHONE_REACH = "max-sm:-my-3.5 max-sm:py-3.5";
 
 type TextLinkProps = Pick<TextProps, "size" | "tone" | "truncate" | "variant" | "weight"> & {
   /** The words of the link: a record's name, or what the page it opens is. */
@@ -35,7 +36,7 @@ export function TextLink({ children, size = "inherit", testId, to, truncate = fa
         className={cn(
           "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           underline === "always" ? "underline" : "hover:underline",
-          truncate || underline === "always" ? TAP_TARGET_IN_A_ROW : PHONE_TAP_TARGET,
+          PHONE_REACH,
         )}
         data-testid={testId}
         title={truncate ? children : undefined}
