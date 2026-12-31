@@ -1573,7 +1573,7 @@ instead of a database table.
     until a root admin saves the group.
   - A domain rule's own number, keyed by nothing (a time window, a limit). Its home is the
     object it belongs to (**Prefer a property on what already exists**, above), or a platform
-    setting if it changes without a deployment.
+    setting if the owner asks for it to change without a deployment.
     A fact about one league or season is a column (*Per-league facts*, above).
 - **What is outside the domain model.** This is the whole list (`architecture-principles.md`
   §2). Anything else is in the model.
