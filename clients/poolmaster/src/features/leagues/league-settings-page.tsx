@@ -6,16 +6,15 @@ import {
   formatDateDisplay,
   IconAvatar,
   LinkButton,
-  loadingText,
   LockedSection,
   Notice,
   PageHeader,
   SectionBody,
   SectionCard,
   SectionRow,
+  rowValueOf,
   SectionRows,
   SectionStack,
-  Text,
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
@@ -62,7 +61,7 @@ export function LeagueSettingsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
-  const { members } = useLeagueMembersQuery(leagueId);
+  const { members, query: membersQuery } = useLeagueMembersQuery(leagueId);
   const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(leagueId);
   const { isRootAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -157,7 +156,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             name="Description"
             testId="league-settings-description"
-            value={league.description?.trim() || <span className="text-muted-foreground">{displayString('page.leagues.settingsNoDescription')}</span>}
+            {...(league.description?.trim() ? { value: league.description.trim() } : { valueNone: displayString('page.leagues.settingsNoDescription') })}
           />
           <SectionRow
             layout="setting"
@@ -174,9 +173,7 @@ export function LeagueSettingsPage() {
             )}
             name="Commissioners"
             testId="league-settings-commissioners"
-            value={!members
-              ? <Text variant="meta">{loadingText()}</Text>
-              : commissionerNames.join(', ')}
+            {...rowValueOf(membersQuery, () => ({ value: commissionerNames.join(', ') }))}
           />
         </SectionRows>
       </SectionCard>
@@ -225,9 +222,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             name={displayString('page.leagues.favoriteSportsFavorites')}
             testId="league-settings-event-emails-sport-leagues"
-            value={favoritesQuery.data
-              ? describeFavoriteSportLeagues(favoritesQuery.data.favoriteSportLeagueIds)
-              : <span className="text-muted-foreground">{favoritesQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</span>}
+            {...rowValueOf(favoritesQuery, ({ favoriteSportLeagueIds }) => ({ value: describeFavoriteSportLeagues(favoriteSportLeagueIds) }))}
           />
           <SectionRow
             layout="setting"

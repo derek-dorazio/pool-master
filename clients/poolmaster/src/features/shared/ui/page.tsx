@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
 import { BackButton } from "./named-buttons";
-import { FactValue, type Fact } from "./fact-kinds";
 import { Stack } from "./layout";
 import { PageHeader, type PageHeaderProps } from "./page-header";
 import { PageHeaderPlaceholder } from "./pending-page";
@@ -14,13 +13,10 @@ import { isOneRead, useReads, type Read, type Reads, type ReadsData } from "./us
 type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Omit<TProps, TKey> : never;
 
 /**
- * A page's header as data: `PageHeader`'s props, with its fact line as `facts`. It takes no tabs:
+ * A page's header as data: `PageHeader`'s props, without a line the page drew. It takes no tabs:
  * moving between pages is navigation, which the app shell draws, never a page (#4309).
  */
-export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabsEnd" | "testId"> & {
-  /** The line under the title: what the thing is, in two or three facts. */
-  facts?: readonly Fact[];
-};
+export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabsEnd" | "testId">;
 
 /** Where a page leads when a read's thing is not there, or is not this viewer's to see. */
 export type WayBack = {
@@ -128,14 +124,8 @@ function ReadingPage<TReads extends Reads>({ children, header, ...reading }: Rea
   );
 }
 
-function HeaderOf({ header: { facts, ...header }, testId }: { header: PageFacts; testId: string }) {
-  return (
-    <PageHeader
-      {...header}
-      meta={facts?.length ? facts.map((fact, index) => <span key={index}><FactValue fact={fact} /></span>) : undefined}
-      testId={`${testId}-header`}
-    />
-  );
+function HeaderOf({ header, testId }: { header: PageFacts; testId: string }) {
+  return <PageHeader {...header} testId={`${testId}-header`} />;
 }
 
 /** Why a page's thing is over, as a status page's symbol, title and one line. */

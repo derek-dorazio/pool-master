@@ -18,6 +18,7 @@ import { cn } from "./class-names";
 import { InputFrame } from "./form-field";
 import { InfoPopover } from "./info-popover";
 import { InlinePair, Row } from "./layout";
+import { OnlyMineSwitch, type OnlyMineSwitchProps } from "./only-mine-switch";
 import { ReadStates } from "./read-states";
 import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
@@ -172,10 +173,11 @@ export type DataGridProps<TData> = {
    */
   waits?: DataGridWaits;
   /**
-   * A control for the whole list drawn at the right end of the search row, such as a
-   * leaderboard's "My entries" switch. The caller narrows `data` itself.
+   * The "My entries" switch at the right end of the search row, for a list whose read takes "only
+   * mine": the page holds the choice and hands it to its read, and the API answers the narrowed
+   * rows. The page never narrows them. Give it only while the list holds something of the viewer's.
    */
-  toolbarEnd?: ReactNode;
+  onlyMine?: OnlyMineSwitchProps;
   /**
    * The rows drawn under a row, such as an opened leaderboard entry's games; none while it is
    * closed. The caller decides which rows are open.
@@ -335,7 +337,8 @@ type GridUrlBinding = { value: string | null; write: (next: string | null) => vo
  *   string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box
  *   over every text column and all of a name's words) or the header's `searchTerm`; `views` (the
  *   list switch in the card's header, see *The list switch*), `viewFilter` (a `FilterPicker`'s
- *   props, beside the views, for the chosen one) and `waits` (where the rows' read
+ *   props, beside the views, for the chosen one), `onlyMine` (the "My entries" switch at the end of
+ *   the search row, for a read that takes it) and `waits` (where the rows' read
  *   stands, which `ListPage` and `ListSection` give); `showColumnFilters` (on by default: each filterable header
  *   shows a funnel). A list that can grow to hundreds of rows uses `search`. Each column states
  *   its type in `meta.type` (`DataGridColumnType`): `text`, `enum`, `boolean` (`nullable` adds
@@ -455,7 +458,7 @@ function DataGridBody<TData>({
   viewFilter,
   viewSwitch,
   waits,
-  toolbarEnd,
+  onlyMine,
   detailRows,
   landOnRowId = null,
   onFiltersChange,
@@ -627,15 +630,17 @@ function DataGridBody<TData>({
     </Button>
   ) : null;
 
+  const onlyMineSwitch = onlyMine ? <OnlyMineSwitch {...onlyMine} /> : null;
+
   return (
     <div className="grid gap-3">
-      {!viewSwitch && (search || canJump || toolbarEnd) ? (
+      {!viewSwitch && (search || canJump || onlyMineSwitch) ? (
         <Row gap="normal" justify="between">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
             {searchBox}
             {jumpButton}
           </div>
-          {toolbarEnd}
+          {onlyMineSwitch}
         </Row>
       ) : null}
       <DataGridFilterSummary
@@ -655,11 +660,11 @@ function DataGridBody<TData>({
               {viewSwitch}
               {viewFilter ? <FilterPicker {...viewFilter} /> : null}
             </div>
-            {searchBox || jumpButton || toolbarEnd ? (
+            {searchBox || jumpButton || onlyMineSwitch ? (
               <div className="flex w-full items-center gap-2 sm:w-auto">
                 {searchBox ? <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">{searchBox}</div> : null}
                 {jumpButton}
-                {toolbarEnd}
+                {onlyMineSwitch}
               </div>
             ) : null}
           </div>

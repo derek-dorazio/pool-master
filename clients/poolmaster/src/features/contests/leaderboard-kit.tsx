@@ -8,7 +8,6 @@ import { ContestPageFrame } from './contest-header';
 import type { ScheduledEvent } from './schedule-changes';
 import { contestSchedule } from './use-contest-schedule';
 import { settledNote as defaultSettledNote, type BoardRow } from './leaderboard-columns';
-import { MyEntriesToggle } from './my-entries-toggle';
 import { useLinkedEntry } from './use-linked-entry';
 import { useMyEntriesFilter } from './use-my-entries-filter';
 
@@ -85,7 +84,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
         // Flipping the filter starts the board again from its first page, as the lineup board does.
         tableTestId={tableTestId}
         detailRows={detailRows}
-        toolbarEnd={hasMine ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : undefined}
+        onlyMine={hasMine ? { isOn: myEntriesFilter.isOn, onChange: myEntriesFilter.setOn, testId: 'contest-leaderboard-my-entries' } : undefined}
       />
     </LeaderboardSection>
   );

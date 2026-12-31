@@ -262,7 +262,7 @@ describe('Commissioner tools › Manage team', () => {
     renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
 
     expect(await screen.findByTestId('manage-team-identity')).toHaveTextContent('Second Team');
-    expect(screen.getByTestId('manage-team-identity')).toHaveTextContent('1 owner · Active');
+    expect(screen.getByTestId('manage-team-identity-meta')).toHaveTextContent('1 ownerActive');
     expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams/team-2/edit');
     expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('aria-disabled', 'false');
     expect(within(screen.getByTestId('manage-team-owners')).getByText('Morgan Member')).toBeInTheDocument();

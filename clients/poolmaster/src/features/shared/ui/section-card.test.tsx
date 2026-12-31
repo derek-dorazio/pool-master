@@ -1,3 +1,5 @@
+import { UserStatus } from "@poolmaster/contract";
+import { enumLabel } from "@poolmaster/contract/display-strings";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Award } from "lucide-react";
@@ -5,7 +7,10 @@ import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { resizeAll } from "@/test/resize-observer";
-import { SectionBody, SectionCard, SectionEmpty, SectionFooterLink, SectionNote, SectionRow, SectionRows, SectionStack, SectionTitle } from "./section-card";
+import { rowValueOf } from "./row-value";
+import { SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows, SectionStack, SectionTitle } from "./section-card";
+import { SectionFooterLink } from "./section-footer-link";
+import type { QueryLike } from "./use-reads";
 
 function inRouter(node: ReactNode) {
   return render(<MemoryRouter>{node}</MemoryRouter>);
@@ -555,5 +560,68 @@ describe("SectionStack", () => {
 
     expect(screen.getByTestId("stack")).toHaveClass("divide-y", "divide-border");
     expect(screen.getByTestId("stack-body")).toHaveTextContent("A notice");
+  });
+});
+
+describe("SectionRow value", () => {
+  const LAYOUTS = ["row", "setting", "stacked"] as const;
+
+  it.each(LAYOUTS)("draws a fact by its kind in a %s row", (layout) => {
+    render(<SectionRows><SectionRow layout={layout} name="Status" value={{ kind: "status", enumName: "UserStatus", value: UserStatus.INACTIVE }} valueTestId="value" /></SectionRows>);
+
+    expect(screen.getByTestId("value")).toHaveTextContent(enumLabel("UserStatus", UserStatus.INACTIVE));
+  });
+
+  it.each(LAYOUTS)("says in the row's own words that a %s row has nothing, apart from a value", (layout) => {
+    render(<SectionRows><SectionRow layout={layout} name="Description" valueNone="Not set" valueTestId="value" /></SectionRows>);
+
+    expect(screen.getByTestId("value")).toHaveTextContent(/^Not set$/);
+    expect(screen.getByText("Not set")).toHaveAttribute("data-value-state", "none");
+  });
+
+  const read = (over: Partial<QueryLike<string[]>>): QueryLike<string[]> => ({ data: undefined, isError: false, error: null, refetch: vi.fn(), ...over });
+  const members = (names: string[]) => (names.length ? { value: names.join(", ") } : { valueNone: "None" });
+  const drawRead = (query: QueryLike<string[]>) => render(<SectionRows><SectionRow layout="setting" name="Commissioners" testId="row" {...rowValueOf(query, members)} /></SectionRows>);
+
+  it("holds a loading value's place with a bar that is not read out, row by row", () => {
+    drawRead(read({}));
+
+    expect(screen.getByTestId("section-row-value-loading")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("row")).toHaveTextContent(/^Commissioners$/);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("says a value could not load, with no Try again in the row", () => {
+    drawRead(read({ isError: true, error: new Error("down") }));
+
+    expect(screen.getByText("Couldn't load")).toHaveAttribute("data-value-state", "failed");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the read's answer, or that it holds nothing", () => {
+    const { unmount } = drawRead(read({ data: ["Sam", "Casey"] }));
+    expect(screen.getByTestId("row")).toHaveTextContent(/^CommissionersSam, Casey$/);
+    unmount();
+
+    drawRead(read({ data: [] }));
+    expect(screen.getByTestId("row")).toHaveTextContent(/^CommissionersNone$/);
+  });
+
+  it("takes one of a value, words for none and a state, never two", () => {
+    const refused = [
+      // @ts-expect-error -- a value and words for having none
+      <SectionRow key="none" name="Clock" value="24 hour" valueNone="Not set" />,
+      // @ts-expect-error -- a value and a state
+      <SectionRow key="state" name="Clock" value="24 hour" valueState="loading" />,
+      // @ts-expect-error -- a second line takes words, not a drawing
+      <SectionRow key="note" name="Clock" note={<span>24 hour</span>} />,
+    ];
+    expect(refused).toHaveLength(3);
+  });
+
+  it("gives its second line the row's test id with -note", () => {
+    render(<SectionRows><SectionRow name="Masters" note="You're 3rd" testId="row" /></SectionRows>);
+
+    expect(screen.getByTestId("row-note")).toHaveTextContent(/^You're 3rd$/);
   });
 });

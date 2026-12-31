@@ -68,6 +68,9 @@ export type Fact =
   | TeamFact
   | NameFact;
 
+/** An enum the API sent, for a slot that takes only a status. */
+export type StatusFact = Extract<Fact, { kind: "status" }>;
+
 /** Stands for a figure the API has not sent yet, such as an entry's place before anything is scored, or a team not picked. */
 const NOTHING_YET = "—";
 

@@ -2,12 +2,11 @@ import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
-import { EmptyState, ExpandableRow, Input, LinkButton, MineMarker, Text, Tile, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
+import { EmptyState, ExpandableRow, Input, LinkButton, MineMarker, Text, Tile, rowCountText, useDisplayPreferences, OnlyMineSwitch } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from './contest-events';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { isMySquadsEntry, toBoardRow } from './leaderboard-columns';
 import { LeaderboardSection } from './leaderboard-kit';
-import { MyEntriesToggle } from './my-entries-toggle';
 import { OpenedLeaderboardRow } from './opened-leaderboard-row';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { useMyEntriesFilter } from './use-my-entries-filter';
@@ -155,7 +154,7 @@ export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCod
             />
           </div>
           {/* #1750 — the switch is offered when the whole board holds one of the viewer's entries. */}
-          {entries.some(isMine) ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : null}
+          {entries.some(isMine) ? <OnlyMineSwitch isOn={myEntriesFilter.isOn} onChange={myEntriesFilter.setOn} testId="contest-leaderboard-my-entries" /> : null}
         </div>
       ) : null}
       {entries.length > 0 ? (

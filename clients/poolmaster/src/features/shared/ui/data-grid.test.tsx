@@ -678,10 +678,16 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
       expect(names()).toEqual([expect.stringContaining("Gamma")]);
     });
 
-    it.each([["with views", LIFECYCLES], ["without views", undefined]])("draws the caller's toolbar control after the search, %s", (_name, views) => {
-      show({ toolbarEnd: <button data-testid="grid-toolbar-end" type="button">Mine</button>, views });
+    it.each([["with views", LIFECYCLES], ["without views", undefined]])("draws the My entries switch after the search, %s, and leaves the rows to the page's read", (_name, views) => {
+      const onChange = vi.fn();
+      show({ onlyMine: { isOn: false, onChange, testId: "grid-mine" }, views });
+      const rowsBefore = names();
 
-      expect(screen.getByTestId("grid-search").compareDocumentPosition(screen.getByTestId("grid-toolbar-end")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const mine = screen.getByRole("switch", { name: "My entries" });
+      expect(screen.getByTestId("grid-search").compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(mine);
+      expect(onChange).toHaveBeenCalledWith(true);
+      expect(names()).toEqual(rowsBefore);
     });
   });
 

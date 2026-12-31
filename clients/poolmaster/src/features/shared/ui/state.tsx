@@ -29,6 +29,11 @@ function surface(size: StateSize) {
   return size === "tile" ? "default" : undefined;
 }
 
+/** One faint bar standing where words will be. `state` draws it, and a row whose value is still loading. */
+export function PlaceholderBar({ className, testId }: { className: string; testId: string }) {
+  return <div aria-hidden="true" className={cn("h-3 rounded border border-border bg-row-alt", className)} data-testid={testId} />;
+}
+
 // Placeholder bars stagger their widths so they read as rows, not as one block.
 const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 
@@ -58,11 +63,7 @@ export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "t
       {rows > 0 ? (
         <div aria-hidden="true" className={cn("grid gap-2", size === "plain" ? "pt-3" : "px-4 pb-3.5")} data-testid="loading-placeholder-rows">
           {Array.from({ length: rows }, (_, index) => (
-            <div
-              className={cn("h-3 rounded border border-border bg-row-alt", PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length])}
-              data-testid="loading-placeholder-row"
-              key={index}
-            />
+            <PlaceholderBar className={PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length]} key={index} testId="loading-placeholder-row" />
           ))}
         </div>
       ) : null}
