@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { defaultRetryLabel, loadingText, queryErrorText } from "./state-copy";
+import { loadingText, queryErrorText } from "./state-copy";
 
 /**
  * `inline` is one line inside a card that already has its title, such as a section whose list is
@@ -10,7 +10,7 @@ import { defaultRetryLabel, loadingText, queryErrorText } from "./state-copy";
  * that stays put. `plain` is the line with no padding of its own, for a body that is already
  * padded (a `padded` section card, a form).
  */
-type StateSize = "tile" | "inline" | "plain";
+export type StateSize = "tile" | "inline" | "plain";
 
 /** The padding a state line takes: none when its host already pads it. */
 function linePadding(size: StateSize) {
@@ -28,6 +28,8 @@ const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 type LoadingStateProps = {
   /** What is loading, as "Loading members...". Defaults to `loadingText`. */
   body?: ReactNode;
+  /** An id for the words, for a control they explain (`aria-describedby`). */
+  lineId?: string;
   /** For a list: this many faint placeholder rows under the spinner line. */
   rows?: number;
   size?: StateSize;
@@ -35,10 +37,10 @@ type LoadingStateProps = {
 };
 
 /** Something is still loading: a spinner and what it is, plus faint placeholder rows for a list. */
-export function LoadingState({ body = loadingText(), rows = 0, size = "tile", testId }: LoadingStateProps) {
+export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "tile", testId }: LoadingStateProps) {
   return (
     <div aria-live="polite" className={frame(size)} data-testid={testId} role="status">
-      <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))}>
+      <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))} id={lineId}>
         <span
           aria-hidden="true"
           className="size-3.5 flex-none rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
@@ -62,15 +64,19 @@ export function LoadingState({ body = loadingText(), rows = 0, size = "tile", te
 }
 
 type ErrorStateProps = {
-  /** Another way out besides Retry, such as a link back to the welcome page. */
+  /** Another way out besides Try again, such as a link back to the welcome page. */
   action?: ReactNode;
   body?: ReactNode;
+  /** The failed read is running again: Try again shows it is busy. */
+  isRetrying?: boolean;
+  /** An id for the words, for a control they explain (`aria-describedby`). */
+  lineId?: string;
   /**
    * Runs the failed read again. Every failed read offers it; `null` says the failure is permanent
-   * (not found, no access), where reading again cannot help, and draws no Retry.
+   * (not found, no access), where reading again cannot help, and draws no Try again.
    */
   onRetry?: (() => void) | null;
-  retryLabel?: string;
+  ref?: Ref<HTMLDivElement>;
   size?: StateSize;
   testId?: string;
   /** A lead-in drawn in bold before the body, such as "League not found." */
@@ -78,17 +84,18 @@ type ErrorStateProps = {
 };
 
 /**
- * Something failed to load: one red line saying what, with Retry at its right. The message keeps
- * at least 15rem, so on a phone the actions drop under it rather than squeeze it to a word a line.
+ * Something failed to load: one red line saying what, with Try again at its right. The message keeps
+ * at least 13rem, so on a phone the actions drop under it rather than squeeze it to a word a line.
  */
-export function ErrorState({ action, body, onRetry, retryLabel = defaultRetryLabel(), size = "tile", testId, title }: ErrorStateProps) {
+export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, ref, size = "tile", testId, title }: ErrorStateProps) {
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-destructive", linePadding(size), frame(size))}
       data-testid={testId}
+      ref={ref}
       role="alert"
     >
-      <p className="min-w-0 flex-1 basis-60">
+      <p className="min-w-0 flex-1 basis-52" id={lineId}>
         {title ? <strong className="font-semibold">{title}</strong> : null}
         {title && body ? " " : null}
         {body ?? (title ? null : queryErrorText())}
@@ -96,7 +103,7 @@ export function ErrorState({ action, body, onRetry, retryLabel = defaultRetryLab
       {onRetry || action ? (
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {onRetry ? (
-            <RetryButton inLine label={retryLabel} onClick={onRetry} />
+            <RetryButton busy={isRetrying} inLine onClick={onRetry} />
           ) : null}
           {action}
         </span>
@@ -117,7 +124,7 @@ type EmptyStateProps = {
 /** There is nothing to show: one quiet italic line, so it never reads as data. */
 export function EmptyState({ action, body, size = "tile", testId, title }: EmptyStateProps) {
   if (size !== "tile") {
-    return <p className={cn("text-sm italic text-muted-foreground", linePadding(size))} data-testid={testId}>{body ?? title}</p>;
+    return <p className={cn("text-sm italic text-muted-foreground", size === "inline" ? "px-4 py-3.5" : undefined)} data-testid={testId}>{body ?? title}</p>;
   }
   return (
     <div className={cn("px-4 py-3.5", frame(size))} data-testid={testId}>
@@ -142,69 +149,4 @@ export function InlineError({ children, className, id, testId }: InlineErrorProp
       {children}
     </p>
   );
-}
-
-/** The parts of a TanStack query result that `QueryState` reads. */
-type QueryLike<T> = {
-  data: T | undefined;
-  isError: boolean;
-  /** The query's own `refetch`; its error offers Retry, which calls it. */
-  refetch: () => unknown;
-};
-
-/** An empty state needs both its words and its test; without them, data is never empty. */
-type QueryStateEmpty<T> =
-  | {
-      /** What to say when the data is there but holds nothing to show. */
-      empty: ReactNode;
-      /** Whether the data counts as empty. */
-      isEmpty: (data: T) => boolean;
-    }
-  | { empty?: never; isEmpty?: never };
-
-type QueryStateProps<T> = QueryStateEmpty<T> & {
-  children: (data: T) => ReactNode;
-  error?: ReactNode;
-  loading?: ReactNode;
-  query: QueryLike<T>;
-  /** For a list: placeholder rows under the loading line. */
-  rows?: number;
-  size?: StateSize;
-  testId?: string;
-};
-
-/**
- * One query's loading, error and empty states in place, and its data once it is there. Its error
- * offers Retry, which refetches the query. Loading is "no data and no error", so a disabled query
- * (`enabled: false`) shows the loading line until it runs; render nothing in its place when the
- * query may never run.
- */
-export function QueryState<T>({
-  children,
-  empty,
-  error = queryErrorText(),
-  isEmpty,
-  loading,
-  query,
-  rows,
-  size = "inline",
-  testId,
-}: QueryStateProps<T>) {
-  if (query.isError) {
-    return (
-      <ErrorState
-        body={error}
-        onRetry={() => void query.refetch()}
-        size={size}
-        testId={testId ? `${testId}-error` : undefined}
-      />
-    );
-  }
-  if (query.data === undefined) {
-    return <LoadingState body={loading} rows={rows} size={size} testId={testId ? `${testId}-loading` : undefined} />;
-  }
-  if (isEmpty?.(query.data)) {
-    return <EmptyState body={empty} size={size} testId={testId ? `${testId}-empty` : undefined} />;
-  }
-  return <>{children(query.data)}</>;
 }

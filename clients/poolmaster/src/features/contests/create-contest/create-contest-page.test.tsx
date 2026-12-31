@@ -514,7 +514,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(within(breadcrumb).getByRole('link', { name: 'Create contest' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
   });
 
-  it('says the event could not load, in red with Retry, and shows it once Retry succeeds', async () => {
+  it('says the event could not load, in red with Try again, and shows it once Try again succeeds', async () => {
     primeCommonMocks();
     const loadEvent = getEventMock.getMockImplementation();
     getEventMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
@@ -524,7 +524,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     const error = await screen.findByTestId('create-contest-page-error');
     expect(error).toHaveTextContent("We couldn't load this event.");
     if (loadEvent) getEventMock.mockImplementation(loadEvent);
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
   });
@@ -1893,7 +1893,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Super Bowl Squares'));
   });
 
-  it('says the games could not load, in red with Retry, and offers them once Retry succeeds', async () => {
+  it('says the games could not load, in red with Try again, and offers them once Try again succeeds', async () => {
     primeFootballMocks();
     const choices: unknown = await listEventSquaresGamesMock();
     listEventSquaresGamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
@@ -1904,7 +1904,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     const error = await screen.findByTestId('contest-squares-games-error');
     expect(error).toHaveTextContent("We couldn't load this event's games.");
     listEventSquaresGamesMock.mockResolvedValue(choices);
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('contest-squares-game')).toBeInTheDocument();
   });

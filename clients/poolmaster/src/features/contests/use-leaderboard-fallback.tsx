@@ -46,7 +46,7 @@ export function useLeaderboardFallback(
     return <LoadingState body={displayString('page.contests.boardLoading')} />;
   }
   if (isError || query.data === undefined) {
-    // A refusal (picks hidden, not a member) will not change on a second read, so it offers no Retry.
+    // A refusal (picks hidden, not a member) will not change on a second read, so it offers no Try again.
     const refusal = leaderboardRefusalOf(error);
     return (
       <ErrorState

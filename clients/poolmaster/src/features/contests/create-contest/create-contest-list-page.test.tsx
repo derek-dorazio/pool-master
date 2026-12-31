@@ -325,13 +325,13 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(listContestEventsMock).not.toHaveBeenCalled();
   });
 
-  it('says the events could not load, with Retry, and lists them once Retry succeeds', async () => {
+  it('says the events could not load, with Try again, and lists them once Try again succeeds', async () => {
     listContestEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     renderListPage();
 
     const error = await screen.findByTestId('create-contest-events-error');
     primeMocks();
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('create-contest-group-READY')).toBeInTheDocument();
   });

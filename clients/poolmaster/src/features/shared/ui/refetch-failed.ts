@@ -2,7 +2,7 @@
 type Refetchable = { isError: boolean; refetch: () => unknown };
 
 /**
- * Retry for a page that waits on several reads: runs again only the ones that failed, so a page
+ * Try again for a page that waits on several reads: runs again only the ones that failed, so a page
  * whose contest loaded but whose league did not reloads just the league.
  */
 export function refetchFailed(...queries: Refetchable[]): () => void {

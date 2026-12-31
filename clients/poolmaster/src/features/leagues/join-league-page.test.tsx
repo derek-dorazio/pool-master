@@ -278,7 +278,7 @@ describe('Joining a league from an invite link', () => {
 
     await screen.findByTestId('join-league-page');
     expect(await screen.findByText('We could not load this invitation.')).toBeInTheDocument();
-    expect(screen.getByTestId('join-league-invitation-error')).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.getByTestId('join-league-invitation-error')).toContainElement(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByRole('button', { name: 'Join league' })).not.toBeInTheDocument();
   });
 
@@ -299,7 +299,7 @@ describe('Joining a league from an invite link', () => {
     expect(acceptInvitationMock).not.toHaveBeenCalled();
   });
 
-  it('shows the not-found dead-link page for an invite code the server does not know, instead of a Retry', async () => {
+  it('shows the not-found dead-link page for an invite code the server does not know, instead of a Try again', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_NOT_FOUND', message: 'Not found.' } }, status: 404 });
 
@@ -307,7 +307,7 @@ describe('Joining a league from an invite link', () => {
 
     expect(await screen.findByRole('heading', { name: "This invitation link doesn't work" })).toBeInTheDocument();
     expect(screen.getByTestId('invitation-status-page')).toHaveAttribute('data-kind', 'notFound');
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('puts the team name and icon in a titled Your team section, with how teams work behind its (?), not in a hand-drawn box', async () => {

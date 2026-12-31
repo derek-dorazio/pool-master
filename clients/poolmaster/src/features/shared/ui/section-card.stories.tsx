@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { queryOptions } from "@tanstack/react-query";
 import { Button } from "./button";
 import { Checkbox } from "./form-field";
 import {
@@ -145,4 +146,75 @@ export const WithPictureRow: Story = {
       </SectionRows>
     ),
   },
+};
+
+type Entry = { id: string; name: string };
+const twoEntries: Entry[] = [{ id: "1", name: "Sharks 1" }, { id: "2", name: "Sharks 2" }];
+
+// The gallery has no API: these stand in for a feature's query options, by a promise that lands, fails or never settles.
+const storyRead = <T,>(name: string, queryFn: () => Promise<T>) => queryOptions({ queryKey: ["story", name], queryFn, retry: false });
+const entriesLoading = storyRead("entries-loading", () => new Promise<Entry[]>(() => undefined));
+const entriesFailed = storyRead("entries-failed", () => Promise.reject<Entry[]>(new Error("down")));
+const noEntries = storyRead("entries-none", () => Promise.resolve<Entry[]>([]));
+const someEntries = storyRead("entries", () => Promise.resolve(twoEntries));
+const contest = storyRead("contest", () => Promise.resolve({ name: "Masters Pool" }));
+
+const entryRows = (entries: Entry[]) => <SectionRows>{entries.map((entry) => <SectionRow key={entry.id} name={entry.name} />)}</SectionRows>;
+
+/** Given `reads`, the card runs them and draws the waiting itself: the title stays over placeholder rows. */
+export const ReadsLoading: StoryObj = {
+  render: () => <SectionCard reads={entriesLoading} title="Your entries">{entryRows}</SectionCard>,
+};
+
+/** One line and one Try again, which runs again only what failed. */
+export const ReadsFailed: StoryObj = {
+  render: () => <SectionCard reads={entriesFailed} title="Your entries">{entryRows}</SectionCard>,
+};
+
+/** The read answered with no rows. */
+export const ReadsEmpty: StoryObj = {
+  render: () => (
+    <SectionCard empty={{ when: (entries) => entries.length === 0, words: "You have no entries in a current contest." }} reads={noEntries} title="Your entries">
+      {entryRows}
+    </SectionCard>
+  ),
+};
+
+/** Two reads by name; the body runs once both are there, and the filter in the title offers what the answer holds. */
+export const ReadsBody: StoryObj = {
+  render: () => (
+    <SectionCard
+      reads={{ contest, entries: someEntries }}
+      title="Your entries"
+      trailing={({ entries }) => ({
+        label: "Entry",
+        onChange: () => undefined,
+        options: entries.map((entry) => ({ label: entry.name, value: entry.id })),
+        value: "1",
+      })}
+    >
+      {(data) => <SectionRows>{data.entries.map((entry) => <SectionRow facts={data.contest.name} key={entry.id} name={entry.name} />)}</SectionRows>}
+    </SectionCard>
+  ),
+};
+
+/** One of two reads failed: the section failed. */
+export const ReadsOneOfTwoFailed: StoryObj = {
+  render: () => <SectionCard reads={{ contest, entries: entriesFailed }} title="Your entries">{(data) => entryRows(data.entries)}</SectionCard>,
+};
+
+/** Edit stays in its place, held until the values it opens on are there. */
+export const ReadsLoadingWithEdit: StoryObj = {
+  render: () => <SectionCard edit={{ onClick: () => undefined }} reads={entriesLoading} title="Team details">{entryRows}</SectionCard>,
+};
+
+let tries = 0;
+const thirdTimeLucky = storyRead("entries-third-time", () => new Promise<Entry[]>((resolve, reject) => {
+  tries += 1;
+  setTimeout(() => (tries < 3 ? reject(new Error("down")) : resolve(twoEntries)), 800);
+}));
+
+/** Press Try again twice: the button stays, busy, while the read runs, fails once more, then the body lands. The keyboard keeps its place throughout. */
+export const ReadsTryAgain: StoryObj = {
+  render: () => <SectionCard padded reads={thirdTimeLucky} title="Your entries">{(entries) => <Text as="p">{entries.map((entry) => entry.name).join(", ")}</Text>}</SectionCard>,
 };

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
 import { refetchFailed } from "./refetch-failed";
-import { EmptyState, ErrorState, InlineError, LoadingState, QueryState } from "./state";
+import { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
 
 describe("LoadingState", () => {
   it("announces what is loading beside a spinner, with the shared default words when given none", () => {
@@ -69,15 +69,25 @@ describe("ErrorState", () => {
     expect(alert).toHaveClass("text-destructive");
   });
 
-  it("offers Retry, which runs the failed read again", () => {
+  it("offers Try again, which runs the failed read again", () => {
     const onRetry = vi.fn();
     render(<ErrorState body="We couldn't load the payments." onRetry={onRetry} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("leads with a bold title and keeps another way out beside Retry", () => {
+  it("shows Try again busy while the failed read is running again, and a press then sends nothing more", () => {
+    const onRetry = vi.fn();
+    render(<ErrorState isRetrying onRetry={onRetry} />);
+
+    const button = screen.getByRole("button", { name: "Try again" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(button);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it("leads with a bold title and keeps another way out beside Try again", () => {
     render(
       <ErrorState
         action={<Button>Back to welcome</Button>}
@@ -90,13 +100,13 @@ describe("ErrorState", () => {
     expect(screen.getByText("League not found.").tagName).toBe("STRONG");
     expect(screen.getByRole("alert")).toHaveTextContent("League not found. It may have been deleted.");
     expect(screen.getByRole("button", { name: "Back to welcome" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("says the shared failure words when it is given nothing to say, and offers no Retry without a read to run", () => {
+  it("says the shared failure words when it is given nothing to say, and offers no Try again without a read to run", () => {
     render(<ErrorState />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load this right now.");
+    expect(screen.getByRole("alert")).toHaveTextContent("That did not load.");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
@@ -134,78 +144,5 @@ describe("InlineError", () => {
     expect(error).toHaveClass("text-sm", "text-destructive");
     expect(error).toHaveAttribute("id", "price-error");
     expect(error).toHaveAttribute("data-testid", "save-error");
-  });
-});
-
-describe("QueryState", () => {
-  const renderRows = (rows: string[]) => <ul>{rows.map((row) => <li key={row}>{row}</li>)}</ul>;
-  const refetch = () => undefined;
-
-  it("shows the loading line, with placeholder rows when asked, while the query has no data", () => {
-    render(
-      <QueryState loading="Loading standings..." query={{ data: undefined, isError: false, refetch }} rows={2} testId="standings">
-        {renderRows}
-      </QueryState>,
-    );
-
-    expect(screen.getByRole("status")).toHaveTextContent("Loading standings...");
-    expect(screen.getByTestId("standings-loading")).toBeInTheDocument();
-    expect(screen.getAllByTestId("loading-placeholder-row")).toHaveLength(2);
-  });
-
-  it("shows the error line with Retry when the query failed, even if older data is still cached, and Retry refetches", () => {
-    const failedRefetch = vi.fn();
-    render(
-      <QueryState error="We couldn't load the standings." query={{ data: ["Avery"], isError: true, refetch: failedRefetch }} testId="standings">
-        {renderRows}
-      </QueryState>,
-    );
-
-    expect(screen.getByTestId("standings-error")).toHaveTextContent("We couldn't load the standings.");
-    expect(screen.queryByText("Avery")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(failedRefetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("says the shared failure words when the page gives none", () => {
-    render(<QueryState query={{ data: undefined, isError: true, refetch }}>{renderRows}</QueryState>);
-
-    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load this right now.");
-  });
-
-  it("shows the italic empty line when the data holds nothing to show", () => {
-    render(
-      <QueryState empty="No submitted entries yet." isEmpty={(rows) => rows.length === 0} query={{ data: [] as string[], isError: false, refetch }} testId="standings">
-        {renderRows}
-      </QueryState>,
-    );
-
-    expect(screen.getByTestId("standings-empty")).toHaveClass("italic");
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
-  });
-
-  it("renders its children with the data once it is there", () => {
-    render(<QueryState empty="Nobody yet." isEmpty={(rows) => rows.length === 0} query={{ data: ["Avery", "Blake"], isError: false, refetch }}>{renderRows}</QueryState>);
-
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Avery", "Blake"]);
-  });
-
-  it("draws its states in a card of their own when asked, for a page-level query", () => {
-    render(<QueryState query={{ data: undefined, isError: false, refetch }} size="tile">{renderRows}</QueryState>);
-
-    expect(screen.getByRole("status")).toHaveClass("rounded-lg", "border");
-  });
-
-  it("takes the empty words and the empty test only together, so an empty state never draws blank", () => {
-    render(
-      <>
-        {/* @ts-expect-error -- empty words without a test of emptiness */}
-        <QueryState empty="Nobody yet." query={{ data: ["Avery"], isError: false, refetch }}>{renderRows}</QueryState>
-        {/* @ts-expect-error -- a test of emptiness with nothing to say */}
-        <QueryState isEmpty={(rows: string[]) => rows.length === 0} query={{ data: ["Blake"], isError: false, refetch }}>{renderRows}</QueryState>
-      </>,
-    );
-
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });

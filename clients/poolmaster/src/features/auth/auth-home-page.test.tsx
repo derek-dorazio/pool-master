@@ -587,7 +587,7 @@ describe('AuthHomePage', () => {
     renderAuthHomePage({ pathname: '/', state: { from: '/team-invite/TEAMCODE1' } });
 
     expect(await screen.findByTestId('auth-invite-preview-error')).toBeVisible();
-    expect(within(screen.getByTestId('auth-invite-preview-error')).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('auth-invite-preview-error')).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining<Record<string, unknown>>({
         action: 'auth.teamInvitePreview.failed',
