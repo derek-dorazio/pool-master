@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "./simple-table";
+import { useState } from "react";
+import { SimpleTable, TableBody, TableCell, TableCheckCell, TableGroupRow, TableHead, TableHeaderCell, TableRow } from "./simple-table";
 
 const ROWS = [
   { place: 1, name: "Weekend Warriors 2", points: "-14" },
@@ -45,3 +46,55 @@ export const Inverse: Story = {
   args: { surface: "inverse" },
   decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],
 };
+
+const COLUMNS = ["Bronze", "Silver", "Gold", "Diamond"];
+const CHECKS = [
+  { name: "Live scores", included: [true, true, true, true] },
+  { name: "A name long enough to wrap", included: [false, true, true, true] },
+  { name: "Record book", included: [false, false, true, true] },
+];
+
+function Comparison({ highlighted, isFolded = false }: { highlighted?: string; isFolded?: boolean }) {
+  const [isOpen, setIsOpen] = useState(!isFolded);
+  return (
+    <SimpleTable firstColumn="stays">
+      <TableHead>
+        <tr>
+          <TableHeaderCell>Feature</TableHeaderCell>
+          {COLUMNS.map((column) => <TableHeaderCell align="center" isHighlighted={column === highlighted} key={column}>{column}</TableHeaderCell>)}
+        </tr>
+      </TableHead>
+      <TableBody>
+        <TableGroupRow colSpan={COLUMNS.length + 1} label="Limits" />
+        <TableRow>
+          <TableHeaderCell scope="row">Entries</TableHeaderCell>
+          <TableCell align="center" note={{ text: "You use 34", tone: "danger" }} numeric>20</TableCell>
+          {["50", "100", "500"].map((limit, index) => <TableCell align="center" isHighlighted={COLUMNS[index + 1] === highlighted} key={limit} numeric>{limit}</TableCell>)}
+        </TableRow>
+      </TableBody>
+      <TableBody>
+        <TableGroupRow colSpan={COLUMNS.length + 1} isOpen={isOpen} label="Extras" onToggle={() => setIsOpen(!isOpen)} summary={isOpen ? undefined : ["1 of 3", "2 of 3", "3 of 3", "3 of 3"]} />
+        {isOpen ? CHECKS.map((row) => (
+          <TableRow key={row.name}>
+            <TableHeaderCell scope="row">{row.name}</TableHeaderCell>
+            {COLUMNS.map((column, index) => <TableCheckCell included={row.included[index]} isHighlighted={column === highlighted} key={column} />)}
+          </TableRow>
+        )) : null}
+      </TableBody>
+    </SimpleTable>
+  );
+}
+
+/** Narrower than its columns and scrolled: the row names stay, with a hairline where the rest passes under. */
+export const FirstColumnStays: Story = {
+  render: () => <div className="w-64 bg-card"><Comparison highlighted="Silver" /></div>,
+  play: ({ canvasElement }) => {
+    canvasElement.querySelector("table")?.parentElement?.scrollTo({ left: 60 });
+  },
+};
+/** The one column that is the reader's own, or the one recommended. */
+export const HighlightedColumn: Story = { render: () => <div className="bg-card"><Comparison highlighted="Gold" /></div> };
+/** `TableCheckCell`: a tick or a dash, each with its words for a screen reader. */
+export const TickOrDash: Story = { render: () => <div className="bg-card"><Comparison /></div> };
+/** A folded group shows one figure per column. */
+export const FoldedGroupWithSummary: Story = { render: () => <div className="bg-card"><Comparison highlighted="Gold" isFolded /></div> };

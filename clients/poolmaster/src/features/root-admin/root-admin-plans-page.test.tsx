@@ -7,7 +7,7 @@ import { PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanConfig, SettingsGroup } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
+import { buildPlanEntitlements, buildPlanFeatureGroup, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { planGroupFixture } from './sport-test-fixtures';
 import { RootAdminPlansPage } from './root-admin-plans-page';
 import { z } from 'zod';
@@ -157,7 +157,7 @@ describe('RootAdminPlansPage', () => {
 
   it('groups each feature as the API groups it, keeping no list of its own', async () => {
     listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements()], {
-      featureGroups: [{ group: PlanFeatureGroup.HISTORY, features: [PlanFeature.EMAIL_CONTEST_RESULTS] }],
+      featureGroups: [buildPlanFeatureGroup(PlanFeatureGroup.HISTORY, [PlanFeature.EMAIL_CONTEST_RESULTS])],
     }) });
     renderPage();
 

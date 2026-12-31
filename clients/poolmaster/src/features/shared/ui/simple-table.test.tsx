@@ -4,6 +4,7 @@ import {
   SimpleTable,
   TableBody,
   TableCell,
+  TableCheckCell,
   TableGroupRow,
   TableHead,
   TableHeaderCell,
@@ -84,13 +85,13 @@ describe("SimpleTable", () => {
     expect(screen.getByRole("columnheader", { name: "Points" })).toHaveClass("text-right");
   });
 
-  it("tightens every cell in a compact table and keeps the default padding otherwise", () => {
+  it("tightens every cell in a compact table, and gives a default one more room above a phone's width", () => {
     const { unmount } = renderTable({ density: "compact" });
     expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-1", "py-1.5");
     unmount();
 
     renderTable({});
-    expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-4", "py-2");
+    expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-1", "py-2", "sm:px-2");
   });
 
   it("heads a group with its label spanning the columns, as a row group heading with no toggle", () => {
@@ -113,7 +114,7 @@ describe("SimpleTable", () => {
     render(
       <SimpleTable>
         <TableBody>
-          <TableGroupRow cells={<TableCell>4 of 12</TableCell>} isOpen={false} label="Emails" onToggle={onToggle} toggleTestId="toggle" />
+          <TableGroupRow colSpan={3} summary={["4 of 12", null]} isOpen={false} label="Emails" onToggle={onToggle} toggleTestId="toggle" />
         </TableBody>
       </SimpleTable>,
     );
@@ -121,8 +122,94 @@ describe("SimpleTable", () => {
     const toggle = screen.getByTestId("toggle");
     expect(toggle).toHaveAccessibleName("Emails");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("cell", { name: "4 of 12" })).toBeInTheDocument();
+    expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["4 of 12", ""]);
+    expect(screen.getByRole("rowheader", { name: "Emails" })).not.toHaveAttribute("colspan");
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the first column in place only when asked, and draws its edge only once the table has scrolled under it", () => {
+    const { unmount } = renderTable({});
+    expect(screen.getByRole("table")).toHaveAttribute("data-first-column", "scrolls");
+    expect(screen.getByRole("table")).not.toHaveClass("[&_tr>*:first-child]:sticky");
+    unmount();
+
+    render(
+      <SimpleTable data-testid="plans" firstColumn="stays">
+        <TableBody><TableRow><TableHeaderCell scope="row">Entries</TableHeaderCell><TableCell>20</TableCell></TableRow></TableBody>
+      </SimpleTable>,
+    );
+    const table = screen.getByRole("table");
+    expect(table).toHaveAttribute("data-first-column", "stays");
+    expect(table).toHaveClass("[&_tr>*:first-child]:sticky", "[&_tr>*:first-child]:left-0");
+    const edge = "[&_tr>*:first-child:not([colspan])]:shadow-[inset_-1px_0_0_var(--border)]";
+    expect(table).not.toHaveClass(edge);
+
+    fireEvent.scroll(screen.getByTestId("plans-scroll"), { target: { scrollLeft: 40 } });
+    expect(table).toHaveClass(edge);
+    fireEvent.scroll(screen.getByTestId("plans-scroll"), { target: { scrollLeft: 0 } });
+    expect(table).not.toHaveClass(edge);
+  });
+
+  it("gives a staying first cell each row's own fill, so nothing shows through it", () => {
+    render(
+      <SimpleTable firstColumn="stays">
+        <TableHead data-testid="head" tone="scoreboard"><tr><TableHeaderCell>Plan</TableHeaderCell></tr></TableHead>
+        <TableBody>
+          <TableGroupRow colSpan={1} label="Limits" testId="group" />
+          <TableRow data-testid="mine" isHighlighted><TableCell>Mine</TableCell></TableRow>
+        </TableBody>
+      </SimpleTable>,
+    );
+
+    expect(screen.getByRole("table")).toHaveClass("[--first-cell:var(--card)]");
+    expect(screen.getByTestId("head")).toHaveClass("[--first-cell:var(--surface-inverse)]");
+    expect(screen.getByTestId("group")).toHaveClass("[--first-cell:var(--muted)]");
+    expect(screen.getByTestId("mine")).toHaveClass("[--first-cell:color-mix(in_srgb,var(--primary)_10%,var(--card))]");
+  });
+
+  it("tints the cells of the highlighted column and no other", () => {
+    render(
+      <SimpleTable>
+        <TableHead><tr><TableHeaderCell>Free</TableHeaderCell><TableHeaderCell isHighlighted>Pro</TableHeaderCell></tr></TableHead>
+        <TableBody><TableRow><TableCell>20</TableCell><TableCell isHighlighted>50</TableCell></TableRow></TableBody>
+      </SimpleTable>,
+    );
+
+    for (const name of ["Pro", "50"]) {
+      const cell = screen.getByText(name);
+      expect(cell).toHaveAttribute("data-highlighted", "true");
+      expect(cell).toHaveClass("bg-primary/10");
+    }
+    for (const name of ["Free", "20"]) {
+      expect(screen.getByText(name)).not.toHaveAttribute("data-highlighted");
+    }
+  });
+
+  it("says Included or Not included to a screen reader where it draws a tick or a dash", () => {
+    render(
+      <SimpleTable><TableBody><TableRow><TableCheckCell included isHighlighted /><TableCheckCell included={false} /></TableRow></TableBody></SimpleTable>,
+    );
+
+    expect(screen.getByRole("cell", { name: "Included" })).toHaveAttribute("data-highlighted", "true");
+    expect(screen.getByRole("cell", { name: "Not included" })).not.toHaveAttribute("data-highlighted");
+  });
+
+  it("puts a note on its own line under the value, red when the reader must act on it", () => {
+    render(
+      <SimpleTable>
+        <TableBody>
+          <TableRow>
+            <TableCell note={{ text: "You use 34", tone: "danger", testId: "over" }}>20</TableCell>
+            <TableCell note={{ text: "Drafts included", tone: "muted", testId: "aside" }}>50</TableCell>
+            <TableCell note={null}>100</TableCell>
+          </TableRow>
+        </TableBody>
+      </SimpleTable>,
+    );
+
+    expect(screen.getByTestId("over")).toHaveClass("block", "text-destructive");
+    expect(screen.getByTestId("aside")).toHaveClass("block", "text-muted-foreground");
+    expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["20You use 34", "50Drafts included", "100"]);
   });
 });

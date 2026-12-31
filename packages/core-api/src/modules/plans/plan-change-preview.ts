@@ -75,6 +75,24 @@ export function capUsage(usage: LeaguePlanUsage): Record<PlanCap, number> {
   };
 }
 
+/** Whether what a league uses is more than a cap allows; one exactly at its cap is not over, and no cap is never over. */
+function isOverCap(used: number, cap: number | null): cap is number {
+  return cap !== null && used > cap;
+}
+
+/**
+ * For each cap, the plans whose limit is under what the league uses now (#4293), in the order given:
+ * the comparison's "you use" line. The league's own plan is among them when it is one.
+ */
+export function plansBelowUse(plans: readonly PlanEntitlements[], usage: LeaguePlanUsage): Record<PlanCap, LeaguePlan[]> {
+  const used = capUsage(usage);
+  const below = (cap: PlanCap) => plans.filter((plan) => isOverCap(used[cap], plan.caps[cap])).map((plan) => plan.plan);
+  return {
+    [PlanCap.ENTRIES_PER_CONTEST]: below(PlanCap.ENTRIES_PER_CONTEST),
+    [PlanCap.SPORTS_LEAGUES_PER_YEAR]: below(PlanCap.SPORTS_LEAGUES_PER_YEAR),
+  };
+}
+
 /**
  * What moving from `current` (the league's entitlements, its switches applied) to each of `plans`
  * other than its own would do, lowest plan first.
@@ -97,11 +115,9 @@ function planChangePreview(
   viewer: PlanChangeViewer,
 ): PlanChangePreview {
   const entriesCap = target.caps[PlanCap.ENTRIES_PER_CONTEST];
-  const contestsOverEntries = entriesCap === null
-    ? []
-    : usage.openContests
-      .filter((contest) => contest.entryCount > entriesCap)
-      .sort((left, right) => right.entryCount - left.entryCount);
+  const contestsOverEntries = usage.openContests
+    .filter((contest) => isOverCap(contest.entryCount, entriesCap))
+    .sort((left, right) => right.entryCount - left.entryCount);
   const sportLeaguesCap = target.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
   const busiest = busiestYear(usage);
   return {
@@ -110,7 +126,7 @@ function planChangePreview(
     isUpgrade: LeaguePlanOrder.orderIndex[target.plan] > LeaguePlanOrder.orderIndex[current.plan],
     entriesLimit: contestsOverEntries.length ? entriesCap : null,
     contestsOverEntries,
-    sportLeaguesOver: sportLeaguesCap !== null && busiest !== null && busiest.sportLeagueIds.length > sportLeaguesCap
+    sportLeaguesOver: busiest !== null && isOverCap(busiest.sportLeagueIds.length, sportLeaguesCap)
       ? { championshipYear: busiest.championshipYear, sportLeagueIds: busiest.sportLeagueIds, limit: sportLeaguesCap }
       : null,
     hiddenFeatures: Object.values(PlanFeature)
