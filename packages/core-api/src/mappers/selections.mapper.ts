@@ -123,6 +123,7 @@ export function toSelectionPickResponse(result: SelectionPickResult): SelectionP
     entryId: result.entryId,
     sportEventId: result.sportEventId,
     entryStatus: result.entryStatus,
+    returnedToDraft: result.returnedToDraft,
     picks: result.picks.map(toPickHistoryDto),
     lineupSummary: result.lineupSummary,
   };

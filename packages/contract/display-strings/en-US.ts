@@ -4596,7 +4596,6 @@ export const enUS = {
       peekNone: 'None',
       peekTeamPage: 'Team page',
       peekTeamSubtitle: 'Team · {{owners}}',
-      optionYourPick: 'Your pick',
       optionUsed: 'Used · {{where}}',
       optionPicked: 'Picked',
       viewRounds: '{{group}} rounds',

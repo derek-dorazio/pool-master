@@ -246,7 +246,7 @@ test('act 3: a new member joins, picks every game of week 1, saves the tiebreake
     for (const [index, pick] of week1Picks.entries()) {
       const teamTestId = `pick-em-game-${pick.roundNumber}-${pick.matchNumber}-team-${pick.sportEventParticipantId}`;
       await submitAndRead(page, teamTestId, 'PUT', await gamePicksPath());
-      await expect(page.getByTestId(teamTestId)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId(teamTestId)).toBeChecked();
       await expect(page.getByTestId('pick-em-picked-count')).toHaveText(`${index + 1} of ${week1Picks.length}`);
     }
   });

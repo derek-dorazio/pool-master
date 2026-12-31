@@ -7,7 +7,7 @@ import {
   ErrorState,
   formatDateTimeDisplay,
   LoadingState,
-  SavedLine,
+  PicksSavedLine,
   SectionCard,
   StatStrip,
   useDisplayPreferences,
@@ -27,14 +27,12 @@ import {
   isPlayoffSurvivor,
   isSurvivorWeek,
   survivorPickTeam,
-  teamPick,
   tiebreakerLabel,
   weekSubmitHint,
   type PickEmGame,
-  type PickEmTeam,
 } from './pick-em-week';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
-import { useGamePicks } from './use-game-picks';
+import { gameSidePick, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 
 /** Why a voided pick no longer counts: the API's reason, or the slot its game moved to. */
@@ -102,7 +100,6 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const isSurvivor = isSurvivorWeek(gamePicks);
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
-  const pick = (game: PickEmGame, team: PickEmTeam) => picks.save({ picks: [teamPick(game, team, gamePicks.mode)] });
   const pickInstruction = displayString('page.contests.pickEmTapEachGame');
   const rank = (game: PickEmGame, value: number | null) => {
     const ranked = confidencePicks(gamePicks.games, game, value);
@@ -195,14 +192,14 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
         testId="pick-em-picks"
         title={canChange ? (isSurvivor ? displayString('page.contests.pickEmPickAWinner') : displayString('page.contests.pickEmPickEachGame')) : displayString('page.contests.pickEmPicks')}
         titleTestId="contest-entry-builder-heading"
-        trailing={canChange ? <SavedLine savedInPlace={picks.savedInPlace} testId="pick-em-picks-saved" /> : undefined}
+        trailing={canChange ? <PicksSavedLine testId="pick-em-picks-saved" write={saveGamePicksWrite} /> : undefined}
       >
         <PickEmGames
           canChange={canChange}
           gamePicks={gamePicks}
-          isBusy={picks.isBusy}
+          isRankHeld={picks.isBusy}
           onConfidence={rank}
-          onPick={pick}
+          pressOf={(game, team) => ({ pick: gameSidePick(contest, { entryId, contestSeasonSlotId: slot.entrySlotId, mode: gamePicks.mode }, game, team) })}
         />
       </SectionCard>
 
