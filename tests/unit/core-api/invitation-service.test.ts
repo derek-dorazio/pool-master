@@ -996,9 +996,9 @@ describe('InvitationService', () => {
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
 
-      await expect(service.acceptInvitation('valid-code', 'new-user')).resolves.toEqual(
-        expect.objectContaining({ id: 'new-membership-id' }),
-      );
+      await expect(service.acceptInvitation('valid-code', 'new-user')).resolves.toMatchObject({
+        membership: { id: 'new-membership-id' },
+      });
       expect(membershipRepo.create).toHaveBeenCalledWith(expect.anything(), expect.arrayContaining([
         expect.objectContaining({ type: 'LEAGUE_JOIN_SUCCESS_EMAIL', payload: { leagueInvitationId: 'invite-1', userId: 'new-user' } }),
       ]));

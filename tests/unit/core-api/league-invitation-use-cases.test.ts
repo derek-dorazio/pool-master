@@ -381,7 +381,7 @@ describe('InvitationService — accepting', () => {
     const invitation = seedInvitation(world, league, commissioner);
     const newcomer = world.addUser({ firstName: 'Nia', lastName: 'New', email: 'invitee@example.com' });
 
-    const membership = await service.acceptInvitation(invitation.inviteCode, newcomer.id);
+    const { membership } = await service.acceptInvitation(invitation.inviteCode, newcomer.id);
 
     expect(membership).toMatchObject({ role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE });
     expect(world.squadMembershipOf(league.id, newcomer.id)?.status).toBe(SquadMembershipStatus.ACTIVE);
@@ -415,7 +415,7 @@ describe('InvitationService — accepting', () => {
     world.tables.squadMemberships.patch(formerSquadMembership.id, { joinedAt: firstJoin });
     const invitation = seedInvitation(world, league, commissioner);
 
-    const rejoined = await service.acceptInvitation(invitation.inviteCode, former.id);
+    const { membership: rejoined } = await service.acceptInvitation(invitation.inviteCode, former.id);
 
     expect(rejoined.id).toBe(membership.id);
     expect(world.membershipOf(league.id, former.id)).toMatchObject({
@@ -539,7 +539,7 @@ describe('InvitationService — accepting', () => {
     const newcomer = world.addUser({ email: 'nia@example.com' });
 
     await expect(service.acceptInvitation(invitation.inviteCode, newcomer.id)).resolves.toMatchObject({
-      status: LeagueMembershipStatus.ACTIVE,
+      membership: { status: LeagueMembershipStatus.ACTIVE },
     });
     expect(world.tables.leagueInvitations.get(invitation.id)?.status).toBe(InvitationStatus.ACCEPTED);
   });
@@ -551,7 +551,7 @@ describe('InvitationService — accepting', () => {
     const newcomer = world.addUser({ email: 'nia@example.com' });
 
     await expect(service.acceptInvitation(invitation.inviteCode, newcomer.id)).resolves.toMatchObject({
-      status: LeagueMembershipStatus.ACTIVE,
+      membership: { status: LeagueMembershipStatus.ACTIVE },
     });
     await expect(service.sendJoinWelcome(invitation.id, newcomer.id)).rejects.toThrow('contest lookup timed out');
 
@@ -619,7 +619,7 @@ describe('InvitationService — who may accept, and inactive leagues', () => {
     const invitee = world.addUser({ email: 'Invitee@Example.com' });
 
     await expect(service.acceptInvitation(invitation.inviteCode, invitee.id))
-      .resolves.toMatchObject({ status: LeagueMembershipStatus.ACTIVE });
+      .resolves.toMatchObject({ membership: { status: LeagueMembershipStatus.ACTIVE } });
   });
 
   it('lets anyone holding a LINK invitation join, whatever their email', async () => {
@@ -628,7 +628,7 @@ describe('InvitationService — who may accept, and inactive leagues', () => {
     const anyone = world.addUser({ email: 'anyone@example.com' });
 
     await expect(service.acceptInvitation(link.inviteCode, anyone.id))
-      .resolves.toMatchObject({ status: LeagueMembershipStatus.ACTIVE });
+      .resolves.toMatchObject({ membership: { status: LeagueMembershipStatus.ACTIVE } });
   });
 
   it('refuses to send email invitations for an inactive league with LEAGUE_INACTIVE, recording none', async () => {
