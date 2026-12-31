@@ -3,9 +3,9 @@ import { Text } from "./text";
 import { Tile } from "./tile";
 import { TrophyMark, type TrophyMetal } from "./trophy-mark";
 
-/** One place on a final contest's podium: its words over the names, the entries there and their score. */
+/** One place of a final contest or championship: its words over the names, the entries there and their score. */
 export type WinnersPlace = {
-  /** "Winner", "Tied for 1st", "2nd" or "Tied for 3rd". */
+  /** "Winner", "Champion", "Tied for 1st", "2nd" or "Tied for 3rd", in the caller's words. */
   label: string;
   metal: TrophyMetal;
   /** Every entry at the place, a tie naming each one. */
@@ -15,9 +15,11 @@ export type WinnersPlace = {
 };
 
 /**
- * A final contest's winners (#1768), above its standings: a gold-edged card with the gold
- * trophy, the winner and their score, 2nd and 3rd beside it in small boxes with silver and
- * bronze trophies, and, when the viewer entered, one blue line with their finish.
+ * The winners of a final contest (#1768) or a championship, above the standings: a gold-edged
+ * card with the gold trophy, the winner and their score, 2nd and 3rd beside it in small boxes
+ * with silver and bronze trophies, and, when the viewer entered, one blue line with their finish.
+ * Names wrap and every score has its own line, so neither is cut off at any width (#4308). 2nd and
+ * 3rd are one height with the score at the bottom, so their scores line up when a name wraps.
  */
 export function WinnersBanner({
   runnersUp,
@@ -34,21 +36,28 @@ export function WinnersBanner({
 }) {
   return (
     <Tile as="section" aria-label={displayString('page.shared.winnersBannerWinners')} className="space-y-3" data-testid={testId} edge="open">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex items-center gap-3" data-testid={`${testId}-winner`}>
           <TrophyMark className="h-12 w-12 shrink-0" metal={winner.metal} />
           <div className="min-w-0">
             <Text variant="label">{winner.label}</Text>
-            <Text as="p" data-testid={`${testId}-winner-names`} size="lg" variant="display">{winner.names.join(", ")}</Text>
+            <div className="break-words" data-testid={`${testId}-winner-names`}>
+              <Text as="p" size="lg" variant="display">{winner.names.join(", ")}</Text>
+            </div>
             <Text as="p" data-testid={`${testId}-winner-score`} tone="muted" variant="value">{winner.score}</Text>
           </div>
         </div>
         {runnersUp.map((place) => (
-          <Tile className="flex items-center gap-2" data-testid={`${testId}-${place.metal}`} key={place.metal} padding="sm" variant="subtle">
-            <TrophyMark className="h-6 w-6 shrink-0" metal={place.metal} />
-            <div className="min-w-0">
+          <Tile className="flex gap-2" data-testid={`${testId}-${place.metal}`} key={place.metal} padding="sm" variant="subtle">
+            <TrophyMark className="h-6 w-6 shrink-0 self-center" metal={place.metal} />
+            <div className="flex min-w-0 flex-col">
               <Text variant="label">{place.label}</Text>
-              <Text as="p" truncate>{`${place.names.join(", ")} · ${place.score}`}</Text>
+              <div className="break-words" data-testid={`${testId}-${place.metal}-names`}>
+                <Text as="p">{place.names.join(", ")}</Text>
+              </div>
+              <div className="mt-auto">
+                <Text as="p" data-testid={`${testId}-${place.metal}-score`} tone="muted" variant="value">{place.score}</Text>
+              </div>
             </div>
           </Tile>
         ))}
