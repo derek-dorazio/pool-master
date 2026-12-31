@@ -378,6 +378,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The one prediction service (#716): the pick routes, the preview and the void job's handler.
   const predictionService = buildPredictionService(ports, {
     now,
+    entryDetails: contestService,
     receipts: entryReceipts,
     domainEvents,
     logger: app.log,
@@ -571,6 +572,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     pickWrites,
     tiers,
     entryReceipts: contestService,
+    entryDetails: contestService,
     domainEvents,
     logger: app.log,
   });

@@ -42,10 +42,10 @@ import {
 import {
   ContestEntryAccessError,
   ContestEntryNotFoundError,
-  ContestEntryOperationError,
   ContestNotFoundError,
   ContestOperationError,
 } from './service';
+import { ContestEntryOperationError } from './entry-operation-error';
 
 /** The signed-in reader of a contest read. Both reads sit behind a membership gate, so there is one. */
 function readContestViewer(request: FastifyRequest): ContestViewer {

@@ -84,6 +84,7 @@ import type { ContestService, EntrySubmittedReceiptInput } from '../contests/ser
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
 import type { PickSet, SportEventTierService } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
+import { saveEntryDetails, type EntryDetailsOwner } from './entry-details-save';
 import {
   buildAvailableParticipantIds,
   buildPickHistory,
@@ -151,6 +152,8 @@ export interface SelectionServiceDeps {
    * room can be built without mail; the contests module owns the email.
    */
   entryReceipts?: Pick<ContestService, 'sendEntrySubmittedEmails'>;
+  /** The owner of the entry's name and tiebreaker guess, which a submit may change with it (#4313). */
+  entryDetails: EntryDetailsOwner;
   /** Read for the one event an operation is about: its start times close its picks. */
   sportEvents: Pick<SportEventRepository, 'findRowById' | 'findWithMatchFormats'>;
   now: Clock;
@@ -231,6 +234,10 @@ export interface SubmitEntryInput {
   /** The entry slot submitted (#2016): its event's lineup ("submit your Masters picks"). */
   contestSeasonSlotId: string;
   actorUserId?: string;
+  /** The entry's new name, saved with the submit (#4313); undefined leaves it as it is. */
+  entryName?: string;
+  /** The entry's tiebreaker guess, saved with the submit; undefined leaves it as it is. */
+  tiebreakerValue?: number;
 }
 
 /**
@@ -325,8 +332,9 @@ export class SelectionService {
    *
    * The guards are a pick change's, in the same order, because they protect the same thing:
    * an unknown entry answers 404 before an unauthenticated caller 401, then ownership, the
-   * contest type, and the window picks change in. Submitting an entry that is already
-   * submitted changes nothing and answers with the room.
+   * contest type, and the window picks change in. A name or tiebreaker guess sent with it is
+   * saved with it, all or none (#4313). Submitting an entry that is already submitted leaves it
+   * submitted, saves only those, and answers with the room.
    */
   async submitEntry(input: SubmitEntryInput): Promise<SelectionView> {
     const { contestId, entryId, contestSeasonSlotId, actorUserId } = input;
@@ -396,14 +404,16 @@ export class SelectionService {
       },
     });
 
+    // After the submit's own write, which holds the entry's lock: a refusal undoes both (#4313).
+    const changedEntry = await saveEntryDetails(this.deps.entryDetails, context.contest, entryId, { name: input.entryName, tiebreakerValue: input.tiebreakerValue });
+
     // The event's picks are read once more, as the room shows them (#1254, #3973): every entry's
     // once revealed, else the actor's own and every entry's count. The receipt takes this entry's.
     const roomPicks = await this.readRoomPicks(context, actorEntryIdsOf(context, actorUserId));
-    let submittedContext = context;
+    const submittedEntry = withSlotStatus(changedEntry ?? entry, context.entrySlotId, result);
+    const submittedContext = withEntry(context, submittedEntry);
     if (result.statusChanged) {
       followUps.queued();
-      const submittedEntry = withSlotStatus(entry, context.entrySlotId, result);
-      submittedContext = withEntry(context, submittedEntry);
       this.deps.logger?.info(
         { action: 'selection.submitEntry.submitted', data: { contestId, entryId, sportEventId: context.sportEvent.id } },
         'Submitted a contest entry\'s picks for one event',

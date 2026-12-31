@@ -4716,7 +4716,6 @@ export const enUS = {
       previewTiersNotSet: "This event's tiers aren't set yet, so its {{participants}} can't be shown by tier.",
       previewNotPriced: "This event's {{participants}} aren't priced yet.",
       finishSubmitClosed: 'Submitting is closed.',
-      finishTiebreakerFailed: 'We could not save your tiebreaker. Please try again.',
       roundsComplete: '{{round}} — Complete',
       roundsInProgress: '{{round}} — In Progress',
       // Creating a contest: its formats and form errors.

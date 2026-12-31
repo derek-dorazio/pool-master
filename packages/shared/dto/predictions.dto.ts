@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
+import { ContestEntryNameSchema } from './contests.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { ContestEntryStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SurvivorWeekOutcome } from '@poolmaster/contract';
 
@@ -25,9 +26,11 @@ export const SaveGamePicksRequestSchema = z.object({
     .refine((picks) => new Set(picks.map((pick) => pick.sportEventRoundMatchId)).size === picks.length, {
       error: 'Each game is picked at most once per request.',
     })
-    .describe('The picks to save, one per game; may be empty when only the tiebreaker changes. Each replaces the entry\'s pick on that game; the entry\'s other picks are kept, except that in a bracket a later pick that no longer follows from the entry\'s picks is cleared, and in a survivor pool, which takes one pick, the entry\'s pick on another game is cleared. Saved together or not at all, so two confidence values can be swapped, or a whole bracket filled, in one request.'),
+    .describe('The picks to save, one per game; may be empty when only the entry\'s name or tiebreaker changes. Each replaces the entry\'s pick on that game; the entry\'s other picks are kept, except that in a bracket a later pick that no longer follows from the entry\'s picks is cleared, and in a survivor pool, which takes one pick, the entry\'s pick on another game is cleared. Saved together or not at all, so two confidence values can be swapped, or a whole bracket filled, in one request.'),
   tiebreakerValue: z.number().int().nullable().optional()
     .describe('The event\'s tiebreaker guess, of what the contest\'s `tiebreaker` names: the total points of its tiebreaker game (`tiebreakerMatchId`: a bracket\'s final, a pick\'em week\'s game its slot names), both teams together. Required before submit when the contest has a tiebreaker; null clears it, omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_LOCKED once that game\'s pick has locked, 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range.'),
+  entryName: ContestEntryNameSchema.optional()
+    .describe('The entry\'s new name, saved with the picks and the tiebreaker or not at all. Omitted leaves it as it is, as a save of a pick does. Refused with 409 CONTEST_ENTRY_NAME_DUPLICATE when another of the team\'s entries in the contest has it, and 409 CONTEST_ENTRY_LOCKED once the contest\'s entries have closed, even where picks can still change.'),
 }).describe('Request payload for saving an entry\'s picks on one event\'s games.');
 export type SaveGamePicksRequest = z.infer<typeof SaveGamePicksRequestSchema>;
 
@@ -140,7 +143,7 @@ export const GamePicksResponseSchema = z.object({
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
-  canSubmit: z.boolean().describe('Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the week\'s lock (#3079).'),
+  canSubmit: z.boolean().describe('Whether the caller\'s picks are complete and can be submitted now: their own draft entry, every game picked with valid confidence values, before the week\'s lock (#3079). It says nothing of the tiebreaker, which the submit itself can carry: where `tiebreaker` is set and `tiebreakerValue` is null, the submit must send one.'),
   missedWeek: z.boolean().describe('Whether the caller\'s own entry missed the week (#2633): still in draft when the week\'s first game kicked off, so it takes no picks for the week. False for another team\'s entry. A client shows the missed-week notice only when this is true.'),
   canEdit: z.boolean().describe('Whether the caller can still change their entry\'s picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A ranked pick\'em\'s week takes changes until its slate\'s last game locks, or its tiebreaker\'s game where it has one (#4137); while its poll is awaited it is open, with nothing to pick yet. A client offers to change picks only when this is true.'),
   pickedCount: z.number().int().describe('How many of the games have a pick. Counted on the caller\'s own entry; on another team\'s, only revealed games are counted.'),

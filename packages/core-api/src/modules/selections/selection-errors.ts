@@ -26,8 +26,8 @@ export class SelectionError extends Error {
 }
 
 export const selectionErrors = {
-  /** A game picks body that breaks a rule the published schema cannot hold (10h.2f.2): exactly one of a team and a fed seat per pick, each game once. */
-  gamePicksInvalid: (message: string) => new SelectionError(message, 'FST_ERR_VALIDATION', 400),
+  /** A body that breaks a rule the published schema cannot hold: exactly one of a team and a fed seat per pick and each game once (10h.2f.2), and a name that is only spaces. */
+  requestInvalid: (message: string) => new SelectionError(message, 'FST_ERR_VALIDATION', 400),
 
   contestNotFound: (contestId: string) =>
     new SelectionError(`Contest ${contestId} was not found`, 'CONTEST_NOT_FOUND', 404),
@@ -410,6 +410,10 @@ export const selectionErrors = {
       'CONTEST_TIEBREAKER_OUT_OF_RANGE',
       422,
     ),
+
+  /** The entry owner's refusal of a name or a roster guess sent with a submit or a picks save (#4313): its own code and words. */
+  entryDetailsRefused: ({ code, message }: { code: ApiErrorCode; message: string }) =>
+    new SelectionError(message, code, code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 409),
 
   /** The tiebreaker locks with its game's pick: when a bracket starts (#721), at a week's last kickoff (#717). */
   tiebreakerLocked: (entryId: string) =>
