@@ -6,7 +6,7 @@ import { apiWrite, useWrite } from '@/lib/api-writes';
 import { contestEntryWriteReads } from './use-contest-entries';
 
 /** The entry's new name. The entry's own read is among the contest's entry reads. */
-const renameEntryWrite = apiWrite(updateContestEntryMutation, {
+export const renameEntryWrite = apiWrite(updateContestEntryMutation, {
   log: { feature: 'entry-name', action: 'entry.rename' },
   invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
   saved: () => ({ title: displayString('page.contests.entryNameSaved'), tone: 'success' }),

@@ -1,12 +1,15 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
 import { PickEmMode, PickOutcome } from '@poolmaster/contract';
+import type { ReactNode } from 'react';
+import type { WriteRequest } from '@/lib/api-writes';
 import {
   Chip,
   EnumBadge,
   formatDateTimeDisplay,
   FormField,
   Notice,
+  PickChoiceSet,
   Select,
   Text,
   useDisplayPreferences,
@@ -16,8 +19,8 @@ import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
 import { matchupLine } from './pick-em-board';
-import { PickedLine, PickOption } from './pick-option';
-import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { PickedLine, PickOption, type GameSidePress } from './pick-option';
+import { confidenceOptions, describeMatchup, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
@@ -96,25 +99,38 @@ function ConfidenceValue({
   );
 }
 
+/**
+ * A game's two sides, side by side. In a pick'em week each game is its own answer, so its sides
+ * are a set that takes one; a survivor week's one answer is among every game's teams, so the week
+ * is the set and the game only lays its sides out.
+ */
+function GameSides({ children, game, isOwnSet }: { children: ReactNode; game: PickEmGame; isOwnSet: boolean }) {
+  const sides = <div className="grid gap-2 sm:grid-cols-2">{children}</div>;
+  return isOwnSet ? <PickChoiceSet label={describeMatchup(game)} selects="one">{sides}</PickChoiceSet> : sides;
+}
+
 /** The week a survivor team was used in, as the API names it ("Week 11", a playoff's round), or null for a team the entry has not used (#2634). */
 function usedWeekName(gamePicks: PickEmWeek, team: PickEmTeam): string | null {
   return teamUsedInWeek(gamePicks, team)?.name ?? null;
 }
 
-function PickEmGameCard({
+/** What a press on a team does: the page's saving pick, or the setup preview's trial. */
+type PressOf<TAnswer, TRequest> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest>;
+
+function PickEmGameCard<TAnswer, TRequest extends WriteRequest>({
   canChange,
   game,
   gamePicks,
-  isBusy,
+  isRankHeld,
   onConfidence,
-  onPick,
+  pressOf,
 }: {
   canChange: boolean;
   game: PickEmGame;
   gamePicks: PickEmWeek;
-  isBusy: boolean;
+  isRankHeld: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
-  onPick: (game: PickEmGame, team: PickEmTeam) => void;
+  pressOf: PressOf<TAnswer, TRequest>;
 }) {
   const displayPreferences = useDisplayPreferences();
   // A game outside a ranked pick'em's slate takes no pick and counts for nothing (#2165).
@@ -153,7 +169,7 @@ function PickEmGameCard({
       <Text as="p" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-matchup`} variant="caption">
         {matchupLine(game)}
       </Text>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <GameSides game={game} isOwnSet={choosable && !isSurvivorWeek(gamePicks)}>
         {gameTeams(game).map((team, index) => {
           if (!team) {
             return <EmptyPickSlot key={index}>{displayString('page.contests.gamesToBeDecided')}</EmptyPickSlot>;
@@ -163,12 +179,11 @@ function PickEmGameCard({
           const testId = `pick-em-game-${game.roundNumber}-${game.matchNumber}-team-${team.sportEventParticipantId}`;
           return choosable ? (
             <PickOption
-              isBusy={isBusy}
               isPicked={isPicked}
-              usedIn={usedWeekName(gamePicks, team)}
               key={team.sportEventParticipantId}
-              onPick={() => onPick(game, team)}
+              press={pressOf(game, team)}
               testId={testId}
+              usedIn={usedWeekName(gamePicks, team)}
             >
               <TeamName game={game} spread={spread} team={team} />
             </PickOption>
@@ -178,9 +193,9 @@ function PickEmGameCard({
             </PickedLine>
           );
         })}
-      </div>
+      </GameSides>
       {gamePicks.mode === PickEmMode.CONFIDENCE && game.inSlate ? (
-        <ConfidenceValue canChange={choosable} game={game} gamePicks={gamePicks} isBusy={isBusy} onChange={onConfidence} />
+        <ConfidenceValue canChange={choosable} game={game} gamePicks={gamePicks} isBusy={isRankHeld} onChange={onConfidence} />
       ) : null}
       {/* While the game can be picked, its tiebreaker is typed in the Name and submit card (#1769). */}
       {isTiebreakerGame && !choosable ? (
@@ -199,20 +214,21 @@ function PickEmGameCard({
  * replaces the entry's one pick, and a team it used in another week can't be tapped. A game that has kicked off is locked
  * and marked against its result.
  */
-export function PickEmGames({
+export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never>({
   canChange,
   gamePicks,
-  isBusy,
+  isRankHeld,
   onConfidence,
-  onPick,
+  pressOf,
 }: {
   /** Whether the viewer may change this week now: their own entry, before its games lock. */
   canChange: boolean;
   gamePicks: PickEmWeek;
-  /** A save is under way: the choices wait for the server's answer. */
-  isBusy: boolean;
+  /** A write the confidence value waits for is on its way. */
+  isRankHeld: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
-  onPick: (game: PickEmGame, team: PickEmTeam) => void;
+  /** What a press on a team does: the pick it saves, or a setup preview's trial. */
+  pressOf: PressOf<TAnswer, TRequest>;
 }) {
   // The API sends the week's games in the order the screen lists them (#3140).
   const games = gamePicks.games;
@@ -220,6 +236,21 @@ export function PickEmGames({
     return <Text as="p" data-testid="pick-em-no-games" variant="meta">{displayString('page.contests.gamesNoGames')}</Text>;
   }
   const { slate } = gamePicks;
+  const list = (
+    <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">
+      {games.map((game) => (
+        <PickEmGameCard
+          canChange={canChange}
+          game={game}
+          gamePicks={gamePicks}
+          isRankHeld={isRankHeld}
+          key={game.sportEventRoundMatchId}
+          onConfidence={onConfidence}
+          pressOf={pressOf}
+        />
+      ))}
+    </ul>
+  );
   return (
     <>
     {slate !== null && slate.setAt === null ? (
@@ -234,19 +265,10 @@ export function PickEmGames({
         </Text>
       </div>
     ) : null}
-    <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">
-      {games.map((game) => (
-        <PickEmGameCard
-          canChange={canChange}
-          game={game}
-          gamePicks={gamePicks}
-          isBusy={isBusy}
-          key={game.sportEventRoundMatchId}
-          onConfidence={onConfidence}
-          onPick={onPick}
-        />
-      ))}
-    </ul>
+    {/* A survivor week takes one team among all its games, so the week is the one set. */}
+    {canChange && isSurvivorWeek(gamePicks)
+      ? <PickChoiceSet label={displayString('page.contests.pickEmPickAWinner')} selects="one">{list}</PickChoiceSet>
+      : list}
     </>
   );
 }

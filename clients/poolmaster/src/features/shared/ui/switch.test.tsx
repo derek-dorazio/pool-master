@@ -13,6 +13,8 @@ type Answer = { enabled: boolean };
 type Send = (request: Request) => Promise<Answer>;
 
 const writeOf = (send: Send): ApiSaveOnPress<Answer, Request> => apiSaveOnPress(() => ({ mutationFn: send }), {
+  // No read is cached here: the harness itself holds what the answer says.
+  caches: () => [],
   invalidates: () => [],
   log: { feature: "switch-test", action: "setting.update" },
   refused: { fallback: "We could not save that change." },

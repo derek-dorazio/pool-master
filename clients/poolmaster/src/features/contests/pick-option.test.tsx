@@ -1,56 +1,66 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { PickChoiceSet } from '@/features/shared/ui';
 import { PickedLine, PickOption } from './pick-option';
 
-function drawOption(props: Partial<Parameters<typeof PickOption>[0]> = {}) {
-  const onPick = vi.fn();
+/** A game's side as a setup preview draws it: a trial, which saves nothing. The saving press is the shared `PickChoice`'s, tested there. */
+function drawOption(props: { isHeld?: boolean; isPicked?: boolean; usedIn?: string | null } = {}) {
+  const choose = vi.fn();
   render(
-    <PickOption isBusy={false} isPicked={false} onPick={onPick} testId="option" {...props}>
-      <span>Kansas City</span>
-    </PickOption>,
+    <PickChoiceSet label="Bills at Chiefs" selects="one">
+      <PickOption isPicked={props.isPicked ?? false} press={{ trial: { choose, isHeld: props.isHeld ?? false } }} testId="option" usedIn={props.usedIn}>
+        <span>Kansas City</span>
+      </PickOption>
+    </PickChoiceSet>,
   );
-  return { button: screen.getByTestId('option'), onPick };
+  return { choose, option: screen.getByRole('radio', { name: /Kansas City/ }) };
 }
 
 describe('PickOption', () => {
-  it('picks its team on a tap while it is not the pick, unpressed and unmarked', () => {
-    const { button, onPick } = drawOption();
+  it('picks its team on a tap while it is not the pick, unchecked and unmarked', () => {
+    const { choose, option } = drawOption();
 
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByLabelText('Your pick')).not.toBeInTheDocument();
-    fireEvent.click(button);
+    expect(option).not.toBeChecked();
+    expect(screen.queryByTestId('pick-choice-chosen-mark')).not.toBeInTheDocument();
+    fireEvent.click(option);
 
-    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(choose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the pick pressed with a check mark named "Your pick", and a second tap picks nothing', () => {
-    const { button, onPick } = drawOption({ isPicked: true });
+  it('shows the pick checked with a check mark, and a second tap picks nothing', () => {
+    const { choose, option } = drawOption({ isPicked: true });
 
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText('Your pick')).toBeInTheDocument();
-    fireEvent.click(button);
+    expect(option).toBeChecked();
+    expect(screen.getByTestId('pick-choice-chosen-mark')).toBeInTheDocument();
+    fireEvent.click(option);
 
-    expect(onPick).not.toHaveBeenCalled();
+    expect(choose).not.toHaveBeenCalled();
   });
 
   it('says which week it was used in and cannot be picked when a survivor entry used the team in another week', () => {
-    const { button } = drawOption({ usedIn: 'Week 11' });
+    const { choose, option } = drawOption({ usedIn: 'Week 11' });
 
-    expect(button).toBeDisabled();
-    expect(button).toHaveTextContent('Used · Week 11');
+    fireEvent.click(option);
+
+    expect(choose).not.toHaveBeenCalled();
+    expect(option).toHaveAttribute('aria-disabled', 'true');
+    expect(option).toHaveAccessibleDescription('Used · Week 11');
   });
 
   it('keeps the used team marked as the pick, not Used, in the week it was picked', () => {
-    const { button } = drawOption({ isPicked: true, usedIn: 'Week 11' });
+    const { option } = drawOption({ isPicked: true, usedIn: 'Week 11' });
 
-    expect(button).not.toHaveTextContent('Used');
-    expect(screen.getByLabelText('Your pick')).toBeInTheDocument();
+    expect(option).not.toHaveTextContent('Used');
+    expect(option).toBeChecked();
   });
 
-  it('cannot be tapped while another pick is saving', () => {
-    const { button } = drawOption({ isBusy: true });
+  it('cannot be tapped while the preview is reading its trial again', () => {
+    const { choose, option } = drawOption({ isHeld: true });
 
-    expect(button).toBeDisabled();
+    fireEvent.click(option);
+
+    expect(choose).not.toHaveBeenCalled();
+    expect(option).toHaveAttribute('aria-disabled', 'true');
   });
 });
 
