@@ -109,7 +109,7 @@ export type ApiWrite<TAnswer, TRequest, TShown = undefined> = {
   readonly mutationOf: GeneratedMutation<TAnswer, TRequest>;
   readonly effects: WriteEffects<TAnswer, TRequest>;
   readonly saved: ((answer: TAnswer, request: TRequest, shown: TShown) => ToastMessage | null) | null;
-  readonly refused: WriteRefused;
+  readonly refused: WriteRefusedBy<TRequest, TShown>;
   readonly asks?: WriteAsks<TRequest, TShown>;
 };
 
@@ -120,6 +120,15 @@ export type ApiWrite<TAnswer, TRequest, TShown = undefined> = {
  * through."; `useWrite` adds "Try again." itself when the API could not be reached or faulted.
  */
 export type WriteRefused = Pick<ExtractErrorMessageOptions, 'context' | 'fallback' | 'values'>;
+
+/**
+ * A definition's refusal words: fixed, or worded for the press from its request and from what
+ * the press showed (`shown`), the one channel a press's own display words travel by: the same
+ * `(request, shown)` its `saved`, and its question's `title` and `sentence`, read (#4261). So a
+ * refusal can name the team pressed or use the sport's word for a game, and a page still cannot
+ * write a refusal sentence at the point of use.
+ */
+export type WriteRefusedBy<TRequest, TShown> = WriteRefused | ((request: TRequest, shown: TShown) => WriteRefused);
 
 /**
  * The question a write asks before it runs, for one that destroys, removes or cannot be undone.
@@ -151,10 +160,10 @@ export type ApiWriteThatAsks<TAnswer, TRequest, TShown = undefined> = ApiWrite<T
 const savedByDefault = (): ToastMessage => ({ title: displayString('page.shared.writeSaved'), tone: 'success' });
 
 /** What a definition says of its own refusals and its question; each has a shared default. */
-type WriteWords<TRequest, TShown> = { refused?: WriteRefused; asks?: WriteAsks<TRequest, TShown> };
+type WriteWords<TRequest, TShown> = { refused?: WriteRefusedBy<TRequest, TShown>; asks?: WriteAsks<TRequest, TShown> };
 
 /** A save on a press, as `apiSaveOnPress` defines it. `useWrite` answers its `savedInPlace` only for this kind. */
-export type ApiSaveOnPress<TAnswer, TRequest> = ApiWrite<TAnswer, TRequest> & { readonly savesOnPress: true };
+export type ApiSaveOnPress<TAnswer, TRequest> = ApiWrite<TAnswer, TRequest> & { readonly savesOnPress: true; readonly refused: WriteRefused };
 
 /** What `apiWrite` takes: the write's effects, and its words where the shared ones are wrong. */
 type SaveDoes<TAnswer, TRequest, TShown> = WriteEffects<TAnswer, TRequest> & WriteWords<TRequest, TShown> & {
@@ -223,7 +232,7 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  */
 export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
-  does: WriteEffects<TAnswer, TRequest> & Pick<WriteWords<TRequest, undefined>, 'refused'> & {
+  does: WriteEffects<TAnswer, TRequest> & { refused?: WriteRefused } & {
     /**
      * Required for this kind: a save on a press is over when the API answers, before any
      * re-read, so the reads its choices show are filled from the answer here. A fact only a
@@ -238,13 +247,28 @@ export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
 }
 
 /**
+ * A definition's refusal words for one press. A function that throws is logged and leaves the
+ * shared words: whatever a definition's functions do, the press is answered and the page stands.
+ */
+function wordsOf<TRequest, TShown>(by: WriteRefusedBy<TRequest, TShown>, request: TRequest, shown: TShown): WriteRefused {
+  if (typeof by !== 'function') return by;
+  try {
+    return by(request, shown);
+  } catch (fault) {
+    getLogger().child({ feature: 'api-writes' }).error({ action: 'write.refusalWordsFailed', err: fault }, "A write's refusal words could not be worked out");
+    return {};
+  }
+}
+
+/**
  * A run that did not save, in words. The API's refusal code has words of its own, and they win.
  * Otherwise it is the definition's sentence, or the shared "That did not go through.". "Try
  * again." follows only when trying again can help: the API could not be reached or answered
  * with a fault of its own (5xx). A refusal is never worth a second press. The browser's own
  * words for a failed request ("Failed to fetch") are never shown.
  */
-function refusalWords(error: Error, refused: WriteRefused): string {
+function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TRequest, TShown>, request: TRequest, shown: TShown): string {
+  const refused = wordsOf(by, request, shown);
   // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
   if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
@@ -254,12 +278,13 @@ function refusalWords(error: Error, refused: WriteRefused): string {
 }
 
 /**
- * A run's refusal in words, with one press's own display values laid over the definition's: for
- * a shared piece whose press carries values only its screen knows (a pick's word for a game).
- * The same wording as every other refusal, so the browser's own words are never shown.
+ * A save on a press's refusal in words, with one press's own display values laid over the
+ * definition's: the pick choice's own way to word a press, which predates `WriteRefusedBy`. It
+ * leaves when the pick choice hands its press's words over as `shown` like every other piece
+ * (#4301, after #4299); it takes no new caller.
  */
 export function refusalWordsOf(write: { readonly refused: WriteRefused }, error: Error, ofThisPress: WriteRefused): string {
-  return refusalWords(error, { ...write.refused, ...ofThisPress });
+  return refusalWords(error, { ...write.refused, ...ofThisPress }, undefined, undefined);
 }
 
 declare const madeByUseWrite: unique symbol;
@@ -378,7 +403,7 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
         // show, so the next press is not kept waiting for a re-read that runs behind it.
         if (!('savesOnPress' in write)) await rereads;
       },
-      onError: async (error, { request, settle }, undo) => {
+      onError: async (error, { request, shown, settle }, undo) => {
         const payload = { action: `${effects.log.action}.failed`, data: idsOf(request), err: error };
         // A refusal is the API's answer; anything else is a fault.
         if (error instanceof ApiError) logger.warn(payload, 'Write was refused');
@@ -391,14 +416,14 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
           logger.error({ action: `${effects.log.action}.effectsFailed`, data: idsOf(request), err: fault }, 'A refused write could not finish its own follow-ups');
         } finally {
           // Whatever a definition's functions do, the press is always answered.
-          settle({ saved: false, error, refusal: refusalWords(error, write.refused) });
+          settle({ saved: false, error, refusal: refusalWords(error, write.refused, request, shown) });
         }
         await rereads;
       },
     };
   }, [queryClient, runner, write]);
 
-  const { error, isPending, isSuccess, mutate, reset } = useMutation(options);
+  const { error, isPending, isSuccess, mutate, reset, variables } = useMutation(options);
   const run = useCallback(
     (request: TRequest, shown: TShown) => new Promise<WriteOutcome<TAnswer>>((settle) => {
       mutate({ request, shown, settle });
@@ -408,7 +433,8 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
 
   // A mutation is a success from the run that saved until the next one starts, and never after a refusal.
   const savedInPlace = useMemo(() => ({ isShown: isSuccess }) as SavedInPlace, [isSuccess]);
-  const refusal = error === null ? null : refusalWords(error, write.refused);
+  // The failed run's own request and shown words: `variables` is the last run's, which is the one `error` is of.
+  const refusal = error === null ? null : refusalWords(error, write.refused, variables.request, variables.shown);
   return { error, isPending, refusal, reset, run: run as Run<TAnswer, TRequest, TShown>, savedInPlace };
 }
 
@@ -470,6 +496,33 @@ export function useLatestRunOf(write: WaitingWrite): number {
   const filters = useMemo(() => runsWaitedOn(write), [write]);
   // Oldest first.
   return useMutationState({ filters, select: ({ mutationId }) => mutationId }).at(-1) ?? 0;
+}
+
+/**
+ * Where a write's group stands, for a shared piece that runs one write among others that wait
+ * with it (`Button` given its action; a Submit among its picks): whether any run of the group is
+ * on its way, the same asked at the instant of a press that comes before the last one has
+ * rendered, and the group's latest run. A write in no group is a group of one. For `shared/ui`
+ * only: a screen gives the piece its write and names the group once, with `writesThatWait`.
+ */
+export function useWaitingGroupOf(write: WaitingWrite): {
+  isWaitedOn: boolean;
+  isAnyRunning: () => boolean;
+  latestRun: number;
+  /** The group's latest run at this instant, for a refusal that lands before the run that caused it has rendered. */
+  latestRunNow: () => number;
+} {
+  const queryClient = useQueryClient();
+  const filters = useMemo(() => runsWaitedOn(write), [write]);
+  const isWaitedOn = useIsWaitedOn(write);
+  const latestRun = useLatestRunOf(write);
+  return useMemo(() => ({
+    isWaitedOn,
+    isAnyRunning: () => queryClient.isMutating(filters) > 0,
+    latestRun,
+    // Oldest first.
+    latestRunNow: () => queryClient.getMutationCache().findAll(filters).at(-1)?.mutationId ?? 0,
+  }), [filters, isWaitedOn, latestRun, queryClient]);
 }
 
 /**

@@ -32,7 +32,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | One part of a page | `SectionCard`, or `LockedSection` when the plan leaves it out |
 | A group of settings | A tab with one form page and one Save (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*); a setting that saves on its flip is a `Switch` in a `SectionRow` |
 | A quick edit or create started from a list or a button | `FormDialog`: the form in a dialog. `FormModal` is the old frame, leaving as its callers move |
-| Anything bigger | `FormPage` with `FormSection`s |
+| A form that is the page: a create, or an edit that needs room | `FormPage`: the form as a page. `HandWiredFormPage` is the old page frame, leaving as its callers move |
 | One action that saves at once (Start entry, Send reminder, Activate league) | `Button` with `action={{ write, request }}` |
 | An action that cannot be undone, which must ask first (Withdraw, Inactivate, Delete, Remove) | The same `Button`: the question is `asks` on the write's definition. Never a `ConfirmDialog` drawn by the page |
 | A button that cannot be pressed now | `Button` with `unavailable="why"` |
@@ -480,19 +480,53 @@ come from the same file.
   own Show password button.
 - **Story:** [form-field.stories.tsx](./form-field.stories.tsx)
 
-### `FormPage`
-A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save footer.
-- **Use when:** an edit bigger than three simple fields, or one with sub-sections
+### `FormPage` (the one form, as a page)
+The same form as `FormDialog`, in the page frame: the page's header, the fields in one tile, and
+one Cancel and one Save or Create at the bottom right. A page holds one of these and so one Save.
+- **Use when:** creating a thing on its own page, or an edit that needs room or a field that
+  needs room (an icon, a long text). A settings tab is one `FormPage`.
+- **Don't use when:** a quick edit or create started from a list or a button, where leaving the
+  page would lose the person's place (`FormDialog`); a setting that saves the moment it is
+  flipped (`Switch`); a pick (`PickChoice`).
+- **A screen gives:** the form's five things as for `FormDialog` (`schema`, `fields`, `values`,
+  `write`, `request`), `title`, `cancelTo` (where Cancel and a finished discard go),
+  `breadcrumbs`, `meta` and `help` for the header, and one `testId` (the page is `-page`, Save is
+  `-save`, the message is `-message`, each field is `-<key>`). A create form gives `creates`, its
+  button's word ("Create team"): the button is on from the start. `unavailable` is the sentence
+  for a form that cannot be saved at all (an inactive league): the frame says it above the
+  fields, holds the fields and turns the button off, so the page draws no notice of its own.
+  `then` runs after a save, for the page to go where the new or changed thing lives; a form
+  with no `then` stays on its page.
+- **A screen cannot give:** a busy flag, a refusal or where it shows, its own Save, Cancel or
+  sticky bar, a "leave without saving?" question, a reset.
+- **What it does:** everything `FormDialog` does, and: on an edit, Save is off until something
+  has changed; Cancel is never off; leaving with changes by Cancel, a link, or Back asks
+  "Discard your changes?", and Keep editing stays put; a link pressed while the save is running
+  is held like every other control; a form that stays on its page after a save starts again from
+  what was saved, so Save waits for the next change and leaving with it asks; at phone width Save stays in the
+  `StickyActionBar` while the footer is out of view; a refused save says why at the top of the
+  form, which takes the keyboard.
+- **Needs:** a data router (`createBrowserRouter`), which the app has; a test or story wraps the
+  page in `DataMemoryRouter` from `@/test/data-memory-router`.
+- **An icon field** with `opensWith` shows the chosen icon folded, with Change to open the list.
+- **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
+
+### `HandWiredFormPage`
+In transition (#4236): the page frame before `FormPage`, where the screen holds the form state
+itself. New code uses `FormPage`; each caller moves when its field kinds exist in the form, and
+this leaves with the last one. A full-page edit: the page's `PageHeader`, the fields, and one
+Cancel/Save footer.
+- **Use when:** only where it is used today: an edit bigger than three simple fields, or one with sub-sections
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 4).
-- **Don't use when:** three simple fields or fewer; that is a `FormDialog`.
+- **Don't use when:** a new form (`FormPage` or `FormDialog`).
 - **Props that matter:** `help` for how the form works; `preview` under the fields. A
-  `FormPage` saved by one write takes its submit, pending state and error from
+  `HandWiredFormPage` saved by one write takes its submit, pending state and error from
   `formPageSave` in `@/lib/form-page-save`.
 - **On a phone:** Save stays in the `StickyActionBar` while the footer is out of view, with its
   test id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused
   save scrolls `errorMessage` into view and focuses it, wherever Save was pressed. A refusal that is
   its own notice (Create contest's full plan) is wrapped in `FormPageRefusal`, which does the same.
-- **Story:** [form-page.stories.tsx](./form-page.stories.tsx)
+- **Story:** [hand-wired-form-page.stories.tsx](./hand-wired-form-page.stories.tsx)
 
 ### `FormSection`
 One part of a setup form inside its card.
@@ -620,11 +654,25 @@ filters and search narrow them. Above it the grid prints its row count, "12 entr
   [data-grid-date-filter.stories.tsx](./data-grid-date-filter.stories.tsx)
 
 ### `SimpleTable`
-A small table with no search, sort or paging: a top five, a plan comparison.
+A small table with no search, sort or paging: a top five, a plan comparison. One wider than its
+place scrolls sideways in its own box, which is then a Tab stop the arrow keys scroll.
+- **Use when:** a few fixed things are compared feature by feature, or a section holds a small
+  read-only table.
+- **Don't use when:** the rows are records a person sorts, filters or opens, or there are too many
+  columns for a phone even with the first one held (`DataGrid`).
 - **Props that matter:** built from `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell` and
-  `TableCell`; `density="compact"` inside a card; `surface="inverse"` on navy; `isHighlighted`
-  for the viewer's row; `numeric` for figures; `TableGroupRow` for a group heading that folds
-  with the `ExpandableRow` chevron.
+  `TableCell`; `density="compact"` inside a padded card, which sets the text size too;
+  `surface="inverse"` on navy; `numeric` for figures; `aria-label` names the table, and its scroll
+  box while it scrolls.
+  - `firstColumn="stays"` holds every row's first cell at the left edge while the rest scroll.
+  - `isHighlighted` on a `TableRow` marks the viewer's row; on a column's header cell and each of
+    its body cells it tints the one column that is the reader's own or recommended, matched by its
+    code, never its place.
+  - `TableCheckCell` with `included` is a tick or a dash with its words for a screen reader. More
+    than two values is a `StatusBadge` in a `TableCell`.
+  - `note` is one short line under a cell's value ("You use 34"), shown when the API says so.
+  - `TableGroupRow` heads a group and folds it with the `ExpandableRow` chevron; `summary` is a
+    folded group's figure per column, a fact from the API.
 - **Story:** [simple-table.stories.tsx](./simple-table.stories.tsx)
 
 ### `BoardBand`, `BoardCellContent`, `boardCellClassName`, `boardAxisClassName`
@@ -650,12 +698,12 @@ The dialog frame they share is private to `modal-templates.tsx`, so feature code
 raw one.
 
 ### `FormDialog` (the one form, in a dialog)
-The form is one piece with frames around it; `FormDialog` is the first frame on it, and the form
-page (a whole page or one section of a page) is the second and last. Every frame checks, saves, refuses and closes
+The form is one piece with frames around it; `FormDialog` is one of its two frames, and `FormPage`
+(a whole page or one section of a page) is the other. Every frame checks, saves, refuses and closes
 the same way, so a screen writes none of that.
-- **Use when:** an edit of up to three simple fields, opened from an Edit button. It has no
-  create mode yet (button on from the start, the create word); that arrives with its first
-  screen (#4290), so a Create button does not open it.
+- **Use when:** an edit of up to three simple fields, opened from an Edit button. The dialog
+  has no create mode yet (`FormPage` has one); it arrives with its first screen, so a Create
+  button does not open it.
 - **Don't use when:** more than three fields, a field that needs room, or sections (`FormPage`);
   a thing looked at before it is changed (`DetailEditModal`); a one-way action with nothing to
   fill in (a `Button` whose write asks).

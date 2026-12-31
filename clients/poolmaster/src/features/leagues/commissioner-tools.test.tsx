@@ -1155,6 +1155,7 @@ function primeUsage(overrides: Partial<LeaguePlanUsageResponse> = {}) {
     ],
     fullestOpenContest: { contestId: 'c-2', name: 'Masters Tiers Pool', entryCount: 34 },
     capUsage: { ENTRIES_PER_CONTEST: 34, SPORTS_LEAGUES_PER_YEAR: 2 },
+    plansBelowUse: { ENTRIES_PER_CONTEST: ['FREE'], SPORTS_LEAGUES_PER_YEAR: ['FREE'] },
     planChanges: [
       planChange('FREE'),
       planChange('PRO'),
@@ -1167,7 +1168,7 @@ function primeUsage(overrides: Partial<LeaguePlanUsageResponse> = {}) {
 }
 
 /** No contest taking entries. */
-const NO_OPEN_CONTESTS: Partial<LeaguePlanUsageResponse> = { openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 } };
+const NO_OPEN_CONTESTS: Partial<LeaguePlanUsageResponse> = { openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 }, plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: ['FREE'] } };
 
 /** Plans where Pro first sends "Ready for contests" and Premium first has championship settings. */
 function lockedPlanList() {
@@ -1357,7 +1358,7 @@ describe('League plan', () => {
     expect(await screen.findByTestId('league-plan-now-entries')).toHaveTextContent('1 of 50 entries');
   });
 
-  it('marks under a lower plan\'s limit what the league already uses past it', async () => {
+  it('says under a plan\'s limit what the league uses where the API says it is over, comparing nothing itself', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
     primeUsage();
@@ -1367,6 +1368,17 @@ describe('League plan', () => {
     expect(await screen.findByTestId('plan-comparison-over-ENTRIES_PER_CONTEST-FREE')).toHaveTextContent('You use 34');
     expect(screen.getByTestId('plan-comparison-over-SPORTS_LEAGUES_PER_YEAR-FREE')).toHaveTextContent('You use 2');
     expect(screen.queryByTestId('plan-comparison-over-ENTRIES_PER_CONTEST-PRO')).not.toBeInTheDocument();
+  });
+
+  it('shows no use under any limit when the API names no plan as below it, whatever the numbers', async () => {
+    primeMocks({ league: { planEntitlements: PRO_PLAN } });
+    primePlanList();
+    primeUsage({ plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] } });
+
+    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+
+    expect(await screen.findByTestId('league-plan-now-entries')).toHaveTextContent('34 of 50 entries');
+    expect(screen.getByTestId('plan-comparison-row-ENTRIES_PER_CONTEST')).not.toHaveTextContent('You use');
   });
 
   it('confirms a move down first, naming the first three contests the API lists over its entry limit and how many more, the sports leagues and the features it hides', async () => {
