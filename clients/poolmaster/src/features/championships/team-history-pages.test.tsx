@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { PlanFeature } from '@poolmaster/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import {
   apiSuccess,
@@ -73,6 +74,8 @@ function renderHistory(path: string) {
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
           <LocationProbe />
+          {/* The app shell draws the Championships views over every page (#4309). */}
+          <ShellNavigation />
           <Routes>
             <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
               <Route element={<TeamYearRedirect />} path="teams" />

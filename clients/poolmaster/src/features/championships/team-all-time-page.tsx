@@ -32,7 +32,7 @@ export function TeamAllTimePage() {
 
   return (
     <section className="space-y-6" data-testid="team-all-time-page">
-      <ChampionshipsHeader currentYear={currentYear} leagueCode={leagueCode} tab="teams" title={displayString('page.championships.teamHistoryAllTime')} />
+      <ChampionshipsHeader title={displayString('page.championships.teamHistoryAllTime')} />
       <TeamHistorySection leagueCode={leagueCode} leagueId={leagueId} teamId={teamId} teamName={historyQuery.data?.squadName} view="allTime" year={currentYear}>
         {historyQuery.isError ? (
           <ErrorState body={displayString('page.championships.historyWeCouldnT')} onRetry={() => void historyQuery.refetch()} testId="team-history-error" />

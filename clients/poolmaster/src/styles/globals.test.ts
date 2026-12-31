@@ -34,6 +34,8 @@ const SAME_IN_BOTH_MODES = new Set([
   '--status-final-surface',
   '--status-final-text',
   '--text-label-on-inverse',
+  '--nav-row-tools',
+  '--nav-row-manage',
   '--primary-foreground',
   '--accent-foreground',
   '--podium-1-text',

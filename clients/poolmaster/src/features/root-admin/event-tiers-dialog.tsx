@@ -89,7 +89,7 @@ export function EventTiersDialog({
           <div className="grid gap-2">
             {rows.fields.map((row, index) => (
               <div className="flex items-end gap-2" data-testid={`${testId}-row-${String(index)}`} key={row.id}>
-                <Text className="flex-1" data-testid={`${testId}-label-${String(index)}`}>{tierLabel(index + 1)}</Text>
+                <div className="flex-1"><Text data-testid={`${testId}-label-${String(index)}`}>{tierLabel(index + 1)}</Text></div>
                 <TierRowButtons count={rows.fields.length} index={index} move={(from, to) => rows.move(from, to)} remove={(at) => rows.remove(at)} testId={testId} />
               </div>
             ))}

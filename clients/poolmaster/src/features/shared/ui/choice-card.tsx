@@ -55,8 +55,8 @@ export function ChoiceCard({
 export function ChoiceCardText({ description, label }: { description: ReactNode; label: ReactNode }) {
   return (
     <span className="min-w-0 flex-1">
-      <Text as="span" className="flex items-center gap-2" size="inherit" tone="inherit" weight="semibold">{label}</Text>
-      <Text as="span" className="block" variant="caption">{description}</Text>
+      <span className="flex items-center gap-2 font-semibold">{label}</span>
+      <Text as="div" variant="caption">{description}</Text>
     </span>
   );
 }

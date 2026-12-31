@@ -155,7 +155,7 @@ function EntryRow({
               </Button>
             ) : null}
             <Text variant="strong">{entry.name}</Text>
-            <Text as="span" className="ml-2" data-testid={`contest-board-entry-team-${entry.id}`} tone="muted" variant="caption">{entry.squad.name}</Text>
+            <div className="ml-2"><Text as="div" data-testid={`contest-board-entry-team-${entry.id}`} variant="caption">{entry.squad.name}</Text></div>
             <EntryDetailsPeek
               className="-my-2"
               entryName={entry.name}
@@ -168,14 +168,18 @@ function EntryRow({
           {isMine ? <MineMarker /> : null}
         </span>
         {own ? (
-          <Text as="span" className="mt-1 block" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
-            {describeOwnEntry(own, currentSlot, spendInEvent(own, currentEventId))}
-            {survivorPick === null ? null : ` · ${survivorPick}`}
-          </Text>
+          <div className="mt-1">
+            <Text as="p" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
+              {describeOwnEntry(own, currentSlot, spendInEvent(own, currentEventId))}
+              {survivorPick === null ? null : ` · ${survivorPick}`}
+            </Text>
+          </div>
         ) : isMine && ownQuery.isLoading ? (
-          <Text as="span" className="mt-1 block" data-testid={`contest-board-entry-loading-${entry.id}`} tone="muted" variant="caption">
-            {displayString('page.contests.listLoadingOwnEntry')}
-          </Text>
+          <div className="mt-1">
+            <Text as="p" data-testid={`contest-board-entry-loading-${entry.id}`} tone="muted" variant="caption">
+              {displayString('page.contests.listLoadingOwnEntry')}
+            </Text>
+          </div>
         ) : null}
       </span>
       <span className="flex shrink-0 items-center gap-1">

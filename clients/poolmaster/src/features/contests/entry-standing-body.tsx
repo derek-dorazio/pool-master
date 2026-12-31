@@ -26,12 +26,12 @@ export interface EntryStandingBodyProps {
 }
 
 function NoPicks({ children }: { children: string }) {
-  return <Text as="p" className="px-4 py-3" data-testid="entry-standing-no-picks" tone="muted" variant="meta">{children}</Text>;
+  return <div className="px-4 py-3"><Text as="p" data-testid="entry-standing-no-picks" variant="meta">{children}</Text></div>;
 }
 
 /** A muted line under the picks. */
 function PicksNote({ children, testId }: { children: string; testId: string }) {
-  return <Text as="p" className="px-4 py-2" data-testid={testId} size="xs" tone="muted" variant="meta">{children}</Text>;
+  return <div className="px-4 py-2"><Text as="p" data-testid={testId} size="xs" variant="meta">{children}</Text></div>;
 }
 
 /** A lineup: each pick with its place, score and the columns its event is scored by. */
@@ -92,29 +92,29 @@ function PickEmBody({ entryId, slotId, week }: { entryId: string; slotId: string
         <div className="grid gap-3 px-4 py-2" style={{ gridTemplateColumns: PICK_EM_COLUMNS }}>
           <Text variant="label">{displayString('page.contests.picksGame')}</Text>
           <Text variant="label">{displayString('page.contests.standingPick')}</Text>
-          <Text className="text-right" variant="label">{displayString('page.contests.boardPts')}</Text>
+          <Text align="right" variant="label">{displayString('page.contests.boardPts')}</Text>
         </div>
         {pickEmBoardGames(weekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences)).map((game) => {
           const pick = picks.get(game.id);
           if (!pick) return null;
           const testId = `entry-standing-game-${game.id}`;
           return (
-            <Text as="div" className="grid items-baseline gap-3 px-4 py-2" data-testid={testId} key={game.id} style={{ gridTemplateColumns: PICK_EM_COLUMNS }}>
-              <span className="block min-w-0">
-                <Text as="span" className="block" size="inherit" weight="semibold">{game.matchup}</Text>
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Text as="span" className="truncate" tone="muted" variant="caption">{game.progress}</Text>
+            <div className="grid items-baseline gap-3 px-4 py-2" data-testid={testId} key={game.id} style={{ gridTemplateColumns: PICK_EM_COLUMNS }}>
+              <div className="min-w-0">
+                <Text as="div" weight="semibold">{game.matchup}</Text>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Text tone="muted" truncate variant="caption">{game.progress}</Text>
                   <EventScheduleChip status={game.status} testId={`${testId}-schedule`} />
-                </span>
-              </span>
-              <span className="min-w-0">
+                </div>
+              </div>
+              <div className="min-w-0">
                 <PickCell label={pickLabel(pick.sportEventParticipantId, teamName)} pick={pick} testId={`${testId}-pick-${entryId}`} />
                 {pick.confidence === null ? null : (
-                  <Text as="span" className="block" data-testid={`${testId}-confidence`} variant="caption">{displayString('page.contests.gamesConfidenceValue', { n: pick.confidence })}</Text>
+                  <Text as="div" data-testid={`${testId}-confidence`} variant="caption">{displayString('page.contests.gamesConfidenceValue', { n: pick.confidence })}</Text>
                 )}
-              </span>
-              <Text className="text-right" data-testid={`${testId}-points`} size="inherit">{pick.points === null ? '—' : formatPoints(pick.points)}</Text>
-            </Text>
+              </div>
+              <Text align="right" data-testid={`${testId}-points`}>{pick.points === null ? '—' : formatPoints(pick.points)}</Text>
+            </div>
           );
         })}
       </div>

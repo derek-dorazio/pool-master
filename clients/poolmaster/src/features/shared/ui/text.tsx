@@ -75,9 +75,25 @@ const textVariants = cva("", {
       true: "italic",
       false: "",
     },
+    /** Cuts a long line short with an ellipsis, inside a block, a flex row or a grid cell; the whole text shows on hover. */
     truncate: {
       true: "truncate",
       false: "",
+    },
+    /** Where the words sit across their block or cell: figures under a right-aligned head, a mirrored bracket's labels. */
+    align: {
+      left: "text-left",
+      center: "text-center",
+      right: "text-right",
+    },
+    /** Figures whose digits line up, as `numeric` does on a table cell. The `value` variant already has it. */
+    numeric: {
+      true: "tabular-nums",
+      false: "",
+    },
+    /** The widest a paragraph runs: `reading` keeps an intro's lines short enough to read on a wide screen. */
+    measure: {
+      reading: "max-w-2xl",
     },
   },
   defaultVariants: {
@@ -124,11 +140,11 @@ const DEFAULT_WEIGHTS: Partial<Record<TextVariant, "medium">> = {
   value: "medium",
 };
 
-export type TextProps = HTMLAttributes<HTMLElement> &
+export type TextProps = Omit<HTMLAttributes<HTMLElement>, "className" | "style"> &
   Omit<VariantProps<typeof textVariants>, "variant"> & {
-    /** The element: a `span` inside a line, a `p` for a paragraph, a `div` for a block. */
+    /** The element: a `span` inside a line, a `p` for a paragraph, a `div` for words on a line of their own. */
     as?: "div" | "p" | "span";
-    /** Styles its one child instead, such as a router `Link`, so a linked name keeps the look. */
+    /** Styles its one child instead, such as a `dt`, so it keeps the look. Words that open a page are a `TextLink`. */
     asChild?: boolean;
     variant?: TextVariant;
   };
@@ -136,16 +152,21 @@ export type TextProps = HTMLAttributes<HTMLElement> &
 /**
  * Every piece of text that is not a title (`Heading`) or the line over one (`Eyebrow`): body,
  * meta and caption lines, column labels, numbers and leading names, and the brand's display
- * type in the header. Pages pick a variant and, at most, a tone, a hover tone, a size and a
- * weight; the font, size, weight, case and colour live here.
+ * type in the header. Pages pick a variant and, at most, the named options; the font, size,
+ * weight, case and colour live here. It takes no `className` and no `style`, and it is words only:
+ * the space around it is its parent's (`Stack`, `Row`, `InlinePair`), never its own.
  */
 export function Text({
+  align,
   as = "span",
   asChild = false,
-  className,
+  children,
   hoverTone,
+  measure,
+  numeric,
   setApart,
   size,
+  title,
   tone,
   truncate,
   variant = "body",
@@ -157,8 +178,10 @@ export function Text({
     <Element
       className={cn(
         textVariants({
-          className,
+          align,
           hoverTone,
+          measure,
+          numeric,
           setApart,
           size: size ?? DEFAULT_SIZES[variant],
           tone: tone ?? DEFAULT_TONES[variant],
@@ -167,7 +190,10 @@ export function Text({
           weight: weight ?? DEFAULT_WEIGHTS[variant],
         }),
       )}
+      title={title ?? (truncate && typeof children === "string" ? children : undefined)}
       {...props}
-    />
+    >
+      {children}
+    </Element>
   );
 }

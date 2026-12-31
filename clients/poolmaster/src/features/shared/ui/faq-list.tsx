@@ -18,7 +18,7 @@ export function FaqList({ items, testId }: { items: readonly FaqItem[]; testId?:
             summary={<Text as="span" variant="strong" weight="semibold">{item.question}</Text>}
             testId={testId ? `${testId}-${index}` : undefined}
           >
-            <Text as="p" className="px-4 py-3" variant="meta">{item.answer}</Text>
+            <div className="px-4 py-3"><Text as="p" variant="meta">{item.answer}</Text></div>
           </ExpandableRow>
         </li>
       ))}

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { PlanFeature } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import {
   apiSuccess,
@@ -33,8 +34,9 @@ import {
   buildRunningCupProjection,
 } from './test/fixtures';
 
-const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listYearContestsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, listSquadCountedContestsMock, refreshTokenMock } = vi.hoisted(() => ({
+const { getChampionshipCalendarMock, getChampionshipMock, getCurrentChampionshipYearMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listYearContestsMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, listSquadCountedContestsMock, refreshTokenMock } = vi.hoisted(() => ({
   getChampionshipCalendarMock: vi.fn(),
+  getCurrentChampionshipYearMock: vi.fn(),
   getChampionshipMock: vi.fn(),
   getHistorySummaryMock: vi.fn(),
   getCupProjectionMock: vi.fn(),
@@ -53,6 +55,7 @@ const { getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock,
 bindApiMocks({
   getChampionship: getChampionshipMock,
   getChampionshipCalendar: getChampionshipCalendarMock,
+  getCurrentChampionshipYear: getCurrentChampionshipYearMock,
   getHistorySummary: getHistorySummaryMock,
   getCupProjection: getCupProjectionMock,
   getCupSquadPoints: getCupSquadPointsMock,
@@ -80,6 +83,8 @@ function renderChampionships(path: string) {
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
           <LocationProbe />
+          {/* The app shell draws the Championships views over every page (#4309). */}
+          <ShellNavigation />
           <Routes>
             <Route element={<ChampionshipsRedirect />} path="/league/:leagueCode/championships" />
             <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
@@ -116,6 +121,7 @@ function primeViewer(
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
   getCupProjectionMock.mockResolvedValue(apiSuccess({ projection: buildRunningCupProjection() }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
+  getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(buildChampionshipProfiles()));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
   listYearContestsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
@@ -202,7 +208,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  for (const mock of [getChampionshipCalendarMock, getChampionshipMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock]) {
+  for (const mock of [getChampionshipCalendarMock, getChampionshipMock, getCurrentChampionshipYearMock, getHistorySummaryMock, getCupProjectionMock, getCupSquadPointsMock, getCurrentUserMock, getLeagueByCodeMock, listChampionshipProfilesMock, listCupsMock, listPerpetualTrophiesMock, listRecordsMock, refreshTokenMock]) {
     mock.mockReset();
   }
 });
@@ -1062,7 +1068,7 @@ describe('Championships › All years', () => {
     getHistorySummaryMock.mockResolvedValue(apiSuccess({ summary: SUMMARY }));
     renderChampionships('/league/BIGDAWGS/history');
 
-    // The tabs open the calendar's current year once it answers; Championships opens it before then.
+    // The views open the league's current year once it answers; Championships opens it before then.
     await waitFor(() => expect(screen.getByTestId('championships-tab-championship')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026'));
     expect(screen.getByTestId('championships-tab-trophies')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
     expect(screen.getByTestId('championships-tab-race')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race');

@@ -168,4 +168,39 @@ describe('Text', () => {
 
     expect(screen.getByText('Plans').className).not.toMatch(/hover:/);
   });
+
+  it('shows the whole of a cut-short line on hover, unless it is given words of its own', () => {
+    render(<><Text truncate>A very long entry name</Text><Text title="Whole" truncate>Cut</Text><Text>Plain</Text></>);
+
+    expect(screen.getByText('A very long entry name')).toHaveAttribute('title', 'A very long entry name');
+    expect(screen.getByText('Cut')).toHaveAttribute('title', 'Whole');
+    expect(screen.getByText('Plain')).not.toHaveAttribute('title');
+  });
+
+  it.each(['left', 'center', 'right'] as const)('sets its words at the %s of their cell when asked', (align) => {
+    render(<Text align={align}>12</Text>);
+
+    expect(screen.getByText('12')).toHaveClass(`text-${align}`, 'text-sm');
+  });
+
+  it('lines up the digits of a figure in any variant when asked', () => {
+    render(<Text numeric variant="caption">-3.5</Text>);
+
+    expect(screen.getByText('-3.5')).toHaveClass('tabular-nums', 'text-xs');
+  });
+
+  it('keeps an intro paragraph to a readable width when asked', () => {
+    render(<Text as="p" measure="reading">An intro</Text>);
+
+    expect(screen.getByText('An intro')).toHaveClass('max-w-2xl');
+  });
+
+  it('refuses a page\'s class or style when it is compiled', () => {
+    // @ts-expect-error the text owns its look
+    render(<Text className="p-1">One</Text>);
+    // @ts-expect-error the text owns its look, inline styles included
+    render(<Text style={{ padding: 3 }}>Two</Text>);
+
+    expect(screen.getByText('One').tagName).toBe('SPAN');
+  });
 });

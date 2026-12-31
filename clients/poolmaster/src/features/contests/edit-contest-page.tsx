@@ -24,6 +24,7 @@ import {
   FormField,
   HandWiredFormPage,
   FormSection,
+  InlinePair,
   Input,
   LoadingState,
   Text,
@@ -74,9 +75,11 @@ function FixedValue({ children, label }: { children: string; label: string }) {
       <Text as="div" variant="strong">{label}</Text>
       <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2.5">
         <Text size="sm">{children}</Text>
-        <Text className="inline-flex items-center gap-1.5" variant="caption">
-          <Lock aria-hidden size={13} />
-          {displayString('page.contests.editFixed')}
+        <Text variant="caption">
+          <InlinePair>
+            <Lock aria-hidden size={13} />
+            {displayString('page.contests.editFixed')}
+          </InlinePair>
         </Text>
       </div>
     </div>

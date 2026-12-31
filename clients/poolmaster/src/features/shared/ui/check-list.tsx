@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
-import { Text } from "./text";
+import { Text, type TextProps } from "./text";
 
 /** One requirement and whether it is met. */
 export type CheckItem = {
@@ -33,9 +33,9 @@ const UNMET_MARK: Record<CheckListSurface, string> = {
 };
 
 /** Done items dim; missing ones stay at full contrast. */
-const LABEL_TONE: Record<CheckListSurface, { met: string; unmet: string }> = {
-  default: { met: "text-muted-foreground", unmet: "text-foreground" },
-  inverse: { met: "text-on-inverse-muted", unmet: "text-on-inverse" },
+const LABEL_TONE: Record<CheckListSurface, { met: TextProps["tone"]; unmet: TextProps["tone"] }> = {
+  default: { met: "muted", unmet: "default" },
+  inverse: { met: "onInverseMuted", unmet: "onInverse" },
 };
 
 /**
@@ -58,7 +58,7 @@ export function CheckList({ className, items, surface = "default", testId }: Che
           >
             {item.isMet ? <Check size={12} strokeWidth={3} /> : <X size={11} strokeWidth={3} />}
           </span>
-          <Text className={item.isMet ? LABEL_TONE[surface].met : LABEL_TONE[surface].unmet}>
+          <Text tone={item.isMet ? LABEL_TONE[surface].met : LABEL_TONE[surface].unmet}>
             <span className="sr-only">{item.isMet ? displayString('page.shared.checkListDone') : displayString('page.shared.checkListMissing')}</span>
             {item.label}
           </Text>
