@@ -48,7 +48,7 @@ describe("ChoiceList", () => {
     expect(column).toHaveClass("sticky");
     expect(screen.getByRole("link", { name: "Hockey 8" })).toHaveClass("pl-2", "font-display");
     expect(screen.getByRole("link", { name: "NHL" })).toHaveClass("pl-4");
-    expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveClass("pl-7", "border-selected");
+    expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveClass("pl-7", "border-primary");
     expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "+ 3 more" })).toHaveClass("text-muted-foreground");
     expect(screen.getByRole("link", { name: "NHL" })).not.toHaveAttribute("aria-current");

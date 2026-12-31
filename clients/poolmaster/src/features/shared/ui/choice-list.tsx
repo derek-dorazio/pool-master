@@ -32,8 +32,9 @@ const TONE_CLASS_NAMES = {
 
 /**
  * Choices as a column of indented links in a card, such as every sport and league beside How to
- * Play's ways to play (#1701). The chosen line is tinted with the selected-blue edge. Pass
- * `className` for the column's place, such as `sticky top-4`.
+ * Play's ways to play (#1701). The chosen line is bold on a navy tint with a gold edge, as a
+ * navigation row marks where you are. Pass `className` for the column's place, such as
+ * `sticky top-4`.
  */
 export function ChoiceList({
   "aria-label": ariaLabel,
@@ -55,10 +56,10 @@ export function ChoiceList({
             <Link
               aria-current={item.isChosen ? "page" : undefined}
               className={cn(
-                "flex items-baseline justify-between gap-2 rounded-md border-l-2 py-1 pr-2 transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex items-baseline justify-between gap-2 rounded-md border-l-4 py-1 pr-2 transition hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 DEPTH_CLASS_NAMES[item.depth ?? 0],
                 TONE_CLASS_NAMES[item.tone ?? "default"],
-                item.isChosen ? "border-selected bg-muted font-semibold" : "border-transparent",
+                item.isChosen ? "border-primary bg-foreground/10 font-bold text-foreground" : "border-transparent",
               )}
               data-testid={item.testId}
               onClick={item.onClick}
