@@ -4,7 +4,7 @@ import { setDeviceWidth } from '@/test/device-color-scheme';
 import type { BracketMode } from './bracket-tree';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
-import { TEAMS, emptyBracketGames } from './test/bracket-fixtures';
+import { TEAMS, byeBracketGames, emptyBracketGames } from './test/bracket-fixtures';
 import { seatBracketDrawing } from './test/bracket-seat-fixture';
 import { midTournamentGames, tournamentGames } from './test/bracket-tournament-fixture';
 
@@ -140,6 +140,14 @@ describe('BracketView on a phone', () => {
     expect(duke).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(duke);
     expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('draws a bye as a decided team beside a line still waiting, and offers the team with the bye as a pick', () => {
+    renderView(byeBracketGames(), trialMode(vi.fn()));
+
+    const game = screen.getByTestId('bracket-game-2-1');
+    expect(within(game).getByRole('radio', { name: /Duke/ })).toBeInTheDocument();
+    expect(screen.getByTestId('bracket-game-2-1-open-away')).toHaveTextContent('Elite Eight winner');
   });
 
   it('makes nothing a button when it is only viewed, even where a game could still be picked', () => {

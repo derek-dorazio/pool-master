@@ -28,11 +28,11 @@ describe("TeamLine", () => {
   });
 
   it("is a button that opens its chooser when given one, and is not a button otherwise", () => {
-    const onChoose = vi.fn();
-    const { rerender } = render(<TeamLine name="Duke" onChoose={onChoose} seed={1} testId="line" />);
+    const opens = vi.fn();
+    const { rerender } = render(<TeamLine name="Duke" opens={opens} seed={1} testId="line" />);
 
     fireEvent.click(screen.getByRole("button", { name: /Duke/ }));
-    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(opens).toHaveBeenCalledTimes(1);
     // It says nothing about being picked: a pick is the pick choice around a line, never the line.
     expect(screen.getByTestId("line")).not.toHaveAttribute("aria-pressed");
 
@@ -47,7 +47,7 @@ describe("TeamLine", () => {
     expect(screen.getByTestId("line")).toHaveClass("border-dashed");
     expect(screen.queryByText("3")).not.toBeInTheDocument();
 
-    rerender(<TeamLine isOpen name="Empty seat" onChoose={vi.fn()} testId="line" />);
+    rerender(<TeamLine isOpen name="Empty seat" opens={vi.fn()} testId="line" />);
     expect(screen.getByRole("button", { name: "Empty seat" })).toHaveClass("border-dashed");
   });
 

@@ -18,8 +18,8 @@ export type TeamLineProps = {
   isOpen?: boolean;
   /** The right half of a bracket reads toward the middle: the seed after the name. */
   isMirrored?: boolean;
-  /** Pressing the line opens its chooser (a bracket seat being set); without it the line is not a button. A line that is picked stands inside a `PickChoice` instead. */
-  onChoose?: () => void;
+  /** What a press on the line opens on the page (a bracket seat's chooser); it writes nothing. Without it the line is not a button. A line that is picked stands inside a `PickChoice` instead. */
+  opens?: () => void;
   testId?: string;
 };
 
@@ -33,7 +33,7 @@ const MARK_CLASS_NAMES: Record<TeamLineMark, string> = {
  * One team on one line of a bracket (#1753): its seed in a navy square, its name, and once its
  * game is decided a green ✓ or a red ✗ with the name struck through and the real winner in grey.
  * A name too long for its line is cut short and shown whole on hover. The line saves nothing: a
- * line the entry can still pick is what is inside a `PickChoice`, and a line given `onChoose` is a
+ * line the entry can still pick is what is inside a `PickChoice`, and a line given `opens` is a
  * button that only opens its chooser.
  */
 export function TeamLine({
@@ -42,7 +42,7 @@ export function TeamLine({
   isOpen = false,
   mark = "none",
   name,
-  onChoose,
+  opens,
   seed = null,
   testId,
 }: TeamLineProps) {
@@ -62,13 +62,13 @@ export function TeamLine({
       ) : null}
     </>
   );
-  if (onChoose) {
+  if (opens) {
     return (
       <button
         className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
         data-mark={isOpen ? undefined : mark}
         data-testid={testId}
-        onClick={onChoose}
+        onClick={opens}
         type="button"
       >
         {content}

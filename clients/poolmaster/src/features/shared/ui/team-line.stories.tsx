@@ -42,9 +42,9 @@ export const AlreadyOut: Story = { args: { name: "Texas A&M", seed: 4, mark: "wr
 /** Waiting for an earlier pick to fill it. */
 export const Open: Story = { args: { name: "Round of 32 winner", isOpen: true } };
 /** A seat a root admin can set: a button that opens the seat's chooser. */
-export const SeatToChoose: Story = { args: { onChoose: () => undefined } };
+export const SeatToChoose: Story = { args: { opens: () => undefined } };
 /** A seat nobody holds yet. */
-export const EmptySeat: Story = { args: { name: "Empty seat", isOpen: true, onChoose: () => undefined } };
+export const EmptySeat: Story = { args: { name: "Empty seat", isOpen: true, opens: () => undefined } };
 /** A long name is cut short on the line and whole on hover. */
 export const LongName: Story = { args: { name: "North Carolina Agricultural and Technical", seed: 16 } };
 /** The right half of a bracket: seed after the name. */

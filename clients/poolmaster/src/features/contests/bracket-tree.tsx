@@ -28,7 +28,7 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
   const lineTestId = (kind: 'open' | 'team', id: string) => `bracket-game-${game.roundNumber}-${game.matchNumber}-${kind}-${id}`;
   const lines = drawn.lines.map((line, index) => {
     const side = index === 0 ? 'home' : 'away';
-    const onChoose = mode.kind === 'seat' && line.choosableSeatId !== null ? () => mode.onChooseSeat(line.choosableSeatId ?? '') : undefined;
+    const opens = mode.kind === 'seat' && line.choosableSeatId !== null ? () => mode.onChooseSeat(line.choosableSeatId ?? '') : undefined;
     if (!line.team) {
       return (
         <TeamLine
@@ -36,8 +36,8 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
           isOpen
           key={side}
           // A seat nobody holds yet says so; any other open line says whose winner fills it.
-          name={onChoose ? displayString('page.contests.bracketEmptySeat') : line.openLabel}
-          onChoose={onChoose}
+          name={opens ? displayString('page.contests.bracketEmptySeat') : line.openLabel}
+          opens={opens}
           testId={lineTestId('open', side)}
         />
       );
@@ -50,7 +50,7 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
         isMirrored={isMirrored}
         mark={line.mark}
         name={team.name}
-        onChoose={onChoose}
+        opens={opens}
         seed={team.seedNumber}
         testId={mode.kind === 'pick' && line.canPick ? undefined : testId}
       />
