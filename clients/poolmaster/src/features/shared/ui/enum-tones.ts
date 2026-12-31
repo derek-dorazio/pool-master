@@ -6,6 +6,7 @@ import {
   ContestStatus,
   CupContestCount,
   EmailTemplateStatus,
+  EventPageOfferState,
   InvitationState,
   KnockoutStanding,
   MatchStatus,
@@ -92,6 +93,10 @@ export const ENUM_TONES = {
     [EmailTemplateStatus.ON]: "success",
     [EmailTemplateStatus.OFF]: "neutral",
     [EmailTemplateStatus.ALWAYS_ON]: "info",
+  },
+  EventPageOfferState: {
+    [EventPageOfferState.OPEN]: "active",
+    [EventPageOfferState.NOT_YET]: "neutral",
   },
   InvitationState: {
     [InvitationState.PENDING]: "active",

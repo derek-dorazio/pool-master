@@ -1347,6 +1347,10 @@ export const enUS = {
       COUNTED: 'Final',
       NO_RESULT: 'No result',
     },
+    EventPageOfferState: {
+      OPEN: 'Open now',
+      NOT_YET: 'Opens soon',
+    },
     KnockoutStanding: {
       IN: 'In',
       OUT: 'Out',
@@ -3632,8 +3636,6 @@ export const enUS = {
       copyCalendarEyebrow: 'Championship calendar',
       copyCalendarTitle: 'A title round almost every month',
       copyCalendarIntro: 'Each round is its own Clutch Card, so a new one opens as soon as its teams are set.',
-      copyCalendarOpen: 'Open now',
-      copyCalendarNotYet: 'Opens soon',
       copyCalendarPicksClose: 'Picks close',
       copyWhyEyebrow: 'Why groups love it',
       copyWhyTitle: 'Built for the games everybody watches',

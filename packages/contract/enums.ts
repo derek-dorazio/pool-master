@@ -4885,3 +4885,19 @@ export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
   [AdminEntryReach.GAME_CANCELLED]: 2,
   [AdminEntryReach.ROUND_CALLED_OFF]: 3,
 });
+
+/**
+ * Whether an offer's edition takes contests now. OPEN: Create contest would accept it (released,
+ * field loaded, cutoff ahead; for a later-round bracket, that round's teams set). NOT_YET: the
+ * edition is still to open. An edition past its cutoff is no state: the offer is left out.
+ */
+export const EventPageOfferState = {
+  OPEN: 'OPEN',
+  NOT_YET: 'NOT_YET',
+} as const;
+export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof EventPageOfferState];
+/** Open before still to open: what can be made now comes first. */
+export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
+  [EventPageOfferState.OPEN]: 0,
+  [EventPageOfferState.NOT_YET]: 1,
+});

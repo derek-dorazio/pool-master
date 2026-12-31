@@ -182,6 +182,7 @@ export type SharedEnums = {
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;
+  EventPageOfferState: Enums.EventPageOfferState;
   LeagueFeatureSwitch: Enums.LeagueFeatureSwitch;
   LeagueSetupStep: Enums.LeagueSetupStep;
   LeagueSetupStepDoneBy: Enums.LeagueSetupStepDoneBy;

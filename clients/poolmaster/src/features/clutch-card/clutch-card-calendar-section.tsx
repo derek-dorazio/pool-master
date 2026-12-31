@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { EventPageOfferState } from '@poolmaster/contract';
 import { eventPageCopy, SLOT_DATE_TO_BE_SET } from '@/features/event-pages/event-page-copy';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
-import { Chip, formatDateDisplay, Heading, LinkTile, Row, Stack, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { Chip, EnumBadge, formatDateDisplay, Heading, LinkTile, Row, Stack, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import type { CalendarEntry } from './clutch-card-types';
 
@@ -17,7 +17,7 @@ function CalendarCard({ entry }: { entry: CalendarEntry }) {
         <Heading level={3} variant="card">{eventPageCopy(page).name}</Heading>
         <Text as="p" variant="meta">{`${page.sportLeagueName} · ${formatDateDisplay(offer.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}`}</Text>
         <Row>
-          <Chip data-testid={`${testId}-state`} tone={isOpen ? 'active' : undefined}>{isOpen ? COPY.calendar.open : COPY.calendar.notYet}</Chip>
+          <EnumBadge enum="EventPageOfferState" testId={`${testId}-state`} value={offer.state} />
           <Chip data-testid={`${testId}-closes`}>{offer.closesAt === null ? displayString('word.opensOnceGameTimeSet') : `${COPY.calendar.picksClose} ${formatDateDisplay(offer.closesAt, displayPreferences)}`}</Chip>
         </Row>
       </Stack>
