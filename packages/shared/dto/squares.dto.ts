@@ -76,6 +76,7 @@ export const SquaresEntryDtoSchema = z.object({
   entryName: z.string(),
   squadId: z.uuid().describe('The team the entry belongs to.'),
   boxCount: z.number().int().min(0).describe('How many boxes the entry holds.'),
+  claimRefusal: z.enum([SQUARES_CLAIMING_CLOSED, SQUARES_BOX_LIMIT_REACHED]).nullable().describe('Why claimSquaresBox would refuse this entry another empty box now, as the code it would refuse with: claiming is closed (`claimsOpen` false), or the entry holds every box the contest lets one entry have (`maxSquaresPerEntry`). Null while it can claim one. The same for every viewer. A client offers an entry\'s empty boxes only when this is null. Don\'t use for: whether this viewer may claim for the entry (`ContestDetailDto.myEntryIds`, and `canManage` for any entry), or whether a held box can be cleared (`claimsOpen`).'),
   displayPosition: z.string().nullable().describe('Its settled place, "T1" when shared; null until the contest is Final.'),
 }).describe('One entry of the contest with its boxes and wins.');
 export type SquaresEntryDto = z.infer<typeof SquaresEntryDtoSchema>;

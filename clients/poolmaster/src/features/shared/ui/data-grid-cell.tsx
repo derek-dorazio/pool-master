@@ -26,6 +26,8 @@ function factOf<TData>(type: DataGridColumnType<TData>, value: unknown, row: TDa
       return { kind: "status", enumName: type.enumName, value: (value || null) as SharedEnums[TonedEnum] | null };
     case "figure":
       return { kind: "figure", text: type.text(row) };
+    case "team":
+      return { kind: "team", name: asText(value ?? "") || null, outcome: type.outcome?.(row), seed: type.seed?.(row) };
     case "name":
       return { kind: "name", detail: type.detail?.(row), isMine: type.isMine?.(row), name: asText(value ?? ""), peek: type.peek?.(row), to: type.to?.(row) };
     case "enum":

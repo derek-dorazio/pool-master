@@ -127,7 +127,7 @@ describe('PrismaSquadRepository named changes', () => {
     await prisma.squad.create({ data: { leagueId: league.id, name: 'Holder Team', createdBy: commissioner.id } });
     const repo = eachCallAsWriteRoute(integrationAdapters().squads, ['create', 'editDetails']);
 
-    await expect(namingSquad('Holder Team', () => repo.editDetails(squad.id, { name: 'Holder Team' }))).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+    await expect(namingSquad('Holder Team', 'name', () => repo.editDetails(squad.id, { name: 'Holder Team' }))).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
     await expect(prisma.squad.findUniqueOrThrow({ where: { id: squad.id } })).resolves.toMatchObject({ name: 'Renamed Team' });
   });
 });

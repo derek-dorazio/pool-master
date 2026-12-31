@@ -9,7 +9,7 @@ import {
   squaresPositions,
   squaresPeriodNames,
   winningPeriodsByPlace,
-} from './squares-board';
+} from './squares-board-data';
 
 describe('squares board helpers', () => {
   it('tags a quarters game\'s winning boxes Q1, Q2, Q3 and Final, a halves game\'s H1 and Final, and a hockey game\'s P1, P2 and Final', () => {

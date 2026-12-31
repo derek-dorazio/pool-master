@@ -28,6 +28,14 @@ export interface ContestEntrySquare {
   claimedAt: Date;
 }
 
+/**
+ * Whether an entry holding `boxCount` boxes may claim one more under the contest's limit per entry:
+ * what the claim's write checks under its lock, and what the board says of each entry.
+ */
+export function hasRoomForSquare(boxCount: number, maxSquaresPerEntry: number): boolean {
+  return boxCount < maxSquaresPerEntry;
+}
+
 /** A squares contest's digits: 0 to 9 shuffled once for the rows and once for the columns. */
 export interface ContestSquaresDraw {
   contestId: string;

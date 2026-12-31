@@ -2,7 +2,7 @@ import { expect } from '@jest/globals';
 import { createErrorEnvelopeFromError } from '../../../packages/core-api/src/core/error-handler';
 import { ContestEntryNotFoundError, ContestNotFoundError } from '../../../packages/core-api/src/modules/contests/service';
 import { InvitationNotFoundError } from '../../../packages/core-api/src/modules/leagues/invitation-service';
-import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
+import { LeagueCodeReservedError, LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { ParticipantNotFoundError } from '../../../packages/core-api/src/modules/participants/service';
 import { SquadNotFoundError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
@@ -84,6 +84,13 @@ describe('typed error details (#3557)', () => {
     expect(createErrorEnvelopeFromError(new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK)).error).toEqual({
       code: 'PLAN_FEATURE_NOT_INCLUDED', message: 'This league\'s plan does not include this.', details: { feature: PlanFeature.RECORD_BOOK },
     });
+  });
+
+  it('sends a 400\'s typed details for a code that carries them, and its validation issues for one that does not', () => {
+    const invalid = Object.assign(new Error('body/name is required'), { code: 'FST_ERR_VALIDATION', statusCode: 400, validation: [{ instancePath: '/name' }] });
+
+    expect(createErrorEnvelopeFromError(new LeagueCodeReservedError('ADMIN')).error).toMatchObject({ code: 'LEAGUE_CODE_RESERVED', details: { field: 'leagueCode' } });
+    expect(createErrorEnvelopeFromError(invalid).error.details).toEqual([{ instancePath: '/name' }]);
   });
 
   it('sends no details for a code that carries none, nor for any error on a 5xx, whatever the error holds', () => {
