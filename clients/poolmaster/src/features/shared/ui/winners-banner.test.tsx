@@ -14,9 +14,39 @@ describe("WinnersBanner", () => {
     expect(within(screen.getByTestId("winners-winner")).getByTestId("trophy-mark")).toHaveAttribute("data-metal", "gold");
     expect(screen.getByTestId("winners-winner")).toHaveTextContent("WinnerBig Hitters11 pts");
     expect(within(screen.getByTestId("winners-silver")).getByTestId("trophy-mark")).toHaveAttribute("data-metal", "silver");
-    expect(screen.getByTestId("winners-silver")).toHaveTextContent("2ndLakers 2 · 10 pts");
+    expect(screen.getByTestId("winners-silver")).toHaveTextContent("2ndLakers 210 pts");
     expect(within(screen.getByTestId("winners-bronze")).getByTestId("trophy-mark")).toHaveAttribute("data-metal", "bronze");
     expect(within(banner).queryByTestId("winners-yours")).not.toBeInTheDocument();
+  });
+
+  it("shows a long 2nd or 3rd place name in full, one or several tied, with the score on its own line under it", () => {
+    render(
+      <WinnersBanner
+        runnersUp={[
+          { ...second, names: ["The Commissioner's Office of Champions"] },
+          { ...third, label: "Tied for 3rd", names: ["The Sunday Afternoon Scaries", "Sharks 1"] },
+        ]}
+        testId="winners"
+        winner={winner}
+        yourFinish={null}
+      />,
+    );
+
+    const secondNames = screen.getByTestId("winners-silver-names");
+    expect(secondNames).toHaveTextContent(/^The Commissioner's Office of Champions$/);
+    expect(secondNames).toHaveClass("break-words");
+    expect(secondNames).not.toHaveClass("truncate");
+    expect(screen.getByTestId("winners-silver-score")).toHaveTextContent(/^10 pts$/);
+    expect(screen.getByText("Tied for 3rd")).toBeInTheDocument();
+    expect(screen.getByTestId("winners-bronze-names")).toHaveTextContent(/^The Sunday Afternoon Scaries, Sharks 1$/);
+    expect(screen.getByTestId("winners-bronze-score")).toHaveTextContent(/^9 pts$/);
+  });
+
+  it("shows only 3rd beside the winners when two tie for 1st", () => {
+    render(<WinnersBanner runnersUp={[third]} testId="winners" winner={{ ...winner, label: "Tied for 1st", names: ["Big Hitters", "Lakers 2"] }} yourFinish={null} />);
+
+    expect(screen.queryByTestId("winners-silver")).not.toBeInTheDocument();
+    expect(screen.getByTestId("winners-bronze")).toHaveTextContent("3rdSharks 19 pts");
   });
 
   it("names everyone tied, and adds the viewer's finish on its own line when they entered", () => {
