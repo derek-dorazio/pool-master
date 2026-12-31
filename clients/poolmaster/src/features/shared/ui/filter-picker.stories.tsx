@@ -24,7 +24,7 @@ const meta = {
         piece: { FilterPicker },
         kind: "primitive",
         job: "A labelled drop-down filter.",
-        useWhen: "A filter changes every tab or the whole page (the header's `tabsEnd`), or the chosen view of a grid (`views.end`).",
+        useWhen: "A filter changes every tab or the whole page (the header's `tabsEnd`), or the chosen view of a grid (`views.end`); otherwise it sits at the end of its section's title row.",
         notWhen: [
           { when: "the filter is the season", use: { YearPicker } },
           { when: "it narrows one list by a few named views", use: { ViewFilter } },

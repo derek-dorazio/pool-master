@@ -19,7 +19,7 @@ const meta = {
       {
         piece: { RowActionsMenu },
         kind: "composite",
-        job: "A row's quick actions behind \"⋯\": things done or opened from the list without leaving it. One that removes or ends something asks first.",
+        job: "A row's quick actions behind \"⋯\": things done or opened from the list without leaving it. It only tells the page which action was chosen: it does not ask first or save by itself yet, so an action that removes or ends something must still be given its question by the page until a menu row takes its write.",
         useWhen: "A row in a grid or list has actions of its own.",
         notWhen: [
           { when: "the menu is not about a row", use: { DropdownMenu } },

@@ -60,6 +60,8 @@ const preview: Preview = {
       options: {
         phone: { name: 'Phone 390', styles: { width: '390px', height: '844px' }, type: 'mobile' },
         desktop: { name: 'Desktop 1280', styles: { width: '1280px', height: '800px' }, type: 'desktop' },
+        // Not a width a screen is checked at: the inventory's own wide table takes the whole canvas.
+        full: { name: 'Full width', styles: { width: '100%', height: '100%' }, type: 'desktop' },
       },
     },
   },

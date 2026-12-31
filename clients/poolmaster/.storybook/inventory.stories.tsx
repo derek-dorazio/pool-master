@@ -118,7 +118,7 @@ const meta = {
   // The inventory is the table itself: it has no options to document.
   tags: ['!autodocs'],
   // A wide table: it takes the whole canvas rather than the phone or laptop frame the pieces are shown in.
-  globals: { viewport: { value: undefined, isRotated: false } },
+  globals: { viewport: { value: 'full', isRotated: false } },
 } satisfies Meta<typeof Inventory>;
 
 export default meta;

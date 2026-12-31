@@ -31,7 +31,7 @@ const meta = {
       {
         piece: { SectionCard },
         kind: "composite",
-        job: "The one section look: a title bar with a rule, a body of rows or one empty line, and an optional footer link. Given `reads` it runs them and draws loading, failed and empty itself. Its parts (SectionTitle, SectionRows, SectionRow, SectionEmpty, SectionBody, SectionFooterLink) own their type and colours.",
+        job: "The one section look: a title bar with a rule, a body of rows or one empty line, and an optional footer link. Given `reads` it runs them and draws loading, failed and empty itself. Its parts (SectionTitle, SectionRows, SectionRow, SectionEmpty, SectionBody, SectionNote, SectionStack, SectionFooterLink) own their type and colours.",
         useWhen: "Any part of a page with a title, on any page.",
         notWhen: [
           { when: "a page's headline numbers stand alone", use: { MetricGrid } },

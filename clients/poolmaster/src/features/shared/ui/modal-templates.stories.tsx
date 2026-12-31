@@ -34,7 +34,7 @@ const meta = {
         piece: { ConfirmDialog },
         kind: "composite",
         job: "Yes or no before an action that cannot be undone, with type-to-confirm when asked for.",
-        useWhen: "A shared piece asks a question itself. A page never draws one.",
+        useWhen: "A shared piece asks a question itself. The one place a page still opens it is a row action that removes or ends something, until a menu row takes its write. A page's own button never draws one.",
         notWhen: [
           { when: "a page's action must ask first: state `asks` on its write", use: { Button: ActionButton } },
           { when: "there is something to fill in", use: { FormDialog } },

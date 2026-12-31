@@ -77,7 +77,7 @@ export const COMPOSITIONS: readonly Composition[] = [
       { element: 'An invite\'s status', use: { EnumBadge } },
       { element: 'Send again or revoke, from the row', use: { RowActionsMenu } },
     ],
-    stillOwed: 'a field that takes many email addresses, which the form does not have yet',
+    stillOwed: 'the invite form itself: the dialog form edits only and has no create mode yet, and it has no field that takes many email addresses',
   },
   {
     task: 'Change a league\'s settings',
@@ -88,6 +88,7 @@ export const COMPOSITIONS: readonly Composition[] = [
       { element: 'The danger zone', use: { SectionCard } },
       { element: 'Inactivate or delete, which asks first', use: { Button } },
     ],
+    stillOwed: 'typing the league\'s name before it is deleted, which the button does not ask for yet, and each tab\'s fields and Save, because the form page is not on the one form yet',
   },
   {
     task: 'Read a leaderboard',
@@ -95,10 +96,10 @@ export const COMPOSITIONS: readonly Composition[] = [
       { element: 'The contest\'s name, status and tabs', use: { PageHeader } },
       { element: 'The contest\'s status', use: { EnumBadge } },
       { element: 'The winners, once it is final', use: { WinnersBanner } },
-      { element: 'The standings, with search and the viewer\'s row', use: { DataGrid } },
+      { element: 'The table under every leaderboard, which the leaderboard kit in the contests feature draws', use: { DataGrid } },
       { element: 'Who an entry is', use: { DetailsPeek } },
       { element: 'The board loading, failed or empty', use: { QueryState } },
     ],
-    stillOwed: 'the entry cell, and which columns a phone shows',
+    stillOwed: 'nothing in the shared layer, but a page never puts a bare grid here: every leaderboard goes through the leaderboard kit, a product piece with no entry yet. Its entry cell and a phone\'s columns are still drawn by hand',
   },
 ];

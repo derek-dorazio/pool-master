@@ -32,7 +32,7 @@ const meta = {
       {
         piece: { FormPage },
         kind: "composite",
-        job: "A full-page edit: the page's header, the fields, and one Cancel and Save footer that a phone keeps in reach.",
+        job: "A full-page edit: the page's header, the fields, and one Cancel and Save footer that a phone keeps in reach. A refused save is scrolled into view and focused; a refusal that is its own notice goes in FormPageRefusal.",
         useWhen: "An edit bigger than three simple fields, or one with sections.",
         notWhen: [
           { when: "it has three simple fields or fewer", use: { FormDialog } },

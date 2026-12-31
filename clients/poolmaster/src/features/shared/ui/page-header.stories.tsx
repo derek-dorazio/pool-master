@@ -20,7 +20,7 @@ const meta = {
       {
         piece: { PageHeader },
         kind: "composite",
-        job: "The one header at the top of a page: breadcrumb, title, fact line, one status chip, at most two actions or a search box, and the page's tabs.",
+        job: "The one header at the top of a page: breadcrumb, title, fact line, one status chip, at most two actions or a search box, and the page's tabs. Breadcrumbs is exported for a header-like line elsewhere.",
         useWhen: "Always, once per page.",
         notWhen: [
           { when: "the title is inside a card or a section", use: { SectionCard } },

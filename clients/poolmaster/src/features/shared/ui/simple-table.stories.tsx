@@ -42,7 +42,7 @@ const meta = {
       {
         piece: { SimpleTable },
         kind: "primitive",
-        job: "A small table with no search, sort or paging, built from TableHead, TableBody, TableRow, TableHeaderCell and TableCell.",
+        job: "A small table with no search, sort or paging, built from TableHead, TableBody, TableRow, TableHeaderCell and TableCell, with TableGroupRow for a group heading that folds.",
         useWhen: "A top five, a plan comparison, a short fixed set of rows with columns.",
         notWhen: [
           { when: "it needs search, sort or filters, or can grow", use: { DataGrid } },
