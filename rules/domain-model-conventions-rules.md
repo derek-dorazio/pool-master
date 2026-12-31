@@ -1507,8 +1507,7 @@ instead of a database table.
 - **The port and the adapter.** One generic read-only port, `DefinitionReader<Code,
   Definition>`, with two questions: the definition of one code, and every definition in the
   enum's declared order. Each set names its alias (`ContestTypeDefinitionReader`), so a service
-  says what it depends on. One generic code adapter (`codeDefinitionReader`, named `Code…` for where it loads
-  from, as a `Prisma…` adapter is) builds a reader from any such list; the
+  says what it depends on. One generic code adapter builds a reader from any such list; the
   composition root builds each reader once (`architecture-principles.md` §4 *The target shape*).
   There is no adapter class per set.
 - **Who hands the definition over.** A pure domain function takes the definition, never the
