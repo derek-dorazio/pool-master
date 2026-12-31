@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, Outlet } from 'react-router';
 import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
-import { CommissionerToolsLayout } from '@/features/leagues/commissioner-tools-layout';
+import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { LeagueSettingsPage } from '@/features/leagues/league-settings-page';
 import {
   apiSuccess,
@@ -64,7 +64,7 @@ function renderAdmin(path: string) {
           <Routes>
             <Route element={<MemberRouteGuard />}>
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
-                <Route element={<CommissionerToolsLayout />}>
+                <Route element={<><ShellNavigation /><Outlet /></>}>
                   <Route element={<LeagueSettingsPage />} index />
                   <Route element={<ManageTeamsPage />} path="teams" />
                   <Route element={<ManageTeamPage />} path="teams/:teamId" />
@@ -266,7 +266,9 @@ describe('Commissioner tools › Manage team', () => {
     expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams/team-2/edit');
     expect(screen.getByTestId('manage-team-edit')).toHaveAttribute('aria-disabled', 'false');
     expect(within(screen.getByTestId('manage-team-owners')).getByText('Morgan Member')).toBeInTheDocument();
-    expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveAttribute('aria-current', 'page');
+    // A team's page sits under Members, and its way back to the list is first in the second row.
+    expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams');
   });
 
   it("draws the managed team's icon in its own colour, not the avatar's default yellow", async () => {

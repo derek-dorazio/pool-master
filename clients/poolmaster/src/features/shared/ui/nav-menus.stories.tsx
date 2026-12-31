@@ -23,8 +23,8 @@ const meta = {
       {
         piece: { ToolsArea },
         kind: "composite",
-        job: "The old frame of commissioner tools and Manage: a navy band naming the area and the way back, and the tools as tabs. It leaves with the last mode of the shared navigation (#4309).",
-        useWhen: "Never in new work: only commissioner tools and Manage, until the app shell draws their navigation.",
+        job: "The old frame of Manage: a navy band naming the area and the way back, and the tools as tabs. It leaves with the last mode of the shared navigation (#4309).",
+        useWhen: "Never in new work: only Manage, until the app shell draws its navigation.",
         notWhen: [
           { when: "a page needs navigation", use: { NavigationBar } },
         ],
