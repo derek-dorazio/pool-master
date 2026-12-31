@@ -14,7 +14,7 @@ const meta = {
       {
         piece: { PendingPage },
         kind: "composite",
-        job: "Holds the header's place while a page whose header names the thing being read loads or fails.",
+        job: "In transition: the loading frame from before Page, which now draws these states itself. It leaves as its callers move. Holds the header's place while a page whose header names the thing being read loads or fails.",
         useWhen: "A page not on Page yet, whose header shows the team, contest or league being read. It leaves with its last caller.",
         notWhen: [
           { when: "the page is new", use: { Page } },
