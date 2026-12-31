@@ -13,7 +13,7 @@ import { Text } from "./text";
 import { Tile } from "./tile";
 
 /**
- * The one form. A frame (`FormDialog` or `HandWiredFormPage`; there are two and no third) is this plus
+ * The one form. A frame (`FormDialog` or `FormPage`; there are two and no third) is this plus
  * its chrome, so every form checks, saves, refuses and closes the same way.
  * Nothing here is exported from the shared UI index: a screen uses a frame.
  *

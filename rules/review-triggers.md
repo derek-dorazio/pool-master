@@ -432,8 +432,19 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   `InlinePair`, so a hand-typed layout wrapper (`<div className="space-y-4">`, a flex or grid
   `div`) that a diff adds to a feature file is a finding: name the piece, or the gap in it. A
   text style, radius, colour or size override on a shared part, including through
-  `className`, is a finding, even where no scanner caught it: a look no variant covers gets a
-  variant in `shared/ui`. See `react-ui-rules.md` §5 *Theme And Styling Discipline*.
+  `className`, is a finding, even where no scanner caught it: a look no variant covers is a
+  gap, raised as an enhancement. See `react-ui-rules.md` §5 *Theme And Styling Discipline*.
+- **Pieces first** — the rule is `react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A
+  Gap Is Raised, Never Built In Place*. For every PR that adds or changes a screen, answer
+  these of what the diff adds or changes, and of the whole page when the ticket rebuilds it;
+  a "no" blocks the merge:
+  1. Is every element drawn by a shared piece, as the ticket's **Pieces** table says?
+  2. Does the diff add no form, dialog, button row, message, read state, table or layout of
+     the page's own, and no `className` or drawn slot used to get around a piece?
+  3. Was every gap in the diff raised and approved before it was built, with the link?
+  4. Does the page show at most one Save?
+  5. Are a new or changed shared piece's story, tests and entry in the same PR as the piece,
+     and did that PR merge before the page that uses it?
 - **Compared with the gallery** — the PR's screenshots are checked against the component's
   gallery story, not only against the page's own before, so a page cannot drift by staying
   close to how it already looked. A changed shared component changes its story in the same

@@ -27,9 +27,8 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  * Save handler and no reset: each opening starts from `values` as they are then.
  *
  * Do not use it for: more than three fields, a field that needs room (choice cards, a list, a
- * preview), or a form with sections (the form page); a small add form that stays on the page and
- * is used again and again (the form card); a thing the person looks at before changing
- * (`DetailEditModal`); a one-way action with nothing to fill in (a `Button` whose write asks).
+ * preview), or a form with sections (the form page); a form the person came to the page to fill
+ * in (the form page, as one section of the page); a one-way action with nothing to fill in (a `Button` whose write asks).
  */
 export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
   // Mounted only while open, so each opening starts from the thing as it is now.

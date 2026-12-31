@@ -29,10 +29,16 @@ something the design shows is raised with the plan, not filled in by a second ca
 
 ## Before you build any UI
 
-Search for a component with the same shape before writing a card, row, table or section:
-`features/shared/ui` first, then the feature folder that owns the concept. Reuse it, or
-extend it when it is almost right. A second hand-built copy is what the rule of two in
-`rules/react-ui-rules.md` §5 *Component Reuse Threshold* forbids, and composites count.
+Take the ticket's **Pieces** table and find each element's shared piece in
+`features/shared/ui` (then the feature folder that owns a product concept). The page gives each
+piece its reads, writes, data and words, and writes no form, dialog, button row, message,
+state, table or layout of its own (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared
+Pieces; A Gap Is Raised, Never Built In Place*).
+
+**When no piece covers an element, stop on that element and raise it** as one of three things:
+an enhancement to a shared component (try this first), a new shared component, or an exception
+to do it in the page. Carry on with what does not depend on the answer. Each is approved before
+it is built, and a shared piece merges before the page that uses it.
 
 ## Self-check before review
 
@@ -71,6 +77,13 @@ several are scanner-enforced, so a miss fails CI rather than review.
   shapes; automation-critical controls expose stable selectors per `rules/react-ui-rules.md` §9 *Stable Automation Selectors*.
 
 ## Traps worth naming
+
+- **Working around a gap.** A `className` to restyle a piece, a drawn slot filled with a
+  hand-made control, a primitive where a composite exists, or a copy of a piece's behaviour is
+  building in place under another name (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared
+  Pieces; A Gap Is Raised, Never Built In Place*).
+- **A second Save.** A page shows one form's Save. A second form is a tab or a smaller page,
+  and the planner asks the owner before proposing two (same section).
 
 - **A domain value in the screen.** An option list, range, limit, default, threshold, penalty
   or scoring number written in a component, or imported from a shared constant, is a second
