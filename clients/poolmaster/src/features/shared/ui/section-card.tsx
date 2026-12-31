@@ -374,7 +374,7 @@ export function SectionRow({
         <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4" data-testid={testId}>
           <div className="min-w-0 max-w-xl">
             <Text as="div" size="base" variant="strong" weight="semibold">{name}</Text>
-            {facts ? <Text as="div" className="mt-0.5" variant="meta">{facts}</Text> : null}
+            {facts ? <div className="mt-0.5"><Text as="div" variant="meta">{facts}</Text></div> : null}
           </div>
           {aside ? <div className="flex-none self-start sm:self-center">{aside}</div> : null}
         </div>
@@ -386,8 +386,8 @@ export function SectionRow({
       <li className="even:bg-row-alt">
         <div className="min-w-0 px-4 py-3" data-testid={testId}>
           <Text as="div" size="base" variant="strong" weight="semibold">{name}</Text>
-          {value !== undefined && value !== null ? <Text as="div" className="block break-words tabular-nums" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text> : null}
-          {facts ? <Text as="div" className="mt-0.5" variant="meta">{facts}</Text> : null}
+          {value !== undefined && value !== null ? <div className="block break-words text-sm font-semibold tabular-nums text-foreground" data-testid={valueTestId}>{value}</div> : null}
+          {facts ? <div className="mt-0.5"><Text as="div" variant="meta">{facts}</Text></div> : null}
         </div>
       </li>
     );
@@ -397,9 +397,9 @@ export function SectionRow({
       <li className="even:bg-row-alt">
         {/* Wraps: a value too long to share the line drops under its name, still at the right. */}
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2" data-testid={testId}>
-          <Text as="div" className="flex min-w-0 items-center gap-1" variant="meta">{name}</Text>
+          <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{name}</div></Text></div>
           <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right">
-            {value !== undefined && value !== null ? <Text as="div" className="min-w-0 break-words" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text> : null}
+            {value !== undefined && value !== null ? <div className="min-w-0 break-words"><Text as="div" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text></div> : null}
             {aside ? <span className="flex flex-none items-center">{aside}</span> : null}
           </div>
         </div>

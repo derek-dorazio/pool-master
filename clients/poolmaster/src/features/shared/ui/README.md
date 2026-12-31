@@ -57,6 +57,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | A card that opens a page | `LinkTile` |
 | A few plain lines: rules, findings, consequences | `PlainList` |
 | Any text that is not a title | `Text` |
+| Words that open a page: a name in a list, a link in a sentence | `TextLink` |
 | Any number, date or count on screen | the `format.ts` formatters |
 
 ## Page
@@ -170,13 +171,26 @@ A section the league's plan doesn't include.
 Every piece of text that is not a title (`Heading`) or the line over one (`Eyebrow`).
 - **Props that matter:** `variant` (`body`, `meta`, `caption`, `label`, `value`, `strong`,
   `numeral` for a big place figure in the display face); `tone`, `weight`, `size`
-  (`size="inherit"` for a name inside a larger line); `truncate`; `as` (`span` by default, `p`,
-  `div`); `asChild` styles a `Link` in place. The header's brand type is a `Text` too:
+  (`size="inherit"` for a name inside a larger line); `truncate`, with the whole text on hover;
+  `align`; `numeric` for figures that line up; `measure="reading"` for an intro paragraph; `as`
+  (`span` by default, `p`, `div`); `asChild` styles a `dt` in place. The header's brand type is a `Text` too:
   `wordmark`, `nav`, `displayLabel`, `display`, with the dark band's tones `onInverse` and
   `onInverseLabel`; `hoverTone` sets a link's hover colour.
 - **Don't:** type font size, weight, case or text colour classes on a page
-  (`rules:check:text-styles`).
+  (`rules:check:text-styles`). It takes no `className` or `style`, and it is words only: the
+  space around it is a `Stack`'s, a `Row`'s or an `InlinePair`'s. Words that open a page are a
+  `TextLink`.
 - **Story:** [text.stories.tsx](./text.stories.tsx)
+
+### `TextLink`
+Words that open a page: an entry's or a team's name in a list, a link inside a sentence.
+- **Props that matter:** `to`; `underline` (`hover` for a name where names open, `always` inside a
+  sentence or on a line of its own); `truncate`; and `Text`'s `variant`, `tone`, `size`, `weight`.
+  It takes the size and colour of the text around it unless told otherwise, and owns its focus
+  ring and phone tap target, which reaches 44px without taking room from its neighbours.
+- **Don't:** use it for a step the page offers beside its content, such as "See plans" under a
+  setting (a `LinkButton`), or for a card or picture that opens a page as a whole (a `LinkTile`).
+- **Story:** [text-link.stories.tsx](./text-link.stories.tsx)
 
 ### `Heading`
 The type scale for titles.
@@ -640,9 +654,9 @@ filters and search narrow them. Above it the grid prints its row count, "12 entr
   `text`, `enum`, `boolean` (`nullable` adds (Blank)), `number`, `date`, `datetime` or
   `dateRange` (`direction` required, `format` words or numeric, `blank` for an empty cell's
   words); or a kind the grid draws whole: `name` (what the row is, with its link, one line under
-  it, "Yours" and an (i)), `status` (an enum's badge) or `figure` (a place, points or total in
-  the API's own text). The accessor returns the real value, and the grid writes number and
-  date cells itself, and the whole of a `name`, `status` or `figure` cell, whose column gives no
+  it, "Yours" and an (i)), `status` (an enum's badge), `figure` (a place, points or total in
+  the API's own text) or `team` (a team picked in a bracket, marked right or wrong). The accessor returns the real value, and the grid writes number and
+  date cells itself, and the whole of a `name`, `status`, `figure` or `team` cell, whose column gives no
   `cell`; a column without a type neither sorts nor filters. An `enum` column gives its shared
   enum's `order` and `label`, or `values` in their natural order, plus `initial` for a starting
   filter and `manyPerCell` for a cell holding a list. The list gets a search box above eight
@@ -683,20 +697,19 @@ place scrolls sideways in its own box, which is then a Tab stop the arrow keys s
     folded group's figure per column, a fact from the API.
 - **Story:** [simple-table.stories.tsx](./simple-table.stories.tsx)
 
-### `BoardBand`, `BoardCellContent`, `boardCellClassName`, `boardAxisClassName`
-A game board drawn as a grid of small cells, such as the 10x10 squares board: navy team bands
-on its edges, a number beside each row and column, and cells holding a short code.
+### `Board` and `BoardCell`
+A game board drawn as a square grid of small cells, such as the 10x10 squares board: navy team
+bands on its edges, a number beside each row and column, and cells holding a short code.
 - **Use when:** every cell must show at once on a phone, so a cell holds a code (an entry's
   initials from `formatEntryInitials`), never a full name.
 - **Don't use when:** the rows are things with names and figures; that is a `SimpleTable` or a
   `DataGrid`.
-- **Props that matter:** the page builds its own `SimpleTable` and draws each cell with
-  `boardCellClassName({ isEmpty, isMine, isWon, isNow, isOnLiveLine })` (the viewer's own are
-  shaded blue, winners gold, the live one outlined green) and `BoardCellContent` (`code`, and a
-  corner `tag` such as "Q1" or "Now"). A cell that opens its holder is a `DetailsPeek` with
-  `trigger="cell"`; one the viewer acts on is a `Button` with `size="cell"` inside a frame drawn
-  with the cell's class. `BoardBand` goes across the top or, in a `relative` cell spanning the
-  rows, down the side.
+- **Props that matter:** `Board` takes its two bands, its `rows` and `columns` (the number at the
+  head of each, and whether it is live) and `renderCell`. `BoardCell` takes its `state` (the
+  viewer's own, or a linked entry's, are shaded blue, winners gold, the live one outlined green),
+  `code`, a corner `tag` such as "Q1" or "Now", and the `name` a screen reader says. Give it
+  `pick` when a press saves (a `PickChoice` in a `PickChoiceSet`), `peek` when a press opens its
+  holder, or neither when it is only looked at.
 - **Story:** [board-cell.stories.tsx](./board-cell.stories.tsx)
 
 ## Dialogs

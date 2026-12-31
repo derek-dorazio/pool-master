@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-table";
 import type { TonedEnum } from "./enum-tones";
 import type { DateRangeValue, FactPeek } from "./fact-kinds";
-import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolmaster/contract";
+import { compareByEnumOrder, explicitOrderValues, type EnumOrder, type PickOutcome } from "@poolmaster/contract";
 import {
   describeSpan,
   resolveSpan,
@@ -140,6 +140,23 @@ type DataGridStatusType = { kind: "status"; enumName: TonedEnum } & Pick<DataGri
 type DataGridFigureType<Row> = { kind: "figure"; text: (row: Row) => string | null };
 
 /**
+ * A team the row picked or holds in a bracket (its champion, a region's winner), with how that pick
+ * stands. The column's value is the team's name, which sorts and filters as `text`; the grid draws
+ * the read-only `TeamLine`: the seed, the name, then a green tick once the pick is right or a red
+ * cross with the name struck through once it is wrong. A dash for a row with no team.
+ *
+ * Do not use it for: the team the row is about (`name`); a pick that is not a team (`figure`,
+ * `boolean`); the entry's own status (`status`); choosing a team, which is never done in a grid.
+ */
+type DataGridTeamType<Row> = {
+  kind: "team";
+  /** The team's seed; none in a league without seeds. */
+  seed?: (row: Row) => number | null;
+  /** The pick's outcome as the API sent it. The grid turns it into the mark, so a column never does. */
+  outcome?: (row: Row) => PickOutcome | null;
+};
+
+/**
  * What a column holds, by name: the grid draws, sorts and filters it, so a column list draws
  * nothing. A column with no type (row actions, an editable input) neither sorts nor filters. A
  * cell none of these can draw is a new kind here, never a `cell` on a page.
@@ -148,7 +165,8 @@ export type DataGridColumnType<Row = never> =
   | DataGridValueType
   | DataGridNameType<Row>
   | DataGridStatusType
-  | DataGridFigureType<Row>;
+  | DataGridFigureType<Row>
+  | DataGridTeamType<Row>;
 
 /** The value "(None)" and "(Blank)" stand for: a cell holding no value. */
 export const NO_VALUE = "\u0000none";
@@ -182,10 +200,11 @@ export type DateFilter = {
 };
 export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter;
 
-/** What a column filters and sorts as: a name as text, a status as its enum, a figure as its number. */
+/** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure as its number. */
 function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
   switch (type.kind) {
     case "name":
+    case "team":
       return { kind: "text" };
     case "status": {
       const { enumName, initial, order } = type;
@@ -425,7 +444,7 @@ export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHave
   if (!import.meta.env.DEV) return;
   for (const column of columns) {
     const type = column.meta?.type;
-    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure") continue;
+    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "team") continue;
     if (column.cell !== undefined) {
       throw new Error(`The grid draws a "${type.kind}" column, so "${columnIdOf(column) ?? ""}" gives no cell of its own.`);
     }

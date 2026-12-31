@@ -51,7 +51,7 @@ const meta = {
       {
         piece: { DataGrid },
         kind: "composite",
-        job: "A table with search, sort and filters. A column names the kind of thing it holds (text, enum, yes or no, number, date, name, status, figure) and the grid draws, sorts and filters it. It never pages, prints its own row count, and keeps its filters and sort in the page link.",
+        job: "A table with search, sort and filters. A column names the kind of thing it holds (text, enum, yes or no, number, date, name, status, figure, picked team) and the grid draws, sorts and filters it. It never pages, prints its own row count, and keeps its filters and sort in the page link.",
         useWhen: "A list that can grow, or one that needs search, sorting or filters.",
         notWhen: [
           { when: "it is a small fixed table, such as a top five or a plan comparison", use: { SimpleTable } },

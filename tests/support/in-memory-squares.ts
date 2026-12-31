@@ -18,6 +18,7 @@ import {
   MatchStatus,
   PeriodKind,
   ContestType,
+  hasRoomForSquare,
   isLocked,
   type SportEventRoundMatchResults,
   type ContestEntrySquare,
@@ -100,7 +101,7 @@ export class InMemorySquares {
     const key = boxKey(claim.contestId, claim.rowIndex, claim.columnIndex);
     if (this.boxes.has(key)) return 'taken';
     const held = this.boxesOf(claim.contestId).filter((box) => box.contestEntryId === claim.contestEntryId).length;
-    if (held >= claim.maxSquaresPerEntry) return 'limitReached';
+    if (!hasRoomForSquare(held, claim.maxSquaresPerEntry)) return 'limitReached';
     this.boxes.set(key, {
       contestId: claim.contestId,
       contestEntryId: claim.contestEntryId,

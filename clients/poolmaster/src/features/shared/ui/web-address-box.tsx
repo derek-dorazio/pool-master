@@ -17,6 +17,8 @@ type WebAddressBoxProps = {
   testId?: string;
 };
 
+const ADDRESS_CLASS_NAME = "min-w-0 break-all underline underline-offset-4";
+
 /** The address as people read it: no `https://`, nothing after it. */
 function displayAddress(url: string) {
   return url.replace(/^https?:\/\//, "");
@@ -34,19 +36,19 @@ export function WebAddressBox({ isLive, notLiveHint, testId, url }: WebAddressBo
       <Row gap="normal" justify="between">
         <Text
           asChild
-          className="min-w-0 break-all underline underline-offset-4"
           size="base"
           tone="primary"
           variant="strong"
           weight="bold"
         >
           {isLive ? (
-            <a data-testid={testId ? `${testId}-link` : undefined} href={url} rel="noopener noreferrer" target="_blank">
+            <a className={ADDRESS_CLASS_NAME} data-testid={testId ? `${testId}-link` : undefined} href={url} rel="noopener noreferrer" target="_blank">
               {address}
             </a>
           ) : (
             <span
               aria-disabled="true"
+              className={ADDRESS_CLASS_NAME}
               data-testid={testId ? `${testId}-link` : undefined}
               title={notLiveHint}
             >

@@ -4,12 +4,9 @@ import { useState } from 'react';
 import { ContestStatus } from '@poolmaster/contract';
 import {
   getSquaresBoardQueryKey,
-  claimSquaresBox,
-  clearSquaresBox,
   drawSquaresNumbers,
   type ContestDetailDto,
   type SquaresBoardResponse,
-  type SquaresBoxDto,
 } from '@/lib/api';
 import {
   Notice,
@@ -19,18 +16,19 @@ import {
   FormField,
   LoadingState,
   MineMarker,
+  PicksSavedLine,
   SectionCard,
   Select,
   TabbedCard,
   Text,
 } from '@/features/shared/ui';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
+import { ApiError, errorCodeMessage, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { formatClaimedCount, formatGridTaken, squaresMomentRows, squaresPeriodNames } from './squares-board';
+import { formatClaimedCount, formatGridTaken, squaresMomentRows, squaresPeriodNames } from './squares-board-data';
 import { SquaresScoreTable } from './squares-score-table';
-import { SquaresGrid, type SquaresBoxAction } from './squares-grid';
-import { useSquaresBoardQuery } from './use-squares-board';
+import { SquaresBoard } from './squares-board';
+import { claimBoxWrite, clearBoxWrite, useSquaresBoardQuery } from './use-squares-board';
 import { useContestLeagueCode } from './use-contest-league';
 import { SquaresWinners } from './squares-winners';
 import { entryWriteReads } from './use-contest-entries';
@@ -75,36 +73,6 @@ export function SquaresBoardView({
   // The tab the viewer chose; until they choose, Score while the game is played and Winners once it is over.
   const [chosenTab, setChosenTab] = useState<SquaresTab | null>(null);
 
-  const logRefusal = (action: string, error: Error) => {
-    const payload = { action, data: { contestId }, err: error };
-    if (error instanceof ApiError) {
-      logger.warn(payload, 'Squares write was rejected');
-    } else {
-      logger.error(payload, 'Squares write failed unexpectedly');
-    }
-  };
-
-  const boxMutation = useInvalidatingMutation({
-    mutationFn: async (change: { rowIndex: number; columnIndex: number; action: Exclude<SquaresBoxAction, null>; contestEntryId: string | null }) => {
-      const path = { contestId, rowIndex: change.rowIndex, columnIndex: change.columnIndex };
-      const response = change.action === 'claim' && change.contestEntryId !== null
-        ? await claimSquaresBox({ path, body: { contestEntryId: change.contestEntryId } })
-        : await clearSquaresBox({ path });
-      return response.data;
-    },
-    onSuccess: (board, change) => {
-      logger.info({ action: `squares.${change.action}.succeeded`, data: { contestId, rowIndex: change.rowIndex, columnIndex: change.columnIndex } }, 'Changed a squares box');
-      queryClient.setQueryData<SquaresBoardResponse>(boardKey, board);
-    },
-    // The board read carries every box; the entry list does not change with a box.
-    invalidates: [],
-    onError: (error, change) => {
-      logRefusal(`squares.${change.action}.failed`, error);
-      // A refused claim or clear means the grid on screen is not the server's: read it again.
-      void queryClient.invalidateQueries({ queryKey: boardKey });
-    },
-  });
-
   const drawMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await drawSquaresNumbers({ path: { contestId } });
@@ -117,7 +85,11 @@ export function SquaresBoardView({
     },
     // The draw submits every entry holding a box.
     invalidates: entryWriteReads(contest),
-    onError: (error) => logRefusal('squares.draw.failed', error),
+    onError: (error) => {
+      const payload = { action: 'squares.draw.failed', data: { contestId }, err: error };
+      if (error instanceof ApiError) logger.warn(payload, 'Drawing the squares numbers was refused');
+      else logger.error(payload, 'Drawing the squares numbers failed unexpectedly');
+    },
   });
 
   if (boardQuery.isLoading) {
@@ -145,9 +117,7 @@ export function SquaresBoardView({
       ?? board.entries.at(0)?.contestEntryId
       ?? null
     : myEntryId;
-  // Each entry's box count is the API's (#3133): the board never recounts its boxes.
-  const boxCountOf = (contestEntryId: string) => board.entries.find((entry) => entry.contestEntryId === contestEntryId)?.boxCount ?? 0;
-  const myBoxCount = claimingEntryId === null ? 0 : boxCountOf(claimingEntryId);
+  const claimingEntry = board.entries.find((entry) => entry.contestEntryId === claimingEntryId);
   const isOver = board.contestStatus === ContestStatus.COMPLETED || board.game.isFinal;
   const homeTeam = board.columnTeamName ?? displayString('page.contests.squaresHomeTeam');
   const awayTeam = board.rowTeamName ?? displayString('page.contests.squaresAwayTeam');
@@ -156,23 +126,6 @@ export function SquaresBoardView({
   const winnerSquadId = (contestEntryId: string | null) => (contestEntryId === null ? undefined : squadIdByEntryId.get(contestEntryId));
   // Before the draw, a line per entry of the viewer's, and the one a commissioner claims for.
   const lineEntries = board.entries.filter((entry) => myEntryIds.includes(entry.contestEntryId) || (canManage && entry.contestEntryId === claimingEntryId));
-
-  const actionFor = (box: SquaresBoxDto | null): SquaresBoxAction => {
-    if (!board.claimsOpen) {
-      return null;
-    }
-    if (box === null) {
-      return claimingEntryId === null || myBoxCount >= board.maxSquaresPerEntry ? null : 'claim';
-    }
-    return canManage || myEntryIds.includes(box.contestEntryId) ? 'clear' : null;
-  };
-  const changeBox = (rowIndex: number, columnIndex: number, action: Exclude<SquaresBoxAction, null>) => {
-    boxMutation.reset();
-    boxMutation.mutate({ rowIndex, columnIndex, action, contestEntryId: claimingEntryId });
-  };
-  const boxError = boxMutation.error
-    ? extractErrorMessage(boxMutation.error, { fallback: displayString('page.contests.squaresBoxFailed') })
-    : null;
 
   return (
     <div className="space-y-6" data-testid="squares-board">
@@ -218,10 +171,15 @@ export function SquaresBoardView({
           ? displayString('page.contests.squaresClaimHelp')
           : displayString('page.contests.squaresBoardHelp')}
         title={board.claimsOpen ? displayString('page.contests.squaresClaimYourBoxes') : displayString('page.contests.squaresTheBoard')}
-        trailing={board.drawOpen && canManage ? (
-          <Button data-action="draw-numbers" data-testid="squares-draw" onClick={() => setIsDrawConfirmOpen(true)} size="sm">
-            {displayString('page.contests.squaresDrawNumbers')}
-          </Button>
+        trailing={board.claimsOpen || (board.drawOpen && canManage) ? (
+          <>
+            {board.claimsOpen ? <PicksSavedLine testId="squares-boxes-saved" write={claimBoxWrite} /> : null}
+            {board.drawOpen && canManage ? (
+              <Button data-action="draw-numbers" data-testid="squares-draw" onClick={() => setIsDrawConfirmOpen(true)} size="sm">
+                {displayString('page.contests.squaresDrawNumbers')}
+              </Button>
+            ) : null}
+          </>
         ) : undefined}
       >
         {board.claimsOpen && claimingEntryId === null ? (
@@ -252,22 +210,30 @@ export function SquaresBoardView({
                 <Text variant="strong" weight="semibold">{entry.entryName}</Text>
                 {myEntryIds.includes(entry.contestEntryId) ? <MineMarker /> : null}
                 <Text data-testid={`squares-entry-line-${entry.contestEntryId}-count`} variant="meta">
-                  {formatClaimedCount(boxCountOf(entry.contestEntryId), board.maxSquaresPerEntry)}
+                  {formatClaimedCount(entry.boxCount, board.maxSquaresPerEntry)}
                 </Text>
               </li>
             ))}
           </ul>
         ) : null}
 
-        {boxError ? <Notice data-testid="squares-box-error" tone="danger">{boxError}</Notice> : null}
+        {board.claimsOpen && claimingEntry !== undefined && claimingEntry.claimRefusal !== null ? (
+          <Text as="p" data-testid="squares-claim-refusal" variant="meta">{errorCodeMessage(claimingEntry.claimRefusal)}</Text>
+        ) : null}
 
-        <SquaresGrid
-          actionFor={actionFor}
+        <SquaresBoard
           board={board}
-          isBusy={boxMutation.isPending}
+          claim={claimingEntry?.claimRefusal === null ? {
+            write: claimBoxWrite,
+            request: (rowIndex, columnIndex) => ({ path: { contestId, rowIndex, columnIndex }, body: { contestEntryId: claimingEntry.contestEntryId } }),
+          } : undefined}
+          clear={board.claimsOpen ? {
+            boxes: canManage ? 'any' : 'own',
+            write: clearBoxWrite,
+            request: (rowIndex, columnIndex) => ({ path: { contestId, rowIndex, columnIndex } }),
+          } : undefined}
           linkedEntryId={shownLinkedEntryId}
           myEntryIds={myEntryIds}
-          onBoxAction={changeBox}
         />
       </SectionCard>
 

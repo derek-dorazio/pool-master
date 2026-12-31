@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { Icon, MineMarker, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
 import { EntryDetailsPeek } from './entry-details-peek';
 import type { SquaresBoardResponse } from '@/lib/api';
-import type { SquaresMomentRow } from './squares-board';
+import type { SquaresMomentRow } from './squares-board-data';
 
 /**
  * A squares board's winners (#711, a table since #1758), one row per scoring moment: its tag (Q1,

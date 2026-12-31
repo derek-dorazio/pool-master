@@ -77,17 +77,19 @@ export function StageTrack({
             >
               {state === "done" ? <Check size={14} strokeWidth={3} /> : index + 1}
             </span>
-            <Text
-              className="max-w-full truncate"
-              size="xs"
-              tone={state === "current"
-                ? surface === "inverse" ? "onInverse" : "default"
-                : surface === "inverse" ? "onInverseLabel" : "muted"}
-              weight={state === "current" ? "bold" : "medium"}
-            >
-              {stage}
-              <span className="sr-only">{`, ${displayString(STATE_WORDS[state])}`}</span>
-            </Text>
+            <span className="flex max-w-full">
+              <Text
+                truncate
+                size="xs"
+                tone={state === "current"
+                  ? surface === "inverse" ? "onInverse" : "default"
+                  : surface === "inverse" ? "onInverseLabel" : "muted"}
+                weight={state === "current" ? "bold" : "medium"}
+              >
+                {stage}
+                <span className="sr-only">{`, ${displayString(STATE_WORDS[state])}`}</span>
+              </Text>
+            </span>
           </li>
         );
       })}
