@@ -95,6 +95,7 @@ export {
   SimpleTable,
   TableBody,
   TableCell,
+  TableCheckCell,
   TableHead,
   TableGroupRow,
   TableHeaderCell,

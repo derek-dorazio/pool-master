@@ -620,11 +620,25 @@ filters and search narrow them. Above it the grid prints its row count, "12 entr
   [data-grid-date-filter.stories.tsx](./data-grid-date-filter.stories.tsx)
 
 ### `SimpleTable`
-A small table with no search, sort or paging: a top five, a plan comparison.
+A small table with no search, sort or paging: a top five, a plan comparison. One wider than its
+place scrolls sideways in its own box, which is then a Tab stop the arrow keys scroll.
+- **Use when:** a few fixed things are compared feature by feature, or a section holds a small
+  read-only table.
+- **Don't use when:** the rows are records a person sorts, filters or opens, or there are too many
+  columns for a phone even with the first one held (`DataGrid`).
 - **Props that matter:** built from `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell` and
-  `TableCell`; `density="compact"` inside a card; `surface="inverse"` on navy; `isHighlighted`
-  for the viewer's row; `numeric` for figures; `TableGroupRow` for a group heading that folds
-  with the `ExpandableRow` chevron.
+  `TableCell`; `density="compact"` inside a padded card, which sets the text size too;
+  `surface="inverse"` on navy; `numeric` for figures; `aria-label` names the table, and its scroll
+  box while it scrolls.
+  - `firstColumn="stays"` holds every row's first cell at the left edge while the rest scroll.
+  - `isHighlighted` on a `TableRow` marks the viewer's row; on a column's header cell and each of
+    its body cells it tints the one column that is the reader's own or recommended, matched by its
+    code, never its place.
+  - `TableCheckCell` with `included` is a tick or a dash with its words for a screen reader. More
+    than two values is a `StatusBadge` in a `TableCell`.
+  - `note` is one short line under a cell's value ("You use 34"), shown when the API says so.
+  - `TableGroupRow` heads a group and folds it with the `ExpandableRow` chevron; `summary` is a
+    folded group's figure per column, a fact from the API.
 - **Story:** [simple-table.stories.tsx](./simple-table.stories.tsx)
 
 ### `BoardBand`, `BoardCellContent`, `boardCellClassName`, `boardAxisClassName`

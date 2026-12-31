@@ -166,11 +166,11 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
 
           <SectionCard bare help={displayString('page.plans.leaguePlanYourPlanIs')} testId="league-plan-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
             <PlanComparisonTable
-              capUsage={usageQuery.data?.capUsage}
               featureGroups={featureGroups}
               highlightedPlan={current.plan}
               initiallyFolded={[PlanFeatureGroup.EMAILS]}
               plans={plans}
+              usage={usageQuery.data}
             />
           </SectionCard>
         </>
