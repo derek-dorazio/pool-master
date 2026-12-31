@@ -22,7 +22,7 @@ import {
   listEventSquaresGames,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestFormat, ContestStatus, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, HomeAway, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
 import { SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, copyOfSeededTemplate, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
@@ -122,8 +122,8 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect(firstChoice).toMatchObject({ sportEventRoundMatchGameId: expectDefined(superBowl.games[0]).id, gameNumber: 1, roundNumber: superBowl.roundNumber });
     expect(choices.defaultSportEventRoundMatchGameId).toBe(firstChoice.sportEventRoundMatchGameId);
     expect(firstChoice.sides.map((side) => side.sportEventParticipantId)).toEqual(superBowl.sides.map((side) => side.sportEventParticipantId));
-    // A neutral site: side 1 is named first, as the event's own match has it, and the answers agree.
-    expect([firstChoice.isNeutralSite, superBowl.isNeutralSite, firstChoice.sides.map((side) => side.sideNumber)]).toEqual([true, true, [1, 2]]);
+    // Loaded with a host: the visiting team is named first, as the event's own match has it, and the answers agree.
+    expect([firstChoice.isNeutralSite, superBowl.isNeutralSite, firstChoice.sides.map((side) => side.homeAway)]).toEqual([false, false, [HomeAway.AWAY, HomeAway.HOME]]);
     const superBowlGameId = firstChoice.sportEventRoundMatchGameId;
     const contest = await createContest({
       throwOnError: false,
@@ -257,7 +257,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     }), { status: 422, code: 'CONTEST_FIRST_GAME_STARTED' });
     const live = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: bob.client, path: { contestId } })).data);
     // The board names its game as the choice did, and says which of its scoring moments is the final one.
-    expect([live.game.isNeutralSite, live.game.sideResults.map((side) => side.sideNumber)]).toEqual([true, [1, 2]]);
+    expect([live.game.isNeutralSite, live.game.sideResults.map((side) => side.homeAway)]).toEqual([false, [HomeAway.AWAY, HomeAway.HOME]]);
     expect(live.scoringMoments).toEqual([1, 2, 3, 4].map((periodNumber) => ({ periodNumber, isFinal: periodNumber === 4 })));
     expect(live.contestStatus).toBe(ContestStatus.ACTIVE);
     // The grid's size is the API's, one row and one column for each last digit: the web draws it from this.
