@@ -1564,7 +1564,7 @@ instead of a database table.
   - An error code's HTTP status and details, and a record that maps an enum to a DTO or
     payload shape. These are the contract, a type, not product facts.
   - A registry that picks code (**Data or code**, above).
-  - A single value keyed by nothing (a time window, a limit). It is a domain rule's own
+  - A single value keyed by nothing (a time window). It is a domain rule's own
     number, named in the one domain file that computes with it, or a platform setting if it
     changes without a deployment. A number that differs by member of a set is not a lone
     constant: it is a field on that set's definition. A fact about one league or season is
