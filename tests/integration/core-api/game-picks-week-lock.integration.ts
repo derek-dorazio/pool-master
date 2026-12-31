@@ -266,4 +266,15 @@ describe('a survivor week judged against the entry\'s other weeks under its lock
     expect(later).toMatchObject({ status: 'rejected', reason: { code: 'PREDICTION_TEAM_ALREADY_USED' } });
     await expect(statuses()).resolves.toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
   });
+
+  it('answers on the picks read that the second week cannot be submitted for its used team, once the first week is', async () => {
+    const { weekOf } = await seedSameTeamTwice();
+    const picks = predictionService();
+    const read = async () => (await picks.getGamePicks(weekOf(1))).submitRefusal;
+    await expect(read()).resolves.toBeNull();
+
+    await picks.submitGamePicks(weekOf(0));
+
+    await expect(read()).resolves.toBe(PicksSubmitRefusal.TEAM_ALREADY_USED);
+  });
 });

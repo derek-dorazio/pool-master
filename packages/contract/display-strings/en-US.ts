@@ -220,7 +220,7 @@ export const enUS = {
       CONFIDENCE_INVALID: 'Give each pick a different confidence value before you submit.',
       ONE_PICK_REQUIRED: 'Make your one pick before you submit.',
       TEAM_ALREADY_USED: 'Your pick was used in another week or round. Pick another before you submit.',
-      },
+    },
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
       TEAM_USED: 'Used',
