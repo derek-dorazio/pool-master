@@ -16,7 +16,8 @@ export const LEAGUE_READ_ONLY = {
 
 /**
  * Why the league takes no changes now, or null while it takes them (#4382): the league-context
- * read's `changeRefusal`, and through `isLeagueReadOnly` what every write in the league refuses by.
+ * read's `changeRefusal`, and through `isLeagueReadOnly` what the writes `LeagueChangeRefusal` lists
+ * refuse by.
  */
 export function leagueChangeRefusal(league: Pick<League, 'status'>): LeagueChangeRefusal | null {
   return isActiveLeague(league) ? null : LeagueChangeRefusal.LEAGUE_INACTIVE;

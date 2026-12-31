@@ -63,6 +63,7 @@ import {
   newInviteCode,
   normalizeInviteEmail,
 } from '../invitations/invitation-lifecycle';
+import { isLeagueReadOnly } from './league-read-only';
 
 export interface SendInvitationsInput {
   leagueId: string;
@@ -302,7 +303,7 @@ export class InvitationService {
 
   /** An inactive league is read-only, so it neither issues nor honours invitations. */
   private requireActiveLeague(league: League, operation: string): void {
-    if (isActiveLeague(league)) {
+    if (!isLeagueReadOnly(league)) {
       return;
     }
     this.logger?.warn({

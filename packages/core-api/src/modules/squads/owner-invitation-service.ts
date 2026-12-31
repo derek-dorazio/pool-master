@@ -18,7 +18,6 @@ import type {
 import {
   isActiveSquadMembership,
   isActiveMembership,
-  isActiveLeague,
   EmailSubjectKind,
   formatPersonName,
   assertNever,
@@ -55,6 +54,7 @@ import {
   InvitationRefusal,
   normalizeInviteEmail,
 } from '../invitations/invitation-lifecycle';
+import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /** A pending, unexpired co-owner invitation with its active team, as `requirePendingInvitation` checked it. */
 export interface PendingOwnerInvitation {
@@ -529,7 +529,7 @@ export class SquadOwnerInvitationService {
   /** An inactive league is read-only, so it neither issues nor honours owner invitations. */
   private async requireActiveLeague(leagueId: string) {
     const league = await this.leagues.findById(leagueId);
-    if (league && !isActiveLeague(league)) {
+    if (league && isLeagueReadOnly(league)) {
       throw new SquadOwnerInvitationOperationError(
         'This league is inactive. Reactivate it before inviting or adding co-owners.',
         'LEAGUE_INACTIVE',

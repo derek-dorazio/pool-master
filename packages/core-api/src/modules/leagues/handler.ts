@@ -14,12 +14,10 @@ import type {
 } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
-import { toLeagueDto } from '../../mappers/leagues.mapper';
+import { toLeagueContextResponse, toLeagueDto } from '../../mappers/leagues.mapper';
 import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
-import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueDetailsInput } from './service';
-import { isActiveMembership, isActiveSquadMembership } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveCommissioner, leagueListSets, leagueViewerActions, managesLeague } from './league-manager';
 import { leagueChangeRefusal } from './league-read-only';
@@ -156,8 +154,7 @@ export function createLeagueHandlers(
   /**
    * The league context, as the create and both league reads answer it: the league, the viewer's
    * edges in it and what they may do there now. Both edges are the viewer's own, so the member
-   * embedded in each is the viewer. An edge that has ended is not sent (#4383): a root admin may
-   * still read a league they left, and its answer says they hold no seat there.
+   * embedded in each is the viewer.
    */
   async function leagueContextOf(
     request: FastifyRequest,
@@ -169,17 +166,12 @@ export function createLeagueHandlers(
       userRepo.findById(userId),
     ]);
     const viewerRole = { isRootAdmin: request.authUser?.isRootAdmin === true };
-    const holdsSquad = viewer !== null && squadMembership !== null && isActiveSquadMembership(squadMembership);
-    return {
-      league: leagueDto(league),
-      membership: isActiveMembership(membership) && viewer ? mapLeagueMembershipToDto(membership, viewer) : null,
-      squadMembership: holdsSquad ? toSquadMembershipDto(squadMembership, viewer) : null,
+    return toLeagueContextResponse(leagueDto(league), { viewer, membership, squadMembership }, {
       managesLeague: managesLeague(viewerRole, membership),
       seesSetupGuide: isActiveCommissioner(membership),
-      squadName: holdsSquad ? squadMembership.squadName : null,
       changeRefusal: leagueChangeRefusal(league),
       ...leagueViewerActions(viewerRole, league, membership),
-    };
+    });
   }
 
   /**

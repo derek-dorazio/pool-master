@@ -618,7 +618,12 @@ export const MatchStatusOrder = explicitOrder<MatchStatus>({
   [MatchStatus.CANCELLED]: 4,
 });
 
-/** Why a league takes no changes now (#4382), as the league-context read answers it and every write in the league refuses by. */
+/**
+ * Why a league takes no changes now (#4382), as the league-context read answers it and these writes
+ * refuse by: its settings and plan, its members and their roles, its teams, contests, entries and
+ * picks, and sending, resending, making and accepting invitations. Not by cancelling an invitation,
+ * by a root admin's contest expansion, nor by activating or deleting the league.
+ */
 export const LeagueChangeRefusal = {
   /** A commissioner or a root admin inactivated the league. */
   LEAGUE_INACTIVE: 'LEAGUE_INACTIVE',
