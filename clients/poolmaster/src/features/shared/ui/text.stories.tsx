@@ -3,6 +3,7 @@ import { Text } from "./text";
 import { DateDisplay } from "./date-time";
 import { Eyebrow } from "./eyebrow";
 import { Heading } from "./heading";
+import { TextLink } from "./text-link";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -20,6 +21,7 @@ const meta = {
           { when: "it is a title", use: { Heading } },
           { when: "it is the line over a title", use: { Eyebrow } },
           { when: "it is a date or time", use: { DateDisplay } },
+          { when: "the words themselves open a page", use: { TextLink } },
         ],
       },
     ],

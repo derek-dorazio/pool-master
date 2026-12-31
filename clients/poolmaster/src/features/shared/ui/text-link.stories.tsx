@@ -1,13 +1,33 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
+import { LinkButton } from "./button";
 import { Row, Stack } from "./layout";
+import { LinkTile } from "./link-tile";
+import { SectionCard } from "./section-card";
 import { Text } from "./text";
 import { TextLink } from "./text-link";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/TextLink",
   component: TextLink,
   args: { children: "Weekend Warriors 2", to: "/" },
-} satisfies Meta<typeof TextLink>;
+  parameters: {
+    inventory: [
+      {
+        piece: { TextLink },
+        kind: "primitive",
+        job: "Words that open a page. It owns its underline, focus ring and phone tap target, and takes its look from Text.",
+        useWhen: "A name in a list, a table or a tile opens its page, or words inside a sentence do.",
+        notWhen: [
+          { when: "it is a step the page offers beside its content, such as \"See plans\"", use: { LinkButton } },
+          { when: "a whole card or picture is the link", use: { LinkTile } },
+          { when: "a whole line in a list is the link (a row with `to`)", use: { SectionCard } },
+          { when: "the words open nothing", use: { Text } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof TextLink>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
