@@ -22,7 +22,7 @@ const PGA = { ...MASTERS, id: 'event-2', name: 'PGA Championship', startDate: ne
 
 /** A current contest as the service lists it: no close or start, and taking no entries, unless told. */
 function listed(contest: ContestWithSport, overrides: Partial<Omit<CurrentContest, 'contest'>> = {}): CurrentContest {
-  return { contest, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, ...overrides };
+  return { contest, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, canOpen: false, canDelete: false, ...overrides };
 }
 
 /** One contest whole as the service answers it: every covered slot open, nobody entered, the viewer free to enter, unless told. */
@@ -36,10 +36,13 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     eventName: null,
     pickWindows: new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, { closesAt: null, isOpen: true, isRevealed: false, hasClosed: false }])),
     isPickingOver: false,
+    resultsShown: false,
     myEntryIds: [],
     entriesPerContest: null,
     isFull: false,
     entriesOpen: true,
+    canOpen: false,
+    canDelete: false,
     entryRefusal: null,
     canWithdraw: false,
     canManage: false,
@@ -95,22 +98,16 @@ describe('toContestResponse', () => {
     expect([contest.board, contest.entryMethod]).toEqual([ContestBoard.SURVIVOR, ContestEntryMethod.GAME_PICKS]);
   });
 
-  it.each([
-    [ContestStatus.DRAFT, { canOpen: true, canDelete: true, resultsShown: false, historyYear: null }],
-    [ContestStatus.OPEN, { canOpen: false, canDelete: false, resultsShown: false, historyYear: null }],
-    [ContestStatus.ACTIVE, { canOpen: false, canDelete: false, resultsShown: true, historyYear: null }],
-    [ContestStatus.COMPLETED, { canOpen: false, canDelete: false, resultsShown: true, historyYear: 2025 }],
-  ])('says of a %s contest whether it can be opened or deleted, whether it shows its results, and the year whose finished contests list it (#4386)', (status, facts) => {
-    const contest = buildContest({ id: 'contest-1', status, championshipYear: 2025 });
-
-    expect(answerOf(detail(contest)).contest).toMatchObject({ ...facts, championshipYear: 2025 });
-    expect(toContestListResponse([listed(contest)]).contests).toEqual([expect.objectContaining({ canOpen: facts.canOpen, canDelete: facts.canDelete })]);
+  it('sends whether a contest can be opened or deleted and whether it shows its results as the service says them (#4386)', () => {
+    const contest = buildContest({ id: 'contest-1' });
+    for (const said of [true, false]) {
+      expect(answerOf(detail(contest, { canOpen: said, canDelete: !said, resultsShown: said })).contest).toMatchObject({ canOpen: said, canDelete: !said, resultsShown: said });
+      expect(toContestListResponse([listed(contest, { canOpen: said, canDelete: !said })]).contests).toEqual([expect.objectContaining({ canOpen: said, canDelete: !said })]);
+    }
   });
 
-  it('shows who entered, not results, in a drawn contest that has not gone live, though its picks are dealt (#4386)', () => {
-    const drawn = buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, status: ContestStatus.OPEN, drawnAt: new Date('2026-04-09T12:00:00.000Z') });
-
-    expect(answerOf(detail(drawn)).contest.resultsShown).toBe(false);
+  it.each([[ContestStatus.ACTIVE, null], [ContestStatus.COMPLETED, 2025]])('names the year whose finished contests list a %s contest as %s (#4386)', (status, historyYear) => {
+    expect(answerOf(detail(buildContest({ id: 'contest-1', status, championshipYear: 2025 }))).contest).toMatchObject({ historyYear, championshipYear: 2025 });
   });
 
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {

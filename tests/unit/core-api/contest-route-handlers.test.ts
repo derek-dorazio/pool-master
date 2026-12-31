@@ -65,10 +65,13 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
     times: { locksAt: CONTEST_LOCK, startsAt: CONTEST_START },
     pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
     isPickingOver: false,
+    resultsShown: false,
     myEntryIds: ['entry-1'],
     entriesPerContest: 50,
     isFull: false,
     entriesOpen: true,
+    canOpen: false,
+    canDelete: false,
     entryRefusal: null,
     canWithdraw: true,
     canManage: false,
@@ -78,7 +81,7 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
 
 function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
-    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true }])),
+    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false }])),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
@@ -122,8 +125,8 @@ describe('contest read handlers', () => {
     const later = buildContest({ id: 'contest-2', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const fake = contestService({
       listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([
-        { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true },
-        { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false },
+        { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false },
+        { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, canOpen: false, canDelete: false },
       ])),
     });
 

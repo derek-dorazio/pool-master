@@ -111,7 +111,9 @@ import {
   startingSlotOf,
   PickWindowScope,
   eventNameOf,
+  areContestResultsShown,
   canDeleteContest,
+  canOpenContest,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
@@ -521,10 +523,13 @@ export class ContestService {
       eventName: contestEventName(contest, eventsById),
       pickWindows: picking.pickWindows,
       isPickingOver: picking.isPickingOver,
+      resultsShown: areContestResultsShown(contest),
       myEntryIds,
       entriesPerContest,
       isFull: !contestHasEntryRoom(allEntryCount, entriesPerContest),
       entriesOpen,
+      canOpen: canOpenContest(contest),
+      canDelete: canDeleteContest(contest),
       entryRefusal,
       canWithdraw: ownEntriesOpen,
       canManage,
@@ -573,6 +578,8 @@ export class ContestService {
         ...contestTimesOf(contest, cutoff, eventsById, gameTimes),
         eventName: contestEventName(contest, eventsById),
         entriesOpen: areContestEntriesOpen(contest, eventWindows(ofContest, cutoff, gameTimes).map(({ window }) => window), now),
+        canOpen: canOpenContest(contest),
+        canDelete: canDeleteContest(contest),
       };
     });
     const timesById = new Map(listed.map((each) => [each.contest.id, each]));
@@ -2669,6 +2676,10 @@ export interface CurrentContest extends ContestTimes {
   eventName: EventName | null;
   /** Whether it takes entries now (`areContestEntriesOpen`). */
   entriesOpen: boolean;
+  /** Whether it is at the stage it is opened from (`canOpenContest`). */
+  canOpen: boolean;
+  /** Whether it can be deleted (`canDeleteContest`). */
+  canDelete: boolean;
 }
 
 /** What a contest's entries come to for its detail: its cap, every entry's count, and the viewer's squad's own. */
@@ -2692,10 +2703,14 @@ export interface ContestDetail {
   /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */
   pickWindows: ReadonlyMap<string, SlotPickWindow>;
   isPickingOver: boolean;
+  /** Whether it shows its results rather than who has entered (`areContestResultsShown`). */
+  resultsShown: boolean;
   myEntryIds: string[];
   entriesPerContest: number | null;
   isFull: boolean;
   entriesOpen: boolean;
+  canOpen: boolean;
+  canDelete: boolean;
   /** Why the viewer cannot start an entry now; null when they can. */
   entryRefusal: ContestEntryRefusal | null;
   canWithdraw: boolean;

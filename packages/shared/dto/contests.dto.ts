@@ -137,8 +137,8 @@ export const ContestSummaryDtoSchema = summarySchema('ContestSummaryDto', {
   drawnAt: z.iso.datetime().nullable().describe('When a random-draw contest\'s draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.'),
   sport: z.enum(Sport).describe('The sport of the contest\'s Season.'),
   sportUrlSegment: z.string().describe('The URL segment of that sport: what a link to its How to Play names it by.'),
-  canOpen: z.boolean().describe('Whether the contest is at the stage it is opened to the league from (#4386): in Set up, by the rule `openContest` refuses by with CONTEST_NOT_DRAFT. A client offers "Open to league" only when this is true. The same for every viewer: a contest in Set up is sent only to those who manage it. Don\'t use for: what holds an opening back now, such as a field not loaded, which is `ContestManagementDetailDto.openBlockedBy`.'),
-  canDelete: z.boolean().describe('Whether the contest can be deleted (#4386): in Set up only, by the rule `deleteContest` refuses by with CONTEST_DELETE_STATUS_INVALID. A client offers "Delete" only when this is true.'),
+  canOpen: z.boolean().describe('Whether the contest is at the stage it is opened to the league from (#4386): in Set up, by the rule `openContest` refuses by with CONTEST_NOT_DRAFT. A client offers "Open to league" only when this is true. The same for every viewer: a contest in Set up is sent only to those who manage it. It stays true in an inactive league, which refuses every change for the league\'s own reason. Don\'t use for: what holds an opening back now, such as a field not loaded, which is `ContestManagementDetailDto.openBlockedBy`.'),
+  canDelete: z.boolean().describe('Whether the contest can be deleted (#4386): in Set up only, by the rule `deleteContest` refuses by with CONTEST_DELETE_STATUS_INVALID. A client offers "Delete" only when this is true. It stays true in an inactive league, which refuses every change for the league\'s own reason.'),
 }, {
   locksAt: {
     kind: LoadedKind.CHILD_JOIN,

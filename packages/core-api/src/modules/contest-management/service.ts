@@ -1376,7 +1376,7 @@ export class ContestManagementService {
    * here as there, never a check quietly skipped (#2302).
    */
   private async openBlockedBy(contest: ContestWithDraw, configuration: { rules: ContestRules }, choicesByEvent: TieredChoicesByEvent): Promise<ContestOpenRefusal | null> {
-    if (contest.status !== ContestStatus.DRAFT) return null;
+    if (!canOpenContest(contest)) return null;
     return this.openingRefusal(contest, await this.findContestSportEvents(contest), configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent);
   }
 
