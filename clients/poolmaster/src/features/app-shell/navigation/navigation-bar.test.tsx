@@ -133,11 +133,10 @@ describe("NavigationBar", () => {
     expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/findings", "/sports", "/customers"]);
   });
 
-  it("shows an item's count after its name, with what it counts on hover", () => {
+  it("shows an item's count after its name and says what it counts in the link's name", () => {
     showBar({ mode: "manage", label: "Manage", modeName: "Manage", items: manageItems, current: "findings" });
 
-    const count = within(screen.getByTestId("nav-findings")).getByText("3");
-    expect(count).toHaveAttribute("title", "Findings that need an action");
+    expect(screen.getByRole("link", { name: /^Findings\s*3\s*Findings that need an action$/ })).toBeInTheDocument();
     expect(screen.getByTestId("nav-sports")).toHaveTextContent(/^Sports$/);
   });
 

@@ -1,8 +1,7 @@
 import { ArrowLeft, Shield, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { cn } from "./class-names";
-import { useScrollRow } from "./scroll-row";
+import { cn, useScrollRow } from "@/features/shared/ui";
 
 /** One place to go: a link in a row of the navigation. */
 export type NavigationItem = {
@@ -11,7 +10,7 @@ export type NavigationItem = {
   label: string;
   to: string;
   testId: string;
-  /** A number the API gives for what the item opens, shown small after its name; `hint` says what it counts. */
+  /** A number the API gives for what the item opens, shown small after its name; `hint` says what it counts, to a screen reader. */
   count?: { value: number; hint: string };
 };
 
@@ -114,7 +113,10 @@ function ItemLink({ className, isChosen, isDeepest, item }: { className: string;
     >
       {item.label}
       {item.count === undefined ? null : (
-        <span className="text-xs font-medium tabular-nums opacity-80" title={item.count.hint}>{item.count.value}</span>
+        <span className="text-xs font-medium tabular-nums opacity-80">
+          {item.count.value}
+          <span className="sr-only">{` ${item.count.hint}`}</span>
+        </span>
       )}
     </Link>
   );
@@ -248,7 +250,7 @@ export function NavigationBar(props: NavigationBarProps) {
                   <ItemLink
                     className={cn(
                       LINK_CLASS_NAME,
-                      "min-h-10 text-[0.8125rem] max-sm:min-h-11",
+                      "min-h-10 text-xs max-sm:min-h-11",
                       item.id === shownThird.current ? cn("font-semibold text-foreground", UNDERLINE_CLASS_NAME) : "font-medium text-label hover:text-foreground",
                     )}
                     isChosen={item.id === shownThird.current}
