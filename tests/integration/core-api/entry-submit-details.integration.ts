@@ -253,11 +253,28 @@ describe('a submit that carries the entry\'s name and tiebreaker saves all of it
     expect(await stored()).toEqual({ name: 'Sunday Charge', status: ContestEntryStatus.SUBMITTED, tiebreakerValue: guessStored(contestType, 41) });
   });
 
-  it.each(TIEBREAKER_PREDICTION_TYPES)('refuses a complete %s submit that neither carries nor has a tiebreaker', async (contestType) => {
+  it.each(TIEBREAKER_TYPES)('refuses a complete %s submit that neither carries nor has a tiebreaker, saving nothing', async (contestType) => {
     const { submit, stored } = await seedCompleteDraft(contestType);
 
-    expect(refusal(await submit({ entryName: 'Sunday Charge' }))).toEqual([409, 'PREDICTION_TIEBREAKER_MISSING', 'tiebreakerValue']);
+    expect(refusal(await submit({ entryName: 'Sunday Charge' }))).toEqual([409, 'CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: null });
+  });
+
+  it.each(TIEBREAKER_TYPES)('takes a null tiebreaker on a %s submit as none sent: refused with none saved, and the saved one kept', async (contestType) => {
+    const { submit, stored, giveTiebreaker } = await seedCompleteDraft(contestType);
+
+    expect(refusal(await submit({ tiebreakerValue: null }))).toEqual([409, 'CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue']);
+    await giveTiebreaker(20);
+    expect((await submit({ tiebreakerValue: null })).statusCode).toBe(200);
+    expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 20 });
+  });
+
+  it.each(ROSTER_TYPES)('refuses an edit that clears a submitted %s entry\'s tiebreaker, so no entry counts without the guess its submit needed', async (contestType) => {
+    const { edit, submit, stored } = await seedCompleteDraft(contestType);
+    expect((await submit({ tiebreakerValue: 20 })).statusCode).toBe(200);
+
+    expect(refusal(await edit({ tiebreakerValue: null }))).toEqual([400, 'CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue']);
+    expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 20 });
   });
 
   it.each([ContestType.PICK_EM, ContestType.TIERED])('refuses a %s submit whose name is only spaces with 400, saving nothing', async (contestType) => {

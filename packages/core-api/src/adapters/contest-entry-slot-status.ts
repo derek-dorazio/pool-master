@@ -125,7 +125,7 @@ export function createEntrySlotsAndReturn<S extends Prisma.ContestEntrySlotSelec
  * Writes the tiebreaker on every row of one entry, which a roster contest keeps on its one row
  * (#2016); their statuses do not move. Answers the unsent statement.
  */
-export function writeEntryTiebreaker(db: EntrySlotTable, contestEntryId: string, tiebreakerValue: number | null): Prisma.PrismaPromise<Prisma.BatchPayload> {
+export function writeEntryTiebreaker(db: EntrySlotTable, contestEntryId: string, tiebreakerValue: number): Prisma.PrismaPromise<Prisma.BatchPayload> {
   return db.contestEntrySlot.updateMany({ where: { contestEntryId }, data: { tiebreakerValue } });
 }
 

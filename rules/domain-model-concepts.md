@@ -184,8 +184,9 @@ Two readings of this chain have both been held at once, so it is worth stating p
   in a prediction contest, one guess of the slot's tiebreaker game's total points. The
   tiebreaker game is the slot's own (`SportEventSlot`, #2048): set by one rule (the latest
   scheduled start) unless a root admin chose it, and shared by every contest covering the slot.
-  A week needs one to submit where the contest has a tiebreaker. A roster contest's guess stays
-  on its one slot row too.
+  An entry of any type needs one to submit where the contest has a tiebreaker (#4323); a random
+  draw, which submits every entry itself, asks for none. A roster contest's guess stays on its
+  one slot row too.
 - **A pick'em pick scores by the pool's mode** (#717), not by a scoring definition: 1 point
   straight up, its confidence value in a confidence pool, nothing for a loss or a tie.
 - **There are no tie picks** (#2016). Every game pick names a side and the team on it, in every

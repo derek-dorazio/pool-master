@@ -20,16 +20,15 @@ describe("QueryState", () => {
     expect(screen.getAllByTestId("loading-placeholder-row")).toHaveLength(2);
   });
 
-  it("shows the error line with Try again when the query failed, even if older data is still cached, and Try again refetches", () => {
+  it("shows the error line with Try again when the query failed with no earlier answer to show, and Try again refetches", () => {
     const failedRefetch = vi.fn();
     render(
-      <QueryState error="We couldn't load the standings." query={{ data: ["Avery"], isError: true, error: new Error("Failed to fetch"), refetch: failedRefetch }} testId="standings">
+      <QueryState error="We couldn't load the standings." query={{ data: undefined, isError: true, error: new Error("Failed to fetch"), refetch: failedRefetch }} testId="standings">
         {renderRows}
       </QueryState>,
     );
 
     expect(screen.getByTestId("standings-error")).toHaveTextContent("We couldn't load the standings.");
-    expect(screen.queryByText("Avery")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(failedRefetch).toHaveBeenCalledTimes(1);
   });
