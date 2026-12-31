@@ -1,10 +1,27 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { TrophyMark } from "./trophy-mark";
+import { Icon } from "./icon";
+import { WinnersBanner } from "./winners-banner";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/TrophyMark",
   component: TrophyMark,
-} satisfies Meta<typeof TrophyMark>;
+  parameters: {
+    inventory: [
+      {
+        piece: { TrophyMark },
+        kind: "primitive",
+        job: "A drawn trophy: gold while the team it stands for can still win, grey once it is out; silver and bronze for 2nd and 3rd.",
+        useWhen: "A champion pick or a final place is marked.",
+        notWhen: [
+          { when: "it is any other icon", use: { Icon } },
+          { when: "it is a final contest's winners", use: { WinnersBanner } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof TrophyMark>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

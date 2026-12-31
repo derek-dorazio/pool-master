@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
 import { Button } from "./button";
 import { Checkbox } from "./form-field";
@@ -15,12 +15,35 @@ import {
 } from "./section-card";
 import { StatusBadge } from "./status-badge";
 import { Text } from "./text";
+import { DataGrid } from "./data-grid";
+import { FormSection } from "./form-section";
+import { LockedSection } from "./locked-section";
+import { MetricGrid } from "./metric-grid";
+import { Tile } from "./tile";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Sections/SectionCard",
   component: SectionCard,
   args: { title: "Up next", children: null },
-} satisfies Meta<typeof SectionCard>;
+  parameters: {
+    inventory: [
+      {
+        piece: { SectionCard },
+        kind: "composite",
+        job: "The one section look: a title bar with a rule, a body of rows or one empty line, and an optional footer link. Given `reads` it runs them and draws loading, failed and empty itself. Its parts (SectionTitle, SectionRows, SectionRow, SectionEmpty, SectionBody, SectionNote, SectionStack, SectionFooterLink) own their type and colours.",
+        useWhen: "Any part of a page with a title, on any page.",
+        notWhen: [
+          { when: "a page's headline numbers stand alone", use: { MetricGrid } },
+          { when: "the plan leaves the section out", use: { LockedSection } },
+          { when: "the box has no title", use: { Tile } },
+          { when: "the rows need search, sort or filters", use: { DataGrid } },
+          { when: "it is one part of a form", use: { FormSection } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof SectionCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

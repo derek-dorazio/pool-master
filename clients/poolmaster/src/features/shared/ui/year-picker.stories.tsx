@@ -1,11 +1,27 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { YearPicker } from "./year-picker";
+import { FilterPicker } from "./filter-picker";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/YearPicker",
   component: YearPicker,
   args: { onChange: () => undefined, value: 2026, years: [2026, 2025, 2024, 2023] },
-} satisfies Meta<typeof YearPicker>;
+  parameters: {
+    inventory: [
+      {
+        piece: { YearPicker },
+        kind: "primitive",
+        job: "The one season picker: the FilterPicker labelled \"Season\".",
+        useWhen: "A page or view is filtered by season.",
+        notWhen: [
+          { when: "the filter is anything but the season", use: { FilterPicker } },
+        ],
+        builtFrom: [{ FilterPicker }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof YearPicker>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

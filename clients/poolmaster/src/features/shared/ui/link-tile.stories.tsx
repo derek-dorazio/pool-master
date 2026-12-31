@@ -1,15 +1,38 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Eyebrow } from "./eyebrow";
 import { Heading } from "./heading";
 import { Grid, Stack } from "./layout";
 import { LinkTile } from "./link-tile";
 import { Text } from "./text";
+import { LinkButton } from "./button";
+import { ChoiceCard } from "./choice-card";
+import { ExpandableTile } from "./expandable-tile";
+import { SectionCard } from "./section-card";
+import { Tile } from "./tile";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/LinkTile",
   component: LinkTile,
   args: { children: <Text>The whole tile opens a page.</Text>, to: "/" },
-} satisfies Meta<typeof LinkTile>;
+  parameters: {
+    inventory: [
+      {
+        piece: { LinkTile },
+        kind: "primitive",
+        job: "A tile the whole of which is one link. It owns its hover, press and focus looks and fills its Grid cell.",
+        useWhen: "A whole card goes to one place: a coming-up event, a contest format, a calendar entry.",
+        notWhen: [
+          { when: "it is a line in a list (a row with `to`)", use: { SectionCard } },
+          { when: "it is the screen's call to action", use: { LinkButton } },
+          { when: "the tile opens in place", use: { ExpandableTile } },
+          { when: "it is one of several options to pick", use: { ChoiceCard } },
+          { when: "it holds a button or a second link", use: { Tile } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof LinkTile>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

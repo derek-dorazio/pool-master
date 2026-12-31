@@ -1,5 +1,11 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { BackButton, CreateButton, EditButton } from "./named-buttons";
+import { Button as ActionButton } from "./action-button";
+import { LinkButton } from "./button";
+import { FormPage } from "./form-page";
+import { PageHeader } from "./page-header";
+import { Switch } from "./switch";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 /**
  * The named buttons a page places itself: Edit, Back and Create. Each has its own word and look,
@@ -13,7 +19,44 @@ import { BackButton, CreateButton, EditButton } from "./named-buttons";
 const meta = {
   title: "Primitives/Named buttons",
   component: EditButton,
-} satisfies Meta<typeof EditButton>;
+  parameters: {
+    inventory: [
+      {
+        piece: { EditButton },
+        kind: "primitive",
+        job: "The one way into editing what is shown beside it: it opens the form page or dialog where the thing is changed, with its own word and look.",
+        useWhen: "A page shows a thing that can be edited, such as a team's name and icon, an entry's picks or a contest's rules.",
+        notWhen: [
+          { when: "it is the save itself, which the form's frame places", use: { FormPage } },
+          { when: "the press changes something at once", use: { Button: ActionButton } },
+          { when: "it is a setting that is on or off", use: { Switch } },
+          { when: "it goes to a page that only shows more", use: { LinkButton } },
+        ],
+      },
+      {
+        piece: { BackButton },
+        kind: "primitive",
+        job: "Takes the person back to a place the page names when the page in front of them has nothing to do. Its label names the place, such as \"Back to the league\".",
+        useWhen: "A page could not show what was asked for, or a flow with steps needs one step back.",
+        notWhen: [
+          { when: "it leaves a form or dialog without saving, which is the frame's Cancel", use: { FormPage } },
+          { when: "it is the way up from an ordinary page (the trail)", use: { PageHeader } },
+          { when: "it is any other link", use: { LinkButton } },
+        ],
+      },
+      {
+        piece: { CreateButton },
+        kind: "primitive",
+        job: "The way into making a new thing: it opens the form page or dialog where it is filled in. It is the page's main action, so a page has at most one in view.",
+        useWhen: "A list or an empty state offers creating something, such as a contest or a league.",
+        notWhen: [
+          { when: "it sends the filled-in form, which the form's frame places", use: { FormPage } },
+          { when: "the press makes the thing at once with nothing to fill in, such as New join link", use: { Button: ActionButton } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof EditButton>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

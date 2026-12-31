@@ -1,11 +1,30 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
+import { QueryState } from "./read-states";
+import { SectionCard } from "./section-card";
+import { StatusPage } from "./status-page";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Feedback/States",
   component: LoadingState,
-} satisfies Meta<typeof LoadingState>;
+  parameters: {
+    inventory: [
+      {
+        piece: { LoadingState },
+        kind: "primitive",
+        job: "The drawn loading, empty and failed states, one look everywhere (LoadingState, EmptyState, ErrorState), and InlineError for a one-line failure beside what failed.",
+        useWhen: "Inside a shared piece that draws a read's states, or a state drawn by hand where no read is behind it.",
+        notWhen: [
+          { when: "a section waits on its read: give the card `reads`", use: { SectionCard } },
+          { when: "one query is read outside a section, such as in a dialog or a peek", use: { QueryState } },
+          { when: "the whole page is only a status", use: { StatusPage } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof LoadingState>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
