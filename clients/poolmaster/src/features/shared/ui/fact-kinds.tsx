@@ -4,6 +4,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 import { cn, PHONE_REACH } from "./class-names";
 import { formatGridDate, type DateDisplayFormat } from "./date-time-format";
+import { DateDisplay } from "./date-time";
 import { DetailsPeek, type DetailsPeekProps } from "./details-peek";
 import { useDisplayPreferences } from "./display-preferences";
 import { EnumBadge } from "./enum-badge";
@@ -24,6 +25,9 @@ export type FactPeek = Pick<DetailsPeekProps, "children" | "label" | "onHoverSta
 /** How a date is written: its month as a word (the default) or a number, and the words for no date. */
 type DateWriting = { format?: DateDisplayFormat; blank?: string };
 
+/** The line under a text or a name, as a fact of its own: never words and a date a page has joined. */
+export type DetailFact = Exclude<Fact, { kind: "name" }>;
+
 /** The thing the facts are about: an entry, a member, a contest, a team. */
 export type NameFact = {
   kind: "name";
@@ -31,7 +35,7 @@ export type NameFact = {
   /** The page the name links to. */
   to?: string;
   /** One supporting fact that belongs to the name, in a muted line under it. */
-  detail?: string | null;
+  detail?: DetailFact | null;
   /** Whether it is the viewer's own, marked "Yours". */
   isMine?: boolean;
   /** The (i) after the name. */
@@ -49,10 +53,13 @@ export type TeamFact = {
 
 /** One fact as data: its kind says how it is drawn, wherever it stands. */
 export type Fact =
-  | { kind: "text"; text: string }
+  /** Plain words, with one supporting fact in a muted line under them. */
+  | { kind: "text"; text: string; detail?: DetailFact | null }
   /** Yes or No, and nothing while unknown. */
   | { kind: "boolean"; value: boolean | null }
   | ({ kind: "date" | "datetime"; value: Date | string | null } & DateWriting)
+  /** An instant with the words that say what it is, read as one phrase: "Entries close Apr 9, 8:35 AM". The words follow a status the API sent, never a comparison of times. */
+  | { kind: "labelledDate"; label: string; value: string }
   | ({ kind: "dateRange"; value: DateRangeValue | null } & DateWriting)
   /** An enum the API sent, as its `EnumBadge`; nothing while it has none. */
   | { kind: "status"; enumName: TonedEnum; value: SharedEnums[TonedEnum] | null }
@@ -94,7 +101,14 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
   const preferences = useDisplayPreferences();
   switch (fact.kind) {
     case "text":
-      return fact.text;
+      return fact.detail ? (
+        <span className="flex min-w-0 flex-col items-start">
+          <span data-testid={testId}>{fact.text}</span>
+          <DetailLine fact={fact.detail} testId={testId} />
+        </span>
+      ) : fact.text;
+    case "labelledDate":
+      return <>{fact.label} <DateDisplay tone="inherit" value={fact.value} /></>;
     case "boolean":
       return fact.value === null ? null : displayString(fact.value ? "page.shared.factYes" : "page.shared.factNo");
     case "date":
@@ -147,11 +161,18 @@ function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact
         </span>
         {isMine ? <span className="flex-none"><MineMarker /></span> : null}
       </span>
-      {detail ? (
-        <span className="flex max-w-full">
-          <Text data-testid={testId && `${testId}-detail`} tone="muted" truncate={isOneLine} variant="caption">{detail}</Text>
-        </span>
-      ) : null}
+      {detail ? <DetailLine fact={detail} isOneLine={isOneLine} testId={testId} /> : null}
+    </span>
+  );
+}
+
+/** The muted line under a name or a text. */
+function DetailLine({ fact, isOneLine = false, testId }: { fact: DetailFact; isOneLine?: boolean; testId: string | undefined }) {
+  return (
+    <span className="flex max-w-full">
+      <Text data-testid={testId && `${testId}-detail`} title={isOneLine && fact.kind === "text" ? fact.text : undefined} tone="muted" truncate={isOneLine} variant="caption">
+        <FactValue fact={fact} />
+      </Text>
     </span>
   );
 }

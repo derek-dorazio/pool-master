@@ -108,7 +108,7 @@ export function ManageTeamsPage() {
                 testId: `admin-team-actions-${row.team.id}-view`,
                 to: buildLeagueTeamHomePath(leagueCode, row.team.id),
               })]}
-              label={displayString('page.teams.rowActionsFor', { name: row.team.name })}
+              label={displayString('page.shared.rowActionsFor', { name: row.team.name })}
               testId={`admin-team-actions-${row.team.id}`}
             />
           )}

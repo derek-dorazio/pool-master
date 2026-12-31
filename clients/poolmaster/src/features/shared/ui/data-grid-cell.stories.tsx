@@ -94,7 +94,7 @@ export const NameWithDetailAndStatus: Story = {
   render: () => (
     <DataGrid
       columns={[
-        { accessorKey: "name", header: "Contest", meta: { type: { kind: "name", detail: (pool) => pool.event, to: (pool) => `/contests/${pool.id}` } } },
+        { accessorKey: "name", header: "Contest", meta: { type: { kind: "name", detail: (pool) => ({ kind: "text", text: pool.event }), to: (pool) => `/contests/${pool.id}` } } },
         { accessorKey: "status", header: "Status", meta: { type: { kind: "status", enumName: "ContestStatus", order: ContestStatusOrder } } },
       ] satisfies ColumnDef<Pool>[]}
       data={POOLS}
@@ -105,11 +105,37 @@ export const NameWithDetailAndStatus: Story = {
   ),
 };
 
+/** `text` with a labelled date under it, in a column that folds under the name on a phone: drag the page narrow to see it move. */
+export const TextWithDetailFoldingUnderTheName: Story = {
+  render: () => (
+    <DataGrid
+      columns={[
+        { accessorKey: "name", header: "Contest", meta: { type: { kind: "name" } } },
+        {
+          accessorKey: "event",
+          header: "Event",
+          meta: { screen: "foldsUnderName", type: { kind: "text", detail: () => ({ kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" }) } },
+        },
+      ] satisfies ColumnDef<Pool>[]}
+      data={POOLS}
+      emptyMessage="No contests."
+      getRowId={(pool) => pool.id}
+      rowNoun="page.shared.gridRowContest"
+    />
+  ),
+};
+
+/** The same grid at phone width. */
+export const FoldedUnderTheNameOnAPhone: Story = {
+  ...TextWithDetailFoldingUnderTheName,
+  globals: { viewport: { value: "phone", isRotated: false } },
+};
+
 /** A `name` that carries its row's link: the grid's `getRowLink` opens the page, so the column gives no `to`. */
 export const NameInARowThatOpens: Story = {
   render: () => (
     <DataGrid
-      columns={[{ accessorKey: "name", header: "Contest", meta: { type: { kind: "name", detail: (pool) => pool.event } } }] satisfies ColumnDef<Pool>[]}
+      columns={[{ accessorKey: "name", header: "Contest", meta: { type: { kind: "name", detail: (pool) => ({ kind: "text", text: pool.event }) } } }] satisfies ColumnDef<Pool>[]}
       data={POOLS}
       emptyMessage="No contests."
       getRowId={(pool) => pool.id}

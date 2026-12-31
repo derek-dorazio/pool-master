@@ -18,11 +18,13 @@ import { cn } from "./class-names";
 import { InputFrame } from "./form-field";
 import { InfoPopover } from "./info-popover";
 import { InlinePair, Row } from "./layout";
+import { ReadStates } from "./read-states";
 import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { useListView, type ListViews } from "./list-views";
 import { useAddressChoice } from "./use-address-choice";
+import type { ReadsState } from "./use-reads";
 import { ViewFilter } from "./view-filter";
 import { DataGridCell } from "./data-grid-cell";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
@@ -112,6 +114,17 @@ const ROW_TONE_CLASS: Record<DataGridRowTone, string> = {
   muted: "text-muted-foreground",
 };
 
+/** Where a grid's read stands, and what the grid says while it has no rows from it. */
+export type DataGridWaits = {
+  /** What did not load, when the shared sentence is too little. */
+  failed?: string;
+  /** What is loading, when the shared "Loading..." is too little. */
+  loading?: string;
+  state: ReadsState<unknown>;
+  /** The waiting line is `-loading`, the failed one `-error`. */
+  testId: string;
+};
+
 export type DataGridProps<TData> = {
   /**
    * A filterable column needs a text header: its filter is named by it, else by the raw column id.
@@ -153,10 +166,11 @@ export type DataGridProps<TData> = {
    */
   viewFilter?: FilterPickerProps;
   /**
-   * Drawn in the card in place of the table while the chosen view's rows load or fail to load
-   * (a `LoadingState` or `ErrorState` of `size="inline"`), so the switch and search stay put.
+   * Where the read behind `data` stands. The grid draws it loading or failed in its card, in place
+   * of the table, so the switch, the search and the count line stay put. `ListPage` and
+   * `ListSection` give it; a page uses one of those.
    */
-  viewStatus?: ReactNode;
+  waits?: DataGridWaits;
   /**
    * A control for the whole list drawn at the right end of the search row, such as a
    * leaderboard's "My entries" switch. The caller narrows `data` itself.
@@ -254,9 +268,9 @@ const PINNED_BODY_SURFACE =
  */
 const PINNED_END_CELL = `sticky right-0 ${PINNED_CELL_LAYER} border-l border-border/60 text-right`;
 /** The classes that leave a column off the screens its `screen` excludes. */
-const SCREEN_CELL = { wide: "max-sm:hidden", phone: "sm:hidden" } as const;
+const SCREEN_CELL = { wide: "max-sm:hidden", foldsUnderName: "max-sm:hidden", phone: "sm:hidden" } as const;
 
-function screenCellClass(screen: "wide" | "phone" | undefined): string | undefined {
+function screenCellClass(screen: keyof typeof SCREEN_CELL | undefined): string | undefined {
   return screen === undefined ? undefined : SCREEN_CELL[screen];
 }
 /** The header's tint laid over the card, so the pinned header cell is solid in both themes. */
@@ -321,12 +335,13 @@ type GridUrlBinding = { value: string | null; write: (next: string | null) => vo
  *   string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box
  *   over every text column and all of a name's words) or the header's `searchTerm`; `views` (the
  *   list switch in the card's header, see *The list switch*), `viewFilter` (a `FilterPicker`'s
- *   props, beside the views, for the chosen one) and `viewStatus` (stands in for the table while
- *   the chosen view loads or fails); `showColumnFilters` (on by default: each filterable header
+ *   props, beside the views, for the chosen one) and `waits` (where the rows' read
+ *   stands, which `ListPage` and `ListSection` give); `showColumnFilters` (on by default: each filterable header
  *   shows a funnel). A list that can grow to hundreds of rows uses `search`. Each column states
  *   its type in `meta.type` (`DataGridColumnType`): `text`, `enum`, `boolean` (`nullable` adds
  *   (Blank)), `number`, `date`, `datetime` or `dateRange` (`direction` required, `format` words or
- *   numeric, `blank` for an empty cell's words); or a kind the grid draws whole: `name` (what the
+ *   numeric, `blank` for an empty cell's words). `text` takes a `detail`, one fact in a muted line
+ *   under it, such as a `labelledDate` ("Entries close Apr 9"). Or a kind the grid draws whole: `name` (what the
  *   row is, with its link, one line under it, "Yours" and an (i)), `status` (an enum's badge),
  *   `figure` (a place, points or total in the API's own text) or `team` (a team picked in a
  *   bracket, marked right or wrong). The accessor returns the real value, and the grid writes
@@ -338,6 +353,9 @@ type GridUrlBinding = { value: string | null; write: (next: string | null) => vo
  *   thing to skip. Blank cells (nothing, null, an empty word or range) sort last both ways. Clear
  *   all filters clears everything, a column's `initial` selection included. `initial` is read
  *   once, when the grid first renders. `meta.info` gives a column an (i) after its name.
+ *   `meta.screen` says where a column shows: `wide` or `phone` alone, or `foldsUnderName`, which
+ *   draws the same cell under the row's `name` on a phone (one column at most), so a page never
+ *   repeats a column in the name's `detail`.
  *   `getRowLink` (a › at the row's end) or `openRowDialog` (a ⤢ button there) makes the whole row
  *   open its page or dialog; the icon shares the pinned last column with `rowActions`. Inside a
  *   router the grid keeps its column filters and sort in the page link (a parameter named by
@@ -351,15 +369,26 @@ export function DataGrid<TData>(props: DataGridProps<TData>) {
   return useInRouterContext() || props.views ? <RoutedDataGrid {...props} /> : <DataGridBody {...props} url={null} />;
 }
 
+/** Whether the grid's rows are there to count: always for a grid given rows alone, never while its read loads or has failed. */
+function hasRowsToCount(waits: DataGridWaits | undefined): boolean {
+  return waits === undefined || waits.state.status === "ready";
+}
+
+/** The table once its read is there, and where the read stands until then; a grid given rows alone waits on nothing. */
+function GridRows({ children, waits }: { children: ReactNode; waits: DataGridWaits | undefined }) {
+  if (waits === undefined) return children;
+  return <ReadStates failed={waits.failed} loading={waits.loading} rows={3} size="inline" state={waits.state} testId={waits.testId}>{() => children}</ReadStates>;
+}
+
 /** The switch over the grid's rows: which view the address has chosen, and each view's count where the grid holds them all. */
-function GridViewSwitch<TData>({ data, rowNoun, views }: { data: TData[]; rowNoun: RowNoun; views: DataGridViews<TData> }) {
+function GridViewSwitch<TData>({ data, isCounted, rowNoun, views }: { data: TData[]; isCounted: boolean; rowNoun: RowNoun; views: DataGridViews<TData> }) {
   const [, choose] = useAddressChoice(views.param, views.choices.map((view) => view.value));
   return (
     <ViewFilter
       aria-label={views.label}
       onChange={choose}
       options={views.choices.map(({ label, testId, value }) => ({
-        count: views.shows ? { noun: rowNoun, total: data.filter((row) => views.shows?.(row, value)).length } : undefined,
+        count: views.shows && isCounted ? { noun: rowNoun, total: data.filter((row) => views.shows?.(row, value)).length } : undefined,
         label,
         testId,
         value,
@@ -380,7 +409,7 @@ function ViewedDataGrid<TData>({ views, ...props }: DataGridProps<TData> & { url
       {...props}
       data={rows}
       emptyMessage={rows.length === 0 ? empty ?? emptyMessage : emptyMessage}
-      viewSwitch={<GridViewSwitch data={data} rowNoun={props.rowNoun} views={views} />}
+      viewSwitch={<GridViewSwitch data={data} isCounted={hasRowsToCount(props.waits)} rowNoun={props.rowNoun} views={views} />}
     />
   );
 }
@@ -424,8 +453,8 @@ function DataGridBody<TData>({
   jumpToRow,
   headerTone = "plain",
   viewFilter,
-  viewStatus,
   viewSwitch,
+  waits,
   toolbarEnd,
   detailRows,
   landOnRowId = null,
@@ -609,15 +638,14 @@ function DataGridBody<TData>({
           {toolbarEnd}
         </Row>
       ) : null}
-      {viewStatus ? null : (
-        <DataGridFilterSummary
-          countTestId={tableTestId ? `${tableTestId}-row-count` : "data-grid-row-count"}
-          labelOf={(columnId) => filterLabel(table.getColumn(columnId)?.columnDef.header, columnId)}
-          rowNoun={rowNoun}
-          table={table}
-          testId={`${filterTestIdPrefix}-summary`}
-        />
-      )}
+      <DataGridFilterSummary
+        countTestId={tableTestId ? `${tableTestId}-row-count` : "data-grid-row-count"}
+        isCounted={hasRowsToCount(waits)}
+        labelOf={(columnId) => filterLabel(table.getColumn(columnId)?.columnDef.header, columnId)}
+        rowNoun={rowNoun}
+        table={table}
+        testId={`${filterTestIdPrefix}-summary`}
+      />
       <Tile padding="none">
         {viewSwitch ? (
           // The views read from the left and the search sits at the right; on a phone the search
@@ -636,206 +664,206 @@ function DataGridBody<TData>({
             ) : null}
           </div>
         ) : null}
-        {viewStatus ? viewStatus : (
-        // `relative` makes the scroller the containing block of the sort buttons' screen-reader
-        // text (absolutely placed): without it that text escapes the scroller and widens the page.
-        <div className="relative overflow-x-auto">
-          <table
-            className="min-w-full border-collapse text-left text-sm"
-            data-testid={tableTestId}
-            ref={tableRef}
-          >
-            <thead>
-              {headerGroups.map((headerGroup) => (
-                <tr
-                  className={cn(
-                    "border-b border-border text-xs uppercase",
-                    headerTone === "scoreboard"
-                      ? "bg-surface-inverse text-primary"
-                      : "bg-[var(--table-header-surface)] text-muted-foreground",
-                  )}
-                  key={headerGroup.id}
-                >
-                  {headerGroup.headers.map((header) => {
-                    const { column } = header;
-                    const canFilter = showColumnFilters && column.getCanFilter();
-                    const name = flexRender(column.columnDef.header, header.getContext());
-                    const columnInfo = column.columnDef.meta?.info;
-                    const info = columnInfo ? (
-                      <InfoPopover
-                        icon={<Info aria-hidden className="size-3.5" />}
-                        label={displayString('page.shared.aboutLabel', { label: filterLabel(column.columnDef.header, column.id) })}
-                        look="tooltip"
-                        testId={`data-grid-info-${column.id}`}
-                        trigger="inline"
-                      >
-                        <span className="block text-left text-sm font-normal normal-case leading-snug tracking-normal">
-                          {columnInfo}
-                        </span>
-                      </InfoPopover>
-                    ) : null;
+        <GridRows waits={waits}>
+          {/* `relative` makes the scroller the containing block of the sort buttons' screen-reader
+              text (absolutely placed): without it that text escapes the scroller and widens the page. */}
+          <div className="relative overflow-x-auto">
+            <table
+              className="min-w-full border-collapse text-left text-sm"
+              data-testid={tableTestId}
+              ref={tableRef}
+            >
+              <thead>
+                {headerGroups.map((headerGroup) => (
+                  <tr
+                    className={cn(
+                      "border-b border-border text-xs uppercase",
+                      headerTone === "scoreboard"
+                        ? "bg-surface-inverse text-primary"
+                        : "bg-[var(--table-header-surface)] text-muted-foreground",
+                    )}
+                    key={headerGroup.id}
+                  >
+                    {headerGroup.headers.map((header) => {
+                      const { column } = header;
+                      const canFilter = showColumnFilters && column.getCanFilter();
+                      const name = flexRender(column.columnDef.header, header.getContext());
+                      const columnInfo = column.columnDef.meta?.info;
+                      const info = columnInfo ? (
+                        <InfoPopover
+                          icon={<Info aria-hidden className="size-3.5" />}
+                          label={displayString('page.shared.aboutLabel', { label: filterLabel(column.columnDef.header, column.id) })}
+                          look="tooltip"
+                          testId={`data-grid-info-${column.id}`}
+                          trigger="inline"
+                        >
+                          <span className="block text-left text-sm font-normal normal-case leading-snug tracking-normal">
+                            {columnInfo}
+                          </span>
+                        </InfoPopover>
+                      ) : null;
 
-                    return (
-                      <th
-                        aria-sort={ARIA_SORT[String(column.getIsSorted())]}
-                        className={cn(
-                          "group/header px-4 py-3 font-medium",
-                          columnTypeOf(column)?.kind === "number" && "text-right",
-                          column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, pinnedHeaderSurface],
-                          screenCellClass(column.columnDef.meta?.screen),
-                        )}
-                        key={header.id}
-                      >
-                        {header.isPlaceholder ? null : (
-                          <InlinePair>
-                            {column.getCanSort() ? (
-                              <DataGridSortButton
-                                direction={column.getIsSorted()}
-                                info={info}
-                                onClick={() => column.toggleSorting(undefined, false)}
-                                testId={`data-grid-sort-${column.id}`}
-                                tone={headerTone}
-                              >
-                                {name}
-                              </DataGridSortButton>
-                            ) : (
-                              <>
-                                {name}
-                                {info}
-                              </>
-                            )}
-                            {canFilter ? (
-                              <DataGridColumnFilter
-                                column={column}
-                                label={filterLabel(column.columnDef.header, column.id)}
-                                table={table}
-                                testId={`${filterTestIdPrefix}-${column.id}`}
-                              />
-                            ) : null}
-                          </InlinePair>
-                        )}
-                      </th>
-                    );
-                  })}
-                  {hasEndColumn ? (
-                    <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} key="row-actions">
-                      <span className="sr-only">{rowActions ? displayString('page.shared.dataGridActions') : displayString('page.shared.dataGridOpen')}</span>
-                    </th>
-                  ) : null}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {rows.length > 0 ? (
-                rows.map((row, index) => {
-                  const link = getRowLink?.(row.original);
-                  const linkProps = getRowLinkProps?.(row.original);
-                  const tone = rowTone?.(row.original);
-
-                  return (
-                    <Fragment key={row.id}>
-                      <tr
-                        aria-current={row.id === jumpedRowId ? "true" : undefined}
-                        className={cn(
-                          "group border-b border-border/70 align-top text-foreground transition hover:bg-[var(--table-row-hover-surface)]",
-                          link && "cursor-pointer",
-                          tone !== undefined && ROW_TONE_CLASS[tone],
-                          row.id === jumpedRowId && "bg-[var(--status-active-surface)]",
-                        )}
-                        data-row-id={row.id}
-                        data-row-tone={tone}
-                        data-testid={rowTestId?.(row.original, index)}
-                        onClick={link || openRowDialog ? openRowFromClick : undefined}
-                      >
-                        {row.getVisibleCells().map((cell) => (
-                          <td
-                            className={cn(
-                              "px-4 py-4",
-                              columnTypeClassName(columnTypeOf(cell.column)),
-                              cell.column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, PINNED_BODY_SURFACE],
-                              screenCellClass(cell.column.columnDef.meta?.screen),
-                            )}
-                            key={cell.id}
-                          >
-                            <DataGridCell
-                              cell={cell}
-                              gridTestId={tableTestId}
-                              rowLink={link && cell.column.id === row.getVisibleCells()[0]?.column.id ? { ...linkProps, to: link } : undefined}
-                            />
-                          </td>
-                        ))}
-                        {hasEndColumn ? (
-                          <td
-                            className={cn(
-                              PINNED_END_CELL,
-                              "w-px bg-card px-2 py-3 group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]",
-                            )}
-                            data-testid="data-grid-row-actions"
-                          >
-                            <span className="inline-flex items-center justify-end gap-1">
-                              {rowActions?.(row.original)}
-                              {link ? (
-                                <ChevronRight
-                                  aria-hidden="true"
-                                  className="size-4 text-muted-foreground"
-                                  data-testid="data-grid-row-opens-page"
+                      return (
+                        <th
+                          aria-sort={ARIA_SORT[String(column.getIsSorted())]}
+                          className={cn(
+                            "group/header px-4 py-3 font-medium",
+                            columnTypeOf(column)?.kind === "number" && "text-right",
+                            column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, pinnedHeaderSurface],
+                            screenCellClass(column.columnDef.meta?.screen),
+                          )}
+                          key={header.id}
+                        >
+                          {header.isPlaceholder ? null : (
+                            <InlinePair>
+                              {column.getCanSort() ? (
+                                <DataGridSortButton
+                                  direction={column.getIsSorted()}
+                                  info={info}
+                                  onClick={() => column.toggleSorting(undefined, false)}
+                                  testId={`data-grid-sort-${column.id}`}
+                                  tone={headerTone}
+                                >
+                                  {name}
+                                </DataGridSortButton>
+                              ) : (
+                                <>
+                                  {name}
+                                  {info}
+                                </>
+                              )}
+                              {canFilter ? (
+                                <DataGridColumnFilter
+                                  column={column}
+                                  label={filterLabel(column.columnDef.header, column.id)}
+                                  table={table}
+                                  testId={`${filterTestIdPrefix}-${column.id}`}
                                 />
                               ) : null}
-                              {openRowDialog ? (
-                                <button
-                                  aria-label={displayString('page.shared.dataGridOpenDetails')}
-                                  className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                                  data-row-dialog=""
-                                  data-testid="data-grid-row-opens-dialog"
-                                  onClick={() => openRowDialog(row.original)}
-                                  type="button"
-                                >
-                                  <Maximize2 aria-hidden="true" className="size-4" />
-                                </button>
-                              ) : null}
-                            </span>
-                          </td>
-                        ) : null}
-                      </tr>
-                      {detailRows?.(row.original).map((detail) => (
+                            </InlinePair>
+                          )}
+                        </th>
+                      );
+                    })}
+                    {hasEndColumn ? (
+                      <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} key="row-actions">
+                        <span className="sr-only">{rowActions ? displayString('page.shared.dataGridActions') : displayString('page.shared.dataGridOpen')}</span>
+                      </th>
+                    ) : null}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {rows.length > 0 ? (
+                  rows.map((row, index) => {
+                    const link = getRowLink?.(row.original);
+                    const linkProps = getRowLinkProps?.(row.original);
+                    const tone = rowTone?.(row.original);
+
+                    return (
+                      <Fragment key={row.id}>
                         <tr
-                          className="border-b border-border/40 align-top text-sm text-foreground"
-                          data-testid={detail.testId}
-                          key={`${row.id}-${detail.id}`}
+                          aria-current={row.id === jumpedRowId ? "true" : undefined}
+                          className={cn(
+                            "group border-b border-border/70 align-top text-foreground transition hover:bg-[var(--table-row-hover-surface)]",
+                            link && "cursor-pointer",
+                            tone !== undefined && ROW_TONE_CLASS[tone],
+                            row.id === jumpedRowId && "bg-[var(--status-active-surface)]",
+                          )}
+                          data-row-id={row.id}
+                          data-row-tone={tone}
+                          data-testid={rowTestId?.(row.original, index)}
+                          onClick={link || openRowDialog ? openRowFromClick : undefined}
                         >
-                          {detailCells(row.getVisibleCells().map((cell) => cell.column), detail).map(({ column, colSpan }) => (
+                          {row.getVisibleCells().map((cell) => (
                             <td
                               className={cn(
-                                "px-4 py-2",
-                                column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, "bg-card"],
-                                screenCellClass(column.columnDef.meta?.screen),
+                                "px-4 py-4",
+                                columnTypeClassName(columnTypeOf(cell.column)),
+                                cell.column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, PINNED_BODY_SURFACE],
+                                screenCellClass(cell.column.columnDef.meta?.screen),
                               )}
-                              colSpan={colSpan}
-                              key={column.id}
+                              key={cell.id}
                             >
-                              {detail.span?.fromColumnId === column.id ? detail.span.content : detail.cells[column.id]}
+                              <DataGridCell
+                                cell={cell}
+                                gridTestId={tableTestId}
+                                rowLink={link && cell.column.id === row.getVisibleCells()[0]?.column.id ? { ...linkProps, to: link } : undefined}
+                              />
                             </td>
                           ))}
-                          {hasEndColumn ? <td className={cn(PINNED_END_CELL, "bg-card")} /> : null}
+                          {hasEndColumn ? (
+                            <td
+                              className={cn(
+                                PINNED_END_CELL,
+                                "w-px bg-card px-2 py-3 group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]",
+                              )}
+                              data-testid="data-grid-row-actions"
+                            >
+                              <span className="inline-flex items-center justify-end gap-1">
+                                {rowActions?.(row.original)}
+                                {link ? (
+                                  <ChevronRight
+                                    aria-hidden="true"
+                                    className="size-4 text-muted-foreground"
+                                    data-testid="data-grid-row-opens-page"
+                                  />
+                                ) : null}
+                                {openRowDialog ? (
+                                  <button
+                                    aria-label={displayString('page.shared.dataGridOpenDetails')}
+                                    className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    data-row-dialog=""
+                                    data-testid="data-grid-row-opens-dialog"
+                                    onClick={() => openRowDialog(row.original)}
+                                    type="button"
+                                  >
+                                    <Maximize2 aria-hidden="true" className="size-4" />
+                                  </button>
+                                ) : null}
+                              </span>
+                            </td>
+                          ) : null}
                         </tr>
-                      ))}
-                    </Fragment>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td
-                    className="px-4 py-6 text-muted-foreground"
-                    colSpan={visibleColumnCount}
-                  >
-                    {emptyMessage}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        )}
+                        {detailRows?.(row.original).map((detail) => (
+                          <tr
+                            className="border-b border-border/40 align-top text-sm text-foreground"
+                            data-testid={detail.testId}
+                            key={`${row.id}-${detail.id}`}
+                          >
+                            {detailCells(row.getVisibleCells().map((cell) => cell.column), detail).map(({ column, colSpan }) => (
+                              <td
+                                className={cn(
+                                  "px-4 py-2",
+                                  column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, "bg-card"],
+                                  screenCellClass(column.columnDef.meta?.screen),
+                                )}
+                                colSpan={colSpan}
+                                key={column.id}
+                              >
+                                {detail.span?.fromColumnId === column.id ? detail.span.content : detail.cells[column.id]}
+                              </td>
+                            ))}
+                            {hasEndColumn ? <td className={cn(PINNED_END_CELL, "bg-card")} /> : null}
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td
+                      className="px-4 py-6 text-muted-foreground"
+                      colSpan={visibleColumnCount}
+                    >
+                      {emptyMessage}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </GridRows>
       </Tile>
     </div>
   );

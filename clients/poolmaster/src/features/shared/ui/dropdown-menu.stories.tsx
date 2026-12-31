@@ -45,7 +45,7 @@ const meta = {
       {
         piece: { DropdownMenu },
         kind: "primitive",
-        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover. The trigger's `shape` is `pill`; `box` is the league chooser's alone and goes when the chooser becomes its own piece (#4309), so use it nowhere else.",
+        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover. The trigger's `shape` is `pill`; `box` is the league chooser's alone and goes when the chooser becomes its own piece (#4397), so use it nowhere else.",
         useWhen: "The account menu, a league switch, or a short list of actions.",
         notWhen: [
           { when: "it is a row's quick actions", use: { RowActionsMenu } },

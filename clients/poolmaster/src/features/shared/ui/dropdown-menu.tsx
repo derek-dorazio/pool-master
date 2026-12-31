@@ -65,7 +65,7 @@ type DropdownMenuTriggerProps = {
   children: ReactNode;
   /**
    * `pill` round the account's initials; `box` is the league chooser's, and goes when the chooser
-   * becomes a piece of its own (#4309), so use it for nothing else.
+   * becomes a piece of its own (#4397), so use it for nothing else.
    */
   shape: keyof typeof TRIGGER_SHAPE;
   testId?: string;

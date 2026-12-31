@@ -659,12 +659,14 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
       expect(season.compareDocumentPosition(screen.getByTestId("grid-search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it("draws a view's loading or error state in the card in place of the table, keeping the views", () => {
-      show({ viewStatus: <p data-testid="grid-status">Loading history...</p> });
+    it("draws its read's loading state in the card in place of the table, keeping the views, and counts nothing yet", () => {
+      show({ data: [], waits: { loading: "Loading history...", state: { status: "loading", lastFailure: "0" }, testId: "grid" } });
 
-      expect(screen.getByTestId("grid-status")).toBeInTheDocument();
+      expect(screen.getByTestId("grid-loading")).toHaveTextContent("Loading history...");
       expect(screen.getByRole("radiogroup", { name: "Rows to show" })).toBeInTheDocument();
       expect(screen.queryByTestId("grid-table")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("grid-table-row-count")).not.toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "Active" })).toBeInTheDocument();
     });
 
     it("keeps what was typed in the search when the view changes", () => {
