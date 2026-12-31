@@ -338,6 +338,7 @@ function SectionCardFrame(
         bare ? "space-y-4" : "overflow-hidden rounded-lg border bg-card",
         !bare && (tone === "danger" ? "border-destructive/40" : "border-border"),
       )}
+      data-surface={bare ? undefined : "default"}
       data-testid={testId}
     >
       <div className={cn("border-b", tone === "danger" ? "border-destructive/40" : "border-border", bare ? "pb-1" : "px-4 py-1")}>

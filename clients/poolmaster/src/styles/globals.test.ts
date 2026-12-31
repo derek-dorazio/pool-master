@@ -152,6 +152,39 @@ describe('theme file', () => {
     expect(contrast(selected, card)).toBeGreaterThanOrEqual(3);
   });
 
+  describe('on a navy panel', () => {
+    const NAVY_SELECTOR = '[data-surface="inverse"] {';
+    const navyTokens = tokensIn(themeCss.slice(themeCss.indexOf(NAVY_SELECTOR) + NAVY_SELECTOR.length).split('}')[0] ?? '');
+
+    /** A token's colour on the panel in one mode, followed through every `var(--…)` to its #rrggbb. */
+    function colourOf(value: string, mode: 'light' | 'dark'): string {
+      const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+      if (!reference) return value;
+      return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode);
+    }
+    // The notice's faint panel: white at 10% over the navy.
+    const navy = colourOf('var(--surface-inverse)', 'light');
+    const panel = `#${[1, 3, 5]
+      .map((at) => Math.round(Number.parseInt(navy.slice(at, at + 2), 16) * 0.9 + 25.5).toString(16).padStart(2, '0'))
+      .join('')}`;
+
+    it.each(['light', 'dark'] as const)('a notice and its button read in %s mode: words clear 4.5:1 and each tone\'s mark 3:1', (mode) => {
+      const tones = ['danger', 'info', 'success', 'warning'];
+      const tooFaint = (names: string[], least: number) =>
+        names.filter((name) => contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) < least);
+
+      expect(tooFaint(['--notice-title', '--button-secondary-text', ...tones.map((tone) => `--notice-${tone}-text`)], 4.5)).toEqual([]);
+      expect(tooFaint(tones.map((tone) => `--notice-${tone}-mark`), 3)).toEqual([]);
+    });
+
+    it('changes only what a light card inside the panel sets back, so nothing navy is left on it', () => {
+      const LIGHT_SELECTOR = '[data-surface="default"] {';
+      const setBack = tokensIn(themeCss.slice(themeCss.indexOf(LIGHT_SELECTOR) + LIGHT_SELECTOR.length).split('}')[0] ?? '');
+
+      expect([...navyTokens.keys()].sort()).toEqual([...setBack.keys()].sort());
+    });
+  });
+
   it('sets leaderboard totals at 18px, a step above the 16px row text, without a colour of their own', () => {
     const scoreTotal = /\.score-total \{([^}]*)\}/.exec(themeCss)?.[1] ?? '';
 

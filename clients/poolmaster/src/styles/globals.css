@@ -255,6 +255,35 @@
     --illustration-muted: #66665f;
   }
 
+  /* What a notice and a secondary button read, which differs with the surface they sit on. A panel
+     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile` and `SectionCard`), so
+     no page and no piece chooses: a light card inside a navy panel gets these values back. */
+  :root,
+  [data-surface="default"] {
+    --notice-danger-surface: var(--status-danger-surface);
+    --notice-danger-border: var(--status-danger-border);
+    --notice-danger-text: var(--status-danger-text);
+    --notice-danger-mark: var(--status-danger-text);
+    --notice-info-surface: var(--status-info-surface);
+    --notice-info-border: var(--status-info-border);
+    --notice-info-text: var(--status-info-text);
+    --notice-info-mark: var(--status-info-text);
+    --notice-success-surface: var(--status-active-surface);
+    --notice-success-border: var(--status-active-border);
+    --notice-success-text: var(--status-active-text);
+    --notice-success-mark: var(--status-active-text);
+    --notice-warning-surface: var(--status-warning-surface);
+    --notice-warning-border: var(--status-warning-border);
+    --notice-warning-text: var(--status-warning-text);
+    --notice-warning-mark: var(--status-warning-text);
+    --notice-title: var(--foreground);
+    --button-secondary-surface: var(--background);
+    --button-secondary-hover-surface: color-mix(in srgb, var(--muted) 40%, transparent);
+    --button-secondary-border: var(--border);
+    --button-secondary-text: var(--foreground);
+    --button-reason-text: var(--muted-foreground);
+  }
+
   /* Dark mode: graphite pages and cards, with navy kept for the header bar, the leaderboard
      headings and the hero's slanted cut (--surface-inverse). On when the root element carries
      data-color-scheme="dark", which src/lib/color-scheme.ts and the first-paint script in
@@ -312,6 +341,32 @@
     --illustration-card: var(--color-graphite-650);
     --illustration-line: color-mix(in srgb, var(--color-graphite-50) 12%, transparent);
     --illustration-muted: var(--color-graphite-300);
+  }
+
+  /* On a navy panel, which is navy in both modes: white words in every tone, the tone in the mark and the edge. */
+  [data-surface="inverse"] {
+    --notice-danger-surface: var(--surface-on-inverse-subtle);
+    --notice-danger-border: var(--destructive);
+    --notice-danger-text: var(--text-on-inverse);
+    --notice-danger-mark: var(--color-red-200);
+    --notice-info-surface: var(--surface-on-inverse-subtle);
+    --notice-info-border: var(--border-on-inverse-strong);
+    --notice-info-text: var(--text-on-inverse);
+    --notice-info-mark: var(--text-label-on-inverse);
+    --notice-success-surface: var(--surface-on-inverse-subtle);
+    --notice-success-border: var(--accent-primary);
+    --notice-success-text: var(--text-on-inverse);
+    --notice-success-mark: var(--accent-primary);
+    --notice-warning-surface: var(--surface-on-inverse-subtle);
+    --notice-warning-border: var(--accent-primary);
+    --notice-warning-text: var(--text-on-inverse);
+    --notice-warning-mark: var(--accent-primary);
+    --notice-title: var(--text-on-inverse);
+    --button-secondary-surface: var(--surface-on-inverse-subtle);
+    --button-secondary-hover-surface: var(--surface-on-inverse-hover);
+    --button-secondary-border: var(--border-on-inverse-strong);
+    --button-secondary-text: var(--text-on-inverse);
+    --button-reason-text: var(--text-on-inverse-muted);
   }
 }
 
