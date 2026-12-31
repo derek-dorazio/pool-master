@@ -3,9 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { INVITE_LINK_EXPIRY_DAYS_MAX } from '../domain/invitation-state';
-import { NOTE_MAX_LENGTH } from '../domain/text-lengths';
-import { CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES } from '../domain/cup-points';
+import { CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
   EmailMessageStatus,
   EmailSkipReason,

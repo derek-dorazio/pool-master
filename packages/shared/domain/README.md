@@ -242,47 +242,66 @@ keeps its number and every set its members. The finished examples:
 
 **Per file**
 
-1. Say what kind each value is; the first line that fits decides.
-   - A unit of time: import `durations.ts`.
-   - Process tuning, by the test in §17 (**What is outside the domain model**): leave it, and list it
-     in the PR.
-   - A bound on shape (a side is 1 or 2, a list has at least one item): leave it.
-   - A length that only keeps a text storable: read the length of that kind from `text-lengths.ts`
-     when the number is the same. When it is not, leave the number.
-   - Anything else is a product number or a set: go on.
-2. Find the thing it belongs to in the first table above, and open that thing's file.
+1. Sort each value. The first line that fits decides. A ticket's headings are a first sort only:
+   where this step sorts a value differently, this step wins, and the PR lists it.
+   - A bare unit of time (`DAY_MS`, `MS_PER_DAY`, `HOUR_MS`): import `durations.ts`. A week is written
+     `7 * DAY_MS`. A named time that happens to be one day (`GO_LIVE_WAIT_MS`) is not a unit: it
+     keeps its name and goes on down this list.
+   - How long something is kept before it is deleted or cleared (`ABANDONED_DRAFT_KEPT_DAYS`): a
+     product number of the thing that is kept, since someone stops seeing it. Go to step 2.
+   - Process tuning, by the test in §17 (**What is outside the domain model**): leave it.
+   - A technical list or set, about how the code runs and not about the product: a job payload's
+     kinds (`CrownDueCupsOf`), a cache's keys, redacted log keys, HTTP methods. Leave it.
+   - A bound on shape (a side is 1 or 2, a list has at least one item, a number fits the column's
+     integer): leave it. How many a request may carry (50 emails) is a limit, not shape.
+   - A length that only keeps a text storable: a code, a name or a note reads the length of its own
+     kind from `text-lengths.ts` when the number is the same, and keeps its number when it is not (a
+     name of 500 stays 500; it never reads the note's). A length that is a rule of its own, as a
+     password's or a username's is, is a limit.
+   - Anything else is a product number or a set: go to step 2.
+
+   List in the PR every value you leave, with the line that decided it.
+2. Find the thing it belongs to in the table under *Pure rules in this folder*, and open its file.
 3. Add the value there, with a comment that says what it is for and its unit in its name (`_DAYS`,
-   `_MS`, `_MAX`). A value that is one of a list is a field on that list's definition. A set
-   the API sends is an enum in `packages/contract/enums.ts`; any other set goes in the owner's file
-   as it is.
-4. Point every reader at it: services import from `@poolmaster/shared/domain`, a request schema from
-   the domain, tests from where the value now lives. The words that state the number (a route
-   description, a doc) are read against it.
-5. Update the owner's row in the first table.
+   `_MS`, `_MAX`). A value that is one of a list is a field on that list's definition. A set goes by
+   what it holds:
+   - sent by the API: an enum in `packages/contract/enums.ts`;
+   - some of another enum's members: that enum's owner or definition, and a group of statuses
+     waits for the ticket that moves status groups;
+   - its own members: the owner's file, as it is.
+4. Point every backend reader at it: services, request schemas and tests import it from
+   `@poolmaster/shared/domain`. Check the words that state the number (a route description, a doc)
+   still agree with it. The web app cannot import it: a form reads a request's limit off the
+   generated schema with `requestMaxLength`. List a number typed in the web app in the PR, with its
+   file, and leave it.
+5. Update the owner's row in the table under *Pure rules in this folder*.
 
 **Delete**
 
 - The old declaration, in the same PR. No re-export from the old file.
-- Every other declaration of the same value, found by searching for its number and its name.
+- Every other backend declaration that answers the same question, in any unit (7 days is also
+  `7 * 24 * 60 * 60` seconds). Two values that only share a number stay two: an invitation's 7 days and
+  a crowned cup's 7 days are different facts.
 - A test that only checked the old declaration.
 
 **Test**
 
-- A limit: the request schema takes the value and refuses one past it.
-- A timing: the function that uses it, just inside and just past.
+- A limit: the request schema takes the value and refuses one past it. The test writes the numbers
+  (90 and 91), since a test that reads the named value passes whatever it is.
+- A timing: the function that uses it, just inside and just past, with the number written the same way.
 - A set: the existing tests, importing it from its new home.
 - Existing suites pass with only their imports changed. A changed expectation means behaviour
   changed: stop.
-- Run the search your ticket was made from again. It returns only what the ticket says stays.
+- Run the search your ticket was made from again. It returns only what you listed as left.
 
 **Stop and ask**
 
 Leave the value where it is, list it in the PR under "For Derek" with its places and numbers, and
 carry on with the rest, when:
 
-- two copies of one value disagree (never pick one);
-- no row above names its owner, or two could;
-- the tuning test does not settle it;
+- two copies of one value disagree, or the words that state it do (never pick one);
+- no row of the table names its owner, or two could;
+- step 1 does not settle it;
 - the number differs by sport, league or plan, or an admin should be able to change it.
 
 **Never**
