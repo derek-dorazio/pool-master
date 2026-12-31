@@ -40,6 +40,7 @@ import { LeagueStatus,
   type SportEventRoundMatchStructure,
   type SportEventSlotParticipantValuation,
   RefusalOffer,
+  canOpenContest,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
@@ -1154,6 +1155,7 @@ describe('ContestManagementService', () => {
     ])('refuses a %s contest with 409 CONTEST_NOT_DRAFT and moves nothing', async (status) => {
       const { service, contestCoreRepo } = buildService({ status });
 
+      expect([canOpenContest({ status: ContestStatus.DRAFT }), canOpenContest({ status })]).toEqual([true, false]);
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: CONTEST_NOT_DRAFT, statusCode: 409 });
       expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();

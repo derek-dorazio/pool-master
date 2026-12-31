@@ -336,6 +336,12 @@ describe('Contest management integration', () => {
     });
     expect(reopenRes.statusCode).toBe(409);
     expect(reopenRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_NOT_DRAFT');
+
+    // #4386 — the contest's own answer says so before either press: it can be neither opened nor deleted.
+    const deleteRes = await getApp().inject({ method: 'DELETE', url: API_ROUTES.contests.detail(contestId), headers: withoutJsonBodyHeaders(ownerHeaders) });
+    expect(deleteRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_DELETE_STATUS_INVALID');
+    const openedRes = await getApp().inject({ method: 'GET', url: API_ROUTES.contests.detail(contestId), headers: ownerHeaders });
+    expect(openedRes.json<ContestResponse>().contest).toMatchObject({ canOpen: false, canDelete: false, resultsShown: false, historyYear: null });
   });
 
   it('lists seeded templates, creates a contest from a selected template, names it on the offering, refuses a second of its preset on the same event with 409 CONTEST_ALREADY_RUNNING, and makes one of another preset only once it is confirmed', async () => {

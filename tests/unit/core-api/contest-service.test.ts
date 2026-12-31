@@ -45,6 +45,7 @@ import { SquadStatus,
   type SportEventRoundMatchResults,
   TierSetKind,
   EmailSubjectKind,
+  canDeleteContest,
 } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildMembership, buildUser, buildSportEvent } from '../../factories';
 import {
@@ -501,12 +502,13 @@ describe('ContestService', () => {
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo(),
       });
+      expect(canDeleteContest(contest)).toBe(true);
       await service.deleteContest('c-1');
       expect(contestRepo.delete).toHaveBeenCalledWith('c-1');
     });
 
-    it('throws when contest is ACTIVE', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.ACTIVE });
+    it.each([ContestStatus.OPEN, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('refuses a %s contest, whose answer says it cannot be deleted (#4386), and deletes nothing', async (status) => {
+      const contest = buildContest({ id: 'c-1', status });
       const contestRepo = createMockContestRepo({
         findWithSportById: jest.fn().mockResolvedValue(contest),
       });
@@ -515,9 +517,9 @@ describe('ContestService', () => {
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo(),
       });
-      await expect(service.deleteContest('c-1')).rejects.toThrow(
-        'DRAFT status',
-      );
+      expect(canDeleteContest(contest)).toBe(false);
+      await expect(service.deleteContest('c-1')).rejects.toMatchObject({ code: 'CONTEST_DELETE_STATUS_INVALID' });
+      expect(contestRepo.delete).not.toHaveBeenCalled();
     });
   });
 

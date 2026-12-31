@@ -111,6 +111,7 @@ import {
   startingSlotOf,
   PickWindowScope,
   eventNameOf,
+  canDeleteContest,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
@@ -824,7 +825,7 @@ export class ContestService {
       this.logger.warn({ contestId }, 'contest delete missing contest');
       throw new ContestNotFoundError(contestId);
     }
-    if (contest.status !== ContestStatus.DRAFT) {
+    if (!canDeleteContest(contest)) {
       this.logger.warn({ contestId, status: contest.status }, 'contest delete invalid status');
       throw new ContestOperationError(
         'Contest can only be deleted in DRAFT status',

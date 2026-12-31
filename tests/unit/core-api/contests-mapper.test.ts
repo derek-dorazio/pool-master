@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   toContestEntryDetailResponse,
   toContestEntryDetail,
@@ -65,7 +65,7 @@ describe('toContestListResponse', () => {
     ]);
     // A contest list row carries no covered slots, events, entry counts, cap or viewer answer.
     expect(Object.keys(expectDefined(response.contests.at(0))).sort()).toEqual([
-      'board', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'board', 'canDelete', 'canOpen', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
   });
 
@@ -93,6 +93,24 @@ describe('toContestResponse', () => {
     const { contest } = answerOf(detail(buildContest({ id: 'week-picks', contestType: ContestType.SURVIVOR, sportEventIds: ['event-1'] })));
 
     expect([contest.board, contest.entryMethod]).toEqual([ContestBoard.SURVIVOR, ContestEntryMethod.GAME_PICKS]);
+  });
+
+  it.each([
+    [ContestStatus.DRAFT, { canOpen: true, canDelete: true, resultsShown: false, historyYear: null }],
+    [ContestStatus.OPEN, { canOpen: false, canDelete: false, resultsShown: false, historyYear: null }],
+    [ContestStatus.ACTIVE, { canOpen: false, canDelete: false, resultsShown: true, historyYear: null }],
+    [ContestStatus.COMPLETED, { canOpen: false, canDelete: false, resultsShown: true, historyYear: 2025 }],
+  ])('says of a %s contest whether it can be opened or deleted, whether it shows its results, and the year whose finished contests list it (#4386)', (status, facts) => {
+    const contest = buildContest({ id: 'contest-1', status, championshipYear: 2025 });
+
+    expect(answerOf(detail(contest)).contest).toMatchObject({ ...facts, championshipYear: 2025 });
+    expect(toContestListResponse([listed(contest)]).contests).toEqual([expect.objectContaining({ canOpen: facts.canOpen, canDelete: facts.canDelete })]);
+  });
+
+  it('shows who entered, not results, in a drawn contest that has not gone live, though its picks are dealt (#4386)', () => {
+    const drawn = buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, status: ContestStatus.OPEN, drawnAt: new Date('2026-04-09T12:00:00.000Z') });
+
+    expect(answerOf(detail(drawn)).contest.resultsShown).toBe(false);
   });
 
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {

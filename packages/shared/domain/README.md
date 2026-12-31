@@ -100,6 +100,7 @@ are covered by the `sports/` row, not one row each.
 | Whether tiered rules fit their tiers (picks per tier, counted scores), and the picks per tier the tiers allow | `tiered-roster.ts` | `tieredRulesProblem`, `tieredRosterChoices` |
 | A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |
 | Which contest types pick players | `player-picks.ts` | `picksPlayers`, `PLAYER_PICK_CONTEST_TYPES` |
+| Whether a contest shows its results, can be opened or deleted, and the year whose finished contests list it (#4386) | `contest-status.ts` | `areContestResultsShown`, `CONTEST_RESULTS_SHOWN_IN`, `canOpenContest`, `canDeleteContest`, `contestHistoryYear` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | What makes a team entered in a contest: submitting, holding a box, or joining | `member-picks.ts` | `enteredBy` |
 | Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |

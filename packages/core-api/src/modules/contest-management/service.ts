@@ -138,6 +138,7 @@ import {
   formatContestTypeName,
   itemAt,
   RefusalOffer,
+  canOpenContest,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './contest-opening';
@@ -1069,7 +1070,7 @@ export class ContestManagementService {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
     this.assertLeagueWritable(contest, { status: contest.leagueStatus });
-    if (contest.status !== ContestStatus.DRAFT) {
+    if (!canOpenContest(contest)) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
     }

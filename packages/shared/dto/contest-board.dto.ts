@@ -14,7 +14,7 @@ import { ContestEntryStandingSummaryDtoSchema } from './contest-entry-standing.d
 const BOARD_FIELDS = {
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
   contestStatus: z.enum(ContestStatus).describe('The contest\'s own status when the board was made (#4095): COMPLETED once it is final. A page showing a live board reads the contest again when this differs from the status it holds, which is how it learns the contest is final.'),
-  standsLevel: z.boolean().describe('Whether the board stands level (#1768): the contest is live and nothing has been scored for any entry yet, so every entry it has placed shares 1st. False otherwise.'),
+  standsLevel: z.boolean().describe('Whether the board stands level (#1768): the contest is live and nothing has been scored for any entry yet, so every entry it has placed shares 1st. False otherwise. While it is true a client says when scoring starts: the contest\'s own `startsAt` (#4386).'),
   answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
   checkAgainAt: z.iso.datetime().nullable().describe('When to read the board again: 30 seconds on while the contest is live, null otherwise, so a final board is not read again on a timer. A 304 changes neither time: the same wait starts over.'),
 };

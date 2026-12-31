@@ -137,7 +137,7 @@ describe('contest read handlers', () => {
     ]);
     // A contest list row carries no covered slots, events, counts or viewer answers (#3980).
     expect(Object.keys(expectDefined(contests.at(0))).sort()).toEqual([
-      'board', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'board', 'canDelete', 'canOpen', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
     expect(fake.getContestDetail).not.toHaveBeenCalled();
   });

@@ -42,6 +42,10 @@ import {
   formatParticipantScore,
   membersPick,
   picksPlayers,
+  areContestResultsShown,
+  canDeleteContest,
+  canOpenContest,
+  contestHistoryYear,
 } from '@poolmaster/shared/domain';
 import {
   type ContestLeaderboardCountingRule,
@@ -268,6 +272,8 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }
     startsAt: startsAt?.toISOString() ?? null,
     eventName,
     entriesOpen,
+    canOpen: canOpenContest(contest),
+    canDelete: canDeleteContest(contest),
   };
 }
 
@@ -301,6 +307,8 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
     canManage: detail.canManage,
     entryReminder: entryReminder && toContestEntryReminderOfferDto(entryReminder),
     isPickingOver: detail.isPickingOver,
+    resultsShown: areContestResultsShown(contest),
+    historyYear: contestHistoryYear(contest),
     myEntryIds: detail.myEntryIds,
     endsAt: contest.endsAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
