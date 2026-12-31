@@ -144,8 +144,8 @@ export function useGamePicks({
   // it. The refusal is kept with the run it came from and shows while that run is the last one.
   const latestRun = useLatestRunOf(saveGamePicksWrite);
   const [pickRefusal, setPickRefusal] = useState<{ error: Error; run: number } | null>(null);
-  if (pickSave.error !== null && pickRefusal?.error !== pickSave.error) setPickRefusal({ error: pickSave.error, run: latestRun.id });
-  const pickError = pickSave.error !== null && pickRefusal?.error === pickSave.error && pickRefusal.run === latestRun.id ? pickSave.error : null;
+  if (pickSave.error !== null && pickRefusal?.error !== pickSave.error) setPickRefusal({ error: pickSave.error, run: latestRun });
+  const pickError = pickSave.error !== null && pickRefusal?.error === pickSave.error && pickRefusal.run === latestRun ? pickSave.error : null;
 
   const submit = {
     error: submitWrite.error,

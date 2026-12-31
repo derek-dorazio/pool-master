@@ -143,14 +143,17 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
     if (outcome.saved) return;
     // Back at once, though the write may still be reading again what the refusal made stale.
     set.setGoing(null);
-    refusalMessage.show(refused === undefined ? outcome.refusal : refusalWordsOf(pick.write, outcome.error, refused), label);
+    refusalMessage.show(refused === undefined ? outcome.refusal : refusalWordsOf(pick.write, outcome.error, refused), label, latestRunSeen.current);
   };
 
   // The next run of any write in the group takes the last refusal away: another choice's press,
-  // the Submit, a save from elsewhere on the page. A run that was itself refused shows its own.
+  // the Submit, a save from elsewhere on the page. The message is kept with the run it is about,
+  // so a choice first drawn while that run is still reading again leaves it standing.
   const latestRun = useLatestRunOf(pick.write);
+  const latestRunSeen = useRef(latestRun);
   useEffect(() => {
-    if (latestRun.id !== 0 && !latestRun.isRefused) refusalMessage.clear();
+    latestRunSeen.current = latestRun;
+    refusalMessage.clearOlderThan(latestRun);
   }, [latestRun, refusalMessage]);
 
   // The set shows where a press is going only while that press's own run is on its way. Once it

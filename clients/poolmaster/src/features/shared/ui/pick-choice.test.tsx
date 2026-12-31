@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -350,6 +350,44 @@ describe("PickChoice saves its own press", () => {
 
     await waitFor(() => expect(getShownToasts()).toHaveLength(0));
     submitSend.next().land(answer());
+  });
+
+  it("keeps a refusal just shown when another choice of the group is first drawn while the refused save is still reading again", async () => {
+    const { next, send } = heldSend();
+    // The first read answers; the re-read after the refusal stays on its way.
+    const read = vi.fn().mockResolvedValueOnce("week").mockReturnValue(new Promise<string>(() => undefined));
+    function Page() {
+      useQuery({ queryKey: ["pick-choice-test-week"], queryFn: read });
+      const [reopened, setReopened] = useState(false);
+      const [write] = useState(() => apiSaveOnPress<Answer, Request>(() => ({ mutationFn: send }), {
+        caches: () => [],
+        invalidates: () => [],
+        log: { feature: "pick-choice-test", action: "pick.saveThenReread" },
+        rereadsWhenRefused: () => [["pick-choice-test-week"]],
+        toastWhen: () => null,
+      }));
+      const choice = (name: string) => (
+        <PickChoice isChosen={false} pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: name, chosen: true } }, label: name }}>{name}</PickChoice>
+      );
+      return (
+        <>
+          <PickChoiceSet label="Bills at Chiefs" selects="one">{choice("Chiefs")}</PickChoiceSet>
+          {reopened ? <PickChoiceSet label="Bears at Packers" selects="one">{choice("Packers")}</PickChoiceSet> : null}
+          <button onClick={() => setReopened(true)} type="button">A game reopens</button>
+        </>
+      );
+    }
+    inApp(<Page />);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().refuse(new ApiError({}, 409));
+    await waitFor(() => expect(getShownToasts()).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "A game reopens" }));
+    await screen.findByRole("radio", { name: /Packers/ });
+
+    expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Chiefs" })]);
   });
 
   it("shows a set's pick as the API now says it while a choice of another set saves, though the set's own last press was for another choice", async () => {

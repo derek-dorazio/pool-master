@@ -423,18 +423,15 @@ export function useIsWaitedOn(write: WaitingWrite): boolean {
 }
 
 /**
- * The last run the group started, from any place on the page: which one it is, and whether it
- * was refused. For what must give way when the group's next run starts: the next run of any
- * write in a group takes the last refusal away, wherever that refusal shows. `id` is 0 before
- * the first run.
+ * Which run the group started last, from any place on the page, as a number that only grows; 0
+ * before the first. For what must give way when the group's next run starts: a refusal a pick
+ * choice or a pick screen's own save shows is taken away by the next run of any write in the
+ * group. A refusal shown by a piece that does not read this (a Submit's own) is not.
  */
-export function useLatestRunOf(write: WaitingWrite): { id: number; isRefused: boolean } {
+export function useLatestRunOf(write: WaitingWrite): number {
   const filters = useMemo(() => runsWaitedOn(write), [write]);
   // Oldest first.
-  const latest = useMutationState({ filters, select: ({ mutationId, state }) => ({ id: mutationId, isRefused: state.status === 'error' }) }).at(-1);
-  const id = latest?.id ?? 0;
-  const isRefused = latest?.isRefused ?? false;
-  return useMemo(() => ({ id, isRefused }), [id, isRefused]);
+  return useMutationState({ filters, select: ({ mutationId }) => mutationId }).at(-1) ?? 0;
 }
 
 /**
