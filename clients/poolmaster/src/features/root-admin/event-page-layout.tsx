@@ -1,4 +1,4 @@
-import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
+import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { AutoReleaseCheckOutcome, SportEventStatus, SportLeagueIssueType } from '@poolmaster/contract';
 import { useState } from 'react';
 import { Outlet, useLocation, useParams } from 'react-router';
@@ -6,24 +6,21 @@ import {
   Button,
   EnumBadge,
   formatDateDisplay,
-  PageTabs,
   QueryState,
   Text,
   useDisplayPreferences,
-  type PageLinkTab,
 } from '@/features/shared/ui';
 import type { SportEventDto, SportEventOverviewDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { EVENT_PAGE_TABS, type EventPageContext } from './event-page-context';
+import type { EventPageContext } from './event-page-context';
 import { EventReleaseChecksDialog } from './event-release-checks-dialog';
 import { EventSettingsDialog } from './event-settings-dialog';
 import { PageSettingsButton } from './page-settings-button';
-import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
-import { buildSportEventPath, buildSportLeaguePath, SPORTS_PATH } from './manage-navigation';
+import { buildSportEventPath } from './manage-navigation';
 import { HeaderSyncHealth } from './header-sync-health';
 import { SportLeagueIssueChips } from './sport-league-issue-chips';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
-import { failedJobCount, useActivity } from './use-activity';
+import { useActivity } from './use-activity';
 import { useSportEventOverviewQuery } from './use-event-page';
 import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useSportEventQuery } from './use-sport-event';
@@ -37,7 +34,6 @@ import { ManagePageHeader } from './manage-page-header';
 export function EventPageLayout() {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const eventQuery = useSportEventQuery(eventId);
-  useManageBreadcrumbOverride(eventId || undefined, eventQuery.data === undefined ? undefined : eventNameLabel(eventQuery.data));
 
   return (
     <section data-testid="root-admin-event-page">
@@ -74,9 +70,8 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
   const basePath = buildSportEventPath(event.sportUrlSegment, event.id);
   const openSegment = pathname.slice(basePath.length + 1).split('/')[0];
-  // Held here, not in the Activity tab, so the tab keeps its failed count; it is read only while open.
+  // Held here, not in the Activity tab, so the jobs read stays with the page; read only while the tab is open.
   const activity = useActivity({ sportEventId: event.id }, { open: openSegment === 'activity' });
-  const failedCount = activity.query.data === undefined ? 0 : failedJobCount(activity.query.data.jobs);
 
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
   const sportLeague = leaguesQuery.data?.find((candidate) => candidate.id === event.sportLeagueId);
@@ -85,15 +80,6 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
   const isSynced = event.providerName !== null;
   const overview = overviewQuery.data;
 
-  const items: PageLinkTab[] = EVENT_PAGE_TABS.map((tab) => ({
-    ...(tab.segment === 'activity' && failedCount > 0
-      ? { count: failedCount, countHint: 'Jobs that failed in the Activity grid\'s Started window, the past day unless you widen it' }
-      : {}),
-    isActive: openSegment === tab.segment,
-    label: tab.label,
-    testId: `root-admin-event-tab-${tab.segment}`,
-    to: `${basePath}/${tab.segment}`,
-  }));
   const context: EventPageContext = { event, overview, sportLeague, isSynced, activity };
   const eventName = eventNameLabel(event);
   const dates = event.endDate === null
@@ -106,12 +92,6 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
         help="One event of a sport league: its field, slots, rounds, matches, contests and jobs. The chips say its status, whether its syncs run and what needs a root admin."
         helpLabel="About this event"
         actions={<PageSettingsButton name={eventName} onClick={() => setSettingsOpen(true)} testId="root-admin-event-settings" />}
-        breadcrumbs={[
-          { href: SPORTS_PATH, label: 'Sports' },
-          { label: enumLabel('Sport', event.sport) },
-          ...(sportLeague === undefined ? [] : [{ href: buildSportLeaguePath(event.sportUrlSegment, sportLeague.id), label: sportLeague.name }]),
-          { label: eventName },
-        ]}
         meta={(
           <span className="inline-flex flex-wrap items-center gap-2" data-testid="root-admin-event-facts">
             {overview === undefined || headerIssues(overview).length === 0 ? null : (
@@ -141,7 +121,6 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
             <HeaderSyncHealth health={overview?.syncHealth} />
           </span>
         )}
-        tabs={<PageTabs aria-label="Event views" items={items} variant="link" />}
         testId="root-admin-event-header"
         title={eventName}
       />

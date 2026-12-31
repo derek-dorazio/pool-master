@@ -3,7 +3,6 @@ import { PlatformPointsProfilesSection } from './points-profiles-section';
 import { PlatformPricingProfilesSection } from './pricing-profiles-section';
 import { PlatformRatingProfilesSection } from './rating-profiles-section';
 import { PlatformScoringProfilesSection } from './scoring-profiles-section';
-import { SportsPageTabs } from './sports-page-tabs';
 import { PlatformTierProfilesSection } from './tier-profiles-section';
 import { ManagePageHeader } from './manage-page-header';
 
@@ -21,7 +20,6 @@ export function RootAdminProfilesPage() {
       <ManagePageHeader
         help="Platform profiles: each settings family is defined once here, and every sport league picks one. A change to a profile reaches every league that names it."
         helpLabel="About profiles"
-        tabs={<SportsPageTabs active="profiles" />}
         testId="root-admin-profiles-header"
         title="Profiles"
       />

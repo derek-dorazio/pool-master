@@ -13,6 +13,7 @@ import {
   getLeagueByCodeData,
 } from '@/features/leagues/test/fixtures';
 import { bindApiMocks } from '@/test/msw-api';
+import { ManageShellNavigation } from '@/test/manage-shell';
 import { ShellNavigation } from './shell-navigation';
 
 const getCurrentUserMock = vi.fn();
@@ -20,6 +21,8 @@ const getLeagueByCodeMock = vi.fn();
 const getContestMock = vi.fn();
 const getCurrentChampionshipYearMock = vi.fn();
 const refreshTokenMock = vi.fn();
+const countFindingsMock = vi.fn();
+const getEventMock = vi.fn();
 
 bindApiMocks({
   getUser: getCurrentUserMock,
@@ -27,6 +30,8 @@ bindApiMocks({
   getContest: getContestMock,
   getCurrentChampionshipYear: getCurrentChampionshipYearMock,
   refreshToken: refreshTokenMock,
+  countProviderSyncFindings: countFindingsMock,
+  getEvent: getEventMock,
 });
 
 function showShellAt(path: string, { hasSquad = true, managesLeague = false }: { hasSquad?: boolean; managesLeague?: boolean } = {}) {
@@ -57,6 +62,8 @@ describe('ShellNavigation', () => {
     getContestMock.mockReset();
     getCurrentChampionshipYearMock.mockReset();
     refreshTokenMock.mockReset();
+    countFindingsMock.mockReset();
+    getEventMock.mockReset();
   });
 
   it('draws the league bar from the map on a league page, with the page\'s item marked current', async () => {
@@ -168,5 +175,84 @@ describe('ShellNavigation', () => {
     showShellAt(path);
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('draws no Manage bar for a signed-in user who is not a root admin, whom the route sends away', async () => {
+    showShellAt('/manage/findings');
+
+    await vi.waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(countFindingsMock).not.toHaveBeenCalled();
+  });
+});
+
+/** Manage's bar as the shell draws it for a root admin. */
+function showManageAt(path: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <ManageShellNavigation />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('ShellNavigation in Manage', () => {
+  afterEach(() => {
+    countFindingsMock.mockReset();
+    getEventMock.mockReset();
+  });
+
+  it('draws the Manage bar for a root admin: the mode named, no way out, and the API\'s count of findings on Findings and its Open page', async () => {
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 4, sportLeagues: [], withoutSportLeague: 0 }));
+
+    showManageAt('/manage/findings');
+
+    const bar = screen.getByRole('navigation', { name: 'Manage' });
+    expect(bar).toHaveAttribute('data-mode', 'manage');
+    expect(screen.getByTestId('navigation-bar-mode')).toHaveTextContent('Manage');
+    expect(within(bar).queryByRole('link', { name: /Exit/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-manage-menu-findings')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveAttribute('aria-current', 'page');
+    await vi.waitFor(() => expect(screen.getByTestId('root-admin-manage-menu-findings')).toHaveTextContent('Findings4'));
+    expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('Open4');
+    expect(countFindingsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Settings on its five pages, each at its own address', () => {
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 0, sportLeagues: [], withoutSportLeague: 0 }));
+
+    showManageAt('/manage/pricing');
+
+    expect(screen.getByTestId('root-admin-manage-menu-settings')).toHaveAttribute('aria-current', 'true');
+    const second = within(screen.getByTestId('navigation-bar-second'));
+    expect(second.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/manage/providers', '/manage/notifications', '/manage/plans', '/manage/pricing', '/manage/activity',
+    ]);
+    expect(second.getByRole('link', { name: 'Pricing' })).toHaveAttribute('aria-current', 'page');
+    expect(getEventMock).not.toHaveBeenCalled();
+  });
+
+  it('goes back from an event to its sport league\'s Events once the event is read, and to Sports when it cannot be read', async () => {
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 0, sportLeagues: [], withoutSportLeague: 0 }));
+    getEventMock.mockResolvedValue(apiSuccess({ event: { id: 'e1', sportLeagueId: 'pga' } }));
+
+    showManageAt('/manage/sports/golf/events/e1/field');
+
+    expect(screen.queryByTestId('navigation-way-back')).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-event-tab-field')).toHaveAttribute('aria-current', 'page');
+    const wayBack = await screen.findByTestId('navigation-way-back');
+    expect(wayBack).toHaveAccessibleName('Events');
+    expect(wayBack).toHaveAttribute('href', '/manage/sports/golf/leagues/pga/events');
+  });
+
+  it('goes back to Sports from an event whose read fails', async () => {
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 0, sportLeagues: [], withoutSportLeague: 0 }));
+    getEventMock.mockRejectedValue(new Error('event read failed'));
+
+    showManageAt('/manage/sports/golf/events/e1/field');
+
+    expect(await screen.findByTestId('navigation-way-back')).toHaveAttribute('href', '/manage/sports');
   });
 });

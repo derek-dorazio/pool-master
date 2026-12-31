@@ -3,6 +3,9 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { matchPath, useLocation } from 'react-router';
 import { useCurrentChampionshipYear } from '@/features/championships/use-championship-query';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
+import { useAuth } from '@/features/auth/auth-context';
+import { useSyncFindingCountsQuery } from '@/features/root-admin/use-sync-findings';
+import { MANAGE_MAP, type ManageFacts } from './manage-map';
 import { LEAGUE_MAP, leagueEndLink, type LeagueFacts } from './league-map';
 import { NavigationBar } from '@/features/shared/ui';
 import { TOOLS_MAP, toolsExit, type ToolsFacts } from './tools-map';
@@ -42,6 +45,15 @@ function ToolsNavigation({ leagueCode, pathname }: { leagueCode: string; pathnam
   return <NavigationBar {...resolved} exit={toolsExit(leagueCode)} mode="tools" modeName={displayString('page.leagues.commissionerToolsCommissionerTools')} />;
 }
 
+/** Manage's bar and its rows, from the Manage map and the address, with the API's count of findings that need an action. */
+function ManageNavigation({ pathname }: { pathname: string }) {
+  const findingCounts = useSyncFindingCountsQuery();
+  const facts: ManageFacts = { findingsCount: findingCounts.data ?? null };
+  const recordRead = useRecordRead(MANAGE_MAP, pathname);
+  const resolved = resolveNavigation(MANAGE_MAP, pathname, facts, recordRead);
+  return resolved === null ? null : <NavigationBar {...resolved} mode="manage" modeName="Manage" />;
+}
+
 /**
  * The app's navigation, drawn under the app bar: the mode comes from the address, and the bar, its
  * rows and the chosen item of each from that mode's map. No page renders navigation or passes it
@@ -49,6 +61,9 @@ function ToolsNavigation({ leagueCode, pathname }: { leagueCode: string; pathnam
  */
 export function ShellNavigation() {
   const { pathname } = useLocation();
+  const { isRootAdmin } = useAuth();
+  // Manage is the root admin's; the route's guard sends anyone else away, and no bar is drawn for them meanwhile.
+  if (matchPath({ path: MANAGE_MAP.root, end: false }, pathname)) return isRootAdmin ? <ManageNavigation pathname={pathname} /> : null;
   const league = matchPath({ path: LEAGUE_MAP.root, end: false }, pathname);
   const leagueCode = league?.params['leagueCode'];
   if (leagueCode === undefined) return null;

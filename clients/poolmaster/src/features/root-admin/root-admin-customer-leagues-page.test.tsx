@@ -69,7 +69,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
     vi.clearAllMocks();
   });
 
-  it('lists every league with its code, plan, members, active contests and preview end, under the Customers tabs with Leagues lit', async () => {
+  it('lists every league with its code, plan, members, active contests and preview end', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
     renderPage();
 
@@ -80,8 +80,6 @@ describe('RootAdminCustomerLeaguesPage', () => {
     expect(office.getByText('12')).toBeInTheDocument();
     expect(office.getByText('3')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Preview ends/ })).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-customers-tab-leagues')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('root-admin-customers-tab-users')).toHaveAttribute('href', '/manage/customers/users');
   });
 
   it('filters the loaded leagues in the grid, without asking the server again', async () => {

@@ -37,7 +37,7 @@ function Inventory() {
       <PageHeader
         meta={`${shown.length} of ${rows.length} shared pieces`}
         search={<Input aria-label="Search the inventory" onChange={(event) => setSearch(event.target.value)} placeholder="Search by name or job" value={search} />}
-        tabs={<ViewFilter aria-label="Kind of piece" onChange={(value) => setKind(value as Kind)} options={KINDS} value={kind} />}
+        tabsEnd={<ViewFilter aria-label="Kind of piece" onChange={(value) => setKind(value as Kind)} options={KINDS} value={kind} />}
         title="Component inventory"
       />
       {shown.length === 0 ? (

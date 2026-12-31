@@ -19,7 +19,13 @@ export type NavigationItem = {
 export type NavigationWayBack = { label: string; to: string; testId: string };
 
 /** One row of the navigation: its name for a screen reader, its items and the chosen one. */
-export type NavigationRow = { label: string; items: readonly NavigationItem[]; current: string | null };
+export type NavigationRow = {
+  label: string;
+  items: readonly NavigationItem[];
+  current: string | null;
+  /** The page sits beneath the chosen item and is not the item's own page (Create contest under Contests), so the item is marked as its part, not as the page. */
+  beneath?: boolean;
+};
 
 type NavigationLevels = {
   /** The landmark's name. */
@@ -27,6 +33,8 @@ type NavigationLevels = {
   /** Level 1. */
   items: readonly NavigationItem[];
   current: string | null;
+  /** As a row's `beneath`, for the bar's own chosen item. */
+  beneath?: boolean;
   /** Level 2, attached under the bar. On a record page its way back comes first. */
   second?: NavigationRow & { wayBack?: NavigationWayBack };
   /** Level 3, the slim row under level 2. Drawn only with a level 2 row. */
@@ -108,7 +116,7 @@ function ScrollRow({ children }: { children: ReactNode }) {
 function ItemLink({ className, isChosen, isDeepest, item }: { className: string; isChosen: boolean; isDeepest: boolean; item: NavigationItem }) {
   return (
     <Link
-      // The deepest chosen item is the page; a chosen item over it is the part the page sits in.
+      // The deepest chosen item is the page when the address is its own; a chosen item over the page is the part it sits in.
       aria-current={isChosen ? (isDeepest ? "page" : "true") : undefined}
       className={className}
       data-testid={item.testId}
@@ -141,10 +149,6 @@ function WayBack({ className, wayBack }: { className: string; wayBack: Navigatio
   );
 }
 
-function Divider({ className }: { className: string }) {
-  return <li aria-hidden className={cn("my-3 w-px flex-none", className)} />;
-}
-
 /**
  * The bar under the app bar and its attached rows: where you are and where you can go. One bar in
  * three modes (the league, Commissioner tools, Manage), a second row attached under it in a
@@ -155,7 +159,7 @@ function Divider({ className }: { className: string }) {
  * page never renders it, and a new page gets an entry in its mode's map. It takes data only.
  */
 export function NavigationBar(props: NavigationBarProps) {
-  const { current, items, label, mode, second, third } = props;
+  const { beneath = false, current, items, label, mode, second, third } = props;
   const look = MODE_LOOK[mode];
   const shownThird = second ? third : undefined;
   const ModeIcon = mode === "league" ? null : MODE_ICON[mode];
@@ -169,36 +173,35 @@ export function NavigationBar(props: NavigationBarProps) {
   return (
     <nav aria-label={label} data-mode={mode} data-testid="navigation-bar">
       <div className={cn(look.bar, mode === "league" && !second && "border-b border-border")} data-testid="navigation-bar-first">
-        <div className={FRAME_CLASS_NAME}>
-          {/* Held outside the scrolling row, so the way out stays first on a phone. */}
-          {props.mode === "tools" ? (
-            <div className="flex flex-none items-center">
+        <div className={cn(FRAME_CLASS_NAME, "max-sm:gap-2")}>
+          {/* The start of the bar is held outside the scrolling row: the way out and the mode's mark stay in view on a phone, and only the items scroll. */}
+          {props.mode === "league" || ModeIcon === null ? null : (
+            <div className="flex flex-none items-center gap-3 max-sm:gap-1.5" data-testid="navigation-bar-start">
+              {props.mode === "tools" ? (
               <WayBack
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-inverse-border-strong px-3 transition hover:bg-on-inverse-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11",
+                  "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-inverse-border-strong px-3 transition hover:bg-on-inverse-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:px-2",
                   BAR_TYPE_CLASS_NAME,
                   look.chosen,
                 )}
                 wayBack={props.exit}
               />
+              ) : null}
+              <span className={cn("flex min-h-11 flex-none items-center gap-2 whitespace-nowrap px-1 italic text-primary max-sm:min-w-6 max-sm:justify-center max-sm:px-0", BAR_TYPE_CLASS_NAME)} data-testid="navigation-bar-mode">
+                <ModeIcon aria-hidden size={16} />
+                {/* A phone shows the mode's icon alone, so the items keep the room; the name is still read out. */}
+                <span className="max-sm:sr-only">{props.modeName}</span>
+              </span>
+              <span aria-hidden className={cn("my-3 w-px flex-none self-stretch", look.divider)} />
             </div>
-          ) : null}
+          )}
           <ScrollRow>
-            {props.mode === "league" || ModeIcon === null ? null : (
-              <>
-                <li className={cn("flex flex-none items-center gap-2 whitespace-nowrap px-1 italic text-primary", BAR_TYPE_CLASS_NAME)} data-testid="navigation-bar-mode">
-                  <ModeIcon aria-hidden size={16} />
-                  {props.modeName}
-                </li>
-                <Divider className={look.divider} />
-              </>
-            )}
             {items.map((item) => (
               <ChosenSlot isChosen={item.id === current} key={item.id}>
                 <ItemLink
                   className={linkClassName(item.id === current, Boolean(second), BAR_TYPE_CLASS_NAME, look.pointer)}
                   isChosen={item.id === current}
-                  isDeepest={!second}
+                  isDeepest={!second && !beneath}
                   item={item}
                 />
               </ChosenSlot>
@@ -238,7 +241,7 @@ export function NavigationBar(props: NavigationBarProps) {
                       item.id === second.current && shownThird && cn(POINTER_CLASS_NAME, "after:border-b-card"),
                     )}
                     isChosen={item.id === second.current}
-                    isDeepest={!shownThird}
+                    isDeepest={!shownThird && !second.beneath}
                     item={item}
                   />
                 </ChosenSlot>

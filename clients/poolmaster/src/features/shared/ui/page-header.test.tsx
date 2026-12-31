@@ -3,7 +3,6 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { Button } from "./button";
 import { PageHeader } from "./page-header";
-import { PageTabs } from "./page-tabs";
 
 function renderHeader(ui: React.ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -19,7 +18,7 @@ describe("PageHeader", () => {
     expect(screen.getByTestId("members-title-row")).not.toHaveClass("bg-card", "border", "rounded-lg");
   });
 
-  it("rules off the title row when the page has no tabs", () => {
+  it("rules off the title row when the page has no filter", () => {
     renderHeader(<PageHeader testId="home" title="Big Dawgs" />);
 
     expect(screen.getByTestId("home-title-row")).toHaveClass("border-b");
@@ -179,30 +178,7 @@ describe("PageHeader", () => {
     expect(screen.getByText("Final standings.")).toBeInTheDocument();
   });
 
-  it("puts the tabs on the header's ruled bottom line with the filter at its right end", () => {
-    renderHeader(
-      <PageHeader
-        tabs={(
-          <PageTabs
-            aria-label="Championship views"
-            items={[{ isActive: true, label: "Championship", to: "/c" }]}
-            variant="link"
-          />
-        )}
-        tabsEnd={<span>Season 2026</span>}
-        testId="race"
-        title="2026 Championship Race"
-      />,
-    );
-
-    const tabRow = within(screen.getByTestId("race-tab-row"));
-    expect(screen.getByTestId("race-tab-row")).toHaveClass("sm:border-b");
-    expect(tabRow.getByRole("navigation", { name: "Championship views" })).toBeInTheDocument();
-    expect(tabRow.getByText("Season 2026")).toBeInTheDocument();
-    expect(screen.getByTestId("race-title-row")).not.toHaveClass("border-b");
-  });
-
-  it("gives a page filter with no tabs the bottom line to itself, over the rule, with the title row unruled", () => {
+  it("gives a page filter the bottom line to itself, over the rule, with the title row unruled", () => {
     renderHeader(<PageHeader tabsEnd={<span>Sport: Golf</span>} testId="how" title="How to Play" />);
 
     expect(within(screen.getByTestId("how-tab-row")).getByText("Sport: Golf")).toBeInTheDocument();

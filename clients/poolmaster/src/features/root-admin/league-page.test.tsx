@@ -1,3 +1,4 @@
+import { ManageShellNavigation } from '@/test/manage-shell';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -364,6 +365,7 @@ function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASON
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
+        <ManageShellNavigation />
         <Routes>
           <Route element={<LeaguePageLayout />} path="/manage/sports/:sport/leagues/:leagueId">
             <Route element={<Navigate replace to="events" />} index />
@@ -382,7 +384,10 @@ function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASON
 }
 
 function tabLabels(): string[] {
-  return within(screen.getByRole('navigation', { name: 'League views' })).getAllByRole('link').map((link) => link.textContent);
+  // The page's views are the links of the bar's second row after its way back.
+  return within(screen.getByTestId('navigation-bar-second')).getAllByRole('link')
+    .filter((link) => link.dataset['testid'] !== 'navigation-way-back')
+    .map((link) => link.textContent);
 }
 
 function columnHeaders(tableTestId: string): string[] {
@@ -1162,7 +1167,7 @@ describe('League page', () => {
     })));
   });
 
-  it('shows the league\'s jobs on the Activity tab, without the Sport league column, and counts the failed ones on its tab', async () => {
+  it('shows the league\'s jobs on the Activity tab, without the Sport league column', async () => {
     listActivityMock.mockResolvedValue({
       data: {
         view: 'ATTENTION',
@@ -1179,7 +1184,7 @@ describe('League page', () => {
     const options = z.object({ query: z.record(z.string(), z.string()) }).parse(listActivityMock.mock.calls[0]?.[0]);
     expect(options.query['sportLeagueId']).toBe('nba');
     expect(columnHeaders('activity-grid-table')).not.toContain('Sport league');
-    await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-activity')).toHaveTextContent('Activity 2'));
-    expect(within(screen.getByTestId('root-admin-league-tab-activity')).getByText('2')).toHaveAttribute('title', expect.stringContaining('Started window'));
+    // The tab carries no count: the grid under it shows the failures.
+    expect(screen.getByTestId('root-admin-league-tab-activity')).toHaveTextContent(/^Activity$/);
   });
 });

@@ -993,7 +993,7 @@ describe('Championships › a squad\'s cup points', () => {
       'href',
       '/league/BIGDAWGS/championships/2026/race/cups/cup-pga',
     );
-    expect(screen.getByTestId('championships-tab-race')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('championships-tab-race')).toHaveAttribute('aria-current', 'true');
   });
 
   it('says the league has no such cup when the read finds no cup by that id', async () => {
