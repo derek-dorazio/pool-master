@@ -46,7 +46,7 @@ describe("pool-master-pjr.9: league context guard", () => {
     expect(screen.getByText("Loading teams and owners...")).toBeInTheDocument();
   });
 
-  it("rule: renders the standard league load failure with Retry and recovery navigation", () => {
+  it("rule: renders the standard league load failure with Try again and recovery navigation", () => {
     const refetch = vi.fn();
     render(
       <MemoryRouter>
@@ -59,11 +59,11 @@ describe("pool-master-pjr.9: league context guard", () => {
       "href",
       "/welcome",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("rule: offers no Retry when the viewer has no access, since reading again cannot grant it", () => {
+  it("rule: offers no Try again when the viewer has no access, since reading again cannot grant it", () => {
     render(
       <MemoryRouter>
         <GuardHarness
@@ -75,10 +75,10 @@ describe("pool-master-pjr.9: league context guard", () => {
 
     expect(screen.getByText("You do not have access to this league.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to welcome" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("rule: says a league that does not exist cannot be found, with no Retry, since reading again cannot find it", () => {
+  it("rule: says a league that does not exist cannot be found, with no Try again, since reading again cannot find it", () => {
     render(
       <MemoryRouter>
         <GuardHarness
@@ -90,7 +90,7 @@ describe("pool-master-pjr.9: league context guard", () => {
 
     expect(screen.getByText("We can't find this league.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to welcome" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("rule: exposes the loaded league when context is ready", () => {

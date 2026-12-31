@@ -236,12 +236,13 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Error states should explain recovery actions:
   - return to welcome
   - use league selector
-  - retry
+  - try again
 - A read's loading, error and empty states have one look everywhere: a spinner line (with
-  faint placeholder rows for a list), a red line with Retry, and an italic empty line. A header
+  faint placeholder rows for a list), a red line with Try again, and an italic empty line. A
+  section's card draws all three from the reads it is given, under a title that stays. A header
   that doesn't depend on the read stays put; a page whose header names the thing being loaded
   wraps the state in `PendingPage`, which holds the header's place with a faint placeholder
-  (and a placeholder tab row when the header has tabs), so only the body swaps (#1607). Every failed read offers Retry, except
+  (and a placeholder tab row when the header has tabs), so only the body swaps (#1607). Every failed read offers Try again, except
   a failure reading again cannot fix (not found, no access), which passes `onRetry={null}`. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
@@ -721,8 +722,9 @@ administration area (root admin included), reusing the same shared components.
 
     `npm run rules:check:titled-tiles` finds every `Tile` outside
     `features/shared/ui` that holds its own `Heading`, `Eyebrow`, `SectionTitle`
-    or `<h1>`–`<h6>`. Its baseline, `scripts/titled-tile-baseline.json`, lists
-    the member and event pages still waiting for their cleanup and only ever
+    or `<h1>`–`<h6>`, except the photo hero: a `PanelCard` with `photo` whose
+    content holds the page's level 1 title. Its baseline,
+    `scripts/titled-tile-baseline.json`, lists the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
     Commissioner tools has one exception, `contests/contest-status-card.tsx`,
     the contest lifecycle panel that #1609 replaces; no other Commissioner
@@ -734,7 +736,8 @@ administration area (root admin included), reusing the same shared components.
     `PanelTabbedCard`), for a panel that stands apart from the content: a navy hero (the league home's `HeroTile`
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
-    panels: the photo hero, an event page's offer cards and next-up card,
+    panels: the photo hero (a `PanelCard` with `photo`, its title below the
+    picture), an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in

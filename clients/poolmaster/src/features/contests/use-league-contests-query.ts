@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import {
   listContestFinishedYearsOptions,
   listContestFinishedYearsQueryKey,
@@ -22,16 +22,21 @@ export function leagueContestReads(leagueId: string) {
 }
 
 /**
- * A league's current contests (#1161): in setup, open and live. One query and one cache entry for
+ * A league's current contests (#1161): in setup, open and live. One read and one cache entry for
  * every page. A finished contest is on `useLeagueFinishedContestsQuery`, one year at a time.
  */
-export function useLeagueContestsQuery(leagueId: string) {
-  return useQuery({
+export function leagueContestsQueryOptions(leagueId: string) {
+  return queryOptions({
     ...listCurrentContestsOptions({ path: { id: leagueId } }),
     select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,
   });
+}
+
+/** `leagueContestsQueryOptions` for a page that does more than wait on it; a section gives the options to its card. */
+export function useLeagueContestsQuery(leagueId: string) {
+  return useQuery(leagueContestsQueryOptions(leagueId));
 }
 
 /**
@@ -48,11 +53,16 @@ export function useLeagueFinishedContestsQuery(leagueId: string, year: number | 
 }
 
 /** The championship years a league has finished contests in, newest first (#1161). */
-export function useContestFinishedYearsQuery(leagueId: string) {
-  return useQuery({
+export function contestFinishedYearsQueryOptions(leagueId: string) {
+  return queryOptions({
     ...listContestFinishedYearsOptions({ path: { id: leagueId } }),
     select: (answer) => answer.years,
     enabled: Boolean(leagueId),
     retry: false,
   });
+}
+
+/** `contestFinishedYearsQueryOptions` for a page that does more than wait on it. */
+export function useContestFinishedYearsQuery(leagueId: string) {
+  return useQuery(contestFinishedYearsQueryOptions(leagueId));
 }

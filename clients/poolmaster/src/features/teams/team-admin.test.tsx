@@ -194,14 +194,14 @@ describe('Commissioner tools › Teams', () => {
     expect(screen.queryByTestId('admin-team-team-1')).not.toBeInTheDocument();
   });
 
-  it('says the members could not be loaded and reads them again on Retry', async () => {
+  it('says the members could not be loaded and reads them again on Try again', async () => {
     primeMocks();
     listLeagueSquadsMock.mockReset().mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'down' } }, status: 500 });
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
     expect(await screen.findByText('Members unavailable')).toBeInTheDocument();
     listLeagueSquadsMock.mockResolvedValue(apiSuccess(listLeagueSquadsData([memberTeam])));
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('admin-team-team-2')).toBeInTheDocument();
   });

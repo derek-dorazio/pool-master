@@ -12,6 +12,15 @@ export type FilterPickerOption = {
 /** A run of choices under a name, such as a sport's leagues under the sport. */
 export type FilterPickerGroup = { label: string; options: readonly FilterPickerOption[] };
 
+export type FilterPickerProps = {
+  label: string;
+  onChange: (value: string) => void;
+  options: readonly (FilterPickerOption | FilterPickerGroup)[];
+  testId?: string;
+  /** The value being shown; it must be among `options` (a `hidden` one shows without being offered). */
+  value: string;
+};
+
 /**
  * The one filter picker: a compact select with a visible label, for a filter that changes what a
  * whole page or section shows, such as a season or a sport. On a page it goes in the header's
@@ -25,14 +34,7 @@ export function FilterPicker({
   options,
   testId,
   value,
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  options: readonly (FilterPickerOption | FilterPickerGroup)[];
-  testId?: string;
-  /** The value being shown; it must be among `options` (a `hidden` one shows without being offered). */
-  value: string;
-}) {
+}: FilterPickerProps) {
   const id = useId();
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground">

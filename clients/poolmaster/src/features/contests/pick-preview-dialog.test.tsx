@@ -162,7 +162,7 @@ describe('Preview contest entry', () => {
 
     const refusal = await screen.findByTestId('pick-preview-error');
     expect(refusal).toHaveTextContent('We could not draw the picks page. Please try again.');
-    expect(within(refusal).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(refusal).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument();
   });
 

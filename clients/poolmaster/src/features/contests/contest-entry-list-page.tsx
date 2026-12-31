@@ -125,7 +125,7 @@ function EntryRow({
   leagueCode: string;
   onToggle: () => void;
 }) {
-  // The viewer's own entry, read whole: its row says so while it loads, and offers Retry if the read fails.
+  // The viewer's own entry, read whole: its row says so while it loads, and offers Try again if the read fails.
   const ownQuery = useContestEntryQuery(contest.id, entry.id, isMine);
   const own = ownQuery.data?.entry;
   // A survivor entry of the viewer's names its team on its status line (#1757).

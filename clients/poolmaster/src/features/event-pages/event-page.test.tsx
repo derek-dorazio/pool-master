@@ -226,13 +226,13 @@ describe('Event page', () => {
     expect(getEventPageMock).toHaveBeenCalled();
   });
 
-  it('shows an error, not the moved page, when the page cannot load, and Retry reads the page again', async () => {
+  it('shows an error, not the moved page, when the page cannot load, and Try again reads the page again', async () => {
     getEventPageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, status: 500 });
     renderPage();
 
     expect(await screen.findByTestId('event-page-error')).toHaveTextContent("We couldn't load this event.");
     const reads = getEventPageMock.mock.calls.length;
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await vi.waitFor(() => expect(getEventPageMock.mock.calls.length).toBeGreaterThan(reads));
   });
 });

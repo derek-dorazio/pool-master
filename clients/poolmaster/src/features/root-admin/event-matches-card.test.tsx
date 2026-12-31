@@ -245,7 +245,7 @@ describe('The Event page\'s Matches grid', () => {
     expect(within(dialog).getByTestId('root-admin-event-match-dialog-game-2')).toHaveTextContent('Final Show score');
   });
 
-  it('says a score could not load, keeps the rest of the match, and reads it again on Retry', async () => {
+  it('says a score could not load, keeps the rest of the match, and reads it again on Try again', async () => {
     seed();
     getGameResultMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL', message: 'Down for a moment.' } } });
     renderPage();
