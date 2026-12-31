@@ -42,7 +42,7 @@ describe('LeaguePaymentsSection', () => {
     expect(within(loading).getByTestId('loading-placeholder-rows')).toBeInTheDocument();
   });
 
-  it('shows a red error line whose Retry reads the payments again, and then the payments', async () => {
+  it('shows a red error line whose Try again reads the payments again, and then the payments', async () => {
     listLeaguePaymentsMock.mockResolvedValue(SERVER_FAILURE);
     renderWithClient(<LeaguePaymentsSection leagueCode="BIGDAWGS" leagueId="league-1" />);
 
@@ -61,7 +61,7 @@ describe('LeaguePaymentsSection', () => {
         }],
       },
     });
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('league-payment-payment-1')).toHaveTextContent('Casey Commissioner');
   });
@@ -96,11 +96,11 @@ describe('MyPaymentsSection', () => {
     listUserPaymentsMock.mockReset();
   });
 
-  it('shows a red error line whose Retry reads the viewer\'s payments again', async () => {
+  it('shows a red error line whose Try again reads the viewer\'s payments again', async () => {
     listUserPaymentsMock.mockResolvedValue(SERVER_FAILURE);
     renderWithClient(<MyPaymentsSection />);
 
-    const retry = within(await screen.findByTestId('my-payments-error')).getByRole('button', { name: 'Retry' });
+    const retry = within(await screen.findByTestId('my-payments-error')).getByRole('button', { name: 'Try again' });
     const callsBefore = listUserPaymentsMock.mock.calls.length;
     fireEvent.click(retry);
 

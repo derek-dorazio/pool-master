@@ -236,12 +236,13 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Error states should explain recovery actions:
   - return to welcome
   - use league selector
-  - retry
+  - try again
 - A read's loading, error and empty states have one look everywhere: a spinner line (with
-  faint placeholder rows for a list), a red line with Retry, and an italic empty line. A header
+  faint placeholder rows for a list), a red line with Try again, and an italic empty line. A
+  section's card draws all three from the reads it is given, under a title that stays. A header
   that doesn't depend on the read stays put; a page whose header names the thing being loaded
   wraps the state in `PendingPage`, which holds the header's place with a faint placeholder
-  (and a placeholder tab row when the header has tabs), so only the body swaps (#1607). Every failed read offers Retry, except
+  (and a placeholder tab row when the header has tabs), so only the body swaps (#1607). Every failed read offers Try again, except
   a failure reading again cannot fix (not found, no access), which passes `onRetry={null}`. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and

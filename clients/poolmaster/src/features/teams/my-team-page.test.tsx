@@ -420,12 +420,25 @@ describe('My team › Your entries', () => {
     expect(await screen.findByTestId('my-team-your-entries-error')).toHaveTextContent('We couldn\'t load your entries.');
   });
 
+  it('reads the team\'s entries again, not the contests that did load, on Try again after the entries fail', async () => {
+    primeTeam();
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open] }));
+    listMyContestEntriesMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' })])));
+
+    renderTeamRoutes();
+    fireEvent.click(within(await screen.findByTestId('my-team-your-entries-error')).getByRole('button'));
+
+    expect(await screen.findByTestId('my-team-entry-entry-open')).toBeInTheDocument();
+    expect(listCurrentContestsMock).toHaveBeenCalledTimes(1);
+  });
+
   it('says so in one line when the team has no entry in a current contest', async () => {
     primeTeam();
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-your-entries-none')).toHaveTextContent('You have no entries in a current contest.');
+    expect(await screen.findByTestId('my-team-your-entries-empty')).toHaveTextContent('You have no entries in a current contest.');
   });
 });
 
@@ -522,7 +535,7 @@ describe('My team › Past contests', () => {
     expect(error).toHaveTextContent("We couldn't load your past contests.");
     fireEvent.click(within(error).getByRole('button'));
 
-    expect(await screen.findByTestId('my-team-past-contests-none')).toBeInTheDocument();
+    expect(await screen.findByTestId('my-team-past-contests-empty')).toBeInTheDocument();
   });
 
   it('says the latest contests could not load, with a retry', async () => {
@@ -560,7 +573,7 @@ describe('My team › Past contests', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-past-contests-none')).toHaveTextContent('No finished contests yet.');
+    expect(await screen.findByTestId('my-team-past-contests-empty')).toHaveTextContent('No finished contests yet.');
     expect(screen.queryByTestId('my-team-past-contests-all')).not.toBeInTheDocument();
   });
 
