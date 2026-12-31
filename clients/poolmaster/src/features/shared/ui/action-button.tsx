@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { WriteRequest } from "@/lib/api-writes";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
+import { HELD } from "./held-button";
 import { cn } from "./class-names";
 import { AskedQuestion } from "./modal-templates";
 import { useAskedWrite, type ButtonAction } from "./use-asked-write";
@@ -93,9 +94,6 @@ function UnavailableButton({ children, placement, reason, ...look }: ButtonLook 
     </div>
   );
 }
-
-/** How a held button says so: off to a screen reader and in look, still in the tab order. */
-const HELD = { "aria-disabled": true, "data-held": true } as const;
 
 function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   action,
