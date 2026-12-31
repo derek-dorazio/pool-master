@@ -654,6 +654,7 @@ describe('ContestManagementService', () => {
     const contestCoreRepo = createContestRepo();
     const configurations = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
