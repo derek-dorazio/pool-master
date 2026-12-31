@@ -875,6 +875,14 @@ accumulate.
   their time zone, their clock, and English words in their locale's region
   (`englishLocaleFor`). Do not sprinkle raw
   `new Date(...).toLocaleDateString()` or UTC arithmetic through feature pages.
+- **A page holds no clock and no interval.** How far off a time is ("2d 14h", "in 6 days", a
+  countdown) is worded only by `TimeUntil`, and a read is asked again on a timer only by
+  `timedRead` (`src/lib/timed-read.ts`), at the `checkAgainAt` its answer carries. `TimeUntil`
+  counts from when that read was answered (`asOfRead`), so a wrong device clock changes nothing.
+  It draws nothing once the moment has passed and fires nothing: "Closed", "Under way" and the like
+  are worded from a status or fact the API sent. An answer with no `answeredAt` and `checkAgainAt`
+  is an API gap, raised and filled there (`architecture-rules.md` §2 *The server says when to
+  check again*), never a clock on the page.
 - When product behavior depends on an event, league, or user timezone, keep the
   timezone explicit in variable names and tests.
 - Frontend HTTP calls must use generated SDK operations from `@/lib/api`.
@@ -929,7 +937,7 @@ Page shapes that are not a template of their own:
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
-  `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in
+  `ExpandableTile`, `TimeUntil`, `StickyActionBar` and the event page kit in
   `features/event-pages/components`.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here

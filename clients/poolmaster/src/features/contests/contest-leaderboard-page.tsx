@@ -51,7 +51,7 @@ export function ContestLeaderboardPage() {
   // Which event's picks the board shows (#713); null is the server's choice, its latest revealed.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
 
-  const contestQuery = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
+  const { contestQuery } = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
 
   // The board says when it is read again (#4097), and the contest above is read again when its
   // status check or this board says its status changed (#4095), so a live page follows the contest

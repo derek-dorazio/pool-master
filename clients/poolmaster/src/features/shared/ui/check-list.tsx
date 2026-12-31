@@ -1,13 +1,17 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Check, X } from "lucide-react";
+import type { AsOf } from "@/lib/timed-read";
 import { cn } from "./class-names";
 import { Text, type TextProps } from "./text";
+import { TimeUntil } from "./time-until";
 
 /** One requirement and whether it is met. */
 export type CheckItem = {
   id: string;
   label: string;
   isMet: boolean;
+  /** A moment the label ends by counting to in days: "Entries close" + "in 6 days". Its line says nothing once it has passed. */
+  until?: { at: string; asOf: AsOf };
   testId?: string;
 };
 
@@ -40,7 +44,7 @@ const LABEL_TONE: Record<CheckListSurface, { met: TextProps["tone"]; unmet: Text
  * cross, then what is done, dimmed behind a filled check. A contest's readiness to open, a
  * setup's checks, a plan's limits. Each item keeps its order within its group.
  *
- * - Props that matter: `items` (`label`, `isMet`); `surface="inverse"` on a navy panel.
+ * - Props that matter: `items` (`label`, `isMet`, `until` for a line that ends with a time); `surface="inverse"` on a navy panel.
  */
 export function CheckList({ items, surface = "default", testId }: CheckListProps) {
   const ordered = [...items.filter((item) => !item.isMet), ...items.filter((item) => item.isMet)];
@@ -59,7 +63,7 @@ export function CheckList({ items, surface = "default", testId }: CheckListProps
           </span>
           <Text tone={item.isMet ? LABEL_TONE[surface].met : LABEL_TONE[surface].unmet}>
             <span className="sr-only">{item.isMet ? displayString('page.shared.checkListDone') : displayString('page.shared.checkListMissing')}</span>
-            {item.label}
+            {item.until ? <TimeUntil asOf={item.until.asOf} form="days" label={item.label} until={item.until.at} /> : item.label}
           </Text>
         </li>
       ))}

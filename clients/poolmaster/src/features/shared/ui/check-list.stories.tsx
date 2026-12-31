@@ -40,6 +40,18 @@ type Story = StoryObj<typeof meta>;
 /** On a normal card: missing first at full contrast, done dimmed behind a filled check. */
 export const Default: Story = {};
 
+/** A line that ends with how long until a time. */
+export const EndingWithATime: Story = {
+  args: {
+    items: [{
+      id: "close",
+      isMet: true,
+      label: "Entries close",
+      until: { at: "2026-04-13T12:00:00Z", asOf: { answeredAt: "2026-04-07T12:00:00Z", receivedAt: performance.timeOrigin + performance.now() } },
+    }],
+  },
+};
+
 /** On a navy panel, such as the contest's status card. */
 export const Inverse: Story = {
   args: { surface: "inverse" },

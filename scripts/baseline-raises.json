@@ -5033,6 +5033,48 @@
       "key": "contestBoardOf",
       "now": 3,
       "reason": "retired by #4377"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "formatTimeUntil",
+      "now": 0,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "formatEventStartsIn",
+      "now": 5,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "formatStartsIn",
+      "now": 4,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useMinuteClock",
+      "now": 4,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_POLL_INTERVAL_MS",
+      "now": 5,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "shouldPollContestEntries",
+      "now": 5,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "JOBS_KEPT_DAYS",
+      "now": 2,
+      "reason": "retired by #4403"
     }
   ]
 }

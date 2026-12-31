@@ -14,8 +14,9 @@ import {
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { hasErrorCode } from '@/lib/errors';
+import { timedRead } from '@/lib/timed-read';
 import { leaderboardRefusalOf } from './contest-leaderboard';
-import { nextCheckIn, useContestOnceSettled, useContestStatusOfBoard, type CheckTimes } from './use-contest-query';
+import { useContestOnceSettled, useContestStatusOfBoard } from './use-contest-query';
 
 /**
  * A contest's standings reads, whichever board its type has (the roster board on every event, a
@@ -54,9 +55,8 @@ export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, e
   entryId: string;
 }) {
   const standing = useQuery({
-    ...getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } }),
+    ...timedRead(getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } })),
     retry: isAskedAgainNow,
-    refetchInterval: (read) => nextCheckIn(read.state.data),
   });
   useContestOnceSettled(contestId, standing.data);
   return standing;
@@ -76,14 +76,13 @@ interface BoardAsk {
 }
 
 /**
- * How every board is read (#4097): again when its own answer says to, which is every 30 seconds
- * while the contest is live and never on a timer once it is final. A read narrowed to My entries or
+ * How every board is read (#4097), beside its `timedRead`: again when its own answer says to, which
+ * is every 30 seconds while the contest is live and never on a timer once it is final. A read narrowed to My entries or
  * a search keeps showing its last answer while the next one loads, so typing never blanks the board.
  */
 function boardCadence(contestId: string, { enabled = true, ...narrowing }: BoardAsk) {
   return {
     retry: isAskedAgainNow,
-    refetchInterval: (read: { state: { data?: CheckTimes } }) => nextCheckIn(read.state.data),
     enabled: Boolean(contestId) && enabled,
     ...(narrowingQuery(narrowing) ? { placeholderData: keepPreviousData } : {}),
   };
@@ -103,7 +102,7 @@ function boardRequest(contestId: string, ask: BoardAsk) {
 export function useContestLeaderboardQuery(contestId: string, options: BoardAsk & { sportEventId?: string | null } = {}) {
   const request = boardRequest(contestId, options);
   const board = useQuery({
-    ...getContestLeaderboardOptions(options.sportEventId ? { ...request, query: { sportEventId: options.sportEventId, ...request.query } } : request),
+    ...timedRead(getContestLeaderboardOptions(options.sportEventId ? { ...request, query: { sportEventId: options.sportEventId, ...request.query } } : request)),
     ...boardCadence(contestId, options),
   });
   useContestStatusOfBoard(contestId, board);
@@ -113,7 +112,7 @@ export function useContestLeaderboardQuery(contestId: string, options: BoardAsk 
 /** A bracket contest's leaderboard (#721), whose table searches its own rows. */
 export function useBracketLeaderboardQuery(contestId: string, options: Omit<BoardAsk, 'search'> = {}) {
   const board = useQuery({
-    ...getBracketLeaderboardOptions({ path: { contestId }, ...(options.mine ? { query: { mine: true } } : {}) }),
+    ...timedRead(getBracketLeaderboardOptions({ path: { contestId }, ...(options.mine ? { query: { mine: true } } : {}) })),
     ...boardCadence(contestId, options),
   });
   useContestStatusOfBoard(contestId, board);
@@ -122,14 +121,14 @@ export function useBracketLeaderboardQuery(contestId: string, options: Omit<Boar
 
 /** A pick'em contest's season leaderboard (#718). */
 export function usePickEmLeaderboardQuery(contestId: string, options: BoardAsk = {}) {
-  const board = useQuery({ ...getPickEmLeaderboardOptions(boardRequest(contestId, options)), ...boardCadence(contestId, options) });
+  const board = useQuery({ ...timedRead(getPickEmLeaderboardOptions(boardRequest(contestId, options))), ...boardCadence(contestId, options) });
   useContestStatusOfBoard(contestId, board);
   return board;
 }
 
 /** A survivor contest's leaderboard (#719): who is still in and when each entry went out. */
 export function useSurvivorLeaderboardQuery(contestId: string, options: BoardAsk = {}) {
-  const board = useQuery({ ...getSurvivorLeaderboardOptions(boardRequest(contestId, options)), ...boardCadence(contestId, options) });
+  const board = useQuery({ ...timedRead(getSurvivorLeaderboardOptions(boardRequest(contestId, options))), ...boardCadence(contestId, options) });
   useContestStatusOfBoard(contestId, board);
   return board;
 }

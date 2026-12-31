@@ -18,6 +18,7 @@ const {
   sendContestEntryReminderMock,
   listLeaguePlansMock,
   getContestMock,
+  getContestStatusMock,
   getEventMock,
   getEventScheduleMock,
   getGamePicksMock,
@@ -48,6 +49,7 @@ const {
     sendContestEntryReminderMock: vi.fn(),
     listLeaguePlansMock: vi.fn(),
     getContestMock: vi.fn(),
+    getContestStatusMock: vi.fn(),
     getEventMock: vi.fn(),
     getEventScheduleMock: vi.fn(),
     getGamePicksMock: vi.fn(),
@@ -69,6 +71,7 @@ bindApiMocks({
   sendContestEntryReminder: sendContestEntryReminderMock,
   listLeaguePlans: listLeaguePlansMock,
   getContest: getContestMock,
+  getContestStatus: getContestStatusMock,
   getContestEntry: getContestEntryMock,
   getEvent: getEventMock,
   // #1751 — the viewer's pick'em entry opens to the week's games and its picks on them.
@@ -360,6 +363,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     enterContestMock.mockReset();
     withdrawContestEntryMock.mockReset();
     getContestMock.mockReset();
+    getContestStatusMock.mockReset().mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
     getEventMock.mockReset();
     getEventScheduleMock.mockReset();
     getGamePicksMock.mockReset();
@@ -781,12 +785,14 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('gives an open contest nobody has entered the Home hero\'s countdown to the close and its own Make your picks', async () => {
     primeMocks({ entries: [] });
+    // The countdown counts from when the status check answered: 2 days before the contest's lock, five minutes before its start.
+    getContestStatusMock.mockResolvedValue({ data: { contestStatus: { status: 'OPEN', answeredAt: '2099-04-07T12:35:00.000Z', checkAgainAt: null } } });
 
     renderContestBoard();
 
     const empty = within(await screen.findByTestId('contest-board-no-entries'));
     expect(empty.getByRole('heading', { name: 'No entries yet' })).toBeInTheDocument();
-    expect(empty.getByTestId('contest-board-countdown')).toHaveAccessibleName(/^Entries close in \d+ days/);
+    expect(await empty.findByTestId('contest-board-countdown')).toHaveAccessibleName(/^Entries close in (2 days 0 hours 0|1 day 23 hours 59) minutes$/);
     expect(empty.getByText('until entries close')).toBeInTheDocument();
     expect(await empty.findByRole('button', { name: 'Make your picks' })).toBeInTheDocument();
   });

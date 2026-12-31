@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { DateDisplay, DateTimeField } from "./date-time";
-import { Countdown } from "./countdown";
+import { TimeUntil } from "./time-until";
 import { TimeZoneSelect } from "./time-zone-select";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -16,7 +16,7 @@ const meta = {
         job: "A date or time in the viewer's zone and format.",
         useWhen: "Any date or time shown on screen.",
         notWhen: [
-          { when: "it is the time left until something", use: { Countdown } },
+          { when: "it is the time left until something", use: { TimeUntil } },
           { when: "the date and time is entered", use: { DateTimeField } },
         ],
       },
