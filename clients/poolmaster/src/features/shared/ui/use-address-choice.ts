@@ -10,6 +10,8 @@ import { useSearchParams } from "react-router";
  * The one mechanism behind a list's views (`views` on `DataGrid` and `SectionCard`) and a
  * `FilterPicker` given `param`; a page whose read depends on the choice reads it here too.
  */
+export function useAddressChoice<TValue extends string>(param: string, values: readonly [TValue, ...TValue[]]): [TValue, (value: string) => void];
+export function useAddressChoice<TValue extends string>(param: string, values: readonly TValue[]): [TValue | null, (value: string) => void];
 export function useAddressChoice<TValue extends string>(param: string, values: readonly TValue[]): [TValue | null, (value: string) => void] {
   const [searchParams, setSearchParams] = useSearchParams();
   const named = searchParams.get(param);

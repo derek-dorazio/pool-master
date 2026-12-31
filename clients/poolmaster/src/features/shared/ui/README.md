@@ -457,7 +457,6 @@ open tool's own choices.
 A column of indented links in a card, such as every sport and league beside How to Play's cards.
 - **Props that matter:** each item's `depth` and `tone` (`heading`, `muted`), and `mark`, a small
   tick named on hover (`ChoiceMark`), such as Create contest's sports leagues used this year.
-  `PageTabs` items take the same `mark`.
 - **Story:** [choice-list.stories.tsx](./choice-list.stories.tsx)
 
 ### `LockedChoice`

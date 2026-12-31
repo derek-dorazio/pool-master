@@ -31,6 +31,7 @@ export type ListViews<TValue extends string = string, TView extends ListView<TVa
 
 /** The view the address has chosen, for a page whose read or columns depend on it. */
 export function useListView<TValue extends string>(views: ListViews<TValue>): TValue {
-  const [chosen] = useAddressChoice(views.param, views.choices.map((view) => view.value));
-  return chosen ?? views.choices[0].value;
+  const [first, ...others] = views.choices;
+  const [chosen] = useAddressChoice(views.param, [first.value, ...others.map((view) => view.value)]);
+  return chosen;
 }
