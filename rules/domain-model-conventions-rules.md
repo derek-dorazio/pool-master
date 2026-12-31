@@ -1501,13 +1501,14 @@ instead of a database table.
   never by copying the other's facts.
 - **The code package.** The definitions are one `as const satisfies Record<Enum, Definition>`
   in `packages/shared/domain/<thing>-definition.ts`, so the compiler proves every member has
-  every fact. The list is not exported from the domain index. Only the code adapter imports its
+  every fact. The list is not exported from the domain index. Only the static adapter imports its
   value; everything else may only `import type` it (a compile-time type reads the list's type
   with `typeof`).
 - **The port and the adapter.** One generic read-only port, `DefinitionReader<Code,
   Definition>`, with two questions: the definition of one code, and every definition in the
   enum's declared order. Each set names its alias (`ContestTypeDefinitionReader`), so a service
-  says what it depends on. One generic code adapter builds a reader from any such list; the
+  says what it depends on. One generic static adapter (`staticDefinitionReader`; `Static…` names where it loads from, as
+  `Prisma…` does) builds a reader from any such list; the
   composition root builds each reader once (`architecture-principles.md` §4 *The target shape*).
   There is no adapter class per set.
 - **Who hands the definition over.** A pure domain function takes the definition, never the
@@ -1516,7 +1517,7 @@ instead of a database table.
   definition (`contest.typeDefinition`): in the domain mapper only, by reference, never written
   to a table, a job payload or a kept answer, which hold the code. A DTO mapper picks fields by
   name and never spreads it. Where a single service needs it, the holder carries the code and
-  that service asks the reader. Test builders attach it through the same code reader, so no
+  that service asks the reader. Test builders attach it through the same static reader, so no
   test writes a definition by hand.
 - **A link to a definition is a first-class relationship.** Nothing outside the adapter can
   tell where a definition is stored. The API names it by its code like any reference, with a
