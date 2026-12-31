@@ -1567,7 +1567,8 @@ instead of a database table.
   - A single value keyed by nothing (a time window, a limit). It is a domain rule's own
     number, named in the one domain file that computes with it, or a platform setting if it
     changes without a deployment. A number that differs by member of a set is not a lone
-    constant: it is a field on that set's definition. A fact about one league or season is a column (*Per-league facts*, above).
+    constant: it is a field on that set's definition. A fact about one league or season is
+    a column (*Per-league facts*, above).
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a
   value import of a `static-data/` list outside the composition root.
