@@ -1,6 +1,11 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { QueryState } from "./read-states";
 import { Text } from "./text";
+import { Notice } from "./notice";
+import { PendingPage } from "./pending-page";
+import { SectionCard } from "./section-card";
+import { StatusPage } from "./status-page";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const refetch = () => undefined;
 
@@ -8,7 +13,25 @@ const refetch = () => undefined;
  * One query outside a section, such as in a dialog or a peek. A section gives its reads to
  * `SectionCard` instead (Sections/SectionCard, the stories that start with "Reads").
  */
-const meta = { title: "Feedback/QueryState" } satisfies Meta;
+const meta = {
+  title: "Feedback/QueryState",
+  parameters: {
+    inventory: [
+      {
+        piece: { QueryState },
+        kind: "composite",
+        job: "One query's loading, failed and empty states, with Try again from the query itself, then its body once the data is there.",
+        useWhen: "One query is read outside a section: in a dialog, a peek, or a piece of a section whose read needs a value from the section's.",
+        notWhen: [
+          { when: "a section waits on the read: give the card `reads`", use: { SectionCard } },
+          { when: "the whole page is only a status", use: { StatusPage } },
+          { when: "the header names the thing being read", use: { PendingPage } },
+          { when: "the message is not a read's state", use: { Notice } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof QueryState>;
 
 export default meta;
 type Story = StoryObj;

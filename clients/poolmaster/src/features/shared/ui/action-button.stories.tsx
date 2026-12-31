@@ -1,7 +1,13 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { apiWrite } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { Button } from "./action-button";
+import { LinkButton } from "./button";
+import { FormDialog } from "./form-dialog";
+import { FormPage } from "./form-page";
+import { RowActionsMenu } from "./row-actions-menu";
+import { Switch } from "./switch";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Request = { path: { entryId: string } };
 type Answer = { entry: { id: string } };
@@ -38,7 +44,24 @@ const asksFirst = apiWrite<Answer, Request>(after(1500, true), {
 const meta = {
   title: "Primitives/Button with an action",
   component: Button,
-} satisfies Meta<typeof Button>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Button },
+        kind: "primitive",
+        job: "Every button. Given a write it runs it itself: holds busy, asks first when the write asks, and says how it went.",
+        useWhen: "One action saves at once (Start entry, Send reminder, Activate league), or the button does something on the page.",
+        notWhen: [
+          { when: "it goes to another page", use: { LinkButton } },
+          { when: "it turns one setting on or off", use: { Switch } },
+          { when: "it is a dialog form's Save or Cancel, which the frame places", use: { FormDialog } },
+          { when: "it is a page form's Save or Cancel, which the frame places", use: { FormPage } },
+          { when: "it is one of a row's quick actions", use: { RowActionsMenu } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Button>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

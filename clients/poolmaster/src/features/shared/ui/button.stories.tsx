@@ -1,11 +1,32 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Button, LinkButton } from "./button";
+import { Button as ActionButton } from "./action-button";
+import { LinkTile } from "./link-tile";
+import { PageTabs } from "./page-tabs";
+import { SectionCard } from "./section-card";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Primitives/Button",
   component: Button,
   args: { children: "Save changes" },
-} satisfies Meta<typeof Button>;
+  parameters: {
+    inventory: [
+      {
+        piece: { LinkButton },
+        kind: "primitive",
+        job: "A link drawn as a button.",
+        useWhen: "The screen's call to action opens another page.",
+        notWhen: [
+          { when: "it saves or acts instead of opening a page", use: { Button: ActionButton } },
+          { when: "a whole card is the link", use: { LinkTile } },
+          { when: "a line in a list is the link (a row with `to`)", use: { SectionCard } },
+          { when: "it moves between a page's views", use: { PageTabs } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Button>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

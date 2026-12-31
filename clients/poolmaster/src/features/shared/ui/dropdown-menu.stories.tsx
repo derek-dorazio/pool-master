@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import {
   DropdownMenu,
   DropdownMenuCheck,
@@ -9,6 +9,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+import { FilterPicker } from "./filter-picker";
+import { PageTabs } from "./page-tabs";
+import { RowActionsMenu } from "./row-actions-menu";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 function LeagueSwitcher() {
   return (
@@ -35,7 +39,22 @@ function LeagueSwitcher() {
 const meta = {
   title: "Navigation/DropdownMenu",
   component: LeagueSwitcher,
-} satisfies Meta<typeof LeagueSwitcher>;
+  parameters: {
+    inventory: [
+      {
+        piece: { DropdownMenu },
+        kind: "primitive",
+        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover.",
+        useWhen: "The account menu, a league switch, or a short list of actions.",
+        notWhen: [
+          { when: "it is a row's quick actions", use: { RowActionsMenu } },
+          { when: "it is a filter", use: { FilterPicker } },
+          { when: "it moves between the pages of an area", use: { PageTabs } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof LeagueSwitcher>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

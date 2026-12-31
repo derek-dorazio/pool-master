@@ -1,7 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Crown, Flag, Shield, Star } from "lucide-react";
 import { useState } from "react";
 import { IconPalette } from "./icon-palette";
+import { FormDialog } from "./form-dialog";
+import { IconAvatar } from "./icon-avatar";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const ICONS = { crown: Crown, flag: Flag, shield: Shield, star: Star } as const;
 type IconKey = keyof typeof ICONS;
@@ -33,7 +36,21 @@ function PaletteDemo() {
 const meta = {
   title: "Forms/IconPalette",
   component: PaletteDemo,
-} satisfies Meta<typeof PaletteDemo>;
+  parameters: {
+    inventory: [
+      {
+        piece: { IconPalette },
+        kind: "primitive",
+        job: "A grid of icons to choose one from.",
+        useWhen: "A form on a page chooses an icon; keep it closed behind the chosen icon in an ExpandableRow.",
+        notWhen: [
+          { when: "the form is in a dialog, which has an icon field kind", use: { FormDialog } },
+          { when: "the chosen icon is only shown", use: { IconAvatar } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof PaletteDemo>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

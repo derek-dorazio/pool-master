@@ -8,14 +8,6 @@
       "firstSeen": "2026-12-30",
       "fixBy": "2027-01-13",
       "cause": "Not known. The live pick'em contest page showed no header within 5 seconds (CI run 52818606996 on 397f451, attempt 1); 4 local runs on the same commit passed."
-    },
-    {
-      "file": "clients/poolmaster/e2e/phone-layout.e2e.ts",
-      "test": "an invited member joins a league on a phone from the bar at the bottom of the screen, without scrolling down to the button under the icons",
-      "ticket": 4277,
-      "firstSeen": "2026-12-30",
-      "fixBy": "2027-01-13",
-      "cause": "A page defect: the app keeps the last page's scroll position, so Join league can open already scrolled down from the sign-up form (CI run 52818606996 on 397f451, attempt 2)."
     }
   ]
 }

@@ -12,7 +12,10 @@ import type { StorybookConfig } from '@storybook/react-vite';
 const NO_INDEX = '<meta name="robots" content="noindex, nofollow" />';
 
 const config: StorybookConfig = {
-  stories: ['../src/**/*.stories.tsx'],
+  // The inventory page is the gallery's own (`inventory.stories.tsx`); every other story sits beside its component.
+  stories: ['./inventory.stories.tsx', '../src/**/*.stories.tsx'],
+  // Storybook's own docs add-on: each piece's page lists its options from the comments on its props.
+  addons: ['@storybook/addon-docs'],
   framework: { name: '@storybook/react-vite', options: {} },
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   managerHead: (head) => `${head}\n${NO_INDEX}`,
