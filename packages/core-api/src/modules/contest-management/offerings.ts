@@ -65,6 +65,8 @@ export interface ContestOffering {
   /** The covered slots' earliest start and latest end; null until a slot has its games. */
   startsAt: Date | null;
   endsAt: Date | null;
+  /** When it stops being offered: the start of the window its opening was judged by (`slotsWindow`), its covered slots' first lock; null while none is set. Not sent: `checkAgainAt` counts it (#4401). */
+  closesAt: Date | null;
   /** Whether a contest of it can start now (`eventOpening`, then the checks Create contest makes of its event), and why not. */
   opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET;
   openingReason: ContestOpeningReason | null;
@@ -125,6 +127,8 @@ export interface OfferingEvent {
   championshipYear: number;
   /** The name of its next slot still to lock (`slotToLockNext`, #3078); null when none is ahead. */
   nextSlotName: string | null;
+  /** When that slot locks, and so when the name moves on; null when none is ahead. Not sent: `checkAgainAt` counts it (#4401). */
+  nextSlotLocksAt: Date | null;
 }
 
 /**
@@ -257,7 +261,8 @@ export function eventLevelOfferingsOf(
         return row === undefined ? [] : [row];
       });
       // Judged by the window of the slots it would cover (#2639): a play-in under way leaves the round after it open.
-      const opening = eventOpening(event, template.contestType, now, slotsWindow(event, covered.map((row) => row.slot)));
+      const window = slotsWindow(event, covered.map((row) => row.slot));
+      const opening = eventOpening(event, template.contestType, now, window);
       if (opening.opening === ContestOpening.CLOSED) return [];
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
@@ -274,6 +279,7 @@ export function eventLevelOfferingsOf(
         suggestedName: offeringSuggestedName(label, template.contestType),
         startsAt: startDateOf(covered.map((row) => row.slot)),
         endsAt: latest(covered.map((row) => row.slot.endsAt)),
+        closesAt: window.startDate,
         opening: opening.opening,
         openingReason: opening.reason,
       };
@@ -374,6 +380,6 @@ export function offeringEventsOf(
     const event = events.get(sportEventId);
     if (event === undefined) return [];
     const next = slotToLockNext(eventSlots.get(sportEventId) ?? [], now);
-    return [{ sportEventId, championshipYear: event.championshipYear, nextSlotName: next === null ? null : testSlotName(next) }];
+    return [{ sportEventId, championshipYear: event.championshipYear, nextSlotName: next === null ? null : testSlotName(next), nextSlotLocksAt: next?.locksAt ?? null }];
   });
 }

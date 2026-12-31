@@ -163,7 +163,7 @@ type LifecycleLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'erro
  * offerings, so a commissioner sees an event not yet released (whose full read refuses them) with
  * what its formats wait for.
  */
-export interface OfferingsEvent extends OfferingEvent {
+export interface OfferingsEvent extends Omit<OfferingEvent, 'nextSlotLocksAt'> {
   name: string | null;
   weekName: EventWeekName | null;
   sport: Sport;
@@ -588,6 +588,7 @@ export class ContestManagementService {
       this.offeringsReader.ofEvent(event, now),
       this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
+    const nextSlot = events.find((each) => each.sportEventId === sportEventId);
     const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
     this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
     return {
@@ -600,9 +601,9 @@ export class ContestManagementService {
         startDate: event.startDate,
         championshipYear: event.championshipYear,
         hasStarted: hasSportEventStarted(event, now),
-        nextSlotName: events.find((each) => each.sportEventId === sportEventId)?.nextSlotName ?? null,
+        nextSlotName: nextSlot?.nextSlotName ?? null,
       },
-      times: offeringsCheckTimesOf(event, offerings, now),
+      times: offeringsCheckTimesOf({ startDate: event.startDate, nextSlotLocksAt: nextSlot?.nextSlotLocksAt ?? null }, offerings, now),
     };
   }
 

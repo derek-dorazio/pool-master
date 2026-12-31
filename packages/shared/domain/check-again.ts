@@ -137,28 +137,29 @@ export function eventPagesChangeAt(pages: readonly TimedOfferPage[], readAt: Dat
 
 /** What Create contest's event list shows that a time ends. */
 export interface TimedContestEventList {
-  listings: readonly { event: { startDate: Date }; contestTypes: readonly { offerings: readonly { startsAt: Date | null }[] }[] }[];
+  listings: readonly { event: { startDate: Date }; contestTypes: readonly { offerings: readonly { closesAt: Date | null; startsAt: Date | null }[] }[] }[];
   nextLaterStartDate: Date | null;
 }
 
 /**
  * When Create contest's event list read at `readAt` next changes (#4401): the soonest time after it
- * that a listed event, or what a setup offers on it, starts, or that the next event further off
- * comes within the Coming soon window. Null when nothing on it has a time ahead.
+ * that what a setup offers on a listed event closes, at its slots' first lock, or that it or the
+ * event starts, or that the next event further off comes within the Coming soon window. Null when nothing on it has a time ahead.
  */
 export function contestEventListChangeAt({ listings, nextLaterStartDate }: TimedContestEventList, readAt: Date): Date | null {
   return soonestAfter(readAt, [
-    ...listings.flatMap(({ event, contestTypes }) => [event.startDate, ...contestTypes.flatMap(({ offerings }) => offerings.map(({ startsAt }) => startsAt))]),
+    ...listings.flatMap(({ event, contestTypes }) => [event.startDate, ...contestTypes.flatMap(({ offerings }) => offerings.flatMap(({ closesAt, startsAt }) => [closesAt, startsAt]))]),
     nextLaterStartDate === null ? null : comingSoonFrom(nextLaterStartDate),
   ]);
 }
 
 /**
- * When what can be made on one event is read again (#4401): the soonest time ahead that the event
- * or one of its offerings starts, or an offering ends. Null when none is ahead.
+ * When what can be made on one event is read again (#4401): the soonest time ahead that one
+ * of its offerings closes, starts or ends, that the event starts, or that its next slot locks and
+ * another is named next. Null when none is ahead.
  */
-export function offeringsCheckTimesOf(event: { startDate: Date }, offerings: readonly { startsAt: Date | null; endsAt: Date | null }[], now: Date): CheckTimes {
-  return { answeredAt: now, checkAgainAt: soonestAfter(now, [event.startDate, ...offerings.flatMap(({ startsAt, endsAt }) => [startsAt, endsAt])]) };
+export function offeringsCheckTimesOf(event: { startDate: Date; nextSlotLocksAt: Date | null }, offerings: readonly { closesAt: Date | null; startsAt: Date | null; endsAt: Date | null }[], now: Date): CheckTimes {
+  return { answeredAt: now, checkAgainAt: soonestAfter(now, [event.startDate, event.nextSlotLocksAt, ...offerings.flatMap(({ closesAt, startsAt, endsAt }) => [closesAt, startsAt, endsAt])]) };
 }
 
 /** An open contest past its lock, which the job queued for the lock has still to take live. */

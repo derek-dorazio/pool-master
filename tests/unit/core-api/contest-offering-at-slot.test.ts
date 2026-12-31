@@ -504,23 +504,27 @@ describe('ContestManagementService.listContestEvents', () => {
     expect(marks(list)).toEqual([[ContestType.CLUTCH_CARD, []]]);
   });
 
-  it('says to read the list again when the next slot it offers starts, and at that time works it out afresh rather than answering the copy it kept (#4401)', async () => {
-    const firstStart = expectDefined(SLOTS[0].slot.startsAt);
-    const clock = { now: new Date(firstStart.getTime() - 10_000) };
-    const { deps } = service([]);
+  it.each([
+    ['locks before it starts', -5],
+    ['locks after its day-only start', 180],
+  ])('says to read the list again when a slot it offers locks, where it %s, and then works it out afresh rather than answering the copy it kept (#4401)', async (_when, lockMinutesOn) => {
+    const start = expectDefined(SLOTS[0].slot.startsAt);
+    const lock = new Date(start.getTime() + lockMinutesOn * 60_000);
+    const slots = SLOTS.map((row, index) => (index === 0 ? { ...row, slot: { ...row.slot, locksAt: lock } } : row));
+    // Ten seconds before the lock: the start is still ahead in the first case, and past in the second.
+    const clock = { now: new Date(lock.getTime() - 10_000) };
+    const { deps } = service([], [FROM_ROUND_CARD], { slots });
     const management = new ContestManagementService({ ...deps, now: () => clock.now });
 
     const before = await management.listContestEvents('league-1', NFL);
-    clock.now = new Date(firstStart.getTime() - 1);
+    clock.now = new Date(lock.getTime() - 1);
     const stillBefore = await management.listContestEvents('league-1', NFL);
     expect(deps.contestSetups.findActiveSetupsOfLeagues).toHaveBeenCalledTimes(1);
-    clock.now = firstStart;
-    const atStart = await management.listContestEvents('league-1', NFL);
+    clock.now = lock;
+    await management.listContestEvents('league-1', NFL);
 
-    expect(before.times).toEqual({ answeredAt: new Date(firstStart.getTime() - 10_000), checkAgainAt: firstStart });
-    expect(stillBefore.times).toEqual({ answeredAt: new Date(firstStart.getTime() - 1), checkAgainAt: firstStart });
+    expect([before, stillBefore].map(({ times }) => times.checkAgainAt)).toEqual([lock, lock]);
     expect(deps.contestSetups.findActiveSetupsOfLeagues).toHaveBeenCalledTimes(2);
-    expect(atStart.times.checkAgainAt).not.toEqual(firstStart);
   });
 
   it('sends the Coming soon window it lists by, and no later start when every waiting event is listed', async () => {

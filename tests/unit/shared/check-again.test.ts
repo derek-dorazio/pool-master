@@ -130,12 +130,15 @@ describe('enteredContestCheckFactsOf: when the rows of an entered contest change
 
 describe('contestEventListChangeAt: when Create contest\'s event list next changes (#4401)', () => {
   const now = beforeLock(60);
-  const listing = (startDate: Date, ...starts: (Date | null)[]) => ({ event: { startDate }, contestTypes: [{ offerings: starts.map((startsAt) => ({ startsAt })) }] });
+  const listing = (startDate: Date, ...starts: (Date | null)[]) => ({ event: { startDate }, contestTypes: [{ offerings: starts.map((startsAt) => ({ startsAt, closesAt: null })) }] });
+  const closing = (closesAt: Date, startsAt: Date) => ({ event: { startDate: startsAt }, contestTypes: [{ offerings: [{ closesAt, startsAt }] }] });
   const weeksOn = (date: Date, weeks: number) => new Date(date.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
 
   it.each<[string, Parameters<typeof contestEventListChangeAt>[0], Date | null]>([
     ['the soonest event\'s start, wherever it is listed', { listings: [listing(START), listing(LOCK)], nextLaterStartDate: null }, LOCK],
     ['the start of what is still offered on an event under way', { listings: [listing(beforeLock(90), beforeLock(80), null, LOCK)], nextLaterStartDate: null }, LOCK],
+    ['an offering\'s close when it locks before it starts', { listings: [closing(LOCK, START)], nextLaterStartDate: null }, LOCK],
+    ['an offering\'s close when it locks after a start already past', { listings: [closing(LOCK, beforeLock(90))], nextLaterStartDate: null }, LOCK],
     ['when the next later event comes within the Coming soon window, not its start', { listings: [listing(START)], nextLaterStartDate: weeksOn(LOCK, COMING_SOON_WITHIN_WEEKS) }, LOCK],
     ['null with nothing listed and no later event', { listings: [], nextLaterStartDate: null }, null],
     ['null when every time on it has passed', { listings: [listing(now, beforeLock(90))], nextLaterStartDate: null }, null],
@@ -146,13 +149,17 @@ describe('contestEventListChangeAt: when Create contest\'s event list next chang
 
 describe('offeringsCheckTimesOf: when what can be made on one event is read again (#4401)', () => {
   const now = beforeLock(60);
+  const underWay = { startDate: beforeLock(90), nextSlotLocksAt: null };
 
-  it.each<[string, Date, { startsAt: Date | null; endsAt: Date | null }[], Date | null]>([
-    ['the event\'s start while it is ahead, though no offering is dated', LOCK, [{ startsAt: null, endsAt: null }], LOCK],
-    ['the soonest offering still to start on an event under way', beforeLock(90), [{ startsAt: START, endsAt: null }, { startsAt: LOCK, endsAt: null }], LOCK],
-    ['an offering\'s end once everything has started', beforeLock(90), [{ startsAt: beforeLock(90), endsAt: START }], START],
-    ['null once nothing is ahead', beforeLock(90), [], null],
-  ])('is %s', (_when, startDate, offerings, checkAgainAt) => {
-    expect(offeringsCheckTimesOf({ startDate }, offerings, now)).toEqual({ answeredAt: now, checkAgainAt });
+  it.each<[string, { startDate: Date; nextSlotLocksAt: Date | null }, { closesAt: Date | null; startsAt: Date | null; endsAt: Date | null }[], Date | null]>([
+    ['the event\'s start while it is ahead, though no offering is dated', { startDate: LOCK, nextSlotLocksAt: null }, [{ closesAt: null, startsAt: null, endsAt: null }], LOCK],
+    ['the soonest offering still to start on an event under way', underWay, [{ closesAt: null, startsAt: START, endsAt: null }, { closesAt: null, startsAt: LOCK, endsAt: null }], LOCK],
+    ['an offering\'s end once everything has started', underWay, [{ closesAt: beforeLock(95), startsAt: beforeLock(90), endsAt: START }], START],
+    ['an offering\'s close when it locks before it starts', { startDate: START, nextSlotLocksAt: null }, [{ closesAt: LOCK, startsAt: START, endsAt: null }], LOCK],
+    ['an offering\'s close when it locks after a start already past', underWay, [{ closesAt: LOCK, startsAt: beforeLock(90), endsAt: START }], LOCK],
+    ['the lock of the next slot, though no offering covers it', { startDate: beforeLock(90), nextSlotLocksAt: LOCK }, [], LOCK],
+    ['null once nothing is ahead', underWay, [], null],
+  ])('is %s', (_when, event, offerings, checkAgainAt) => {
+    expect(offeringsCheckTimesOf(event, offerings, now)).toEqual({ answeredAt: now, checkAgainAt });
   });
 });

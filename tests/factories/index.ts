@@ -670,6 +670,7 @@ export function buildContestOffering(overrides: Partial<LeagueContestOffering> =
     suggestedName: 'The Masters Tiered',
     startsAt: null,
     endsAt: null,
+    closesAt: null,
     opening: ContestOpening.OPEN,
     openingReason: null,
     isDefault: true,

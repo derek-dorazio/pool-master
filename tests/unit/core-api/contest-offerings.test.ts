@@ -312,7 +312,7 @@ describe('offeringEventsOf', () => {
 
     expect(offerings).toHaveLength(2);
     expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), new Map([['event-po', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
-      { sportEventId: 'event-po', championshipYear: 2026, nextSlotName: 'Super Bowl' },
+      { sportEventId: 'event-po', championshipYear: 2026, nextSlotName: 'Super Bowl', nextSlotLocksAt: new Date('2026-12-10T23:30:00.000Z') },
     ]);
   });
 
@@ -323,7 +323,7 @@ describe('offeringEventsOf', () => {
     const offerings = eventLevelOfferingsOf([{ ...bracket, contestType: ContestType.SQUARES }], [slot], eventsOf(underWay), NOW);
 
     expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), new Map([['event-sb', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
-      { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null },
+      { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null, nextSlotLocksAt: null },
     ]);
   });
 });
@@ -359,6 +359,7 @@ describe('an offering on the wire', () => {
     suggestedName: 'Weeks 1–2 Pick’em',
     startsAt: new Date('2026-12-06T18:00:00.000Z'),
     endsAt: new Date('2026-12-14T04:00:00.000Z'),
+    closesAt: new Date('2026-12-06T17:55:00.000Z'),
     opening: ContestOpening.OPEN,
     openingReason: null,
     isDefault: true,
@@ -383,6 +384,8 @@ describe('an offering on the wire', () => {
     const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], sameFormatRunning });
     expect(dto).toEqual({
       ...waiting,
+      // When it closes is not sent: `checkAgainAt` counts it.
+      closesAt: undefined,
       sameFormatRunning,
       startsAt: '2026-12-06T18:00:00.000Z',
       endsAt: '2026-12-14T04:00:00.000Z',
