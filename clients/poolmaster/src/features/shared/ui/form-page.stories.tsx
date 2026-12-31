@@ -58,4 +58,4 @@ export const CannotBeEmptied: Story = { args: { write: saves } };
 export const Unavailable: Story = { args: { creates: true, unavailable: "This league is inactive, so you can't create a team in it.", write: saves } };
 
 /** On a phone: Save stays in a bar at the bottom of the screen while the form's own row is out of view. */
-export const OnAPhone: Story = { args: { write: saves }, parameters: { viewport: { defaultViewport: "mobile1" } } };
+export const OnAPhone: Story = { args: { write: saves }, globals: { viewport: { value: "phone", isRotated: false } } };

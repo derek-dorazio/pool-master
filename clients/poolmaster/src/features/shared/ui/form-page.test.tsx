@@ -225,6 +225,8 @@ describe("FormPage", () => {
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(save()).toBeDisabled());
     expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs");
+    // Save went off under the keyboard, so the keyboard is given a place in the form.
+    expect(screen.getByTestId("team-message")).toHaveFocus();
 
     typeName("Bad Dawgs");
     expect(save()).toBeEnabled();

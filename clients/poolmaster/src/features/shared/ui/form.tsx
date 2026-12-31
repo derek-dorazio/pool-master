@@ -232,6 +232,8 @@ export type FormEngine<Schema extends FormSchema> = {
   submit: () => void;
   /** Leaves without saving, asking first when something was changed. For Cancel, the X and Escape. */
   leave: () => void;
+  /** Puts the keyboard on the place the form's message shows, without scrolling. */
+  holdKeyboard: () => void;
   /** For a frame that needs a value as it is typed. */
   form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
 };
@@ -324,6 +326,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     canSave: creates !== undefined || isDirty,
     isBusy: save.isPending,
     leave,
+    holdKeyboard: () => message.current?.focus({ preventScroll: true }),
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.

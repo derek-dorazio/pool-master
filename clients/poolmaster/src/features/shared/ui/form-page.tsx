@@ -60,9 +60,13 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   // nothing. Cleared once the form is clean again, so a form that stays is guarded for the next change.
   const isDone = useRef(false);
   const stopped = useRef<Blocker | null>(null);
+  const hold = useRef<() => void>(() => undefined);
   const engine = useFormEngine(formOf, {
     onSaved: () => {
       isDone.current = true;
+      // A form that stays: Save goes off now nothing has changed, so the keyboard would lose its
+      // place. It goes to the top of the form, where a refusal would have put it.
+      if (formOf.then === undefined) hold.current();
     },
     onLeft: () => {
       isDone.current = true;
@@ -90,6 +94,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   const ask = useRef(leave);
   useEffect(() => {
     ask.current = leave;
+    hold.current = engine.holdKeyboard;
   });
   const isBlocked = blocker.state === "blocked";
   // A link or Back with changes: stopped by the router, then asked once, as Cancel asks.
