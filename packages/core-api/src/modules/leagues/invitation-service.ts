@@ -507,7 +507,7 @@ export class InvitationService {
     inviteCode: string,
     userId: string,
     team: JoiningTeamChoice = {},
-  ): Promise<LeagueMembership> {
+  ): Promise<{ membership: LeagueMembership; league: League }> {
     const now = this.deps.now();
     const chosenName = chosenSquadName(team.name);
     this.logger?.debug({
@@ -636,7 +636,7 @@ export class InvitationService {
         markedAccepted: used.status === InvitationStatus.ACCEPTED,
       },
     }, 'Accepted league invitation');
-    return membership;
+    return { membership, league };
   }
 
   /**

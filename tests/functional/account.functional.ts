@@ -165,7 +165,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     expect(inactivateResponse.data.user.id).toBe(user.userId);
-    expect(inactivateResponse.data.user.status).toBe('INACTIVE');
+    expect(inactivateResponse.data.user).toMatchObject({ status: 'INACTIVE', accountLimit: 'HIDDEN_FROM_LEAGUES', canReactivate: true, canDelete: true });
 
     const currentUserResponse = await getUser({
       client: user.client,
@@ -191,6 +191,15 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     expect(refreshResponse.data.accessToken).toBeTruthy();
+
+    // Hidden is not read-only (A9): the inactive account still saves its own details.
+    const savedWhileInactive = await updateUserPreferences({
+      client: user.client,
+      path: { userId: 'me' },
+      body: { timeFormat: '24H' },
+    });
+
+    expect(savedWhileInactive.data.user).toMatchObject({ status: 'INACTIVE', timeFormat: '24H' });
 
     const wrongDeleteResponse = await deleteUser({
       throwOnError: false,
@@ -284,7 +293,16 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-    expect(reactivateResponse.data.user.status).toBe('ACTIVE');
+    expect(reactivateResponse.data.user).toMatchObject({ status: 'ACTIVE', accountLimit: null, canReactivate: false, canDelete: false });
+
+    const deleteWhileActive = await deleteUser({
+      throwOnError: false,
+      client: user.client,
+      path: { userId: 'me' },
+      body: { email: user.email },
+    });
+
+    expectFunctionalError(deleteWhileActive, { status: 409, code: 'ACCOUNT_DELETE_REQUIRES_INACTIVE' });
 
     const refreshedProfile = await getUser({
       client: user.client,

@@ -245,16 +245,16 @@ export function createInvitationHandlers(
       }, 'Rejected accept invitation request without authenticated session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
-    let membership: Awaited<ReturnType<typeof invitationService.acceptInvitation>>;
+    let joined: Awaited<ReturnType<typeof invitationService.acceptInvitation>>;
     try {
-      membership = await invitationService.acceptInvitation(
+      joined = await invitationService.acceptInvitation(
         request.body.inviteCode,
         userId,
         { name: request.body.teamName, iconKey: request.body.teamIconKey },
       );
       logger.info({
         action: 'leagueInvitationRoute.accept.success',
-        data: { userId, leagueId: membership.leagueId },
+        data: { userId, leagueId: joined.membership.leagueId },
       }, 'Accepted league invitation');
     } catch (err) {
       if (err instanceof InvitationNotFoundError) {
@@ -291,14 +291,14 @@ export function createInvitationHandlers(
     }
     // #202 step 3.4 — mapped, not sent raw. This used to `send({ membership })` with the
     // domain object and let the serializer decide what came out, which is the
-    // "contract enforced only at runtime" pattern: `LeagueMembershipResponse` was a
+    // "contract enforced only at runtime" pattern: the response was a
     // registered component with nothing type-checked against it.
     const member = await userRepo.findById(userId);
     if (!member) {
       return sendError(reply, 404, 'USER_NOT_FOUND', `User not found: ${userId}`);
     }
     reply.code(201);
-    return { membership: mapLeagueMembershipToDto(membership, member) };
+    return { membership: mapLeagueMembershipToDto(joined.membership, member), league: { name: joined.league.name } };
   }
 
   async function getInvitationPreview(

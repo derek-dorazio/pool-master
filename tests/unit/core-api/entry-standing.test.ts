@@ -331,7 +331,7 @@ describe('a lineup', () => {
 
     expect(detail.picks).toMatchObject({
       picks: [{ totalText: '3', knockout: { games: [{ opponent: { name: 'siena', shortName: 'P-SIENA' }, outcome: 'WON' }] } }],
-      picksOutsideField: [{ participantName: 'Absent State', isAlive: false }],
+      picksOutsideField: [{ participantName: 'Absent State', standing: 'OUT' }],
     });
   });
 

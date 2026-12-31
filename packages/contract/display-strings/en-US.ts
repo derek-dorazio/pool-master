@@ -281,6 +281,19 @@ export const enUS = {
       PICK_EM: 'Pick\'em',
       SURVIVOR: 'Survivor',
     },
+    ContestBoard: {
+      ROSTER: 'Lineup',
+      BRACKET: 'Bracket',
+      PICK_EM: 'Pick\'em',
+      SURVIVOR: 'Survivor',
+      SQUARES: 'Squares',
+    },
+    ContestEntryMethod: {
+      LINEUP: 'Lineup',
+      GAME_PICKS: 'Game picks',
+      BRACKET: 'Bracket',
+      BOXES: 'Boxes',
+    },
     GamePickBasis: {
       STRAIGHT_UP: 'Straight up',
       AGAINST_THE_SPREAD: 'Against the spread',
@@ -838,6 +851,9 @@ export const enUS = {
       ACTIVE: 'Active',
       INACTIVE: 'Inactive',
       SUSPENDED: 'Suspended',
+    },
+    AccountLimit: {
+      HIDDEN_FROM_LEAGUES: 'Hidden from leagues',
     },
     PasswordResetLinkOutcome: {
       SENT: 'Reset link sent',
@@ -3193,6 +3209,9 @@ export const enUS = {
     },
     account: {
       accountMenuSignedIn: 'Signed in',
+      accountMenuProfile: 'Profile',
+      accountMenuManage: 'Manage',
+      accountMenuLogOut: 'Log out',
       emailUnsubscribeEmailNotifications: 'Email notifications',
       emailUnsubscribeSignInTo: 'Sign in to choose your emails in Email notifications.',
       emailUnsubscribeThisLinkDoesn: "This link doesn't work",

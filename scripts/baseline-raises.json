@@ -5027,6 +5027,12 @@
       "key": "renameEntryWrite",
       "now": 0,
       "reason": "retired by #4313"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestBoardOf",
+      "now": 3,
+      "reason": "retired by #4377"
     }
   ]
 }

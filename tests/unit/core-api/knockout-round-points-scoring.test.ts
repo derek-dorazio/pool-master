@@ -18,7 +18,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { scoreDetailOf } from '../../support/score-detail';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
-import { byeEntries, isOutWithNoFieldRow, knockoutSeeds, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
+import { byeEntries, knockoutStandingWithNoFieldRow, knockoutSeeds, upsetBonusFor } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import { bracketStandings, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { formsNoBracket } from '../../../packages/core-api/src/modules/events/bracket-problems';
 import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/scoring-families/scoring-family-module';
@@ -794,7 +794,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
     expect(outOf(afterItsGame)).toMatchObject({ Erie: ['OUT', 2], Argentina: ['IN', null] });
   });
 
-  const outWithNoRow = (field: BracketField, event: { status: SportEventStatus }) => isOutWithNoFieldRow(field.rows.some((row) => row.holdsSeat !== null), field.matches, event);
+  const standingWithNoRow = (field: BracketField, event: { status: SportEventStatus }) => knockoutStandingWithNoFieldRow(field.rows.some((row) => row.holdsSeat !== null), field.matches, event);
 
   // A match neither of whose teams is known is no field row's, and still belongs to its round (#3985).
   it('keeps a team holding no seat in, and a team with no field row too, while a game of the first knockout round has neither side drawn', () => {
@@ -804,32 +804,32 @@ describe('knockout round points — a seated knockout whose field holds teams wi
     ]), (row) => ({ ...row, holdsSeat: row.participant.name !== 'Erie' }));
 
     expect(standingsOf(undrawnGame)).toMatchObject({ Erie: 'IN' });
-    expect(outWithNoRow(undrawnGame, { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(standingWithNoRow(undrawnGame, { status: SportEventStatus.SCHEDULED })).toBe('IN');
   });
 
   // A whole-Season contest's team the event's field holds no row for: out only once the field is known to be whole.
   it('says a team with no row in a seated event\'s field is out once the first knockout round is fully drawn, and not before', () => {
-    expect(outWithNoRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe(true);
-    expect(outWithNoRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(standingWithNoRow(knockoutField(true), { status: SportEventStatus.SCHEDULED })).toBe('OUT');
+    expect(standingWithNoRow(knockoutField(true, null), { status: SportEventStatus.SCHEDULED })).toBe('IN');
   });
 
   it('reads an event as seated when any row of its field holds a Season seat, even where other rows state none', () => {
     const partlySeated = withRows(knockoutField(true, null), (row) => (row.participant.name === 'Erie' ? { ...row, holdsSeat: null } : row));
 
-    expect(outWithNoRow(partlySeated, { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(standingWithNoRow(partlySeated, { status: SportEventStatus.SCHEDULED })).toBe('IN');
   });
 
   it('says no team without a row is out of a seated event whose rows hold no knockout game yet, however their week games are drawn', () => {
     const weekGamesOnly = withMatches(knockoutField(true), (matches) => matches.map((match) => ({ ...match, slot: { ...match.slot, slotKind: SlotKind.WEEK } })));
 
-    expect(outWithNoRow(weekGamesOnly, { status: SportEventStatus.SCHEDULED })).toBe(false);
-    expect(outWithNoRow(withMatches(knockoutField(true), () => []), { status: SportEventStatus.SCHEDULED })).toBe(false);
+    expect(standingWithNoRow(weekGamesOnly, { status: SportEventStatus.SCHEDULED })).toBe('IN');
+    expect(standingWithNoRow(withMatches(knockoutField(true), () => []), { status: SportEventStatus.SCHEDULED })).toBe('IN');
   });
 
   it('says a team with no row in the field of an event with no seats is out once the event is released, and not while it is a draft', () => {
-    expect(outWithNoRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe(true);
-    expect(outWithNoRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe(false);
-    expect(isOutWithNoFieldRow(false, [], { status: SportEventStatus.DRAFT })).toBe(false);
+    expect(standingWithNoRow(knockoutField(null), { status: SportEventStatus.SCHEDULED })).toBe('OUT');
+    expect(standingWithNoRow(knockoutField(null), { status: SportEventStatus.DRAFT })).toBe('IN');
+    expect(knockoutStandingWithNoFieldRow(false, [], { status: SportEventStatus.DRAFT })).toBe('IN');
   });
 });
 
