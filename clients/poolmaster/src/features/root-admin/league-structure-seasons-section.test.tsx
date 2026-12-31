@@ -5,8 +5,14 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { FindingsPageTabs } from './findings-page-tabs';
 import { LeagueStructureSeasonSlotsSection, LeagueStructureSeasonsSection } from './league-structure-seasons-section';
+import { useSyncFindingCountsQuery } from './use-sync-findings';
+
+/** Anything on screen that shows the Findings count, as Manage's bar does: it stands in for the bar here. */
+function FindingsCount() {
+  const counts = useSyncFindingCountsQuery();
+  return <span data-testid="root-admin-findings-tab-open">{counts.data}</span>;
+}
 
 function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
   return {
@@ -226,7 +232,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: sent } }));
     loadSeedsMock.mockImplementation(() => ({ data: { slot: sent } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: sent } }));
-    renderIn(<><FindingsPageTabs active="open" /><LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" /></>);
+    renderIn(<><FindingsCount /><LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" /></>);
     await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(1));
 
     await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));

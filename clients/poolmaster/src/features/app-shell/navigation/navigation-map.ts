@@ -121,11 +121,15 @@ export function recordAt<Facts>(map: NavigationMap<Facts>, pathname: string): { 
   return item !== null && isCloser(item, best) ? null : best;
 }
 
+/** An address as a page's own: its path, with no query and no closing slash. */
+const addressOf = (to: string) => (to.split(/[?#]/)[0] ?? '').replace(/\/+$/, '');
+
 /** What the bar is given for one address: its rows, the chosen item of each, and the way back. */
 export type ResolvedNavigation = {
   label: string;
   items: NavigationItem[];
   current: string | null;
+  beneath?: boolean;
   second?: NavigationRow & { wayBack?: NavigationWayBack };
 };
 
@@ -152,11 +156,15 @@ export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: st
     to: item.to(params, facts),
     ...(item.count?.(facts) === undefined ? {} : { count: item.count(facts) }),
   });
+  // An item is the page only at its own address; a page under it (Create contest under Contests) is its part.
+  const isBeneath = (item: MapItem<Facts> | undefined) => item !== undefined && addressOf(item.to(params, facts)) !== addressOf(pathname);
   const resolved: ResolvedNavigation = {
     label: map.label(facts),
     items: levelOne.map(draw),
     current: record ? record.record.under : chosen?.item.id ?? null,
+    ...(isBeneath(chosen?.item) ? { beneath: true } : {}),
   };
+  const beneathTwo = isBeneath(chosenTwo?.item) ? { beneath: true } : {};
   if (record) {
     const wayBack = record.record.wayBack(params, facts, recordRead);
     return {
@@ -165,6 +173,7 @@ export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: st
         label: record.record.label,
         items: levelTwo.map(draw),
         current: chosenTwo?.item.id ?? null,
+        ...beneathTwo,
         ...(wayBack === null ? {} : { wayBack: { ...wayBack, testId: 'navigation-way-back' } }),
       },
     };
@@ -172,5 +181,5 @@ export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: st
   const second = chosen?.item.second;
   return second === undefined || levelTwo.length === 0
     ? resolved
-    : { ...resolved, second: { label: second.label, items: levelTwo.map(draw), current: chosenTwo?.item.id ?? null } };
+    : { ...resolved, second: { label: second.label, items: levelTwo.map(draw), current: chosenTwo?.item.id ?? null, ...beneathTwo } };
 }

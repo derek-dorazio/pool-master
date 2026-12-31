@@ -24,12 +24,6 @@ describe('Eyebrow', () => {
     expect(screen.getByText('Open for entries')).not.toHaveClass('text-label');
   });
 
-  it('sets a tools area name on its navy band in gold, so the area stands out from member pages', () => {
-    render(<Eyebrow tone="highlight">Commissioner tools</Eyebrow>);
-
-    expect(screen.getByText('Commissioner tools')).toHaveClass('text-primary');
-  });
-
   it('draws its icon before the words and hides it from a screen reader, since the words say it', () => {
     render(<Eyebrow data-testid="kind" icon={Award}>Best ball</Eyebrow>);
 

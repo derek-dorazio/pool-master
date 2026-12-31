@@ -137,7 +137,7 @@ describe('Team history › one year', () => {
 
     expect(await screen.findByTestId('team-year')).toBeInTheDocument();
     expect(location()).toBe(MY_YEAR);
-    expect(screen.getByTestId('championships-tab-teams')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('championships-tab-teams')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('team-history-name')).toHaveTextContent('Casey Crushers');
     expectYearsRead(['team-1', 2026]);
     expect(getSquadAllTimeHistoryMock).not.toHaveBeenCalled();
@@ -319,7 +319,7 @@ describe('Team history › All time', () => {
     const year = screen.getByTestId('team-history-year-2025');
     expect(year).toHaveTextContent('Championship 2nd of 12 · 2025 NFL Cup champion');
     expect(year).toHaveAttribute('href', `${LEAGUE}/championships/2025/teams/team-1`);
-    expect(screen.getByTestId('championships-tab-teams')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('championships-tab-teams')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('team-history-view-year')).toHaveAttribute('href', MY_YEAR));
     expect(getSquadYearHistoryMock).not.toHaveBeenCalled();
     expect(listRecordsMock).not.toHaveBeenCalled();
