@@ -262,7 +262,9 @@ export interface GamePickGame {
   kickoff: Date;
   /** Whether `kickoff` is the game's own scheduled time (#3140). */
   kickoffScheduled: boolean;
-  /** The game's sides, side 1 first. */
+  /** Neither side is at home (`matchScheduleNaming`). */
+  isNeutralSite: boolean;
+  /** The game's sides, in the order a schedule names them (`matchScheduleNaming`). */
   sides: GamePickSide[];
   /** When the game's pick locks (#3079), by the rule `locked` applies (`matchPickLocksAt`); null while it has none. */
   locksAt: Date | null;
@@ -778,10 +780,12 @@ function gameRow(
   const locked = !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now);
   const inSlate = setup.games.some((game) => game.id === match.id);
   const canPick = picking.takesChanges && !locked && inSlate;
+  const { isNeutralSite, sides: weekSides } = weekGameSidesOf(match)(teams.byField);
   return {
     match,
     ...weekGameKickoff(match, setup.sportEvent.startDate),
-    sides: weekGameSidesOf(match)(teams.byField).map((side) => {
+    isNeutralSite,
+    sides: weekSides.map((side) => {
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
       const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);

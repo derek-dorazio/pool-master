@@ -57,6 +57,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
       kickoff: KICKOFF,
       kickoffScheduled: true,
       locksAt: new Date(KICKOFF.getTime() - 5 * 60_000),
+      isNeutralSite: false,
       sides: [
         { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), outcome: MatchSideOutcome.PENDING, predictedTeam: team(AWAY), predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
         { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), outcome: MatchSideOutcome.PENDING, predictedTeam: team(HOME), predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },

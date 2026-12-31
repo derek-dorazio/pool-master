@@ -43,7 +43,7 @@ export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): S
     ...overrides,
   };
   const [{ id, gameNumber, status, isFinal, scheduledDate }] = homeAwayMatchFixture(described).games;
-  return { id, gameNumber, status, isFinal, scheduledDate, sideResults: homeAwaySideResults(described) };
+  return { id, gameNumber, status, isFinal, scheduledDate, isNeutralSite: described.isNeutralSite ?? false, sideResults: homeAwaySideResults(described) };
 }
 
 /** The board of an open contest: two entries, the viewer's entry-1 holding one box. Claims closed, no entry can claim, as the API answers. */
@@ -55,6 +55,7 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
     maxSquaresPerEntry: 2,
     gridSize: 10,
     periods: { unit: 'QUARTER', count: 4 },
+    scoringMoments: [1, 2, 3, 4].map((periodNumber) => ({ periodNumber, isFinal: periodNumber === 4 })),
     game: squaresBoardGameFixture(),
     scoreLines: {
       row: { periods: [null, null, null, null], total: null },

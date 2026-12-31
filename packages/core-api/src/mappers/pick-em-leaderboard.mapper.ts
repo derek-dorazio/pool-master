@@ -65,6 +65,8 @@ export interface PickEmBoardGameRow {
   kickoff: Date;
   kickoffScheduled: boolean;
   status: MatchStatus;
+  isNeutralSite: boolean;
+  /** In the order a schedule names them (`matchScheduleNaming`). */
   sides: ScoredWeekGameSide[];
 }
 

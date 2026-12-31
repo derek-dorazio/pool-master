@@ -56,6 +56,11 @@ export interface SquaresMoment {
   isFinal: boolean;
 }
 
+/** Every scoring moment a Game of so many periods has, in order: one at each period's end, the last being the final score. */
+export function squaresMomentsOf(periodCount: number): SquaresMoment[] {
+  return Array.from({ length: periodCount }, (_, index) => ({ periodNumber: index + 1, isFinal: index + 1 === periodCount }));
+}
+
 /** A scoring moment with each side's running score then: side 1's down the rows, side 2's across. */
 export interface SquaresScoringMoment extends SquaresMoment {
   row: number;

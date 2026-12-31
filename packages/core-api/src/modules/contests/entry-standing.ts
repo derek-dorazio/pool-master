@@ -472,7 +472,7 @@ export class ContestEntryStandingService {
     const teamOf = teamByFieldRow(new Map(rows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))])));
     return visible
       .map(({ pick, match }) => {
-        const game: PickEmBoardGameRow = { sportEventRoundMatchId: match.id, ...weekGameKickoff(match, event.startDate), status: match.status, sides: settledWeekGameSidesOf(match)(teamOf) };
+        const game: PickEmBoardGameRow = { sportEventRoundMatchId: match.id, ...weekGameKickoff(match, event.startDate), status: match.status, ...settledWeekGameSidesOf(match)(teamOf) };
         return {
           pick: { sportEventParticipantId: pick.sportEventParticipantId, confidence: pick.confidence, outcome: pick.settled?.result ?? PickOutcome.PENDING, points: pick.settled?.points ?? null },
           game,

@@ -432,6 +432,7 @@ export function week2BoardGamesFixture(overrides: Partial<Record<1 | 2 | 3, Part
     sportEventRoundMatchId: `week2-game-${String(matchNumber)}`,
     kickoff,
     kickoffScheduled: true,
+    isNeutralSite: false,
     status,
     sides,
     ...overrides[matchNumber],

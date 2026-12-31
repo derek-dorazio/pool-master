@@ -133,8 +133,8 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
       seedGroupId: region.seedGroupId,
       games: region.games.map((game): BracketDrawnGame => ({
         game,
-        // One line per side, side 1 first.
-        lines: game.sides.map((side) => {
+        // One line per side, side 1 first: a bracket keeps a side's place in the drawing, not the schedule's order.
+        lines: [...game.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => {
           const line = bracketTeamOf(side);
           return drawLine(game, line, side.team, line ? feederPicks.get(round.roundNumber)?.get(line.holderId) : undefined, openLabel);
         }),

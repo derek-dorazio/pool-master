@@ -1570,7 +1570,7 @@ export class ContestService {
       const tiebreakerGame = slotTiebreakerGame(live.weekMatches);
       return [weekId, {
         games: new Map(games.map(({ match, kickoff, kickoffScheduled }) => [match.id, {
-          sportEventRoundMatchId: match.id, kickoff, kickoffScheduled, status: match.status, sides: scoredWeekGameSidesOf(match)(teamOf),
+          sportEventRoundMatchId: match.id, kickoff, kickoffScheduled, status: match.status, ...scoredWeekGameSidesOf(match)(teamOf),
         }])),
         picksByEntry: livePickEmPicksOf(live, scoring, isRevealed),
         resultByEntry: new Map(live.entries.map(({ entry, displayPosition, score }) => [entry.id, { displayPosition, totalText: String(score.points) }])),
