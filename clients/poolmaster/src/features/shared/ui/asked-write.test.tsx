@@ -1,0 +1,451 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiWrite, askedConsequence, isTypedName } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
+import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
+import { Button } from "./action-button";
+import { DeleteButton } from "./named-buttons";
+import { writingRow } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
+import { Toaster } from "./toaster";
+
+type Request = { path: { teamId: string }; body?: { entryCount: number } };
+type Answer = { team: { id: string } };
+type Consequence = { entryCount: number; blockedBy: "LAST_TEAM" | null };
+
+/** Stands in for a generated `xMutation`: module-level, and the request arrives only as its variables. */
+const mutationOf = (send: (request: Request) => Promise<Answer>) => () => ({ mutationFn: send });
+const log = { feature: "asked-write-test", action: "team.delete" };
+const request: Request = { path: { teamId: "team-1" } };
+const answer: Answer = { team: { id: "team-1" } };
+
+function inApp(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<MemoryRouter><QueryClientProvider client={client}>{children}<Toaster /></QueryClientProvider></MemoryRouter>);
+}
+
+/** A read the test answers itself, one answer per time it is asked. */
+function heldRead() {
+  const settles: { resolve: (value: Consequence) => void; reject: (error: Error) => void }[] = [];
+  const read = vi.fn(() => new Promise<Consequence>((resolve, reject) => { settles.push({ resolve, reject }); }));
+  return {
+    read,
+    answerLast: (value: Consequence) => settles.at(-1)?.resolve(value),
+    failLast: () => settles.at(-1)?.reject(new ApiError({}, 500)),
+  };
+}
+
+/** A delete that says how many entries go with the team, as the API counts them. */
+function deleteTeamWrite(send: (request: Request) => Promise<Answer>, read: () => Promise<Consequence>, confirmsCount = false) {
+  return apiWrite(mutationOf(send), {
+    invalidates: () => [],
+    asks: {
+      title: () => "Delete this team?",
+      confirmLabel: "Delete team",
+      tone: "danger",
+      consequence: askedConsequence({
+        read: (asked: Request) => ({ queryKey: ["team-delete-consequence", asked.path.teamId], queryFn: read }),
+        words: (consequence: Consequence) => ({
+          lead: "The team will be removed for good.",
+          lines: [`${String(consequence.entryCount)} entries go with it.`],
+          notOffered: consequence.blockedBy === "LAST_TEAM" ? "A league keeps at least one team." : undefined,
+        }),
+        confirms: confirmsCount ? (asked, consequence) => ({ ...asked, body: { entryCount: consequence.entryCount } }) : undefined,
+      }),
+    },
+    log,
+  });
+}
+
+const confirm = () => screen.getByTestId("delete-confirm");
+
+afterEach(() => dismissAllToasts());
+
+describe("a question that reads its consequence from the API", () => {
+  it("reads nothing until the question opens, holds its action off while the read is on its way, then says what the API answered", async () => {
+    const { read, answerLast } = heldRead();
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, read), request }} data-testid="delete">Delete team</Button>);
+    expect(read).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("delete"));
+
+    expect(await screen.findByTestId("delete-consequence-loading")).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+    answerLast({ entryCount: 3, blockedBy: null });
+    expect(await screen.findByTestId("delete-consequence")).toHaveTextContent("The team will be removed for good.3 entries go with it.");
+    expect(confirm()).toBeEnabled();
+  });
+
+  it("reads again every time it opens, and never offers its action on the answer it kept while the new one is on its way", async () => {
+    const { read, answerLast } = heldRead();
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, read), request }} data-testid="delete">Delete team</Button>);
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answerLast({ entryCount: 3, blockedBy: null });
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId("delete"));
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(confirm()).toBeDisabled();
+    expect(screen.queryByText("3 entries go with it.")).not.toBeInTheDocument();
+    answerLast({ entryCount: 5, blockedBy: null });
+    expect(await screen.findByText("5 entries go with it.")).toBeInTheDocument();
+    expect(confirm()).toBeEnabled();
+  });
+
+  it("holds its action off and shows no earlier answer when the read fails on a later opening", async () => {
+    const { read, answerLast, failLast } = heldRead();
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, read), request }} data-testid="delete">Delete team</Button>);
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answerLast({ entryCount: 3, blockedBy: null });
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    failLast();
+
+    expect(await screen.findByTestId("delete-consequence-error")).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+    expect(screen.queryByText("3 entries go with it.")).not.toBeInTheDocument();
+  });
+
+  it("holds its action off when the read fails, and offers it once Try again brings the answer", async () => {
+    const { read, answerLast, failLast } = heldRead();
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, read), request }} data-testid="delete">Delete team</Button>);
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    failLast();
+
+    expect(await screen.findByTestId("delete-consequence-error")).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    answerLast({ entryCount: 1, blockedBy: null });
+    await waitFor(() => expect(confirm()).toBeEnabled());
+  });
+
+  it("does not offer its action, and says why in the answer's own words, when the API says it is not offered", async () => {
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, () => Promise.resolve({ entryCount: 0, blockedBy: "LAST_TEAM" })), request }} data-testid="delete">Delete team</Button>);
+
+    fireEvent.click(screen.getByTestId("delete"));
+
+    expect(await screen.findByTestId("delete-not-offered")).toHaveTextContent("A league keeps at least one team.");
+    expect(confirm()).toBeDisabled();
+    fireEvent.click(confirm());
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends the request as it stands when the definition confirms nothing", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, () => Promise.resolve({ entryCount: 3, blockedBy: null })), request }} data-testid="delete">Delete team</Button>);
+
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    fireEvent.click(confirm());
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0]).toEqual(request);
+  });
+
+  it("sends back the value it showed when the definition confirms by it", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, () => Promise.resolve({ entryCount: 3, blockedBy: null }), true), request }} data-testid="delete">Delete team</Button>);
+
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    fireEvent.click(confirm());
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0]).toEqual({ path: { teamId: "team-1" }, body: { entryCount: 3 } });
+  });
+});
+
+/** A delete that asks for the team's name typed back. */
+function typedDeleteWrite(send: (request: Request) => Promise<Answer>) {
+  return apiWrite<Answer, Request, { teamName: string }>(mutationOf(send), {
+    invalidates: () => [],
+    saved: (_answer, _request, shown) => ({ title: `${shown.teamName} deleted`, tone: "success" }),
+    asks: {
+      title: () => "Delete this team?",
+      sentence: (_request, shown) => `${shown.teamName} will be removed for good.`,
+      typed: { label: (_request, shown) => `Type ${shown.teamName}`, expects: (_request, shown) => shown.teamName },
+      confirmLabel: "Delete team",
+      tone: "danger",
+    },
+    log,
+  });
+}
+
+describe("a question that asks for a name typed back", () => {
+  it("holds its action off until the name is typed, whatever its letter case or the spaces around it", () => {
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete">Delete team</Button>);
+    fireEvent.click(screen.getByTestId("delete"));
+
+    expect(confirm()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Type Big Dawgs"), { target: { value: "Big Daw" } });
+    expect(confirm()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Type Big Dawgs"), { target: { value: "  big dawgs " } });
+    expect(confirm()).toBeEnabled();
+  });
+
+  it("forgets what was typed when the question is opened again", async () => {
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete">Delete team</Button>);
+    fireEvent.click(screen.getByTestId("delete"));
+    fireEvent.change(screen.getByTestId("delete-typed"), { target: { value: "Big Dawgs" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId("delete"));
+
+    expect(screen.getByTestId("delete-typed")).toHaveValue("");
+    expect(confirm()).toBeDisabled();
+  });
+
+  it("isTypedName takes the name alone", () => {
+    expect(isTypedName("BIGDAWGS", "bigdawgs")).toBe(true);
+    expect(isTypedName("", "bigdawgs")).toBe(false);
+    expect(isTypedName("bigdawgs2", "bigdawgs")).toBe(false);
+  });
+});
+
+describe("DeleteButton", () => {
+  it("reads Delete in the danger look, asks the write's question and sends nothing before the confirm", async () => {
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<DeleteButton action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete" />);
+    const button = screen.getByRole("button", { name: "Delete" });
+    expect(button).toHaveClass("text-destructive");
+
+    fireEvent.click(button);
+
+    expect(screen.getByRole("dialog", { name: "Delete this team?" })).toHaveTextContent("Big Dawgs will be removed for good.");
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId("delete-typed"), { target: { value: "Big Dawgs" } });
+    fireEvent.click(confirm());
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Big Dawgs deleted"]));
+  });
+
+  it("given `unavailable`, says why under it and opens no question", () => {
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<DeleteButton action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete" label="Delete team" unavailable="Inactivate the team first." />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete team" }));
+
+    expect(screen.getByRole("button", { name: "Delete team" })).toHaveAccessibleDescription("Inactivate the team first.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("takes only a write that asks first", () => {
+    const plain = apiWrite(mutationOf(() => Promise.resolve(answer)), { invalidates: () => [], log });
+    // @ts-expect-error a delete whose definition asks nothing is refused by type
+    const refused = <DeleteButton action={{ write: plain, request }} />;
+    expect(refused).toBeDefined();
+  });
+});
+
+describe("a menu row that runs a write behaves as a Button given the same write", () => {
+  function menuAndButton(write: ReturnType<typeof typedDeleteWrite>) {
+    const action = { write, request, shown: { teamName: "Big Dawgs" } };
+    inApp(
+      <>
+        <Button action={action} data-testid="button">Delete team</Button>
+        <RowActionsMenu actions={[writingRow({ action, label: "Delete", testId: "row", tone: "danger" })]} label="Actions for Big Dawgs" testId="menu" />
+      </>,
+    );
+  }
+
+  it("asks the same question from either, with the same typed name and the same refusal inside it", async () => {
+    const send = vi.fn(() => Promise.reject(new ApiError({}, 409)));
+    menuAndButton(typedDeleteWrite(send));
+
+    for (const prefix of ["button", "row"]) {
+      if (prefix === "button") fireEvent.click(screen.getByTestId("button"));
+      else {
+        await userEvent.click(screen.getByRole("button", { name: "Actions for Big Dawgs" }));
+        await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+      }
+      const dialog = await screen.findByRole("dialog", { name: "Delete this team?" });
+      expect(dialog).toHaveTextContent("Big Dawgs will be removed for good.");
+      expect(screen.getByTestId(`${prefix}-confirm`)).toBeDisabled();
+      fireEvent.change(screen.getByTestId(`${prefix}-typed`), { target: { value: "Big Dawgs" } });
+      fireEvent.click(screen.getByTestId(`${prefix}-confirm`));
+      expect(await screen.findByTestId(`${prefix}-dialog-error`)).toHaveTextContent("That did not go through.");
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(getShownToasts()).toEqual([]);
+  });
+
+  it("closes the menu for the question and gives the keyboard's place back to the menu's button when the question closes", async () => {
+    menuAndButton(typedDeleteWrite(vi.fn(() => Promise.resolve(answer))));
+    const trigger = screen.getByRole("button", { name: "Actions for Big Dawgs" });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await screen.findByRole("dialog", { name: "Delete this team?" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("a danger row takes only a write that asks first", () => {
+    const plain = apiWrite(mutationOf(() => Promise.resolve(answer)), { invalidates: () => [], log });
+    // @ts-expect-error a danger row whose write asks nothing is refused by type
+    const row = writingRow({ action: { write: plain, request }, label: "Delete", tone: "danger" });
+    expect(row.label).toBe("Delete");
+  });
+});
+
+describe("a menu row whose write asks nothing", () => {
+  function resendMenu(send: (request: Request) => Promise<Answer>, onOther = vi.fn()) {
+    const write = apiWrite(mutationOf(send), { invalidates: () => [], saved: () => ({ title: "Sent again", tone: "success" }), log });
+    inApp(
+      <RowActionsMenu
+        actions={[writingRow({ action: { write, request }, label: "Resend", testId: "resend" }), { label: "Copy link", onSelect: onOther, testId: "copy" }]}
+        label="Actions for the invite"
+        testId="menu"
+      />,
+    );
+    return onOther;
+  }
+
+  it("keeps the menu open with the row busy and every row off until the write lands, then closes it and says how it went", async () => {
+    let land: (value: Answer) => void = () => undefined;
+    const send = vi.fn((_request: Request) => new Promise<Answer>((resolve) => { land = resolve; }));
+    const onOther = resendMenu(send);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for the invite" }));
+
+    await userEvent.click(screen.getByTestId("resend"));
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("resend")).toHaveAttribute("aria-busy", "true");
+    await userEvent.click(screen.getByTestId("copy"));
+    await userEvent.click(screen.getByTestId("resend"));
+    expect(onOther).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+
+    land(answer);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Sent again"]));
+  });
+
+  it("says a refusal in the app-level message, which stays, and closes the menu", async () => {
+    resendMenu(vi.fn(() => Promise.reject(new ApiError({}, 409))));
+    await userEvent.click(screen.getByRole("button", { name: "Actions for the invite" }));
+
+    await userEvent.click(screen.getByTestId("resend"));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through."]));
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  });
+
+  it("opens again after a run, with nothing left busy", async () => {
+    resendMenu(vi.fn(() => Promise.resolve(answer)));
+    const trigger = screen.getByRole("button", { name: "Actions for the invite" });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByTestId("resend"));
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    await userEvent.click(trigger);
+
+    expect(await screen.findByTestId("resend")).not.toHaveAttribute("aria-busy");
+    expect(screen.getByTestId("copy")).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+describe("two rows of one list given the same write hold each other, as two Buttons do", () => {
+  /** Two rows' menus on one definition, with a send the test lands itself. */
+  function twoRows(asks: boolean) {
+    const lands: ((value: Answer) => void)[] = [];
+    const send = vi.fn((_request: Request) => new Promise<Answer>((resolve) => { lands.push(resolve); }));
+    const asking = apiWrite(mutationOf(send), { invalidates: () => [], asks: { title: () => "Delete this team?", confirmLabel: "Delete team", tone: "danger" }, log });
+    const plain = apiWrite(mutationOf(send), { invalidates: () => [], log });
+    const menuOf = (team: string) => (
+      <RowActionsMenu
+        actions={[
+          asks
+            ? writingRow({ action: { write: asking, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run`, tone: "danger" })
+            : writingRow({ action: { write: plain, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run` }),
+          { label: "View", testId: `${team}-view`, to: "/elsewhere" },
+        ]}
+        label={`Actions for ${team}`}
+        testId={`${team}-menu`}
+      />
+    );
+    inApp(<>{menuOf("a")}{menuOf("b")}</>);
+    return { send, landFirst: () => lands[0]?.(answer) };
+  }
+  // A question that is saving holds the page under it, as a modal does; the test presses through it.
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+  it("a row that asks nothing: the other row's is drawn off without a busy mark, sends nothing, leaves its menu usable, and works once the first has landed", async () => {
+    const { send, landFirst } = twoRows(false);
+    await user.click(screen.getByRole("button", { name: "Actions for a" }));
+    await user.click(screen.getByTestId("a-run"));
+    await waitFor(() => expect(screen.getByTestId("a-run")).toHaveAttribute("aria-busy", "true"));
+    // Every row of the busy row's own menu is off, a link included.
+    expect(screen.getByTestId("a-view")).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Actions for b" }));
+    const held = await screen.findByTestId("b-run");
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    expect(held).not.toHaveAttribute("aria-busy");
+    expect(screen.getByTestId("b-view")).not.toHaveAttribute("aria-disabled");
+    await user.click(held);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    landFirst();
+    await waitFor(() => expect(screen.getByTestId("b-run")).not.toHaveAttribute("aria-disabled"));
+    await user.click(screen.getByTestId("b-run"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[1]?.[0]).toEqual({ path: { teamId: "b" } });
+  });
+
+  it("a row that asks: while the first row's confirmed run is on its way the other row's is off and opens no question, and it asks once the first has landed", async () => {
+    const { send, landFirst } = twoRows(true);
+    await user.click(screen.getByRole("button", { name: "Actions for a" }));
+    await user.click(screen.getByTestId("a-run"));
+    await user.click(await screen.findByTestId("a-run-confirm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByTestId("b-menu"));
+    const held = await screen.findByTestId("b-run");
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    await user.click(held);
+    expect(screen.queryByTestId("b-run-dialog")).not.toBeInTheDocument();
+    // The press did nothing: no question, and the menu is still there to close.
+    expect(screen.getByTestId("b-run")).toBeInTheDocument();
+    await user.click(screen.getByTestId("b-menu"));
+    await waitFor(() => expect(screen.queryByTestId("b-run")).not.toBeInTheDocument());
+
+    landFirst();
+    await waitFor(() => expect(screen.queryByTestId("a-run-dialog")).not.toBeInTheDocument());
+    // The closed question hands the keyboard back to its row's "⋯" first.
+    await waitFor(() => expect(screen.getByTestId("a-menu")).toHaveFocus());
+    await user.click(screen.getByTestId("b-menu"));
+    await waitFor(() => expect(screen.getByTestId("b-run")).not.toHaveAttribute("aria-disabled"));
+    await user.click(screen.getByTestId("b-run"));
+    expect(await screen.findByTestId("b-run-dialog")).toBeInTheDocument();
+  });
+});

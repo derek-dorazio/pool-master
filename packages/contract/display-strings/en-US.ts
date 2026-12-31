@@ -2788,6 +2788,7 @@ export const enUS = {
       buttonClose: 'Close',
       buttonRetry: 'Try again',
       buttonEdit: 'Edit',
+      buttonDelete: 'Delete',
       buttonBack: 'Back',
       buttonCreate: 'Create',
       writeSaved: 'Saved',
@@ -3308,7 +3309,6 @@ export const enUS = {
       dangerZoneInactivate: 'Inactivate',
       dangerZoneInactivatingTheLeague: 'Inactivating the league stops new entries and changes but keeps its history. The league can be deleted once it is inactive.',
       dangerZoneTypeTheEnd: 'Type the end of the league web address to permanently delete this inactive league.',
-      dangerZoneDeleting: 'Deleting...',
       homeCardsNoOpenOr: 'No open or live contests.',
       homeCardsMoreContests: 'More contests',
       homeCardsContests: 'Contests',
@@ -3396,7 +3396,7 @@ export const enUS = {
       dangerZoneDeleted: '{{name}} deleted',
       dangerZoneInactivateFacts: 'Stops new entries and changes. Members can still see standings and history. You can activate it again later.',
       dangerZoneDeleteFacts: 'Permanently removes the league and all its history.',
-      dangerZoneDeleteFactsInactivateFirst: 'Permanently removes the league and all its history. Inactivate the league first.',
+      dangerZoneDeleteInactivateFirst: 'Inactivate the league first.',
       dangerZoneInactivateFailed: 'We could not inactivate this league.',
       dangerZoneDeleteFailed: 'We could not delete this league.',
       homeHeroesStandingRow: '{{position}} · {{name}}',
@@ -4201,6 +4201,7 @@ export const enUS = {
       manageEventTiers: 'Tiers · {{event}}',
       manageTiers: 'Tiers',
       manageDeleteContest: 'Delete contest',
+      manageDeleteInactiveLeague: 'The league is inactive, so this contest can’t be deleted.',
       manageDeleteFacts: 'Removes this contest for good. Possible only until you open it to the league.',
       // A contest page: its entries.
       listSubmitted: 'Submitted',
@@ -4537,7 +4538,6 @@ export const enUS = {
       // Opening a contest to its league.
       openToLeague: 'Open to league',
       openDescription: "League members will be able to see this contest and enter it. Its name and settings can't change afterwards, and it can't be deleted or returned to a draft.",
-      openOpening: 'Opening...',
       openTitle: 'Open this contest to the league?',
       manageRowActions: 'Actions for {{contest}}',
       // A squares contest's game.
@@ -4560,12 +4560,9 @@ export const enUS = {
       // Deleting a contest.
       deleteConfirm: 'Delete contest',
       deleteDescription: '{{contest}} will be removed for good. Members never saw it.',
-      deleteDeleting: 'Deleting...',
       deleteTitle: 'Delete this contest?',
       picksGame: 'Game',
       picksYourPick: 'Your pick',
-      openChecking: 'Checking the contest is ready...',
-      openCheckFailed: "We couldn't check whether this contest is ready.",
       gridCaption: '{{away}} rows, {{home}} columns',
       boardPendingTitle: 'Squares board',
       boardPendingNote: 'The board appears when the contest opens.',

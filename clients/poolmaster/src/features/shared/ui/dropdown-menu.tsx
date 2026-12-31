@@ -6,6 +6,11 @@ import { cn } from "./class-names";
 
 type DropdownMenuProps = {
   children: ReactNode;
+  /**
+   * For a menu that also closes itself, once a row's own work is done (`RowActionsMenu`): the
+   * menu closes each time this number changes. Left out, only the person closes it.
+   */
+  closes?: number;
 };
 
 /**
@@ -18,13 +23,19 @@ type DropdownMenuProps = {
  * Not modal, so a click outside both closes this menu and reaches what was clicked: the page
  * stays usable, and opening a second menu closes the first.
  */
-export function DropdownMenu({ children }: DropdownMenuProps) {
+export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   const { pathname } = useLocation();
   // The page the menu was opened on. A page change (the browser's back button, a link
   // elsewhere) closes the menu, because it is only open on that page.
   const [openOnPath, setOpenOnPath] = useState<string | null>(null);
   if (openOnPath !== null && openOnPath !== pathname) {
     // Forget the old page too, so coming back to it does not reopen the menu.
+    setOpenOnPath(null);
+  }
+  const [closesSeen, setClosesSeen] = useState(closes);
+  if (closes !== closesSeen) {
+    // Its owner closed it.
+    setClosesSeen(closes);
     setOpenOnPath(null);
   }
 
@@ -126,13 +137,14 @@ type DropdownMenuItemProps = Omit<ComponentPropsWithoutRef<typeof RadixMenu.Item
 
 /**
  * One flat row, at least 44px tall, that tints when the pointer or keyboard is on it. Choosing it
- * runs `onSelect` and closes the menu. For a link, pass `asChild` and the link as the child.
+ * runs `onSelect` and closes the menu. With `aria-disabled` it is drawn off and stays where the
+ * keyboard is; its owner ignores the choice. For a link, pass `asChild` and the link as the child.
  */
 export function DropdownMenuItem({ children, isSelected = false, ...props }: DropdownMenuItemProps) {
   return (
     <RadixMenu.Item
       className={cn(
-        "flex min-h-11 min-w-0 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:bg-muted",
+        "flex min-h-11 min-w-0 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:data-[highlighted]:bg-transparent",
         isSelected && "bg-muted shadow-[inset_3px_0_0_var(--surface-selected)]",
       )}
       aria-current={isSelected ? "true" : undefined}

@@ -1,6 +1,7 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import type { LinkProps } from "react-router";
-import { Button } from "./action-button";
+import type { ApiWriteThatAsks, WriteRequest } from "@/lib/api-writes";
+import { Button, type ButtonAction } from "./action-button";
 import { LinkButton, type ButtonPlacement } from "./button";
 
 /**
@@ -89,4 +90,30 @@ export function BackButton(props: NamedButtonProps) {
  */
 export function CreateButton(props: NamedButtonProps) {
   return <NamedButton {...props} variant="primary" word={displayString('page.shared.buttonCreate')} />;
+}
+
+export type DeleteButtonProps<TAnswer, TRequest, TShown> = Pick<NamedButtonProps, "aria-label" | "data-testid" | "label" | "placement" | "size" | "unavailable"> & {
+  /** The delete, as `Button` takes a write, and only one whose definition asks first: the type refuses any other. */
+  action: ButtonAction<TAnswer, TRequest, TShown> & { write: ApiWriteThatAsks<TAnswer, TRequest, TShown> };
+};
+
+/**
+ * Destroys the thing for good: a league, a contest, a team. It always asks first, with the
+ * question its write's definition carries (`asks`: a sentence or the consequence the API reads,
+ * and a typed name where a whole league or account goes), and a refusal shows inside that
+ * question. The button owns the press as `Button` does with an `action`.
+ *
+ * Use it for: the one delete of the thing a page is about, in the page's danger section.
+ *
+ * Do not use it for: a delete on a list's row (`writingRow` in the row's `RowActionsMenu`, which
+ * asks the same question); taking something out of a list while it still exists, or ending
+ * something that can be started again (a `danger` `Button` with an asking write, until a page
+ * needs `RemoveButton`); the remove icon of a row in a form, which is not saved until the form is.
+ */
+export function DeleteButton<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ action, label, unavailable, ...look }: DeleteButtonProps<TAnswer, TRequest, TShown>) {
+  const words = label ?? displayString('page.shared.buttonDelete');
+  if (unavailable !== undefined) return <Button {...look} unavailable={unavailable} variant="danger">{words}</Button>;
+  // `DeleteButtonProps` has held the action to an asking write; `Button` takes the same action.
+  const asking: ButtonAction<TAnswer, TRequest, TShown> = action;
+  return <Button {...look} action={asking} variant="danger">{words}</Button>;
 }

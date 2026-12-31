@@ -409,15 +409,21 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/invite/new-code`));
   });
 
-  it('offers no Copy or second Resend while a resend is replacing the invite code, so the dying link cannot be copied', async () => {
+  it('holds the menu open with Resend busy while a resend is replacing the invite code, so the dying link cannot be copied or a second resend sent', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockReturnValue(new Promise(() => undefined));
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
 
     renderInvitations();
     await chooseRowAction('email-1', 'resend');
 
     await waitFor(() => expect(resendLeagueInvitationMock).toHaveBeenCalledTimes(1));
-    expect(await rowActionsOffered('email-1')).toEqual(['cancel']);
+    expect(screen.getByTestId('league-invitation-actions-email-1-resend')).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(screen.getByTestId('league-invitation-actions-email-1-copy'));
+    await userEvent.click(screen.getByTestId('league-invitation-actions-email-1-resend'));
+    expect(writeTextMock).not.toHaveBeenCalled();
+    expect(resendLeagueInvitationMock).toHaveBeenCalledTimes(1);
   });
 
   it('shows an invite\'s link for manual copy when the clipboard refuses the write', async () => {

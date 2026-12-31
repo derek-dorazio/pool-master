@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { RowActionsMenu, type RowAction } from './row-actions-menu';
+import type { RowAction } from './row-action';
+import { RowActionsMenu } from './row-actions-menu';
 
 function renderMenu(actions: RowAction[]) {
   return render(
