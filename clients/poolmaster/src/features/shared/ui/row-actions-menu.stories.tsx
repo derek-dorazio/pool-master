@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { apiWrite } from "@/lib/api-writes";
-import { writingRow } from "./row-action";
+import { actionOf } from "./action-of";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Button } from "./action-button";
 import { DropdownMenu } from "./dropdown-menu";
@@ -34,8 +34,8 @@ const meta = {
   component: RowActionsMenu,
   args: {
     actions: [
-      { label: "Open to league", onSelect: () => undefined },
-      { label: "Delete", onSelect: () => undefined, tone: "danger" },
+      actionOf.goes({ label: "View contest", to: "/contests/masters-pool" }),
+      actionOf.edit({ label: "Edit rules", opens: () => undefined }),
     ],
     label: "Actions for Masters Pool",
   },
@@ -44,7 +44,7 @@ const meta = {
       {
         piece: { RowActionsMenu },
         kind: "composite",
-        job: "A row's quick actions behind \"⋯\": things done or opened from the list without leaving it. A row that saves is made with `writingRow` and takes the write a `Button` takes: it asks first when the write asks, stays open with the row busy until a write that asks nothing lands, and says how it went. A `danger` row takes only a write that asks.",
+        job: "A row's quick actions behind \"⋯\": things done or opened from the list without leaving it. Its rows are the actions a slot takes, made with `actionOf`. A row that saves takes the write a `Button` takes: it asks first when the write asks, stays open with the row busy until a write that asks nothing lands, and says how it went. A remove or a delete takes only a write that asks. A row that cannot be chosen now stays in the menu and says why.",
         useWhen: "A row in a grid or list has actions of its own.",
         notWhen: [
           { when: "the menu is not about a row", use: { DropdownMenu } },
@@ -63,17 +63,17 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * Rows that save, made with `writingRow`: each takes the `action` a `Button` takes. "Resend"
+ * Rows that save, made with `actionOf.runs` and `actionOf.remove`: each takes the `action` a `Button` takes. "Resend"
  * asks nothing, so the menu stays open with the row busy until it lands. "Cancel invite" asks:
  * the menu closes for the question, and the keyboard's place returns to the "⋯" after it. A
- * `danger` row takes only a write that asks.
+ * remove takes only a write that asks. "Copy link" cannot be chosen and says why.
  */
 export const RowsThatSave: Story = {
   args: {
     actions: [
-      { label: "Copy link", onSelect: () => undefined },
-      writingRow({ action: { write: resends, request }, label: "Resend", testId: "gallery-row-resend" }),
-      writingRow({ action: { write: cancelsInvite, request }, label: "Cancel invite", testId: "gallery-row-cancel", tone: "danger" }),
+      actionOf.opens({ label: "Copy link", opens: () => undefined, unavailable: "This invite has expired, so its link no longer works." }),
+      actionOf.runs({ action: { write: resends, request }, label: "Resend", testId: "gallery-row-resend" }),
+      actionOf.remove({ action: { write: cancelsInvite, request }, label: "Cancel invite", testId: "gallery-row-cancel" }),
     ],
     label: "Actions for sam@example.com",
   },

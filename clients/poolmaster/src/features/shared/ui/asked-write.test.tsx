@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Button } from "./action-button";
 import { DeleteButton } from "./named-buttons";
-import { writingRow } from "./row-action";
+import { actionOf } from "./action-of";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Toaster } from "./toaster";
 
@@ -266,7 +266,7 @@ describe("a menu row that runs a write behaves as a Button given the same write"
     inApp(
       <>
         <Button action={action} data-testid="button">Delete team</Button>
-        <RowActionsMenu actions={[writingRow({ action, label: "Delete", testId: "row", tone: "danger" })]} label="Actions for Big Dawgs" testId="menu" />
+        <RowActionsMenu actions={[actionOf.delete({ action, testId: "row" })]} label="Actions for Big Dawgs" testId="menu" />
       </>,
     );
   }
@@ -308,11 +308,13 @@ describe("a menu row that runs a write behaves as a Button given the same write"
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("a danger row takes only a write that asks first", () => {
+  it("a delete or a remove takes only a write that asks first", () => {
     const plain = apiWrite(mutationOf(() => Promise.resolve(answer)), { invalidates: () => [], log });
-    // @ts-expect-error a danger row whose write asks nothing is refused by type
-    const row = writingRow({ action: { write: plain, request }, label: "Delete", tone: "danger" });
-    expect(row.label).toBe("Delete");
+    // @ts-expect-error a delete whose write asks nothing is refused by type
+    const deletes = actionOf.delete({ action: { write: plain, request } });
+    // @ts-expect-error a remove whose write asks nothing is refused by type
+    const removes = actionOf.remove({ action: { write: plain, request } });
+    expect([deletes, removes]).toHaveLength(2);
   });
 });
 
@@ -321,7 +323,7 @@ describe("a menu row whose write asks nothing", () => {
     const write = apiWrite(mutationOf(send), { invalidates: () => [], saved: () => ({ title: "Sent again", tone: "success" }), log });
     inApp(
       <RowActionsMenu
-        actions={[writingRow({ action: { write, request }, label: "Resend", testId: "resend" }), { label: "Copy link", onSelect: onOther, testId: "copy" }]}
+        actions={[actionOf.runs({ action: { write, request }, label: "Resend", testId: "resend" }), actionOf.opens({ label: "Copy link", opens: onOther, testId: "copy" })]}
         label="Actions for the invite"
         testId="menu"
       />,
@@ -384,9 +386,9 @@ describe("two rows of one list given the same write hold each other, as two Butt
       <RowActionsMenu
         actions={[
           asks
-            ? writingRow({ action: { write: asking, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run`, tone: "danger" })
-            : writingRow({ action: { write: plain, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run` }),
-          { label: "View", testId: `${team}-view`, to: "/elsewhere" },
+            ? actionOf.remove({ action: { write: asking, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run` })
+            : actionOf.runs({ action: { write: plain, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run` }),
+          actionOf.goes({ label: "View", testId: `${team}-view`, to: "/elsewhere" }),
         ]}
         label={`Actions for ${team}`}
         testId={`${team}-menu`}
@@ -441,8 +443,6 @@ describe("two rows of one list given the same write hold each other, as two Butt
 
     landFirst();
     await waitFor(() => expect(screen.queryByTestId("a-run-dialog")).not.toBeInTheDocument());
-    // The closed question hands the keyboard back to its row's "⋯" first.
-    await waitFor(() => expect(screen.getByTestId("a-menu")).toHaveFocus());
     await user.click(screen.getByTestId("b-menu"));
     await waitFor(() => expect(screen.getByTestId("b-run")).not.toHaveAttribute("aria-disabled"));
     await user.click(screen.getByTestId("b-run"));

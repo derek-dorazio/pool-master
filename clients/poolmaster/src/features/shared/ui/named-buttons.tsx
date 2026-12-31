@@ -105,7 +105,7 @@ export type DeleteButtonProps<TAnswer, TRequest, TShown> = Pick<NamedButtonProps
  *
  * Use it for: the one delete of the thing a page is about, in the page's danger section.
  *
- * Do not use it for: a delete on a list's row (`writingRow` in the row's `RowActionsMenu`, which
+ * Do not use it for: a delete on a list's row (`actionOf.delete` in the row's `RowActionsMenu`, which
  * asks the same question); taking something out of a list while it still exists, or ending
  * something that can be started again (a `danger` `Button` with an asking write, until a page
  * needs `RemoveButton`); the remove icon of a row in a form, which is not saved until the form is.

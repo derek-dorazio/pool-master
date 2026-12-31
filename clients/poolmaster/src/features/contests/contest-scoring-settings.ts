@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ScoringDefinition, describeKnockoutRoundPoints, type GamePickBasis, type SportVocabulary } from '@poolmaster/contract';

@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { roomPick, selectionStateAsked, selectRoomPickWrite, useSelectionStateQuery } from './use-selection-state';
 import { useIsWaitedOn } from '@/lib/api-writes';
@@ -9,7 +8,7 @@ import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
-import { ErrorState, formatDateTimeDisplay, LoadingState, PicksSavedLine, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { ErrorState, formatDateTimeDisplay, LoadingState, PicksSavedLine, StatStrip, Text, useDisplayPreferences, formText } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import {
   lineupRulesFor,

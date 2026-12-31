@@ -30,7 +30,8 @@ export function createChampionshipHandlers(service: ChampionshipService, calenda
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    return reply.send(toChampionshipCalendarResponse(await calendar.getCalendar(request.params.id)));
+    const viewer = { userId: request.authUser?.userId as string, isRootAdmin: request.authUser?.isRootAdmin === true };
+    return reply.send(toChampionshipCalendarResponse(await calendar.getCalendar(request.params.id, viewer)));
   }
 
   async function getCurrentChampionshipYear(

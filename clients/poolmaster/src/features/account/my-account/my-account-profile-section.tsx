@@ -7,8 +7,7 @@ import { z } from 'zod';
 import { updateUserProfile, type UserDto } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { authMeReads, setAuthSessionUser } from '@/features/auth/auth-session-cache';
-import { FormField, FormModal, Input, SectionCard, SectionRow, SectionRows, showToast } from '@/features/shared/ui';
-import { formText } from '@/features/shared/ui/form-text';
+import { FormField, FormModal, Input, SectionCard, SectionRow, SectionRows, showToast, formText } from '@/features/shared/ui';
 import { useSectionDialog } from './use-section-dialog';
 import { ownEmailPreferenceReads } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
@@ -96,20 +95,20 @@ export function MyAccountProfileSection({ user }: { user: UserDto }) {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {PROFILE_FIELDS.map((field) => (
-            <FormField
-              className={field.wide ? 'sm:col-span-2' : undefined}
-              error={form.formState.errors[field.name]?.message}
-              key={field.name}
-              label={field.label}
-            >
-              <Input
-                autoComplete={field.autoComplete}
-                data-testid={field.testId}
-                disabled={isPending}
-                type={field.name === 'email' ? 'email' : 'text'}
-                {...form.register(field.name, { onChange: () => mutation.reset() })}
-              />
-            </FormField>
+            <div className={field.wide ? 'sm:col-span-2' : undefined} key={field.name}>
+              <FormField
+                error={form.formState.errors[field.name]?.message}
+                label={field.label}
+              >
+                <Input
+                  autoComplete={field.autoComplete}
+                  data-testid={field.testId}
+                  disabled={isPending}
+                  type={field.name === 'email' ? 'email' : 'text'}
+                  {...form.register(field.name, { onChange: () => mutation.reset() })}
+                />
+              </FormField>
+            </div>
           ))}
         </div>
       </FormModal>

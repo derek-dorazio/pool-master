@@ -20,7 +20,7 @@ describe('TeamAvatar', () => {
 
     expect(screen.getByLabelText('Team icon')).toHaveClass(
       squareClass,
-      getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_OCEAN).themeClass,
+      `team-icon-theme-${getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_OCEAN).theme}`,
     );
     expect(screen.getByLabelText('Team icon')).not.toHaveClass('bg-primary/10');
   });
@@ -72,6 +72,6 @@ describe('TeamName', () => {
   it('draws the squad icon beside the name when asked to show it', () => {
     renderInRouter(<TeamName iconKey={TeamIconKey.CAPTAIN_SMILE_OCEAN} name="Blitz" showIcon />);
 
-    expect(screen.getByLabelText('Blitz icon')).toHaveClass(getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_OCEAN).themeClass);
+    expect(screen.getByLabelText('Blitz icon')).toHaveClass(`team-icon-theme-${getTeamIconOption(TeamIconKey.CAPTAIN_SMILE_OCEAN).theme}`);
   });
 });

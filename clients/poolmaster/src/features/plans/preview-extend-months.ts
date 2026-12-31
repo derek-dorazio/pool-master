@@ -1,6 +1,6 @@
 import { zExtendPlanRenewalRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { requestWholeNumbers } from '@/features/shared/ui/request-bounds';
+import { requestWholeNumbers } from '@/features/shared/ui';
 
 /**
  * How far a root admin can move a Premium preview's end, in months from today (#986): every month

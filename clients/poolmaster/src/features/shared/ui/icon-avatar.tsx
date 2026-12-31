@@ -3,13 +3,25 @@ import { cn } from "./class-names";
 
 type IconAvatarProps = {
   children: ReactNode;
-  className?: string;
   label?: string;
   selected?: boolean;
   size?: "sm" | "md" | "lg";
-  /** `custom` sets no colours, for a caller whose `className` brings its own (a team icon's theme). */
-  tone?: "custom" | "default" | "inverse" | "muted";
+} & (
+  | { theme?: never; tone?: keyof typeof toneClassNames }
+  /** A team's colours, in place of a tone. */
+  | { theme: IconAvatarTheme; tone?: never }
+);
+
+/** The colours a team's icon comes in. */
+const themeClassNames = {
+  candy: "team-icon-theme-candy",
+  field: "team-icon-theme-field",
+  midnight: "team-icon-theme-midnight",
+  ocean: "team-icon-theme-ocean",
+  sunset: "team-icon-theme-sunset",
 };
+
+export type IconAvatarTheme = keyof typeof themeClassNames;
 
 const sizeClassNames = {
   sm: "h-9 w-9",
@@ -18,7 +30,6 @@ const sizeClassNames = {
 };
 
 const toneClassNames = {
-  custom: "",
   default: "bg-primary/10 text-primary",
   inverse: "bg-primary text-primary-foreground",
   muted: "bg-background text-muted-foreground",
@@ -27,16 +38,16 @@ const toneClassNames = {
 /**
  * An icon in a rounded square, such as a league's icon.
  *
- * - Props that matter: `size` (`sm`, `md`, `lg`), `tone` (`custom` when the caller's `className`
- *   brings a team's colours), `selected`.
+ * - Props that matter: `size` (`sm`, `md`, `lg`), `tone`, or `theme` for a team's
+ *   colours in its place, `selected`.
  * - Don't: use it for a team; that is `TeamAvatar` in `features/teams`.
  */
 export function IconAvatar({
   children,
-  className,
   label,
   selected = false,
   size = "md",
+  theme,
   tone = "default",
 }: IconAvatarProps) {
   return (
@@ -46,9 +57,8 @@ export function IconAvatar({
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-2xl border",
         sizeClassNames[size],
-        toneClassNames[tone],
+        theme === undefined ? toneClassNames[tone] : themeClassNames[theme],
         selected ? "border-primary" : "border-transparent",
-        className,
       )}
     >
       {children}

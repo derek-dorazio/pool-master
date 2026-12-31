@@ -1592,11 +1592,11 @@ describe('League payments', () => {
     expect(lines).toHaveLength(3);
     expect(lines[0]).toHaveTextContent('Casey Commissioner');
     expect(lines[0]).toHaveTextContent('$0');
-    expect(within(lines[0]).getByRole('link', { name: 'Masters Pool: 50 to 100 entries, free while payments are off' }))
+    expect(payments.getByRole('link', { name: /^Masters Pool: 50 to 100 entries, free while payments are off/ }))
       .toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
     // A deleted contest's line keeps its description, with nothing to link to.
-    expect(within(lines[1]).queryByRole('link')).not.toBeInTheDocument();
-    expect(within(lines[2]).getByRole('link', { name: 'Live Pool: up to 50 entries, free while payments are off' }))
+    expect(payments.getAllByRole('link')).toEqual([lines[0], lines[2]]);
+    expect(payments.getByRole('link', { name: /^Live Pool: up to 50 entries, free while payments are off/ }))
       .toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-2');
     expect(listLeaguePaymentsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
   });

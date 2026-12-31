@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 import { useNavigate } from "react-router";
-import { Select } from "./form-field";
+import { SelectFrame } from "./form-field";
 import { IconFrame } from "./icon";
 import { useAddressChoice } from "./use-address-choice";
 
@@ -122,7 +122,7 @@ function PickerBox({ label, onChange, options, testId, value }: Omit<FilterPicke
   return (
     <div className="relative inline-flex max-w-full items-center rounded-md border border-border bg-card text-sm text-muted-foreground transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring hover:border-foreground/50 focus-within:hover:border-primary">
       <label className="shrink-0 pl-3" htmlFor={id}>{label}</label>
-      <Select
+      <SelectFrame
         className="h-9 w-auto min-w-0 max-w-[16rem] cursor-pointer max-sm:max-w-none appearance-none truncate rounded-md border-0 bg-transparent py-0 pl-2 pr-9 font-semibold max-sm:h-11"
         data-testid={testId}
         id={id}
@@ -136,7 +136,7 @@ function PickerBox({ label, onChange, options, testId, value }: Omit<FilterPicke
         ) : (
           <PickerOption key={option.value} option={option} />
         )))}
-      </Select>
+      </SelectFrame>
       <IconFrame className="pointer-events-none absolute right-3 h-4 w-4" icon={ChevronDown} tone="default" />
     </div>
   );

@@ -6,6 +6,7 @@ import { cn } from "./class-names";
 import { asText, type DataGridColumnType } from "./data-grid-filters";
 import type { TonedEnum } from "./enum-tones";
 import { FactValue, type DateRangeValue, type Fact } from "./fact-kinds";
+import { Text } from "./text";
 
 /** The row's own link, for the cell that carries it. */
 type RowLink = { to: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">;
@@ -14,7 +15,7 @@ type RowLink = { to: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "h
 function factOf<TData>(type: DataGridColumnType<TData>, value: unknown, row: TData): Fact | null {
   switch (type.kind) {
     case "text":
-      return { kind: "text", text: asText(value ?? "") };
+      return { kind: "text", detail: type.detail?.(row), text: asText(value ?? "") };
     case "boolean":
       return { kind: "boolean", value: typeof value === "boolean" ? value : null };
     case "date":
@@ -36,11 +37,35 @@ function factOf<TData>(type: DataGridColumnType<TData>, value: unknown, row: TDa
   }
 }
 
+/** The cell's fact, when its column names a kind and draws nothing of its own. */
+function factOfCell<TData>(cell: Cell<TData, unknown>): Fact | null {
+  const { cell: ownCell, meta } = cell.column.columnDef;
+  return ownCell === undefined && meta?.type ? factOf(meta.type, cell.getValue(), cell.row.original) : null;
+}
+
+/** What a cell draws, wherever it stands: its own column, or under the name on a phone. */
+function CellContent<TData>({ cell, testId }: { cell: Cell<TData, unknown>; testId: string }) {
+  const fact = factOfCell(cell);
+  return fact ? <FactValue fact={fact} testId={testId} /> : flexRender(cell.column.columnDef.cell, cell.getContext());
+}
+
+/** The column that folds under the name, drawn there on a phone in the name's own muted lines. */
+function FoldedCell<TData>({ gridTestId, nameCell }: { gridTestId: string; nameCell: Cell<TData, unknown> }) {
+  const folded = nameCell.row.getVisibleCells().find(({ column }) => column.columnDef.meta?.screen === "foldsUnderName");
+  if (folded === undefined) return null;
+  const testId = `${gridTestId}-${folded.column.id}-${folded.row.id}-folded`;
+  return (
+    <div className="mt-0.5 sm:hidden" data-testid={testId}>
+      <Text as="div" variant="caption"><CellContent cell={folded} testId={`${testId}-value`} /></Text>
+    </div>
+  );
+}
+
 /**
  * One cell's content: the column's own drawing where it has one, else the fact its kind makes of
  * the row, drawn by `FactValue` with the test id `<grid>-<column>-<row>`. A row that opens a page
- * has its link on its first cell: on the name alone where that is a name, so the name's (i) stays
- * outside it.
+ * has its link on its first cell: on the name alone where that is a name, so the name's (i) and the
+ * lines under it stay outside it.
  */
 export function DataGridCell<TData>({ cell, gridTestId = "data-grid", rowLink }: {
   cell: Cell<TData, unknown>;
@@ -48,20 +73,20 @@ export function DataGridCell<TData>({ cell, gridTestId = "data-grid", rowLink }:
   /** Set on the row's first cell when the row opens a page. */
   rowLink?: RowLink;
 }) {
-  const { cell: ownCell, meta } = cell.column.columnDef;
-  const fact = ownCell === undefined && meta?.type ? factOf(meta.type, cell.getValue(), cell.row.original) : null;
+  const fact = factOfCell(cell);
   const testId = `${gridTestId}-${cell.column.id}-${cell.row.id}`;
   if (fact?.kind === "name") {
-    const isPinned = meta?.pinned === "start";
+    const isPinned = cell.column.columnDef.meta?.pinned === "start";
     const { to = fact.to, ...linkProps } = rowLink ?? {};
     return (
       // Pinned, the cell keeps one width, so the columns scrolling under it start at one place.
       <div className={isPinned ? "w-48 sm:w-72" : undefined}>
         <FactValue fact={{ ...fact, to }} isOneLine={isPinned} linkProps={rowLink && { ...linkProps, "data-row-link": "" }} testId={testId} />
+        <FoldedCell gridTestId={gridTestId} nameCell={cell} />
       </div>
     );
   }
-  const content = fact ? <FactValue fact={fact} testId={testId} /> : flexRender(ownCell, cell.getContext());
+  const content = <CellContent cell={cell} testId={testId} />;
   return rowLink ? (
     <Link {...rowLink} className={cn("inline-flex text-left hover:underline", rowLink.className)} data-row-link="">{content}</Link>
   ) : content;

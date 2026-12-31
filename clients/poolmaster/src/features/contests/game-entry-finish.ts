@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { GamePicksResponse } from '@/lib/api';
 import { parseTiebreakerGuess } from './contest-tiebreaker';

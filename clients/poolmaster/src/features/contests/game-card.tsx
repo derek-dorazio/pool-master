@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
 import {
   Chip,
-  cn,
   EnumBadge,
   formatDateTimeDisplay,
   InlinePair,
@@ -116,7 +115,7 @@ export function GameCard<TAnswer = never, TRequest extends WriteRequest = never,
 }: GameCardProps<TAnswer, TRequest, TShown>) {
   const displayPreferences = useDisplayPreferences();
   const drawnSides = (
-    <div className={cn('grid gap-2', sides.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+    <div className={`grid gap-2 ${sides.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
       {sides.map((side, index) => (side === null
         ? <SideToBeDecided key={index} />
         : <GameSideLine key={side.id} side={side} testId={testId} />))}
@@ -124,7 +123,7 @@ export function GameCard<TAnswer = never, TRequest extends WriteRequest = never,
   );
   return (
     <li
-      className={cn('rounded-lg border border-border bg-background', density === 'compact' ? 'space-y-2 p-3' : 'space-y-3 p-4')}
+      className={`rounded-lg border border-border bg-background ${density === 'compact' ? 'space-y-2 p-3' : 'space-y-3 p-4'}`}
       data-testid={testId}
     >
       <Text as="div" variant="caption">

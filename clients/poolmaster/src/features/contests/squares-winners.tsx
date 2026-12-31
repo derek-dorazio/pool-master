@@ -57,7 +57,7 @@ export function SquaresWinners({
                     <span className="flex flex-wrap items-center gap-1">
                       <Text variant="strong" weight="semibold">{winner.entryName ?? displayString('page.contests.winnersNoWinner')}</Text>
                       {winner.entryName !== null && squadId ? (
-                        <EntryDetailsPeek className="-my-2" entryName={winner.entryName} leagueCode={leagueCode} leagueId={leagueId} squadId={squadId} testId={`squares-winner-${periodNumber}-peek`} />
+                        <EntryDetailsPeek entryName={winner.entryName} leagueCode={leagueCode} leagueId={leagueId} squadId={squadId} testId={`squares-winner-${periodNumber}-peek`} />
                       ) : null}
                       {isMine ? (
                         <>
