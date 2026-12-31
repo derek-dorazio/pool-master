@@ -235,6 +235,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
 The pieces that draw this are in transition; see `architecture-principles.md` §5 row M.
 A page chooses none of it and passes none of it: a new page gets an entry in its mode's
 navigation map, and the app shell draws the bar and rows from the map and the address.
+Where §12 still describes sport chips or a tab strip inside a page (its items 9, 18 and 19),
+that is what stands until its page moves, and nothing new copies it; at phone width chips
+give way to a grouped filter picker (`FilterPicker`).
 
 1. **The app bar is on every screen and does not change**: the mark, the league picker and
    the account menu. The league picker is a chooser, not a menu; it is hidden only for a root
@@ -245,8 +248,8 @@ navigation map, and the app shell draws the bar and rows from the map and the ad
    and lettering and differ in colour, so a person always knows which area they are in. A root
    admin sees only Manage.
 3. **Level 2 is the row attached under the bar.** No gap, a lighter shade of the bar's own
-   colour, a small pointer under the chosen bar item, gold under the chosen item of each
-   level. There is one second level: an area's tools and a page's views are the same thing.
+   colour, a small pointer under the chosen bar item, and gold under the chosen item of the
+   row; a bar item with no row under it carries the gold itself. There is one second level: an area's tools and a page's views are the same thing.
 4. **Level 3 is rare.** A slim row attached under level 2 the same way, smaller and plainer.
    Only where a level 2 page has parts of its own, and on a member page only after a UX
    review. Three rows is the limit.
