@@ -35,10 +35,11 @@ export function DetailsPeek({
   /**
    * `icon` is the (i) after a thing's name; `text` makes a value itself the way in, dotted
    * underneath, such as a team's wins on a leaderboard opening the games it played.
+   * `count` is that look for a value on its own rather than in a table line (`CountPeek`).
    * `cell` makes a whole board cell the way in, such as a squares box opening its holder: the
    * `icon` is the cell's content, which draws its own look.
    */
-  trigger?: "cell" | "icon" | "text";
+  trigger?: "cell" | "count" | "icon" | "text";
 }) {
   return (
     <InfoPopover

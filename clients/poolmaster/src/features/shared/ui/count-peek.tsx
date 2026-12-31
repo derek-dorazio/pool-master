@@ -1,10 +1,14 @@
 import { displayString } from "@poolmaster/contract/display-strings";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { DetailsPeek, PeekTitle } from "./details-peek";
 import { QueryState } from "./state";
 import { Text } from "./text";
 
-/** How long the names stay fresh, so opening the same count again reads nothing. */
+/**
+ * How long the names stay fresh, so opening the same count again reads nothing. The count comes from
+ * the page's own read, so for this long the two can differ by a name that has just come or gone.
+ */
 const NAMES_STALE_MS = 5 * 60_000;
 
 /**
@@ -43,7 +47,7 @@ export function CountPeek<TAnswer, TError, TRow, TKey extends QueryKey>({ count,
   if (count === null) return null;
   const read = { ...names, retry: false, staleTime: NAMES_STALE_MS };
   return (
-    <Text variant="caption">
+    <Text as="div" variant="caption">
       <DetailsPeek
         icon={count}
         label={title}
@@ -52,7 +56,7 @@ export function CountPeek<TAnswer, TError, TRow, TKey extends QueryKey>({ count,
           queryClient.query(read).catch(() => undefined);
         }}
         testId={testId}
-        trigger="text"
+        trigger="count"
       >
         <Names nameOf={nameOf} read={read} testId={testId} title={title} />
       </DetailsPeek>
@@ -79,8 +83,24 @@ function Names<TAnswer, TError, TRow, TKey extends QueryKey>({ nameOf, read, tes
         testId={testId}
       >
         {/* About ten lines, then the names scroll inside the card. */}
-        {(rows) => <p className="max-h-52 overflow-y-auto text-muted-foreground">{rows.map(nameOf).join(", ")}</p>}
+        {(rows) => <NameRun title={title}>{rows.map(nameOf).join(", ")}</NameRun>}
       </QueryState>
+    </div>
+  );
+}
+
+/** The run of names: when there are more than fit, a stop of its own that the keyboard can scroll, named by the card's title. */
+function NameRun({ children, title }: { children: ReactNode; title: string }) {
+  const [scrolls, setScrolls] = useState(false);
+  return (
+    <div
+      className="max-h-52 overflow-y-auto text-muted-foreground"
+      ref={(node) => {
+        if (node) setScrolls(node.scrollHeight > node.clientHeight);
+      }}
+      {...(scrolls ? { "aria-label": title, role: "region", tabIndex: 0 } : {})}
+    >
+      {children}
     </div>
   );
 }

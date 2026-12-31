@@ -4,7 +4,7 @@ import { formatContestTypeName, formatParticipantCount, ContestType, type Sport,
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
-import { ChoiceCard, ChoiceCardText, CountPeek, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { ChoiceCard, ChoiceCardText, CountPeek, FormSection, Stack, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { offeringParticipantsQueryOptions } from '../contest-offering-participants-query';
 import { FORMAT_CHOICES, formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 import type { WaitingFormat } from './use-create-contest-form';
@@ -18,7 +18,7 @@ function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
     ? null
     : [offering.startsAt, offering.endsAt ?? offering.startsAt].map((date) => formatDateDisplay(date, displayPreferences));
   return (
-    <span className="min-w-0 flex-1">
+    <span className="block min-w-0 flex-1">
       <Text size="inherit" tone="inherit" weight="semibold">{offering.label}</Text>
       {dates === null ? null : (
         <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
@@ -66,14 +66,14 @@ function CoversChoice({
     <div className="grid gap-2" data-testid="create-contest-covers">
       <Text variant="meta">{displayString('page.contests.createCovers')}</Text>
       {offerings.length < 2 ? (
-        <div className="grid justify-items-start gap-1">
+        <Stack gap="tight">
           <OfferingCoverage offering={selected} />
           <CoversCount leagueId={leagueId} offering={selected} participant={participant} />
-        </div>
+        </Stack>
       ) : (
         <div aria-label={displayString('page.contests.createCovers')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
           {offerings.map((offering) => (
-            <div className="grid gap-1" key={offering.startingSlotId}>
+            <Stack gap="tight" key={offering.startingSlotId}>
               <ChoiceCard
                 isSelected={offering.startingSlotId === selected.startingSlotId}
                 onSelect={() => onSelect(offering.startingSlotId)}
@@ -82,7 +82,7 @@ function CoversChoice({
                 <OfferingCoverage offering={offering} />
               </ChoiceCard>
               <CoversCount leagueId={leagueId} offering={offering} participant={participant} />
-            </div>
+            </Stack>
           ))}
         </div>
       )}

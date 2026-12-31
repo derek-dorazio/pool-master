@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { cn } from "./class-names";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { HOVER_CLOSE_GRACE_MS } from "./popover-timing";
 import { Tile } from "./tile";
 
@@ -13,6 +13,8 @@ const TRIGGER_LOOK = {
   inline: "-m-1 inline-flex items-center justify-center rounded-full p-1 transition hover:bg-muted/50",
   // Padding with a matching negative margin: a bigger target to tap, no taller a row.
   text: "-mx-1 -my-2 rounded-sm px-1 py-2 underline decoration-dotted underline-offset-2",
+  // The text look for a value that stands on its own rather than in a table line: a full tap target on a phone.
+  count: `-mx-1 -my-2 rounded-sm px-1 py-2 underline decoration-dotted underline-offset-2 max-sm:my-0 ${PHONE_TAP_TARGET}`,
   // The whole cell is the button; the cell inside draws the look.
   cell: "block size-full rounded-[inherit] text-inherit",
 } as const;
@@ -21,7 +23,8 @@ const SCREEN_GUTTER = 16;
 /**
  * A small icon button that keeps secondary facts out of the way: hovering it with a mouse, or
  * tapping or pressing it, shows them in a callout. Leaving it, tapping it again, tapping elsewhere or Escape
- * hides them. Tap is the phone's way in, since a phone has no hover. The pointer can move from
+ * hides them, and so does moving the keyboard's focus on past the callout. Escape from inside the
+ * callout gives focus back to the icon. Tap is the phone's way in, since a phone has no hover. The pointer can move from
  * the icon into the callout, to reach a link there, without it closing: the space between them is
  * part of the callout, and the callout waits a moment after the mouse leaves before it closes. The callout's content
  * mounts only while it is open, so content that reads data reads it when first opened.
@@ -57,9 +60,10 @@ export function InfoPopover({
   /**
    * `icon` is a round icon button; `inline` is the same, no taller than the small text it sits in; `text` is a value in a line of text, such as a score in a
    * table cell, dotted underneath to say it opens, and no taller than the text around it.
+   * `count` is that look for a value that stands on its own, with a full tap target on a phone.
    * `cell` fills a small cell of a board, such as a squares box, which draws its own look.
    */
-  trigger?: "cell" | "icon" | "inline" | "text";
+  trigger?: "cell" | "count" | "icon" | "inline" | "text";
 }) {
   // Hover opens it while the mouse is over it; a tap or click pins it open until tapped again.
   // Only a mouse hovers: a phone's tap also fires enter, which would fight the tap's toggle.
@@ -73,6 +77,7 @@ export function InfoPopover({
   const isOpen = isHovered || isPinned;
   const panelId = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelHover = () => {
@@ -93,11 +98,11 @@ export function InfoPopover({
       top: rect?.bottom ?? 0,
     });
   };
-  const close = () => {
+  const close = useCallback(() => {
     cancelHover();
     setIsHovered(false);
     setIsPinned(false);
-  };
+  }, []);
 
   // A fixed callout stays put while the page moves, so it follows its icon on scroll and resize.
   useEffect(() => {
@@ -112,19 +117,43 @@ export function InfoPopover({
     };
   }, [isOpen]);
 
-  // A tap elsewhere closes a pinned callout. Blur alone misses it: Safari does not focus a
-  // tapped button, so it never blurs.
+  // Escape closes it wherever the focus is in it, and also once a focused button in it, such as
+  // Retry, has gone and left the focus nowhere. Focus lost with the callout goes back to the icon.
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+      const focused = document.activeElement;
+      if (rootRef.current?.contains(focused) || (isPinned && focused === document.body)) {
+        buttonRef.current?.focus();
+      }
+      close();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [close, isOpen, isPinned]);
+
+  // A tap elsewhere, or focus arriving elsewhere, closes a pinned callout. The button's blur alone
+  // misses both: Safari does not focus a tapped button, and focus may leave from inside the callout.
   useEffect(() => {
     if (!isPinned) {
       return undefined;
     }
-    const closeOnOutsideTap = (event: PointerEvent) => {
+    const closeFromOutside = (event: Event) => {
       if (!rootRef.current?.contains(event.target as Node)) {
         setIsPinned(false);
       }
     };
-    document.addEventListener("pointerdown", closeOnOutsideTap);
-    return () => document.removeEventListener("pointerdown", closeOnOutsideTap);
+    document.addEventListener("pointerdown", closeFromOutside);
+    document.addEventListener("focusin", closeFromOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeFromOutside);
+      document.removeEventListener("focusin", closeFromOutside);
+    };
   }, [isPinned]);
 
   return (
@@ -174,11 +203,7 @@ export function InfoPopover({
           placeCallout();
           setIsPinned((pinned) => !pinned);
         }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            close();
-          }
-        }}
+        ref={buttonRef}
         type="button"
       >
         {icon}
