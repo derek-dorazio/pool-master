@@ -5,7 +5,7 @@
  */
 
 import type { ContestEntry, ContestWithDraw } from '@poolmaster/shared/domain';
-import { ContestEntryOperationError } from '../contests/entry-operation-error';
+import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError } from '../contests/entry-operation-error';
 import type { ContestService, EntryDetailsChange } from '../contests/service';
 import { selectionErrors } from './selection-errors';
 
@@ -26,8 +26,10 @@ export async function saveEntryDetails(
 ): Promise<ContestEntry | null> {
   if (change.name === undefined && change.tiebreakerValue === undefined) return null;
   try {
-    return await owner.changeEntryDetails(contest, entryId, change);
+    return await owner.changeEntryDetails(contest, entryId, change, 'entryName');
   } catch (error) {
+    if (error instanceof EntryNameTakenError) throw selectionErrors.entryNameTaken(error);
+    if (error instanceof EntryGuessRefusedError) throw selectionErrors.entryGuessRefused(error);
     if (error instanceof ContestEntryOperationError) throw selectionErrors.entryDetailsRefused(error);
     throw error;
   }

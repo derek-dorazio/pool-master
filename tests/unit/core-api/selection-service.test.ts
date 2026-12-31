@@ -29,7 +29,7 @@ import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
-import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
+import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -1213,17 +1213,18 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it.each([
-    ['CONTEST_ENTRY_NAME_DUPLICATE', 409],
-    ['CONTEST_TIEBREAKER_NOT_TAKEN', 409],
-    ['CONTEST_TIEBREAKER_OUT_OF_RANGE', 422],
-  ] as const)('refuses the submit with the entry owner\'s own words, %s as a %i, and sends no confirmation, when what it carries is refused', async (code, statusCode) => {
+    [new EntryNameTakenError('entryName'), 409, { field: 'entryName' }],
+    [new EntryGuessRefusedError('No tiebreaker', 'CONTEST_TIEBREAKER_NOT_TAKEN'), 409, { field: 'tiebreakerValue' }],
+    [new EntryGuessRefusedError('Out of range', 'CONTEST_TIEBREAKER_OUT_OF_RANGE'), 422, { field: 'tiebreakerValue' }],
+    [new ContestEntryOperationError('Locked', 'CONTEST_ENTRY_LOCKED'), 409, undefined],
+  ])('refuses the submit with the entry owner\'s own code, words and field (%s), and sends no confirmation, when what it carries is refused', async (refused, statusCode, details) => {
     const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
     deps.entryReceipts = { sendEntrySubmittedEmails };
-    deps.entryDetails = stubInstance(ContestService, { changeEntryDetails: () => Promise.reject(new ContestEntryOperationError('The owner\'s words', code)) });
+    deps.entryDetails = stubInstance(ContestService, { changeEntryDetails: () => Promise.reject(refused) });
 
     await expect(service.submitEntry({ ...submitEntryInput(), entryName: 'Sunday Charge', tiebreakerValue: 9 }))
-      .rejects.toMatchObject({ name: 'SelectionError', message: 'The owner\'s words', code, statusCode });
+      .rejects.toMatchObject({ name: 'SelectionError', message: refused.message, code: refused.code, statusCode, details });
     expect(sendEntrySubmittedEmails).not.toHaveBeenCalled();
   });
 

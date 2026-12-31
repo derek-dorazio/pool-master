@@ -16,6 +16,8 @@ import {
   type ContestRules,
   type ContestScoring,
 } from '@poolmaster/shared/domain';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import { zSaveGamePicksRequest, zSubmitContestEntryRequest, zUpdateContestEntryRequest } from '@poolmaster/contract/sdk/schemas';
 import { GamePicksResponseSchema, SelectionStateResponseSchema, type ErrorEnvelope } from '@poolmaster/shared/dto';
 import { RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { expectDefined } from '../../support/expect-defined';
@@ -173,10 +175,17 @@ async function seedCompleteDraft(contestType: PredictionType | RosterType, { tie
     if (!takesTiebreaker(contestType)) return;
     await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: entry.id }, data: { tiebreakerValue } });
   };
-  return { entry, submit, save, stored, giveTiebreaker };
+  /** The entry's own edit, which spells the name `name`. */
+  const edit = async (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/contests/${contest.id}/entries/${entry.id}`, headers, payload });
+  return { edit, entry, submit, save, stored, giveTiebreaker };
 }
 
-const refusal = (answer: Awaited<ReturnType<Awaited<ReturnType<typeof seedCompleteDraft>>['submit']>>) => [answer.statusCode, answer.json<Partial<ErrorEnvelope>>().error?.code];
+/** A refusal's status and code, and the request field it is about where it names one, read as the web app reads it (#4312). */
+const refusal = (answer: Awaited<ReturnType<Awaited<ReturnType<typeof seedCompleteDraft>>['submit']>>) => {
+  const { error } = answer.json<Partial<ErrorEnvelope>>();
+  const field = refusedFieldOf(error);
+  return [answer.statusCode, error?.code, ...(field === undefined ? [] : [field])];
+};
 
 describe('a submit that carries the entry\'s name and tiebreaker saves all of it or none (#4313)', () => {
   it.each(EVERY_TYPE)('submits a %s entry with the name and tiebreaker it carries, and answers with both', async (contestType) => {
@@ -209,7 +218,7 @@ describe('a submit that carries the entry\'s name and tiebreaker saves all of it
     const { submit, stored, giveTiebreaker } = await seedCompleteDraft(contestType);
     await giveTiebreaker(20);
 
-    expect(refusal(await submit({ entryName: 'taken', ...guessFor(contestType, 41) }))).toEqual([409, 'CONTEST_ENTRY_NAME_DUPLICATE']);
+    expect(refusal(await submit({ entryName: 'taken', ...guessFor(contestType, 41) }))).toEqual([409, 'CONTEST_ENTRY_NAME_DUPLICATE', 'entryName']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: guessStored(contestType, 20) });
   });
 
@@ -217,7 +226,7 @@ describe('a submit that carries the entry\'s name and tiebreaker saves all of it
     const { submit, stored, giveTiebreaker } = await seedCompleteDraft(contestType);
     await giveTiebreaker(20);
 
-    expect(refusal(await submit({ entryName: 'Sunday Charge', tiebreakerValue: OUT_OF_RANGE }))).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE']);
+    expect(refusal(await submit({ entryName: 'Sunday Charge', tiebreakerValue: OUT_OF_RANGE }))).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE', 'tiebreakerValue']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: guessStored(contestType, 20) });
   });
 
@@ -232,7 +241,7 @@ describe('a submit that carries the entry\'s name and tiebreaker saves all of it
   it.each(EVERY_TYPE)('refuses a tiebreaker sent with a %s submit to a contest that has none, saving nothing', async (contestType) => {
     const { submit, stored } = await seedCompleteDraft(contestType, { tiebreaker: false });
 
-    expect(refusal(await submit({ entryName: 'Sunday Charge', tiebreakerValue: 41 }))).toEqual([409, 'CONTEST_TIEBREAKER_NOT_TAKEN']);
+    expect(refusal(await submit({ entryName: 'Sunday Charge', tiebreakerValue: 41 }))).toEqual([409, 'CONTEST_TIEBREAKER_NOT_TAKEN', 'tiebreakerValue']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: null });
   });
 
@@ -247,7 +256,7 @@ describe('a submit that carries the entry\'s name and tiebreaker saves all of it
   it.each(TIEBREAKER_PREDICTION_TYPES)('refuses a complete %s submit that neither carries nor has a tiebreaker', async (contestType) => {
     const { submit, stored } = await seedCompleteDraft(contestType);
 
-    expect(refusal(await submit({ entryName: 'Sunday Charge' }))).toEqual([409, 'PREDICTION_TIEBREAKER_MISSING']);
+    expect(refusal(await submit({ entryName: 'Sunday Charge' }))).toEqual([409, 'PREDICTION_TIEBREAKER_MISSING', 'tiebreakerValue']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: null });
   });
 
@@ -272,15 +281,38 @@ describe('a save of game picks that carries the entry\'s name saves all of it or
     const { save, stored, giveTiebreaker } = await seedCompleteDraft(contestType);
     await giveTiebreaker(20);
 
-    expect(refusal(await save({ picks: [], entryName: 'TAKEN', ...guessFor(contestType, 41) }))).toEqual([409, 'CONTEST_ENTRY_NAME_DUPLICATE']);
+    expect(refusal(await save({ picks: [], entryName: 'TAKEN', ...guessFor(contestType, 41) }))).toEqual([409, 'CONTEST_ENTRY_NAME_DUPLICATE', 'entryName']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: guessStored(contestType, 20) });
   });
 
   it.each(TIEBREAKER_PREDICTION_TYPES)('refuses a %s save whose tiebreaker is out of range, keeping the old name', async (contestType) => {
     const { save, stored } = await seedCompleteDraft(contestType);
 
-    expect(refusal(await save({ picks: [], entryName: 'Sunday Charge', tiebreakerValue: OUT_OF_RANGE }))).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE']);
+    expect(refusal(await save({ picks: [], entryName: 'Sunday Charge', tiebreakerValue: OUT_OF_RANGE }))).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE', 'tiebreakerValue']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.DRAFT, tiebreakerValue: null });
+  });
+});
+
+describe('a refusal of an entry\'s name or guess names the field as its request spells it (#4312)', () => {
+  it('the entry edit names `name`, never `entryName`, for a taken name, and `tiebreakerValue` for a guess out of range', async () => {
+    const { edit } = await seedCompleteDraft(ContestType.TIERED);
+
+    expect(refusal(await edit({ name: 'taken' }))).toEqual([400, 'CONTEST_ENTRY_NAME_DUPLICATE', 'name']);
+    expect(refusal(await edit({ tiebreakerValue: OUT_OF_RANGE }))).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE', 'tiebreakerValue']);
+  });
+
+  it('the entry edit names `tiebreakerValue` for a guess on a contest with no tiebreaker', async () => {
+    const { edit } = await seedCompleteDraft(ContestType.TIERED, { tiebreaker: false });
+
+    expect(refusal(await edit({ tiebreakerValue: 41 }))).toEqual([400, 'CONTEST_TIEBREAKER_NOT_TAKEN', 'tiebreakerValue']);
+  });
+
+  it('publishes each field named as a property of every request that sends it', () => {
+    for (const property of ['name', 'tiebreakerValue']) expect(zUpdateContestEntryRequest.shape).toHaveProperty(property);
+    for (const property of ['entryName', 'tiebreakerValue']) {
+      expect(zSubmitContestEntryRequest.shape).toHaveProperty(property);
+      expect(zSaveGamePicksRequest.shape).toHaveProperty(property);
+    }
   });
 });
 
