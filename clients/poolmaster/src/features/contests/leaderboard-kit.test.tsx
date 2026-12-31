@@ -253,8 +253,8 @@ describe('LeaderboardFrame', () => {
     });
 
     expect(screen.getByTestId('contest-winners-winner-names')).toHaveTextContent('Big Hitters');
-    expect(screen.getByTestId('contest-winners-silver')).toHaveTextContent('Lakers 2 · 10 pts');
-    expect(screen.getByTestId('contest-winners-bronze')).toHaveTextContent('Sharks 1 · 9 pts');
+    expect(screen.getByTestId('contest-winners-silver')).toHaveTextContent('Lakers 210 pts');
+    expect(screen.getByTestId('contest-winners-bronze')).toHaveTextContent('Sharks 19 pts');
     expect(screen.getByTestId('contest-winners-yours')).toHaveTextContent('You finished 3rd of 3');
   });
 
