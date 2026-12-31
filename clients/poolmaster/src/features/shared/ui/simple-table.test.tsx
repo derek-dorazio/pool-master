@@ -95,12 +95,13 @@ describe("SimpleTable", () => {
     expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-1", "py-2", "sm:px-2");
   });
 
-  it("keeps a row at least 44px tall on a phone, so presses in two rows never overlap, and leaves a compact table's rows alone", () => {
+  it("keeps a row at least 44px tall on a phone, so presses in two rows never overlap, and in a compact table only a row with something to press", () => {
     const { unmount } = renderTable({});
     expect(screen.getAllByRole("rowgroup")[1]).toHaveClass("max-sm:[&>tr]:h-11");
     unmount();
 
     renderTable({ density: "compact" });
+    expect(screen.getAllByRole("rowgroup")[1]).toHaveClass("max-sm:[&>tr:has(:is(a,button))]:h-11");
     expect(screen.getAllByRole("rowgroup")[1]).not.toHaveClass("max-sm:[&>tr]:h-11");
   });
 
@@ -277,7 +278,7 @@ describe("SimpleTable", () => {
       </SimpleTable>,
     );
 
-    expect(screen.getByTestId("score")).toHaveClass("table-fixed", "[&_tr>*:first-child]:w-2/5", "[&_tr>*:first-child]:break-words");
+    expect(screen.getByTestId("score")).toHaveClass("sm:table-fixed", "[&_tr>*:first-child]:w-2/5", "[&_tr>*:first-child]:wrap-anywhere");
     expect(screen.getByTestId("score")).not.toHaveClass("[&_tr>*:first-child]:truncate");
   });
 

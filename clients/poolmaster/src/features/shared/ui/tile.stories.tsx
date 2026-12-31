@@ -20,7 +20,7 @@ const meta = {
       {
         piece: { Tile },
         kind: "primitive",
-        job: "A bordered box with the one 8px content corner. `emphasis` colours its whole edge: `featured` gold for the one of a set to look at first, `mine` for the viewer's own, `danger` for something to put right before going on. The red fill, `variant=\"danger\"`, is an area whose action destroys something.",
+        job: "A bordered box with the one 8px content corner. `emphasis` colours its whole edge: `featured` gold for the one of a set to look at first, `mine` for the viewer's own, `danger` for something to put right before going on. The red fill, `variant=\"danger\"`, is an area whose action destroys something. `padding=\"none\"` is for content that reaches the edges, such as a list of rows, and clips it to the corners.",
         useWhen: "A card that is not a page section: a landing tile, a panel, a frame for a list.",
         notWhen: [
           { when: "the box has a title", use: { SectionCard } },

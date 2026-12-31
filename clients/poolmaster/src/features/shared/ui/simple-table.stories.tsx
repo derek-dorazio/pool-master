@@ -43,7 +43,7 @@ const meta = {
       {
         piece: { SimpleTable },
         kind: "primitive",
-        job: "A small table with no search, sort or paging, built from TableHead, TableBody, TableRow, TableHeaderCell and TableCell. A first column that stays while the others scroll, one tinted column, the live column (`isLive`), a name beside a few even figures (`columns=\"labelThenEven\"`), a short note under a value, TableCheckCell for a yes or no, and TableGroupRow for a group heading that folds and shows its figures.",
+        job: "A small table with no search, sort or paging, built from TableHead, TableBody, TableRow, TableHeaderCell and TableCell. A first column that stays while the others scroll, one tinted column, the live column (`isLive`), a name beside a few even figures (`columns=\"labelThenEven\"`), a short note under a value, TableCheckCell for a yes or no, a phone row tall enough to press what is in it, and TableGroupRow for a group heading that folds and shows its figures.",
         useWhen: "A top five, a plan comparison whose row names must stay readable on a phone, a short fixed set of rows with columns.",
         notWhen: [
           { when: "it needs search, sort or filters, or can grow", use: { DataGrid } },

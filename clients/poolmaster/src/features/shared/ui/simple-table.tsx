@@ -17,9 +17,9 @@ type Surface = "default" | "inverse";
 /** Whether the first column scrolls away with the rest or stays at the left edge. */
 type FirstColumn = "scrolls" | "stays";
 
-type TableStyle = { density: Density; firstColumn: FirstColumn; surface: Surface };
+type TableStyle = { density: Density; firstColumn: FirstColumn; isBoard: boolean; surface: Surface };
 
-const TableContext = createContext<TableStyle>({ density: "default", firstColumn: "scrolls", surface: "default" });
+const TableContext = createContext<TableStyle>({ density: "default", firstColumn: "scrolls", isBoard: false, surface: "default" });
 
 const TEXT_SIZE: Record<Density, string> = {
   default: "text-xs sm:text-sm",
@@ -74,7 +74,8 @@ const FIRST_CELL_HIGHLIGHTED: Record<Surface, string> = {
   inverse: "[--first-cell:color-mix(in_srgb,var(--primary)_10%,var(--surface-inverse))]",
 };
 
-const LABEL_THEN_EVEN = "table-fixed [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:break-words";
+// On a phone a column still grows to its heading, such as "Total", so none is cut at the edge.
+const LABEL_THEN_EVEN = "sm:table-fixed [&_tr>*]:w-[12%] [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:wrap-anywhere";
 
 const ALIGN: Record<Align, string> = {
   left: "text-left",
@@ -83,6 +84,8 @@ const ALIGN: Record<Align, string> = {
 };
 
 type TableFrameProps = ComponentProps<"table"> & {
+  /** Small pressable cells that must all fit a phone, so its rows keep their own height there. Only `Board` sets it. */
+  isBoard?: boolean;
   /** The table's name for a screen reader, which its scroll box takes too when it is a Tab stop. */
   "aria-label"?: string;
   /** The table's; its scroll box's is the same with `-scroll`. */
@@ -124,10 +127,10 @@ function useOverflows() {
 }
 
 /** A table that still takes classes, only for the shared pieces drawn on one. `index.ts` does not export it. */
-export function TableFrame({ "aria-label": label, className, columns = "fit", density = "default", firstColumn = "scrolls", surface = "default", "data-testid": testId, ...props }: TableFrameProps) {
+export function TableFrame({ "aria-label": label, className, columns = "fit", density = "default", firstColumn = "scrolls", isBoard = false, surface = "default", "data-testid": testId, ...props }: TableFrameProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const { boxRef, overflows, tableRef } = useOverflows();
-  const style = useMemo(() => ({ density, firstColumn, surface }), [density, firstColumn, surface]);
+  const style = useMemo(() => ({ density, firstColumn, isBoard, surface }), [density, firstColumn, isBoard, surface]);
   const stays = firstColumn === "stays";
   return (
     <TableContext.Provider value={style}>
@@ -158,7 +161,7 @@ export function TableFrame({ "aria-label": label, className, columns = "fit", de
   );
 }
 
-export type SimpleTableProps = Unstyled<TableFrameProps>;
+export type SimpleTableProps = Unstyled<Omit<TableFrameProps, "isBoard">>;
 
 /**
  * A table wider than its place scrolls sideways inside its own box, so a page never wraps it.
@@ -180,12 +183,18 @@ export function TableHead({ tone, ...props }: TableHeadProps) {
 }
 
 /**
- * The rows. On a phone each is at least 44px tall, so a (?) or a link in one row is never under the
- * thumb with the next row's. A compact table, a board of small cells or a few figures, keeps its own height.
+ * A phone's row height, so a (?), an (i) or a link in one row is never under the thumb with the
+ * next row's: 44px for every row, or in a compact table for a row that holds a link or a button.
  */
+const PHONE_ROW: Record<Density, string> = {
+  compact: "max-sm:[&>tr:has(:is(a,button))]:h-11",
+  default: "max-sm:[&>tr]:h-11",
+};
+
+/** The rows. On a phone a row is at least 44px tall, except a compact table's row with nothing to press in it. */
 export function TableBody(props: Unstyled<ComponentProps<"tbody">>) {
-  const { density } = useContext(TableContext);
-  return <tbody className={density === "default" ? "max-sm:[&>tr]:h-11" : undefined} {...props} />;
+  const { density, isBoard } = useContext(TableContext);
+  return <tbody className={isBoard ? undefined : PHONE_ROW[density]} {...props} />;
 }
 
 export type TableRowProps = Unstyled<ComponentProps<"tr">> & {

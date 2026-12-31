@@ -35,7 +35,7 @@ export function Board({ caption, columns, renderCell, rows, sideBand, topBand }:
   topBand: BoardBandProps;
 }) {
   return (
-    <TableFrame className="table-fixed border-separate border-spacing-0.5" density="compact">
+    <TableFrame className="table-fixed border-separate border-spacing-0.5" density="compact" isBoard>
       <caption className="sr-only">{caption}</caption>
       <colgroup>
         <col className="w-5" />
