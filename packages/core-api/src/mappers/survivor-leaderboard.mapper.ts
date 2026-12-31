@@ -4,7 +4,7 @@
  * each answer adds its own times (`toBoardReadResponse`).
  */
 
-import type { HomeAway, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import type { HomeAway, MatchSideOutcome, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import { ContestStatus, LeaderboardKind, markSharedPlaces } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
@@ -29,6 +29,8 @@ export interface SurvivorLeaderboardPickGameRow {
   homeAway: HomeAway;
   scheduledDate: Date | null;
   status: MatchStatus;
+  /** How the picked team came out of the game. */
+  outcome: MatchSideOutcome;
   teamScore: number | null;
   opponentScore: number | null;
 }

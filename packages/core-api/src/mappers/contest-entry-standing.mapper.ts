@@ -27,7 +27,7 @@ export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 
 /** The entry in the slot shown. */
 export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;
 
-export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, { answeredAt, checkAgainAt }: BoardCheckTimes): ContestEntryStandingDetailDto {
+export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail & Pick<ContestEntryStandingDetailDto, 'slotMissed'>, { answeredAt, checkAgainAt }: BoardCheckTimes): ContestEntryStandingDetailDto {
   return {
     id: entry.id,
     name: entry.name,
@@ -197,6 +197,7 @@ export function toSurvivorStandingPick(game: PickEmBoardGameRow, scheduledDate: 
       homeAway: picked.homeAway,
       scheduledDate: scheduledDate?.toISOString() ?? null,
       status,
+      outcome: picked.outcome,
       teamScore: null,
       opponentScore: null,
     },

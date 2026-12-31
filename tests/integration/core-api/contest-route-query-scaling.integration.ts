@@ -876,7 +876,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(statements.filter(({ sql }) => sql.includes('COUNT') && sql.includes('"squads"') && !sql.includes('"contest_entries"'))).toHaveLength(1);
   });
 
-  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team alone", async () => {
+  it("GET a contest's entries reads no picks: no statement on the picks table for a contest whose submitted entries hold picks, and each row is the entry's id, name and team, its current pick null", async () => {
     const { contest, commissioner } = await seedRosterContest({ entries: 2, events: 2 });
     expect(await getPrisma().contestEntryPick.count({ where: { entry: { contestId: contest.id } } })).toBeGreaterThan(0);
 
@@ -884,9 +884,63 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
 
     const { entries } = okBody(response, ContestEntryListResponseSchema);
     expect(entries).toHaveLength(2);
-    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['id', 'name', 'squad'], ['id', 'name', 'squad']]);
+    expect(entries.map((entry) => Object.keys(entry).sort())).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(entries.map((entry) => entry.currentPick)).toEqual([null, null]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_picks')).toEqual([]);
     expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_slots')).toEqual([]);
+  });
+
+  /** A two-week prediction contest and the headers of its first entry's team. */
+  const seededForFirstTeam = async (contestType: PredictionType, entries: number) => {
+    const seeded = await seedPredictionContest(contestType, { entries, weeks: 2 });
+    const ownerId = expectDefined(seeded.squads[0]).createdBy;
+    return { ...seeded, own: { headers: authHeaders(ownerId, `test-${ownerId}@integration.test`) } };
+  };
+  const getAs = (url: string, { headers }: { headers: Record<string, string> }) => getApp().inject({ method: 'GET', url: `/api/v1/contests/${url}`, headers });
+  const listFor = async (contestId: string, viewer: { headers: Record<string, string> }) => okBody(await getAs(`${contestId}/entries`, viewer), ContestEntryListResponseSchema).entries;
+
+  it("GET a contest's entries: a survivor team's own row names its pick on the slot the contest's pages open on, submitted or a draft, and nobody else's row does, locked or not (#4380)", async () => {
+    const prisma = getPrisma();
+    const { contest, season, entries, own, commissioner } = await seededForFirstTeam(ContestType.SURVIVOR, 2);
+    const mine = expectDefined(entries[0]).id;
+    const { currentSlotId, coveredSlots } = okBody(await getAs(contest.id, own), ContestResponseSchema).contest;
+    const { contestSeasonSlotId } = expectDefined(coveredSlots.find((slot) => slot.seasonSlotId === currentSlotId));
+    const pickedRow = expectDefined(rowSideTeam(expectDefined(expectDefined(season.at(-1)).games[0]), HOME_SIDE));
+    const { participant } = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: pickedRow }, include: { participant: true } });
+    const myPick = { contestSeasonSlotId, team: participant.name, teamShortName: participant.shortName };
+    const picksSeenBy = async (viewer: typeof own) => new Map((await listFor(contest.id, viewer)).map((entry) => [entry.id, entry.currentPick]));
+
+    expect([...await picksSeenBy(own)]).toEqual([[mine, myPick], [expectDefined(entries[1]).id, null]]);
+    expect([...(await picksSeenBy(commissioner)).values()]).toEqual([null, null]);
+
+    await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: mine, contestSeasonSlotId }, data: { status: ContestEntryStatus.DRAFT, submittedAt: null } });
+    expect((await picksSeenBy(own)).get(mine)).toEqual(myPick);
+    // The entry's own read holds the row of the list, for its team; another team's holds no pick.
+    const detailPick = async (viewer: typeof own) => okBody(await getAs(`${contest.id}/entries/${mine}`, viewer), ContestEntryDetailResponseSchema).entry.currentPick;
+    expect([await detailPick(own), await detailPick(commissioner)]).toEqual([myPick, null]);
+  });
+
+  it("GET a contest's entries: a pick'em team's own row names no pick, with several a week, and none is read (#4380)", async () => {
+    const { contest, own } = await seededForFirstTeam(ContestType.PICK_EM, 2);
+
+    const { result, statements } = await recordStatements(() => listFor(contest.id, own));
+
+    expect(result.map((entry) => entry.currentPick)).toEqual([null, null]);
+    expect(statementsOn(statements, StatementVerb.SELECT, 'contest_entry_round_match_predictions')).toEqual([]);
+  });
+
+  it("GET a survivor contest's entries: the same statements for a team's own 2 entries with a pick each as for 20 (#4380)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/entries',
+      seed: async (count) => {
+        const seeded = await seededForFirstTeam(ContestType.SURVIVOR, count);
+        const squadId = expectDefined(seeded.squads[0]).id;
+        await Promise.all(seeded.entries.map((entry, index) => getPrisma().contestEntry.update({ where: { id: entry.id }, data: { squadId, entryNumber: index + 1 } })));
+        return seeded;
+      },
+      call: ({ contest, own }) => getAs(`${contest.id}/entries`, own),
+      rowsShown: (response) => okBody(response, ContestEntryListResponseSchema).entries.filter((entry) => entry.currentPick !== null).length,
+    });
   });
 
   it('GET one entry: the same statements for its picks in 2 majors as in 20 (#1197)', async () => {
@@ -1815,6 +1869,24 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     };
     expect(picksOf(await get(url, commissioner))).toEqual([[expectDefined(kickedOff).id, 'CORRECT']]);
     expect(picksOf(own)).toHaveLength(3);
+  });
+
+  it.each([
+    ["pick'em", ContestType.PICK_EM],
+    ['survivor', ContestType.SURVIVOR],
+  ] as const)('says a %s week was missed once it locked on a draft, to any member, and not for a submitted week or before the lock (#4381)', async (_kind, contestType) => {
+    const prisma = getPrisma();
+    const { contest, entries, commissioner } = await seedPredictionContest(contestType, { entries: 2, weeks: 2 });
+    const [settledWeek, liveWeek] = (await slotsOf(contest.id)).map((slotId) => expectDefined(slotId));
+    const [draft, submitted] = entries.map((entry) => entry.id);
+    await prisma.contestEntrySlot.updateMany({ where: { contestEntryId: draft, contestSeasonSlotId: liveWeek }, data: { status: ContestEntryStatus.DRAFT, submittedAt: null } });
+    const missed = async (entryId: string | undefined, slotId: string | undefined) => (
+      openedRow(await get(`/api/v1/contests/${contest.id}/leaderboard/entries/${expectDefined(entryId)}?contestSeasonSlotId=${expectDefined(slotId)}`, commissioner)).slotMissed);
+
+    expect([await missed(draft, settledWeek), await missed(draft, liveWeek), await missed(submitted, liveWeek)]).toEqual([false, true, false]);
+
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { contestSlots: { some: { id: liveWeek } } }, data: { locksAt: new Date(Date.now() + DAY) } });
+    expect(await missed(draft, liveWeek)).toBe(false);
   });
 
   it.each<[string, (entries: number) => Promise<{ contest: { id: string } }>, 'REFUSED' | 'NO_PICKS']>([

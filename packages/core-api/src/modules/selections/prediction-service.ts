@@ -73,6 +73,7 @@ import {
   type SurvivorContestRules,
   type SurvivorWeekOutcome,
   hasSportEventStarted,
+  isSlotMissed,
   isEventVisibleTo,
   type ContestTiebreaker,
   tiebreakerGuessIssue,
@@ -1703,7 +1704,7 @@ export class PredictionService {
       && this.findPickIssues(context, context.predictions).length === 0;
     // Of the picks shown only: another team's hidden pick is not told by the value it holds.
     const lockedConfidences = viewGames.flatMap((game) => (game.locked && game.pick !== null && game.pick.confidence !== null ? [game.pick.confidence] : []));
-    const missedWeek = ownEntry && status !== ContestEntryStatus.SUBMITTED && hasSportEventStarted(window, now);
+    const missedWeek = ownEntry && isSlotMissed(window, { submitted: status === ContestEntryStatus.SUBMITTED, out: context.season !== null && isOutBefore(context.season) }, now);
 
     return {
       contestId: contest.id,

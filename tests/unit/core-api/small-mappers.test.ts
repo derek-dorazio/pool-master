@@ -469,7 +469,7 @@ describe('toLiveSurvivorPick', () => {
   it('gives a shown pick its game with the kickoff as an ISO time, null for a game with no kickoff, and answers none for a week with no shown pick', () => {
     const game = {
       opponent: 'Raiders', opponentShortName: 'LV', sideNumber: HOME_SIDE, homeAway: HomeAway.HOME,
-      status: 'SCHEDULED' as const, teamScore: null, opponentScore: null,
+      status: 'SCHEDULED' as const, outcome: 'PENDING' as const, teamScore: null, opponentScore: null,
     };
     const team = { team: 'Chiefs', teamShortName: 'KC' };
 

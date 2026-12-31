@@ -28,6 +28,7 @@ import {
   ContestStatus,
   HomeAway,
   LeaderboardKind,
+  MatchSideOutcome,
   MatchStatus,
   ContestType,
   SeasonSlotStatus,
@@ -850,14 +851,14 @@ describe('ContestService.getSurvivorLeaderboard', () => {
       teamShortName: 'KC',
       game: {
         opponent: 'Raiders', opponentShortName: 'LV', sideNumber: HOME_SIDE, homeAway: HomeAway.HOME,
-        scheduledDate: later(WEEK_1, 24), status: MatchStatus.COMPLETED, teamScore: 20, opponentScore: 10,
+        scheduledDate: later(WEEK_1, 24), status: MatchStatus.COMPLETED, outcome: MatchSideOutcome.WON, teamScore: 20, opponentScore: 10,
       },
     });
     // Cara's Jets lost away to the Bills, 10-20; the Jets have no short name.
     expect(weekOf('Cara', 0)).toMatchObject({
       team: 'Jets',
       teamShortName: null,
-      game: { opponent: 'Bills', opponentShortName: 'BUF', sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, teamScore: 10, opponentScore: 20 },
+      game: { opponent: 'Bills', opponentShortName: 'BUF', sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, outcome: MatchSideOutcome.LOST, teamScore: 10, opponentScore: 20 },
     });
     // A pick not yet kicked off shows neither its team nor its game.
     expect(weekOf('Alice', 1)).toMatchObject({ team: null, teamShortName: null, game: null });

@@ -567,8 +567,8 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
 
     expect(result.entries).toEqual([
-      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false },
-      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true },
+      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false, currentPick: null },
+      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null },
     ]);
   });
 
@@ -585,7 +585,7 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
     const detail = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null }]);
     expect(detail.entry.participants.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
@@ -598,7 +598,7 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, commissioner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null }]);
   });
 
   it('hides another squad\'s picks in entry detail while open and shows the owner their own', async () => {

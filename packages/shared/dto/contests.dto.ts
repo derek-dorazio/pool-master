@@ -234,10 +234,21 @@ export const ContestEntrySummaryDtoSchema = summarySchema('ContestEntrySummaryDt
   id: z.string().describe('The entry\'s id.'),
   name: z.string().describe('The entry\'s name, as its team gave it.'),
   squad: namedRef('The team that made the entry.'),
-}, {}, {
+}, {
+  currentPick: {
+    kind: LoadedKind.CHILD_JOIN,
+    from: 'ContestEntryRoundMatchPrediction',
+    why: 'The viewer\'s own row names its team of the week, so the page asks for no entry\'s picks one by one. One read of the viewer\'s own entries\' picks on one slot, and only in a contest whose entries have one pick a slot.',
+    schema: z.object({
+      contestSeasonSlotId: z.uuid().describe('The covered slot the pick is for: the one the contest\'s pages open on, which `ContestDetailDto.currentSlotId` names by its Season slot (`seasonSlotId`).'),
+      team: z.string().describe('The picked team\'s name.'),
+      teamShortName: z.string().nullable().describe('Its short name; null when it has none.'),
+    }).nullable().describe('In a contest whose entries have one pick a slot (survivor), the viewer\'s own entry\'s pick on the slot the contest\'s pages open on (#4380), submitted or still a draft. Null for another team\'s entry, always, revealed or not; with no pick there, or one voided when its game was postponed or moved; and in every other contest. Don\'t use for: how the pick stands, or another team\'s pick (`getContestEntryStanding`).'),
+  },
+}, {
   what: 'A contest entry',
-  holds: 'its id, its name and the team that made it',
-  leavesOut: 'picks, pick count, slot statuses, tiebreaker or spend',
+  holds: 'its id, its name, the team that made it and, on the viewer\'s own where an entry has one pick a slot, that pick',
+  leavesOut: 'other picks, pick count, slot statuses, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });
 export type ContestEntrySummaryDto = z.infer<typeof ContestEntrySummaryDtoSchema>;

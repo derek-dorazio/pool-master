@@ -66,6 +66,7 @@ export * from './play-order';
 export * from './sports';
 export * from './squares';
 export * from './settled-results';
+export * from './missed-slot';
 export * from './cup-points';
 export * from './cup-counting';
 export * from './championship';

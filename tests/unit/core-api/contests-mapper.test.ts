@@ -11,6 +11,7 @@ import {
   toMyContestEntryListResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
 import type { ContestEntrySummaryRow } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryDto } from '@poolmaster/shared/dto';
 import type { ContestWithSport, SportEvent } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
@@ -212,20 +213,22 @@ describe('contest entry mappers', () => {
     ],
     // The service reads a roster entry's tiebreaker off its one slot row (#2016); none here.
     tiebreakerValue: null,
+    currentPick: null,
     picksCount: 2,
     createdAt: CREATED,
     updatedAt: CREATED,
   };
 
   /** The entry as the entry list answers it. */
-  const listRowOf = (entry: ContestEntrySummaryRow) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
+  const listRowOf = (entry: ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick'>) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
   /** Both slots locked, with no results to show. */
   const nothingOpen = { refusals: new Map(['contest-slot-1', 'contest-slot-2'].map((id) => [id, SlotPicksRefusal.LOCKED])), shownSlotId: null, resultSlotIds: [] };
   const noPicks = { lineupValue: null, participants: [], spends: [] };
 
-  it('maps a list row to the entry\'s id, its name and its team, and nothing else', () => {
-    expect(listRowOf({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
-      .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
+  it('maps a list row to the entry\'s id, its name, its team and its one pick, and nothing else', () => {
+    const currentPick = { contestSeasonSlotId: 'contest-slot-1', team: 'Packers', teamShortName: 'GB' };
+    expect(listRowOf({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad', currentPick }))
+      .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' }, currentPick });
   });
 
   it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, each slot\'s status and why its picks cannot change, the slot its page opens on and those it has results for', () => {

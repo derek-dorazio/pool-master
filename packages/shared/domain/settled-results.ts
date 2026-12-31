@@ -4,7 +4,7 @@
  * a Re-settle of the slot writes it again, and no read works it out from the games' scores
  * (`domain-model-concepts.md` *settle*).
  */
-import { PickOutcome, type SurvivorWeekOutcome } from '@poolmaster/contract';
+import { MatchSideOutcome, PickOutcome, type SurvivorWeekOutcome } from '@poolmaster/contract';
 
 /** How a game pick settled: its outcome once decided. PENDING is never saved. */
 export type SettledPickResult = Exclude<PickOutcome, typeof PickOutcome.PENDING>;
@@ -36,6 +36,24 @@ export interface SettledPick {
 /** A pick's outcome as it is saved: null while it is still to be decided, which is never saved. */
 export function settledPickResultOf(outcome: PickOutcome): SettledPickResult | null {
   return outcome === PickOutcome.PENDING ? null : outcome;
+}
+
+/**
+ * How a straight-up pick's team came out of its game (#4368): as its pick settled, so a result
+ * corrected since moves nothing until a Re-settle, like the rest of a settled week. A settle saves
+ * a tie and a loss alike (BUSTED), so the game says which of the two; a pick not settled is as its
+ * game stands. A PUSH is against a spread, which no survivor pick is.
+ */
+export function settledSideOutcome(pick: PickOutcome, side: MatchSideOutcome): MatchSideOutcome {
+  switch (pick) {
+    case PickOutcome.CORRECT:
+      return MatchSideOutcome.WON;
+    case PickOutcome.BUSTED:
+      return side === MatchSideOutcome.TIED ? side : MatchSideOutcome.LOST;
+    case PickOutcome.PUSH:
+    case PickOutcome.PENDING:
+      return side;
+  }
 }
 
 /**
