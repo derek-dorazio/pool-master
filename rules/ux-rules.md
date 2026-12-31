@@ -233,7 +233,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
 ### Moving around: one bar, three levels (owner 2026-12-30)
 
 The pieces that draw this are in transition; see `architecture-principles.md` §5 row M.
-A page chooses none of it: it says where it sits, and the shared navigation draws the rest.
+A page chooses none of it and passes none of it: a new page gets an entry in its mode's
+navigation map, and the app shell draws the bar and rows from the map and the address.
 
 1. **The app bar is on every screen and does not change**: the mark, the league picker and
    the account menu. The league picker is a chooser, not a menu; it is hidden only for a root
@@ -254,7 +255,8 @@ A page chooses none of it: it says where it sits, and the shared navigation draw
    Commissioner tools bar.
 6. **A list of records is never tabs.** Records are data and the list grows: one is chosen
    with the filter picker or opened from its list.
-7. **Showing part of one list is a switch, not navigation.** Two to four choices, drawn inside
+7. **Showing part of one list is a switch, not navigation.** Two to four views of one list or
+   of one card's subject, drawn inside
    the list's own title bar, never looking like tabs; the choice is kept in the address and a
    count is given in words.
 8. **What is not navigation never looks like it.** No tab look inside a section of a page,
