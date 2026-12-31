@@ -96,6 +96,7 @@ are covered by the `sports/` row, not one row each.
 | Whether a sport league offers the Clutch Card, and which templates a league offers | `clutch-card.ts` | `offersClutchCard`, `playerPickLeagueIds`, `offeredTemplates` |
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
+| Whether tiered rules fit their tiers (picks per tier, counted scores), and the picks per tier the tiers allow | `tiered-roster.ts` | `tieredRulesProblem`, `tieredRosterChoices` |
 | A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |
 | Which contest types pick players | `player-picks.ts` | `picksPlayers`, `PLAYER_PICK_CONTEST_TYPES` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |

@@ -301,7 +301,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
 });
 
 /**
- * A scheduled PGA TOUR event with six tiers and a two-golfer field. One a contest is made on
+ * A scheduled PGA TOUR event with six tiers, a golfer in each. One a contest is made on
  * through the API is first put in a slot its league's tiered template lists (#2014).
  */
 async function tieredGolfEvent(name: string, contestMadeOnIt: boolean) {
@@ -315,7 +315,7 @@ async function tieredGolfEvent(name: string, contestMadeOnIt: boolean) {
   if (contestMadeOnIt) await templateForEvent(prisma, event.id, ContestType.TIERED);
   const slot = await tierSetSlot(prisma, event.id);
   await defineTiersByHand(prisma, slot, TIER_KEYS.map((tierKey, index) => ({ tierKey, tierNumber: index + 1 })));
-  for (const [index, tierKey] of TIER_KEYS.slice(0, 2).entries()) {
+  for (const [index, tierKey] of TIER_KEYS.entries()) {
     const golfer = await prisma.sportLeagueParticipant.create({
       data: { sportLeagueId: await participantLeagueId(prisma, sport.id), name: `Read Once Golfer ${randomUUID().slice(0, 6)}`, participantType: 'INDIVIDUAL', status: 'ACTIVE' },
     });
