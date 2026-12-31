@@ -297,8 +297,8 @@ test.describe('the member journey, acts 1-3', () => {
       // Contest setup lives in Commissioner tools, reached from the league menu.
       await page.getByTestId('league-menu-commissioner-tools').click();
       await page.getByTestId('commissioner-tools-menu-contests').click();
-      await expect(page.getByTestId('manage-contests-page')).toBeVisible();
-      await page.getByTestId('manage-contests-create-link').click();
+      await expect(page.getByTestId('manage-contests')).toBeVisible();
+      await page.getByTestId('manage-contests-create').click();
       await expect(page.getByTestId('create-contest-list-page')).toBeVisible();
       // The list opens on the first sport league in the menu; the run's tour is chosen as a
       // contest types link names it. The list holds every event of the tour ready for contests,
@@ -454,7 +454,7 @@ test.describe('the member journey, acts 1-3', () => {
       await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
       // The hand-off to act 3: the string a commissioner would copy and send.
       state.joinUrl = await joinUrl.inputValue();
-      await expect(page.getByTestId(`league-invitation-${created.invitation.id}`)).toContainText('Join link');
+      await expect(page.getByTestId(`league-waiting-invites-row-${created.invitation.id}`)).toContainText('Join link');
     });
 
     await test.step('the commissioner logs out', async () => {

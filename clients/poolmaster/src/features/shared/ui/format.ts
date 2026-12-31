@@ -14,7 +14,6 @@ import { displayString, SOURCE_LOCALE, type DisplayStringKey } from "@poolmaster
 export {
   formatDateDisplay,
   formatDateTimeDisplay,
-  timeZoneAbbreviation,
   timeZoneGenericName,
   type DisplayPreferences,
 } from "./date-time-format";

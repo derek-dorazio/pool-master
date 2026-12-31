@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { zPasswordResetRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useForm } from "react-hook-form";
@@ -8,8 +7,7 @@ import { requestPasswordReset } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
-import { requestMaxLength } from "@/features/shared/ui/request-bounds";
-import { FormField, HandWiredFormPage, Input, LinkButton, StatusPage } from "@/features/shared/ui";
+import { FormField, HandWiredFormPage, Input, LinkButton, StatusPage, formText, requestMaxLength } from "@/features/shared/ui";
 
 const IDENTIFIER_MAX = requestMaxLength(zPasswordResetRequest.shape.identifier);
 

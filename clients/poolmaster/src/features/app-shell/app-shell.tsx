@@ -22,7 +22,7 @@ import { FORWARDS, pathTo } from "./navigation/pages";
 import { ShellNavigation } from "./navigation/shell-navigation";
 import { useOpenAtTop } from "./use-open-at-top";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
-import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
+import { StatusBadge, Text, TextLink } from "@/features/shared/ui";
 
 /** The public How to Play page (#803): linked from the signed-out header and from every page's footer. */
 const HOW_TO_PLAY_PATH = pathTo("howToPlay");
@@ -168,28 +168,30 @@ export function AppShell() {
             </Link>
 
             {shouldLoadLeagueShell ? (
-              <LeagueSelector
-                activeLeagueCode={activeLeagueCode}
-                className="col-span-2 w-full"
-                commissionerLeagueIds={commissionerLeagueIds}
-                leagues={leagues ?? []}
-                offeredLeagues={offeredLeagues ?? []}
-                onCreateLeague={openCreateLeague}
-                onJoinLeague={() => setJoinLeagueOpen(true)}
-                onNavigate={(path) => {
-                  logger.info(
-                    {
-                      action: "appShell.league.navigate",
-                      data: {
-                        from: location.pathname,
-                        to: path,
+              <div className="col-span-2 w-full min-w-0 lg:max-w-[34rem] lg:flex-1">
+                {/* Its own full-width row on a phone. */}
+                <LeagueSelector
+                  activeLeagueCode={activeLeagueCode}
+                  commissionerLeagueIds={commissionerLeagueIds}
+                  leagues={leagues ?? []}
+                  offeredLeagues={offeredLeagues ?? []}
+                  onCreateLeague={openCreateLeague}
+                  onJoinLeague={() => setJoinLeagueOpen(true)}
+                  onNavigate={(path) => {
+                    logger.info(
+                      {
+                        action: "appShell.league.navigate",
+                        data: {
+                          from: location.pathname,
+                          to: path,
+                        },
                       },
-                    },
-                    "Navigating to selected league from app shell",
-                  );
-                  void navigate(path);
-                }}
-              />
+                      "Navigating to selected league from app shell",
+                    );
+                    void navigate(path);
+                  }}
+                />
+              </div>
             ) : null}
           </div>
 
@@ -254,16 +256,8 @@ export function AppShell() {
 
       <footer className="border-t border-border">
         <Text as="div" variant="meta"><div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 sm:px-6">
-          <Text asChild hoverTone="default" size="inherit" tone="inherit">
-            <Link className={PHONE_TAP_TARGET} data-testid="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>
-              {displayString('page.appShell.appShellHowToPlay')}
-            </Link>
-          </Text>
-          <Text asChild hoverTone="default" size="inherit" tone="inherit">
-            <Link className={PHONE_TAP_TARGET} data-testid="app-shell-footer-plans" to={PLANS_PATH}>
-              {displayString('page.appShell.appShellPlans')}
-            </Link>
-          </Text>
+          <TextLink testId="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>{displayString('page.appShell.appShellHowToPlay')}</TextLink>
+          <TextLink testId="app-shell-footer-plans" to={PLANS_PATH}>{displayString('page.appShell.appShellPlans')}</TextLink>
         </div></Text>
       </footer>
 

@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -16,6 +15,7 @@ import {
   Notice,
   PublicInviteJoinPage,
   SectionCard,
+  formText,
 } from '@/features/shared/ui';
 import { InvitationCard } from './invitation-card';
 import { describeUnusableInvitation, UNKNOWN_INVITATION } from './unusable-invitation';

@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { useState, type ReactNode } from 'react';
 import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
@@ -11,6 +10,7 @@ import {
   Select,
   Textarea,
   showToast,
+  formText,
 } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';

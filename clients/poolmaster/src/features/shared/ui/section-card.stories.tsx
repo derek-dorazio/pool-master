@@ -1,5 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
+import { Award, Eye } from "lucide-react";
 import { Button } from "./button";
 import { Checkbox } from "./form-field";
 import {
@@ -240,4 +241,23 @@ const thirdTimeLucky = storyRead("entries-third-time", () => new Promise<Entry[]
 /** Press Try again twice: the button stays, busy, while the read runs, fails once more, then the body lands. The keyboard keeps its place throughout. */
 export const ReadsTryAgain: StoryObj = {
   render: () => <SectionCard padded reads={thirdTimeLucky} title="Your entries">{(entries) => <Text as="p">{entries.map((entry) => entry.name).join(", ")}</Text>}</SectionCard>,
+};
+
+/** One icon before the title, and before a row's name; a row's (?) says how it works. */
+export const WithIcons: Story = {
+  args: {
+    icon: { icon: Award, tone: "primary" },
+    title: "Champions Cup",
+    children: (
+      <SectionRows>
+        <SectionRow
+          help={{ label: "About best finishes", testId: "story-row-help", text: "Your eight best contests count." }}
+          icon={{ icon: Eye, tone: "muted" }}
+          layout="setting"
+          name="Best finishes"
+          value="8"
+        />
+      </SectionRows>
+    ),
+  },
 };

@@ -1,7 +1,6 @@
 import { cn } from "./class-names";
 
 type ProgressIndicatorProps = {
-  className?: string;
   label: string;
   max?: number;
   /** `danger` draws the bar in the destructive color, for a value past a limit. */
@@ -15,7 +14,6 @@ type ProgressIndicatorProps = {
  * - Props that matter: `value`, `max`, `label`, `tone="danger"` past a limit.
  */
 export function ProgressIndicator({
-  className,
   label,
   max = 100,
   tone = "default",
@@ -25,7 +23,7 @@ export function ProgressIndicator({
   const percentage = max === 0 ? 0 : Math.round((boundedValue / max) * 100);
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 text-sm">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-muted-foreground">{percentage}%</span>

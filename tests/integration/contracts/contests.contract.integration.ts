@@ -212,6 +212,16 @@ describeRepositoryContract<ContestsWorld>(
       });
     });
 
+    describe('ContestRepository.hasAnyInLeague', () => {
+      it('is true for a league whose only contest has finished, and false for one with none while another league has some', async () => {
+        const w = world();
+        const [withFinished, withNone] = [await w.league(), await w.league()];
+        await w.contest(withFinished, [(await w.event({ startDate: at(48) })).id], { status: ContestStatus.COMPLETED });
+
+        expect(await Promise.all([withFinished, withNone].map((league) => w.contests.hasAnyInLeague(league)))).toEqual([true, false]);
+      });
+    });
+
     describe('ContestRepository.findRunningShapesByLeague', () => {
       it('answers the league\'s current contests newest first as the duplicate rule reads them: id, type, preset, covered slots and Game, nothing more', async () => {
         const w = world();

@@ -25,9 +25,9 @@ import {
   Textarea,
   useDisplayPreferences,
   type Fact,
+  formText,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { formText } from '@/features/shared/ui/form-text';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { fieldOutLabel } from './event-field-columns';

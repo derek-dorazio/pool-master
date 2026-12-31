@@ -175,4 +175,11 @@ describe("PeekCard", () => {
     expect(screen.getByTestId("card")).toHaveTextContent("Scottie SchefflerTier1");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("never makes the line it sits in taller, and keeps its 44px target on a phone", () => {
+    render(<div data-testid="line"><DetailsPeek label="About Incubus 1" testId="peek"><PeekCard facts={[]} title="Incubus 1" /></DetailsPeek></div>);
+
+    expect(screen.getByRole("button", { name: "About Incubus 1" })).toHaveClass("max-sm:size-11");
+    expect(screen.getByTestId("line").innerHTML).toMatch(/^<span class="[^"]*-my-2/);
+  });
 });

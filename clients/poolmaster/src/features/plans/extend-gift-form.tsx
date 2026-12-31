@@ -1,8 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { Button, InlineError, Select } from '@/features/shared/ui';
-import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from './preview-extend-months';
-
+import { Button, InlineError } from '@/features/shared/ui';
+import { PREVIEW_EXTEND_MONTHS } from './preview-extend-months';
+import { PreviewMonthsSelect } from './preview-months-select';
 
 /**
  * "Extend free Premium" (#986), for a root admin: one league's gift on its settings page, or every
@@ -34,20 +34,9 @@ export function ExtendGiftForm({
     >
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm text-foreground" htmlFor={`${testId}-months`}>{label}</label>
-        <Select
-          className="w-auto"
-          data-testid={`${testId}-months`}
-          disabled={isPending}
-          id={`${testId}-months`}
-          onChange={(event) => setMonths(Number(event.target.value))}
-          value={months}
-        >
-          {PREVIEW_EXTEND_MONTHS.map((option) => (
-            <option key={option} value={option}>
-              {previewExtendMonthsLabel(option)}
-            </option>
-          ))}
-        </Select>
+        <div>
+          <PreviewMonthsSelect data-testid={`${testId}-months`} disabled={isPending} id={`${testId}-months`} onChange={setMonths} value={months} />
+        </div>
         <Button data-testid={`${testId}-submit`} disabled={isPending} size="sm" type="submit" variant="secondary">
           {isPending ? displayString('page.plans.extendGiftExtending') : displayString('page.plans.extendGiftExtend')}
         </Button>

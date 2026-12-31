@@ -1,8 +1,7 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { FormField, FormModal, Input, SectionNote } from '@/features/shared/ui';
+import { FormField, FormModal, Input, SectionNote, formText } from '@/features/shared/ui';
 import { buildTypedInvitePath } from './league-routing';
 
 /**
