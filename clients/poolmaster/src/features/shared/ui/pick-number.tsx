@@ -28,7 +28,7 @@ export type PickNumber<TRequest> = PickNumberLook & {
 export type TrialPickNumber = PickNumberLook & { choose: (value: number | null) => void };
 
 /** The number of a pick that saves. It is held while anything of the pick's group is on its way: the API may exchange it with another pick's, so it is changed on saved picks only. */
-export function SavingPickNumber<TAnswer, TRequest extends WriteRequest>({ isHeld, number, pick }: { isHeld: boolean; number: PickNumber<TRequest>; pick: Omit<PickAction<TAnswer, TRequest>, "request"> }) {
+export function SavingPickNumber<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ isHeld, number, pick }: { isHeld: boolean; number: PickNumber<TRequest>; pick: Omit<PickAction<TAnswer, TRequest, TShown>, "request"> }) {
   const save = usePickSave(pick);
   // The value on its way, shown until its save lands or is refused.
   const [going, setGoing] = useState<{ value: number | null } | null>(null);

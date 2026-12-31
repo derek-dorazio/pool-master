@@ -220,7 +220,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(predictedSeeds(upset, at(4, 1))).toEqual([row(2), null]);
     // He goes back to chalk, but submits without a tiebreaker first.
     await saveGamePicks({ client: bob.client, path: path(entries.bob), body: { picks: [pick(at(1, 1), 1), pick(at(1, 4), 4), pick(at(2, 1), 1), pick(at(2, 2), 4), pick(at(3, 1), 1), pick(at(4, 1), 1)] } });
-    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: bob.client, path: path(entries.bob) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: bob.client, path: path(entries.bob) }), { status: 409, code: 'CONTEST_TIEBREAKER_MISSING' });
     // A prediction contest's tiebreaker rides with its picks, not the entry update.
     expectFunctionalError(
       await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entries.bob }, body: { tiebreakerValue: 120 } }),

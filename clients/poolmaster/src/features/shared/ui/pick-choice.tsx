@@ -110,9 +110,9 @@ type PickChoiceCell = {
   isWon: boolean;
 };
 
-export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook & (
+export type PickChoiceProps<TAnswer = never, TRequest = never, TShown = undefined> = PickChoiceLook & (
   | {
-    pick: PickAction<TAnswer, TRequest>;
+    pick: PickAction<TAnswer, TRequest, TShown>;
     trial?: undefined;
     /** A number saved with the pick (a confidence pool's), drawn beside the choice while it is the one chosen. */
     number?: PickNumber<TRequest>;
@@ -167,9 +167,9 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  *   draw its refusal, work out `unavailable` from what else is chosen, or give a drawing a press
  *   of its own. A new drawing is a review question.
  */
-export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
+export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(props: PickChoiceProps<TAnswer, TRequest, TShown>) {
   const { children, isChosen, look, testId, unavailable } = props;
-  if (props.pick !== undefined) return <SavingPickChoice isChosen={isChosen} look={look} number={props.number} pick={props.pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  if (props.trial === undefined) return <SavingPickChoice isChosen={isChosen} look={look} number={props.number} pick={props.pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
   const { number, trial } = props;
   return (
     <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld || unavailable !== undefined} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
@@ -184,17 +184,17 @@ function WithNumber({ children, number, takesNumber }: { children: ReactNode; nu
 }
 
 /** A board's cell as a pick choice. For `BoardCell` alone, so it is not exported from the shared layer: a page gives `BoardCell` a `pick`. */
-export function CellPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId }: {
+export function CellPickChoice<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ cell, children, isChosen, pick, testId }: {
   cell: PickChoiceCell;
   children: ReactNode;
   isChosen: boolean;
-  pick: PickAction<TAnswer, TRequest>;
+  pick: PickAction<TAnswer, TRequest, TShown>;
   testId: string;
 }) {
   return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId}>{children}</SavingPickChoice>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, look, number, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; number?: PickNumber<TRequest>; pick: PickAction<TAnswer, TRequest> }) {
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ cell, children, isChosen, look, number, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; number?: PickNumber<TRequest>; pick: PickAction<TAnswer, TRequest, TShown> }) {
   const set = useSet();
   const save = usePickSave(pick);
   const { piece, queued } = save;
@@ -301,6 +301,6 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
  * beside the choices (a section card's `trailing`). It shows after the last pick saved, from
  * whichever choice, clears when the next press starts and never follows a refusal.
  */
-export function PicksSavedLine<TAnswer, TRequest extends WriteRequest>({ testId, write }: { testId?: string; write: ApiSaveOnPress<TAnswer, TRequest> }) {
+export function PicksSavedLine<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ testId, write }: { testId?: string; write: ApiSaveOnPress<TAnswer, TRequest, TShown> }) {
   return <SavedLine savedInPlace={useSavedInPlaceOf(write)} testId={testId} />;
 }

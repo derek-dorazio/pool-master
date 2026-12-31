@@ -28,6 +28,9 @@ import type { GameSidePress } from './game-card';
 import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { useEntryName } from './use-entry-name';
 
+/** What a pick's refusal words need that its request does not carry: the contest's sport, for its word for a game. */
+type GamePickWords = { sport: ContestDetailDto['sport'] };
+
 /** The toast for a save that sent a submitted entry back to draft, as the API says it did; null for any other. */
 function backInDraft(answer: SaveGamePicksResponse): ToastMessage | null {
   return answer.returnedToDraft
@@ -46,6 +49,8 @@ function backInDraft(answer: SaveGamePicksResponse): ToastMessage | null {
  */
 export const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.save' },
+  // A refusal code's own sentence is worded with the sport's word for a game, which each press hands over.
+  refused: (_request, shown: GamePickWords) => ({ context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(shown.sport) }),
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => contestEntryReads(request.path.contestId),
   rereadsWhenRefused: (request) => [getGamePicksQueryKey({ path: request.path })],
@@ -89,7 +94,7 @@ const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
 writesThatWait(saveGamePicksWrite, submitGamePicksWrite, saveGameEntryDetailsWrite);
 
 /** A pick of a game, as a `PickChoice` takes it: the one save every game pick screen makes. */
-export type GamePickAction = PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1]>;
+export type GamePickAction = PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1], GamePickWords>;
 
 /**
  * The pick a press on a bracket line saves, for the line's `PickChoice`: the team, or the seat a
@@ -108,7 +113,7 @@ export function bracketLinePick(
       body: { picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }] },
     },
     label: team.name,
-    refused: { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
+    shown: { sport: contest.sport },
   };
 }
 
@@ -124,7 +129,7 @@ export function gameSidePick(
   gamePicks: GamePicksResponse,
   game: PickEmGame,
   team: PickEmTeam,
-): GameSidePress<SaveGamePicksResponse, SaveGamePicksRun> {
+): GameSidePress<SaveGamePicksResponse, SaveGamePicksRun, GamePickWords> {
   const pick = teamPick(game, team);
   const requestOf = (body: SaveGamePicksRequest): SaveGamePicksRun => ({
     path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
@@ -135,7 +140,7 @@ export function gameSidePick(
       write: saveGamePicksWrite,
       request: requestOf({ picks: [pick] }),
       label: team.name,
-      refused: { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
+      shown: { sport: contest.sport },
     },
     number: gamePicks.mode === PickEmMode.CONFIDENCE ? {
       label: displayString('page.contests.gamesConfidence', { team: team.name }),
@@ -177,7 +182,7 @@ export function useGamePicks({
   entryId,
   contestSeasonSlotId,
 }: {
-  contest: Pick<ContestDetailDto, 'id' | 'status' | 'entriesOpen'>;
+  contest: Pick<ContestDetailDto, 'id' | 'sport' | 'status' | 'entriesOpen'>;
   entryId: string;
   /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
   contestSeasonSlotId: string;

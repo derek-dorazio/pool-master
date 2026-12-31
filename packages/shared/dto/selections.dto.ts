@@ -12,7 +12,7 @@ import { ContestEntryNameSchema } from './contests.dto';
 
 export const SubmitContestEntryRequestSchema = z.object({
   entryName: ContestEntryNameSchema.optional().describe('The entry\'s new name, saved with the submit. Omitted leaves it as it is. Refused with 409 CONTEST_ENTRY_NAME_DUPLICATE when another of the team\'s entries in the contest has it, and 409 CONTEST_ENTRY_LOCKED once the contest\'s entries have closed, even where the picks can still be submitted.'),
-  tiebreakerValue: z.number().int().optional().describe('The tiebreaker guess, of what the contest\'s `tiebreaker` names, saved with the submit: the submit is judged with it. Omitted leaves it as it is; a submit never clears it. Refused with 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range, and 409 CONTEST_ENTRY_LOCKED once it can no longer change.'),
+  tiebreakerValue: z.number().int().nullable().optional().describe('The tiebreaker guess, of what the contest\'s `tiebreaker` names, saved with the submit: the submit is judged with it. Omitted or null leaves it as it is; a submit never clears it. An entry with none saved must send one where the contest has a tiebreaker: 409 CONTEST_TIEBREAKER_MISSING. Refused with 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with none, 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range, and 409 CONTEST_ENTRY_LOCKED once it can no longer change.'),
 }).describe('What a submit saves beside the picks already saved: the entry\'s name and tiebreaker, both optional. The same for every contest type.');
 export type SubmitContestEntryRequest = z.infer<typeof SubmitContestEntryRequestSchema>;
 

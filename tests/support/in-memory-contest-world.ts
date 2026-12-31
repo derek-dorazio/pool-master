@@ -887,7 +887,7 @@ export class InMemoryContestWorld {
         // The adapter writes a tiebreaker onto the entry's slot rows (a roster entry has one).
         const slots = tiebreakerValue === undefined
           ? existing.slots
-          : existing.slots.map((slot) => ({ ...slot, tiebreakerValue: tiebreakerValue ?? undefined }));
+          : existing.slots.map((slot) => ({ ...slot, tiebreakerValue }));
         const updated = { ...existing, ...fields, slots, updatedAt: this.tick() };
         this.entries.set(id, updated);
         return updated;

@@ -357,7 +357,7 @@ describe('Bracket contest entry page', () => {
 
   it.each([
     ['PREDICTION_WEEK_INCOMPLETE', 'Every game needs a pick before your bracket can be submitted.'],
-    ['PREDICTION_TIEBREAKER_MISSING', 'Enter your tiebreaker, the total points of the final, before you submit.'],
+    ['CONTEST_TIEBREAKER_MISSING', 'Enter your tiebreaker, the total points of the final, before you submit.'],
   ])('explains a submit refused with 409 %s in plain words', async (code, message) => {
     const filled = filledBracketGames();
     primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true }) });
