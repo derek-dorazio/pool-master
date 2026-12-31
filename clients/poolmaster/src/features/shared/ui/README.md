@@ -43,11 +43,13 @@ lives in its feature folder (*Product pieces*, near the end).
 | A row's breakdown | `ExpandableRow` |
 | What the reader must know now | `Notice` |
 | A save went through | the toast its write's `saved` answers (`apiWrite` in `@/lib/api-writes`) |
-| A read is loading, failed or empty | `QueryState` |
+| A section's read is loading, failed or empty | Nothing: `SectionCard` given `reads` draws it |
+| A read in a dialog, a peek or a piece of a section is loading, failed or empty | `QueryState` |
 | A page that is only a status | `StatusPage` |
 | A table with search, sort or filters | `DataGrid` |
 | A small table | `SimpleTable` |
 | Labels beside values | `FactList` |
+| A status the API sent | `EnumBadge`; a yes or no is `OnOffBadge` |
 | Space between things one under another | `Stack` |
 | Chips or buttons side by side that wrap | `Row` |
 | Tiles or cards in equal columns | `Grid` |
@@ -113,8 +115,18 @@ The one section look: a title bar with a rule, a body, and an optional footer li
 - **Props that matter:**
   - `SectionTitle` in the ruled bar: house uppercase italic, `help` for a `HelpTip` holding how
     the section works, `trailing` for one badge, count or filter.
-  - `edit` puts one Edit in the title. In transition: it served the settings card, which is
-    retired, and leaves with its last caller; nothing new uses it.
+  - `reads` for a section that reads its own data: one read's query options, or several by name
+    (`{ entries, contests }`). The card runs them and draws loading, failed (with one Try again
+    for whatever failed) and `empty` itself, under a title that stays; `children` is a function
+    of the data and runs only once it is all there. The section holds no `isLoading` or `isError`.
+    `loading` and `failed` name what it is; `rows` sets the placeholder rows. As a
+    function of the data, `trailing` answers a `FilterPicker`'s props (`yearPickerProps(...)` for a
+    season picker) and
+    `footer` a link, or nothing: data, never a drawn element. A read that needs a value from another's data is its own piece inside the body,
+    with a `QueryState`; so is one the body can draw without.
+  - `edit` puts one Edit in the title; with `reads` it is held until the data is there. In
+    transition: it served the settings card, which is retired, and leaves with its last caller;
+    nothing new uses it.
   - `padded` gives forms, charts or metric grids the card's padding; `bare` keeps the title and
     rule without the box (a section whose body is a `DataGrid`); `tone="danger"` is a danger zone,
     whose rows are `SectionRow`s with `layout="action"`.
@@ -201,6 +213,27 @@ A bordered box.
   item 13 names. A page never types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
 - **Story:** [tile.stories.tsx](./tile.stories.tsx)
 
+### `EnumBadge`
+A status the API sent, as a small pill: the page names the enum and passes the value, and the
+words (`enumLabel`) and the colour (`enum-tones.ts`) come with it.
+- **Use when:** showing any enum status: a contest, entry, event, match, sync, finding, user or email.
+- **Don't use when:** the words are free text or a name (`Chip`, `StatusBadge`); it needs a
+  sentence, a time or an action beside it (`Notice`, or a `SectionRow` with the badge as its value);
+  it is a yes or no (`OnOffBadge`); the page would have to work the status out, which the API must
+  send instead.
+- **Props that matter:** `enum` and `value`; `short` for the value's short words; `detail` for one
+  figure the API sent, formatted, after them ("Correct · 4 pts"), never one the page worked out, a
+  second status or a sentence. An enum it refuses has no colours yet: add its
+  table to `enum-tones.ts`, never a colour on a page.
+- **Story:** [enum-badge.stories.tsx](./enum-badge.stories.tsx)
+
+### `OnOffBadge`
+A yes or no the API sent, as a small pill.
+- **Use when:** it can only be read here, such as a grid cell or a page header.
+- **Don't use when:** the person can flip it here (`Switch`).
+- **Props that matter:** `on`; `words` for another pair of display strings.
+- **Story:** [on-off-badge.stories.tsx](./on-off-badge.stories.tsx)
+
 ### `LinkTile`
 A tile the whole of which is one link. It owns its hover, press and focus looks and fills its
 `Grid` cell.
@@ -215,10 +248,10 @@ A tile the whole of which is one link. It owns its hover, press and focus looks 
 - **Story:** [link-tile.stories.tsx](./link-tile.stories.tsx)
 
 ### `StatusBadge` and `Chip`
-Small pills.
+Small pills for words that are not an enum's; an enum status is an `EnumBadge`.
 - **Use when:** `Chip` for a sentence-case pill: `tone="brand"` is the gold one,
   `tone="brandTint"` something open or on offer, `tone="placeholder"` something not here yet, and
-  `asChild` puts it on a `Link`. `StatusBadge` for a status, and `tone="brandOutline"` for the
+  `asChild` puts it on a `Link`. `StatusBadge` for a small-caps one, and `tone="brandOutline"` for the
   outlined uppercase tagline pill.
 - **Story:** [status-badge.stories.tsx](./status-badge.stories.tsx)
 
@@ -637,15 +670,20 @@ a dialog shape none of the templates covers is a gap, raised as a new component 
 ### `QueryState`, `LoadingState`, `EmptyState`, `ErrorState`, `InlineError`
 A read's loading, error and empty states, one look everywhere (`rules/ux-rules.md` §6
 *Page-Level State Communication*).
-- **Use when:** `QueryState` for a query's loading, error, empty and data branches, with Retry
-  from the query's own `refetch`. `ErrorState` hand-drawn takes `onRetry`
+- **Use when:** `QueryState` for one query outside a section's `reads`: in a dialog, a peek, or a
+  piece of a section whose read needs a value from the section's. Its Try again is the query's own
+  `refetch`. `ErrorState` hand-drawn takes `onRetry`
   (`refetchFailed(...)` when it waits on several reads, `null` when reading again cannot help).
   `InlineError` for a one-line failure beside what failed, such as a refused save.
 - **Props that matter:** `size` (a card of its own by default, `inline` for one line inside a
   card, `tile` for a body under a fixed header, `plain` inside a padded body); `rows` for faint
   placeholder rows in a list.
-- **Don't:** hand-type a `text-destructive` or "Loading..." paragraph.
-- **Story:** [state.stories.tsx](./state.stories.tsx)
+- **Don't use when:** a section waits on the read; that is `SectionCard` with `reads`. Never
+  hand-type a `text-destructive` or "Loading..." paragraph, and never branch on `isLoading` or
+  `isError` in new code.
+- **Inside a shared piece:** one that takes `reads` runs them with `useReads` and draws the answer
+  with `ReadStates` (`use-reads.ts`, `read-states.tsx`), so the order and the look stay one.
+- **Story:** [state.stories.tsx](./state.stories.tsx), [read-states.stories.tsx](./read-states.stories.tsx)
 
 ### `ServerErrorBar`
 A failure bar with an optional Retry, for a form's blocking server error.

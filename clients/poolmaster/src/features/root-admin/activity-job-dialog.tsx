@@ -1,8 +1,7 @@
 import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
-import { Button, DateDisplay, ReadOnlyDetailModal, StatusBadge } from '@/features/shared/ui';
+import { Button, DateDisplay, EnumBadge, ReadOnlyDetailModal } from '@/features/shared/ui';
 import type { ActivityJobDto } from '@/lib/api';
 import {
-  JOB_STATUS_TONES,
   jobTitle,
   startedByText,
 } from './activity-labels';
@@ -68,7 +67,7 @@ export function ActivityJobDialog({
       details={[
         { id: 'what', label: 'Kind · What', value: `${enumLabel('BackgroundJobKind', job.kind)} · ${enumLabel('BackgroundJobType', job.type)}` },
         { id: 'scope', label: 'Sport league · Event', value: scope === '' ? NONE : scope },
-        { id: 'status', label: 'Status', value: <StatusBadge tone={JOB_STATUS_TONES[job.status]}>{enumLabel('BackgroundJobStatus', job.status)}</StatusBadge> },
+        { id: 'status', label: 'Status', value: <EnumBadge enum="BackgroundJobStatus" value={job.status} /> },
         { id: 'started-by', label: 'Started by', value: startedByText(job) },
         { id: 'queued', label: 'Queued', value: <DateDisplay value={job.createdAt} /> },
         { id: 'started', label: 'Started', value: job.startedAt === null ? NONE : <DateDisplay value={job.startedAt} /> },

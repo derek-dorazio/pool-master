@@ -1,6 +1,6 @@
 import { eventNameLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { StartWatchState } from '@poolmaster/contract';
-import type { DataGridRowTone, StatusBadgeProps } from '@/features/shared/ui';
+import type { DataGridRowTone } from '@/features/shared/ui';
 import type { UpcomingStartsResponse } from '@/lib/api';
 
 export type UpcomingStartSlot = UpcomingStartsResponse['slots'][number];
@@ -34,21 +34,8 @@ export const START_WATCH_ROW_TONES: Record<StartWatchState, DataGridRowTone | un
   [StartWatchState.FINAL]: 'muted',
 };
 
-/** Each state's badge colour, matching its line's highlight. */
-export const START_WATCH_BADGE_TONES: Record<StartWatchState, NonNullable<StatusBadgeProps['tone']>> = {
-  [StartWatchState.START_MISSING]: 'danger',
-  [StartWatchState.NOT_LIVE_AFTER_START]: 'danger',
-  [StartWatchState.NOT_RELEASED]: 'warning',
-  [StartWatchState.STARTS_WITHIN_HOUR]: 'warning',
-  [StartWatchState.UPCOMING]: 'neutral',
-  [StartWatchState.LIVE]: 'active',
-  [StartWatchState.POSTPONED]: 'info',
-  [StartWatchState.CANCELLED]: 'inactive',
-  [StartWatchState.FINAL]: 'final',
-};
-
-/** The header chips, in order: the states counted above the grid. */
-export const START_WATCH_CHIP_STATES = [
+/** The header badges, in order: the states counted above the grid. */
+export const START_WATCH_BADGE_STATES = [
   StartWatchState.NOT_LIVE_AFTER_START,
   StartWatchState.START_MISSING,
   StartWatchState.STARTS_WITHIN_HOUR,
@@ -90,7 +77,7 @@ export function upcomingStartRowsOf(slots: readonly UpcomingStartSlot[]): Upcomi
   return [...groups.filter(alarming), ...groups.filter((group) => !alarming(group))].flat();
 }
 
-/** How many lines are in each chip's state. */
+/** How many lines are in each header badge's state. */
 export function startWatchCounts(rows: readonly UpcomingStartRow[]): Map<StartWatchState, number> {
   const counts = new Map<StartWatchState, number>();
   for (const row of rows) counts.set(row.watchState, (counts.get(row.watchState) ?? 0) + 1);

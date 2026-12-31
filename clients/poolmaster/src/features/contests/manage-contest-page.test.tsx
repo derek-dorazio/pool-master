@@ -533,7 +533,7 @@ describe('Commissioner tools › Contests › one contest › lifecycle', () => 
 });
 
 describe('Commissioner tools › Contests › one contest › Entries', () => {
-  it('says the entries could not load, in red with Retry, and reads them again on Retry', async () => {
+  it('says the entries could not load, in red with Try again, and reads them again on Try again', async () => {
     primeMocks();
     const loaded: unknown = await getContestExpansionMock();
     getContestExpansionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
@@ -542,7 +542,7 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
 
     const error = await screen.findByTestId('contest-expansion-error');
     getContestExpansionMock.mockResolvedValue(loaded);
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('contest-expansion-entries')).toHaveTextContent('12 of 20');
   });

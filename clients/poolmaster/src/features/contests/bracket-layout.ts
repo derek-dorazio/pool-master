@@ -5,9 +5,7 @@
  * regions meet (a Final Four, a Super Bowl), carry no region, so they read as one group after the
  * regional rounds. Everything here is derived from the entry's games as the API sends them; nothing is stored.
  */
-import { PickOutcome } from '@poolmaster/contract';
-import { enumLabel, roundLabels, displayString } from '@poolmaster/contract/display-strings';
-import type { StatusBadgeProps } from '@/features/shared/ui';
+import { roundLabels, displayString } from '@poolmaster/contract/display-strings';
 import type { PickEmGame } from './pick-em-week';
 
 /** A team as a bracket line shows it. */
@@ -114,24 +112,6 @@ export function buildBracketRounds(games: readonly BracketGame[]): BracketRound[
 export function describeOpenSide(round: Pick<BracketRound, 'roundNumber'>, rounds: readonly BracketRound[]): string {
   const previous = rounds.find((candidate) => candidate.roundNumber === round.roundNumber - 1);
   return previous ? displayString('page.contests.layoutWinnerOf', { round: previous.label }) : displayString('page.contests.layoutToBeDecided');
-}
-
-const OUTCOME_TONES: Record<PickOutcome, NonNullable<StatusBadgeProps['tone']>> = {
-  CORRECT: 'success',
-  BUSTED: 'danger',
-  PUSH: 'neutral',
-  PENDING: 'neutral',
-};
-
-/** How a pick stands against the results, as its mark reads: "Correct · 4 pts", "Busted", "Pending". */
-export function describePickOutcome(pick: NonNullable<BracketGame['pick']>): { label: string; tone: NonNullable<StatusBadgeProps['tone']> } | null {
-  if (pick.outcome === null) {
-    return null;
-  }
-  const label = pick.outcome === PickOutcome.CORRECT && pick.points !== null
-    ? displayString('page.contests.layoutOutcomePoints', { outcome: enumLabel('PickOutcome', pick.outcome), points: formatPoints(pick.points) })
-    : enumLabel('PickOutcome', pick.outcome);
-  return { label, tone: OUTCOME_TONES[pick.outcome] };
 }
 
 /** "1 pt", "12 pts". */

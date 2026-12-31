@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import {
   getChampionshipCalendarOptions,
   getChampionshipCalendarQueryKey,
@@ -160,10 +160,10 @@ export function useRecentlyFinalContestsQuery(leagueId: string, finishOf: string
  * All would show more: My team's Past contests. The API picks them, running back into the year
  * before early in a year.
  */
-export function useSquadLatestContestsQuery(leagueId: string, squadId: string, enabled = true) {
-  return useQuery({
+export function squadLatestContestsQueryOptions(leagueId: string, squadId: string) {
+  return queryOptions({
     ...getSquadLatestContestsOptions({ path: { id: leagueId, squadId } }),
-    enabled: enabled && Boolean(leagueId) && Boolean(squadId),
+    enabled: Boolean(leagueId) && Boolean(squadId),
     retry: false,
   });
 }

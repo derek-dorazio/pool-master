@@ -1,9 +1,9 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { StartPrecision, StartWatchStateOrder, type StartWatchState } from '@poolmaster/contract';
-import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
+import { EnumBadge, StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
 import { sportLeagueFilterOptions } from './sport-league-filter-options';
-import { START_WATCH_BADGE_TONES, startsInText, upcomingStartAt, upcomingStartName, type UpcomingStartRow } from './upcoming-starts-rows';
+import { startsInText, upcomingStartAt, upcomingStartName, type UpcomingStartRow } from './upcoming-starts-rows';
 
 const columnHelper = createColumnHelper<UpcomingStartRow>();
 
@@ -33,7 +33,7 @@ export const upcomingStartColumns = (leagues: readonly DataGridOption[]) => [
       info: 'Where it stands against its posted start, as the API judges it. No start time: none posted yet, or a day with no time. Not live after start: its start passed a while ago and the feed still calls it scheduled; Sync scores asks the feed again. Within the hour: starting soon, or only just passed.',
       type: { kind: 'enum', order: StartWatchStateOrder, label: (state) => enumLabel('StartWatchState', state as StartWatchState) },
     },
-    cell: ({ getValue }) => <StatusBadge tone={START_WATCH_BADGE_TONES[getValue()]}>{enumLabel('StartWatchState', getValue())}</StatusBadge>,
+    cell: ({ getValue }) => <EnumBadge enum="StartWatchState" value={getValue()} />,
   }),
   columnHelper.accessor((row) => row.openFindings.map((finding) => enumLabel('ProviderSyncFindingKind', finding.kind)).join(', '), {
     id: 'findings',
@@ -47,7 +47,7 @@ export const upcomingStartColumns = (leagues: readonly DataGridOption[]) => [
       <span className="inline-flex flex-wrap items-center gap-2">
         <span>{startsInText(getValue())}</span>
         {row.original.game?.kickoffPrecision === StartPrecision.DATE
-          ? <StatusBadge data-testid={`upcoming-start-${row.original.id}-date-only`} tone="warning">{enumLabel('StartPrecision', StartPrecision.DATE)}</StatusBadge>
+          ? <EnumBadge enum="StartPrecision" testId={`upcoming-start-${row.original.id}-date-only`} value={row.original.game.kickoffPrecision} />
           : null}
         {row.original.game !== null && row.original.game.kickoffOverrideId !== null
           ? <StatusBadge data-testid={`upcoming-start-${row.original.id}-entered`} tone="info">Entered</StatusBadge>

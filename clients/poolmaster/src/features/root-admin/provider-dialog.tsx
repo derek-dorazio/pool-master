@@ -6,6 +6,7 @@ import {
   Button,
   DateDisplay,
   DetailEditModal,
+  EnumBadge,
   FormField,
   HelpTip,
   Input,
@@ -16,8 +17,7 @@ import {
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { OnOffField } from './on-off-field';
 import type { ProviderSettingRangesDto, ProviderSettingsDto, ProviderSummaryDto } from '@/lib/api';
-import { errorRateText, requestsPerMinuteText, webhooksText } from './provider-facts';
-import { ProviderStatusChip } from './provider-status-chip';
+import { NO_RUNS_TEXT, errorRateText, requestsPerMinuteText, webhooksText } from './provider-facts';
 import { StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 import { useUpdateProviderSettings } from './use-update-provider';
 import { wholeNumberIn } from './whole-number-field';
@@ -117,7 +117,7 @@ export function ProviderDialog({
   });
 
   const facts: Fact[] = [
-    { id: 'status', label: 'Status', value: <ProviderStatusChip status={provider.status} /> },
+    { id: 'status', label: 'Status', value: provider.status === null ? NO_RUNS_TEXT : <EnumBadge enum="ProviderHealthStatus" value={provider.status} /> },
     { id: 'checked', label: 'Checked', value: <DateDisplay value={checkedAt} /> },
     { id: 'error-rate', label: 'Error rate (1 h)', value: errorRateText(provider) },
     { id: 'rate-limited', label: 'Rate limited (24 h)', value: provider.rateLimitedJobsLast24h },

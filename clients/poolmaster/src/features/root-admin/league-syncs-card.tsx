@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { SportLeagueSyncAction } from '@poolmaster/contract';
 import {
   Button,
+  EnumBadge,
   LinkButton,
   QueryState,
   ReadOnlyDetailModal,
@@ -20,7 +21,6 @@ import type { ProviderSyncKind } from '@poolmaster/contract';
 import { LeagueSyncDialog } from './league-sync-dialog';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { buildLoadDocumentPath } from './manage-navigation';
-import { SyncHealthChip } from './sync-health-chip';
 import { SyncProviderChangeSection } from './sync-provider-change';
 import { useSportLeagueSyncsQuery, leagueSyncReads } from './use-sport-league-page';
 
@@ -123,7 +123,7 @@ export function LeagueSyncsCard({ sportLeagueId }: { sportLeagueId: string }) {
                     ) : null}
                   </>
                 )}
-                aside={<SyncHealthChip health={sync.health} />}
+                aside={<EnumBadge enum="SportLeagueSyncHealth" value={sync.health} />}
                 facts={lastRunText(sync, preferences)}
                 key={sync.kind}
                 name={enumLabel('ProviderSyncKind', sync.kind)}

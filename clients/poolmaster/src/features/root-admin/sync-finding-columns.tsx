@@ -1,10 +1,10 @@
 import { enumLabel, eventNameLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { ProviderSyncFindingKindOrder, ProviderSyncFindingSeverityOrder, ProviderSyncFindingStatus, ProviderSyncFindingStatusOrder, type ProviderSyncFindingKind, type ProviderSyncFindingSeverity } from '@poolmaster/contract';
-import { StatusBadge, Text, type DataGridOption } from '@/features/shared/ui';
+import { EnumBadge, Text, type DataGridOption } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { sportLeagueFilterOptions } from './sport-league-filter-options';
-import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingSubject } from './sync-finding-labels';
+import { syncFindingReason, syncFindingSubject } from './sync-finding-labels';
 import { ResettleQueuedAt } from './resettle-queued-at';
 
 const columnHelper = createColumnHelper<ProviderSyncFindingDto>();
@@ -33,7 +33,7 @@ export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
       type: { kind: 'enum', order: ProviderSyncFindingSeverityOrder, label: (severity) => enumLabel('ProviderSyncFindingSeverity', severity as ProviderSyncFindingSeverity) },
     },
     cell: ({ getValue }) => (
-      <StatusBadge tone={SYNC_FINDING_SEVERITY_TONES[getValue()]}>{enumLabel('ProviderSyncFindingSeverity', getValue())}</StatusBadge>
+      <EnumBadge enum="ProviderSyncFindingSeverity" value={getValue()} />
     ),
   }),
   columnHelper.accessor('kind', {
@@ -84,7 +84,7 @@ export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
       },
     },
     cell: ({ getValue }) => (
-      <StatusBadge tone={SYNC_FINDING_STATUS_TONES[getValue()]}>{enumLabel('ProviderSyncFindingStatus', getValue())}</StatusBadge>
+      <EnumBadge enum="ProviderSyncFindingStatus" value={getValue()} />
     ),
   }),
   columnHelper.accessor('firstSeenAt', {

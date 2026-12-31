@@ -1,4 +1,4 @@
-import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestResultCount, CupStatus } from '@poolmaster/contract';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
@@ -81,7 +81,7 @@ export function describeContestResultFilter(filter: ContestResultFilter | null, 
     : displayString('page.championships.viewContestsFinished', { team: squadName, place: formatOrdinal(filter.place), year });
 }
 
-export type ContestResultState = { badge: string | null; note: string };
+export type ContestResultState = { badge: ContestResultCount | null; note: string };
 
 /** A final contest's line: who won it and how many entries, or why it has no winner; and whether it counted. */
 export function describeContestResult(contest: ContestResultSummaryDto): ContestResultState {
@@ -91,12 +91,12 @@ export function describeContestResult(contest: ContestResultSummaryDto): Contest
     case ContestResultCount.COUNTED:
       return { badge: null, note: won };
     case ContestResultCount.NOT_COUNTED:
-      return { badge: enumLabel('ContestResultCount', contest.count), note: won };
+      return { badge: contest.count, note: won };
     case ContestResultCount.NO_RESULT:
-      return { badge: enumLabel('ContestResultCount', contest.count), note: displayString('page.championships.viewAllCancelled') };
+      return { badge: contest.count, note: displayString('page.championships.viewAllCancelled') };
     case ContestResultCount.NOT_IN_CHAMPIONSHIP:
       // Its own page shows the winning boxes.
-      return { badge: enumLabel('ContestResultCount', contest.count), note: entries };
+      return { badge: contest.count, note: entries };
   }
 }
 

@@ -192,6 +192,13 @@ that folder: the contract package's build leaves it out, it has its own entry
   `staleTime`, retry and refetch settings, and a `select` that only picks the answer's data
   out of its envelope (`select: (answer) => answer.cups`). A `select` never sorts, filters,
   joins or renames (§3 *API Integration*).
+- **A section hands its reads to its card** (#4241). A read a section waits on is exported from
+  the feature's hook file as options (`leagueContestsQueryOptions(leagueId)`, built with
+  `queryOptions` from the generated ones and the same policy a hook adds), and the section gives
+  it to `SectionCard`'s `reads`. The card runs it and draws loading, failed and empty; the section
+  calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
+  options is for a component that needs the data and is not a section, a page frame or a grid;
+  until the page frame and the grid take `reads` (#4242, #4246), a page and a list use it too.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
@@ -423,6 +430,9 @@ Rules:
 
 - Use shared primitives for buttons, inputs, textareas, modals, tiles, page
   headers, status badges, action tiles, error banners, and grid/table shells.
+- A status the API sends as an enum is drawn by `EnumBadge`, which takes its words from
+  `enumLabel` and its colour from the one table in `shared/ui/enum-tones.ts`; a yes or no is an
+  `OnOffBadge`. No feature file maps an enum to a badge colour.
 - Do not use bare `<button>`, `<input>`, `<textarea>` or `<table>` in feature code when a
   shared primitive exists. A small table is built from `SimpleTable` and its parts
   (`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`), a table that needs

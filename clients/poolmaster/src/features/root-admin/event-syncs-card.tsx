@@ -4,6 +4,7 @@ import type { EventSyncKind, SportEventDto, SportEventOverviewDto } from '@/lib/
 import { refreshEventParticipants, submitEventSync, getEventOverviewQueryKey } from '@/lib/api';
 import {
   Button,
+  EnumBadge,
   LinkButton,
   LoadingState,
   SectionCard,
@@ -17,7 +18,6 @@ import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { buildLoadDocumentPath } from './manage-navigation';
-import { SyncHealthChip } from './sync-health-chip';
 import { fieldWriteKeys } from './use-sport-event';
 import { readsOf } from '@/lib/api-reads';
 
@@ -94,7 +94,7 @@ export function EventSyncsCard({
                 ) : null}
               </>
             )}
-            aside={<SyncHealthChip health={sync.health} />}
+            aside={<EnumBadge enum="SportLeagueSyncHealth" value={sync.health} />}
             facts={lastRunText(sync, preferences)}
             name={enumLabel('ProviderSyncKind', kind)}
             note={syncModeText(sync)}
