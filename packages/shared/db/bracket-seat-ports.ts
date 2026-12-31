@@ -3,7 +3,7 @@
  * bracket is built from, and what setting a seat's team writes. The event that plays a slot is the
  * events owner's (`SlotPlayReader`), and `EventBracketSeatsReader` joins the two.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, SlotKind, SlotPairing } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, PlayoffFieldSeat, SlotKind, SlotPairing } from '../domain';
 
 /** A seed group of a competition, and the conference whose teams it seeds (null: the whole league). */
 export interface EventSeedGroup {
@@ -136,6 +136,14 @@ export interface BracketSeatRepository {
    * Don't use for: how a slot is played, its seed groups, play-in links or field source (`findSlotBrackets`).
    */
   findSlotSeats(seasonSlotIds: readonly string[]): Promise<BracketSeat[]>;
+  /**
+   * The published bracket's seats of each competition these slot definitions are in, by competition
+   * id: every seat of the competition, timeless, whichever of its slots was named. A competition with
+   * no seat has no entry, and no definitions read nothing. One read.
+   * Called by: `SportLeagueService.updateSportLeague`, to count each tier of a full field (#4367).
+   * Don't use for: a Season's seats, which hold its teams (`findSlotSeats`).
+   */
+  findPublishedSeatsOfCompetitions(slotDefinitionIds: readonly string[]): Promise<ReadonlyMap<string, PlayoffFieldSeat[]>>;
   /**
    * These Season slots' seats with their competitions' field source and seed groups and their
    * play-in links: three statements at most, however many slots, and one when none has a seat, which

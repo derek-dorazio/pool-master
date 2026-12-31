@@ -90,6 +90,7 @@ are covered by the `sports/` row, not one row each.
 | An event's opening round (lowest round among its games) | `opening-round.ts` | `openingRoundNumber` |
 | Each round's progress | `round-progress.ts` | `roundProgressOf` |
 | The order a field is tiered or priced in | `field-ordering.ts` | `orderField` |
+| The fewest teams a team playoff's tier holds | `playoff-tiers.ts` | `findThinPlayoffTier`: a layout over a postseason's full field, from its definition seats |
 | Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeByLayout` (the one choice of `placeInTiers` or `placeInRanges`), for team and player sets alike |
 | Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `eventSlotSets` (which of an event's slots hold a set, asked by `EventSetSlotReader`, `events/event-set-slot-reader.ts`), `contestTierSetSlot`, `isTierSetEditable`, `tierSetContestTypes` (which kind of set, FIELD or PLAYER, a contest type picks from) |
 | Which slots hold a player tier set and when each falls due | `tier-sets.ts` | `choosePlayerSetSlots`, `duePlayerSetSlots` |
