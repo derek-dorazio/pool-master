@@ -5,7 +5,7 @@ import { Text } from "./text";
 /** One label and its value. */
 export type Fact = {
   id: string;
-  label: ReactNode;
+  label: string;
   value: ReactNode;
   /** A muted second line under the value, such as the names behind a count. */
   detail?: ReactNode;
@@ -29,8 +29,6 @@ export type FactListProps = {
   density?: FactListDensity;
   /** How many columns the `columns` layout takes from a tablet up. */
   columns?: 2 | 3;
-  /** Spacing around the list only, such as a top margin. */
-  className?: string;
   id?: string;
   testId?: string;
 };
@@ -70,7 +68,6 @@ function FactValue({ fact, align }: { fact: Fact; align: "left" | "right" }) {
  *   or peek card.
  */
 export function FactList({
-  className,
   columns = 3,
   density = "default",
   facts,
@@ -80,7 +77,7 @@ export function FactList({
 }: FactListProps) {
   if (layout === "columns") {
     return (
-      <dl className={cn("m-0 grid gap-3", COLUMNS[columns], className)} data-testid={testId} id={id}>
+      <dl className={cn("m-0 grid gap-3", COLUMNS[columns])} data-testid={testId} id={id}>
         {facts.map((fact) => (
           <div className="grid min-w-0 content-start gap-0.5" key={fact.id}>
             <Text asChild variant="label">
@@ -94,7 +91,7 @@ export function FactList({
   }
   return (
     <dl
-      className={cn("m-0 grid divide-y divide-border", layout === "inset" ? "pb-2 pl-14 pr-4" : null, className)}
+      className={cn("m-0 grid divide-y divide-border", layout === "inset" ? "pb-2 pl-14 pr-4" : null)}
       data-testid={testId}
       id={id}
     >

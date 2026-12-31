@@ -8,7 +8,6 @@ export type IconPaletteOption<Key extends string> = {
 
 type IconPaletteProps<Key extends string, Option extends IconPaletteOption<Key>> = {
   "aria-label": string;
-  className?: string;
   disabled?: boolean;
   /** `primary` draws each option's icon in the brand colour, for line icons that take the
    *  current text colour (a league icon); left out, the icon keeps its own colours. */
@@ -31,7 +30,6 @@ type IconPaletteProps<Key extends string, Option extends IconPaletteOption<Key>>
  */
 export function IconPalette<Key extends string, Option extends IconPaletteOption<Key>>({
   "aria-label": ariaLabel,
-  className,
   disabled = false,
   iconTone,
   onSelect,
@@ -44,7 +42,7 @@ export function IconPalette<Key extends string, Option extends IconPaletteOption
   return (
     <div
       aria-label={ariaLabel}
-      className={cn("grid max-h-80 grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2 overflow-y-auto pr-1", className)}
+      className="grid max-h-80 grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2 overflow-y-auto pr-1"
       data-testid={testId}
       role="group"
     >

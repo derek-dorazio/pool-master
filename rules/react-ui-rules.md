@@ -132,7 +132,8 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   showing it; sending the API a list of statuses so the browser chooses the question.
 - **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
   contests can reach thousands of rows in a large league, so a commissioner screen listing
-  them uses `DataGrid` (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
+  them uses `DataGrid`, through `ListPage` where the page is the list and `ListSection` where it
+  is one section (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
   purpose-built UI such as a leaderboard, a board or a pick room. A small fixed list (a
   league's commissioners, a team's owners) stays a plain list. A purpose-built screen that
   offers a search or a filter (a leaderboard's search and **My entries** switch) sends it to
@@ -343,7 +344,8 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 A list route answers summary rows; what a row leaves out is the by-id read
 (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
 
-- **The page calls the list read once** and draws every row from it.
+- **The page calls the list read once** and draws every row from it. `ListPage` and `ListSection`
+  (`features/shared/ui/list-page.tsx`) run it from the options they are given.
 - **A row's detail is read when the row is opened**: the click, hover, expand or navigation that
   shows it, for that one id (`readWhenKnown` with the open row's id, or the detail page's own
   read). Never for every row: no `useQueries` over the rows, no read in a row component that runs
@@ -539,8 +541,16 @@ commissioner and root admin alike.
   on its way (§4 *Writes*, `writesThatWait`).
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
-  never a dialog the page draws. `DeleteButton` and a `danger` row of a `RowActionsMenu`
-  (`writingRow`) take only a write that asks, by type.
+  never a dialog the page draws. `DeleteButton`, and `actionOf.remove` and `actionOf.delete`
+  wherever they are drawn (a slot's button or a `RowActionsMenu` row), take only a write that
+  asks, by type.
+- **An action in a slot is data, and the piece draws it.** A shared piece's action slot (a
+  section row's `actions`, a section's `trailing`, a page header's, a hero's, a notice's, an
+  empty or status message's) and a `RowActionsMenu` take `actionOf` data: `edit`, `create`,
+  `back`, `goes`, `opens`, `runs`, `remove`, `delete`. Each names the standard button it is,
+  and none takes a look, a size or a handler that writes. The piece decides the size, the
+  order and what folds into the "⋯"; a folded action asks, runs and reports as its button
+  would. `opens` only opens something the page holds: a write is `runs`, a page is `goes`.
 - **A screen links to the place that owns a piece of information and does not show it a second
   time.**
 - **A shared piece's behaviour is tested once, in the piece.** A screen's tests assert what
@@ -727,6 +737,9 @@ accumulate.
   or feature-level component and import it.
 - If a shared piece is almost right, raise an enhancement to it. Do not create a
   near-duplicate just to get one extra class string.
+- **A page imports a shared piece from `features/shared/ui`, never from a file inside it**
+  (`no-restricted-imports` in `eslint.config.js`). What the index leaves out, such as a
+  `…Frame`, is for the other shared pieces only.
 
 ### Component Gallery
 
@@ -808,9 +821,13 @@ accumulate.
   hover colour. It takes
   no `className` and no `style` (#4251): the space around words is a `Stack`'s, a `Row`'s or an
   `InlinePair`'s. Words that open a page are a `TextLink`, never a router `Link` with a class. An icon is an `Icon`, whose `tone` colours
-  it and whose `size` sets it. `Icon`, `Tile`, `PanelCard`, `StatusBadge`, `Chip`, `HelpTip`, `SimpleTable` and its
-  parts take no `className` and no `style` either (#4251): their looks are their named options (`emphasis`
-  colours a tile's edge), and what a tile holds is laid out inside it. Where a pattern repeats inside
+  it and whose `size` sets it. **No shared piece takes a `className` or a `style`** (#4251):
+  its looks are its named options, and what it holds is laid out inside it.
+  `no-page-styling.test.tsx` holds this for every piece the index exports, by its type. A
+  title, a name and a label are words (`string`): the icon before them and the (?) after them
+  are the piece's `icon` and `help`. An input fills the place it is in, so a page that needs a
+  narrower one puts it in a `Row` or a `Grid`, and in a plain `div` with a width only until the
+  page takes the shared form. Where a pattern repeats inside
   a composite (`SectionRow`, `PageHeader`'s fact line) the composite owns it, and the page
   passes plain content. Space, rows and columns are `Stack`, `Row`, `Grid` and `InlinePair`, never
   a new hand-typed flex, grid, gap or `space-y-` class; pages keep the rest of the layout classes
@@ -893,7 +910,8 @@ The shared layer has three levels:
 1. **Primitives** own one control or visual pattern, such as `Button`, `Tile` or `Heading`.
 2. **Composites** (templates and sections) compose primitives into a repeated shape, such as
    `PageHeader`, `SectionCard`, `FormDialog` or `DataGrid`.
-3. **Feature pages** own data fetching, writes, copy and business rules. They compose the
+3. **Feature pages** own data fetching, writes and copy, and no business rule (`architecture-principles.md` §2
+   *The principles*). They compose the
    first two levels and never repeat page chrome, section frames or dialog footers.
 
 **The section is the unit.** A page is a `Page` holding a stack of sections, each section in

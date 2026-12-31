@@ -34,3 +34,5 @@ export const Out: Story = { args: { isOut: true } };
 export const Silver: Story = { args: { metal: "silver" } };
 /** Bronze: a final contest's 3rd place. */
 export const Bronze: Story = { args: { metal: "bronze" } };
+/** `sm` beside words, `md` on its own, `lg` over a winner's name. */
+export const Sizes: Story = { render: () => <div className="flex items-center gap-3"><TrophyMark size="sm" /><TrophyMark /><TrophyMark size="lg" /></div> };

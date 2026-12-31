@@ -34,7 +34,7 @@ import {
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { expectConstantQueries, expectFixedQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite, SMALL_SEED } from '../query-scaling';
-import { recordStatements, statementShape } from '../statement-log';
+import { recordStatements, type RecordedStatement, statementShape, statementsOn, StatementVerb } from '../statement-log';
 import { competitionFor } from '../../support/competitions';
 import { crownAndCloseYears } from '../closed-league-years';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
@@ -332,6 +332,20 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     expect(open.entriesOpen).toEqual([true, true]);
     expect(setUp.entriesOpen).toEqual([false, false]);
     expect(open.shapes).toEqual(setUp.shapes);
+  });
+
+  it("GET a league's current contests: with one listed the read never asks whether the league has any, and with none listed it asks once (#4246)", async () => {
+    // The list itself is one read of the contests; the exists question is the second.
+    const contestReads = (statements: readonly RecordedStatement[]) => statementsOn(statements, StatementVerb.SELECT, 'contests').length;
+    const read = async ({ league, commissioner }: Awaited<ReturnType<typeof seedLeagueWithTeams>>) => {
+      const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, commissioner));
+      const { contests, noneInAnyView } = okBody(result, ContestListResponseSchema);
+      return { rows: contests.length, noneInAnyView, contestReads: contestReads(statements) };
+    };
+
+    expect(await read(await seedLeagueWithContests(1))).toEqual({ rows: 1, noneInAnyView: false, contestReads: 1 });
+    expect(await read(await seedLeagueWithContests(1, ContestStatus.COMPLETED))).toEqual({ rows: 0, noneInAnyView: false, contestReads: 2 });
+    expect(await read(await seedLeagueWithTeams(1))).toEqual({ rows: 0, noneInAnyView: true, contestReads: 2 });
   });
 
   it("GET a league's live one-week pick'ems: the same statements for 2 as for 20, counting no games played for a row (#1782, #3980)", async () => {

@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import { z } from 'zod';
 import type { SportEventTierDto } from '@/lib/api';
 import {

@@ -50,7 +50,7 @@ import {
 } from '../modules/contests/contest-leaderboard-calculator';
 import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
-import type { ContestDetail, CurrentContest, MyLeagueEntry } from '../modules/contests/service';
+import type { ContestDetail, CurrentContest, CurrentContestListView, MyLeagueEntry } from '../modules/contests/service';
 
 interface ContestRow {
   id: string;
@@ -339,9 +339,9 @@ export function toContestResponse(detail: ContestDetail, entryReminder: EntryRem
   return { contest: toContestDetail(detail, entryReminder) };
 }
 
-/** The league's current contests, in the order the service lists them. */
-export function toContestListResponse(contests: readonly CurrentContest[]): ContestListResponse {
-  return { contests: contests.map(toContestSummary) };
+/** The league's current contests, in the order the service lists them, and whether it has no contest at all. */
+export function toContestListResponse({ contests, noneInAnyView }: CurrentContestListView): ContestListResponse {
+  return { contests: contests.map(toContestSummary), noneInAnyView };
 }
 
 /** A contest's entry list as the service answers it: its rows, and the two numbers beside them (#4108). */

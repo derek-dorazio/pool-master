@@ -154,7 +154,6 @@ export function CreateContestFormatSection({
           const runningContestId = runningContestIds.get(choice.contestType);
           // A budget contest needs a priced field; the card says so rather than vanishing.
           const isUnavailable = choice.contestType === ContestType.BUDGET_PICK && isBudgetUnavailable;
-          const Icon = choice.icon;
           // The link to a contest already running sits beside the card, never inside its button.
           return (
             <div className="grid gap-1" key={choice.contestType}>
@@ -166,12 +165,8 @@ export function CreateContestFormatSection({
               >
                 <ChoiceCardText
                   description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
-                  label={(
-                    <>
-                      <Icon aria-hidden size={16} />
-                      {formatContestTypeName(choice.contestType)}
-                    </>
-                  )}
+                  icon={choice.icon}
+                  label={formatContestTypeName(choice.contestType)}
                 />
               </ChoiceCard>
               {runningContestId === undefined ? null : (
@@ -185,17 +180,12 @@ export function CreateContestFormatSection({
           );
         })}
         {waitingFormats.map((waiting) => {
-          const Icon = FORMAT_CHOICES[waiting.contestType].icon;
           return (
             <ChoiceCard isDisabled isSelected={false} key={waiting.contestType} onSelect={() => undefined} testId={`contest-format-${waiting.contestType}`}>
               <ChoiceCardText
                 description={waiting.openingReason === null ? FORMAT_CHOICES[waiting.contestType].describe(participant) : displayString('page.contests.createSetupNotYet', { reason: enumLabel('ContestOpeningReason', waiting.openingReason) })}
-                label={(
-                  <>
-                    <Icon aria-hidden size={16} />
-                    {formatContestTypeName(waiting.contestType)}
-                  </>
-                )}
+                icon={FORMAT_CHOICES[waiting.contestType].icon}
+                  label={formatContestTypeName(waiting.contestType)}
               />
             </ChoiceCard>
           );

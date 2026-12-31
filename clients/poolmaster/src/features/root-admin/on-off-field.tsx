@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { FormField, Select } from '@/features/shared/ui';
 
 /** A provider form's On/Off switch, held as `on` or `off` until it is saved. */
 export function OnOffField({ help, label, registration, testId }: {
-  help?: ReactNode;
+  help?: string;
   label: string;
   registration: UseFormRegisterReturn;
   testId: string;

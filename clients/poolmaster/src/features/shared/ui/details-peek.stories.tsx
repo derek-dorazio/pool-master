@@ -74,8 +74,7 @@ export const OnAValue: Story = {
 export const OnACell: Story = {
   args: {
     children: <PeekCard facts={[{ label: "Numbers", value: "Chiefs 7 · Eagles 3" }, { label: "Won", value: "Q1" }]} title="Big Hitters" />,
-    className: "flex size-8 rounded-sm border border-border bg-card text-xs font-semibold",
-    icon: <span className="flex size-full items-center justify-center">BH</span>,
+    icon: <span className="flex size-8 items-center justify-center rounded-sm border border-border bg-card text-xs font-semibold">BH</span>,
     label: "Row 1, column 1: Big Hitters",
     trigger: "cell",
   },

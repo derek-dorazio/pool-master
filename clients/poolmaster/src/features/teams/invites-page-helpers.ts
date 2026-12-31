@@ -5,6 +5,8 @@ import type { ToastMessage } from '@/lib/toast-store';
 import { buildInvitePath } from '@/features/leagues/league-routing';
 
 export type InviteRow = {
+  /** The invitation's own id. */
+  id: string;
   invitation: LeagueInvitationDto;
   isEmail: boolean;
   isExpired: boolean;

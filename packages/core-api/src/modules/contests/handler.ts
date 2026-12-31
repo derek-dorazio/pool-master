@@ -111,9 +111,9 @@ export function createContestHandlers(contestService: ContestService, entryRemin
   ): Promise<ContestListResponse> {
     const logger = createRequestContextLogger(request);
     logger.debug({ leagueId: request.params.id }, 'contest list route start');
-    const contests = await contestService.listCurrentContests(request.params.id, readContestViewer(request));
-    logger.info({ leagueId: request.params.id, contestCount: contests.length }, 'contest list route completed');
-    return toContestListResponse(contests);
+    const list = await contestService.listCurrentContests(request.params.id, readContestViewer(request));
+    logger.info({ leagueId: request.params.id, contestCount: list.contests.length }, 'contest list route completed');
+    return toContestListResponse(list);
   }
 
   async function listMyEntries(

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
 import { TileFrame } from "./tile";
+import { hasActions, type ActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 /**
  * A tile whose face is one button that opens it: open, it spans the whole grid row, takes the
@@ -21,8 +23,8 @@ export function ExpandableTile({
   onToggle,
   testId,
 }: {
-  /** The closed tile's own actions, such as one small button; none while open. */
-  actions?: ReactNode;
+  /** The closed tile's own actions, as `actionOf` data; none while open. A node the page drew is the old form. */
+  actions?: ActionSlotValue;
   /** The details, shown only while open. */
   children: ReactNode;
   /** What the closed tile shows: its picture, name and line. */
@@ -50,8 +52,8 @@ export function ExpandableTile({
       >
         {face}
       </button>
-      {actions && !isOpen ? (
-        <div className="-mt-2 flex justify-end px-2 pb-2" data-testid={`${testId}-actions`}>{actions}</div>
+      {hasActions(actions) && !isOpen ? (
+        <div className="-mt-2 flex justify-end px-2 pb-2" data-testid={`${testId}-actions`}><ActionSlot actions={actions} place="tile" testId={`${testId}-actions`} /></div>
       ) : null}
       {isOpen ? (
         <div className="space-y-3 border-t border-border px-3 pb-3 pt-3 text-sm" data-testid={`${testId}-details`}>

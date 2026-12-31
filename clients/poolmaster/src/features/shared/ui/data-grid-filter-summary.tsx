@@ -13,12 +13,15 @@ import { rowCountText, type RowNoun } from "./row-count-text";
  */
 export function DataGridFilterSummary<TData>({
   countTestId,
+  isCounted = true,
   labelOf,
   rowNoun,
   table,
   testId,
 }: {
   countTestId: string;
+  /** False while the grid has no rows to count yet: the line keeps its place and says no number. */
+  isCounted?: boolean;
   /** A column's name, as its header and filter say it. */
   labelOf: (columnId: string) => string;
   rowNoun: RowNoun;
@@ -36,14 +39,16 @@ export function DataGridFilterSummary<TData>({
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-      <span data-testid={countTestId}>
-        {rowCountText({
-          locale: preferences.locale,
-          noun: rowNoun,
-          shown: table.getFilteredRowModel().rows.length,
-          total: table.getCoreRowModel().rows.length,
-        })}
-      </span>
+      {isCounted ? (
+        <span data-testid={countTestId}>
+          {rowCountText({
+            locale: preferences.locale,
+            noun: rowNoun,
+            shown: table.getFilteredRowModel().rows.length,
+            total: table.getCoreRowModel().rows.length,
+          })}
+        </span>
+      ) : <span aria-hidden="true">&nbsp;</span>}
       {named.length === 0 ? null : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={testId}>
           <Funnel aria-hidden="true" className="size-3.5 text-selected" fill="currentColor" />

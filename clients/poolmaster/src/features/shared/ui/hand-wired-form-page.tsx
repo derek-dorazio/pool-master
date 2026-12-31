@@ -17,7 +17,7 @@ type FormPageProps = {
   /** One more action beside Cancel and Save, first in the row: a check, never a second save. */
   extraAction?: ReactNode;
   /** How the form works, behind a (?) after the title, never a sentence on the page. */
-  help?: ReactNode;
+  help?: string;
   isPending: boolean;
   /** One fact line under the title: the facts the form acts on, never how it works. */
   meta?: ReactNode;

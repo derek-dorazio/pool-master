@@ -187,8 +187,8 @@ describe('ContestEntryFrame', () => {
 
     expect(screen.getByTestId('contest-entry-status-callout')).not.toHaveTextContent('Birdie Hunters 2');
 
-    expect(screen.getByTestId('contest-entry-status-entry-status')).toHaveTextContent('Submitted');
-    expect(screen.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Open until the first game');
+    expect(screen.getByTestId('contest-entry-status-card-title')).toHaveTextContent('Submitted');
+    expect(screen.getByTestId('contest-entry-status-card-subtitle')).toHaveTextContent('Open until the first game');
     expect(screen.getByTestId('contest-entry-status-rules')).toHaveTextContent('Confidence');
     expect(screen.getByTestId('contest-entry-status-created')).toHaveTextContent('2026');
     expect(screen.getByTestId('contest-entry-status-last-updated')).toHaveTextContent('2026');

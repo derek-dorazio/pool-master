@@ -343,7 +343,7 @@ export const ContestListResponseSchema = listResponse('ContestListResponse', 'co
     { what: 'the viewer\'s own entries, their places and the slot waiting for their picks', use: 'listMyContestEntries' },
     { what: 'how many entries a contest holds, whether it is full, or whether the viewer may enter', use: 'getContest' },
   ],
-});
+}, { noneInAnyView: { from: 'Contest', of: 'the league\'s contests, current or finished', countsUnseen: 'a contest still being set up' } });
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
 
 export const ContestEntryResponseSchema = z.object({
