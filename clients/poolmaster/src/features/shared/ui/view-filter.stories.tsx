@@ -1,6 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ViewFilter } from "./view-filter";
+import { FilterPicker } from "./filter-picker";
+import { PageTabs } from "./page-tabs";
+import { Switch } from "./switch";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 function InvitesViews() {
   const [value, setValue] = useState("pending");
@@ -20,7 +24,22 @@ function InvitesViews() {
 const meta = {
   title: "Navigation/ViewFilter",
   component: InvitesViews,
-} satisfies Meta<typeof InvitesViews>;
+  parameters: {
+    inventory: [
+      {
+        piece: { ViewFilter },
+        kind: "primitive",
+        job: "Which rows a list shows (Active or History, Pending or Expired), as quiet underlined choices: a radio group with one Tab stop.",
+        useWhen: "It narrows one list; in a DataGrid it goes in `views`.",
+        notWhen: [
+          { when: "it opens another view or page", use: { PageTabs } },
+          { when: "it is a drop-down filter for the whole page", use: { FilterPicker } },
+          { when: "it is one setting, on or off", use: { Switch } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof InvitesViews>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -1,5 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { NumberedSteps } from "./numbered-steps";
+import { PlainList } from "./plain-list";
+import { StageTrack } from "./stage-track";
+import { StepStrip } from "./step-strip";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/NumberedSteps",
@@ -11,7 +15,22 @@ const meta = {
       { title: "Start a contest", body: "Members make picks before it starts." },
     ],
   },
-} satisfies Meta<typeof NumberedSteps>;
+  parameters: {
+    inventory: [
+      {
+        piece: { NumberedSteps },
+        kind: "primitive",
+        job: "Steps in order under the gold numeral, as tiles with an optional body and picture.",
+        useWhen: "The steps are what the page is about.",
+        notWhen: [
+          { when: "the steps are only a reminder", use: { StepStrip } },
+          { when: "they are plain numbered lines, such as in a dialog", use: { PlainList } },
+          { when: "they are stages with the current one marked", use: { StageTrack } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof NumberedSteps>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

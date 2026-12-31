@@ -988,7 +988,7 @@ describe('#324 EntryPickChangeService.selectPick — placing, replacing, and not
 
     const result = await pickChanges.selectPick(pickChange());
 
-    expect(Object.keys(result).sort()).toEqual(['contestId', 'entryId', 'entryStatus', 'lineupSummary', 'picks', 'sportEventId']);
+    expect(Object.keys(result).sort()).toEqual(['contestId', 'entryId', 'entryStatus', 'lineupSummary', 'picks', 'returnedToDraft', 'sportEventId']);
     expect(result).toMatchObject({ contestId: CONTEST_ID, entryId: ENTRY_ID, sportEventId: EVENT_ID, entryStatus: 'DRAFT', lineupSummary: null });
     expect(result.picks.map((row) => [row.entryId, row.sportEventParticipantId])).toEqual([[ENTRY_ID, 'sep-a']]);
   });
@@ -1330,6 +1330,7 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
 
     expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'DRAFT', expect.any(Date));
     expect(result.entryStatus).toBe('DRAFT');
+    expect(result.returnedToDraft).toBe(true);
   });
 
   it('sends an entry back to DRAFT when a submit committed while the unselect waited, though the room loaded it a draft (#1300)', async () => {
@@ -1351,14 +1352,17 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
     expect(removePick).toHaveBeenCalledWith('pick-a');
     expect(writeStatus).not.toHaveBeenCalled();
     expect(result.entryStatus).toBe('SUBMITTED');
+    expect(result.returnedToDraft).toBe(false);
   });
 
   it('leaves a draft entry a draft without writing its status when a pick changes', async () => {
     const { pickChanges, writeStatus } = setup({ picks: [pick('pick-a', 'p-a', 'sep-a')] });
 
-    await pickChanges.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
+    const result = await pickChanges.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
     expect(writeStatus).not.toHaveBeenCalled();
+    // A draft before and after: the change sent nothing back.
+    expect(result).toMatchObject({ entryStatus: 'DRAFT', returnedToDraft: false });
   });
 });
 

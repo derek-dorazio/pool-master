@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PanelCard, Tile } from "./tile";
 
@@ -55,6 +55,47 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
 
     expect(screen.getByTestId("tile")).toHaveClass("rounded-2xl");
     expect(screen.getByTestId("tile")).not.toHaveClass("rounded-lg");
+  });
+
+  it("puts a panel's photo above its content as decoration, in a fixed 5:2 crop that holds its place while it loads", () => {
+    render(<PanelCard data-testid="panel" photo={{ src: "/football.jpg", testId: "photo" }}><h1>Super Bowl</h1></PanelCard>);
+
+    const photo = screen.getByTestId("photo");
+    expect(photo).toHaveAttribute("src", "/football.jpg");
+    expect(photo).toHaveAttribute("alt", "");
+    expect(photo).toHaveAttribute("width", "1200");
+    expect(photo).toHaveAttribute("height", "480");
+    expect(photo).toHaveClass("aspect-[5/2]", "object-cover");
+    expect(photo.compareDocumentPosition(screen.getByRole("heading", { name: "Super Bowl" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("clips the photo to the panel's corner and keeps the panel's own padding around the content only", () => {
+    render(<PanelCard data-testid="panel" photo={{ src: "/football.jpg", testId: "photo" }}>Super Bowl</PanelCard>);
+
+    expect(screen.getByTestId("panel")).toHaveClass("overflow-hidden", "rounded-2xl", "p-0");
+    expect(screen.getByText("Super Bowl")).toHaveClass("p-5", "sm:p-8");
+  });
+
+  it("takes away a photo that will not load and still shows the content, and tries again when given another photo", () => {
+    const { rerender } = render(<PanelCard photo={{ src: "/missing.jpg", testId: "photo" }}><h1>Super Bowl</h1></PanelCard>);
+
+    fireEvent.error(screen.getByTestId("photo"));
+    expect(screen.queryByTestId("photo")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Super Bowl" })).toBeInTheDocument();
+
+    rerender(<PanelCard photo={{ src: "/golf.jpg", testId: "photo" }}><h1>Super Bowl</h1></PanelCard>);
+    expect(screen.getByTestId("photo")).toHaveAttribute("src", "/golf.jpg");
+  });
+
+  it("lets a page set no padding, class or style on a panel with a photo", () => {
+    // @ts-expect-error the photo's panel owns its padding
+    render(<PanelCard padding="sm" photo={{ src: "/football.jpg" }}>One</PanelCard>);
+    // @ts-expect-error the photo's panel owns its look
+    render(<PanelCard className="p-1" data-testid="classed" photo={{ src: "/football.jpg" }}>Two</PanelCard>);
+    // @ts-expect-error the photo's panel owns its look, inline styles included
+    render(<PanelCard photo={{ src: "/football.jpg" }} style={{ padding: 3 }}>Three</PanelCard>);
+
+    expect(screen.getByTestId("classed")).not.toHaveClass("p-1");
   });
 
   it("renders as a labelled section when asked, so a hero stays a page region", () => {

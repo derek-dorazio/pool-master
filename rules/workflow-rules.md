@@ -272,6 +272,11 @@ sections, each a list of lines the PR can tick:
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
   behaviour that decides no fact (interaction, accessibility, the user's own `DataGrid` sort
   and filter); a fact with no API source makes the ticket full stack, and it goes to `main`.
+- **Pieces**, on a ticket that adds or changes a screen — a table mapping every element of
+  the screen to the shared piece that draws it. An element with no piece is listed as a raised
+  gap (an enhancement, a new component or an exception) with the link to its approval, not as a
+  build step, and a ticket with an unapproved gap is not ready to build (`react-ui-rules.md` §5
+  *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*).
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list

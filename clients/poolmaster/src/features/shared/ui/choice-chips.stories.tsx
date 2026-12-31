@@ -1,5 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { ChoiceChips } from "./choice-chips";
+import { ChoiceList } from "./choice-list";
+import { PageTabs } from "./page-tabs";
+import { Switch } from "./switch";
+import { ViewFilter } from "./view-filter";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const SPORTS = [
   { isChosen: false, label: "All sports", to: "?" },
@@ -15,7 +20,23 @@ const meta = {
   title: "Navigation/ChoiceChips",
   component: ChoiceChips,
   args: { "aria-label": "Sport", items: SPORTS },
-} satisfies Meta<typeof ChoiceChips>;
+  parameters: {
+    inventory: [
+      {
+        piece: { ChoiceChips },
+        kind: "primitive",
+        job: "Choices kept in the page's link, as a row of pill links that scrolls on a phone.",
+        useWhen: "A few flat choices that change what the page shows and should survive a shared link.",
+        notWhen: [
+          { when: "it narrows one list", use: { ViewFilter } },
+          { when: "it moves between a page's views", use: { PageTabs } },
+          { when: "the choices are a long nested list, such as sport then league", use: { ChoiceList } },
+          { when: "it is one setting, on or off", use: { Switch } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof ChoiceChips>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

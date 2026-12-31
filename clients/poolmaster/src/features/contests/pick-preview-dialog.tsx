@@ -156,9 +156,9 @@ function GamePickPreview({
       <PickEmGames
         canChange
         gamePicks={week}
-        isBusy={isBusy}
+        isRankHeld={isBusy}
         onConfidence={(game, value) => setPicks(previewConfidence(week, game, value))}
-        onPick={(game, team) => setPicks(previewTeamPick(week, game, team))}
+        pressOf={(game, team) => ({ trial: { choose: () => setPicks(previewTeamPick(week, game, team)), isHeld: isBusy } })}
       />
       {tiebreaker && week.tiebreaker ? (
         <TiebreakerNumberField
