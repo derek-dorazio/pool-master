@@ -26,6 +26,10 @@ function displayAddress(url: string) {
  * A web address someone will share: the full address in bold, underlined, opening in a new tab
  * once it is live, beside a Copy button. Clearly louder than a field's helper text, because the
  * address is what the reader came for.
+ *
+ * - Use when: a league's or contest's address to share.
+ * - Props that matter: `url` (the full address, which Copy puts on the clipboard), `isLive`,
+ *   `notLiveHint` for why it doesn't open yet.
  */
 export function WebAddressBox({ isLive, notLiveHint, testId, url }: WebAddressBoxProps) {
   const address = displayAddress(url);

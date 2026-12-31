@@ -120,6 +120,16 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * Do not use it for: a value saved with a form (a radio or checkbox field); a setting that is on
  * or off (`Switch`); something that happens once (`Button` given its action); what the page
  * shows (`ViewFilter`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
+ *
+ * - The group: choices given the same write wait for each other. Writes that must also wait (a
+ *   pick and its unpick, the Submit, the card's save) are named once, at module level, with
+ *   `writesThatWait` in `lib/api-writes.ts`.
+ * - Props that matter: `isChosen` and `unavailable` (why it cannot be pressed, shown at its end),
+ *   both facts from the API's answer; `pick`. `trial` is for the setup preview alone, which saves
+ *   nothing.
+ * - Don't: call `useWrite` beside it, hold "which one is saving" or the chosen value on the page,
+ *   draw its refusal, work out `unavailable` from what else is chosen, or give a drawing a press
+ *   of its own. A new drawing is a review question.
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
   const { children, isChosen, pick, testId, trial, unavailable } = props;

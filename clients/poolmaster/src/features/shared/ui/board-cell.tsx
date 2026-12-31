@@ -10,7 +10,21 @@ import { cn } from "./class-names";
  * cell means; the look stays here.
  */
 
-/** A navy band naming a team: across the top of the board, or down its side. */
+/**
+ * A navy band naming a team: across the top of the board, or down its side.
+ *
+ * - Use when: every cell must show at once on a phone, so a cell holds a code (an entry's initials
+ *   from `formatEntryInitials`), never a full name.
+ * - Don't use when: the rows are things with names and figures; that is a `SimpleTable` or a
+ *   `DataGrid`.
+ * - Props that matter: the page builds its own `SimpleTable` and draws each cell with
+ *   `boardCellClassName({ isEmpty, isMine, isWon, isNow, isOnLiveLine })` (the viewer's own are
+ *   shaded blue, winners gold, the live one outlined green) and `BoardCellContent` (`code`, and a
+ *   corner `tag` such as "Q1" or "Now"). A cell that opens its holder is a `DetailsPeek` with
+ *   `trigger="cell"`; one the viewer acts on is a `Button` with `size="cell"` inside a frame drawn
+ *   with the cell's class. `BoardBand` goes across the top or, in a `relative` cell spanning the
+ *   rows, down the side.
+ */
 export function BoardBand({ name, side, testId }: { name: string; side: "top" | "left"; testId: string }) {
   return (
     <div

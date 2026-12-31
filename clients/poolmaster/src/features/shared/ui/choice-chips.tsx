@@ -35,6 +35,9 @@ const UNCHOSEN_CLASS_NAME = "border-border bg-card text-foreground hover:border-
  * keeps them on one line that scrolls sideways and keeps the chosen one in view (`useScrollRow`);
  * `"wrap"` lets them wrap, for a list of every choice. `clearable` draws a narrower choice in
  * place of the one it narrows: NHL · Stanley Cup Final where Hockey was.
+ *
+ * - Props that matter: `layout="wrap"` for a list of every choice, `clearable` for a narrower
+ *   choice shown in place of the one it narrows.
  */
 export function ChoiceChips({
   "aria-label": ariaLabel,

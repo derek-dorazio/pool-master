@@ -34,6 +34,10 @@ const TONE_CLASS_NAMES = {
  * Choices as a column of indented links in a card, such as every sport and league beside How to
  * Play's ways to play (#1701). The chosen line is tinted with the selected-blue edge. Pass
  * `className` for the column's place, such as `sticky top-4`.
+ *
+ * - Props that matter: each item's `depth` and `tone` (`heading`, `muted`), and `mark`, a small
+ *   tick named on hover (`ChoiceMark`), such as Create contest's sports leagues used this year.
+ *   `ChoiceChips` and `PageTabs` items take the same `mark`.
  */
 export function ChoiceList({
   "aria-label": ariaLabel,

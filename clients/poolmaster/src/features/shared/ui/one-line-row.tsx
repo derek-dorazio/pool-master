@@ -9,6 +9,8 @@ const MORE_PX = 28;
  * play's sport icons on a phone tile). `itemPx` is one item's width plus the gap after it. The
  * whole list is the row's accessible name (`label`), so nothing is lost to the cap. Until the
  * row has been measured it shows every item. Its padding is left out of the room for items.
+ *
+ * - Props that matter: `items`, `itemPx` (each item's width), `label`.
  */
 export function OneLineRow({
   className,

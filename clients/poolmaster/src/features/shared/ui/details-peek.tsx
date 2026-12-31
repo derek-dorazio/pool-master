@@ -13,6 +13,16 @@ import { SectionFooterLink } from "./section-card";
  * flash every row; keyboard and tap open it too. Its content mounts only when it opens, so a
  * peek that reads data reads it then; `onHoverStart` lets it start that read as the mouse
  * arrives, before the delay ends.
+ *
+ * - Use when: facts about one thing in a list.
+ * - Props that matter: `label`; `onHoverStart` to start a read as the mouse arrives. It opens
+ *   after a short hover delay, so scanning a list does not flash every row, and mounts its card
+ *   only when it opens. `trigger="text"` makes a value itself the way in instead of the (i),
+ *   dotted underneath, such as a game's score opening that game's stats; `icon` is then the value.
+ *   `trigger="cell"` makes a whole board cell the way in, such as a squares box opening its
+ *   holder; the cell's content is the `icon` and draws its own look. `PeekCard` takes `title`,
+ *   `subtitle`, `facts` and one `link`. `EntryDetailsPeek` in `features/contests` is the product
+ *   peek for an entry.
  */
 export function DetailsPeek({
   children,

@@ -15,6 +15,9 @@ export type TabbedCardTab = {
  * A card whose views switch by quiet underlined `PageTabs` along its top, such as Sign in /
  * Create account. Only the open view is drawn. It has the one 8px content corner;
  * `PanelTabbedCard` is the same card as a panel that stands apart from the page.
+ *
+ * - Props that matter: `tabs`, `value`, `onValueChange`. `PanelTabbedCard` is the same card as a
+ *   panel that stands apart from the page.
  */
 export function TabbedCard(props: TabbedCardProps) {
   return (

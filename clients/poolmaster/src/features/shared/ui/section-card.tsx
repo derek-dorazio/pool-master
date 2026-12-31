@@ -173,6 +173,39 @@ type SectionCardProps<TReads extends Reads> = PlainSectionCardProps | ReadingSec
  * Do not use `reads` for: a read inside a dialog or a peek (`QueryState`); a list with search,
  * sort or filters (`DataGrid`); a page that waits on one read which also names its header
  * (`PendingPage`, until the page frame of #4242 takes `reads`).
+ *
+ * - Props that matter:
+ *   - `SectionTitle` in the ruled bar: house uppercase italic, `help` for a `HelpTip` holding how
+ *     the section works, `trailing` for one badge, count or filter.
+ *   - `reads` for a section that reads its own data: one read's query options, or several by name
+ *     (`{ entries, contests }`). The card runs them and draws loading, failed (with one Try again
+ *     for whatever failed) and `empty` itself, under a title that stays; `children` is a function
+ *     of the data and runs only once it is all there. The section holds no `isLoading` or
+ *     `isError`. `loading` and `failed` name what it is; `rows` sets the placeholder rows. As a
+ *     function of the data, `trailing` answers a `FilterPicker`'s props (`yearPickerProps(...)`
+ *     for a season picker) and `footer` a link, or nothing: data, never a drawn element. A read
+ *     that needs a value from another's data is its own piece inside the body, with a
+ *     `QueryState`; so is one the body can draw without.
+ *   - `edit` puts one Edit in the title; with `reads` it is held until the data is there. In
+ *     transition: it served the settings card, which is retired, and leaves with its last caller;
+ *     nothing new uses it.
+ *   - `padded` gives forms, charts or metric grids the card's padding; `bare` keeps the title and
+ *     rule without the box (a section whose body is a `DataGrid`); `tone="danger"` is a danger
+ *     zone, whose rows are `SectionRow`s with `layout="action"`.
+ *   - The body is `SectionRows` of `SectionRow`s, or one `SectionEmpty` italic line. A
+ *     `SectionRow` has a name, a muted fact line and note, one figure as `value`, and one badge,
+ *     action or `Switch` as `aside`; `to` makes the whole row a link, `control` puts a checkbox at
+ *     its start with the row as its label, `picture` a small 16:10 drawing, `layout="setting"`
+ *     sets name left and value right, and `layout="action"` is one action of a danger zone: its
+ *     name and what it does, never truncated, with its button beside them (under them on a phone).
+ *   - `SectionBody` is the padded block on its own beside rows, `SectionNote` a muted line about
+ *     the data, `SectionStack` divides a section's row lists from a form or notice between them,
+ *     and `SectionFooterLink` is the blue small-caps footer link with an arrow.
+ *   - A section inside another's padded body titles itself one level down (`headingLevel={4}`
+ *     under a level 3).
+ * - Rules: data is never a raw `ul`/`li`; rows are `SectionRow`s, and a list that is not rows is a
+ *   named composite in its feature folder (`FeatureList`). The parts own their type and colours:
+ *   pass content, never text classes, and a new look is a gap, raised as an enhancement.
  */
 export function SectionCard<TReads extends Reads = never>(props: SectionCardProps<TReads>) {
   return waitsOnReads(props) ? <ReadingSectionCard {...props} /> : <SectionCardFrame {...props} />;

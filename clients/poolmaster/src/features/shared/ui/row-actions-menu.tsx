@@ -32,6 +32,9 @@ type RowActionsMenuProps = {
  * The "⋯" at the end of a list row (rules/ux-rules.md §12): the row itself opens the item, and
  * this menu holds the quick actions. A row with no quick actions shows no button. A destructive
  * action opens a `ConfirmDialog` from its `onSelect` and ends with a toast.
+ *
+ * - Props that matter: `actions` (`tone="danger"` for one that removes or ends something, which
+ *   confirms before it acts), `label` naming the row ("Actions for Masters Pool").
  */
 export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) {
   if (actions.length === 0) {

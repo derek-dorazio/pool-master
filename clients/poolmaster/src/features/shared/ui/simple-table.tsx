@@ -42,6 +42,14 @@ export type SimpleTableProps = ComponentProps<"table"> & {
   surface?: Surface;
 };
 
+/**
+ * A small table with no search, sort or paging: a top five, a plan comparison.
+ *
+ * - Props that matter: built from `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell` and
+ *   `TableCell`; `density="compact"` inside a card; `surface="inverse"` on navy; `isHighlighted`
+ *   for the viewer's row; `numeric` for figures; `TableGroupRow` for a group heading that folds
+ *   with the `ExpandableRow` chevron.
+ */
 export function SimpleTable({ className, density = "default", surface = "default", ...props }: SimpleTableProps) {
   return (
     <TableContext.Provider value={{ density, surface }}>

@@ -62,6 +62,17 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  * Do not use it for: a form's Save or Cancel (the form's frame places those); a link to another
  * page (`LinkButton`); a setting that is on or off (`Switch`); one of several choices
  * (`ChoiceChips`); a pick that saves on a press (`PickChoice`).
+ *
+ * - Props that matter: `variant` (`primary`, `secondary`, `ghost`, `inverse`, `danger`, `icon`,
+ *   `link`, `count` for a count that opens what it counts, `choice` with `isSelected` for a picked
+ *   option row), `size` (`sm`, `smIconOnPhone`, `md`, `lg`, `icon`, `iconSm`), `layout="row"` for
+ *   a button drawn as a line of content (a list row, a card toggle, a pick), and `placement` for
+ *   where it sits (`width`, `spaceAbove`, `spaceAfter`, `atRowEnd`, `noShrink`, `inLine`).
+ * - Don't: look for `className`: it has none. A new look is a variant here, a new placement a
+ *   `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
+ *   Don't call `useWrite` beside a button, swap its words while it works, or draw its refusal or
+ *   its confirm dialog on the page. `isLoading` and `disabled` are in transition and take no new
+ *   caller (`rules/architecture-principles.md` §5 row J).
  */
 export function Button<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(
   props: ButtonProps<TAnswer, TRequest, TShown>,

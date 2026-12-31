@@ -33,6 +33,12 @@ type StatusPageProps = {
  * confirm step after a link from an email. A symbol (? not found, ! error, ⏱ expired, ✓ done,
  * i confirm), a title, one plain line and one primary action, centred in the standard card.
  * Never more sentences: how something works goes behind a (?) elsewhere.
+ *
+ * - Use when: not found, a crash, a dead or expired link, or the done or confirm step after a link
+ *   from an email.
+ * - Don't use when: the page has content that failed to load; that is `QueryState`.
+ * - Props that matter: `kind` picks the symbol; a title, one plain line and one primary action,
+ *   centred in the 8px card; a failed try's `Notice` goes in as children above the action.
  */
 export function StatusPage({ action, body, bodyTestId, children, kind, testId, title }: StatusPageProps) {
   const { icon: Icon, tone } = SYMBOLS[kind];

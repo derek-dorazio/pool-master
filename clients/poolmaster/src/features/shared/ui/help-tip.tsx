@@ -9,6 +9,10 @@ import { InfoPopover } from "./info-popover";
  * and at most one link on, such as How to Play. Mouse hover opens it, and so do Enter or Space on
  * its focused button and a tap on a phone; Escape or a tap elsewhere closes it. It holds what used to be a grey sentence
  * under a title; facts about one thing are a `DetailsPeek`, and anything urgent is a `Notice`.
+ *
+ * - Use when: what used to be a grey sentence under a title.
+ * - Don't use when: it is about one thing on screen (`DetailsPeek`) or urgent (`Notice`).
+ * - Props that matter: `label`, `learnMore` for the one link, `surface="inverse"` on navy.
  */
 export function HelpTip({
   children,

@@ -138,6 +138,15 @@ export type TextProps = HTMLAttributes<HTMLElement> &
  * meta and caption lines, column labels, numbers and leading names, and the brand's display
  * type in the header. Pages pick a variant and, at most, a tone, a hover tone, a size and a
  * weight; the font, size, weight, case and colour live here.
+ *
+ * - Props that matter: `variant` (`body`, `meta`, `caption`, `label`, `value`, `strong`, `numeral`
+ *   for a big place figure in the display face); `tone`, `weight`, `size` (`size="inherit"` for a
+ *   name inside a larger line); `truncate`; `as` (`span` by default, `p`, `div`); `asChild` styles
+ *   a `Link` in place. The header's brand type is a `Text` too: `wordmark`, `nav`, `displayLabel`,
+ *   `display`, with the dark band's tones `onInverse` and `onInverseLabel`; `hoverTone` sets a
+ *   link's hover colour.
+ * - Don't: type font size, weight, case or text colour classes on a page
+ *   (`rules:check:text-styles`).
  */
 export function Text({
   as = "span",

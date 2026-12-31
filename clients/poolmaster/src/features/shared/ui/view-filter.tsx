@@ -21,6 +21,10 @@ export type ViewFilterProps = {
  * than opening another view: one Tab stop, the arrow keys moving between views. It sits in a
  * `DataGrid`'s header through `views`. On a phone the row scrolls sideways and keeps the chosen
  * view in sight (`useScrollRow`).
+ *
+ * - Use when: it narrows one list. It is a radio group with one Tab stop.
+ * - Props that matter: `options` (`label`, `value`). It sits in a `DataGrid`'s header through
+ *   `views`; never a second row of `PageTabs` above a grid.
  */
 export function ViewFilter({ "aria-label": ariaLabel, onChange, options, value }: ViewFilterProps) {
   const { fadeClassName, ref } = useScrollRow<HTMLDivElement>();

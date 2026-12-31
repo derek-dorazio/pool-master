@@ -32,6 +32,8 @@ const STATE_WORDS = {
  * to it is green; the current stage is a filled gold circle with its number and a bold label;
  * one to come is an outlined circle with its number. A contest's lifecycle on Manage contest,
  * an event's on root admin. Works on a card and on a navy panel, in light and dark.
+ *
+ * - Props that matter: `stages`, `currentIndex`, `surface="inverse"` on a navy panel.
  */
 export function StageTrack({
   currentIndex,
