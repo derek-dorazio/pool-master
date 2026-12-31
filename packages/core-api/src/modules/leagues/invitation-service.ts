@@ -16,6 +16,7 @@ import type {
 import type {
   League,
   LeagueInvitation,
+  InvitationState,
   LeagueMembership,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
@@ -26,9 +27,11 @@ import {
   EmailSubjectKind,
   assertNever,
   formatPersonName,
-  InvitationState,
   InvitationStatus,
   invitationStateOf,
+  canAcceptInvitation,
+  canResendInvitation,
+  canRevokeInvitation,
   InviteType,
   LeagueRole,
   itemAt,
@@ -104,6 +107,8 @@ export interface InvitationPreview {
   inviteCode: string;
   /** Where it stands now, expiry included (#2411). */
   status: InvitationState;
+  /** Whether it can still be accepted. */
+  canAccept: boolean;
   league: {
     id: string;
     leagueCode: string;
@@ -375,7 +380,7 @@ export class InvitationService {
     }, 'Listed outstanding league invitations');
     const asOf = this.deps.now();
     const joinLink = invitations.find((invitation) => invitation.inviteType === InviteType.LINK
-      && invitationStateOf(invitation, asOf) === InvitationState.PENDING);
+      && canAcceptInvitation(invitationStateOf(invitation, asOf)));
     return {
       invitations: invitations.map((invitation) => ({
         invitation,
@@ -407,7 +412,7 @@ export class InvitationService {
       }, 'Cannot resend missing league invitation');
       throw new InvitationNotFoundError(invitationId);
     }
-    if (invitation.inviteType !== InviteType.EMAIL || !invitation.email || !isOutstanding(invitation)) {
+    if (!invitation.email || !canResendInvitation(invitationStateOf(invitation, this.deps.now()), invitation.inviteType)) {
       this.logger?.warn({
         action: 'leagueInvitation.resend.notResendable',
         data: {
@@ -471,7 +476,7 @@ export class InvitationService {
       }, 'Cannot revoke missing league invite link');
       throw new InvitationNotFoundError(inviteCode);
     }
-    if (!isOutstanding(invitation)) {
+    if (!canRevokeInvitation(invitationStateOf(invitation, this.deps.now()))) {
       this.logger?.warn({
         action: 'leagueInvitation.revoke.notCancellable',
         data: { leagueId, invitationId: invitation.id, status: invitation.status },
@@ -719,9 +724,11 @@ export class InvitationService {
       throw new InvitationInvalidError('League no longer exists', 'LEAGUE_NOT_FOUND');
     }
 
+    const status = invitationStateOf(invitation, this.deps.now());
     const preview = {
       inviteCode: invitation.inviteCode,
-      status: invitationStateOf(invitation, this.deps.now()),
+      status,
+      canAccept: canAcceptInvitation(status),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,
@@ -734,11 +741,6 @@ export class InvitationService {
     }, 'Loaded league invitation preview');
     return preview;
   }
-}
-
-/** Not yet accepted or cancelled. An invite past its expiry is still outstanding, so it can be resent. */
-function isOutstanding(invitation: LeagueInvitation): boolean {
-  return invitation.status === InvitationStatus.PENDING;
 }
 
 export class InvitationNotFoundError extends Error {

@@ -244,7 +244,7 @@ export const EmailSkipReasonSchema = z.enum(EmailSkipReason).describe(
 
 /** Where an invitation stands, league or team-owner alike, as the API works it out (#2411). */
 export const InvitationStateSchema = z.enum(InvitationState).describe(
-  'Where the invitation stands, worked out by the API: PENDING can still be accepted, ACCEPTED was '
+  'Where the invitation stands, worked out by the API: PENDING waits on the person invited, ACTIVE is a join link that can still be used, ACCEPTED was '
   + 'used up, REVOKED was cancelled, EXPIRED is a pending invitation past its expiresAt. Expiry is '
   + 'never stored; show this value rather than comparing expiresAt with the clock.',
 );
@@ -258,6 +258,9 @@ export const LeagueInvitationDtoSchema = z.object({
     .enum([InviteType.EMAIL, InviteType.LINK])
     .describe('Invitation delivery mode, such as EMAIL or LINK.'),
   status: InvitationStateSchema,
+  canAccept: z.boolean().describe('Whether its link still works: neither used up, revoked nor expired.'),
+  canResend: z.boolean().describe('Whether it can be sent again: an email invite not yet accepted or revoked, expired or not.'),
+  canRevoke: z.boolean().describe('Whether it can be revoked: not yet accepted or revoked, expired or not.'),
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
   invitedBy: z.string().nullable().describe('User ID of the commissioner or actor that issued the invite; null once that account is deleted.'),
   expiresAt: DateTimeSchema.nullable().optional().describe('When the invite stops being valid, if it expires.'),
@@ -276,6 +279,7 @@ export const InvitationPreviewResponseSchema = z.object({
   invitation: z.object({
     inviteCode: z.string().describe('Invitation code currently being previewed.'),
     status: InvitationStateSchema,
+    canAccept: z.boolean().describe('Whether the invitation can still be accepted; when false, `status` says why not.'),
     league: z.object({
       id: z.string().describe('League ID associated with the invitation.'),
       leagueCode: z.string().describe('Bookmarkable short code for the invited league.'),

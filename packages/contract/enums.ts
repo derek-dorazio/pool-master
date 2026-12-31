@@ -708,6 +708,27 @@ export const MatchSideOutcomeOrder = explicitOrder<MatchSideOutcome>({
 });
 
 /**
+ * Where a team stands in a knockout event (#4287), the same for every entry that holds it. IN: still
+ * in the running. OUT: it lost a knockout match, or a group stage left it out of the knockout.
+ * CHAMPION: it won the event. WITHDRAWN: it is no longer active in the event's field, whatever its
+ * games say. Decided by head-to-head scoring (`knockoutStandingOf`) when read, and never stored.
+ */
+export const KnockoutStanding = {
+  IN: 'IN',
+  OUT: 'OUT',
+  CHAMPION: 'CHAMPION',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+export type KnockoutStanding = (typeof KnockoutStanding)[keyof typeof KnockoutStanding];
+/** The furthest a team got first: the champion, a team still in, one that is out, one withdrawn. */
+export const KnockoutStandingOrder = explicitOrder<KnockoutStanding>({
+  [KnockoutStanding.CHAMPION]: 0,
+  [KnockoutStanding.IN]: 1,
+  [KnockoutStanding.OUT]: 2,
+  [KnockoutStanding.WITHDRAWN]: 3,
+});
+
+/**
  * The value a lineup shows beside each pick (#1740, #3140): a tiered contest's tier, a budget
  * contest's price. Contest types whose picks show neither have none.
  */
@@ -3328,10 +3349,12 @@ export const InvitationStatusOrder = explicitOrder<InvitationStatus>({
 
 /**
  * Where a league or team-owner invitation stands, as the API answers it: the stored status, with a
- * PENDING one past its expiry read as EXPIRED. Worked out only by `invitationStateOf` (#2411).
+ * PENDING one past its expiry read as EXPIRED, and a join link still usable read as ACTIVE, since a
+ * link waits on nobody. Worked out only by `invitationStateOf` (#2411, #4279).
  */
 export const InvitationState = {
   PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
   ACCEPTED: 'ACCEPTED',
   EXPIRED: 'EXPIRED',
   REVOKED: 'REVOKED',
@@ -3340,9 +3363,10 @@ export type InvitationState = (typeof InvitationState)[keyof typeof InvitationSt
 /** The order the values are declared in. */
 export const InvitationStateOrder = explicitOrder<InvitationState>({
   [InvitationState.PENDING]: 0,
-  [InvitationState.ACCEPTED]: 1,
-  [InvitationState.EXPIRED]: 2,
-  [InvitationState.REVOKED]: 3,
+  [InvitationState.ACTIVE]: 1,
+  [InvitationState.ACCEPTED]: 2,
+  [InvitationState.EXPIRED]: 3,
+  [InvitationState.REVOKED]: 4,
 });
 
 // --- Week Day ---
@@ -4254,23 +4278,25 @@ export type ChampionshipCounting = (typeof ChampionshipCounting)[keyof typeof Ch
 export const ChampionshipCountingOrder = alphabeticalOrder('ChampionshipCounting');
 
 /**
- * Where one contest a cup counts stands in it (#841, #2036): a cup lists only the contests its
- * definition counts. COUNTED: it is COMPLETED with places, which earn points. NO_RESULT: it is
- * COMPLETED with nobody placed (every event cancelled). NOT_FINAL: it is open or live, and counts
- * once it is COMPLETED. A cup crowns only once every contest it counts is final, and lists what it
- * counted then. Drafts never opened are not listed at all.
+ * Where one contest a cup counts stands in it (#841, #2036, #4278), the one status a cup shows of it.
+ * OPEN: taking picks, before its first event. LIVE: under way. COUNTED: it is COMPLETED with places,
+ * which earn points. NO_RESULT: it is COMPLETED with nobody placed (every event cancelled). A cup
+ * crowns only once every contest it counts is final, and lists what it counted then. Drafts never
+ * opened are not listed at all.
  */
 export const CupContestCount = {
+  OPEN: 'OPEN',
+  LIVE: 'LIVE',
   COUNTED: 'COUNTED',
   NO_RESULT: 'NO_RESULT',
-  NOT_FINAL: 'NOT_FINAL',
 } as const;
 export type CupContestCount = (typeof CupContestCount)[keyof typeof CupContestCount];
 /** The order the values are declared in. */
 export const CupContestCountOrder = explicitOrder<CupContestCount>({
-  [CupContestCount.COUNTED]: 0,
-  [CupContestCount.NO_RESULT]: 1,
-  [CupContestCount.NOT_FINAL]: 2,
+  [CupContestCount.OPEN]: 0,
+  [CupContestCount.LIVE]: 1,
+  [CupContestCount.COUNTED]: 2,
+  [CupContestCount.NO_RESULT]: 3,
 });
 
 /**
@@ -4873,4 +4899,20 @@ export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
   [AdminEntryReach.SEASON_SCHEDULE]: 1,
   [AdminEntryReach.GAME_CANCELLED]: 2,
   [AdminEntryReach.ROUND_CALLED_OFF]: 3,
+});
+
+/**
+ * Whether an offer's edition takes contests now. OPEN: Create contest would accept it (released,
+ * field loaded, cutoff ahead; for a later-round bracket, that round's teams set). NOT_YET: the
+ * edition is still to open. An edition past its cutoff is no state: the offer is left out.
+ */
+export const EventPageOfferState = {
+  OPEN: 'OPEN',
+  NOT_YET: 'NOT_YET',
+} as const;
+export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof EventPageOfferState];
+/** Open before still to open: what can be made now comes first. */
+export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
+  [EventPageOfferState.OPEN]: 0,
+  [EventPageOfferState.NOT_YET]: 1,
 });

@@ -28,7 +28,7 @@ const meta = {
         piece: { Chip },
         kind: "primitive",
         job: "A sentence-case pill: gold, something open or on offer, or something not here yet.",
-        useWhen: "A short label on a card or row whose words are free text or a name, such as a plan or \"New\". `size=\"compact\"` is for a figure or a short status inside a table's row, never something to press.",
+        useWhen: "A short label on a card or row whose words are free text or a name, such as a plan or \"New\".",
         notWhen: [
           { when: "it is an enum status from the API", use: { EnumBadge } },
           { when: "it is a yes or no", use: { OnOffBadge } },
@@ -70,16 +70,6 @@ export const Chips: Story = {
       <Chip tone="brand">Champion</Chip>
       <Chip tone="brandTint">3 entries</Chip>
       <Chip tone="placeholder">Not picked</Chip>
-    </div>
-  ),
-};
-
-/** `size="compact"`: a figure or a short status inside a table's row. */
-export const CompactChips: Story = {
-  render: () => (
-    <div className="flex flex-wrap gap-2">
-      <Chip size="compact" tone="success">-4</Chip>
-      <Chip size="compact" tone="neutral">Cut</Chip>
     </div>
   ),
 };

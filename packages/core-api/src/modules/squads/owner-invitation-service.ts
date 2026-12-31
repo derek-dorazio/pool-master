@@ -9,6 +9,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type {
   BackgroundJobRequest,
+  InvitationState,
   LeagueMembership,
   Squad,
   SquadOwnerInvitation,
@@ -21,7 +22,10 @@ import {
   EmailSubjectKind,
   formatPersonName,
   assertNever,
+  canAcceptInvitation,
+  canRevokeInvitation,
   invitationStateOf,
+  InviteType,
   isActiveSquad,
   LeagueRole,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
@@ -45,6 +49,7 @@ import { SquadActorRole, type SquadActor } from './squad-actor';
 import { seatOwner } from './owner-membership';
 import {
   acceptRefusalOf,
+  type GuardedInvitation,
   freshInviteTerms,
   inviteEmailRefusal,
   InvitationRefusal,
@@ -347,7 +352,7 @@ export class SquadOwnerInvitationService {
     if (!invitation || invitation.leagueId !== leagueId) {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${invitationId}`);
     }
-    if (invitation.status !== SharedSquadOwnerInvitationStatus.PENDING) {
+    if (!canRevokeInvitation(ownerInvitationState(invitation, this.now()))) {
       throw new SquadOwnerInvitationOperationError(
         'Only pending co-owner invitations can be revoked',
         'SQUAD_OWNER_INVITATION_NOT_PENDING',
@@ -382,10 +387,12 @@ export class SquadOwnerInvitationService {
     if (!squad || !league) {
       throw new Error(`Co-owner invitation ${invitation.id} names a team or league that does not exist.`);
     }
+    // Where it stands as it is read, expiry included (#2411).
+    const status = ownerInvitationState(invitation, this.now());
     return {
       inviteCode: invitation.inviteCode,
-      // Where it stands as it is read, expiry included (#2411).
-      status: invitationStateOf(invitation, this.now()),
+      status,
+      canAccept: canAcceptInvitation(status),
       league: {
         id: league.id,
         leagueCode: league.leagueCode,
@@ -440,7 +447,7 @@ export class SquadOwnerInvitationService {
       throw new SquadOwnerInvitationNotFoundError(`Co-owner invitation not found: ${inviteCode}`);
     }
     // A co-owner invitation is for one person, so it has no use count to run out of.
-    const refusal = acceptRefusalOf(invitation, this.now());
+    const refusal = acceptRefusalOf(guardedOwnerInvitation(invitation), this.now());
     if (refusal) {
       throw refusedInvitationError(refusal);
     }
@@ -493,7 +500,7 @@ export class SquadOwnerInvitationService {
       // finds the invitation accepted, as an accept sent again afterwards does (#2926).
       await this.membershipRepo.lockLeague(invitation.leagueId);
       const current = await this.invitationRepo.findById(invitation.id);
-      const refusal = current ? acceptRefusalOf(current, now) : InvitationRefusal.REVOKED;
+      const refusal = current ? acceptRefusalOf(guardedOwnerInvitation(current), now) : InvitationRefusal.REVOKED;
       if (refusal) throw refusedInvitationError(refusal);
       await this.provisionOwnerOnSquad(invitation.leagueId, invitation.squadId, userId, followUps.jobsFor([userId]));
       // Accepted only while still PENDING (#2981): a revoke takes no league lock, so one that
@@ -501,7 +508,7 @@ export class SquadOwnerInvitationService {
       const accepted = await this.invitationRepo.acceptPending(invitation.id, { acceptedBy: userId, acceptedAt: now });
       if (!accepted) {
         const settled = await this.invitationRepo.findById(invitation.id);
-        throw refusedInvitationError((settled && acceptRefusalOf(settled, now)) ?? InvitationRefusal.REVOKED);
+        throw refusedInvitationError((settled && acceptRefusalOf(guardedOwnerInvitation(settled), now)) ?? InvitationRefusal.REVOKED);
       }
       return accepted;
     };
@@ -648,6 +655,15 @@ function leagueMemberConflictError(): SquadOwnerInvitationOperationError {
   return new SquadOwnerInvitationOperationError('That user already belongs to this league', 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT');
 }
 
+/** An owner invitation as the shared lifecycle reads it: always sent to one person, never a link. */
+function guardedOwnerInvitation({ status, expiresAt }: SquadOwnerInvitation): GuardedInvitation {
+  return { status, expiresAt, inviteType: InviteType.EMAIL };
+}
+
+function ownerInvitationState(invitation: SquadOwnerInvitation, now: Date): InvitationState {
+  return invitationStateOf(guardedOwnerInvitation(invitation), now);
+}
+
 function toInvitationDto(
   invitation: SquadOwnerInvitation,
   squad: Squad | undefined,
@@ -657,14 +673,16 @@ function toInvitationDto(
   if (!squad) {
     throw new Error(`Co-owner invitation ${invitation.id} names a team that does not exist.`);
   }
+  // Where it stands as it is read, expiry included (#2411).
+  const status = ownerInvitationState(invitation, now);
   return {
     id: invitation.id,
     leagueId: invitation.leagueId,
     squadId: invitation.squadId,
     email: invitation.email,
     inviteCode: invitation.inviteCode,
-    // Where it stands as it is read, expiry included (#2411).
-    status: invitationStateOf(invitation, now),
+    status,
+    canRevoke: canRevokeInvitation(status),
     invitedBy: invitation.invitedBy,
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
     replacementForUserId: invitation.replacementForUserId ?? null,

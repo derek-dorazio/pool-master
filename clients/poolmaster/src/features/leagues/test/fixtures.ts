@@ -82,7 +82,7 @@ type LeagueSquadMemberFixture = Pick<
 
 type InvitationPreviewFixture = Pick<
   InvitationPreview,
-  'inviteCode' | 'status' | 'league'
+  'inviteCode' | 'status' | 'canAccept' | 'league'
 >;
 
 type AcceptedLeagueMembershipFixture = Pick<
@@ -105,6 +105,9 @@ type GeneratedInviteLinkFixture = Pick<
   | 'inviteCode'
   | 'inviteType'
   | 'status'
+  | 'canAccept'
+  | 'canResend'
+  | 'canRevoke'
   | 'currentUses'
   | 'invitedBy'
   | 'emailStatus'
@@ -179,7 +182,8 @@ const baseLeagueSquad: LeagueSquadFixture = {
 
 const baseInvitationPreview: InvitationPreviewFixture = {
   inviteCode: 'LEAGUE123',
-  status: 'PENDING',
+  status: 'ACTIVE',
+  canAccept: true,
   league: {
     id: 'league-1',
     leagueCode: 'BIGDAWGS',
@@ -204,7 +208,10 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   leagueId: 'league-1',
   inviteCode: 'invite-abc',
   inviteType: 'LINK',
-  status: 'PENDING',
+  status: 'ACTIVE',
+  canAccept: true,
+  canResend: false,
+  canRevoke: true,
   currentUses: 0,
   invitedBy: 'user-1',
   emailStatus: null,

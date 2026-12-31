@@ -1,6 +1,6 @@
 /** How one pick of an opened lineup row reads (#4096), by what its event is scored by. */
 import { expect } from '@jest/globals';
-import { ScoringFamily, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ScoringFamily, GameSideStatus, KnockoutStanding, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { shownRoundNumbers, toEntryStandingPick, toSurvivorStandingPick, type PickedParticipant } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 
 type ScoredPick = Parameters<typeof toEntryStandingPick>[0];
@@ -22,7 +22,7 @@ describe('a pick of an opened lineup row', () => {
 
   it('names a knocked-out team\'s next opponent as not known yet where its game has none', () => {
     const nextGame = { roundNumber: 2, opponentId: null, scheduledDate: null, inProgress: false };
-    const detail = { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame };
+    const detail = { scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, standing: KnockoutStanding.IN, outInRoundNumber: null, games: [], nextGame };
     expect(shown({ detail }).knockout?.nextGame).toEqual({ roundNumber: 2, opponent: null, startsAt: null, inProgress: false });
   });
 });
