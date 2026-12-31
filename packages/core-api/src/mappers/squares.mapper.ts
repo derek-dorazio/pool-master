@@ -2,7 +2,7 @@
  * Squares mapper (#711) — a squares contest's grid → its DTO, dates as ISO strings.
  */
 
-import { SQUARES_GRID_SIZE, squaresMomentsOf } from '@poolmaster/shared/domain';
+import { SQUARES_GRID_SIZE } from '@poolmaster/shared/domain';
 import type { SquaresBoardResponse } from '@poolmaster/shared/dto/squares.dto';
 import type { SquaresBoard } from '../modules/selections/squares-service';
 import { toCheckTimes } from './contest-board.mapper';
@@ -15,7 +15,7 @@ export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardRespons
     maxSquaresPerEntry: board.maxSquaresPerEntry,
     gridSize: SQUARES_GRID_SIZE,
     periods: { unit: board.periods.unit, count: board.periods.count },
-    scoringMoments: squaresMomentsOf(board.periods.count),
+    scoringMoments: board.scoringMoments,
     game: mapMatchGameToDto(board.game, board.match),
     scoreLines: board.scoreLines,
     liveBox: board.liveBox,

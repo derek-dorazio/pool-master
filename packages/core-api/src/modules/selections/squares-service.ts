@@ -56,16 +56,18 @@ import {
   type SquaresScoreLines,
   type SquaresMoment,
   gameKickoffOf,
+  squaresMomentsOf,
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
+  squaresCheckTimesOf,
+  type CheckTimes,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
 import type { GameResultsReads } from '../events/game-results-reader';
 import { SelectionError, selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
-import { picksCheckTimesOf, type BoardCheckTimes } from '../contests/contest-status-check';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
@@ -152,10 +154,12 @@ export interface SquaresBoard {
   drawOpen: boolean;
   boxes: SquaresBox[];
   digits: ContestSquaresDraw | null;
+  /** Every moment the board can pay at, in order, with which is the final one. */
+  scoringMoments: SquaresMoment[];
   winners: SquaresBoardWinner[];
   entries: SquaresBoardEntry[];
   /** When the board was read, and when to read it again (#4400). */
-  times: BoardCheckTimes;
+  times: CheckTimes;
 }
 
 /** A squares contest and the one Game it is played on: what the draw reads (`drawContextOf`), and what every board is drawn from. */
@@ -464,6 +468,7 @@ export class SquaresService {
         entryName: nameOf.get(square.contestEntryId) ?? '',
       })),
       digits: draw,
+      scoringMoments: squaresMomentsOf(context.periods.count),
       winners: winners.map((winner) => ({
         periodNumber: winner.periodNumber,
         isFinal: winner.isFinal,
@@ -475,13 +480,12 @@ export class SquaresService {
         entryName: winner.contestEntryId === null ? null : nameOf.get(winner.contestEntryId) ?? null,
       })),
       entries: boardEntries.map(({ position: _position, ...entry }) => entry),
-      times: picksCheckTimesOf({
+      times: squaresCheckTimesOf({
         contestStatus: contest.status,
         closesAt: game.locksAt,
         settled,
-        // Until its numbers are drawn, an open board changes with every box claimed or cleared, and with the draw.
-        othersChangeIt: contest.status === ContestStatus.OPEN && draw === null,
-        shownTimes: [gameKickoffOf(game, match)],
+        isDrawn: draw !== null,
+        kickoff: gameKickoffOf(game, match),
       }, now),
     };
   }

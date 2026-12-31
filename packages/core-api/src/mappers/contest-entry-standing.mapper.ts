@@ -3,7 +3,7 @@
  * slice and a settled slot's saved rows are both shaped here, by the same functions, so an entry
  * reads the same before and after its slot settles.
  */
-import { ScoringFamily, type LeaderboardKind, type MatchStatus, type PickOutcome, type SportEventParticipantStatus, type ParticipantStandingStatus } from '@poolmaster/shared/domain';
+import { ScoringFamily, type LeaderboardKind, type MatchStatus, type PickOutcome, type SportEventParticipantStatus, type ParticipantStandingStatus, type CheckTimes } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
   ContestEntryBracketGameDto,
@@ -14,7 +14,6 @@ import type {
   SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
 import { toCheckTimes } from './contest-board.mapper';
-import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
 import type { LineupPickScore } from '../modules/contests/board-detail';
 import type { SurvivorLeaderboardEntryWeekRow } from './survivor-leaderboard.mapper';
@@ -28,7 +27,7 @@ export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 
 /** The entry in the slot shown. */
 export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;
 
-export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, times: BoardCheckTimes): ContestEntryStandingDetailDto {
+export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, times: CheckTimes): ContestEntryStandingDetailDto {
   return {
     id: entry.id,
     name: entry.name,

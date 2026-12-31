@@ -84,6 +84,8 @@ import {
   rankedSlate,
   type SeasonSlotPoll,
   MatchStatus,
+  picksCheckTimesOf,
+  type CheckTimes,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -108,7 +110,6 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
-import { picksCheckTimesOf, type BoardCheckTimes } from '../contests/contest-status-check';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
@@ -348,7 +349,7 @@ export interface GamePicksView {
    */
   voidedPicks: VoidedGamePickView[];
   /** When the week was read, and when to read it again (#4400). */
-  times: BoardCheckTimes;
+  times: CheckTimes;
 }
 
 /** A ranked pick'em's week (#2165): its top N, and when the poll set its slate. */

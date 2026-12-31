@@ -4,9 +4,8 @@
  * answer adds its own times (`toBoardReadResponse`).
  */
 
-import { LeaderboardKind, markSharedPlaces, type ContestStatus, type MatchStatus, type PickEmMode, type SportEventStatus } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces, type ContestStatus, type MatchStatus, type PickEmMode, type SportEventStatus, type CheckTimes } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
-import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { ScoredWeekGameSide } from '../modules/selections/week-games';
 
 export interface PickEmLeaderboardWeekRow {
@@ -71,7 +70,7 @@ export interface PickEmBoardGameRow {
 }
 
 /** The board as the cache keeps it: no time worked out from now. */
-export type PickEmBoard = Omit<PickEmLeaderboardResponse, keyof BoardCheckTimes>;
+export type PickEmBoard = Omit<PickEmLeaderboardResponse, keyof CheckTimes>;
 
 export function toPickEmBoard(model: PickEmLeaderboardModel): PickEmBoard {
   return {

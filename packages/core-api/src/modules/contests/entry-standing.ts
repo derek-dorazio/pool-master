@@ -38,6 +38,7 @@ import {
   type ContestCoveredSlot,
   type ContestWithDraw,
   type SportEvent,
+  boardCheckTimesOf,
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
@@ -82,7 +83,6 @@ import {
   type PickedParticipant,
 } from '../../mappers/contest-entry-standing.mapper';
 import type { LineupPickScore, LiveLineups } from './board-detail';
-import { boardCheckTimesOf } from './contest-status-check';
 import { bracketSheetOf, type ShownBracketPick } from './bracket-sheet';
 import { loadBracketGames, type BracketGames, type BracketStandingsReadDeps } from './bracket-standings';
 import {

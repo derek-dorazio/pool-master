@@ -213,6 +213,7 @@ describe('toSquaresBoardResponse', () => {
     contest: buildContest({ id: 'c1', status: ContestStatus.OPEN }),
     maxSquaresPerEntry: 10,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
+    scoringMoments: [1, 2, 3, 4].map((periodNumber) => ({ periodNumber, isFinal: periodNumber === 4 })),
     match: match(),
     game: match().games[0],
     scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
@@ -246,13 +247,6 @@ describe('toSquaresBoardResponse', () => {
 
     expect(dto.digits).toEqual({ rowDigits: [1, 2, 3], columnDigits: [4, 5], drawnAt: ISO });
     expect(dto.digits?.rowDigits).not.toBe(rowDigits);
-  });
-
-  it('sends every scoring moment of the game, played or not, only the last of them the final one', () => {
-    expect(toSquaresBoardResponse(board(null)).scoringMoments).toEqual([
-      { periodNumber: 1, isFinal: false }, { periodNumber: 2, isFinal: false }, { periodNumber: 3, isFinal: false }, { periodNumber: 4, isFinal: true },
-    ]);
-    expect(toSquaresBoardResponse({ ...board(null), periods: { unit: PeriodUnit.HALF, count: 2 } }).scoringMoments).toEqual([{ periodNumber: 1, isFinal: false }, { periodNumber: 2, isFinal: true }]);
   });
 
   it('sends each winner with its moment, side 1\'s score as the row\'s and side 2\'s as the column\'s, and the board\'s one Game', () => {

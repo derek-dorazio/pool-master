@@ -294,6 +294,7 @@ describe('squares handlers', () => {
     boxes: [],
     digits: null,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
+    scoringMoments: [1, 2, 3, 4].map((periodNumber) => ({ periodNumber, isFinal: periodNumber === 4 })),
     winners: [],
     entries: [],
     times: { answeredAt: new Date('2027-01-20T00:00:00.000Z'), checkAgainAt: null },

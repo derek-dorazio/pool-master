@@ -472,6 +472,14 @@ describe('SquaresService: when the board is read again (#4400)', () => {
 });
 
 describe('SquaresService reading the board', () => {
+  it('names every scoring moment of the game before any is played, only the last of them the final one', async () => {
+    const context = setup();
+
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).scoringMoments).toEqual([
+      { periodNumber: 1, isFinal: false }, { periodNumber: 2, isFinal: false }, { periodNumber: 3, isFinal: false }, { periodNumber: 4, isFinal: true },
+    ]);
+  });
+
   it('reads the grid\'s one Game by its id and only its two teams\' field rows, naming the teams, however many games the event has', async () => {
     const context = setup();
     context.games.addGame(context.superBowl.id, 2, KICKOFF);
