@@ -2,7 +2,7 @@
  * Who may move an account to which status (#2415), and which accounts count as active. The one
  * owner of both: services, mappers and readers call these rather than comparing statuses.
  */
-import { UserStatus } from '@poolmaster/contract';
+import { AccountLimit, UserStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -36,10 +36,23 @@ export function isActiveAccount(user: { status: UserStatus }): boolean {
 }
 
 /**
- * The statuses an account may be permanently deleted from (access rule A9, the one write the
- * status gates): any but active. The delete re-checks it behind the member's lock (#3048).
+ * What the account is limited to, or null for one that is active (#4385): an account that is not
+ * active is hidden from its leagues (access rule A9). It refuses no write.
  */
-export const DELETABLE_USER_STATUSES: readonly UserStatus[] = Object.values(UserStatus).filter((status) => !isActiveAccount({ status }));
+export function accountLimitOf(user: { status: UserStatus }): AccountLimit | null {
+  return isActiveAccount(user) ? null : AccountLimit.HIDDEN_FROM_LEAGUES;
+}
+
+/**
+ * Whether the account's status lets it be permanently deleted (access rule A9, the one write the
+ * status gates): any but active.
+ */
+export function isDeletableAccount(user: { status: UserStatus }): boolean {
+  return !isActiveAccount(user);
+}
+
+/** The statuses an account may be deleted from. The delete re-checks them behind the member's lock (#3048). */
+export const DELETABLE_USER_STATUSES: readonly UserStatus[] = Object.values(UserStatus).filter((status) => isDeletableAccount({ status }));
 
 /**
  * Whether a move from `from` to `to` is allowed. A root admin may set any status on any account;
@@ -49,6 +62,14 @@ export const DELETABLE_USER_STATUSES: readonly UserStatus[] = Object.values(User
 export function userStatusMoveAllowed(input: { byRootAdmin: boolean; from: UserStatus; to: UserStatus }): boolean {
   if (input.byRootAdmin) return true;
   return MEMBER_SETTABLE.has(input.from) && MEMBER_SETTABLE.has(input.to);
+}
+
+/**
+ * Whether the account's own user may bring it back to ACTIVE: it is not active, and the move is
+ * one a member makes. A suspended account waits for a root admin.
+ */
+export function canReactivateOwnAccount(user: { status: UserStatus }): boolean {
+  return !isActiveAccount(user) && userStatusMoveAllowed({ byRootAdmin: false, from: user.status, to: UserStatus.ACTIVE });
 }
 
 /** Whether a root admin has locked the account out: sessions revoked, sign-in and refresh refused. */

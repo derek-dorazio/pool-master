@@ -33,18 +33,16 @@ export function ContestEventSwitcher({
   }
 
   return (
-    <FormField className="max-w-md" label={label}>
-      <Select data-testid={testId} onChange={(event) => onChange(event.target.value)} value={value}>
-        {events.map((sportEvent) => {
-          const note = describe?.(sportEvent) ?? null;
-          return (
-            <option key={sportEvent.sportEventId} value={sportEvent.sportEventId}>
-              {`${eventNameLabel(sportEvent)} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}${note ? ` · ${note}` : ''}`}
-            </option>
-          );
-        })}
-      </Select>
-    </FormField>
+    <SwitcherSelect
+      label={label}
+      onChange={onChange}
+      options={events.map((sportEvent) => ({
+        value: sportEvent.sportEventId,
+        words: [eventNameLabel(sportEvent), formatDateDisplay(sportEvent.startDate, displayPreferences), describe?.(sportEvent) || null],
+      }))}
+      testId={testId}
+      value={value}
+    />
   );
 }
 
@@ -79,18 +77,41 @@ export function ContestSlotSwitcher({
   }
 
   return (
-    <FormField className="max-w-md" label={label}>
-      <Select data-testid={testId} onChange={(event) => onChange(event.target.value)} value={value}>
-        {slots.map((slot) => {
-          const note = describe?.(slot) ?? null;
-          const startsAt = slot.startsAt ?? eventStartOf(slot);
-          return (
-            <option key={slot.contestSeasonSlotId} value={slot.contestSeasonSlotId}>
-              {[slotLabel(slot), startsAt === null ? null : formatDateDisplay(startsAt, displayPreferences), note].filter((part) => part !== null).join(' · ')}
+    <SwitcherSelect
+      label={label}
+      onChange={onChange}
+      options={slots.map((slot) => {
+        const startsAt = slot.startsAt ?? eventStartOf(slot);
+        return {
+          value: slot.contestSeasonSlotId,
+          words: [slotLabel(slot), startsAt === null ? null : formatDateDisplay(startsAt, displayPreferences), describe?.(slot) ?? null],
+        };
+      })}
+      testId={testId}
+      value={value}
+    />
+  );
+}
+
+/** The one select both switchers draw: each choice's words, joined on one line. */
+function SwitcherSelect({ label, onChange, options, testId, value }: {
+  label: string;
+  onChange: (value: string) => void;
+  options: readonly { value: string; words: readonly (string | null)[] }[];
+  testId: string;
+  value: string;
+}) {
+  return (
+    <div className="max-w-md">
+      <FormField label={label}>
+        <Select data-testid={testId} onChange={(event) => onChange(event.target.value)} value={value}>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.words.filter((part) => part !== null).join(' · ')}
             </option>
-          );
-        })}
-      </Select>
-    </FormField>
+          ))}
+        </Select>
+      </FormField>
+    </div>
   );
 }

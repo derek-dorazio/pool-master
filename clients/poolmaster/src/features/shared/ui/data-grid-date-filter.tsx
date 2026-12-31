@@ -20,7 +20,7 @@ import { columnTypeOf, type DataGridFilter, type DateRangeMatch } from "./data-g
 import { DataGridFilterPopup } from "./data-grid-filter-popup";
 import { dateTimeLocalValueToIso } from "./date-time-format";
 import { useDisplayPreferences } from "./display-preferences";
-import { Input, Select } from "./form-field";
+import { InputFrame, SelectFrame } from "./form-field";
 
 /** The amount an "N" entry starts on, before the viewer types their own. */
 const DEFAULT_AMOUNT: Record<SpanUnit, number> = { m: 30, h: 2, d: 3, w: 2 };
@@ -139,7 +139,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
           {span ? describeSpan(span, preferences, withTime) : displayString("word.anyTime")}
         </span>
         {type?.kind === "dateRange" ? (
-          <Select
+          <SelectFrame
             aria-label={displayString('page.shared.columnFilterMatch')}
             className="ml-auto h-8 w-auto py-1 text-xs"
             data-testid={`${testId}-match`}
@@ -151,10 +151,10 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
                 {displayString(option.label)}
               </option>
             ))}
-          </Select>
+          </SelectFrame>
         ) : null}
       </div>
-      <Input
+      <InputFrame
         aria-label={displayString('page.shared.dateFilterSpanOrRange', { label })}
         className="h-9 text-sm"
         data-autofocus=""
@@ -201,7 +201,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
                 >
                   {towardLabel(entry.toward)}
                 </button>
-                <Input
+                <InputFrame
                   aria-label={displayString('page.shared.dateFilterHowMany', { toward: towardLabel(entry.toward), units: unitWord(entry.unit, 2) })}
                   className="h-6 w-10 px-1 py-0 text-xs sm:text-xs"
                   data-testid={`${testId}-amount-${key}`}
@@ -236,7 +236,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
       </div>
       {picking ? (
         <div className="grid grid-cols-2 gap-2">
-          <Input
+          <InputFrame
             aria-label={displayString('page.shared.dateFilterFrom', { label })}
             className="h-9 text-sm"
             data-testid={`${testId}-pick-from`}
@@ -244,7 +244,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
             type={withTime ? "datetime-local" : "date"}
             value={pickFrom}
           />
-          <Input
+          <InputFrame
             aria-label={displayString('page.shared.dateFilterTo', { label })}
             className="h-9 text-sm"
             data-testid={`${testId}-pick-to`}

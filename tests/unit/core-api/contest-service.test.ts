@@ -1359,11 +1359,11 @@ describe('ContestService', () => {
 
       expect(released.board.entries.map((entry) => [entry.id, released.lineupOf(entry.id).picksOutsideField])).toEqual([
         ['entry-1', []],
-        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', isAlive: false }]],
+        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', standing: 'OUT' }]],
       ]);
       expect(totals(released)).toEqual(totals(without));
       // While the event's field is not known whole, nobody reads out.
-      expect(draft.board.entries.flatMap((entry) => draft.lineupOf(entry.id).picksOutsideField.map((pick) => pick.isAlive))).toEqual([true]);
+      expect(draft.board.entries.flatMap((entry) => draft.lineupOf(entry.id).picksOutsideField.map((pick) => pick.standing))).toEqual(['IN']);
     });
 
     it('narrows one kept board to the viewer\'s team for My entries and to matching entries for a search, each under its own tag (#3173, #3114)', async () => {
@@ -3023,7 +3023,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       sportEvents: fakeSportEventRepo({ findRowsByIds }),
     });
 
-    const [row] = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
+    const { contests: [row] } = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
     const times = await service.findContestTimes([live], new Map([[STARTED_EVENT.id, { ...STARTED_EVENT, status: SportEventStatus.COMPLETED }]]));
 
     expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(times.get('live'));
@@ -3043,7 +3043,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       now: () => new Date(KICKOFF.getTime() - 60 * 60_000),
     });
 
-    const [row] = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
+    const { contests: [row] } = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
     const times = await service.findContestTimes([squares], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 
     expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(times.get(squares.id));

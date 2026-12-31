@@ -4,20 +4,23 @@ import { PRODUCT_NAME } from '@poolmaster/contract';
 import type { LeaguePayment, UserPayment } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
-import { DateDisplay, formatMoneyCents, QueryState, SectionCard, SectionRow, SectionRows, TextLink, useDisplayPreferences } from '@/features/shared/ui';
+import { DateDisplay, formatMoneyCents, QueryState, SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { useLeaguePaymentsQuery, useMyPaymentsQuery } from './use-payments-queries';
 
 /** One payment row: what it was for (linking to its contest or league), when and who, and how much. */
 function PaymentLine({
   testId,
   paidAt,
+  to,
   what,
   who,
   amountCents,
 }: {
   testId: string;
   paidAt: string;
-  what: ReactNode;
+  /** Where the row goes; a payment for nothing that has a page goes nowhere. */
+  to?: string;
+  what: string;
   who: string | null;
   amountCents: number;
 }) {
@@ -32,6 +35,7 @@ function PaymentLine({
       )}
       name={what}
       testId={testId}
+      to={to}
       value={formatMoneyCents(amountCents, locale)}
     />
   );
@@ -88,9 +92,8 @@ export function LeaguePaymentsSection({ leagueId, leagueCode }: { leagueId: stri
           key={payment.id}
           paidAt={payment.paidAt}
           testId={`league-payment-${payment.id}`}
-          what={payment.contest
-            ? <TextLink to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{leaguePaymentLine(payment)}</TextLink>
-            : leaguePaymentLine(payment)}
+          to={payment.contest ? buildLeagueContestPath(leagueCode, payment.contest.id) : undefined}
+          what={leaguePaymentLine(payment)}
           who={payment.payer?.name ?? null}
         />
       )}
@@ -112,7 +115,8 @@ export function MyPaymentsSection() {
           key={payment.id}
           paidAt={payment.paidAt}
           testId={`my-payment-${payment.id}`}
-          what={<TextLink to={buildLeaguePath(payment.league.leagueCode)}>{payment.description}</TextLink>}
+          to={buildLeaguePath(payment.league.leagueCode)}
+          what={payment.description}
           who={payment.league.name}
         />
       )}

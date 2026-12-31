@@ -44,6 +44,15 @@ describe('AccountMenu', () => {
     expect(screen.getByTestId('account-menu-identity')).toHaveTextContent('Derek Dorazio');
   });
 
+  it('names its rows Profile, Manage and Log out, in that order, for a root admin', async () => {
+    const { openMenu } = renderMenu({ isRootAdmin: true });
+    await openMenu();
+    expect(screen.getByTestId('account-menu-profile')).toHaveTextContent('Profile');
+    expect(screen.getByTestId('account-menu-manage')).toHaveTextContent('Manage');
+    expect(screen.getByTestId('account-menu-logout')).toHaveTextContent('Log out');
+    expect(screen.getAllByRole('menuitem').map((row) => row.textContent)).toEqual(['Profile', 'Manage', 'Log out']);
+  });
+
   it('hides the Manage link by default', async () => {
     const { openMenu } = renderMenu();
     await openMenu();

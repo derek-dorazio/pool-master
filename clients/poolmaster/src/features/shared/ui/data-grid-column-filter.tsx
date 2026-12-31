@@ -12,7 +12,7 @@ import {
   type NumberMatch,
   type TextMatch,
 } from "./data-grid-filters";
-import { Checkbox, Input, Select } from "./form-field";
+import { Checkbox, InputFrame, SelectFrame } from "./form-field";
 
 export type ColumnFilterProps<TData> = {
   column: Column<TData>;
@@ -110,7 +110,7 @@ function EnumColumnFilter<TData>({ column, label, table, testId }: ColumnFilterP
       testId={testId}
     >
       {manyPerCell ? (
-        <Select
+        <SelectFrame
           aria-label={displayString('page.shared.columnFilterMatch')}
           className="h-8 py-1 text-xs"
           data-testid={`${testId}-match`}
@@ -119,10 +119,10 @@ function EnumColumnFilter<TData>({ column, label, table, testId }: ColumnFilterP
         >
           <option value="any">{displayString('page.shared.columnFilterMatchAny')}</option>
           <option value="all">{displayString('page.shared.columnFilterMatchAll')}</option>
-        </Select>
+        </SelectFrame>
       ) : null}
       {options.length > SEARCH_ABOVE ? (
-        <Input
+        <InputFrame
           aria-label={displayString('page.shared.columnFilterSearchLabelValues', { label })}
           className="h-8 py-1 text-xs sm:text-xs"
           data-testid={`${testId}-search`}
@@ -188,7 +188,7 @@ function TextColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<TD
       testId={testId}
     >
       <div className="flex gap-2">
-        <Input
+        <InputFrame
           aria-label={match === "startsWith" ? displayString('page.shared.columnFilterStartsWithLabel', { label }) : displayString('page.shared.columnFilterContainsLabel', { label })}
           className="h-9 min-w-0 flex-1 text-sm"
           data-autofocus=""
@@ -248,7 +248,7 @@ export function MatchSelect({
       <span aria-hidden="true" className="pointer-events-none absolute left-2 text-xs text-muted-foreground">
         {symbol}
       </span>
-      <Select
+      <SelectFrame
         aria-label={displayString('page.shared.columnFilterMatch')}
         className="h-9 w-auto py-1 pl-6 text-xs"
         data-testid={`${testId}-match`}
@@ -260,7 +260,7 @@ export function MatchSelect({
             {option.label}
           </option>
         ))}
-      </Select>
+      </SelectFrame>
     </label>
   );
 }
@@ -323,7 +323,7 @@ function NumberColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<
     >
       <div className="flex items-center gap-2">
         {match === "between" || needsValue ? (
-          <Input
+          <InputFrame
             aria-label={match === "between" ? displayString('page.shared.dateFilterFrom', { label }) : displayString('page.shared.columnFilterValueOf', { label })}
             className="h-9 min-w-0 flex-1 text-sm"
             data-autofocus=""
@@ -335,7 +335,7 @@ function NumberColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<
           />
         ) : null}
         {match === "between" ? (
-          <Input
+          <InputFrame
             aria-label={displayString('page.shared.dateFilterTo', { label })}
             className="h-9 min-w-0 flex-1 text-sm"
             data-testid={`${testId}-to`}

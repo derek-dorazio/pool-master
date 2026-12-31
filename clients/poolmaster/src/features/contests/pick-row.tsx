@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
-import { cn, FactValue, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction } from '@/features/shared/ui';
+import { FactValue, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction } from '@/features/shared/ui';
 
 /**
  * One fact the API sent for a row of the list, in the list's own order (world rank, odds, price).
@@ -36,7 +36,7 @@ export type PickRowPress<TAnswer, TRequest> = { pick: PickAction<TAnswer, TReque
 /** A fact column is the same width in the heading and in every row, so the values line up down the list. */
 const FACT_COLUMN = 'w-14 flex-none text-right sm:w-16';
 /** Only two fact columns fit beside a name on a phone, so the third is left off there. */
-const factColumn = (at: number) => cn(FACT_COLUMN, at === 2 && 'max-sm:hidden');
+const factColumn = (at: number) => `${FACT_COLUMN} ${at === 2 ? 'max-sm:hidden' : ''}`;
 
 /** The line itself: name and affiliation, the status, then the facts in their columns. */
 function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere = false, status: statusFact, testId }: DrawnLine) {
@@ -55,7 +55,7 @@ function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere =
         <Fragment key={fact.label}>
           {' '}
           {/* On a phone a status badge and the fact columns do not both fit beside a name, so the status, or the reason the row cannot be picked, stands in their place. */}
-          <span className={cn(factColumn(at), (status !== undefined || reason !== undefined) && 'max-sm:hidden')} data-testid={`${testId}-fact-${at}`}>
+          <span className={`${factColumn(at)} ${status !== undefined || reason !== undefined ? 'max-sm:hidden' : ''}`} data-testid={`${testId}-fact-${at}`}>
             <Text as="span" size="sm" tone="muted" variant="value">
               <span className="sr-only">{fact.label}</span>
               {' '}

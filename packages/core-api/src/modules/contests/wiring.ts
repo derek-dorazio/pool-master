@@ -71,7 +71,7 @@ export interface ContestPorts {
   readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findOfEntry' | 'findSettledChampionOfEntry' | 'findSettledChampions' | 'findSettledSurvivorSeasonOfEntry' | 'findSettledSurvivorStandings' | 'upsertMany'>;
   readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
   readonly fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
-  readonly contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findIdsCoveringSeasonSlot' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findSquaresOnGames' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById' | 'moveStatus'>;
+  readonly contests: Pick<ContestRepository, 'delete' | 'hasAnyInLeague' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findIdsCoveringSeasonSlot' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findSquaresOnGames' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById' | 'moveStatus'>;
   readonly compositeTotals: CompositeTotalsReads;
   readonly gamePlayerStats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
   readonly providerSettings: Pick<ProviderSettingsRepository, 'findBoxScoreWaits'>;

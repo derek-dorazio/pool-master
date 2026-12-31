@@ -78,7 +78,7 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
 
 function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
-    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true }])),
+    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true }], noneInAnyView: false })),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
@@ -121,10 +121,10 @@ describe('contest read handlers', () => {
   it('lists a league\'s current contests for the reader as the service orders them: each row its own facts, its close and start and whether it takes entries, and nothing of its events, slots, counts or the viewer', async () => {
     const later = buildContest({ id: 'contest-2', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const fake = contestService({
-      listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve([
+      listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ noneInAnyView: false, contests: [
         { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true },
         { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false },
-      ])),
+      ] })),
     });
 
     const reply = await callHandler(handlersOver(fake).listCurrentContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
@@ -137,7 +137,7 @@ describe('contest read handlers', () => {
     ]);
     // A contest list row carries no covered slots, events, counts or viewer answers (#3980).
     expect(Object.keys(expectDefined(contests.at(0))).sort()).toEqual([
-      'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'board', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
     expect(fake.getContestDetail).not.toHaveBeenCalled();
   });

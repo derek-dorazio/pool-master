@@ -2,10 +2,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { RowAction } from './row-action';
+import type { ActionData } from './action-data';
+import { actionOf } from './action-of';
 import { RowActionsMenu } from './row-actions-menu';
 
-function renderMenu(actions: RowAction[]) {
+function renderMenu(actions: ActionData[]) {
   return render(
     <MemoryRouter initialEntries={['/list']}>
       <Routes>
@@ -26,7 +27,7 @@ describe('RowActionsMenu', () => {
   it('opens from a button named for the row and runs the chosen action, then closes', async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    renderMenu([{ label: 'Delete', onSelect: onDelete, testId: 'row-delete', tone: 'danger' }]);
+    renderMenu([actionOf.opens({ label: 'Delete', opens: onDelete, testId: 'row-delete', tone: 'danger' })]);
 
     await user.click(screen.getByRole('button', { name: 'Actions for Masters Pool' }));
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
@@ -39,7 +40,7 @@ describe('RowActionsMenu', () => {
 
   it('opens a link action as a page in the app', async () => {
     const user = userEvent.setup();
-    renderMenu([{ label: 'View team page', testId: 'row-view', to: '/opened' }]);
+    renderMenu([actionOf.goes({ label: 'View team page', testId: 'row-view', to: '/opened' })]);
 
     await user.click(screen.getByRole('button', { name: 'Actions for Masters Pool' }));
     expect(screen.getByRole('menuitem', { name: 'View team page' })).toHaveAttribute('href', '/opened');
@@ -52,8 +53,8 @@ describe('RowActionsMenu', () => {
   it('opens from the keyboard and moves through its items with the arrow keys', async () => {
     const user = userEvent.setup();
     renderMenu([
-      { label: 'Resend', onSelect: vi.fn() },
-      { label: 'Cancel invite', onSelect: vi.fn(), tone: 'danger' },
+      actionOf.opens({ label: 'Resend', opens: vi.fn() }),
+      actionOf.opens({ label: 'Cancel invite', opens: vi.fn(), tone: 'danger' }),
     ]);
 
     screen.getByRole('button', { name: 'Actions for Masters Pool' }).focus();

@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button, type ButtonProps } from "./button";
 import { copyToClipboard } from "./clipboard";
@@ -17,7 +17,7 @@ export type CopyButtonProps = Pick<ButtonProps, "disabled" | "placement" | "size
   label: string;
   copiedLabel?: string;
   /** Shown under the button when the browser refuses the clipboard, so the reader can copy by hand. */
-  failedMessage?: ReactNode;
+  failedMessage?: string;
   /** Just the copy icon, for a tight spot such as a table row or beside a code. */
   iconOnly?: boolean;
   testId?: string;
@@ -83,9 +83,11 @@ export function CopyButton({
         {isCopied ? copiedLabel : ""}
       </span>
       {copyState === "failed" ? (
-        <InlineError className="min-w-40 max-w-xs whitespace-normal" testId={testId ? `${testId}-failed` : undefined}>
-          {failedMessage}
-        </InlineError>
+        <div className="min-w-40 max-w-xs whitespace-normal">
+          <InlineError testId={testId ? `${testId}-failed` : undefined}>
+            {failedMessage}
+          </InlineError>
+        </div>
       ) : null}
     </span>
   );

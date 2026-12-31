@@ -1,7 +1,6 @@
 import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import type { ContestType, Sport } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
-import { cn } from '@/features/shared/ui';
 
 /** The illustration palette, from the theme layer's `--illustration-*` tokens. */
 const ink = 'var(--illustration-ink)';
@@ -427,7 +426,7 @@ function Illustration({ scene, className, label, testId }: { scene: Scene; class
     <svg
       aria-hidden={label === undefined || undefined}
       aria-label={label}
-      className={cn('block', className)}
+      className={`block ${className ?? ''}`}
       data-testid={testId}
       preserveAspectRatio="xMidYMid slice"
       role={label === undefined ? undefined : 'img'}

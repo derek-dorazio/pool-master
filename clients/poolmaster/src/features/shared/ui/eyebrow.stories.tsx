@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { Layers } from "lucide-react";
 import { Eyebrow } from "./eyebrow";
 import { Heading } from "./heading";
 import { Text } from "./text";
@@ -33,3 +34,5 @@ export const Inverse: Story = {
   args: { tone: "inverse" },
   decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],
 };
+/** An icon before the words, for a kind that has one. */
+export const WithIcon: Story = { args: { children: "Tiered picks", icon: Layers } };

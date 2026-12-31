@@ -36,6 +36,18 @@ describe('a row\'s sport is its sport league\'s (#2042)', () => {
     expect([answered.event.sport, answered.event.sportUrlSegment]).toEqual([Sport.BASKETBALL, 'basketball']);
   });
 
+  it('answers a sport event with the name of its Season\'s league, so a page can name the league the event is played in', async () => {
+    const prisma = getPrisma();
+    const edition = await freshEventEdition(prisma, { sport: Sport.BASKETBALL });
+    const event = await createSlottedEvent(prisma, { ...edition, name: 'Named League Classic', status: 'SCHEDULED', slots: [{ startsAt: new Date('2099-03-19T16:00:00.000Z') }] });
+    const league = await prisma.sportLeague.findUniqueOrThrow({ where: { id: edition.sportLeagueId }, select: { name: true } });
+
+    const answered = okBody(await get(`/api/v1/events/${event.id}`, await createTestUser({ isRootAdmin: true })), SportEventResponseSchema);
+
+    expect(league.name).not.toBe('');
+    expect(answered.event.sportLeagueName).toBe(league.name);
+  });
+
   it('answers a sync run with its sport league\'s sport', async () => {
     const prisma = getPrisma();
     const hockey = await fixtureTourId(prisma, Sport.HOCKEY);

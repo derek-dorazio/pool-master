@@ -119,8 +119,8 @@ Two readings of this chain have both been held at once, so it is worth stating p
   in each covered event as that team's field row there (one resolver, in the pick repository),
   or, in a covered event whose field holds no row for the team, as the Season team itself: a pick
   that scores nothing there and that the board lists apart (`picksOutsideField`), out once that
-  event's field is known whole (`isOutWithNoFieldRow`, beside the one rule for who is out of a
-  knockout) and still in until then. An entry holds one kind of pick, never both.
+  event's field is known whole (`knockoutStandingWithNoFieldRow`, beside the one rule for who is
+  out of a knockout) and still in until then. An entry holds one kind of pick, never both.
 - **A Contest belongs to one League and covers Season slots** (`ContestSeasonSlot`, in play
   order, #2014), each played by at most one event. Its template lists slot definitions
   (`ContestConfigTemplateSlot`, never a whole phase), and its coverage mode says how a contest
@@ -587,7 +587,7 @@ numbers: two leagues that play alike name the same definition, and changing a de
 every league naming it from then on. What a sport is (its scoring, its words) stays in the
 registry; what a league chooses does not. A definition any league names can't be deleted, and a
 record made with it (a slot's tiers and prices) keeps the values it was made with. Rules that are
-not choices (the small-field even split) stay in code, not in a definition.
+not choices (the small-field even split) are a domain function, not a definition.
 
 | Model | On screen | What it is | Not to be confused with |
 |---|---|---|---|

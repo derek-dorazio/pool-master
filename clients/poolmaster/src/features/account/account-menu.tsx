@@ -44,7 +44,7 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={displayString('page.account.menuAccountMenuFor', { name: userName })}
-        className="flex flex-none items-center gap-1.5 rounded-pill p-1 text-on-inverse transition hover:bg-on-inverse-subtle data-[state=open]:bg-on-inverse-subtle"
+        shape="pill"
         testId="account-menu-trigger"
       >
         <InitialsCircle initials={initials} size="sm" />
@@ -59,19 +59,19 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link data-testid="account-menu-profile" to={profilePath}>
-            <DropdownMenuItemText name="Profile" />
+            <DropdownMenuItemText name={displayString('page.account.accountMenuProfile')} />
           </Link>
         </DropdownMenuItem>
         {isRootAdmin ? (
           <DropdownMenuItem asChild>
             <Link data-testid="account-menu-manage" to="/manage">
-              <DropdownMenuItemText name="Manage" />
+              <DropdownMenuItemText name={displayString('page.account.accountMenuManage')} />
             </Link>
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem data-testid="account-menu-logout" onSelect={() => void onLogout()}>
-          <DropdownMenuItemText name="Log out" />
+          <DropdownMenuItemText name={displayString('page.account.accountMenuLogOut')} />
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

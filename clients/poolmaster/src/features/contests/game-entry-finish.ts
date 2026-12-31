@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import type { PicksSubmitRefusal } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { GamePicksResponse } from '@/lib/api';
