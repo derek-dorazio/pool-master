@@ -34,8 +34,9 @@ const SUBMIT_REFUSAL_OF_LINEUP_ISSUE: Record<LineupIssueKind, PicksSubmitRefusal
 
 /**
  * Why a roster entry's picks cannot be submitted now, by the rules `SelectionService.submitEntry`
- * refuses by, for the pick page (#4364); null when they can. It says nothing of the tiebreaker,
- * which the submit itself can carry.
+ * refuses by, for the pick page (#4364); null when they can. ALREADY_SUBMITTED is the page's
+ * alone: a second submit is not refused, and saves only the name and tiebreaker it carries. It
+ * says nothing of a missing tiebreaker, which the submit itself can carry.
  *
  * Don't use for: a game-picked entry (`PredictionService`).
  */

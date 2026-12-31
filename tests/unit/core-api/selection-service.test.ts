@@ -1430,6 +1430,18 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
     expect(result.entryStatus).toBe('DRAFT');
   });
 
+  it('answers SUBMITTED when a co-owner\'s submit committed while a swap that keeps the lineup complete waited, though the room loaded it a draft', async () => {
+    const { pickChanges, statuses } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    // The room loaded the entry a draft; under the lock it is SUBMITTED.
+    statuses.set(`${ENTRY_ID}:${ENTRY_SLOT_ID}`, ContestEntryStatus.SUBMITTED);
+
+    const result = await pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-c' }));
+
+    expect(result.entryStatus).toBe('SUBMITTED');
+    expect(result.returnedToDraft).toBe(false);
+    expect(result.submitRefusal).toBe(PicksSubmitRefusal.ALREADY_SUBMITTED);
+  });
+
   it('keeps a submitted entry SUBMITTED when a swap within a full tier leaves the lineup complete', async () => {
     const { pickChanges, writeStatus, removePick } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
 
