@@ -48,7 +48,7 @@ no seed, so a sport seeded by odds needs only its odds before pricing.
      do not fit names its own (`SportLeague.roundNames`, seeded with the league: the NBA's). Every league names a tier
      profile, a pricing profile and a lock profile (`platformTierProfileId`, `platformPricingProfileId`,
      `platformLockProfileId`: when its slots and Games lock, `STANDARD` or `EARLY_START`): the migration that seeds a new league
-     points it at an existing profile, or adds one first (the College Football Playoff names "6 tiers of 2"). Its matches are `SportEventRoundMatch` rows in the event core, not family tables.
+     points it at an existing profile, or adds one first (the College Football Playoff names "SEEDS_4_8_12"); a team playoff's tiers each hold at least four teams (`rules/domain-model-concepts.md` §4 *Not in the model*). Its matches are `SportEventRoundMatch` rows in the event core, not family tables.
      A sport whose level match is settled by a shoot-out sets the definition's `shootout` to
      true and gives the shoot-out its word (`sport.<SPORT>.shootout`, soccer's "pens"); every
      other sport sets it to false. The score stays level and the shoot-out's winner goes

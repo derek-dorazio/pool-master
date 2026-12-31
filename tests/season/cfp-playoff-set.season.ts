@@ -7,14 +7,13 @@
  */
 import { expectDefined } from '../support/expect-defined';
 import { gameResultOf } from '../support/game-results';
-import { PrismaClient } from '@prisma/client';
 import {
   getContest, getEvent, getEventSchedule, listContestConfigTemplates, listEventParticipants, listEventRounds, releaseEvent, selectContestPick, submitContestEntry,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import { sendDocumentSet, SendOutcome } from '@poolmaster/test-data-documents';
-import { loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
-import { must, SEASON_DATABASE_URL } from './harness';
+import { fieldTierCounts, loadCommittedSet, openFindingsLeft, playCommittedSet } from './committed-set';
+import { must } from './harness';
 import { contestFromSetup, enter, entrySlotOf, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
@@ -42,20 +41,8 @@ test('loads the played 2025-26 playoff on three tiers by seed, 1-4, 5-8 and 9-12
   const event = (await must(getEvent({ client: a, path: { eventId } }), 'Read the playoff')).event;
   expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 4]);
 
-  // The league's seed-range tiers (#2164): four seeds in each, by seed and not by odds. No route
-  // counts a tier's teams, so they are read from the run's own database.
-  const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
-  try {
-    const tiers = await prisma.sportEventSlotTier.findMany({
-      // The field's tiers, which a team roster picks from; the event also holds its players' tier sets.
-      where: { slot: { sportEventId: eventId }, setKind: 'FIELD' },
-      orderBy: { tierNumber: 'asc' },
-      select: { tierNumber: true, _count: { select: { valuations: true } } },
-    });
-    expect(tiers.map((tier) => [tier.tierNumber, tier._count.valuations])).toEqual([[1, 4], [2, 4], [3, 4]]);
-  } finally {
-    await prisma.$disconnect();
-  }
+  // The league's seed-range tiers (#2164): four seeds in each, by seed and not by odds.
+  expect(await fieldTierCounts(eventId)).toEqual([[1, 4], [2, 4], [3, 4]]);
 
   const field = (await must(listEventParticipants({ client: a, path: { eventId } }), 'Read the field')).participants;
   const rowOf = (team: string) => {

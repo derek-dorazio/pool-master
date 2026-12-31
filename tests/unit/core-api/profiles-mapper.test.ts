@@ -29,12 +29,12 @@ describe('profile mappers', () => {
   it('maps a ranges tier profile with its sources and ranges and no equal-groups values, as the DTO schema reads it', () => {
     const ranges = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }];
     const dto = toPlatformTierProfileDto({
-      id: '6f7a2a52-8b1f-4c43-9a87-0d7d1c2a9e12', code: 'PLAYOFF_SEEDS_1_4_REST', name: 'Playoff seeds', description: 'A profile for this test.', type: TierProfileType.RANGES,
+      id: '6f7a2a52-8b1f-4c43-9a87-0d7d1c2a9e12', code: 'SEEDS_2_4_REST', name: 'Playoff seeds', description: 'A profile for this test.', type: TierProfileType.RANGES,
       sources: [FieldOrderBasis.SEED, FieldOrderBasis.ODDS], ranges, createdAt: CREATED, updatedAt: UPDATED,
     }, 1);
 
     expect(dto).toEqual({
-      id: '6f7a2a52-8b1f-4c43-9a87-0d7d1c2a9e12', code: 'PLAYOFF_SEEDS_1_4_REST', name: 'Playoff seeds', description: 'A profile for this test.', type: 'RANGES',
+      id: '6f7a2a52-8b1f-4c43-9a87-0d7d1c2a9e12', code: 'SEEDS_2_4_REST', name: 'Playoff seeds', description: 'A profile for this test.', type: 'RANGES',
       sources: ['SEED', 'ODDS'], ranges, sportLeagueCount: 1,
       createdAt: '2026-11-18T10:00:00.000Z', updatedAt: '2026-11-18T11:30:00.000Z',
     });

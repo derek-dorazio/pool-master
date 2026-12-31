@@ -170,8 +170,8 @@ export interface SportLeague extends DomainEntity {
    */
   autoReleaseDaysBeforeStart: number | null;
   /**
-   * The tier profile a new event of the league starts with and is auto-tiered by (#1844): the
-   * College Football Playoff's six tiers of two. Every league names one.
+   * The tier profile a new event of the league starts with and is auto-tiered by (#1844).
+   * Every league names one.
    */
   platformTierProfileId: string;
   /** The pricing profile its events' fields are priced with after a sync (#1844). Every league names one. */

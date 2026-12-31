@@ -18,6 +18,7 @@ import {
   TrophyKind,
   type SettledContestSquadFinish,
   type Squad,
+  withPodium,
   SquadStatus,
 } from '@poolmaster/shared/domain';
 import { squadChampionshipYearOf, type ChampionshipStandingView, type ChampionshipYearSummaryView, type ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/championship-views';
@@ -797,6 +798,8 @@ describe('HistoryService summary (#837)', () => {
         rankedCup('NFL', 2025, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION], [EAGLES, 2, 1200, CupTrophy.RUNNER_UP]]),
         rankedCup('LPGA Tour', 2025, CupStatus.OPEN, [[EAGLES, 1, 0, null], [BIRDIES, 1, 0, null]], 0),
         rankedCup('NFL', 2024, CupStatus.CROWNED, [[BIRDIES, 1, 1500, CupTrophy.CHAMPION]]),
+        // No champion that year and no contest counted in its one cup: the year is not sent (#4392).
+        rankedCup('LPGA Tour', 2023, CupStatus.OPEN, [[EAGLES, 1, 0, null]], 0),
       ],
       // A year with only a cup in it is over once the league's year has closed.
       [2025, 2024],
@@ -873,7 +876,7 @@ describe('HistoryService squad year (#872)', () => {
       isOver,
       contestsCounted: 4,
       contestsToGo: 2,
-      standings,
+      standings: withPodium(standings),
       tiles: [],
     };
     const getClosedSquadYear = jest.fn((_leagueId: string, of: Squad) => Promise.resolve(isOver ? squadChampionshipYearOf(year, of.id) : null));
@@ -1029,7 +1032,7 @@ describe('HistoryService squad history (#872)', () => {
             isOver: byYear.get(year)?.isOver ?? false,
             contestsCounted: 2,
             contestsToGo: 0,
-            standings: byYear.get(year)?.standings ?? [],
+            standings: withPodium(byYear.get(year)?.standings ?? []),
             tiles: [],
           }, of.id))),
       },

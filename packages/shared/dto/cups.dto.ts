@@ -11,6 +11,7 @@ import {
   CupName,
   CupStatus,
   CupTrophy,
+  PodiumPlace,
   ContestType,
   SquadStatus,
   TeamIconKey,
@@ -47,8 +48,10 @@ export const CupPlaceDtoSchema = z.object({
 export type CupPlaceDto = z.infer<typeof CupPlaceDtoSchema>;
 
 const CupStandingRowDtoSchema = CupPlaceDtoSchema.extend({
+  podiumPlace: z.enum(PodiumPlace).nullable().describe('Its place on the podium, FIRST, SECOND or THIRD, which squads sharing a place share: FIRST is who leads, or won once the cup is crowned. Null below 3rd and at 0 points, so nobody leads until a contest has counted. Show who leads, won or is on the podium from this; never from `position` and `points`.'),
+  leadMargin: z.number().int().nullable().describe('How far the one squad in 1st is ahead of the next, in tenths of a point; 0 when only a tie-break separates them. Null on every other row, while 1st is shared, and when no other squad is listed.'),
   pointsAfter: z.array(PointsSchema).describe('The squad\'s running total after each counted contest, in the order they went final (tenths): the race chart\'s line. Empty until a contest counts.'),
-}).describe('One squad\'s row of a cup\'s standings, with its race chart\'s line.');
+}).describe('One squad\'s row of a cup\'s standings, with its podium place and its race chart\'s line.');
 export type CupStandingRowDto = z.infer<typeof CupStandingRowDtoSchema>;
 
 export const CupWinnerDtoSchema = z.object({
@@ -68,6 +71,10 @@ export const CupContestRowDtoSchema = z.object({
   winners: z.array(CupWinnerDtoSchema).describe('The squads that won it; empty unless it counted.'),
 }).describe('One of the league\'s contests the cup counts: its Season\'s, of a contest type the cup lists, on a slot it covers.');
 export type CupContestRowDto = z.infer<typeof CupContestRowDtoSchema>;
+
+const CupNextContestDtoSchema = CupContestRowDtoSchema.pick({ id: true, name: true, count: true, firstEventStartsAt: true })
+  .describe('The contest that will count next in an open cup: a live one before one still taking picks, and of those the one whose first event starts earliest. `count` says which it is, LIVE or OPEN.');
+export type CupNextContestDto = z.infer<typeof CupNextContestDtoSchema>;
 
 export const CupDtoSchema = z.object({
   id: z.uuid(),
@@ -89,6 +96,8 @@ export const CupDtoSchema = z.object({
   expectedCrowningEvent: z.object(EVENT_NAME_FIELDS).nullable().describe('The name of the event that plays its last covered slot ("Tour Championship"), a week event\'s by its parts (#2314); null with no expected crowning, or before that event is made.'),
   standings: z.array(CupStandingRowDtoSchema).describe('Best first; squads sharing a place in name order.'),
   contests: z.array(CupContestRowDtoSchema).describe('Every contest it counts, drafts left out, by first event start.'),
+  nextContestToCount: CupNextContestDtoSchema.nullable().describe('The contest that will count next. Null when none is waiting: every contest it counts is final, or the cup is crowned. Show it as given; never pick one from `contests`.'),
+  isSportLeagueDefault: z.boolean().describe('Whether this is the cup to open when only its sports league is named, as an old Points race link does: the sports league\'s Season Cup, else the first of its cups listed. True for exactly one of each sports league\'s cups in the list.'),
 }).describe('A cup in a league: one per sport league Season and cup definition, made with the league\'s first contest it counts, crowned on its own once its season is over.');
 export type CupDto = z.infer<typeof CupDtoSchema>;
 
@@ -159,6 +168,7 @@ registerSchema('CupPlaceDto', CupPlaceDtoSchema);
 registerSchema('CupStandingRowDto', CupStandingRowDtoSchema);
 registerSchema('CupWinnerDto', CupWinnerDtoSchema);
 registerSchema('CupContestRowDto', CupContestRowDtoSchema);
+registerSchema('CupNextContestDto', CupNextContestDtoSchema);
 registerSchema('CupDto', CupDtoSchema);
 registerSchema('CupListResponse', CupListResponseSchema);
 registerSchema('CupSquadContestDto', CupSquadContestDtoSchema);
