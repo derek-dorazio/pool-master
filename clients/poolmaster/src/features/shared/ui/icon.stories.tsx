@@ -16,7 +16,7 @@ const meta = {
       {
         piece: { Icon },
         kind: "primitive",
-        job: "A decorative icon in one of the theme's text colours, hidden from screen readers.",
+        job: "A decorative icon in one of the theme's text colours (`tone`) at a `size` in pixels, hidden from screen readers.",
         useWhen: "An icon beside words that already name it.",
         notWhen: [
           { when: "it is an icon in its rounded square, such as a league's", use: { IconAvatar } },

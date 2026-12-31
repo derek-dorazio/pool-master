@@ -164,21 +164,23 @@ function LiveHero({
     >
       {/* The standings sit on the deeper navy, so the shared states read on it as on a card. */}
       {heroStandings ? (
-        <Tile as="div" className="relative" data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">
-          <QueryState
-            empty={displayString('page.leagues.homeHeroesNoSubmittedEntries')}
-            error={displayString('page.leagues.homeHeroesWeCouldnT')}
-            isEmpty={(top) => !top.rows.length}
-            loading={displayString('page.leagues.homeHeroesLoadingStandings')}
-            query={{ data: standings ?? undefined, isError: heroStandings.isError, error: heroStandings.error, refetch: heroStandings.refetch }}
-            rows={3}
-          >
-            {(top) => (
-              <ol className="divide-y divide-inverse-border">
-                {[...top.rows, ...top.myRowsBelow].map((row) => <HeroStandingRow key={row.entryId} row={row} testId={testId} />)}
-              </ol>
-            )}
-          </QueryState>
+        <Tile data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">
+          <div className="relative">
+            <QueryState
+              empty={displayString('page.leagues.homeHeroesNoSubmittedEntries')}
+              error={displayString('page.leagues.homeHeroesWeCouldnT')}
+              isEmpty={(top) => !top.rows.length}
+              loading={displayString('page.leagues.homeHeroesLoadingStandings')}
+              query={{ data: standings ?? undefined, isError: heroStandings.isError, error: heroStandings.error, refetch: heroStandings.refetch }}
+              rows={3}
+            >
+              {(top) => (
+                <ol className="divide-y divide-inverse-border">
+                  {[...top.rows, ...top.myRowsBelow].map((row) => <HeroStandingRow key={row.entryId} row={row} testId={testId} />)}
+                </ol>
+              )}
+            </QueryState>
+          </div>
         </Tile>
       ) : null}
     </HeroTile>

@@ -76,7 +76,7 @@ async function seedFullEntry(status: ContestEntryStatus, entries = 1) {
       squadId: squad.id,
       entryNumber: 1,
       name: squad.name,
-      slots: await entrySlotsCreate(prisma, contest.id, { status, submittedAt: status === ContestEntryStatus.SUBMITTED ? new Date() : null }),
+      slots: await entrySlotsCreate(prisma, contest.id, { status, tiebreakerValue: -8, submittedAt: status === ContestEntryStatus.SUBMITTED ? new Date() : null }),
     },
   });
   await prisma.contestEntryPick.createMany({

@@ -129,7 +129,7 @@ export function LineupPickRow({
                 <PeekCard facts={cell.peek.facts} title={cell.peek.title} />
               </DetailsPeek>
             ) : cell.chip && cell.text ? (
-              <Chip className="whitespace-nowrap px-2 py-0.5" tone={cell.chip}>{cell.text}</Chip>
+              <Chip size="compact" tone={cell.chip}>{cell.text}</Chip>
             ) : (cell.text ?? NO_SCORE)}
           </Text>
         ))}

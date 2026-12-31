@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, CircleHelp, Info, Lock, Timer, type LucideIco
 import type { ReactNode } from "react";
 import { Heading } from "./heading";
 import { Text } from "./text";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 import { hasActions, type OneActionSlotValue } from "./action-data";
 import { ActionSlot } from "./action-slot";
 
@@ -43,7 +43,7 @@ type StatusPageProps = {
 export function StatusPage({ action, body, bodyTestId, children, kind, testId, title }: StatusPageProps) {
   const { icon: Icon, tone } = SYMBOLS[kind];
   return (
-    <Tile
+    <TileFrame
       as="section"
       aria-labelledby={testId ? `${testId}-title` : undefined}
       className="mx-auto flex max-w-md flex-col items-center gap-4 text-center"
@@ -55,6 +55,6 @@ export function StatusPage({ action, body, bodyTestId, children, kind, testId, t
       <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text>
       {children}
       {hasActions(action) ? <div className="flex flex-wrap justify-center gap-3"><ActionSlot actions={action} place="state" /></div> : null}
-    </Tile>
+    </TileFrame>
   );
 }

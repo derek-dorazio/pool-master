@@ -118,4 +118,12 @@ describe("Board", () => {
     expect(screen.getByTestId("cell-0-0")).toHaveFocus();
     expect(send).not.toHaveBeenCalled();
   });
+
+  it("keeps its small rows on a phone, where a table's rows grow to 44px, so the whole board still fits", () => {
+    renderClaimingBoard(vi.fn());
+
+    for (const rows of screen.getAllByRole("rowgroup")) {
+      expect(rows.className.includes(":h-11")).toBe(false);
+    }
+  });
 });
