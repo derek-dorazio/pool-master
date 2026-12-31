@@ -12,17 +12,47 @@ suite, a browser journey, a person) outranks a finding from a code scan.
 
 ## 2. The principles
 
+**The rule, stated once (owner, 2026-12-31).** No business logic in the front end or the API
+layer. No data, metadata, enum, list or other static content outside the domain model, except
+display strings. If it cannot change while the app runs, a Static adapter loads it; otherwise
+nothing is different.
+
+- **The API layer** is the routes, their handlers and the DTO mappers: they check access, call
+  one service method and shape the answer. A mapper shapes and renames and never derives. What
+  the web may do with an answer is in `domain-model-conventions-rules.md` §17 *The web app
+  holds no domain values*.
+- **A rule is a domain function; a service applies it.** A rule that can be stated on values
+  already loaded (a check, a refusal, a derived fact, a status move, a limit) is a pure
+  function in the shared domain. A service owns only what to load and through which port, in
+  what order, in which unit of work, and what follows (events, jobs, audit); it decides
+  nothing a domain function could decide. This binds new code. A rule already inline in a
+  service moves in the slice that touches that rule, and is a ticket otherwise
+  (`domain-model-conventions-rules.md` §17 *Finding one is a ticket, not a footnote*).
+- **Facts are named types with relationships, read through a port.** A table when the fact can
+  change while the app runs; a definition loaded by a Static adapter from a code package when
+  it cannot. Both are first-class parts of the model (`domain-model-conventions-rules.md` §17
+  *A fixed set of facts is a definition, read through a port*).
+- **Enums and their orders are part of the domain model.** They are kept in the contract
+  package only so that the web can import them, and are imported, not read through a port.
+- **A feature is designed from the model outward.** A plan says what it adds to or changes in
+  the domain model before it names a route or a screen (`workflow-rules.md` §1 *What a plan
+  contains*). Once the model and the API are settled, no layer keeps its own copy of a rule or
+  a mirror of a model object.
+- **Very few exceptions,** and the whole list is in one place
+  (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read through
+  a port*, **What is outside the domain model**). Anything not on it is in the model.
+
+The numbered principles below say how that is held.
+
 1. **The model matches the business.** Every business fact has one row or column that is
    definitive for it. Rules live in the model, never in constants, names, positions or branches
    (`domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*). One global
    solution, never one sport's.
-2. **The backend owns the business.** Rules, validation, state transitions and every derived
-   fact live in the API's services. Each status has one transition table and one writer. Each
+2. **The backend owns the business.** Each status has one transition table and one writer. Each
    derived fact has one owner, which computes it in the transaction of the write that changes it.
 3. **One computation per fact.** A fact is computed once and read everywhere. A change to a
    fact changes the API and the web in one PR and deletes the old path.
-4. **The web invents nothing.** The web shows the API's answers and collects input. It holds no
-   domain values, rules, limits, orderings or permissions. It imports only the contract: the
+4. **The web invents nothing.** It imports only the contract: the
    generated SDK, the enums and the display strings. The only client-side rework is a user's own
    sort and filter in a data grid. A screen that needs a fact it cannot import gets it as an API
    field, added in the same ticket.
@@ -114,6 +144,12 @@ schema.prisma (model, /// docs)
   of work, which belong to no owner, are built by the root on the full client. It hands each
   module's service factory the owners' named readers and writers, never an adapter or its client
   (`architecture-rules.md` §5 *The service, layer by layer*, **One owner loads each kind of data**).
+- **Code-only data is part of the domain model.** A fixed set of facts (what a contest type
+  is, what a scoring family stores) is a named definition type, read through a port, whose
+  adapter loads it from a code package instead of a table. No list or branch keyed by an enum
+  holds such a fact outside it (`domain-model-conventions-rules.md` §17 *A fixed set of facts is
+  a definition, read through a port*, **In the model, in another form** and **What is outside
+  the domain model**).
 - **Follow-up work** is a domain event in the write's transaction, then the handler map, then a job.
 - **A job starts three ways only:** a domain event's handler, a sweep or an admin or webhook route
   that the composition root handed a starter, or a running job's own return value (its next run
@@ -159,7 +195,8 @@ dependency-direction block in `eslint.config.js` holds it (§4).
 | K. One form (#4236, owner 2026-12-30) | A form is the shared form in a frame: the screen gives the request schema, the fields as data, the starting values and the write, and the frame does the rest. There are two frames, the form dialog and the form page (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*). `FormDialog` and `FormPage` are on the shared form; `HandWiredFormPage` (the page frame before it), a card with its own form and `DetailEditModal` each become one of the two, then root admin's hand-held form state. Save, Create, Cancel, Close and Try again are placed by a frame and are not exported to features. `FormModal`, `HandWiredFormPage`, `formPageSave`, and `useForm`, `zodResolver` and a hand-written form schema in a feature file leave with their last caller | `FormModal`; `HandWiredFormPage`; `useForm` or `zodResolver` in a feature file whose frame has moved; a form schema written by hand beside a generated request schema; a field's label, error, busy and clear-the-refusal lines written on a screen |
 | L. Shared pieces wait on their reads (#4241, owner 2026-12-30) | `SectionCard` given `reads` runs them and draws loading, failed and empty through the one `useReads` and `ReadStates`; `Page` (#4242) takes `reads` the same way, and owns a page's outer element, gap, not found and no access, `FormPage`'s included; the grid (#4246) follows. `PendingPage`, `PageHeader`, `LoadingState`, `ErrorState` and `refetchFailed` stop being feature imports with their last caller | Hand-written loading, failed or empty branch in a section; `isLoading` or `isError` read by a section to draw a state; a hand-typed page wrapper or a not-found branch on a page made of a header and sections; an HTTP status read in a feature file to draw a state |
 | M. One navigation (#4236, owner 2026-12-30; `ux-rules.md` §5 *Moving around: one bar, three levels*) | The app shell draws the bar and its rows from one navigation map per mode and the current route (#4309); each mode moves in one PR that removes the old piece from every page in it. All three modes are on it, and `LeagueMenu`, `ToolsArea` and `PageHeader`'s `tabs` are gone. `PageTabs` and `TabbedCard` stay only for their in-page callers until each one's page ticket moves it (#3289, #4266, #4271, #4272). A list's views are the switch in its title bar (`views`) | A new caller of `PageTabs`; tabs drawn for a list of records; a tab look inside a section; a page that styles or places its own navigation; a page that renders `NavigationBar` or passes navigation items, a mode or a chosen item; a page that draws a back link to its list or a breadcrumb trail to its area |
-| N. Shared pieces take words, not drawings (#4251) | A title, name, label or description is a `string`, and anything beside it is a named option. Still open to drawn content: `ConfirmDialog` `description` (closes with the question that reads its consequence, #4261, in the root admin phase); `HeroTile` `eyebrow`, `PageHeader` `description`, `SectionRow` `note` and a `help` of several parts (close with the data forms that follow #4255, or with their page's group) | Element passed to one of these; new shared piece whose words are a `ReactNode` |
+| N. Fixed facts are definitions behind a port (#4418, owner 2026-12-31; `domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read through a port*) | Contest types first (#4419), which builds the generic reader and the static adapter; then scoring families (#4420), plan features (#4421), background job types (#4422), finding kinds (#4423), slot kinds (#4424) and pricing profiles (#4427). Each list keyed by one of those enums is deleted in the PR that moves its fact onto the definition | `Record`, `switch` or helper keyed by a product enum that holds a fact; second list beside a definition; function that takes a bare code to answer a fact once its set has a definition |
+| O. Shared pieces take words, not drawings (#4251) | A title, name, label or description is a `string`, and anything beside it is a named option. Still open to drawn content: `ConfirmDialog` `description` (closes with the question that reads its consequence, #4261, in the root admin phase); `HeroTile` `eyebrow`, `PageHeader` `description`, `SectionRow` `note` and a `help` of several parts (close with the data forms that follow #4255, or with their page's group) | Element passed to one of these; new shared piece whose words are a `ReactNode` |
 
 Sections of other rules files that describe the old mechanisms (baselines and ratchets, allow
 markers, the per-route gates) stay accurate

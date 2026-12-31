@@ -910,7 +910,8 @@ The shared layer has three levels:
 1. **Primitives** own one control or visual pattern, such as `Button`, `Tile` or `Heading`.
 2. **Composites** (templates and sections) compose primitives into a repeated shape, such as
    `PageHeader`, `SectionCard`, `FormDialog` or `DataGrid`.
-3. **Feature pages** own data fetching, writes, copy and business rules. They compose the
+3. **Feature pages** own data fetching, writes and copy, and no business rule (`architecture-principles.md` §2
+   *The principles*). They compose the
    first two levels and never repeat page chrome, section frames or dialog footers.
 
 **The section is the unit.** A page is a `Page` holding a stack of sections, each section in
