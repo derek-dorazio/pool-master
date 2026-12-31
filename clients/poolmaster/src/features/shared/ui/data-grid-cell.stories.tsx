@@ -1,10 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ContestStatus, ContestStatusOrder } from "@poolmaster/contract";
 import { DataGrid } from "./data-grid";
-import type { FactPeek } from "./fact-kinds";
+import { DataGridCell } from "./data-grid-cell";
+import { FactValue, type FactPeek } from "./fact-kinds";
 import { PeekCard } from "./details-peek";
 import { RowActionsMenu } from "./row-actions-menu";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Pool = { id: string; name: string; event: string; status: ContestStatus };
 
@@ -60,7 +62,21 @@ function Leaderboard() {
 const meta = {
   title: "Tables/DataGrid column kinds",
   component: Leaderboard,
-} satisfies Meta<typeof Leaderboard>;
+  parameters: {
+    inventory: [
+      {
+        piece: { DataGridCell },
+        kind: "primitive",
+        job: "One DataGrid cell's content: the column's own drawing where it has one, else the fact its kind makes of the row. A row that opens a page has its link on its first cell.",
+        useWhen: "Never on a page: DataGrid places it. A page names each column's kind and DataGrid draws the cell.",
+        notWhen: [
+          { when: "a page wants a cell of a kind", use: { DataGrid } },
+        ],
+        builtFrom: [{ FactValue }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Leaderboard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

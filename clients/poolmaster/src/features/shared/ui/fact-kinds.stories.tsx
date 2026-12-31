@@ -1,8 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { ContestStatus } from "@poolmaster/contract";
+import { DataGrid } from "./data-grid";
 import { PeekCard } from "./details-peek";
 import { FactValue, type Fact } from "./fact-kinds";
 import { SimpleTable, TableBody, TableCell, TableRow } from "./simple-table";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const FACTS: readonly Fact[] = [
   { kind: "text", text: "Sam Rivera" },
@@ -28,7 +30,20 @@ const meta = {
   title: "Content/FactValue",
   component: FactValue,
   args: { fact: FACTS[0] },
-} satisfies Meta<typeof FactValue>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FactValue },
+        kind: "primitive",
+        job: "Draws one fact by its kind (text, yes or no, date, status, figure, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do.",
+        notWhen: [
+          { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FactValue>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
