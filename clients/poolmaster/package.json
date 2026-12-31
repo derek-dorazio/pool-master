@@ -17,7 +17,8 @@
     "test:e2e:deploy-gate": "playwright test --project deploy-gate",
     "e2e:sweep-residue": "tsx e2e/sweep-qa-residue.ts",
     "gallery": "npm run build --workspace @poolmaster/contract && storybook dev -p 6006 --no-open",
-    "gallery:build": "npm run build --workspace @poolmaster/contract && storybook build -o storybook-static --quiet"
+    "gallery:inventory": "npm run -s build --workspace @poolmaster/contract && node scripts/print-inventory.mjs",
+    "gallery:build": "npm run build --workspace @poolmaster/contract && node scripts/print-inventory.mjs --check && storybook build -o storybook-static --quiet"
   },
   "dependencies": {
     "@hey-api/client-fetch": "^0.13.1",
@@ -45,6 +46,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@poolmaster/test-data-documents": "*",
+    "@storybook/addon-docs": "^10.6.11",
     "@storybook/react-vite": "^10.6.11",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

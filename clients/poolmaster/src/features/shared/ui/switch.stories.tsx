@@ -1,37 +1,29 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { apiSaveOnPress, type ApiSaveOnPress } from "@/lib/api-writes";
+import type { ApiSaveOnPress } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
+import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { Switch } from "./switch";
+import { Button } from "./action-button";
+import { ChoiceChips } from "./choice-chips";
+import { FormField } from "./form-field";
+import { ViewFilter } from "./view-filter";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Request = { path: { settingId: string }; body: { enabled: boolean } };
 type Answer = { enabled: boolean };
 type Send = (request: Request) => Promise<Answer>;
 
 // The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
-const saveOf = (send: Send) => apiSaveOnPress<Answer, Request>(() => ({ mutationFn: send }), {
-  invalidates: () => [],
-  log: { feature: "gallery", action: "gallery.flip" },
-  refused: { fallback: "We could not save that change." },
-  toastWhen: () => null,
-});
-const after = (milliseconds: number, answer: (request: Request) => Answer): Send => (request) => new Promise((resolve, reject) => {
-  setTimeout(() => {
-    try {
-      resolve(answer(request));
-    } catch (refusal) {
-      reject(refusal);
-    }
-  }, milliseconds);
-});
+const saveOf = (send: Send) => gallerySaveOnPress(send, { action: "gallery.flip", refused: "We could not save that change." });
 const neverLands = saveOf(() => new Promise<Answer>(() => undefined));
-const isRefused = saveOf(after(800, () => { throw new ApiError({}, 409); }));
+const isRefused = saveOf(answerAfter(800, () => { throw new ApiError({}, 409); }));
 
 /** A row of settings on one write, holding the values a page would read from the API. */
 function Settings({ names, write }: { names: string[]; write?: ApiSaveOnPress<Answer, Request> }) {
   const [off, setOff] = useState<string[]>([]);
-  const [saves] = useState(() => write ?? saveOf(after(1200, ({ body, path }) => {
+  const [saves] = useState(() => write ?? saveOf(answerAfter(1200, ({ body, path }) => {
     setOff((names) => (body.enabled ? names.filter((name) => name !== path.settingId) : [...names, path.settingId]));
     return { enabled: body.enabled };
   })));
@@ -67,7 +59,23 @@ const meta = {
   title: "Forms/Switch",
   component: Settings,
   args: { names: ["Contest updates"] },
-} satisfies Meta<typeof Settings>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Switch },
+        kind: "primitive",
+        job: "One setting that is on or off and takes effect the moment it is flipped. Given its write, it saves the flip itself, says \"Saved\" beside itself, and goes back and says why when refused.",
+        useWhen: "The setting applies at once and has no Save, such as an email notification.",
+        notWhen: [
+          { when: "the choice is saved with a form (a Checkbox)", use: { FormField } },
+          { when: "it filters or changes the view of what is on the page", use: { ViewFilter } },
+          { when: "it is one of several choices", use: { ChoiceChips } },
+          { when: "it is an action, or should ask first", use: { Button } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Settings>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

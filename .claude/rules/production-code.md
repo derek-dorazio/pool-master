@@ -34,3 +34,8 @@ canonical statement, which wins if this summary ever disagrees.
   the callers of the SDK move together. The OpenAPI spec and the SDK are built from the routes,
   never committed. `rules/architecture-rules.md`
   §2 *Contract-First API Architecture*; the `add-endpoint` skill sequences it.
+- **In `clients/poolmaster`, a page is made of shared pieces.** A screen builds no form, dialog,
+  button row, message, state, table or layout of its own; a gap stops the build on that point
+  and is raised as an enhancement, a new shared component or an exception, approved before it
+  is built. `rules/react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised,
+  Never Built In Place*.

@@ -1,12 +1,30 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { TeamLine } from "./team-line";
+import { LockedChoice } from "./locked-choice";
+import { SeedChip } from "./seed-chip";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/TeamLine",
   component: TeamLine,
   args: { name: "Auburn", seed: 1 },
   decorators: [(Story) => <div className="w-44"><Story /></div>],
-} satisfies Meta<typeof TeamLine>;
+  parameters: {
+    inventory: [
+      {
+        piece: { TeamLine },
+        kind: "primitive",
+        job: "One team on one line of a bracket: its seed, its name, and once its game is decided a tick or a cross. A line that can still be picked is a button.",
+        useWhen: "A bracket's game shows each of its two teams.",
+        notWhen: [
+          { when: "only the seed is shown beside a name", use: { SeedChip } },
+          { when: "a locked choice is shown outside a bracket", use: { LockedChoice } },
+        ],
+        builtFrom: [{ SeedChip }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof TeamLine>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

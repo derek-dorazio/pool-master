@@ -61,8 +61,7 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *
  * Do not use it for: a form's Save or Cancel (the form's frame places those); a link to another
  * page (`LinkButton`); a setting that is on or off (`Switch`); one of several choices
- * (`ChoiceChips`); a pick that saves on a press (the pick screens' own rows, until the shared
- * pick choice of #4252 exists).
+ * (`ChoiceChips`); a pick that saves on a press (`PickChoice`).
  */
 export function Button<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(
   props: ButtonProps<TAnswer, TRequest, TShown>,
