@@ -38,6 +38,7 @@ import {
   type ContestCoveredSlot,
   type ContestWithDraw,
   type SportEvent,
+  boardCheckTimesOf,
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
@@ -82,7 +83,6 @@ import {
   type PickedParticipant,
 } from '../../mappers/contest-entry-standing.mapper';
 import type { LineupPickScore, LiveLineups } from './board-detail';
-import { boardCheckTimesOf } from './contest-status-check';
 import { bracketSheetOf, type ShownBracketPick } from './bracket-sheet';
 import { loadBracketGames, type BracketGames, type BracketStandingsReadDeps } from './bracket-standings';
 import {
@@ -472,7 +472,7 @@ export class ContestEntryStandingService {
     const teamOf = teamByFieldRow(new Map(rows.map((row) => [row.id, gamePickTeamOf(row, participantById.get(row.participantId))])));
     return visible
       .map(({ pick, match }) => {
-        const game: PickEmBoardGameRow = { sportEventRoundMatchId: match.id, ...weekGameKickoff(match, event.startDate), status: match.status, sides: settledWeekGameSidesOf(match)(teamOf) };
+        const game: PickEmBoardGameRow = { sportEventRoundMatchId: match.id, ...weekGameKickoff(match, event.startDate), status: match.status, ...settledWeekGameSidesOf(match)(teamOf) };
         return {
           pick: { sportEventParticipantId: pick.sportEventParticipantId, confidence: pick.confidence, outcome: pick.settled?.result ?? PickOutcome.PENDING, points: pick.settled?.points ?? null },
           game,

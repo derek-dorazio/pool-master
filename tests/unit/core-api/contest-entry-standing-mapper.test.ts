@@ -42,7 +42,7 @@ describe('the round columns of an opened lineup', () => {
 
 describe('a survivor pick of a week not scored on the board', () => {
   it('shows none when the picked team is on neither side of its game', () => {
-    const game = { sportEventRoundMatchId: 'match-1', kickoff: new Date(0), kickoffScheduled: true, status: MatchStatus.SCHEDULED, sides: [] };
+    const game = { sportEventRoundMatchId: 'match-1', kickoff: new Date(0), kickoffScheduled: true, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [] };
     expect(toSurvivorStandingPick(game, null, 'row-1')).toBeNull();
   });
 });

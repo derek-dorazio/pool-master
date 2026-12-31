@@ -394,7 +394,7 @@ describe('a pick\'em week', () => {
   const live = slotNamed('week-2', { status: SeasonSlotStatus.IN_PROGRESS });
   const upcoming = slotNamed('week-3');
   const contest = contestOf(ContestType.PICK_EM, [settled, live, upcoming]);
-  const boardGame = (id: string): PickEmBoardGameRow => ({ sportEventRoundMatchId: id, kickoff: NOW, kickoffScheduled: true, status: MatchStatus.SCHEDULED, sides: [] });
+  const boardGame = (id: string): PickEmBoardGameRow => ({ sportEventRoundMatchId: id, kickoff: NOW, kickoffScheduled: true, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [] });
   const livePick = (id: string, revealed: boolean): LivePickEmPick => ({ sportEventRoundMatchId: id, sportEventParticipantId: `home-${id}`, confidence: null, outcome: PickOutcome.PENDING, points: null, winningNow: false, revealed });
   const liveWeek: LivePickEmWeek = {
     games: new Map([['early', boardGame('early')], ['late', boardGame('late')]]), picksByEntry: new Map([['entry-1', [livePick('early', true), livePick('late', false)]]]),
@@ -433,7 +433,7 @@ describe('a pick\'em week', () => {
     expect(picksOf(await open(contest, later, { slot: 2 }))).toEqual({ ids: [], guess: null });
     const own = await open(contest, later, { slot: 2, viewer: OWNER });
     expect([picksOf(own), own.slotResult]).toEqual([{ ids: ['stored'], guess: 41 }, null]);
-    expect(own.picks).toMatchObject({ picks: [{ outcome: PickOutcome.PENDING, points: null, confidence: 2, game: { sides: [{ team: { name: expect.any(String) } }, { team: { name: expect.any(String) } }] } }] });
+    expect(own.picks).toMatchObject({ picks: [{ outcome: PickOutcome.PENDING, points: null, confidence: 2, game: { isNeutralSite: false, sides: [{ homeAway: HomeAway.AWAY, team: { name: expect.any(String) } }, { homeAway: HomeAway.HOME, team: { name: expect.any(String) } }] } }] });
   });
 
   it('settled, shows every member the picks its settle saved and the week\'s own place, and none for a week it did not submit', async () => {

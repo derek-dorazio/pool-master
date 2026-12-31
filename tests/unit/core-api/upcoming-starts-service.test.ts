@@ -73,7 +73,7 @@ describe('UpcomingStartsService.list', () => {
   it('judges a slot and its Games by its event: a Game whose kickoff passed with the feed scheduled is NOT_LIVE_AFTER_START, minutes since negative', async () => {
     // Its lock passed five minutes before its kickoff, so the lock is not offered to move.
     const passed = { locksAt: at(-HOUR - 5 * MINUTE), lockSource: LockSource.START_TIME };
-    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], ...MAPPED, lock: passed };
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [], openFindings: [], ...MAPPED, lock: passed };
     const { service } = serviceReading([slotView({ startsAt: at(-HOUR), lock: passed, games: [game] })]);
 
     const [slot] = (await service.list()).slots;
@@ -83,7 +83,7 @@ describe('UpcomingStartsService.list', () => {
   });
 
   it('offers correcting a kickoff a root admin entered on an upcoming Game, and carries that it was entered', async () => {
-    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(3 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], ...MAPPED };
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(3 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [], openFindings: [], ...MAPPED };
     const other = { ...game, id: 'g2' };
     const { service, asked } = serviceReading([slotView({ startsAt: at(3 * HOUR), games: [game, other] })], ['g1']);
 
@@ -115,7 +115,7 @@ describe('UpcomingStartsService.list', () => {
   it('offers adjusting a lock only while it has not passed, never on a cancelled Game or a slot no event plays (#3080)', async () => {
     const ahead = { locksAt: at(2 * HOUR - 5 * MINUTE), lockSource: LockSource.START_TIME };
     const passed = { locksAt: at(-5 * MINUTE), lockSource: LockSource.START_TIME };
-    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(2 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, sides: [], openFindings: [], ...MAPPED, lock: ahead };
+    const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(2 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [], openFindings: [], ...MAPPED, lock: ahead };
     const cancelled = { ...game, id: 'g2', status: MatchStatus.CANCELLED };
     const { service } = serviceReading([
       slotView({ lock: ahead, games: [game, cancelled] }),
@@ -135,7 +135,7 @@ describe('UpcomingStartsService.list', () => {
 
 describe('toUpcomingStartsResponse', () => {
   it('writes a response its schema accepts, with dates as ISO strings and an unmade event as null', async () => {
-    const game = { id: '00000000-0000-4000-8000-000000000009', matchNumber: 2, gameNumber: 1, kickoff: null, kickoffPrecision: null, status: MatchStatus.SCHEDULED, sides: [{ sideNumber: 1, participantName: 'A' }, { sideNumber: 2, participantName: null }], openFindings: [{ id: '00000000-0000-4000-8000-00000000000a', kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN }], ...MAPPED };
+    const game = { id: '00000000-0000-4000-8000-000000000009', matchNumber: 2, gameNumber: 1, kickoff: null, kickoffPrecision: null, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [{ sideNumber: 1, participantName: 'A' }, { sideNumber: 2, participantName: null }], openFindings: [{ id: '00000000-0000-4000-8000-00000000000a', kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN }], ...MAPPED };
     const { service } = serviceReading([slotView({ games: [game] }), slotView({ event: null, startsAt: null, openFindings: [{ id: '00000000-0000-4000-8000-00000000000b', kind: ProviderSyncFindingKind.START_TIME_MISSING, status: ProviderSyncFindingStatus.OPEN }] })]);
 
     const response = toUpcomingStartsResponse(await service.list());

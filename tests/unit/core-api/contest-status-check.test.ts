@@ -1,5 +1,5 @@
 import { ContestStatus, ContestType, SeasonSlotStatus, type ContestStatusSource } from '@poolmaster/shared/domain';
-import { boardCheckTimesOf, contestStatusCheckOf, contestStatusFactsOf, readContestStatusCacheTtlMs } from '../../../packages/core-api/src/modules/contests/contest-status-check';
+import { contestStatusCheckOf, contestStatusFactsOf, readContestStatusCacheTtlMs } from '../../../packages/core-api/src/modules/contests/contest-status-check';
 
 const LOCK = new Date('2026-04-09T11:35:00.000Z');
 const START = new Date('2026-04-09T11:40:00.000Z');
@@ -49,13 +49,6 @@ describe('contestStatusCheckOf: when a page should check a contest again', () =>
 
     expect(contestCheckAgainAt(open, now)).toEqual(beforeLock(30));
     expect(contestCheckAgainAt({ ...open, locksAt: beforeLock(40) }, now)).toEqual(new Date(now.getTime() + 30_000));
-  });
-});
-
-describe('boardCheckTimesOf: when a leaderboard or an opened entry is read again', () => {
-  it('is 30 seconds on while the contest is live, and not on a timer in any other status', () => {
-    expect(boardCheckTimesOf(ContestStatus.ACTIVE, LOCK)).toEqual({ answeredAt: LOCK, checkAgainAt: beforeLock(0, -30) });
-    for (const status of [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.COMPLETED]) expect(boardCheckTimesOf(status, LOCK).checkAgainAt).toBeNull();
   });
 });
 

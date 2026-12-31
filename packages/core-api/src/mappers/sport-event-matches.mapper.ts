@@ -5,9 +5,10 @@
 import {
   MatchStatus,
   gameKickoffOf,
+  gameScheduleNaming,
   isMatchUnplayed,
   matchCompletedAt,
-  matchIsNeutralSite,
+  matchScheduleNaming,
   runningPeriodScores,
   shootoutScoreOf,
   type SportEventRoundMatchSchedule,
@@ -22,13 +23,14 @@ import type { RoundMatchup } from '../modules/events/bracket-reseed';
 
 /** A match for the wire as it is scheduled, with who won it: no score, which is read one Game at a time (`toGameResultDto`). */
 export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchSchedule): SportEventRoundMatchDto {
+  const { isNeutralSite, sides } = matchScheduleNaming(match);
   return {
     id: match.id,
     sportEventId: match.sportEventId,
     roundNumber: match.roundNumber,
     slot: mapRoundSlotToDto(match.slot),
     matchNumber: match.matchNumber,
-    isNeutralSite: matchIsNeutralSite(match),
+    isNeutralSite,
     scheduledDate: match.scheduledDate?.toISOString() ?? null,
     status: match.status,
     isFinal: match.status === MatchStatus.COMPLETED,
@@ -41,7 +43,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchSchedule
     seedGroupId: match.seedGroupId,
     seedGroupCode: match.seedGroupCode,
     seedGroupName: match.seedGroupName,
-    sides: match.sides.map((side) => ({
+    sides: sides.map((side) => ({
       sideNumber: side.sideNumber,
       sportEventParticipantId: side.sportEventParticipantId,
       outcome: side.outcome,
@@ -54,13 +56,14 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchSchedule
       isFinal: game.status === MatchStatus.COMPLETED,
       // Game 1's kickoff is its match's (`gameKickoffOf`).
       scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-      sides: match.sides.map(({ sideNumber }) => ({ sideNumber, homeAway: homeAwayOf(game, sideNumber) })),
+      sides: gameScheduleNaming(game, match.sides).sides.map(({ sideNumber }) => ({ sideNumber, homeAway: homeAwayOf(game, sideNumber) })),
     })),
   };
 }
 
 /** One Game of a match with its result (`toGameSideResults`). */
 export function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<SportEventRoundMatchStructure, 'scheduledDate'>): SportEventRoundMatchGameDto {
+  const { isNeutralSite, sides } = gameScheduleNaming(game, game.sideResults);
   return {
     id: game.id,
     gameNumber: game.gameNumber,
@@ -68,19 +71,20 @@ export function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<Sp
     isFinal: game.status === MatchStatus.COMPLETED,
     // Game 1's kickoff is its match's (`gameKickoffOf`).
     scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-    sideResults: toGameSideResults(game),
+    isNeutralSite,
+    sideResults: toGameSideResults(game, sides),
   };
 }
 
 /** One Game's result alone, for a read by the Game's id. */
 export function toGameResultDto(game: SportEventRoundMatchGame): GameResultDto {
-  return { gameId: game.id, sideResults: toGameSideResults(game) };
+  return { gameId: game.id, sideResults: toGameSideResults(game, gameScheduleNaming(game, game.sideResults).sides) };
 }
 
-/** Each side's result in a Game, its period scores as running totals (a shoot-out is never a period there). */
-function toGameSideResults(game: SportEventRoundMatchGame): GameResultDto['sideResults'] {
+/** Each side's result in a Game, in the order given, its period scores as running totals (a shoot-out is never a period there). */
+function toGameSideResults(game: SportEventRoundMatchGame, results: SportEventRoundMatchGame['sideResults']): GameResultDto['sideResults'] {
   const periods = runningPeriodScores(game);
-  return game.sideResults.map((result) => ({
+  return results.map((result) => ({
     sideNumber: result.sideNumber,
     score: result.score,
     homeAway: homeAwayOf(game, result.sideNumber),
@@ -97,13 +101,17 @@ export function mapRoundSlotToDto({ seasonSlotId, name, slotKind, weekNumber, pe
 /** The Games a squares board can be on, each with its kickoff (`gameKickoffOf`), its round and who plays where; the first is the default. */
 export function toSquaresGameChoicesResponse(choices: readonly SquaresGameChoice[]): SquaresGameChoicesResponse {
   return {
-    games: choices.map(({ game, match }) => ({
-      sportEventRoundMatchGameId: game.id,
-      gameNumber: game.gameNumber,
-      scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-      roundNumber: match.roundNumber,
-      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
-    })),
+    games: choices.map(({ game, match }) => {
+      const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
+      return {
+        sportEventRoundMatchGameId: game.id,
+        gameNumber: game.gameNumber,
+        scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
+        roundNumber: match.roundNumber,
+        isNeutralSite,
+        sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
+      };
+    }),
     defaultSportEventRoundMatchGameId: choices.at(0)?.game.id ?? null,
   };
 }
