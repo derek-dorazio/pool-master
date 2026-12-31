@@ -180,11 +180,13 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
       await saveGamePicks({ throwOnError: false, client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 3)] } }),
       { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' },
     );
-    expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 2)] } })).data.pickedCount).toBe(1);
+    const valuesOf = (view: { games: { matchNumber: number; pick: { confidence: number | null } | null }[] }) => view.games.map((game) => [game.matchNumber, game.pick?.confidence]);
+    // A first pick sent with no value is given the highest one free.
+    const first = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home')] } })).data);
+    expect([valuesOf(first), first.pickedCount]).toEqual([[[1, 2], [2, undefined]], 1]);
     expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
 
     // The second game takes the value the first one held, which gives it up in the same save and is left with none.
-    const valuesOf = (view: { games: { matchNumber: number; pick: { confidence: number | null } | null }[] }) => view.games.map((game) => [game.matchNumber, game.pick?.confidence]);
     const taken = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'away', 2)] } })).data);
     expect([valuesOf(taken), taken.canSubmit]).toEqual([[[1, null], [2, 2]], false]);
     expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' });
