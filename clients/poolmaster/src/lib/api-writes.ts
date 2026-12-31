@@ -245,7 +245,12 @@ export type WriteAction<TAnswer, TRequest, TShown = undefined> = {
    * `refused` sentence, else the shared one. Null otherwise. The shared pieces show this.
    */
   refusal: string | null;
-  /** True from the press until the reads the write made stale are back, so a Save is not live again before its page changes. */
+  /**
+   * True from the press until the reads the write made stale are back, so a Save is not live
+   * again before its page changes. For a save on a press, true only until the API answers: what
+   * the choices show comes from the answer (`caches`), and a fact only a re-read would bring
+   * belongs on the answer. A refused save on a press still waits for its re-reads.
+   */
   isPending: boolean;
   /** Forgets the last run's failure: a dialog opened again starts clean. */
   reset: () => void;
@@ -316,8 +321,10 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
           // Whatever a definition's functions do, the press is always answered.
           settle({ saved: true, answer });
         }
-        // The write stays pending until the reads are back, though `run` has answered.
-        await rereads;
+        // The write stays pending until the reads are back, though `run` has answered. A save on a
+        // press is over when the API answers: its answer already filled the reads the choices
+        // show, so the next press is not kept waiting for a re-read that runs behind it.
+        if (!('savesOnPress' in write)) await rereads;
       },
       onError: async (error, { request, settle }, undo) => {
         const payload = { action: `${effects.log.action}.failed`, data: idsOf(request), err: error };
