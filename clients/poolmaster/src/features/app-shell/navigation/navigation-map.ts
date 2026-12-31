@@ -1,0 +1,149 @@
+import { matchPath, type Params } from 'react-router';
+import type { NavigationItem, NavigationRow, NavigationWayBack } from './navigation-bar';
+
+/** A route pattern as the router writes it. `end` holds it to that page alone; without it the pages under it match too. */
+export type RoutePattern = { path: string; end?: boolean };
+
+/**
+ * One place in a mode's navigation. `label`, `to`, `shown` and `count` are pure functions of the
+ * route's params and the mode's facts. `shown` reads a fact the API gives, never a role.
+ */
+export type MapItem<Facts> = {
+  /** Unique within its row. */
+  id: string;
+  testId: string;
+  label: (facts: Facts) => string;
+  to: (params: Params, facts: Facts) => string;
+  /** The pages that keep the item lit. Where two items of a row match, the longer match wins. */
+  under: readonly RoutePattern[];
+  shown?: (facts: Facts) => boolean;
+  /** A number the API gives for what the item opens, and what it counts. */
+  count?: (facts: Facts) => NavigationItem['count'];
+  /** The item's own pages, drawn as the second row while it is chosen. Level 1 items only. */
+  second?: { label: string; items: readonly MapItem<Facts>[] };
+};
+
+/** What a record's read is made with: generated query options, so the shell shares the page's cache entry. */
+export type RecordRead = { queryKey: readonly unknown[] };
+
+/**
+ * A record page (a contest, a team, an event): its way back to its list comes first in the second
+ * row, then the record's own views. A record whose list depends on the record itself names one
+ * read, by generated query options built from the route's params; the shell makes it, and no page
+ * hands a fact up. `wayBack` answers null while that read is out, so it never points somewhere else.
+ */
+export type MapRecord<Facts> = {
+  /** The level 1 item the page keeps lit. */
+  under: string;
+  page: RoutePattern;
+  read?: (params: Params) => RecordRead;
+  wayBack: (params: Params, facts: Facts, answer: unknown) => Omit<NavigationWayBack, 'testId'> | null;
+  /** The second row's name for a screen reader. */
+  label: string;
+  views: readonly MapItem<Facts>[];
+};
+
+/** Declares a record whose way back reads the record: `read` and `wayBack` agree on the answer's type here, once. */
+export function recordWithRead<Facts, Answer>(record: Omit<MapRecord<Facts>, 'read' | 'wayBack'> & {
+  read: (params: Params) => RecordRead & { queryFn?: (...args: never[]) => Answer | Promise<Answer> };
+  wayBack: (params: Params, facts: Facts, answer: Answer | undefined) => Omit<NavigationWayBack, 'testId'> | null;
+}): MapRecord<Facts> {
+  // The shell hands `wayBack` the answer of the read this same record names.
+  return { ...record, wayBack: (params, facts, answer) => record.wayBack(params, facts, answer as Answer | undefined) };
+}
+
+/** One mode's navigation, declared once: the bar's items, each one's second row, and the record pages. */
+export type NavigationMap<Facts> = {
+  /** The pattern every page of the mode sits under. */
+  root: string;
+  /** The landmark's name. */
+  label: (facts: Facts) => string;
+  items: readonly MapItem<Facts>[];
+  records: readonly MapRecord<Facts>[];
+};
+
+/** How much of the address the longest of `patterns` matches, with the params it read; null when none matches. */
+function longestMatch(pathname: string, patterns: readonly RoutePattern[]): { length: number; params: Params } | null {
+  let best: { length: number; params: Params } | null = null;
+  for (const pattern of patterns) {
+    const match = matchPath({ path: pattern.path, end: pattern.end ?? false }, pathname);
+    if (match && (best === null || match.pathnameBase.length > best.length)) {
+      best = { length: match.pathnameBase.length, params: match.params };
+    }
+  }
+  return best;
+}
+
+/** The item of a row the page sits under, and the params its pattern read. */
+function chosenOf<Facts>(pathname: string, items: readonly MapItem<Facts>[]): { item: MapItem<Facts>; params: Params } | null {
+  let best: { item: MapItem<Facts>; length: number; params: Params } | null = null;
+  for (const item of items) {
+    const match = longestMatch(pathname, item.under);
+    if (match && (best === null || match.length > best.length)) best = { item, ...match };
+  }
+  return best;
+}
+
+/** The record page the address is, the deepest where two match. */
+export function recordAt<Facts>(map: NavigationMap<Facts>, pathname: string): { record: MapRecord<Facts>; params: Params } | null {
+  let best: { record: MapRecord<Facts>; length: number; params: Params } | null = null;
+  for (const record of map.records) {
+    const match = longestMatch(pathname, [record.page]);
+    if (match && (best === null || match.length > best.length)) best = { record, ...match };
+  }
+  return best;
+}
+
+/** What the bar is given for one address: its rows, the chosen item of each, and the way back. */
+export type ResolvedNavigation = {
+  label: string;
+  items: NavigationItem[];
+  current: string | null;
+  second?: NavigationRow & { wayBack?: NavigationWayBack };
+};
+
+/**
+ * The one place an address is matched against a mode's map, with the router's own matcher. Null
+ * when the address is not in the mode. `recordAnswer` is the answer of the read the address's
+ * record names, or undefined while it is out or the record names none.
+ */
+export function resolveNavigation<Facts>(map: NavigationMap<Facts>, pathname: string, facts: Facts, recordAnswer: unknown): ResolvedNavigation | null {
+  const root = matchPath({ path: map.root, end: false }, pathname);
+  if (!root) return null;
+  const shown = (items: readonly MapItem<Facts>[]) => items.filter((item) => item.shown?.(facts) ?? true);
+  const levelOne = shown(map.items);
+  const record = recordAt(map, pathname);
+  const chosen = record ? null : chosenOf(pathname, levelOne);
+  const levelTwo = record ? shown(record.record.views) : shown(chosen?.item.second?.items ?? []);
+  const chosenTwo = chosenOf(pathname, levelTwo);
+  // Every pattern that matched read its own part of the address: the league, a year, a record's id.
+  const params: Params = { ...root.params, ...chosen?.params, ...record?.params, ...chosenTwo?.params };
+  const draw = (item: MapItem<Facts>): NavigationItem => ({
+    id: item.id,
+    label: item.label(facts),
+    testId: item.testId,
+    to: item.to(params, facts),
+    ...(item.count?.(facts) === undefined ? {} : { count: item.count(facts) }),
+  });
+  const resolved: ResolvedNavigation = {
+    label: map.label(facts),
+    items: levelOne.map(draw),
+    current: record ? record.record.under : chosen?.item.id ?? null,
+  };
+  if (record) {
+    const wayBack = record.record.wayBack(params, facts, recordAnswer);
+    return {
+      ...resolved,
+      second: {
+        label: record.record.label,
+        items: levelTwo.map(draw),
+        current: chosenTwo?.item.id ?? null,
+        ...(wayBack === null ? {} : { wayBack: { ...wayBack, testId: 'navigation-way-back' } }),
+      },
+    };
+  }
+  const second = chosen?.item.second;
+  return second === undefined || levelTwo.length === 0
+    ? resolved
+    : { ...resolved, second: { label: second.label, items: levelTwo.map(draw), current: chosenTwo?.item.id ?? null } };
+}

@@ -114,12 +114,14 @@ vi.mock('@/features/app-shell/league-selector', () => ({
   ),
 }));
 
-// The league menu has its own tests; here it only matters where the shell shows it.
-vi.mock('@/features/leagues/league-menu-bar', () => ({
-  LeagueMenuBar: ({ leagueCode }: { leagueCode: string }) => (
-    <nav data-testid="mock-league-menu">{leagueCode}</nav>
-  ),
-}));
+// The navigation has its own tests (navigation/shell-navigation.test.tsx); here it only matters
+// that the shell draws it for a signed-in person, at the address they are on.
+vi.mock('./navigation/shell-navigation', async () => {
+  const { useLocation } = await import('react-router');
+  return {
+    ShellNavigation: () => <nav data-testid="mock-shell-navigation">{useLocation().pathname}</nav>,
+  };
+});
 
 vi.mock('@/features/leagues/create-league-modal', () => ({
   CreateLeagueModal: ({
@@ -232,7 +234,7 @@ describe('AppShell', () => {
     // #260 — the disabled notifications button is gone with the feature it stood in for.
     expect(screen.queryByTestId('app-shell-notifications')).not.toBeInTheDocument();
 
-    expect(screen.getByTestId('mock-league-menu')).toHaveTextContent('LEAGUE1');
+    expect(screen.getByTestId('mock-shell-navigation')).toHaveTextContent('LEAGUE1');
     await waitFor(() =>
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -301,33 +303,13 @@ describe('AppShell', () => {
     expect(await screen.findByTestId('mock-account-menu-is-root-admin')).toHaveTextContent('false');
   });
 
-  it('shows no league menu outside a league', async () => {
-    clearSessionMock.mockResolvedValue(undefined);
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
-
-    renderAppShell(['/welcome']);
-
-    await screen.findByTestId('mock-outlet');
-    expect(screen.queryByTestId('mock-league-menu')).not.toBeInTheDocument();
-  });
-
-  it('hides the league menu inside Commissioner tools, which has its own area header', async () => {
-    clearSessionMock.mockResolvedValue(undefined);
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
-
-    renderAppShell(['/league/LEAGUE1/admin']);
-
-    await screen.findByTestId('mock-outlet');
-    expect(screen.queryByTestId('mock-league-menu')).not.toBeInTheDocument();
-  });
-
-  it('shows root admins the league menu when they look at a league', async () => {
+  it('draws the navigation for a root admin looking at a league, without reading their leagues', async () => {
     clearSessionMock.mockResolvedValue(undefined);
     authState.isRootAdmin = true;
 
     renderAppShell(['/league/LEAGUE1/teams']);
 
-    expect(await screen.findByTestId('mock-league-menu')).toHaveTextContent('LEAGUE1');
+    expect(await screen.findByTestId('mock-shell-navigation')).toHaveTextContent('LEAGUE1');
     expect(listLeaguesMock).not.toHaveBeenCalled();
   });
 
@@ -340,7 +322,6 @@ describe('AppShell', () => {
     await screen.findByTestId('mock-outlet');
     expect(listLeaguesMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('mock-league-selector-create')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('mock-league-menu')).not.toBeInTheDocument();
   });
 
   it('pool-master-dxd.33 does not load member league shell while a root admin login redirects from root', async () => {
@@ -352,7 +333,6 @@ describe('AppShell', () => {
     expect(await screen.findByTestId('mock-account-menu-is-root-admin')).toHaveTextContent('true');
     expect(listLeaguesMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('mock-league-selector-create')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('mock-league-menu')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -393,6 +373,14 @@ describe('AppShell', () => {
     expect(screen.getByTestId('app-shell-footer-how-to-play')).toHaveAttribute('href', '/how-to-play');
     expect(screen.getByTestId('app-shell-plans')).toHaveAttribute('href', '/plans');
     expect(screen.getByTestId('app-shell-footer-plans')).toHaveAttribute('href', '/plans');
+  });
+
+  it('draws no navigation for a signed-out visitor, even at a league address', () => {
+    authState.isAuthenticated = false;
+
+    renderAppShell(['/league/LEAGUE1']);
+
+    expect(screen.queryByTestId('mock-shell-navigation')).not.toBeInTheDocument();
   });
 
   it('makes the footer links at least 44px tall on a phone, so a thumb can hit How to Play', () => {
@@ -498,7 +486,7 @@ describe('AppShell', () => {
     fireEvent.click(await screen.findByTestId('mock-league-selector-create'));
     fireEvent.click(await screen.findByTestId('mock-create-league-modal-created'));
 
-    await waitFor(() => expect(screen.getByTestId('mock-league-menu')).toHaveTextContent('NEWLEAGUE'));
+    await waitFor(() => expect(screen.getByTestId('mock-shell-navigation')).toHaveTextContent('NEWLEAGUE'));
     expect(screen.queryByTestId('mock-create-league-modal')).not.toBeInTheDocument();
   });
 
@@ -507,10 +495,10 @@ describe('AppShell', () => {
 
     renderAppShell(['/league/OTHER']);
 
-    expect(await screen.findByTestId('mock-league-menu')).toHaveTextContent('OTHER');
+    expect(await screen.findByTestId('mock-shell-navigation')).toHaveTextContent('OTHER');
     fireEvent.click(screen.getByTestId('mock-league-selector-navigate'));
 
-    await waitFor(() => expect(screen.getByTestId('mock-league-menu')).toHaveTextContent('LEAGUE1'));
+    await waitFor(() => expect(screen.getByTestId('mock-shell-navigation')).toHaveTextContent('LEAGUE1'));
   });
 
   it('labels the account menu "Account" when the signed-in user has no name on record', async () => {

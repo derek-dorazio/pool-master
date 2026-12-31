@@ -3106,6 +3106,7 @@ export const enUS = {
     },
     appShell: {
       appShellHome: 'Home',
+      navigationContest: 'Contest',
       appShellHowToPlay: 'How to Play',
       appShellPlans: 'Plans',
       errorBoundaryReload: 'Reload',

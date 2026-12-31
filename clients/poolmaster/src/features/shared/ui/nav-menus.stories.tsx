@@ -1,21 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LeagueMenu } from "./nav-menus";
+import { ToolsArea } from "./nav-menus";
 
 const meta = {
-  title: "Navigation/LeagueMenu",
-  component: LeagueMenu,
+  title: "Navigation/ToolsArea",
+  component: ToolsArea,
   args: {
-    "aria-label": "League",
-    items: [
-      { isActive: true, label: "Home", testId: "home", to: "/" },
-      { isActive: false, label: "Contests", testId: "contests", to: "/contests" },
-      { isActive: false, label: "My team", testId: "team", to: "/team" },
+    back: { label: "Back to league", testId: "back", to: "/" },
+    children: "The open tool's page",
+    eyebrow: "Commissioner tools",
+    tabs: [
+      { isActive: true, label: "Settings", testId: "settings", to: "/settings" },
       { isActive: false, label: "Members", testId: "members", to: "/members" },
     ],
+    tabsLabel: "Commissioner tools",
+    title: "Weekend Warriors",
   },
-} satisfies Meta<typeof LeagueMenu>;
+} satisfies Meta<typeof ToolsArea>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Leaves with the last mode of the shared navigation (#4309); no new caller. */
 export const Default: Story = {};

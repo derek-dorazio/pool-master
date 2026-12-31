@@ -16,13 +16,11 @@ import { formatUserInitials } from "@/features/account/user-name";
 import { CreateLeagueModal } from "@/features/leagues/create-league-modal";
 import { JoinLeagueModal } from "@/features/leagues/join-league-modal";
 import { buildCreateLeagueDestination } from "@/features/leagues/create-league-form";
-import { buildLeagueAdminPath } from "@/features/leagues/league-routing";
-import { LeagueMenuBar } from "@/features/leagues/league-menu-bar";
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
+import { ShellNavigation } from "./navigation/shell-navigation";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
 import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
-import { isAtOrUnder } from '@/lib/route-paths';
 
 /** The public How to Play page (#803): linked from the signed-out header and from every page's footer. */
 const HOW_TO_PLAY_PATH = "/how-to-play";
@@ -49,14 +47,6 @@ export function AppShell() {
   const activeLeagueCode = leagueCode ?? null;
   const isCreateLeagueOpen = searchParams.get("createLeague") === "1";
   const isJoinLeagueOpen = searchParams.get("joinLeague") === "1";
-  // Commissioner tools has its own area header, so the member menu stands down there.
-  const isCommissionerToolsRoute = Boolean(
-    activeLeagueCode
-      && isAtOrUnder(location.pathname, buildLeagueAdminPath(activeLeagueCode)),
-  );
-  const showLeagueMenu =
-    auth.isAuthenticated && Boolean(activeLeagueCode) && !isCommissionerToolsRoute;
-
   function openCreateLeague() {
     logger.info(
       {
@@ -250,7 +240,7 @@ export function AppShell() {
         </div>
       </header>
 
-      {showLeagueMenu && activeLeagueCode ? <LeagueMenuBar leagueCode={activeLeagueCode} /> : null}
+      {auth.isAuthenticated ? <ShellNavigation /> : null}
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
         <main>
