@@ -102,7 +102,7 @@ const ChampionshipCalendarYearDtoSchema = z.object({
   isClosed: z.boolean().describe('True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.'),
   settlesAt: z.iso.datetime().nullable().describe('When an open year settles (#2666): its last real game\'s end plus that league\'s stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.'),
   closesAfter: z.array(ChampionshipClosingSlotDtoSchema).describe('What holds an open year open: each sport league\'s last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.'),
-  unfinishedContests: z.array(ChampionshipCalendarContestDtoSchema).describe('The year\'s counted contests not yet final, oldest first; empty once closed.'),
+  unfinishedContests: z.array(ChampionshipCalendarContestDtoSchema).describe('The year\'s counted contests not yet final, oldest first; empty once closed. One in Set up (DRAFT) is listed only to the league\'s commissioners and root admins.'),
 }).describe('One championship year of the league, open or closed.');
 
 const ChampionshipYearWaitingContestDtoSchema = z.object({

@@ -42,7 +42,7 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
     schema: {
       tags: ['Championship'],
       summary: 'Get the championship calendar',
-      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final. A page that shows the league's years, or what holds one open, reads them from here, never from the clock (#2021). The year pickers list every year here: one the league's plan leaves out opens on the plan notice (#4114). Names only years, slots and contest names, so it is not gated by plan. Don't use for: a page that only names the current year (\`getCurrentChampionshipYear\`). ${MEMBERS_ONLY}`,
+      description: `The league's championship years, open and closed, the year it is in now and what still holds each open year open: each sport league's last Season slot of the year still to finish ("closes after the Super Bowl") and its contests not yet final, a contest in Set up (DRAFT) among them only for the league's commissioners and root admins. A page that shows the league's years, or what holds one open, reads them from here, never from the clock (#2021). The year pickers list every year here: one the league's plan leaves out opens on the plan notice (#4114). Names only years, slots and contest names, so it is not gated by plan. Don't use for: a page that only names the current year (\`getCurrentChampionshipYear\`). ${MEMBERS_ONLY}`,
       operationId: 'getChampionshipCalendar',
       params: {
         type: 'object',
