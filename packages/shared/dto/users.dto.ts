@@ -37,6 +37,7 @@ export const UserDtoSchema = z.object({
   lastName: z.string().describe('Last name shown in account and member-management surfaces.'),
   status: UserStatusSchema,
   accountLimit: z.enum(AccountLimit).nullable().describe('What the account is limited to; null for an active one. HIDDEN_FROM_LEAGUES: its leagues do not see it, so My account is the only page with anything for it; it may still sign in and save its own details. Read this to choose where sign-in lands and whether to say the account is hidden, never `status`.'),
+  canInactivate: z.boolean().describe('Whether the account\'s own user can leave the site with disableUser: true for an active account, false for one they already left and for a suspended one. It can still be refused when it is asked for: the platform\'s only root admin cannot leave.'),
   canReactivate: z.boolean().describe('Whether the account\'s own user can bring it back with enableUser: true for one they left, false for an active one and for a suspended one, which only a root admin clears.'),
   canDelete: z.boolean().describe('Whether the account\'s status lets deleteUser remove it: false while it is active. The delete can still be refused when it is asked for, such as while the account belongs to a league.'),
   name: z.string().describe('The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.'),

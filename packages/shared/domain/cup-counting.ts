@@ -3,7 +3,7 @@
  * A contest counts in a cup when its template counts in cups, its contest type is one the cup's
  * definition lists, and the definition's coverage holds every slot it covers.
  */
-import { CupCoverage, type ContestType } from '@poolmaster/contract';
+import { CupContestCount, CupCoverage, CupName, type ContestType } from '@poolmaster/contract';
 import type { CupDefinition } from './types';
 
 /** What a contest is, as the cup counting rule reads it. */
@@ -36,4 +36,27 @@ const CUP_CROWNED_BANNER_DAYS = 7;
 /** Whether a cup was crowned within `CUP_CROWNED_BANNER_DAYS` of `now`: the "{team} won the cup" banner shows. */
 export function isCupRecentlyCrowned(crownedAt: Date | null, now: Date): boolean {
   return crownedAt !== null && now.getTime() - crownedAt.getTime() < CUP_CROWNED_BANNER_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * The contest a cup will count next, of those it lists by first event start (#4392): the first one
+ * live, else the first one still open; null when none is waiting.
+ */
+export function nextContestToCount<T extends { count: CupContestCount }>(contests: readonly T[]): T | null {
+  return contests.find((contest) => contest.count === CupContestCount.LIVE)
+    ?? contests.find((contest) => contest.count === CupContestCount.OPEN)
+    ?? null;
+}
+
+/**
+ * The ids of the cups that each sport league's name alone opens, of a season's cups in the order
+ * they are listed (#4392): the sport league's Season Cup, else its first.
+ */
+export function sportLeagueDefaultCupIds(cups: ReadonlyArray<{ id: string; sportLeagueId: string; nameKind: CupName }>): ReadonlySet<string> {
+  const chosen = new Map<string, { id: string; nameKind: CupName }>();
+  for (const cup of cups) {
+    const current = chosen.get(cup.sportLeagueId);
+    if (current === undefined || (cup.nameKind === CupName.SEASON && current.nameKind !== CupName.SEASON)) chosen.set(cup.sportLeagueId, cup);
+  }
+  return new Set([...chosen.values()].map((cup) => cup.id));
 }

@@ -33,7 +33,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
     schema: {
       tags: ['History'],
       summary: 'Get the All years summary',
-      description: `Every year the league has a counted championship contest or a cup in, newest first: the championship's champions (its leaders for the current year) and each cup of that season with its champions (its leaders while open). Tiles for the most championships won (years over only) and the most cups won (crowned cups only), ties naming every squad. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.ALL_TIME_SUMMARY])}`,
+      description: `Every year with something to show, newest first: one with a championship champion (a leader while the year runs) or a cup that has counted a contest; a year with neither is left out. Each has the championship's champions (its leaders while the year runs) and each cup of that season with its champions (its leaders while open). Tiles for the most championships won (years over only) and the most cups won (crowned cups only), ties naming every squad. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.ALL_TIME_SUMMARY])}`,
       operationId: 'getHistorySummary',
       response: {
         200: schemaRef('HistorySummaryResponse'),

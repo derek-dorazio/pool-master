@@ -1205,7 +1205,8 @@ export const ContestEventGroupOrder = explicitOrder<ContestEventGroup>({
  * survivor or pick'em, starts on an event whose games are not stated yet, #3851), SPREADS_NOT_SET (a
  * pick'em against the spread starts on an event with a game missing its spread, #3851), PICKS_NOT_TIERED (a contest picking by tier
  * starts at a slot whose set, of teams or of players, is not built yet or has a tier with nobody in
- * it, #2030, #4337), RULES_DO_NOT_FIT_TIERS (its picks per tier or counted scores are more than its
+ * it, #2030, #4337), FIELD_NOT_PRICED (a contest picking by price picks from a set with no prices yet,
+ * #4378), RULES_DO_NOT_FIT_TIERS (its picks per tier or counted scores are more than its
  * tiers allow, so the draft must be edited first, #4337). CLOSED: EVENT_STARTED (the setup's cutoff on the event has passed), NO_GAME_LEFT (every
  * game a squares contest could be played on has kicked off).
  */
@@ -1217,6 +1218,7 @@ export const ContestOpeningReason = {
   GAMES_NOT_SET: 'GAMES_NOT_SET',
   SPREADS_NOT_SET: 'SPREADS_NOT_SET',
   PICKS_NOT_TIERED: 'PICKS_NOT_TIERED',
+  FIELD_NOT_PRICED: 'FIELD_NOT_PRICED',
   RULES_DO_NOT_FIT_TIERS: 'RULES_DO_NOT_FIT_TIERS',
   EVENT_STARTED: 'EVENT_STARTED',
   NO_GAME_LEFT: 'NO_GAME_LEFT',
@@ -1231,9 +1233,39 @@ export const ContestOpeningReasonOrder = explicitOrder<ContestOpeningReason>({
   [ContestOpeningReason.GAMES_NOT_SET]: 4,
   [ContestOpeningReason.SPREADS_NOT_SET]: 5,
   [ContestOpeningReason.PICKS_NOT_TIERED]: 6,
-  [ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]: 7,
-  [ContestOpeningReason.EVENT_STARTED]: 8,
-  [ContestOpeningReason.NO_GAME_LEFT]: 9,
+  [ContestOpeningReason.FIELD_NOT_PRICED]: 7,
+  [ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]: 8,
+  [ContestOpeningReason.EVENT_STARTED]: 9,
+  [ContestOpeningReason.NO_GAME_LEFT]: 10,
+});
+
+/** Why a contest setup's picks cannot be previewed on its event (#4378), as the API's `pickPreviewRefusal` answers it. */
+export const PickPreviewRefusal = {
+  /** The contest type's draw deals the picks, so nobody makes any. */
+  PICKS_DEALT: 'PICKS_DEALT',
+  /** The contest type's entries claim boxes on a grid, not picks. */
+  BOXES_CLAIMED: 'BOXES_CLAIMED',
+  /** The contest type's picks have no preview yet. */
+  NO_PREVIEW_YET: 'NO_PREVIEW_YET',
+  /** The event is a draft, which only a root admin sees. */
+  EVENT_NOT_RELEASED: 'EVENT_NOT_RELEASED',
+  /** The event has no field yet. */
+  FIELD_NOT_LOADED: 'FIELD_NOT_LOADED',
+  /** The picks are made by tier, and the event's tiers are not built yet or one has nobody in it. */
+  PICKS_NOT_TIERED: 'PICKS_NOT_TIERED',
+  /** The picks are made by price, and the event's field is not priced yet. */
+  FIELD_NOT_PRICED: 'FIELD_NOT_PRICED',
+} as const;
+export type PickPreviewRefusal = (typeof PickPreviewRefusal)[keyof typeof PickPreviewRefusal];
+/** The order the reasons are checked in: what the contest type never previews, then the waits in the order they clear. */
+export const PickPreviewRefusalOrder = explicitOrder<PickPreviewRefusal>({
+  [PickPreviewRefusal.PICKS_DEALT]: 0,
+  [PickPreviewRefusal.BOXES_CLAIMED]: 1,
+  [PickPreviewRefusal.NO_PREVIEW_YET]: 2,
+  [PickPreviewRefusal.EVENT_NOT_RELEASED]: 3,
+  [PickPreviewRefusal.FIELD_NOT_LOADED]: 4,
+  [PickPreviewRefusal.PICKS_NOT_TIERED]: 5,
+  [PickPreviewRefusal.FIELD_NOT_PRICED]: 6,
 });
 
 /** Where one provider sync run is in its lifecycle. */
@@ -4461,6 +4493,20 @@ export const CupTrophyOrder = explicitOrder<CupTrophy>({
   [CupTrophy.CHAMPION]: 0,
   [CupTrophy.RUNNER_UP]: 1,
   [CupTrophy.THIRD]: 2,
+});
+
+/** A ranked row's place on the podium (#4392): 1st, 2nd or 3rd. Rows sharing a place share its step. */
+export const PodiumPlace = {
+  FIRST: 'FIRST',
+  SECOND: 'SECOND',
+  THIRD: 'THIRD',
+} as const;
+export type PodiumPlace = (typeof PodiumPlace)[keyof typeof PodiumPlace];
+/** The order the values are declared in. */
+export const PodiumPlaceOrder = explicitOrder<PodiumPlace>({
+  [PodiumPlace.FIRST]: 0,
+  [PodiumPlace.SECOND]: 1,
+  [PodiumPlace.THIRD]: 2,
 });
 
 /** Where a league stands on an event in its weekly digest email (#851). */

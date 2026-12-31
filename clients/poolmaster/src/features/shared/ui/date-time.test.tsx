@@ -29,6 +29,7 @@ const user: UserDto = {
   name: 'Morgan Member',
   isRootAdmin: false,
   accountLimit: null,
+  canInactivate: true,
   canReactivate: false,
   canDelete: false,
   displayTimeZone: "America/New_York",

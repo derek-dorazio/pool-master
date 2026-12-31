@@ -23,7 +23,7 @@ export interface NoticeOfferingsReaderDeps extends OfferingStepDeps {
   seasons: Pick<SeasonSlotEventsReads, 'findDefaultListedSlotsStartingBetween' | 'findDefaultListedSlotsOfSportLeaguesStartingBetween' | 'findCurrentSeasonSlots'>;
   /** Which slot definitions slots play, and a competition's first week an active setup lists (#3955). */
   slots: Pick<SportLeagueSeasonRepository, 'findFirstSetUpWeekSlotIds' | 'findDefinitionIdsOfSlots'>;
-  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
+  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames' | 'areSetsPriced'>;
   /** The checked events' matches as their shape, read once for the bracket and knockout checks: no Game and no slot team. */
   eventGames: Pick<EventGamesReads, 'eventShapes'>;
 }
