@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "./class-names";
 
 /** The room kept at the row's end for "+N", in px: wide enough for "+12" at the caption size. */
 const MORE_PX = 28;
@@ -13,13 +12,11 @@ const MORE_PX = 28;
  * - Props that matter: `items`, `itemPx` (each item's width), `label`.
  */
 export function OneLineRow({
-  className,
   itemPx,
   items,
   label,
   testId,
 }: {
-  className?: string;
   itemPx: number;
   items: readonly { key: string; node: ReactNode }[];
   label: string;
@@ -46,7 +43,7 @@ export function OneLineRow({
     : Math.max(0, Math.floor((width - MORE_PX) / itemPx));
   const hidden = items.length - fits;
   return (
-    <span aria-label={label} className={cn("flex min-w-0 items-center gap-1 overflow-hidden", className)} data-testid={testId} ref={ref} role="img">
+    <span aria-label={label} className="flex min-w-0 items-center gap-1 overflow-hidden" data-testid={testId} ref={ref} role="img">
       {items.slice(0, fits).map((item) => <span className="shrink-0" key={item.key}>{item.node}</span>)}
       {hidden > 0 ? (
         <span aria-hidden="true" className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground" data-testid={testId ? `${testId}-more` : undefined}>

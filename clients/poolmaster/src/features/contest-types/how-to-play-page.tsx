@@ -5,7 +5,6 @@ import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/cont
 import type { LeagueDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import {
-  cn,
   ExpandableTile,
   formatNumber,
   LinkButton,
@@ -45,19 +44,20 @@ function wayToPlayFrom(format: string | null): ContestType | null {
 }
 
 function SportThumb({ sport, className }: { sport: Sport; className?: string }) {
-  return <SportIllustration className={cn('shrink-0 rounded-full', className)} decorative sport={sport} />;
+  return <SportIllustration className={`shrink-0 rounded-full ${className}`} decorative sport={sport} />;
 }
 
 /** The sports a tile is played on, as small icons on one line, "+N" for the rest. */
 function SportIcons({ sports, testId }: { sports: readonly Pick<HowToPlayCatalogSport, 'sport' | 'name'>[]; testId: string }) {
   return (
-    <OneLineRow
-      className="px-1"
-      itemPx={SPORT_ICON_PX}
-      items={sports.map(({ sport }) => ({ key: sport, node: <SportThumb className="h-5 w-5" sport={sport} /> }))}
-      label={displayString('page.contestTypes.howToPlayOnSports', { sports: sports.map(({ name }) => name).join(', ') })}
-      testId={testId}
-    />
+    <span className="block min-w-0 px-1">
+      <OneLineRow
+        itemPx={SPORT_ICON_PX}
+        items={sports.map(({ sport }) => ({ key: sport, node: <SportThumb className="h-5 w-5" sport={sport} /> }))}
+        label={displayString('page.contestTypes.howToPlayOnSports', { sports: sports.map(({ name }) => name).join(', ') })}
+        testId={testId}
+      />
+    </span>
   );
 }
 
@@ -130,7 +130,7 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
       actions={createLeagues.length && createTemplate ? <CreateContestAction layout="compact" leagues={createLeagues} template={createTemplate} testId={testId} typeName={typeName} /> : null}
       face={(
         <>
-          <FormatIllustration className={cn('aspect-[16/10] w-full rounded-xl', isOpen ? 'max-h-48' : null)} contestType={contestType} />
+          <FormatIllustration className={`aspect-[16/10] w-full rounded-xl ${isOpen ? 'max-h-48' : ''}`} contestType={contestType} />
           <div className="px-1"><Text as="div" size="base" tone="default" variant="display">{typeName}</Text></div>
           <div className="px-1"><Text as="div" size="xsToSm" variant="meta">{guide.summary}</Text></div>
           {isOpen || chosen ? null : <SportIcons sports={sports} testId={`${testId}-sports-icons`} />}

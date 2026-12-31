@@ -20,6 +20,7 @@ type Named = Extract<NonNullable<NonNullable<ColumnDef<Row>["meta"]>["type"]>, {
 function nameColumn(options: Omit<Named, "kind"> = {}, pinned?: "start"): ColumnDef<Row> {
   return { accessorKey: "name", header: "Entry", meta: { pinned, type: { kind: "name", ...options } } };
 }
+const teamLine = (row: Row) => (row.team === null ? null : { kind: "text", text: row.team } as const);
 const STATUS: ColumnDef<Row> = { accessorKey: "status", header: "Status", meta: { type: { kind: "status", enumName: "ContestStatus", order: ContestStatusOrder } } };
 const PLACE: ColumnDef<Row> = { accessorKey: "place", header: "Place", meta: { type: { kind: "figure", text: (row) => row.placeText } } };
 
@@ -52,7 +53,7 @@ function shownRows() {
 
 describe("name column", () => {
   it("links the name to its page and draws its supporting fact under it, and no line for a row with none", () => {
-    renderGrid([nameColumn({ detail: (row) => row.team, to: (row) => `/entries/${row.id}` })]);
+    renderGrid([nameColumn({ detail: teamLine, to: (row) => `/entries/${row.id}` })]);
 
     expect(screen.getByRole("link", { name: "Birdie Machine" })).toHaveAttribute("href", "/entries/a");
     expect(screen.getByTestId("board-name-a-detail")).toHaveTextContent("Casey Crushers");
@@ -85,7 +86,7 @@ describe("name column", () => {
   });
 
   it("cuts a long name to one line, whole on hover, in a pinned column only", () => {
-    renderGrid([nameColumn({ detail: (row) => row.team }, "start"), { ...nameColumn(), id: "loose" }]);
+    renderGrid([nameColumn({ detail: teamLine }, "start"), { ...nameColumn(), id: "loose" }]);
 
     expect(screen.getByTestId("board-name-a")).toHaveClass("truncate");
     expect(screen.getByTestId("board-name-a")).toHaveAttribute("title", "Birdie Machine");
@@ -95,7 +96,7 @@ describe("name column", () => {
   });
 
   it("finds a row in the search by its name, the line under it or the words the column adds", async () => {
-    renderGrid([nameColumn({ alsoFoundBy: (row) => (row.id === "b" ? "Hidden Owner" : null), detail: (row) => row.team })]);
+    renderGrid([nameColumn({ alsoFoundBy: (row) => (row.id === "b" ? "Hidden Owner" : null), detail: teamLine })]);
     const search = screen.getByRole("searchbox", { name: "Find an entry" });
 
     await userEvent.type(search, "crush");
@@ -117,7 +118,7 @@ describe("name column", () => {
   });
 
   it("filters Contains through all its words, and Starts with by the name alone", async () => {
-    renderGrid([nameColumn({ detail: (row) => row.team })]);
+    renderGrid([nameColumn({ detail: teamLine })]);
 
     await userEvent.click(screen.getByTestId("data-grid-filter-name"));
     await userEvent.type(screen.getByTestId("data-grid-filter-name-term"), "b");
@@ -222,5 +223,59 @@ describe("a column list that asks for two things at once", () => {
 
   it("is refused when the name links in a grid whose rows already link", () => {
     expect(() => renderGrid([nameColumn({ to: () => "/a" })], () => "/b")).toThrow('The rows already link (getRowLink), so the name column "name" gives no `to`.');
+  });
+});
+
+describe("text column with a line under it", () => {
+  const placedAt = "2027-04-08T12:35:00.000Z";
+  const team: ColumnDef<Row> = {
+    accessorFn: (row) => row.team ?? "No team",
+    id: "team",
+    header: "Team",
+    meta: { type: { kind: "text", detail: (row) => (row.team === null ? null : { kind: "labelledDate", label: "Joined", value: placedAt }) } },
+  };
+
+  it("draws its supporting fact under the words, a labelled date as one phrase in the viewer's own date style, and no line for a row with none", () => {
+    renderGrid([team]);
+
+    expect(screen.getByTestId("board-team-a")).toHaveTextContent("Casey Crushers");
+    expect(screen.getByTestId("board-team-a-detail")).toHaveTextContent(/^Joined Apr 8, 2027, \d+:35/);
+    expect(screen.queryByTestId("board-team-b-detail")).not.toBeInTheDocument();
+    expect(screen.getByText("No team")).toBeInTheDocument();
+  });
+
+  it("finds a row in the search by its words and by a line of words, never by a date's label", async () => {
+    renderGrid([team, { accessorFn: () => "Row", id: "note", header: "Note", meta: { type: { kind: "text", detail: (row) => ({ kind: "text", text: `Note ${row.id}` }) } } }]);
+    const search = screen.getByRole("searchbox", { name: "Find an entry" });
+
+    await userEvent.type(search, "note b");
+    expect(shownRows()).toEqual(["b"]);
+    await userEvent.clear(search);
+    await userEvent.type(search, "bandits");
+    expect(shownRows()).toEqual(["c"]);
+    await userEvent.clear(search);
+    await userEvent.type(search, "joined");
+    expect(shownRows()).toEqual([]);
+  });
+
+  it("folds under the name on a phone, the same words and line after the name's own, and stands as its own column from sm up", () => {
+    const folding = { ...team, meta: { ...team.meta, screen: "foldsUnderName" } } as ColumnDef<Row>;
+    renderGrid([nameColumn({ detail: (row) => ({ kind: "text", text: `Entry ${row.id}` }) }), folding], (row) => `/entries/${row.id}`);
+
+    const folded = screen.getByTestId("board-team-a-folded");
+    expect(folded).toHaveClass("sm:hidden");
+    expect(folded).toHaveTextContent(/^Casey CrushersJoined Apr 8, 2027, /);
+    expect(screen.getByTestId("board-name-a-detail").compareDocumentPosition(folded)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(screen.getByRole("link", { name: "Birdie Machine" })).queryByText("Casey Crushers")).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Team/ })).toHaveClass("max-sm:hidden");
+    expect(screen.getAllByRole("cell", { name: /^Casey Crushers/ })[0]).toHaveClass("max-sm:hidden");
+  });
+
+  it("refuses, while developing, two columns that fold under the name, and one that folds with no name to fold under", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const folding = (id: string): ColumnDef<Row> => ({ ...team, id, meta: { ...team.meta, screen: "foldsUnderName" } });
+
+    expect(() => renderGrid([nameColumn(), folding("team"), folding("club")])).toThrow("One column folds under the name on a phone, and these all ask to: team, club.");
+    expect(() => renderGrid([folding("team")])).toThrow('"team" folds under the name on a phone, and the grid has no name column.');
   });
 });

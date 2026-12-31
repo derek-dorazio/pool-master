@@ -70,15 +70,16 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
         <form className="space-y-3 px-4 py-4" onSubmit={(event) => void handleSendInvite(event)}>
           <FormField helperText={displayString('page.teams.invitePeoplePasteEmails')} label={displayString('page.teams.invitePeopleInviteByEmail')}>
             <div className="flex flex-wrap items-start gap-3">
-              <Textarea
-                aria-label={displayString('page.teams.invitePeopleInviteByEmail')}
-                className="min-w-0 flex-[1_1_16rem]"
-                data-testid="league-invite-email"
-                disabled={isInactiveLeague}
-                onChange={(event) => setInviteEmails(event.target.value)}
-                placeholder={displayString('page.teams.invitePeopleEmailListPlaceholder')}
-                value={inviteEmails}
-              />
+              <div className="flex min-w-0 flex-[1_1_16rem]">
+                <Textarea
+                  aria-label={displayString('page.teams.invitePeopleInviteByEmail')}
+                  data-testid="league-invite-email"
+                  disabled={isInactiveLeague}
+                  onChange={(event) => setInviteEmails(event.target.value)}
+                  placeholder={displayString('page.teams.invitePeopleEmailListPlaceholder')}
+                  value={inviteEmails}
+                />
+              </div>
               <Button
                 data-testid="league-send-invite"
                 disabled={sendInvites.isPending || splitEmailList(inviteEmails).length === 0 || isInactiveLeague}
@@ -106,14 +107,16 @@ export function InvitesPageInvitePeopleSection({ isInactiveLeague, joinLink, lea
             label={displayString('page.teams.invitePeopleJoinLink')}
           >
             <div className="flex flex-wrap gap-3">
-              <Input
-                aria-label={displayString('page.teams.invitePeopleJoinLink')}
-                className="min-w-0 flex-[1_1_16rem] font-mono"
-                data-testid="league-join-url"
-                placeholder={displayString('page.teams.invitePeopleNoJoinLink')}
-                readOnly
-                value={joinUrl}
-              />
+              <div className="flex min-w-0 flex-[1_1_16rem]">
+                <Input
+                  aria-label={displayString('page.teams.invitePeopleJoinLink')}
+                  data-testid="league-join-url"
+                  as="code"
+                  placeholder={displayString('page.teams.invitePeopleNoJoinLink')}
+                  readOnly
+                  value={joinUrl}
+                />
+              </div>
               <div className="flex gap-2">
                 <CopyButton
                   disabled={!joinLink}

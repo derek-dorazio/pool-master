@@ -1,10 +1,9 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText, requestMaxLength } from '@/features/shared/ui';
 import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import { EventNameSetBy } from '@poolmaster/contract';
 import { zUpdateSportEventRequest } from '@poolmaster/contract/sdk/schemas';
 import type { SportEventDto, UpdateSportEventRequest } from '@/lib/api';
-import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 
 const NOTE_MAX = requestMaxLength(zUpdateSportEventRequest.shape.note.unwrap());
 

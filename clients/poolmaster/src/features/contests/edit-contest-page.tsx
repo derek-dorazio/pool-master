@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ContestFormat, ContestStatus, formatContestTypeName, sportVocabulary } from '@poolmaster/contract';
 import type { ContestScoringDto, ContestScoringRequest,
@@ -29,6 +28,7 @@ import {
   LoadingState,
   Text,
   useDisplayPreferences,
+  formText,
 } from '@/features/shared/ui';
 import { eventOfFirstSlot } from './contest-events';
 import { ContestRulesFields } from './contest-rules-fields';

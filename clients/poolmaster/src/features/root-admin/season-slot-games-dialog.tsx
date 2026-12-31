@@ -2,7 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
 import { slotLabel } from '@poolmaster/contract/display-strings';
 import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
-import { Checkbox, Chip, EnumBadge, formatDateTimeDisplay, FormModal, HelpTip, LinkButton, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { Checkbox, Chip, EnumBadge, formatDateTimeDisplay, FormModal, LinkButton, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { confirmedGameIds, gameTeamsLabel, gamesChanged } from './season-slot-games-form';
@@ -91,15 +91,12 @@ function SeasonSlotGamesForm({
       pendingLabel="Saving..."
       saveLabel="Save games"
       testId={testId}
-      title={(
-        <span className="flex items-center gap-2">
-          {`${slotName} · Games`}
-          <HelpTip label="About confirming a slot's games" testId={`${testId}-help`}>
-            Tick the games this slot holds, from the league&apos;s published schedule. The next events sync places exactly these and
-            {' '}builds the slot&apos;s event from them; Sync now runs it at once. Proposed marks a game starting inside the slot&apos;s dates.
-          </HelpTip>
-        </span>
-      )}
+      help={{
+        label: "About confirming a slot's games",
+        testId: `${testId}-help`,
+        text: "Tick the games this slot holds, from the league's published schedule. The next events sync places exactly these and builds the slot's event from them; Sync now runs it at once. Proposed marks a game starting inside the slot's dates.",
+      }}
+      title={`${slotName} · Games`}
     >
       <div className="grid gap-4">
         {slot.editable ? null : (

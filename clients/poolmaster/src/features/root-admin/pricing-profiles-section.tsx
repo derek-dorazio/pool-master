@@ -3,7 +3,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
 import { formatDollars } from '@poolmaster/contract';
 import { deletePlatformPricingProfile, type PlatformPricingProfileDto } from '@/lib/api';
-import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
+import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard, actionOf } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { PlatformPricingProfileEditor } from './pricing-profile-editor';
 import { ProfileDeleteDialog } from './profile-delete-dialog';
@@ -99,7 +99,7 @@ export function PlatformPricingProfilesSection() {
             openRowDialog={(profile) => setDialog({ mode: 'view', profile })}
             rowActions={(profile) => (
               <RowActionsMenu
-                actions={[{ label: 'Delete', onSelect: () => setDeleting(profile), testId: `root-admin-pricing-profile-${profile.id}-delete`, tone: 'danger' }]}
+                actions={[actionOf.opens({ label: 'Delete', opens: () => setDeleting(profile), testId: `root-admin-pricing-profile-${profile.id}-delete`, tone: 'danger' })]}
                 label={`Actions for ${profile.name}`}
                 testId={`root-admin-pricing-profile-${profile.id}-actions`}
               />

@@ -1,6 +1,5 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { FormField, Input } from '@/features/shared/ui';
+import { FormField, Input, formText } from '@/features/shared/ui';
 import { parseTiebreakerGuess, type TiebreakerRange } from './contest-tiebreaker';
 
 /**

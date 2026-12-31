@@ -9,8 +9,6 @@ import { AUTH_LIFECYCLE, registerUser, registerWithTeamOwnerInvitation } from "@
 import { ApiError, extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
-import { formText } from '@/features/shared/ui/form-text';
-import { requestMaxLength, requestMinLength } from "@/features/shared/ui/request-bounds";
 import {
   Notice,
   Button,
@@ -19,6 +17,9 @@ import {
   PasswordInput,
   TimeZoneSelect,
   browserTimeZone,
+  formText,
+  requestMaxLength,
+  requestMinLength,
 } from "@/features/shared/ui";
 import { setAuthSessionUser, type AuthSessionUser } from "./auth-session-cache";
 import { signUpWithDisplayPreferences } from "./signup-display-preferences";

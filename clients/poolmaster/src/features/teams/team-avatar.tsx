@@ -20,7 +20,7 @@ export function TeamAvatar({
   size?: TeamAvatarSize;
 }) {
   return (
-    <IconAvatar className={getTeamIconOption(iconKey).themeClass} label={label} size={size} tone="custom">
+    <IconAvatar label={label} size={size} theme={getTeamIconOption(iconKey).theme}>
       <TeamIcon iconKey={iconKey} size={size} />
     </IconAvatar>
   );

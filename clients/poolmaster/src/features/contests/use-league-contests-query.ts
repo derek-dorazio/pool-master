@@ -7,7 +7,7 @@ import {
   listYearFinishedContestsOptions,
   listYearFinishedContestsQueryKey,
 } from '@/lib/api';
-import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { readsOf } from '@/lib/api-reads';
 
 /**
  * A league's contest list reads: its current contests, every finished year's and the finished
@@ -23,12 +23,22 @@ export function leagueContestReads(leagueId: string) {
 
 /**
  * A league's current contests (#1161): in setup, open and live. One read and one cache entry for
- * every page. A finished contest is on `useLeagueFinishedContestsQuery`, one year at a time.
+ * every page. A finished contest is on `leagueFinishedContestsQueryOptions`, one year at a time.
  */
 export function leagueContestsQueryOptions(leagueId: string) {
   return queryOptions({
     ...listCurrentContestsOptions({ path: { id: leagueId } }),
     select: (answer) => answer.contests,
+    enabled: Boolean(leagueId),
+    retry: false,
+  });
+}
+
+/** The same read as `leagueContestsQueryOptions` for Manage contests' list, with whether the league has no contest at all, finished ones included. */
+export function currentContestRowsQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...listCurrentContestsOptions({ path: { id: leagueId } }),
+    select: ({ contests, noneInAnyView }) => ({ rows: contests, noneInAnyView }),
     enabled: Boolean(leagueId),
     retry: false,
   });
@@ -41,11 +51,11 @@ export function useLeagueContestsQuery(leagueId: string) {
 
 /**
  * Every contest that went final in one championship year, newest first, a closed year's as its
- * close saved them, without who won: Manage contests' History. Asks for nothing until a year is chosen.
+ * close saved them, without who won: Manage contests' History.
  */
-export function useLeagueFinishedContestsQuery(leagueId: string, year: number | null) {
-  return useQuery({
-    ...readWhenKnown(listYearFinishedContestsOptions, year === null ? null : { path: { id: leagueId }, query: { year } }),
+export function leagueFinishedContestsQueryOptions(leagueId: string, year: number) {
+  return queryOptions({
+    ...listYearFinishedContestsOptions({ path: { id: leagueId }, query: { year } }),
     select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
     retry: false,

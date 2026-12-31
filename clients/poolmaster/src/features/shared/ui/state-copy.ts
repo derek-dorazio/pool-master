@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { createElement, Fragment, type ReactNode } from 'react';
 import { errorCodeMessage } from '@/lib/errors';
 import type { ReadFailure } from './use-reads';
 
@@ -26,10 +25,10 @@ export function readFailureText(kind: ReadFailure['kind'] = 'wentWrong'): { titl
  * piece's sentence for what did not load, or the shared one. A thing that is not there, or not this
  * viewer's to see, says so after the piece's sentence, since the line has no Try again.
  */
-export function failedLineText(failure: ReadFailure, sentence?: ReactNode): ReactNode {
+export function failedLineText(failure: ReadFailure, sentence?: string): string {
   const reason = failure.code === undefined ? undefined : errorCodeMessage(failure.code);
   const { title } = readFailureText(failure.kind);
   if (!('read' in failure)) return reason ?? sentence ?? title;
   // A screen that passes the code's own words as its sentence has said why already.
-  return sentence === undefined || sentence === reason ? sentence ?? title : createElement(Fragment, null, sentence, ' ', title);
+  return sentence === undefined || sentence === reason ? sentence ?? title : `${sentence} ${title}`;
 }

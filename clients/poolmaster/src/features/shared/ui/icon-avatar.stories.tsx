@@ -31,9 +31,9 @@ type Story = StoryObj<typeof meta>;
 export const Tones: Story = {
   render: (args) => (
     <div className="flex gap-3">
-      <IconAvatar {...args} tone="default" />
-      <IconAvatar {...args} tone="inverse" />
-      <IconAvatar {...args} tone="muted" />
+      <IconAvatar label="Golf" tone="default"><Flag aria-hidden size={20} /></IconAvatar>
+      <IconAvatar label="Golf" tone="inverse"><Flag aria-hidden size={20} /></IconAvatar>
+      <IconAvatar label="Golf" tone="muted"><Flag aria-hidden size={20} /></IconAvatar>
       <IconAvatar {...args} selected />
     </div>
   ),
@@ -45,6 +45,17 @@ export const Sizes: Story = {
       <IconAvatar {...args} size="sm" />
       <IconAvatar {...args} size="md" />
       <IconAvatar {...args} size="lg" />
+    </div>
+  ),
+};
+
+/** A team's own colours, given as its theme. */
+export const Themes: Story = {
+  render: () => (
+    <div className="flex gap-3">
+      {(["candy", "field", "midnight", "ocean", "sunset"] as const).map((theme) => (
+        <IconAvatar key={theme} label={theme} theme={theme}><Flag aria-hidden size={20} /></IconAvatar>
+      ))}
     </div>
   ),
 };

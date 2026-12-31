@@ -53,8 +53,9 @@ export function EntryStatusPeek({
     >
       <PeekCard
         facts={peekFacts}
-        subtitle={<span data-testid={`${STATUS_TEST_ID}-contest-phase`}>{phaseLabel}</span>}
-        title={<span data-testid={`${STATUS_TEST_ID}-entry-status`}>{statusLabel}</span>}
+        subtitle={phaseLabel}
+        testId={`${STATUS_TEST_ID}-card`}
+        title={statusLabel}
       />
     </DetailsPeek>
   );

@@ -14,7 +14,7 @@ type LockedSectionProps = {
   plansLabel?: string;
   testId: string;
   /** The same title the section has when the plan includes it, so it stays in its place. */
-  title: ReactNode;
+  title: string;
 };
 
 /**

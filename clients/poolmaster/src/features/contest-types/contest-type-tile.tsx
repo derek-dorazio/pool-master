@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { formatContestTypeName } from '@poolmaster/contract';
 import { CONTEST_TYPE_ICONS } from '@/features/contests/contest-type-icons';
-import { Eyebrow, Heading, HelpTip, Icon, LinkButton, Text, Tile } from '@/features/shared/ui';
+import { Eyebrow, Heading, HelpTip, LinkButton, Text, Tile } from '@/features/shared/ui';
 import type { ContestCatalogSetup, ContestTypeTile } from './contest-catalog';
 
 interface ContestTypeTileCardProps {
@@ -21,10 +21,7 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
   return (
     <Tile data-testid={`${testId}-${featured.templateKey}`} padding="sm">
       <div className="flex h-full flex-col gap-3">
-        <Eyebrow className="flex items-center gap-2" tone="muted">
-          <Icon icon={CONTEST_TYPE_ICONS[tile.contestType]} size={16} />
-          {formatContestTypeName(tile.contestType)}
-        </Eyebrow>
+        <Eyebrow icon={CONTEST_TYPE_ICONS[tile.contestType]} tone="muted">{formatContestTypeName(tile.contestType)}</Eyebrow>
         <div className="space-y-1">
           <Heading level={4} variant="subtitle">{featured.name}</Heading>
           <Text as="p" variant="meta">{featured.description}</Text>
